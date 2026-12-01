@@ -70,7 +70,7 @@ bal = -1, -0.6875, -0.375, -0.125, 0, then the mirror up to +1, at dial 0, 16, 3
   0.4-0.6 dB rms, as at Resonance 0. With an analog Filter 1, Serial 6 is exactly Serial 4 (reference renders of all four analog modes, Resonance 0 and
   80: identical to 0.1 dB); it used to add a resonance-free section after the ladder, which took 9-30 dB off the top
   octaves (bank C's analog patches, e.g. C007).
-- **Split** runs as Parallel 4 with its own levels (0.707 at the centre) summed to mono.
+- **Split** balances the filters as Parallel 4 does, with its own levels (0.707 at the centre), and sends each to its own side (§13a).
 - **Close cutoffs.** In the serial routings, when Filter 2's cutoff is within 2.13 dial steps of Filter 1's (4.27 in
   Serial 6), Filter 2's resonance is taken down: res2 x (1 - 0.375 (1 - apart/limit) res1/128) - to 0.625 x res2 at
   full Filter 1 resonance and the same cutoff. Its output gain stays that of the resonance before the cut (band pass
@@ -101,7 +101,7 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
 - Osc 3's Volume is a straight line, 1.69 of a sine at full, inside Osc Volume and outside Osc Balance. Its Slave mode adds nothing of its own. It takes Osc 2's keyfollow and Detune's curve, but not Osc 2's Semitone.
 - Sub, noise and ring share one mix curve, the sustain curve to the power 1.25.
 - Patch Volume: 0.2513 dB a step down to 48, then steeper (the table), and below 8 a straight line in level down to nothing at 0 - 6 dB for each halving (against the reference at 8, 2 and 1 within 0.3 dB, 2026-11-12; the table ran on towards -90 dB there, 18 dB too low at 2, and N031 Donky, its volume raised from 0 by an LFO, was silent).
-- Panorama: two straight lines; a hard pan is 1.585 of the centre.
+- Panorama: two straight lines; a hard pan is 1.585 of the centre. The dial is (byte - 64) / 64, except 127, which is fully right (the reference silent on the left there, 126 still 34 dB under the right; 2026-12-01).
 - Osc 2 Detune is piecewise and shrinks with pitch, by 1.393 per two octaves - the sounding pitch, Transpose included.
   Its table above the drift (93-127) is read off reference renders at C4 (17.7 cents at 92, 49.1 at 127); the drifting
   range below is the earlier table x 1.158, the factor the old one read low by. The table is the centre of the drift
@@ -217,6 +217,17 @@ p limited to -1..1 in the last term and the whole to -1..1. Towards the far side
 p's own side it grows by 1 + |p|. At Panorama 96 a two-voice stack at Spread 64 sits at the centre and hard right, at 127
 both are hard right, and a deep Pan modulation carries the whole stack to either side. Against reference renders voice
 by voice, from the line pairs a detuned stack splits each harmonic into: within 0.01 of a pan (2026-11-12).
+
+## 13a. Split's two sides
+In Split the two filters' outputs take the places of a two-voice stack: Filter 1's side -1, Filter 2's +1, each panned by
+§13's rule from the voice's own pan with o = -/+ 2 x Spread / 127 (full from 64), whether Unison is on or not. So Spread 0
+puts both sides in the middle (a mono sound), 64 and above sends Filter 1 hard left and Filter 2 hard right, and Panorama
+moves both: at Panorama 32 and Spread 127 both are hard left. The voices of a stack take no places of their own in Split -
+none is offset and none is turned down at the edges - so they sit together on the sides. A Single older than the TI format
+reads Spread from page A 99, as Unison does. Against reference renders (Osc 1 or Osc 2 alone, open filter, Filter Balance
+0 or 127): Spread 0, 16, 32, 64, 127, Panorama 32 and 96, with and without a two-voice stack: within 0.4 dB on each side,
+the stack's own level apart (1.2 dB hot, as outside Split). Eastside D023 (Spread 0) had played hard left (2026-12-01).
+SPLIT_GAIN is 1.28 at a hard-panned side, the level it had when Split ignored the pan.
 
 ## 12b. LFO 3's pitch depth
 To the oscillators' pitch LFO 3's amount a gives a quarter of the pitch curve of §12 read at a / 2 above its middle:

@@ -84,7 +84,7 @@ typedef struct {
     double       detune, pan;                   // unison's offsets
     double       place;                         // 0 at the centre of a stack, 1 at its edge
     double       stack;                         // -1..1 across a unison stack, signed
-    double       outL, outR;                    // notes §7c: the pan and level gains the last block ended on
+    double       out[4];                        // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
     bool         outSet;
     double       noiseState;
     uint32_t     noise;
