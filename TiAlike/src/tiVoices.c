@@ -31,7 +31,9 @@
 #define NOISE_LEVEL           (0.719)            // notes §7
 #define SUB_SQUARE            (2.0 / 3.0)        // notes §7
 #define SUB_TRIANGLE          (2.62)             // notes §7
-#define SPLIT_GAIN            (1.28)             // notes §6
+static int gPmWindow = 1, gPmInner = 0; static double gPmComplex = 1.4;   // EXPERIMENT
+#define PM_COMPLEX            (1.4)              // notes §14a: a Complex Grain or Formant Osc 2 takes phase modulation deeper
+#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))   // notes §6, §13a: 1.28 at a hard-panned side
 #define OSC3_GAIN             (0.01332)          // notes §7: of a sine, per step: Volume is a straight line
 #define PAN_HARD              (0.585)            // notes §7
 #define DC_BLOCK_HZ           (15.0)             // notes §7
@@ -1001,6 +1003,14 @@ static void filter_set(const tTiVoices * v, const tTiSound * s, double c1, doubl
     ti_filter_set_fixed(&set->f2, v->fixedPoint);
 }
 
+// notes §13: a place's offset o moves the pan p to p + o + |o| p; notes §7: two lines, meeting at the centre
+static void pan_gains(double pan, double offset, double level, double gains[2]) {
+    double p = clamp(pan + offset + (fabs(offset) * clamp(pan, -1.0, 1.0)), -1.0, 1.0);
+
+    gains[0] = level * ((p <= 0.0) ? (1.0 - (PAN_HARD * p)) : (1.0 - p));
+    gains[1] = level * ((p >= 0.0) ? (1.0 + (PAN_HARD * p)) : (1.0 + p));
+}
+
 // notes §6
 static double filters_process(tTiVoice * vc, const tTiFilterSet * set, double raw, double raw2, double * right, double rate) {
     double m  = set->mix;
@@ -1398,12 +1408,14 @@ static double noise_sample(tTiVoice * vc, double color, double rate) {
 }
 
 static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const tTiFilterSet * set, const tTiEnvShape * amp, const tTiEnvShape * fenv,
-                         const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, double levelL, double levelR) {
-    double          fromL     = vc->outSet ? vc->outL : levelL;
-    double          fromR     = vc->outSet ? vc->outR : levelR;
+                         const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, const double level[4]) {
+    double          from[4];
+    { const char * x = getenv("TI_PMX"); if (x) { sscanf(x, "%d %d %lf", &gPmWindow, &gPmInner, &gPmComplex); } }   // EXPERIMENT
 
-    vc->outL        = levelL;
-    vc->outR        = levelR;
+    for (int k = 0; k < 4; k++) {
+        from[k]    = vc->outSet ? vc->out[k] : level[k];
+        vc->out[k] = level[k];
+    }
     vc->outSet      = true;
     drift_advance(vc, (double)frames / v->rate);
 
@@ -1537,7 +1549,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            split     = (set->routing == eTiRoutingSplit);
     bool            useFm     = (fm != 0.0);
     bool            useO2     = (g2 != 0.0) || (ring > 0.0);
-    bool            pm2       = (fmAmt > 0.0) && (table2 || pwm2) && (fmode != 0);                                                                     // notes §14a: a Wavetable or Wave PWM Osc 2 is phase modulated by Osc 1's own wave
+    bool            pm2       = (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                    // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
     double          pmDepth   = PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
     bool            useO1     = (g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0)); // tiOsc notes §9: the sub rides on Osc 1's points
     bool            useO3     = (mode3 != 0) && (lvl3 != 0.0);
@@ -1559,9 +1571,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (hyper1) {
             o1 = aliased ? ti_osc_hyper_points(&stack1, vc->hyperPoints[0], vc->hyper[0], inc1, v->rate, subVol) : ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol);
         } else if (grain1 & 1) {
-            o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1);
+            o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1, 0.0);
         } else if (grain1) {
-            o1 = ti_osc_grain(wt1, index1, smooth1, gk1[0], vc->phase[0], inc1);
+            o1 = ti_osc_grain(wt1, index1, smooth1, gk1[0], vc->phase[0], inc1, 0.0);
         } else if (pwm1) {
             o1 = ti_osc_wave_pwm(wt1, index1, smooth1, vc->twin[0], width1, inc1);
         } else if (table1) {
@@ -1596,12 +1608,21 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             double twin[2] = {wrap1(vc->twin[1][0] + pm), wrap1(vc->twin[1][1] + pm)};
 
             o2 = ti_osc_wave_pwm(wt2, index2, smooth2, twin, width2, i2);
+        } else if (pm2 && (grain2 & 1)) {
+            double pm   = gPmComplex * pmDepth * o1;
+            double g[3] = {wrap1(vc->grain[1][0] + ((gPmWindow ? 0.5 : 0.0) * pm)), vc->grain[1][1], vc->grain[1][2]};
+
+            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, g, i2, gPmInner ? pm : 0.0);
+        } else if (pm2 && grain2) {
+            double pm = pmDepth * o1;
+
+            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], wrap1(vc->phase[1] + (gPmWindow ? pm : 0.0)), i2, gPmInner ? pm : 0.0);
         } else if (pm2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, wrap1(vc->phase[1] + (pmDepth * o1)), i2);
         } else if (grain2 & 1) {
-            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2);
+            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2, 0.0);
         } else if (grain2) {
-            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], vc->phase[1], i2);
+            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], vc->phase[1], i2, 0.0);
         } else if (pwm2) {
             o2 = ti_osc_wave_pwm(wt2, index2, smooth2, vc->twin[1], width2, i2);
         } else if (table2) {
@@ -1704,14 +1725,11 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         (void)ti_env_next(&vc->env3, e3);
         (void)ti_env_next(&vc->env4, e4);
         double gain = y * OUTPUT_GAIN;
-        double l = y1, r = (set->routing == eTiRoutingSplit) ? r2 : y1;
-
         double ramp = (double)(f + 1) / (double)frames;   // notes §7c: pan and level slide across the block
 
-
-        left[f]       += (float)(l * gain * (fromL + ((levelL - fromL) * ramp)));
-
-        right[f]      += (float)(r * gain * (fromR + ((levelR - fromR) * ramp)));
+        // notes §13a: in Split each filter's side has its own place
+        left[f]       += (float)(gain * ((y1 * (from[0] + ((level[0] - from[0]) * ramp))) + (r2 * (from[2] + ((level[2] - from[2]) * ramp)))));
+        right[f]      += (float)(gain * ((y1 * (from[1] + ((level[1] - from[1]) * ramp))) + (r2 * (from[3] + ((level[3] - from[3]) * ramp)))));
 
         vc->phase[0]  += inc1;
         vc->phase[1]  += i2;
@@ -2072,14 +2090,19 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             double       ampVel  = bipolar(s->b[60]);
             double       velDial = (ampVel >= 0.0) ? (127.0 - (ampVel * 127.0 * (1.0 - vel))) : (127.0 + (ampVel * 127.0 * vel)); // notes §11
             double       level   = (ti_patch_volume(s->a[91] + (MOD_DEPTH * mod[kDstVolume])) / ti_patch_volume(fmax(s->a[91], 1.0))) * ((ampVel == 0.0) ? 1.0 : ti_mix_level(velDial));
-            double       pan     = bipolar(s->a[10]) + (2.0 * mod[kDstPan]) + (bipolar(s->b[61]) * vel);
-            double       spread  = clamp(vc->stack * 2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, -1.0, 1.0); // notes §13
-            pan           = clamp(pan + spread + (fabs(spread) * clamp(pan, -1.0, 1.0)), -1.0, 1.0);
-            double       pl      = (pan <= 0.0) ? (1.0 - (PAN_HARD * pan)) : (1.0 - pan);                                         // notes §7: two lines, meeting at the centre
-            double       pr      = (pan >= 0.0) ? (1.0 + (PAN_HARD * pan)) : (1.0 + pan);
-            level        *= 1.0 - (0.25 * vc->place);                                                                             // notes §13: 1 at the centre of a stack, 0.75 at its edges
+            double       pan     = ((s->a[10] >= 127) ? 1.0 : bipolar(s->a[10])) + (2.0 * mod[kDstPan]) + (bipolar(s->b[61]) * vel);
+            double       width   = clamp(2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, 0.0, 1.0); // notes §13
+            double       gains[4];
 
-            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done, right + done, n, level * pl, level * pr);
+            if (set.routing == eTiRoutingSplit) {   // notes §13a: the filters' sides take the stack's places, the voices none
+                pan_gains(pan, -width, level, &gains[0]);
+                pan_gains(pan, width, level, &gains[2]);
+            } else {
+                pan_gains(pan, vc->stack * width, level * (1.0 - (0.25 * vc->place)), &gains[0]);   // notes §13: 1 at the centre of a stack, 0.75 at its edges
+                gains[2] = 0.0;
+                gains[3] = 0.0;
+            }
+            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done, right + done, n, gains);
         }
     }
 

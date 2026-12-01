@@ -60,6 +60,11 @@ The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 202
 Sn2Alike's), so the loudest sounds stay under a host's full scale. It is applied after the voices' own limit and with Master, so the instrument's clipping is unchanged; `tools/tirender` renders the voices itself
 and so keeps the instrument's level for comparisons.
 
+It is one gain on both sides, so the offset is the same at every pan: a comparison in a host against the instrument
+or another reproduction of it hears ours 6.02 dB down whatever the Panorama, and must put -6 dB on the other side to
+compare. Master cannot make it up (127 is unity). Checked 2026-12-01 at Panorama 0, 64 and 127 with tirender against
+the reference: within 0.7 dB on the panned side, so the 6 dB in a host is this and nothing else.
+
 ## 15. User wavetables
 Each instance owns two user tables, Osc 1's and Osc 2's (tiOsc notes §5a). The main thread builds one and swaps it in
 atomically; the audio thread hands both to the oscillators at the start of every block. The table it replaced is kept

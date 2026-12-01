@@ -746,19 +746,19 @@ double ti_osc_grain_window(double x) {
 }
 
 // notes §7: one grain a period, centred on the period's start, the wave read k times as fast
-double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment) {
+double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment, double pm) {
     double centred = (phase < 0.5) ? phase : (phase - 1.0);
 
-    return ti_osc_grain_window(2.0 * fabs(centred)) * ti_osc_wavetable(table, index, smooth, k * centred, increment * k);
+    return ti_osc_grain_window(2.0 * fabs(centred)) * ti_osc_wavetable(table, index, smooth, (k * centred) + pm, increment * k);
 }
 
 // notes §8: two streams of grains two periods long, one period apart, each fading into the other
-double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment) {
+double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment, double pm) {
     double psi  = (grain[0] < 0.5) ? (2.0 * grain[0]) : ((2.0 * grain[0]) - 2.0);    // periods from stream A's centre
     double psiB = (psi < 0.0) ? (psi + 1.0) : (psi - 1.0);
     double w    = ti_osc_grain_window(fabs(psi));
-    double a    = ti_osc_wavetable(table, index, smooth, (k[0] * psi) + grain[1], increment * k[0]);
-    double b    = ti_osc_wavetable(table, index, smooth, (k[1] * psiB) + grain[2], increment * k[1]);
+    double a    = ti_osc_wavetable(table, index, smooth, (k[0] * psi) + grain[1] + pm, increment * k[0]);
+    double b    = ti_osc_wavetable(table, index, smooth, (k[1] * psiB) + grain[2] + pm, increment * k[1]);
 
     return (w * a) + ((1.0 - w) * b);
 }
