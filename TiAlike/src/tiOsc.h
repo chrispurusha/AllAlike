@@ -102,7 +102,7 @@ double ti_osc_wave_pwm(int table, double index, double smooth, const double twin
 
 // notes §7-§8: Grain and Formant. k: how much faster than the note the wave is read within a grain
 double ti_osc_grain_window(double x);
-double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment, double pm);
+double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment);
 // grain: the half-rate phase, then streams A and B's detune drift (cycles); k: A's and B's
 double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment, double pm);
 
