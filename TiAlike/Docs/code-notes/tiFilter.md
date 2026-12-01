@@ -2,10 +2,18 @@
 
 ## 1. Cutoff
 A biquad whose cutoff runs over 32 points, the third-octave centres f(p) = 1000 Hz x 2^((p - 17)/3) (1 kHz at point
-17), the last fixed at 22968.75 Hz and every point held below 0.49 of the sample rate. The cutoff in hertz does not
-depend on the sample rate. The Cutoff dial maps linearly onto points 1 to about 30.8: p = 1 + 30 x cutoff/128, so one
+17), the last fixed at 22968.75 Hz. The cutoff in hertz does not depend on the sample rate (§1a). The Cutoff dial maps linearly onto points 1 to about 30.8: p = 1 + 30 x cutoff/128, so one
 dial step is 0.234 points, 0.078 octave. Between points, cos(w) and the pole radius are interpolated linearly in the
 point (not in frequency), as the instrument does.
+
+## 1a. The rate
+The table itself never changes with the sample rate: its cosines and pole radii are laid out for 46875 Hz. To keep the
+cutoff in hertz, the rate moves the control instead, by log2(46875/rate)/10 (three points an octave, 30 points to the
+whole control): +0.265 points at 44.1 kHz, -0.103 at 48 kHz. The control is then held between 0 and 1, so it stops on
+the last point. In the middle of the range this is the same cutoff as before; at the top it is not. At 44.1 kHz Cutoff
+127 lands exactly on the last point (22968.75 Hz on the table, 21609 Hz heard), where a table laid out at the running
+rate interpolated between the last two points at 0.77 and left a band pass there 5 dB louder than the reference's.
+At 48 kHz the top of the dial reaches 0.66 of the way to the last point (23520 Hz heard).
 
 ## 2. Resonance
 Nine rows, the dial's 0..127 spread over them as row = 8 x resonance/128 and interpolated. Each row is one Q at every

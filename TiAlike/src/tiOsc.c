@@ -340,14 +340,29 @@ void ti_osc_hyper(double density, double spread, tTiHyper * h) {
     }
 }
 
-// notes §9: Anti-alias off, each saw of the stack made on points of its own, as the classic saw is
-double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate) {
-    double sum = 0.0;
+// notes §4a: the sub's share and the saw's at every 16 steps of Sub Volume, each interpolated on its own
+static const double kHyperSubShare[9] = {0.0, 1.0 / 12.0, 1.0 / 6.0, 0.25, 0.35355339, 0.5, 0.70710678, 0.908, 1.0};
+static const double kHyperSawShare[9] = {1.0, 0.99652220, 0.98601330, 0.96824584, 0.93541435, 0.86602540, 0.70710678, 0.41887946, 0.0};
+
+static void hyper_shares(double subVolume, double * saw, double * sub) {
+    double x = fmin(fmax(subVolume, 0.0), 127.0) / 16.0;
+    int    k = (int)x;
+
+    *saw = kHyperSawShare[k] + ((x - k) * (kHyperSawShare[k + 1] - kHyperSawShare[k]));
+    *sub = kHyperSubShare[k] + ((x - k) * (kHyperSubShare[k + 1] - kHyperSubShare[k]));
+}
+
+// notes §9: Anti-alias off, each saw of the stack made on points of its own, as the classic saw is, its sub on the same points
+double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate, double subVolume) {
+    double sum = 0.0, sawShare, subShare;
+
+    hyper_shares(subVolume, &sawShare, &subShare);
 
     for (int i = 0; i < h->count; i++) {
         double inc = increment * h->ratio[i];
+        double saw = ti_osc_classic_points(&g[i], ti_osc_points_per_cycle(inc * rate), 0, 63.5, 64.0, phases[i], inc);
 
-        sum       += h->gain[i] * ti_osc_classic_points(&g[i], ti_osc_points_per_cycle(inc * rate), 0, 63.5, 64.0, phases[i], inc);
+        sum       += h->gain[i] * ((sawShare * saw) + (subShare * SAW_LEVEL * ti_osc_points_sub(&g[i])));
         phases[i] += inc;
         phases[i] -= floor(phases[i]);
     }
@@ -355,15 +370,22 @@ double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases
     return HYPER_LEVEL * sum;
 }
 
-double ti_osc_hyper_sample(const tTiHyper * h, double * phases, double increment) {
-    double sum = 0.0;
+double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume) {
+    double sum = 0.0, sawShare, subShare;
+
+    hyper_shares(subVolume, &sawShare, &subShare);
 
     for (int i = 0; i < h->count; i++) {
         double inc = increment * h->ratio[i];
+        double sub = (subShare > 0.0) ? (ti_osc_square(0.5 * (phases[i] + (odd[i] ? 1.0 : 0.0)), 0.5 * inc) / PULSE_LEVEL) : 0.0;
 
-        sum       += h->gain[i] * ti_osc_saw(phases[i], inc);
+        sum       += h->gain[i] * ((sawShare * ti_osc_saw(phases[i], inc)) + (subShare * SAW_LEVEL * sub));
         phases[i] += inc;
-        phases[i] -= floor(phases[i]);
+
+        if (floor(phases[i]) != 0.0) {
+            odd[i]     = !odd[i];
+            phases[i] -= floor(phases[i]);
+        }
     }
 
     return HYPER_LEVEL * sum;

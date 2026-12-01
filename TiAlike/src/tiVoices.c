@@ -26,6 +26,8 @@
 #define SUB_BLOCK             (32u)              // notes §4
 #define OUTPUT_GAIN           (-0.4155)          // notes §7: a sine at Patch Volume 127 and Filter 1 alone
 #define RING_GAIN             (3.0)              // notes §7
+#define RING_OTHER_PATH       (0.44157)          // notes §7d: -7.1 dB, the ring with either oscillator off Classic
+#define PM_PER_STEP           (0.010966)         // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
 #define NOISE_LEVEL           (0.719)            // notes §7
 #define SUB_SQUARE            (2.0 / 3.0)        // notes §7
 #define SUB_TRIANGLE          (2.62)             // notes §7
@@ -165,6 +167,33 @@ static const struct {
 static uint8_t page_byte(const tTiSound * s, tTiAt at) {
     return (at.page == 0) ? s->a[at.index] : ((at.page == 1) ? s->b[at.index] : s->c[at.index]);
 }
+
+#ifdef TI_STATE_DUMP
+#include <stdio.h>
+#include <stdlib.h>
+
+// tirender only (tools/do-tirender): TI_STATE=file writes per-block control words for offline comparison (tirender notes)
+static void state_dump(const tTiVoices * v, const tTiVoice * vc, const char * what, double a, double b) {
+    static FILE * f     = NULL;
+    static int    tried = 0;
+
+    if (!tried) {
+        tried = 1;
+        f     = getenv("TI_STATE") ? fopen(getenv("TI_STATE"), "w") : NULL;
+    }
+
+    if (f != NULL) {
+        fprintf(f, "%.6f %d %s %.6f %.6f\n", v->seconds, (int)(vc - v->voice), what, a, b);
+    }
+}
+
+// the cutoff control as the filter's index word: 1 + 30 x control points, in 256ths, from $100
+static double state_cutoff_index(double cutoff, double rate) {
+    double ctrl = fmin(fmax((cutoff / 128.0) + (log2(46875.0 / rate) / 10.0), 0.0), 1.0);
+
+    return fmin(256.0 + (ctrl * 7680.0), 7935.0);
+}
+#endif
 
 static double bipolar(uint8_t byte) {
     return ((double)byte - 64.0) / 64.0;
@@ -447,10 +476,12 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
         vc->grain[0][1] = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
 
         for (int k = 0; k < TI_HYPER_SAWS; k++) {   // tiOsc notes §4: the saws run free, whatever Init Phase says
-            vc->hyper[0][k] = fmod(0.618034 * (k + 1) * (vc->random + 2.0), 1.0);
-            vc->hyper[1][k] = fmod(0.414214 * (k + 1) * (vc->random + 2.0), 1.0);
+            vc->hyper[0][k]    = fmod(0.618034 * (k + 1) * (vc->random + 2.0), 1.0);
+            vc->hyper[1][k]    = fmod(0.414214 * (k + 1) * (vc->random + 2.0), 1.0);
+            vc->hyperOdd[0][k] = vc->hyperOdd[1][k] = false;
         }
 
+        vc->satState[2] = 0.0;           // notes §17a
         ti_filter_reset(&vc->filter);    // a voice starting from silence starts with a quiet filter
         ti_filter_reset(&vc->filter2);
         ti_filter_reset(&vc->filterB);
@@ -715,7 +746,12 @@ typedef struct {
     double          drive;     // 0..1
 } tTiFilterSet;
 
-#define RING_DC             (0.0006)
+#define RING_DC    (0.0006)
+
+// notes §7d: each oscillator model's working level against what it puts out (the ring and phase modulation use it)
+static double osc_working_share(uint8_t mode) {
+    return (mode == 0) ? 1.0 : 2.0;
+}
 
 #ifndef SAT_UNIT
 #define SAT_UNIT            TI_FIXED_UNIT
@@ -792,6 +828,10 @@ static double saturate(double x, uint8_t curve, double drive, double * state, do
         double u = fmin(fmax(x * SAT_UNIT, -1.0), 1.0);
         double y = ((0.975 * (1.0 - (drive * drive)) * u) + (drive * (1.0 + (0.96 * drive)) * (0.638 - fabs(u)))) / SAT_UNIT;
 
+        if (state[2] == 0.0) {              // notes §17a: through silence the blocker has settled on the fold's offset
+            state[1] = drive * (1.0 + (0.96 * drive)) * 0.638 / SAT_UNIT;
+            state[2] = 1.0;
+        }
         state[1] += (1.0 - exp(-2.0 * M_PI * SAT_RECTIFIER_DC / rate)) * (y - state[1]);
         return y - state[1];
     }
@@ -1408,12 +1448,27 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     double          g1        = balance_1(bal);
     double          g2        = balance_2(bal);
     double          oscLvl    = ti_osc_volume(s->a[36] + (MOD_DEPTH * mod[kDstOscVolume]));
-    double          subLvl    = ti_mix_level(s->a[34] + (MOD_DEPTH * mod[kDstSub]));
+    double          subVol    = s->a[34] + (MOD_DEPTH * mod[kDstSub]);
+    double          subLvl    = (s->c[30] == 0) ? ti_mix_level(subVol) : 0.0;   // notes §35: Classic only; a HyperSaw makes its own (tiOsc notes §4a)
     double          noise     = ti_mix_level(s->a[37] + (MOD_DEPTH * mod[kDstNoise]));
     double          color     = clamp(s->a[39] + (MOD_DEPTH * mod[kDstNoiseColor]), 0.0, 127.0);
     double          ring      = RING_GAIN * ti_mix_level((double)((s->a[0] < TI_FORMAT) ? s->a[38] : s->a[50]) + (MOD_DEPTH * mod[kDstRing]));
-    double          fmAmt     = fmax((double)s->a[27] / 127.0 + mod[kDstFm] + (bipolar(s->b[50]) * vc->velocity) + mod[kDstLfo2Fm] + ((bipolar(s->a[30]) + mod[kDstEnvFm]) * env), 0.0);
-    double          fm        = (s->c[35] == 1) ? 0.0 : fm_depth(fmAmt); // notes §21: a HyperSaw Osc 2 reads it as sync
+
+    if ((s->c[30] != 0) || (s->c[35] != 0)) {   // notes §7d: the other ring path, each model at its own level
+        ring *= RING_OTHER_PATH * osc_working_share(s->c[30]) * osc_working_share(s->c[35]);
+    }
+    // notes §14b: FM Amount's own word plus Velocity, the Filter Envelope and LFO 2, each through the 9-point curve, in depth units
+    double          fmDial    = modded(s->a[27], mod[kDstFm]);
+    double          fmExtra   = (curve9(kOffsetCurve, s->b[50]) * vc->velocity) + mod[kDstLfo2Fm] + (curve9(kOffsetCurve, modded(s->a[30], mod[kDstEnvFm])) * env);
+    double          fmAmt     = fmax((fmDial / 128.0) + fmExtra, 0.0);                                                   // the straight-line word: phase modulation and HyperSaw sync
+    double          fm        = (s->c[35] == 1) ? 0.0 : (32.0 * fmax((fm_depth(fmDial / 127.0) / 32.0) + fmExtra, 0.0)); // notes §21: a HyperSaw Osc 2 reads it as sync
+#ifdef TI_STATE_DUMP
+    state_dump(v, vc, "fm", fmax((fm_depth(fmDial / 127.0) / 32.0) + fmExtra, 0.0), fmAmt);
+#endif
+
+    if ((s->b[34] == 0) && ((s->c[35] == 2) || (s->c[35] == 3))) {   // notes §14a: FM Mode 0 on a Wavetable or Wave PWM Osc 2, not yet worked out - as it was
+        fm = fm_depth(fmax((fmDial / 127.0) + (bipolar(s->b[50]) * vc->velocity) + (mod[kDstLfo2Fm] + (vc->lfoFmRaw * ((2.0 * bipolar(s->a[87])) - curve9(kOffsetCurve, s->a[87])))) + (bipolar(modded(s->a[30], mod[kDstEnvFm])) * env), 0.0));
+    }
     double          syncUp    = ((s->c[35] == 1) && (fmAmt > 0.0)) ? pow(2.0, fmin(fmAmt * 127.0, 128.0) / 32.0) : 0.0;
     uint8_t         mode3     = s->b[41];
     double          lvl3      = (mode3 == 1) ? 0.0 : (OSC3_GAIN * clamp(s->b[42] + (MOD_DEPTH * mod[kDstOsc3Volume]), 0.0, 127.0));
@@ -1482,7 +1537,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            split     = (set->routing == eTiRoutingSplit);
     bool            useFm     = (fm != 0.0);
     bool            useO2     = (g2 != 0.0) || (ring > 0.0);
-    bool            useO1     = (g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0));   // tiOsc notes §9: the sub rides on Osc 1's points
+    bool            pm2       = (fmAmt > 0.0) && (table2 || pwm2) && (fmode != 0);                                                                     // notes §14a: a Wavetable or Wave PWM Osc 2 is phase modulated by Osc 1's own wave
+    double          pmDepth   = PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
+    bool            useO1     = (g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0)); // tiOsc notes §9: the sub rides on Osc 1's points
     bool            useO3     = (mode3 != 0) && (lvl3 != 0.0);
 
     bool            aliased   = !v->antiAlias; // tiOsc notes §9
@@ -1500,7 +1557,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         if (!useO1) {
             // silent
         } else if (hyper1) {
-            o1 = aliased ? ti_osc_hyper_points(&stack1, vc->hyperPoints[0], vc->hyper[0], inc1, v->rate) : ti_osc_hyper_sample(&stack1, vc->hyper[0], inc1);
+            o1 = aliased ? ti_osc_hyper_points(&stack1, vc->hyperPoints[0], vc->hyper[0], inc1, v->rate, subVol) : ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol);
         } else if (grain1 & 1) {
             o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1);
         } else if (grain1) {
@@ -1527,13 +1584,20 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             default: modulator = 0.5 + (0.5 * ti_osc_triangle(vc->phase[0]));
                 break;
         }
-        double i2        = inc2 * (1.0 + (fm * modulator));
+        double i2        = pm2 ? inc2 : (inc2 * (1.0 + (fm * modulator)));
         double o2        = 0.0;
 
         if (!useO2) {
             // silent
         } else if (hyper2) {
-            o2 = syncLevel * ((aliased && (syncUp <= 0.0)) ? ti_osc_hyper_points(&stack2, vc->hyperPoints[1], vc->hyper[1], i2, v->rate) : ti_osc_hyper_sample(&stack2, vc->hyper[1], (syncUp > 0.0) ? (i2 * syncUp) : i2));
+            o2 = syncLevel * ((aliased && (syncUp <= 0.0)) ? ti_osc_hyper_points(&stack2, vc->hyperPoints[1], vc->hyper[1], i2, v->rate, subVol) : ti_osc_hyper_sample(&stack2, vc->hyper[1], vc->hyperOdd[1], (syncUp > 0.0) ? (i2 * syncUp) : i2, subVol));
+        } else if (pm2 && pwm2) {
+            double pm      = pmDepth * o1;
+            double twin[2] = {wrap1(vc->twin[1][0] + pm), wrap1(vc->twin[1][1] + pm)};
+
+            o2 = ti_osc_wave_pwm(wt2, index2, smooth2, twin, width2, i2);
+        } else if (pm2) {
+            o2 = ti_osc_wavetable(wt2, index2, smooth2, wrap1(vc->phase[1] + (pmDepth * o1)), i2);
         } else if (grain2 & 1) {
             o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2);
         } else if (grain2) {
@@ -1931,8 +1995,9 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             mod[kDstRes1]      += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
             mod[kDstRes2]      += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
             mod[kDstLfo2Shape] += 0.5 * lfo[1] * bipolar(s->a[86]);
-            mod[kDstLfo2Fm]    += lfo[1] * bipolar(s->a[87]);
-            double lfoCut1 = 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[88], mod[kDstLfo2Cut1]));        // notes §12: Filter 1's alone, not carried by the link
+            mod[kDstLfo2Fm]    += 0.5 * lfo[1] * curve9(kOffsetCurve, s->a[87]);                       // notes §14b: in depth units
+            vc->lfoFmRaw        = 0.5 * lfo[1];                                                        // for FM Mode 0 on a Wavetable Osc 2 (notes §14a)
+            double lfoCut1 = 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[88], mod[kDstLfo2Cut1])); // notes §12: Filter 1's alone, not carried by the link
             mod[kDstCutoff2]   += 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[89], mod[kDstLfo2Cut2]));
             mod[kDstPan]       += 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[90], mod[kDstLfo2Pan]));
 
@@ -1963,30 +2028,35 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             env_shape_mod(&s->a[54], mod, kDstFAttack, v->rate, v->fixedPoint, false, &fenv);
             fenv.sustain    = clamp(s->a[56] + (MOD_DEPTH * mod[kDstFAttack + 2]), 0.0, 127.0) / 127.0;
             fenv.attackStep = attack_rate(s->a[54] + (MOD_DEPTH * mod[kDstFAttack])) / v->rate;
-            tTiEnv       ahead   = vc->filterEnv;
+            tTiEnv       ahead  = vc->filterEnv;
 
             for (uint32_t k = 0; k < n; k++) {
                 (void)ti_env_next(&ahead, &fenv);
             }
 
-            double       env     = ahead.level;
-            double       keyAmt  = KEY_DIAL_PER_SEMI * ((double)vc->pitch + ((double)s->a[93] - 64.0) - s->b[33]);   // notes §10
-            double       sign1   = (s->b[30] == 0) ? -1.0 : 1.0;
-            double       sign2   = (s->b[31] == 0) ? -1.0 : 1.0;
-            double       vel     = vc->velocity;
-            double       amt1    = sign1 * ti_env_amount(s->a[44] + (MOD_DEPTH * mod[kDstEnvAmt1])) * velocity_scale(s->b[54], vel) * env;
-            double       amt2    = sign2 * ti_env_amount(s->a[45] + (MOD_DEPTH * mod[kDstEnvAmt2])) * velocity_scale(s->b[55], vel) * env;
-            double       key1    = keyAmt * ((double)s->a[46] - 64.0) / 63.0;
-            double       key2    = keyAmt * ((double)s->a[47] - 64.0) / 63.0;
-            double       c1      = cutoff + (MOD_DEPTH * (mod[kDstCutoff1] + lfoCut1)) + amt1 + key1;
-            double       c2      = (s->b[32] != 0) ? (ti_voices_cutoff2(cutoff + (MOD_DEPTH * mod[kDstCutoff1]), cutoff2, true) + (MOD_DEPTH * mod[kDstCutoff2]) + amt2 + key2)
+            double       env    = ahead.level;
+            double       keyAmt = KEY_DIAL_PER_SEMI * ((double)vc->pitch + ((double)s->a[93] - 64.0) - s->b[33]);    // notes §10
+            double       sign1  = (s->b[30] == 0) ? -1.0 : 1.0;
+            double       sign2  = (s->b[31] == 0) ? -1.0 : 1.0;
+            double       vel    = vc->velocity;
+            double       amt1   = sign1 * ti_env_amount(s->a[44] + (MOD_DEPTH * mod[kDstEnvAmt1])) * velocity_scale(s->b[54], vel) * env;
+            double       amt2   = sign2 * ti_env_amount(s->a[45] + (MOD_DEPTH * mod[kDstEnvAmt2])) * velocity_scale(s->b[55], vel) * env;
+            double       key1   = keyAmt * ((double)s->a[46] - 64.0) / 63.0;
+            double       key2   = keyAmt * ((double)s->a[47] - 64.0) / 63.0;
+            double       c1     = cutoff + (MOD_DEPTH * (mod[kDstCutoff1] + lfoCut1)) + amt1 + key1;
+            double       c2     = (s->b[32] != 0) ? (ti_voices_cutoff2(cutoff + (MOD_DEPTH * mod[kDstCutoff1]), cutoff2, true) + (MOD_DEPTH * mod[kDstCutoff2]) + amt2 + key2)
                                             : (cutoff2 + (MOD_DEPTH * mod[kDstCutoff2]) + amt2 + key2);
-            double       r1      = res + (MOD_DEPTH * mod[kDstRes1]) + (128.0 * curve9(kOffsetCurve, s->b[56]) * vel);
-            double       r2      = res2 + (MOD_DEPTH * mod[kDstRes2]) + (128.0 * curve9(kOffsetCurve, s->b[57]) * vel);
-            double       drive   = fmax(0.0, ((double)modded(s->a[36], mod[kDstOscVolume]) - 64.0) / 64.0);   // notes §22a: the matrix moves the drive too
+            double       r1     = res + (MOD_DEPTH * mod[kDstRes1]) + (128.0 * curve9(kOffsetCurve, s->b[56]) * vel);
+            double       r2     = res2 + (MOD_DEPTH * mod[kDstRes2]) + (128.0 * curve9(kOffsetCurve, s->b[57]) * vel);
+            double       drive  = fmax(0.0, ((double)modded(s->a[36], mod[kDstOscVolume]) - 64.0) / 64.0);    // notes §22a: the matrix moves the drive too
             tTiFilterSet set;
 
             filter_set(v, s, clamp(c1, 0.0, CUTOFF_TOP), fmax(r1, 0.0), clamp(c2, 0.0, CUTOFF_TOP), fmax(r2, 0.0), balance + (MOD_DEPTH * mod[kDstFilterBalance]), drive, &set);
+#ifdef TI_STATE_DUMP
+            state_dump(v, vc, "cut", state_cutoff_index(c1, v->rate), state_cutoff_index(c2, v->rate));
+            state_dump(v, vc, "fenv", env, vc->filterEnv.level);
+            state_dump(v, vc, "aenv", vc->amp.level, 0.0);
+#endif
 
             tTiEnvShape  amp, e3, e4;
 

@@ -6,7 +6,24 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - T048: a zipper or tick (CT, 2026-11-12) - the pan slides across each block, as the reference's does (tiVoices notes §7c); Unison Pan Spread now follows the reference (§13), which gives back its full pan swing: check the tick by ear
 - Spitter (C110): its oscillators start almost in step and Osc 1 has vibrato, so the beating between them hangs on how their phases build up through the opening glide - each oscillator's pitch and the level at a half-cycle start match the reference, the in-step case does not (the beating peaks about 0.1 s apart). Phobos (C094) +5.6 from another cause (LFO clocks, Env Mode)
 - Sync: the instrument's restart runs about one point late, leaving faint lines at every Osc 1 harmonic at whole-number ratios (-38 dB two octaves up); ours has none. Both Anti-alias modes otherwise done (tiOsc notes §2a, §9)
-- Filter 2 band pass at Cutoff 127 (linked): about 5 dB louder than the reference (within 0.5 dB at 64-115); Dgtalrido (C033) still 14.9 after the Split fix - recheck at its own settings. Wired (C127) reduces to four LFO 2 settings (LFO 2 to Osc Shape)
+- Dgtalrido (C033) still 14.9 after the Split fix - recheck at its own settings now the band pass at the top is right (tiFilter notes §1a). Wired (C127) reduces to four LFO 2 settings (LFO 2 to Osc Shape)
+- Voltage (B120): arpeggiator user pattern (pattern 0) in an older-format Single - the instrument plays short notes every second sixteenth (at 0, ~214, ~428 ms, gates 40-80 ms at 140 BPM), ours one tied note; older Singles have no page D, so where the instrument's default user pattern comes from is the question (C062 too)
+- Rezonard (D095): triangle sub and ring together - the instrument adds harmonics 10-18 dB above ours at 500 Hz-8 kHz, only with both (each alone matches); likely a limit in the oscillator mix
+- Chris FM (D114): 5 dB quiet - Distortion curve 22 with Saturation curve 8 at Cutoff 10
+- "4" (B052): Osc 1 Wavetable Sync 46 with LFO 1's assign on Index 1 near full, Formant Shift 127
+- Flangepad (C053): 10 dB quiet - Filter 2 high pass with its envelope (79), keyfollow 127, Cutoff 2 21
+- LFantSqid (C070): Cutoff 0, Resonance 127, Saturation 2, Carrier Spread 127, slow filter attack, Env Velocity 127
+- Wakka 3 (A020): LFO 2 on wave 14 into Cutoff 1 (99), Filter 1 band pass, routing 1
+- DirtBox (F031): arpeggiator pattern 61 at clock 5, short release
+- Clouds (E020): FM Velocity on a Wavetable Osc 2 in FM Mode 0 (see the FM Mode 0 line)
+- Ring with Simple Grain or Formant on Osc 1 (2026-11-30): 5 dB low against a HyperSaw Osc 2, 1-2 dB against another Simple model, and 4-5 dB low against a Classic saw (right against a Classic sine) - its working signal is not its output (tiVoices notes §7d)
+- FM Mode 0 on a Wavetable or Wave PWM Osc 2: phase modulation on the instrument, 10.16 x deeper with a sine modulator, but with Wavetable 31 on Osc 1 only the even sidebands remain - its modulator is some other shape; kept as frequency modulation meanwhile (tiVoices notes §14a). Test Singles ChimePad, CultOrgn, RingOrgn, VelFmBas (E017, F026, E082, E114)
+- FM into a Grain or Formant Osc 2: not yet measured as phase modulation (tiVoices notes §14a); Grain Complex at FM 24 looks like a Wavetable at 48
+- Saturation Rectifier (curve 7): upper bands 2-4 dB low at Osc Volume 88-107, 2-11 dB high at 127 with the filter open
+- FMeUp (E031): 8.5 after the ring and FM fixes; what is left needs FM, ring and the moving Index together (each alone matches)
+- CoderArp (F020) and CoolChrd (F021): the arpeggiator - CoderArp's body is 5 dB loud with the arp on and 3 dB quiet with it off (pattern 18 at 140 BPM, Release 16)
+- Charactr (F019): 5 dB loud only with the effects on - Delay (Clock 17, Send 41) and Distortion curve 7 at Osc Volume 103
+- Crazike (E022): LFO 2 S&H in Env Mode holds one random value a note for Wavetable Index 1 and Osc Balance at full depth - the note's sound is whatever value comes up, on the instrument too; with that route held it matches (2.6)
 - Anti-alias Off: a lone HyperSaw saw aliases as the instrument's since 2026-11-12 (tiOsc notes §9); with several saws the energy between the harmonics is about 2 dB more than the instrument's even band-limited - the stack's spacing or levels, to check; FM mixed (ours 12 dB cleaner at C6, 11 dB dirtier at C7)
 - Arpeggiator built 2026-11-11 (tiArp notes): old-format Singles' user pattern (C062), C117 chord mode, Arp>Matrix's matrix source, the host song position as the pattern's phase while playing
 - Arpeggiator user pattern (2026-11-12: lengths in 64ths, 127 a tie): W107 S@y "TI" has one short step on and 31 off - the instrument keeps the note sounding through the off steps (no release at all), yet with only 2 steps it releases on the off step; W115 still cuts to silence near the pattern's restart where the instrument decays

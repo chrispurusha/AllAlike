@@ -76,6 +76,7 @@ typedef struct {
     double       index[2];    // notes §31: the wavetable Index each oscillator last played, ramped from
     bool         indexSet;
     double       hyper[2][TI_HYPER_SAWS];
+    bool         hyperOdd[2][TI_HYPER_SAWS];    // tiOsc notes §4a: which half of its sub square each saw is in
     double       twin[2][2];                    // notes §28: Wave PWM's two detuned copies of Osc 1 and Osc 2
     double       grain[2][3];                   // notes §29: the Complex models' half-rate phase and two drifts
     tTiOscPoints points[3];                     // tiOsc notes §9: Anti-alias off, Osc 1, 2 and 3
@@ -92,7 +93,8 @@ typedef struct {
     double       drift, driftStep;          // notes §7a: Osc 2 Detune's triangle, -1..1, and its step per second
     uint32_t     driftSeed;
     double       ringDc;
-    double       satState[2];
+    double       lfoFmRaw;             // LFO 2's word for the FM route, kept for FM Mode 0 on a Wavetable Osc 2
+    double       satState[3];          // [2]: notes §17a, the Rectifier's DC blocker already settled
     double       punchLeft;            // samples
     double       punchSign;
     double       syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample
