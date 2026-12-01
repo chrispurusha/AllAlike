@@ -17,7 +17,7 @@
 // Notes: Docs/code-notes/tiPatch.md - "// notes §k" refers there.
 
 #if defined (__linux__)
-#define _GNU_SOURCE   // dladdr, for the MPC build (notes §5a)
+#define _GNU_SOURCE    // dladdr, for the MPC build (notes §5a)
 #include <dlfcn.h>
 #endif
 #include <dirent.h>
@@ -678,6 +678,7 @@ void ti_preset_label(int number, char * out, size_t len) {
 }
 
 #if defined (__linux__)
+
 // notes §5a: on the MPC, Content/Presets.syx in the plug-in's own folder - the library is in <folder>/VST/
 const char * ti_presets_path(void) {
     static char path[1024];
@@ -695,10 +696,12 @@ const char * ti_presets_path(void) {
             *slash = '\0';
         }
     }
+
     strncat(path, "/Content/" PRESETS_FILE, sizeof(path) - strlen(path) - 1);
     return path;
 }
 #else
+
 const char * ti_presets_path(void) {
     static char path[1024];
 

@@ -262,6 +262,15 @@ Wavetable or Wave PWM Osc 2 in Mode 0 keeps the frequency modulation it had (old
 using it (ChimePad, CultOrgn, RingOrgn, VelFmBas) score as before. The depth is the sum of §14b with FM Amount as a
 straight line, Amount / 128, in place of its curve. Grain and Formant on Osc 2 are not yet measured this way.
 
+## 14a-ii. Phase modulation into Grain and Formant; its sign
+Every Osc 2 model other than Classic and HyperSaw takes FM Modes 1-3 as phase modulation at the Wavetable's depth, Grain
+and Formant included (2026-12-01). A Simple model's phase moves; a Complex model's half-rate phase moves by half as much
+and the waves inside both streams by the whole amount. The phase moves against Osc 1's wave (a rising modulator retards
+it): with a saw on Osc 1 the sidebands lean upwards, as the reference's do (within about 1 dB at FM 8, 16, 48, Modes 1
+and 2); with sines the sign cannot be heard. Against reference renders with a sine on Osc 1, Osc 2 two octaves up:
+Complex Grain within 1 dB at FM 16 and 48; Simple Grain and Formant exact below the carrier, a few dB apart where their
+formant's sidebands meet the carrier's; Complex Formant still 5-10 dB apart - open.
+
 ## 14b. How deep FM goes
 The depth is one sum, in the units where full FM Amount reaches 1/2: FM Amount through its 5-point curve (0, 1/32, 1/8,
 1/4, 1/2 at 0, 32, 64, 96, 128 - the swing of §14 over 32), plus FM Velocity x velocity, plus FM Env Amount x the

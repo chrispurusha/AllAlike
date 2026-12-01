@@ -746,10 +746,10 @@ double ti_osc_grain_window(double x) {
 }
 
 // notes §7: one grain a period, centred on the period's start, the wave read k times as fast
-double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment, double pm) {
+double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment) {
     double centred = (phase < 0.5) ? phase : (phase - 1.0);
 
-    return ti_osc_grain_window(2.0 * fabs(centred)) * ti_osc_wavetable(table, index, smooth, (k * centred) + pm, increment * k);
+    return ti_osc_grain_window(2.0 * fabs(centred)) * ti_osc_wavetable(table, index, smooth, k * centred, increment * k);
 }
 
 // notes §8: two streams of grains two periods long, one period apart, each fading into the other

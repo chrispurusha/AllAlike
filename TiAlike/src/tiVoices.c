@@ -22,23 +22,21 @@
 #include "tiFixed.h"
 #include "tiVoices.h"
 
-#define SMOOTH_S              (2048.0 / 46875.0) // notes §5
-#define SUB_BLOCK             (32u)              // notes §4
-#define OUTPUT_GAIN           (-0.4155)          // notes §7: a sine at Patch Volume 127 and Filter 1 alone
-#define RING_GAIN             (3.0)              // notes §7
-#define RING_OTHER_PATH       (0.44157)          // notes §7d: -7.1 dB, the ring with either oscillator off Classic
-#define PM_PER_STEP           (0.010966)         // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
-#define NOISE_LEVEL           (0.719)            // notes §7
-#define SUB_SQUARE            (2.0 / 3.0)        // notes §7
-#define SUB_TRIANGLE          (2.62)             // notes §7
-static int gPmWindow = 1, gPmInner = 0; static double gPmComplex = 1.4;   // EXPERIMENT
-#define PM_COMPLEX            (1.4)              // notes §14a: a Complex Grain or Formant Osc 2 takes phase modulation deeper
-#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))   // notes §6, §13a: 1.28 at a hard-panned side
-#define OSC3_GAIN             (0.01332)          // notes §7: of a sine, per step: Volume is a straight line
-#define PAN_HARD              (0.585)            // notes §7
-#define DC_BLOCK_HZ           (15.0)             // notes §7
-#define KEY_CENTRE            (60.0)             // notes §7
-#define TUNE_CENTS            (-1.12)            // notes §7
+#define SMOOTH_S              (2048.0 / 46875.0)        // notes §5
+#define SUB_BLOCK             (32u)                     // notes §4
+#define OUTPUT_GAIN           (-0.4155)                 // notes §7: a sine at Patch Volume 127 and Filter 1 alone
+#define RING_GAIN             (3.0)                     // notes §7
+#define RING_OTHER_PATH       (0.44157)                 // notes §7d: -7.1 dB, the ring with either oscillator off Classic
+#define PM_PER_STEP           (0.010966)                // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
+#define NOISE_LEVEL           (0.719)                   // notes §7
+#define SUB_SQUARE            (2.0 / 3.0)               // notes §7
+#define SUB_TRIANGLE          (2.62)                    // notes §7
+#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD)) // notes §6, §13a: 1.28 at a hard-panned side
+#define OSC3_GAIN             (0.01332)                 // notes §7: of a sine, per step: Volume is a straight line
+#define PAN_HARD              (0.585)                   // notes §7
+#define DC_BLOCK_HZ           (15.0)                    // notes §7
+#define KEY_CENTRE            (60.0)                    // notes §7
+#define TUNE_CENTS            (-1.12)                   // notes §7
 #define TUNE_SLOPE            (1.55)
 #define DETUNE_SLOPE          (1.393)
 #define FIRST_LAST_NOTE       (84)              // notes §10
@@ -1410,12 +1408,12 @@ static double noise_sample(tTiVoice * vc, double color, double rate) {
 static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const tTiFilterSet * set, const tTiEnvShape * amp, const tTiEnvShape * fenv,
                          const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, const double level[4]) {
     double          from[4];
-    { const char * x = getenv("TI_PMX"); if (x) { sscanf(x, "%d %d %lf", &gPmWindow, &gPmInner, &gPmComplex); } }   // EXPERIMENT
 
     for (int k = 0; k < 4; k++) {
         from[k]    = vc->outSet ? vc->out[k] : level[k];
         vc->out[k] = level[k];
     }
+
     vc->outSet      = true;
     drift_advance(vc, (double)frames / v->rate);
 
@@ -1550,7 +1548,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            useFm     = (fm != 0.0);
     bool            useO2     = (g2 != 0.0) || (ring > 0.0);
     bool            pm2       = (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                    // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
-    double          pmDepth   = PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
+    double          pmDepth   = -PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
     bool            useO1     = (g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0)); // tiOsc notes §9: the sub rides on Osc 1's points
     bool            useO3     = (mode3 != 0) && (lvl3 != 0.0);
 
@@ -1573,7 +1571,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (grain1 & 1) {
             o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1, 0.0);
         } else if (grain1) {
-            o1 = ti_osc_grain(wt1, index1, smooth1, gk1[0], vc->phase[0], inc1, 0.0);
+            o1 = ti_osc_grain(wt1, index1, smooth1, gk1[0], vc->phase[0], inc1);
         } else if (pwm1) {
             o1 = ti_osc_wave_pwm(wt1, index1, smooth1, vc->twin[0], width1, inc1);
         } else if (table1) {
@@ -1609,20 +1607,20 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
             o2 = ti_osc_wave_pwm(wt2, index2, smooth2, twin, width2, i2);
         } else if (pm2 && (grain2 & 1)) {
-            double pm   = gPmComplex * pmDepth * o1;
-            double g[3] = {wrap1(vc->grain[1][0] + ((gPmWindow ? 0.5 : 0.0) * pm)), vc->grain[1][1], vc->grain[1][2]};
+            double pm   = pmDepth * o1;
+            double g[3] = {wrap1(vc->grain[1][0] + (0.5 * pm)), vc->grain[1][1], vc->grain[1][2]};   // notes §14a: the half-rate phase and the waves inside both move
 
-            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, g, i2, gPmInner ? pm : 0.0);
+            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, g, i2, pm);
         } else if (pm2 && grain2) {
             double pm = pmDepth * o1;
 
-            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], wrap1(vc->phase[1] + (gPmWindow ? pm : 0.0)), i2, gPmInner ? pm : 0.0);
+            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], wrap1(vc->phase[1] + pm), i2);
         } else if (pm2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, wrap1(vc->phase[1] + (pmDepth * o1)), i2);
         } else if (grain2 & 1) {
             o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2, 0.0);
         } else if (grain2) {
-            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], vc->phase[1], i2, 0.0);
+            o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], vc->phase[1], i2);
         } else if (pwm2) {
             o2 = ti_osc_wave_pwm(wt2, index2, smooth2, vc->twin[1], width2, i2);
         } else if (table2) {
