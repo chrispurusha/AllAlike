@@ -84,8 +84,9 @@ typedef struct {
 } tTiHyper;
 
 void ti_osc_hyper(double density, double spread, tTiHyper * h);
-double ti_osc_hyper_sample(const tTiHyper * h, double * phases, double increment);
-double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate);
+// notes §4a: subVolume (0..127) crossfades each saw into a square an octave below it; odd tracks each saw's half of that square
+double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume);
+double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate, double subVolume);
 
 // notes §5: the Wavetable oscillator. index 0..127 runs through the table's frames, smooth 0..127 (Smooth)
 // The tables are built once, on a thread of their own that ti_osc_init() starts; until a table is ready

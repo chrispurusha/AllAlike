@@ -50,3 +50,6 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - A program change still waiting for its fade when a project loads no longer replaces the project's sound (plugin notes §10)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Dial values in their units, panel and host, while dragging too (2026-11-22, tiParams notes §4)
+- By ear against the instrument (2026-11-30): Crazike (E022) and GrokLead (E038) no longer carry a sub under their wavetables; HellGate (E040) and HypaFlow (E041) HyperSaws crossfade into their subs (tiOsc notes §4a); Glasofon (E034) loses its sub; CoderArp (F020) band pass at the top of the cutoff (tiFilter notes §1a)
+- By ear against the instrument (2026-11-30, later): FMeUp (E031) has its metallic ring back and its level (ring off Classic, tiVoices notes §7d); RingOrgn (E082) ring; FM on a Wavetable Osc 2 in FM Modes 1-3 now phase modulation - FMeUp, and any Single with Osc 2 Wavetable/Wave PWM and FM (§14a); CoderArp (F020) arp steps no longer open with a click (Rectifier saturation, §17a)
+- By ear (2026-11-30, last): FM from Velocity or the Filter Envelope on any Single - deeper than before on a Classic Osc 2, shallower on a Wavetable one (tiVoices notes §14b); EP3DogNyt (C050), TouchGate (C118), VelFmBas (E114)

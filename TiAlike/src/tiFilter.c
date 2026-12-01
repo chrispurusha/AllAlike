@@ -25,6 +25,7 @@
 #define POINT_1KHZ          (17)        // notes §1: third-octave centres, 1 kHz at point 17
 #define TOP_POINT_HZ        (22968.75)
 #define NYQUIST_SHARE       (0.49)
+#define DESIGN_RATE         (46875.0)                      // notes §1a: the rate the cutoff table is laid out for
 #define LADDER_G_LIFT       (1.00817)                      // notes §5: 2^((32/3) x 9/8192), the coefficient a shade above the exact resonance
 #define LADDER_SCALE        TI_FIXED_UNIT                  // notes §6: the oscillator's level inside the ladder
 #define LADDER_TAP1_GAIN    (0.70703125)                   // notes §5: the 1-pole tap's own scale
@@ -46,7 +47,7 @@ void ti_filter_tables(tTiFilterTables * t, double rate) {
 
     for (int p = 0; p < TI_FILTER_POINTS; p++) {
         double hz = (p == TI_FILTER_POINTS - 1) ? TOP_POINT_HZ : 1000.0 * pow(2.0, (p - POINT_1KHZ) / 3.0);
-        double w  = 2.0 * M_PI * fmin(hz, NYQUIST_SHARE * rate) / rate;
+        double w  = 2.0 * M_PI * hz / DESIGN_RATE;
 
         t->cosine[p] = cos(w);
 
@@ -112,10 +113,17 @@ void ti_filter_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double cuto
     }
     c->poles = 0u;
 
-    double point = 1.0 + (30.0 * fmin(fmax(cutoff, 0.0), 127.999) / 128.0);
+    // notes §1a: the rate moves the control, which then stops at the last point
+    double ctrl  = fmin(fmax((cutoff / 128.0) + (log2(DESIGN_RATE / t->rate) / 10.0), 0.0), 1.0);
+    double point = 1.0 + (30.0 * ctrl);
     double row   = 8.0 * fmin(fmax(resonance, 0.0), 127.999) / 128.0;
     int    p = (int)point, r = (int)row;
     double pf = point - p, rf = row - r;
+
+    if (p > TI_FILTER_POINTS - 2) {
+        p  = TI_FILTER_POINTS - 2;
+        pf = 1.0;
+    }
 
     if (r > TI_FILTER_ROWS - 2) {
         r  = TI_FILTER_ROWS - 2;
@@ -125,8 +133,8 @@ void ti_filter_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double cuto
     double half  = lerp(lerp(t->halfR2[r][p], t->halfR2[r][p + 1], pf), lerp(t->halfR2[r + 1][p], t->halfR2[r + 1][p + 1], pf), rf);
     double r2    = 2.0 * half;
 
-    c->a1    = -cs * (1.0 + r2);
-    c->a2    = r2;
+    c->a1 = -cs * (1.0 + r2);
+    c->a2 = r2;
 
     switch (mode) {
         case eTiFilterHighPass:

@@ -21,6 +21,16 @@ Sine, triangle and 62 spectral waves, the last held as 64 measured partials each
 ## 4. The HyperSaw
 Up to nine saws. Density reaches 2, 3, 4, 5, 6, 7, 8 and 9 saws at 32, 64, 80, 96, 104, 112, 120 and 127, and in between the next saw fades in, a little faster than a straight line in the dial, while the stack slides to stay centred. Power stays constant, each saw at 1 / sqrt(n). Spread sets the spacing: a straight line from 0 (all the saws at one pitch) to 1.09 cents at 32, then 3.50 cents at 64 and 1.79 times as much every 16 steps; fewer saws sit further apart (`kHyperWiden`). The stack sits 0.27 cents below the classic oscillator. The saws run free and never restart on a note, whatever Init Phase says (reference renders with the note at different times give different phase patterns), so at small spreads the level of any one note is down to chance. Measured at note 60; a lone saw is 1.066 of a classic one.
 
+## 4a. The HyperSaw's sub
+In HyperSaw mode Sub Volume does not add the classic sub: it crossfades every saw of the stack into a square one octave
+below that saw, flipping at the saw's wrap, at the saw's own peak level. Two curves over Sub Volume, each a straight
+line between its values at every 16 steps: the square's share 0, 1/12, 1/6, 1/4, 2^-1.5, 1/2, 2^-0.5, 0.908, 1, and the
+saw's sqrt(1 - square share^2) at the same steps - equal power at each step, but the two are interpolated apart, so at
+Sub 127 the saw is 1/16 of its 112 value (about 32 dB down) rather than the 19 dB down equal power would leave. Sub Shape
+plays no part (it is a square at either setting). It applies to Osc 1 and Osc 2 alike, whichever is a HyperSaw. Measured
+on the reference with one saw at note 48, Sub 0 to 127: the square's line at f/2 and the saw's at f and 3f within
+0.5 dB, the saw at Sub 127 within 1.5 dB.
+
 ## 5. The Wavetable oscillator
 A hundred tables, read with Wave Select choosing the table and Index moving through it. Each table has its own number
 of frames, from 2 to 44 (1016 in all), spread evenly over Index: frame k sits at Index k x 127 / (frames - 1).

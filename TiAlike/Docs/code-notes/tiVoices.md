@@ -140,6 +140,15 @@ A voice's pan and level are worked out once a block; the gains slide in a straig
 one's across the block, as the amplifier's level does. Held still, a fast LFO into Pan stepped the gains every block and
 ticked (T048, LFO 2 to Pan at full with a 9 Hz triangle, 2026-11-12). A new note starts on its own gains. The reference slides its pan smoothly too, sample by sample, whatever the Anti-alias setting (2026-11-12).
 
+## 7d. The ring with oscillators off Classic
+With both oscillators Classic the ring is the product of what they put out (§7). With either one in another model the
+reference forms the ring on a second path: the product of the two oscillators' working signals, at a gain 7.1 dB below
+the Classic one, where every model other than Classic works at twice the level it puts out (Simple Grain on Osc 1 at
+1.12 times, Simple Formant on Osc 1 at 1.25). So one Classic oscillator with any other rings 1 dB below the plain
+product, and two non-Classic ones 5 dB above it. Measured with the ring alone (Osc Volume 0, Ring 127), sines and lone
+saws at note 48, every pair of the eight models: within 0.5 dB except Simple Grain or Formant on Osc 1 against a
+HyperSaw on Osc 2 (5 dB low) and against another Simple model (1-2 dB low).
+
 ## 7b. The oscillators' Semitone; Osc 3's Detune
 No oscillator's Semitone is equal-tempered: within each octave it is a just ratio - 1, 17/16, 9/8, 6/5, 5/4, 4/3, 7/5,
 3/2, 8/5, 5/3, 7/4, 15/8 - with octaves exact; the table is in 1/65536ths of a semitone. Osc 1's and Osc 2's stop at 48
@@ -229,6 +238,29 @@ Osc 2's frequency swings by up to 15.75 times itself at full amount, through zer
 when Osc 1 restarts: with sync on, where the modulator sits against the restart decides the fundamental, and only from
 the peak does a synced Osc 2 match reference renders (20 dB too much fundamental before, C007).
 
+## 14a. FM into a Wavetable or Wave PWM Osc 2
+With Osc 2 in Wavetable or Wave PWM, FM moves its phase, not its frequency: the pitch stays put whatever the amount, and
+the sidebands are those of a sine phase modulation (Bessel levels) of the same depth whatever Osc 1's pitch. The
+modulator is Osc 1's own wave in every FM Mode, at its working level (§7d: twice what it puts out for any model other
+than Classic). The depth is a straight line in the amount: 0.0689 radians a step with a Classic sine on Osc 1 (0.0980
+with a Wavetable sine, the working-level ratio), so 8.8 radians at 127. Measured on the reference with sines, Osc 2 two octaves up: every sideband within 40 dB of the strongest within
+about 1 dB at amounts 4 to 80, Modes 1 to 3, both oscillators' models. Built for Modes 1-3 only. Mode 0 is phase
+modulation too on the reference, 10.16 times deeper with a sine on Osc 1 (0.70 a step up to FM 20), but its modulator
+is not simply Osc 1's wave: with Wavetable 31 on Osc 1 it leaves only the even sidebands. Until that is worked out a
+Wavetable or Wave PWM Osc 2 in Mode 0 keeps the frequency modulation it had (old units, as before §14b) - the Singles
+using it (ChimePad, CultOrgn, RingOrgn, VelFmBas) score as before. The depth is the sum of §14b with FM Amount as a
+straight line, Amount / 128, in place of its curve. Grain and Formant on Osc 2 are not yet measured this way.
+
+## 14b. How deep FM goes
+The depth is one sum, in the units where full FM Amount reaches 1/2: FM Amount through its 5-point curve (0, 1/32, 1/8,
+1/4, 1/2 at 0, 32, 64, 96, 128 - the swing of §14 over 32), plus FM Velocity x velocity, plus FM Env Amount x the
+Filter Envelope, plus LFO 2 (+-1/2) x its FM amount, each of those three through the 9-point bipolar curve (-1, -1/2,
+-1/4, -1/16, 0, 1/16, 1/4, 1/2, 1 at every 16 steps), never below 0. So full Env Amount or Velocity reaches twice what
+full FM Amount does, and through a curve, not in dial steps. Phase modulation (§14a) and a HyperSaw's sync (§21) take
+the same sum with FM Amount as a straight line (Amount / 128). Against the reference with a Classic carrier at Velocity
+90 and 102, Env Amount 80 and 96: within 1 dB in every band (they were 7-43 dB off in dial steps); with a Wavetable
+carrier the same within 1 dB.
+
 ## 15. Punch
 A decaying offset added to the oscillators, ahead of their high pass and the filters: full size from the start, its level Punch to the power 1.6 and Osc Volume, not Balance, its sign that of the wave's first sample, taken without the correction at a wave's edge. Its time constant is 0.4 ms at note 36, 2.4 times shorter an octave up.
 
@@ -243,6 +275,13 @@ Above Osc Volume 64 the drive sets two things across nine points: the gain into 
 Bit Reducer (8) rounds to a step set over nine points of drive: the step is 1 / (16384 n) in the instrument's units, n running 1/16, 1/32, 1/64, 1/128, 1/192, 1/256, 1/384, 1/512, 1/1024 and interpolated between. Its harmonics cannot be compared closely with reference renders (rounding a saw makes them depend on the exact level and phase), but its level is within 0.6 dB.
 
 Low Pass and High Pass (11 and 13, and 12 and 14 with key follow) are bilinear one-poles: low pass y = q (x + x[-1]) + (1 - 2q) y[-1], high pass y = (1 - q)(x - x[-1]) + (1 - 2q) y[-1]. The corner moves over the digital filters' 32 third-octave points (tiFilter notes §1), from 19.7 Hz to 22969 Hz, q = t / (1 + t) with t = tan(pi f / rate) at each point and interpolated between them. The point is 31 x control, the control 1 - drive for low pass and drive for high pass, so low pass closes and high pass opens as Osc Volume rises above 64; key follow adds (note - 60) x 0.535 / 128, about half an octave of corner per octave of note. Against reference renders, a saw at Osc Volume 72-120 and notes 48 and 72: levels within 0.7 dB and harmonics within 1 dB where the oscillator itself agrees (median error 0.95 dB, was 2.9).
+
+## 17a. The Rectifier at a note's start
+The Rectifier's fold carries a constant offset, drive x (1 + 0.96 drive) x 0.638, there even in silence, and its DC
+blocker takes it out. On the instrument a voice runs on through silence, so by the time a note starts the blocker has
+long settled on that offset. A voice here that starts from silence starts its blocker there too; from zero, every note
+opened with the whole offset decaying over 11 ms - up to 20 dB over the reference in the first 6 ms at Osc Volume 107
+(CoderArp, F020, where the arpeggiator gives every step a fresh voice).
 
 ## 18. The end of the chain
 It clips hard at full scale. There is no limiter: a quiet note under a loud chord is not turned down, and recovers the moment the chord stops.
@@ -327,3 +366,9 @@ voice like any other note, and the old one sounds on until its key (or the pedal
 the voices already on it - held, pedal-held or releasing, one per unison voice - and starts the note on them as on a
 stolen voice (§9); any voice on the key that is left over is let go. With a sustain pedal and a long release, Stack
 piles up a voice for every strike; Piano keeps it to the unison count. Mono modes are untouched.
+
+## 35. The sub oscillator follows Osc 1's mode
+The classic sub sounds only while Osc 1 is Classic. With Osc 1 in Wavetable, Wave PWM or any Grain or Formant mode the
+reference plays no sub at all, at any Sub Volume, whatever Osc 2 does: measured at note 48, Sub 0 and Sub 127 render
+the same there. A HyperSaw, on either oscillator, turns Sub Volume into its own crossfade instead (tiOsc notes §4a),
+and with Osc 1 a HyperSaw there is no classic sub on top.

@@ -371,3 +371,58 @@ carries no ring; ours sent both through Filter 1 and kept the ring. Fixed (tiVoi
   Start phases now go through `wrap1()`. Over 30 offline onsets (Punch off) the worst sample-to-sample jump fell from
   8.2x the steady state to 2.0x, the same as Anti-alias Off. A126 also has Punch at 64, a deliberate click at the start
   of every note, in both modes.
+
+## 2026-11-30 Bank E/F listening (CT) - sub, HyperSaw sub, cutoff top
+- CT compared E022, E031, E032, E034, E038, E040, E041, F013, F019-F021 with the reference. Scored at note 48 and taken
+  apart by reverting settings one at a time, then cut down to the fewest settings that keep the error.
+- **The classic sub only with Osc 1 Classic** (tiVoices notes §35). Crazike (E022) and GrokLead (E038) both cut down to
+  Sub + Osc 1 in Wavetable: the reference plays no sub at all with Osc 1 in Wavetable, Wave PWM, Grain or Formant, at
+  any Sub Volume and whatever Osc 2 does; ours played it at full level (70-100 dB over the reference in the upper bands
+  of a sine wavetable). Glasofon (E034): 11.3 -> 4.1, level +4.2 -> +0.5 dB.
+- **The HyperSaw's own sub** (tiOsc notes §4a). HellGate (E040) and HypaFlow (E041) cut down to Osc 2 in HyperSaw. In
+  HyperSaw mode Sub Volume crossfades each saw into a square an octave below it (equal power at every 16 steps, the two
+  curves interpolated apart; Sub Shape ignored; Osc 1 and Osc 2 alike). Ours added the classic sub to Osc 1 only and
+  left the saws at full level. Now within 0.5 dB from Sub 0 to 127, Anti-alias on and off. HellGate 11.2 -> 9.3,
+  GrokLead's level -0.8 -> +0.4 dB.
+- **The cutoff's top** (tiFilter notes §1a). CoderArp (F020) cut down to Filter 2 Mode 2 at Init's Cutoff 127: the
+  band pass at the very top was 5 dB louder than the reference's, and the high pass at 124 5-7 dB loud in every band.
+  The table is laid out for 46875 Hz and the rate moves the control (+0.265 points at 44.1 kHz), which then stops at
+  the last point; ours had a table at the running rate. Band pass at 127 now +1 dB, high pass at 124 within 0.5 dB,
+  low pass and band stop unchanged. CoderArp itself is mostly the arpeggiator (todo).
+- Filter 1 Env Polarity, suspected first for Crazike, matches on its own (amounts 64-127, both polarities).
+- Still open (todo): ring with non-Classic oscillators (FMeUp's metallic part), FMeUp's level, Crazike's random S&H
+  route, the arpeggiator in CoderArp and CoolChrd, Charactr's effects. Formerlo (E032) and BittBass (F013) score
+  well at note 48 (2.0 / 1.3 and 3.3 / 0.8) - the "higher pitch component" and "extra tone" need the notes CT played.
+
+- Banks A-F before and after (note 48, FX off): medians A 7.4 -> 7.4, B 5.9 -> 6.0, C 5.2 -> 5.2, D 5.1 -> 5.2,
+  E 5.6 -> 5.2, F 4.8 -> 4.9; 36 Singles better by more than 1, 28 worse. Best: Bellfire (E007) 16.1 -> 2.2, Mettler
+  17.6 -> 5.2, SinePad 18.4 -> 6.6, DampPtch 12.1 -> 0.9, MWQuant 11.3 -> 1.9. The worse ones were checked: GianaArp,
+  Sick SQ and Aliens play no sub on the reference either (Sub on and off render the same there), and two HyperSaws
+  with Sub 127 match the reference within 0.6 dB at Balance 0, 64 and 127 - so TriblZap, HyperSqr, Misty, GianaArp and
+  Sick SQ show errors the extra sub used to cover, as GrokLead did. The "10"/"12"/"15" test Singles in bank A move by
+  chance (random parts).
+
+## 2026-11-30 (later) Ring, FM into Wavetables, the Rectifier's start
+- **Ring off Classic** (tiVoices notes §7d). With either oscillator off Classic the instrument rings on a second path:
+  the product of the two oscillators' working signals, 7.1 dB below the Classic path, where every model but Classic
+  works at twice what it puts out. Ring alone (Osc Volume 0) over all 64 model pairs with sines and lone saws: within
+  0.5 dB except Simple Grain/Formant on Osc 1 (todo). FMeUp (E031): level -4.9 -> 0.0 dB, the metallic part back.
+- **FM into a Wavetable or Wave PWM Osc 2 is phase modulation** (§14a): the pitch stays, the sidebands are a sine PM's,
+  the modulator is Osc 1's own wave in every FM Mode at its working level, 0.0689 rad a step (Mode 0 10.16x deeper).
+  Every sideband within about 1 dB at amounts 4-80. Ours had frequency modulation by a triangle. FMeUp 12.2 -> 8.5.
+  Built for Modes 1-3: with Mode 0 too, four Singles whose FM comes from Velocity or the envelope regressed (ChimePad
+  4.3 -> 17.2), and those sources turned out not to follow the dial's steps (todo).
+- **Rectifier saturation at a note's start** (§17a): the fold's offset is there in silence, so the instrument's DC
+  blocker is settled when a note starts; ours started at zero and opened every note up to 20 dB loud for 11 ms
+  (CoderArp F020 gives every arp step a new voice).
+- HyperSaw at Spread 0: the level is the saws' fixed start phases (all at one pitch) - chance, as notes §4 says;
+  ours happens to add Osc 2's stack nearly in step (+14 dB at Density 127). Not a law; left.
+- **FM depth is one sum in depth units** (tiVoices notes §14b): FM Amount through its own curve, Velocity, Filter
+  Envelope and LFO 2 each through the 9-point bipolar curve; phase modulation and HyperSaw sync take FM Amount as a
+  straight line instead. Velocity and Env Amount FM were 7-43 dB off (in dial steps, before the curve); now within 1 dB
+  on Classic and Wavetable carriers.- Banks A-F after this round (against the start of it): E median 5.2 -> 4.9, others unchanged; 30 better by more than 1
+  (Caustic 61 -> 2.5, Launch 11.6 -> 2.9, RingOrgn 12.6 -> 4.8, GrokLead 9.4 -> 3.3, DrummerG8 10.3 -> 3.9, FMeUp 12.2 ->
+  8.5), 16 worse. EP3DogNyt (C050) and TouchGate (C118) use FM Velocity on a Classic carrier and scored better on the old
+  law; the law itself matches the reference in Modes 0-2 at those settings, so what is left there is elsewhere (both ring
+  at 127). The rest of the worse rows are the bank-A test Singles and the Init Single, which have random parts.
+
