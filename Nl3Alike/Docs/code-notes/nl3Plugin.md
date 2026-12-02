@@ -64,6 +64,10 @@ The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 202
 Sn2Alike's), so the loudest sounds stay under a host's full scale. It is applied after the output ceiling, so the instrument's clipping is unchanged; `tools/nl3render` renders the engine itself
 and so keeps the instrument's level for comparisons.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
+above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
+the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+
 ## 17. A non-finite sample (2026-11-16)
 If the voices ever return a sample that is not a finite number, the block is zeroed before the effects and the
 resampler see it and every voice is cleared (Unison's rings included), with a log line - otherwise one bad value

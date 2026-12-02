@@ -40,7 +40,6 @@ static double random_bipolar(uint32_t * s) {
 
 void ti_lfo_trigger(tTiLfo * l, double phase, uint32_t seed) {
     l->phase = phase;
-    l->fade  = 0.0;
     l->spent = false;
     l->seen  = 0.0;
     l->start = phase;
@@ -120,11 +119,6 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
             v = l->pinned ? 2.0 : ((l->spent ? shape_value(l, s, (l->start > 0.0) ? (l->start - 1e-9) : (1.0 - 1e-9)) : v) + 1.0);
         }
     }
-
-    if (s->fadeStep > 0.0) {
-        l->fade = fmin(1.0, l->fade + s->fadeStep);
-        v      *= l->fade;
-    }
-    l->value = v;
+    l->value  = v;
     return v;
 }

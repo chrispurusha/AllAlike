@@ -1671,7 +1671,8 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     double         fadeOut1  = (p->noteCount > 0) ? voice_fade_out(p, kP2ParamOsc1Fade) : 1.0;
     double         fadeOut2  = (p->noteCount > 0) ? voice_fade_out(p, kP2ParamOsc2Fade) : 1.0;
     bool           steps     = anomalies_on(p);
-    double         master    = pow(plain(p, kP2ParamMaster) / 127.0, 2.0); // notes §19
+    double         master    = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);                    // notes §19
+    double         headroom  = (plain_int(p, kP2ParamHeadroom) != 0) ? 1.0 : OUTPUT_HEADROOM; // notes §19: GLOBAL's Headroom
     int            tick      = steps ? (int)lround(CONTROL_TICK_SECONDS * p->sampleRate) : 1;
     double         smooth    = 1.0 - exp(-1.0 / (CONTROL_SMOOTH_SECONDS * p->sampleRate));
 
@@ -1897,7 +1898,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
             recover_signal_path(p, acc);
             acc = 0.0;
         }
-        float  sample = (float)(OUTPUT_HEADROOM * OUTPUT_GAIN * acc * master);
+        float  sample = (float)(headroom * OUTPUT_GAIN * acc * master);
 
         for (uint32_t ch = 0; ch < numOut; ch++) {
             if ((out != NULL) && (out[ch] != NULL)) {
@@ -1935,7 +1936,7 @@ static void preset_change(tP2Plugin * p, int number) {
     }
 
     for (uint32_t id = 0; id < kP2ParamCount; id++) {
-        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHwLink)
+        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHeadroom) || (id == kP2ParamHwLink)
            || (id == kP2ParamHwChannel) || (id == kP2ParamMaster) || (id == kP2ParamMasterTune) || (id == kP2ParamTranspose)
            || (id == kP2ParamControlX) || (id == kP2ParamControlXIn)
            || (id == kP2ParamProgram) || (id == kP2ParamBank) || ((id >= kP2ParamPitchBend) && (id <= kP2ParamSustain)) || (values[id] == p->param[id])) {
@@ -1999,11 +2000,12 @@ static tP2DriveCurve shared_curve(const tP2Plugin * p) {
 
 // notes §60: the mixed voices through the one drive, then the VCA and pan they share, added to the output
 static void bus_render(tP2Plugin * p, float ** out, uint32_t numOut, uint32_t at, uint32_t frames) {
-    tP2Bus *      b      = p->busOwned;
-    tP2DriveCurve curve  = shared_curve(p);
-    double        base   = plain(p, kP2ParamDrive) + p->mod[eModDrive];
-    double        master = pow(plain(p, kP2ParamMaster) / 127.0, 2.0); // notes §19
-    uint32_t      os     = (uint32_t)p->oversample;
+    tP2Bus *      b        = p->busOwned;
+    tP2DriveCurve curve    = shared_curve(p);
+    double        base     = plain(p, kP2ParamDrive) + p->mod[eModDrive];
+    double        master   = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);                    // notes §19
+    double        headroom = (plain_int(p, kP2ParamHeadroom) != 0) ? 1.0 : OUTPUT_HEADROOM; // notes §19: GLOBAL's Headroom
+    uint32_t      os       = (uint32_t)p->oversample;
 
     for (uint32_t f = 0; f < frames; f++) {
         uint32_t last   = (f * os) + os - 1;
@@ -2034,7 +2036,7 @@ static void bus_render(tP2Plugin * p, float ** out, uint32_t numOut, uint32_t at
             memset(b->history, 0, sizeof(b->history));
             acc = 0.0;
         }
-        double   sample = OUTPUT_HEADROOM * OUTPUT_GAIN * acc * master;
+        double   sample = headroom * OUTPUT_GAIN * acc * master;
         double   g      = b->gain[last];
 
         for (uint32_t ch = 0; ch < numOut; ch++) {
@@ -2348,7 +2350,7 @@ static void p2_panel_init(void) {
 
 // What a sound carries: everything but the plug-in's own settings and the program change's two
 static bool sound_param(uint32_t id) {
-    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHwLink)
+    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHeadroom) && (id != kP2ParamHwLink)
            && (id != kP2ParamHwChannel) && (id != kP2ParamMaster) && (id != kP2ParamMasterTune) && (id != kP2ParamTranspose)
            && (id != kP2ParamControlX) && (id != kP2ParamControlXIn)
            && (id != kP2ParamProgram) && (id != kP2ParamBank) && ((id < kP2ParamPitchBend) || (id > kP2ParamSustain));
@@ -3038,23 +3040,23 @@ static const tSynthLibPluginDesc gDescriptor = {
 #endif
 
     .cb                 = {
-        .create      = p2_create,
-        .destroy     = p2_destroy,
-        .prepare     = p2_prepare,
-        .setActive   = p2_set_active,
-        .reset       = p2_reset,
-        .process     = p2_process,
-        .noteOn      = p2_note_on,
-        .noteOff     = p2_note_off,
+        .create       = p2_create,
+        .destroy      = p2_destroy,
+        .prepare      = p2_prepare,
+        .setActive    = p2_set_active,
+        .reset        = p2_reset,
+        .process      = p2_process,
+        .noteOn       = p2_note_on,
+        .noteOff      = p2_note_off,
         .polyPressure = p2_poly_pressure,
-        .setParam    = p2_set_param,
-        .getParam    = p2_get_param,
-        .midiMapping = p2_midi_mapping,
-        .getState    = p2_get_state,
-        .setState    = p2_set_state,
-        .paramText   = p2_param_text,
+        .setParam     = p2_set_param,
+        .getParam     = p2_get_param,
+        .midiMapping  = p2_midi_mapping,
+        .getState     = p2_get_state,
+        .setState     = p2_set_state,
+        .paramText    = p2_param_text,
 #ifndef P2_NO_EDITOR
-        .createView  = p2_create_view,
+        .createView   = p2_create_view,
 #endif
     }
 };

@@ -39,11 +39,12 @@ The last tab. Its sections, in this order:
    | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back |
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
    | Maths | FLOAT / FIXED | where the instrument's fixed-point arithmetic is built |
+   | Headroom | -6 DB / 0 DB | -6 DB, the default, 6 dB under the instrument's level; 0 DB at its level, to compare directly (2026-12-02) |
    | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump (Pulse2Alike); Delay, Reverb (TiAlike) |
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
-   (Pulse2Alike: its Oversample does that job). Maths is the last of the four, so a plug-in without it just goes on
-   to its own (Pulse2Alike, Sn2Alike).
+   (Pulse2Alike: its Oversample does that job). Headroom follows Maths, or Anti-alias's place where there is no Maths
+   (Pulse2Alike, ProphAlike, whose Maths sits on its own page), and then the plug-in's own.
 
 2. **HARDWARE** - only in a plug-in that can follow its instrument: Link, Channel, and SysEx ID, a list (not the MIDI port, which is the MIDI menu's; the instrument's SysEx
    device id) where it is a setting of its own (Nl3Alike; on the Supernova II it is the Global MIDI channel). Link is here and nowhere else - no Link HW button in the patch bar (CT 2026-11-17). When Link is on
@@ -72,10 +73,10 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 
 | | PLUG-IN | HARDWARE | then |
 |---|---|---|---|
-| Nl3Alike | Voices, Same Note, Anti-alias, Maths | Link, Channel, SysEx ID | - |
-| Sn2Alike | Voices, Same Note, Anti-alias | Link, Channel | PLAY (Mode, Trigger), EFFECTS, PAN |
-| Pulse2Alike | Voices, Same Note, (empty), OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
-| TiAlike | Voices, Same Note, Anti-alias, Maths, Delay, Reverb | Link | PLAY, UNISON, CONTROL |
+| Nl3Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel, SysEx ID | - |
+| Sn2Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel | PLAY (Mode, Trigger), EFFECTS, PAN |
+| Pulse2Alike | Voices, Same Note, (empty), Headroom, OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
+| TiAlike | Voices, Same Note, Anti-alias, Maths, Headroom, Delay, Reverb | Link | PLAY, UNISON, CONTROL |
 | ModAlike | Anti-alias, Maths, Rate, Stage (an effect: no Voices or Same Note) | - | - |
 
 UltraAlike waits for its GUI overhaul (its `Docs/todo.md`: plug-in settings are a section called GLOBAL). OneShot checked 2026-11-17: one page, no plug-in settings or hardware, so no GLOBAL page. Saved projects from

@@ -77,6 +77,7 @@ enum {
     kUaParamVoiceLimit,      // uaBankVoice notes §11: voices at most, the steal rule and Same Note
     kUaParamSteal,
     kUaParamSameNote,
+    kUaParamHeadroom,     // notes §18: GLOBAL, the output 6 dB down or at the instrument's level; appended
     kUaParamCount
 };
 

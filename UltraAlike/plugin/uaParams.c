@@ -87,6 +87,7 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamVoiceLimit,   "Voice Limit",     "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
     {kUaParamSteal,        "Steal",           "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
     {kUaParamSameNote,     "Same Note",       "Same",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
+    {kUaParamHeadroom,     "Headroom",        "Head",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
 };
 
 static const char *const kOffOn[]    = {"Off", "On"};
@@ -98,6 +99,7 @@ static const char *const kSatModes[] = {"Classic", "Drums", "Tape"};
 static const char *const kPolarity[] = {"Normal", "Inverted"};
 static const char *const kSteal[]    = {"Released", "Oldest"};
 static const char *const kSameNote[] = {"Stack", "Piano"};
+static const char *const kHeadroom[] = {"-6 dB", "0 dB"};
 static const char *const kSolo[]     = {"Off", "Multi Trig", "Melody Last", "Melody Low", "Melody High", "Synth Last", "Synth Low", "Synth High", "Fingered"};
 
 static long step_of(uint32_t id, double normalized) {
@@ -377,6 +379,10 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
             snprintf(out, len, "%s", kSameNote[step > 0]);
             break;
 
+        case kUaParamHeadroom:
+            snprintf(out, len, "%s", kHeadroom[step > 0]);
+            break;
+
         case kUaParamVoiceLimit:
             snprintf(out, len, "%ld", 1 + step);
             break;
@@ -464,8 +470,8 @@ static const tUaControl kEnvLevel[]   = {
     DIAL(kUaParamDcy2Level, "Dcy2"), DIAL(kUaParamRls1Level, "Rls1"), DIAL(kUaParamRls2Level, "Rls2"),DIAL(kUaParamEnvDepth,  "Depth"),
 };
 static const tUaControl kGlobal[]     = {  // notes §13
-    TOGGLE(kUaParamAntiAlias, "Anti-alias"), CHOICE(kUaParamPolarity, "Polarity", kPolarity),
-    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,    "Steal",    kSteal),   CHOICE(kUaParamSameNote,"Same Note", kSameNote),
+    TOGGLE(kUaParamAntiAlias, "Anti-alias"), CHOICE(kUaParamHeadroom, "Headroom", kHeadroom), CHOICE(kUaParamPolarity, "Polarity",  kPolarity),
+    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,    "Steal",    kSteal),    CHOICE(kUaParamSameNote, "Same Note", kSameNote),
 };
 #define COLOUR_PITCH    {0.90, 0.70, 0.30}
 static const tUaSection kOscPage[]    = {   // notes §12: the pages in the Alikes' common order (uaDraw notes §22)

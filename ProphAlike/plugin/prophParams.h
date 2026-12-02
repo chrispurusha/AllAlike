@@ -207,6 +207,7 @@ enum {
     kProphParamAmpAttackLevel,
     kProphParamAmpBreak,
     kProphParamAmpSlope,
+    kProphParamHeadroom,       // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kProphParamCount
 };
 

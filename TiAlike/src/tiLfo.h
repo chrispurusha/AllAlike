@@ -29,7 +29,6 @@ typedef struct {
     double   start, run;           // notes §2: Env Mode's start phase, and how far it has gone since
     bool     wraps, spent;
     bool     pinned;               // tiVoices notes §13: held at the top of Env Mode
-    double   fade;                 // LFO 3's fade-in, 0..1
     uint32_t noise;
     double   value;                // -1..1 as last computed
 } tTiLfo;
@@ -39,7 +38,6 @@ typedef struct {
     int    shape;        // the panel's list: sine, triangle, saw, square, S&H, S&G, then the waves
     double contour;      // -1..1
     bool   envMode;
-    double fadeStep;     // per tick; 0 none
 } tTiLfoShape;
 
 double ti_lfo_rate_hz(double dial);

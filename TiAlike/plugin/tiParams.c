@@ -313,6 +313,7 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamB17ArpClock,                     "Arp Clock",               "Clock",             eSynthLibUnitIndexed,   0.0,          17.0,                                        0.235294,                17, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kTiParamAntiAlias,                       "Anti-alias",              "AA",                eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamSameNote,                        "Same Note",               "Same",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamHeadroom,                        "Headroom",                "Head",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -323,6 +324,7 @@ static const char *const kRoutings[]                    = {"SER4", "SER6", "PAR4
 static const char *const kOffOn[]                       = {"OFF", "ON"};
 static const char *const kArithmetic[]                  = {"FLOAT", "FIXED"};
 static const char *const kSameNote[]                    = {"STACK", "PIANO"};
+static const char *const kHeadroom[]                    = {"-6 DB", "0 DB"};
 static const char *const kModels[]                      = {"CLASSIC", "HYPER", "WAVE", "PWM", "GRAIN", "GRAIN+", "FORMANT", "FORM+"};
 static const char *const kUnison[]                      = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const char *const kSubShapes[]                   = {"SQUARE", "TRI"};
@@ -522,6 +524,7 @@ static const tTiControl  kVoices[]                      = {
     {kTiParamSameNote,   "Same Note",  eTiControlChoice,                 1, 0.0, kSameNote  },
     {kTiParamAntiAlias,  "Anti-alias", eTiControlChoice,                 1, 0.0, kOffOn     },
     {kTiParamArithmetic, "Maths",      eTiControlChoice,                 1, 0.0, kArithmetic},
+    {kTiParamHeadroom,   "Headroom",   eTiControlChoice,                 1, 0.0, kHeadroom  },
     {kTiParamDelayOn,    "Delay",      eTiControlChoice,                 1, 0.0, kOffOn     },
     {kTiParamReverbOn,   "Reverb",     eTiControlChoice,                 1, 0.0, kOffOn     },
 };
@@ -872,7 +875,7 @@ static bool half_text(double mul, char * out, size_t len) {
 static tTiEnvShape env_at(double attack, double fall, double sustainTime) {
     tTiEnvShape shape;
 
-    ti_env_shape(attack, fall, 64.0, sustainTime, fall, UNIT_RATE, &shape);
+    ti_env_shape(attack, fall, 64.0, sustainTime, fall, UNIT_RATE, true, &shape);   // the amplifier's Attack is the only attack read here
     return shape;
 }
 

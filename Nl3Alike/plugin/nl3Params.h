@@ -273,6 +273,7 @@ enum {
     kNl3ParamArpMask15,
     kNl3ParamArpMask16,
     kNl3ParamPressure,                          // channel pressure, the aftertouch morph's source (voices notes §25)
+    kNl3ParamHeadroom,                          // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kNl3ParamCount
 };
 

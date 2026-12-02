@@ -105,8 +105,9 @@ typedef struct {
     double       filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
     bool         filtGainSet;
     tTiLfo       lfo[3];
-    tTiFilter    filter, filter2, filterB;  // filterB: Filter 1's second section in Serial 6
-    uint64_t     started;                   // for stealing the oldest
+    double       lfo3Fade;                 // notes §37: LFO 3's fade-in, from -1/8 up to 1
+    tTiFilter    filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
+    uint64_t     started;                  // for stealing the oldest
 } tTiVoice;
 
 // A Single as the voices read it: pages A, B and C (notes §3)

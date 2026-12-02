@@ -303,11 +303,13 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
+        float headroom = (t->values[kNl3ParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;   // the GLOBAL page's Headroom: 0 dB is the instrument's level
+
         for (uint32_t i = 0; i < chunk; i++) {
-            outL[i] = OUTPUT_HEADROOM * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
+            outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
 
             if (outR != NULL) {
-                outR[i] = OUTPUT_HEADROOM * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outR[i]));
+                outR[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outR[i]));
             }
         }
 
@@ -649,7 +651,7 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return id >= NL3_FIRST_PROGRAM_PARAM;
+    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom);
 }
 
 static void current_values(void * user, double values[kNl3ParamCount]) {

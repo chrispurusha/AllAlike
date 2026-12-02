@@ -144,6 +144,10 @@ sounds passed full scale (P024 at +2.9 dBFS, as the instrument did on the Firefa
 fault check and a voice's quiet test keep the old level - and tools/p2render doubles it back, so the comparisons are
 unchanged.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
+above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
+the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+
 ## 20. Program change
 Bank select (CC 32) and program change pick a sound as the instrument does, as measured: P(100 × (bank mod 5) +
 min(program, 99) + 1). Bank 1 program 0 is P101, programs 99 and 100 are both P100, and bank 2 program 5 is P206.

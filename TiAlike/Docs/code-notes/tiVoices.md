@@ -442,3 +442,14 @@ every update; read every 32 samples the first reads find the level still at 0, r
 note was gone in 40 ms. Traced against the reference's word: max difference 0.59 -> 0.045, ours a shade slow
 (depth 50 against a fitted 48). Float re-reads all through Attack too, because Fixed reaches the top in one update
 and Float's Attack 0 takes a few samples. Score 27 -> 6.5 (Fixed), 6.4 (Float).
+
+## 37. LFO 3's fade-in
+Fade (page B 13) is a ramp each voice keeps, restarted on every note, whether LFO 3 runs Mono or per voice: it starts
+at -1/8, climbs at the envelope's fall-curve rate for the dial divided by 4 (one step of the fall-curve word every 16
+samples at 46875 Hz, so the same in seconds at any rate), and stops at 1. LFO 3 is multiplied by the ramp held at 0
+below zero, so it waits an eighth of the fade's length and then grows in a straight line. At Fade 63 that is 0.17 s of
+nothing, then full depth 1.5 s after the note. Against the reference's own counter the step agrees within 0.1% from
+Fade 1 to 112 (4% at 127), and the vibrato's depth over time matches with a saw at Fade 32, 63 and 96, Mono and not.
+Before, the fade lived in the LFO, so a Mono LFO 3 (started once, at load) faded in once and every later note had its
+whole depth at once; and it stepped once per block, so its length followed the block size.
+
