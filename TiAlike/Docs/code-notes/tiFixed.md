@@ -12,5 +12,6 @@ Two words multiply as fractions, so the product is doubled.
 Convergent: exact halves go to the even word. Moving a word out limits it, rather than wrapping.
 
 ## 7. Stages converted
-The digital biquad: coefficients held at half scale in words, scaled up when read, state in words. All four
+The digital biquad: coefficients built in words as the instrument builds them, held at half scale, scaled up when
+read, state in words - in Float as well (tiFilter notes §7-§8). All four
 envelopes (tiEnvelope §7). Everything else still runs in doubles.

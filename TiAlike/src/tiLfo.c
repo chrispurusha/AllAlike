@@ -84,7 +84,7 @@ static double shape_value(const tTiLfo * l, const tTiLfoShape * s, double phase)
             break;
         case 5:  v = l->last + ((l->target - l->last) * phase);
             break;
-        default: v = ti_osc_wave(s->shape - 4, p, 0.001);
+        default: v = -ti_osc_wave(s->shape - 4, p, 0.001);   // notes §3a: the waves the other way up from the oscillators'
             break;
     }
     return v;

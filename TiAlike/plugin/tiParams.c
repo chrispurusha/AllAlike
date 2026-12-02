@@ -491,9 +491,10 @@ static const tTiControl  kOsc[]                         = {
     {kTiParamOsc1Semi,   "Semi",  eTiControlDial,      127, -64.0, NULL     },
 };
 static const tTiControl  kFilter[]                      = {
-    {kTiParamCutoff,     "Cutoff", eTiControlDial,   127, 0.0, NULL    },
-    {kTiParamResonance,  "Reso",   eTiControlDial,   127, 0.0, NULL    },
-    {kTiParamFilterMode, "Mode",   eTiControlChoice,   7, 0.0, kFilters},
+    {kTiParamCutoff,     "Cutoff", eTiControlDial,   127, 0.0, NULL        },
+    {kTiParamResonance,  "Reso",   eTiControlDial,   127, 0.0, NULL        },
+    {kTiParamFilterMode, "Mode",   eTiControlChoice,   7, 0.0, kFilters    },
+    {kTiParamSaturation, "Sat",    eTiControlChoice,  14, 0.0, kSaturations},   // after Filter 1, where it acts
 };
 static const tTiControl  kFilter2[]                     = {
     {kTiParamCutoff2,     "Cutoff", eTiControlDial,   127, 0.0, NULL     },
@@ -549,11 +550,10 @@ static const tTiControl  kMix[]                         = {
     {kTiParamPunch,      "Punch",   eTiControlDial,   127, 0.0, NULL      },
 };
 static const tTiControl  kFilterMod[]                   = {
-    {kTiParamEnvAmount1, "Env 1", eTiControlDial,   127,   0.0, NULL        },
-    {kTiParamEnvAmount2, "Env 2", eTiControlDial,   127,   0.0, NULL        },
-    {kTiParamKey1,       "Key 1", eTiControlDial,   127, -64.0, NULL        },
-    {kTiParamKey2,       "Key 2", eTiControlDial,   127, -64.0, NULL        },
-    {kTiParamSaturation, "Sat",   eTiControlChoice,  14,   0.0, kSaturations},
+    {kTiParamEnvAmount1, "Env 1", eTiControlDial, 127,   0.0, NULL},
+    {kTiParamEnvAmount2, "Env 2", eTiControlDial, 127,   0.0, NULL},
+    {kTiParamKey1,       "Key 1", eTiControlDial, 127, -64.0, NULL},
+    {kTiParamKey2,       "Key 2", eTiControlDial, 127, -64.0, NULL},
 };
 static const tTiControl  kFilterEnv[]                   = {
     {kTiParamFilterAttack,      "Attack",  eTiControlDial, 127,   0.0, NULL},

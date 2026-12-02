@@ -17,7 +17,7 @@ At 48 kHz the top of the dial reaches 0.66 of the way to the last point (23520 H
 
 ## 2. Resonance
 Nine rows, the dial's 0..127 spread over them as row = 8 x resonance/128 and interpolated. Each row is one Q at every
-cutoff, in dB: -3 (1/sqrt 2), -1, 4, 9, 14, 19, 24, 40, 48. Each row also carries an output gain: for low and high
+cutoff, in dB: -3.0 (exactly -3 dB, not 1/sqrt 2: the instrument's own table, §7), -1, 4, 9, 14, 19, 24, 40, 48. Each row also carries an output gain: for low and high
 pass 1, 7/8, 7/8, 3/4, 5/8, 0.515625, 0.40625, 0.34375, 1/4 - the level falls as the peak rises; for band pass 1,
 1.125, 2, 3, 4, 8, 12, 28, 64 - it rises.
 
@@ -30,10 +30,9 @@ resonance). Checked against reference renders through Filter 1 alone (saw at C1,
 Cutoff 60 at Resonance 0, 64 and 100 within 0.2 dB from 200 Hz to 5 kHz, the resonant peak included; band stop
 at Resonance 0, 64 and 120 within 0.6 dB, the notch included (it narrows to nothing as the resonance rises).
 
-## 4. Not yet
-Not here yet: Filter 2 and the routings, the 4-pole
-digital forms, keyfollow, the envelope, the Saturation curves after the filter, and whether the instrument smooths a
-Cutoff change (one step is nearly a semitone - todo.md).
+## 4. Elsewhere
+Filter 2, the routings, the four-pole forms, keyfollow, the envelope and the Saturation curves are in tiVoices.c
+(tiVoices notes §6 and on).
 
 ## 5. The analog modes: a four-stage ladder
 Analog 1 to 4 Pole are one filter, four one-pole stages in series with feedback from the fourth into the first,
@@ -76,3 +75,37 @@ into the ladder by LADDER_SCALE and back out after it. the voice's level on full
 Resonance 0 and 64, all four pole counts, is 0.1-0.7 dB rms there and grows either side (0.9 dB at 0.10 and 0.13). It
 belongs to the oscillator's level rather than the filter, and is to be revisited when the oscillator and Osc Volume
 are measured (todo.md).
+
+## 7. The digital filter as words
+The instrument builds a digital low or high pass's five coefficients in 24-bit words, and the words, not the values
+they stand for, decide how the filter behaves at the bottom of the range (§8). With the cutoff point and the resonance
+row each held to 8 fractional bits (point x 256, row x 256):
+
+- The tables are words: cos(w) at each point, and r^2/2 for each row and point, laid out as §1-§2 except that the
+  points sit 13.5 parts per million below the third-octave centres (`POINT_TUNE`; the last point stays 22968.75 Hz)
+  and the first row is -3.0 dB. Rounded to words these closed forms give the instrument's tables to within one word.
+- r^2/2 is interpolated along the point in each of the two rows, then between the rows; cos(w) along the point. Each
+  interpolation keeps the accumulator's 48 bits, and moving a result out to a word truncates it (towards minus).
+- -a2/2 = the word of -r^2/2. -a1/2 = the word of C x word(1/2 + r^2/2), C the interpolated cosine as a word.
+- The numerator's base, from the unrounded product: low pass 1/4 + r^2/4 - (C (1+r^2)/2)/2, i.e. (1 + a1 + a2)/4;
+  high pass -(1/4 + r^2/4 + (C (1+r^2)/2)/2), with the halvings done as arithmetic shifts of the accumulator.
+- The gain (the row gain of §2 times whatever the routing puts on that filter) is truncated to a word, at most
+  1 - 2^-22, then b1 = word(gain x base) and b0 = b2 = word(gain x base / 2), the halving again in the accumulator.
+  The high pass's b0 is the negated half. So b1 is not exactly twice b0, and at a low cutoff b0 is a handful of LSBs.
+
+Against the reference's own words for Cutoff 0-127: Resonance 0 exact for both filters (one LSB in -a1/2 at Cutoff
+120), Resonance 64 and 100 within one LSB (the gain word). Band pass and band stop, and a gain above 1 (Serial 6's
+second section), still take the rounded words of the values in §3.
+
+## 8. Both arithmetics run the digital filter in words
+The biquad runs as the instrument does: direct form, coefficients at half scale, the accumulator scaled up by two on
+the way out and rounded (convergent) to a word, input and state in words (tiFixed §1-§3). It does so in Float as well
+as Fixed, because its rounding is part of how it sounds. At a low cutoff the per-sample push b x input can fall under
+half an LSB of the output; the recursion then cannot follow a small signal, and the output freezes into a constant
+slope or level - a dead band. A filter fed by the oscillator stays well clear of it, but in Serial Filter 2 is fed
+Filter 1's already quiet output: with a saw at C3 (130.8 Hz) and both filters at Cutoff 4, the reference's Filter 2
+output is a straight ramp with nothing of the note in it (-140 dB against the open filter, where one filter alone
+is -25). Where it sets in depends on the level reaching Filter 2, so two detuned oscillators beating in and out of
+the band make it come and go. With these words and this arithmetic TiAlike follows the reference sample for sample
+on the reference's own input. The same dead band leaves a small offset at the very bottom (about -0.0023 with a saw at
+Cutoff 0).

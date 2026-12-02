@@ -39,9 +39,11 @@ typedef enum {
 
 // notes §1: the cutoff points and resonance rows at the running sample rate
 typedef struct {
-    double rate;
-    double cosine[TI_FILTER_POINTS];
-    double halfR2[TI_FILTER_ROWS][TI_FILTER_POINTS];   // r^2 / 2 of each row's pole pair
+    double  rate;
+    double  cosine[TI_FILTER_POINTS];
+    double  halfR2[TI_FILTER_ROWS][TI_FILTER_POINTS];  // r^2 / 2 of each row's pole pair
+    int32_t wordCosine[TI_FILTER_POINTS];              // notes §7: the same, as words
+    int32_t wordHalfR2[TI_FILTER_ROWS][TI_FILTER_POINTS];
 } tTiFilterTables;
 
 typedef struct {
@@ -57,6 +59,8 @@ typedef struct {
     // notes §7: the biquad as words, at half scale
     bool     fixed;
     int32_t  w0, w1, w2, wa1, wa2;
+    double   gain;        // notes §7: the numerator's gain, low and high pass
+    int32_t  wordBase;    // notes §7: the numerator before its gain, 0 when the words come from b0..b2
 } tTiFilterCoeffs;
 
 typedef struct {
@@ -74,7 +78,7 @@ double ti_filter_cutoff_hz(double cutoff);
 // the output gain a digital mode takes at a resonance (notes §2)
 double ti_filter_row_gain(tTiFilterMode mode, double resonance);
 void ti_filter_reset(tTiFilter * f);
-void ti_filter_set_fixed(tTiFilterCoeffs * c, bool fixed);
+void ti_filter_set_words(tTiFilterCoeffs * c);   // after any change to a digital mode's coefficients
 double ti_filter_process(tTiFilter * f, const tTiFilterCoeffs * c, double x);
 
 #endif // __TI_FILTER_H__

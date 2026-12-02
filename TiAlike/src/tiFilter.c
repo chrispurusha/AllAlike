@@ -26,13 +26,17 @@
 #define TOP_POINT_HZ        (22968.75)
 #define NYQUIST_SHARE       (0.49)
 #define DESIGN_RATE         (46875.0)                      // notes §1a: the rate the cutoff table is laid out for
+#define POINT_TUNE          (0.9999865)                    // notes §7: the table's points sit a shade below the centres
+#define WORD_HALF           (0x400000LL)
+#define WORD_QUARTER        (0x200000LL)
+#define GAIN_WORD_TOP       (0x7FFFFE)                     // notes §7: the gain table's top
 #define LADDER_G_LIFT       (1.00817)                      // notes §5: 2^((32/3) x 9/8192), the coefficient a shade above the exact resonance
 #define LADDER_SCALE        TI_FIXED_UNIT                  // notes §6: the oscillator's level inside the ladder
 #define LADDER_TAP1_GAIN    (0.70703125)                   // notes §5: the 1-pole tap's own scale
 #define LADDER_NOISE        (1.0 / 16384.0 / 2147483648.0) // the LCG word >> 14, as a fraction
 
 // notes §2: each resonance row's Q in dB, and its output gain
-static const double kRowQdB[TI_FILTER_ROWS] = {-3.0103, -1.0, 4.0, 9.0, 14.0, 19.0, 24.0, 40.0, 48.0};
+static const double kRowQdB[TI_FILTER_ROWS] = {-3.0, -1.0, 4.0, 9.0, 14.0, 19.0, 24.0, 40.0, 48.0};
 static const double kRowGainLpHp[TI_FILTER_ROWS] = {1.0, 0.875, 0.875, 0.75, 0.625, 0.515625, 0.40625, 0.34375, 0.25};
 static const double kRowGainBp[TI_FILTER_ROWS]   = {1.0, 1.125, 2.0, 3.0, 4.0, 8.0, 12.0, 28.0, 64.0};
 
@@ -46,16 +50,18 @@ void ti_filter_tables(tTiFilterTables * t, double rate) {
     t->rate = rate;
 
     for (int p = 0; p < TI_FILTER_POINTS; p++) {
-        double hz = (p == TI_FILTER_POINTS - 1) ? TOP_POINT_HZ : 1000.0 * pow(2.0, (p - POINT_1KHZ) / 3.0);
+        double hz = (p == TI_FILTER_POINTS - 1) ? TOP_POINT_HZ : POINT_TUNE * 1000.0 * pow(2.0, (p - POINT_1KHZ) / 3.0);
         double w  = 2.0 * M_PI * hz / DESIGN_RATE;
 
-        t->cosine[p] = cos(w);
+        t->cosine[p]     = cos(w);
+        t->wordCosine[p] = ti_word(t->cosine[p]);
 
         for (int r = 0; r < TI_FILTER_ROWS; r++) {
             double q     = pow(10.0, kRowQdB[r] / 20.0);
             double alpha = sin(w) / (2.0 * q);
 
-            t->halfR2[r][p] = 0.5 * (1.0 - alpha) / (1.0 + alpha);
+            t->halfR2[r][p]     = 0.5 * (1.0 - alpha) / (1.0 + alpha);
+            t->wordHalfR2[r][p] = ti_word(t->halfR2[r][p]);
         }
     }
 }
@@ -104,6 +110,36 @@ static void ladder_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double 
     c->tapGain  = (c->poles == 1u) ? (c->postGain * LADDER_TAP1_GAIN) : 1.0;
 }
 
+// notes §7: interpolate a word table at a fraction held as a word at half scale; the accumulator, Q47
+static int64_t lerp_word(int32_t a, int32_t b, int64_t half) {
+    return ((int64_t)a * 16777216LL) + (((int64_t)b - a) * half * 2);
+}
+
+static int32_t acc_word(int64_t acc) {
+    return ti_word_limit(acc >> 24);   // moved out without rounding
+}
+
+// notes §7: the poles and the numerator's base as the instrument builds them, in words
+static void word_coeffs(const tTiFilterTables * t, bool high, double point, double row, tTiFilterCoeffs * c) {
+    int32_t ip = (int32_t)(point * 256.0), ir = (int32_t)(row * 256.0);
+
+    ip          = (ip < 0) ? 0 : ((ip > ((TI_FILTER_POINTS - 1) * 256) - 1) ? ((TI_FILTER_POINTS - 1) * 256) - 1 : ip);
+    ir          = (ir < 0) ? 0 : ((ir > ((TI_FILTER_ROWS - 1) * 256) - 1) ? ((TI_FILTER_ROWS - 1) * 256) - 1 : ir);
+    int     p = ip >> 8, r = ir >> 8;
+    int64_t pf = (int64_t)(ip & 255) << 15, rf = (int64_t)(ir & 255) << 15;
+    int64_t lo   = lerp_word(t->wordHalfR2[r][p], t->wordHalfR2[r][p + 1], pf);
+    int64_t hi   = lerp_word(t->wordHalfR2[r + 1][p], t->wordHalfR2[r + 1][p + 1], pf);
+    int64_t half = lo + ((int64_t)acc_word(hi - lo) * rf * 2);
+    int32_t cs   = acc_word(lerp_word(t->wordCosine[p], t->wordCosine[p + 1], pf));
+    int64_t prod = (int64_t)cs * acc_word((WORD_HALF * 16777216LL) + half) * 2;   // C (1 + r^2)/2
+    int64_t neg  = (-half) >> 1;
+    int64_t base = high ? ((-WORD_QUARTER * 16777216LL) + neg - (prod >> 1)) : ((WORD_QUARTER * 16777216LL) - neg - (prod >> 1));
+
+    c->wa2      = acc_word(-half);
+    c->wa1      = acc_word(prod);
+    c->wordBase = acc_word(base);
+}
+
 // notes §3
 void ti_filter_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double cutoff, double resonance, double drive,
                       tTiFilterCoeffs * c) {
@@ -133,17 +169,21 @@ void ti_filter_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double cuto
     double half  = lerp(lerp(t->halfR2[r][p], t->halfR2[r][p + 1], pf), lerp(t->halfR2[r + 1][p], t->halfR2[r + 1][p + 1], pf), rf);
     double r2    = 2.0 * half;
 
-    c->a1 = -cs * (1.0 + r2);
-    c->a2 = r2;
+    c->a1       = -cs * (1.0 + r2);
+    c->a2       = r2;
+    c->wordBase = 0;
+    c->gain     = 1.0;
 
     switch (mode) {
         case eTiFilterHighPass:
         {
             double k = lerp(kRowGainLpHp[r], kRowGainLpHp[r + 1], rf) * (1.0 + r2) * (1.0 + cs) / 4.0;
 
-            c->b0 = k;
-            c->b1 = -2.0 * k;
-            c->b2 = k;
+            c->b0   = k;
+            c->b1   = -2.0 * k;
+            c->b2   = k;
+            c->gain = lerp(kRowGainLpHp[r], kRowGainLpHp[r + 1], rf);
+            word_coeffs(t, true, point, row, c);
             break;
         }
         case eTiFilterBandPass:
@@ -169,9 +209,11 @@ void ti_filter_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double cuto
         {
             double k = lerp(kRowGainLpHp[r], kRowGainLpHp[r + 1], rf) * (1.0 + r2) * (1.0 - cs) / 4.0;
 
-            c->b0 = k;
-            c->b1 = 2.0 * k;
-            c->b2 = k;
+            c->b0   = k;
+            c->b1   = 2.0 * k;
+            c->b2   = k;
+            c->gain = lerp(kRowGainLpHp[r], kRowGainLpHp[r + 1], rf);
+            word_coeffs(t, false, point, row, c);
             break;
         }
     }
@@ -212,17 +254,29 @@ static double ladder_process(tTiFilter * f, const tTiFilterCoeffs * c, double x)
     return c->tapGain * ladder_pass(f, c, u, 0.0) / LADDER_SCALE;
 }
 
-// notes §7: after any change to a digital mode's coefficients
-void ti_filter_set_fixed(tTiFilterCoeffs * c, bool fixed) {
-    c->fixed = fixed && (c->poles == 0u);
+// notes §7, §8: after any change to a digital mode's coefficients, in both arithmetics
+void ti_filter_set_words(tTiFilterCoeffs * c) {
+    int32_t g = (int32_t)fmin(floor(c->gain * TI_Q23), GAIN_WORD_TOP);   // notes §7: the gain word, truncated
 
-    if (c->fixed) {
-        c->w0  = ti_word(0.5 * c->b0);
-        c->w1  = ti_word(0.5 * c->b1);
-        c->w2  = ti_word(0.5 * c->b2);
-        c->wa1 = ti_word(-0.5 * c->a1);
-        c->wa2 = ti_word(-0.5 * c->a2);
+    c->fixed = (c->poles == 0u);
+
+    if (!c->fixed) {
+        return;
     }
+
+    if ((c->wordBase != 0) && (c->gain >= 0.0) && (c->gain <= 1.0)) {
+        int64_t q = (int64_t)g * c->wordBase * 2;
+
+        c->w1 = acc_word(q);
+        c->w0 = acc_word((c->wordBase < 0) ? -(q >> 1) : (q >> 1));
+        c->w2 = c->w0;
+        return;
+    }
+    c->w0    = ti_word(0.5 * c->b0);
+    c->w1    = ti_word(0.5 * c->b1);
+    c->w2    = ti_word(0.5 * c->b2);
+    c->wa1   = ti_word(-0.5 * c->a1);
+    c->wa2   = ti_word(-0.5 * c->a2);
 }
 
 // notes §7
