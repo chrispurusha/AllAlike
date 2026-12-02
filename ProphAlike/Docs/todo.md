@@ -10,3 +10,4 @@
 - Define a repeatable Prophecy capture set and document its calibration and signal path
 - Replace inherited program handling with a Prophecy-appropriate state and patch workflow
 - Rebuild the remaining panel pages around the Prophecy signal structure (OSC, FILTER, AMP EG and GLOBAL are up)
+- Read the reference's own words before fitting: find the oscillator's clock, phase and stream words in the firmware probe, fold the stream on the master's logged phase, and compare sample by sample with a fixed start phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)

@@ -107,6 +107,7 @@ typedef struct {
     bool         filtGainSet;
     tTiLfo       lfo[3];
     double       lfo3Fade;                 // notes §37: LFO 3's fade-in, from -1/8 up to 1
+    double       pitchFixed[2];            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
     tTiFilter    filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
     uint64_t     started;                  // for stealing the oldest
 } tTiVoice;

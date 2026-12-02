@@ -131,6 +131,16 @@ asymmetric curve fitted since (Saturation curves 1-4: Trumps HS G119 went 0.2 ->
 ring alone against the oscillators broke A116 (7.7 -> 23.5) while helping Riptide HS held-still - so neither is in;
 the ring's own way up has not been read from the instrument. Left as it was until the ring is traced.
 
+## 7g. Sync: Osc 2's restart phase, and where a note starts it
+With Sync on, Osc 2 restarts at Detune/128 of its cycle, not at its start: Detune 8 restarts it at 0.0625, 64 at
+half a cycle, 96 at three quarters (read from the instrument's oscillator stream folded against Osc 1's own phase,
+Detune 1 to 127; within 0.007 of a cycle). Detune still detunes it too, but under sync that only bends the shape a
+little. And a note starts Osc 2 where a restart would put it - at that same phase against Osc 1 - whatever Init
+Phase says: with Sync on, Init Phase 1, 33 and 65 all start it at 0 with Detune 0, and Detune 32 starts it at a
+quarter. Without Sync, Init Phase places Osc 2 as §7 says. Both apply to the band-limited oscillator, its restart step
+and the Anti-alias off points (tiOsc notes §9). The owner's Eat Bass (Sync, Detune 32, FM 127) was a quarter cycle
+off at every turnaround before, its h5/h8/h9 13-22 dB low; now within about 1 dB over the first ten harmonics.
+
 ## 7a. Osc 2 Detune drifts
 Up to Detune 92 Osc 2's detune is not fixed: it is the dial's cents times (1 + 0.273 d), where d is a triangle of
 the voice's own between -1 and 1. At each limit the triangle turns back at a new random speed, 1/2 + r/4 with r
@@ -314,8 +324,19 @@ the same sum with FM Amount as a straight line (Amount / 128). Against the refer
 90 and 102, Env Amount 80 and 96: within 1 dB in every band (they were 7-43 dB off in dial steps); with a Wavetable
 carrier the same within 1 dB.
 
+
+## 14d. FM Mode 0's modulator
+FM Mode 0 (the default) does not use a triangle in phase with Osc 1's wave. Read from Osc 2's speed in the instrument's
+oscillator stream, folded on Osc 1's logged phase: without Sync the modulator is a raised triangle, 0 to 1, at its
+top at Osc 1's restart and its bottom half a cycle later (as Mode 1's triangle, §14); with Sync it is Osc 1's own
+phase, rising from 0 at the restart to 1 just before the next - a straight ramp across the cycle. It does not depend
+on Osc 1's wave (saw and pulse give the same ramp) and the depth is unchanged. Before 2026-12-02 ours peaked a quarter
+cycle late, and under Sync was still a triangle. Now within 0.002 of the instrument's speed profile synced (FM 10 and
+40) and free; Osc 2 alone at FM 72 and 19 correlates 0.99-0.997 with the instrument sample by sample (0.02-0.65
+before). D022 8.1 -> 3.7, D021 4.8 -> 3.8, D015 5.3 -> 4.3.
+
 ## 15. Punch
-A decaying offset added to the oscillators, ahead of their high pass and the filters: full size from the start, its level Punch to the power 1.6 and Osc Volume, not Balance, its sign that of the wave's first sample, taken without the correction at a wave's edge. Its time constant is 0.4 ms at note 36, 2.4 times shorter an octave up.
+A decaying offset added to the oscillators, ahead of their high pass and the filters: full size from the start, its level the Punch dial read through the amplifier's sustain curve (the instrument's Punch handler calls that same curve) times Osc Volume, not Balance, its sign that of the wave's first sample, taken without the correction at a wave's edge. Its time constant is 0.4 ms at note 36, 2.4 times shorter an octave up - by the note as transposed, not the key: Eat Bass (Transpose -24) at C3 decays as C1 does. Against the instrument, the click alone (Punch 32-127 minus Punch 0) correlates 0.998 at four transpositions, its size within 1% at Punch 32-96 (4% over at 127). The power law it replaced (Punch^1.6) was 1.5 times too small at Punch 32.
 
 ## 16. Analog Boost
 A low shelf at the output. Intensity sets the lift, up to about 6 dB; Tune moves its corner and takes the lift down as it rises. The small dip at the very top is not reproduced. The other character types are not built.

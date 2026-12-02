@@ -184,4 +184,17 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - LFO 3 to pitch at 112 and 127: 3.8% and 5.8% shallower than the reference (voices notes §12b); LFO 1 at the same depth is not
 - FM into a Wavetable Osc 2, modes 4-6 (audio in), and Wave PWM at Width 127: still far apart in the mode sweep (2026-11-12)
 - Anti-alias off, Sync at a whole-number ratio of 3 (Osc 2 +19): the lines between Osc 2's harmonics 6-7 dB weak; Eat Bass at C1 (note 36) high odd harmonics still low late in the note
-- Anti-alias off, Sync with FM (the owner's later Eat Bass, FM 127): Osc 2 now runs backwards as the instrument's does, h2 within 2 dB, h5/h8/h9 13-22 dB low. Osc 2 alone, FM Amount 80-127 synced: 8-12 dB rms apart. Not the depth (scaling does not converge); moving the triangle 0.0067 cycle closes FM 127 (10 -> 0.7 dB) but wrecks depth ~1 (the simple Eat Bass 0.7 -> 17) and does not fit FM 80-96 - so the way the deviation is applied per pass differs. Next: the instrument's oscillator loop itself
+
+- Pure pulse (Shape 127) correlates -0.999 with the reference at the output while every Shape blend and the saw correlate +0.998: check its way up (tiVoices notes §7f)
+- Free-running tuning below note 42 drifts from the instrument's words (C1 0.15 cent, note 0 1.7 cent): the pitch word is ~4096 a semitone into an exp2 table (Y:$469da) - build it word-exact
+- Anti-alias off for the other oscillator models (Wavetable, HyperSaw, Osc 3): check each against the reference's oscillator stream, folded on Osc 1's logged phase
+- Band pass and band stop coefficients: build them from the reference's own words, as low and high pass now are (tiFilter notes §7)
+
+- D015 (Dayz M): FM Mode 0 (tiVoices notes §14d) and the LFO rate (tiLfo notes §1) fixed; every part of its sync matches alone. Narrowing (each group added alone to the Init, held still, sample correlation 0.05-0.4 s): LFO 2 assigned to Osc 2 pitch at 72 drops 0.967 -> 0.53 though its LFO and pitch words now match the instrument's (timing within 0.5 ms, 64-sample pitch steps) - deep vibrato makes samples sensitive to ~2 cents; LFO 1 group 0.75, oscillator group 0.92: next, the pitch word per 64-sample block exactly (ramped within the block?) and the LFO 1 group
+- With Sync and Init Phase on, Osc 2's first mid-cycle wrap (near its stall under FM) lands ~10 samples early: the instrument seems to place Osc 2 a point of its own late at note-on, but a plain one-point offset trades the first 10 ms for the next 20 - read it from the stream
+- The instrument's voice level unit is 45/256 of full scale (a sine at full Osc Volume), ours 1/(4 root 2) - 0.05 dB; matters only where words meet nonlinear stages (saturation, ladder, the filters' dead band)
+- Punch at 127 comes out 4% over the instrument's (limited downstream there?); the decay time ~10% short at low notes
+
+- A028 (2.4 from 1.2) and D011 with Anti-alias on (4.0 from 1.5) scored worse after the FM Mode 0 fix, though Osc 2 alone in their setups now matches the instrument at 0.99+ - something else in those Singles; narrow them the same way
+- The oscillator-stream fold has no Osc 1 phase when Osc 1 is a sine (its phase is not in X:$6a): find the sine path's phase word
+- D010 second window 4.9 -> 5.4 after the LFO rate fix (tiLfo notes §1): check its LFO

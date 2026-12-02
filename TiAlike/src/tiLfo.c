@@ -22,14 +22,14 @@
 #include "tiLfo.h"
 #include "tiOsc.h"
 
-#define RATE_HZ_PER_POINT    (0.00089180)   // notes §1: Hz for each unit of the fall curve
+#define RATE_HZ_PER_POINT    (0.00087478)   // notes §1: Hz for each unit of the fall curve
+#define LFO_LEAD_SECONDS     (64.0 / 44100.0)   // notes §5: one of the instrument's 64-sample updates
 
-// notes §1: the envelope's fall curve, read at (127 - dial) x 15/16 + 8, scaled by 128/127 and taken at 9/32 of that
+// notes §1: the envelope's fall curve, read at (127 - dial) x 15/16 + 8 and taken at 9/32 of that (no 128/127 stretch)
 double ti_lfo_rate_hz(double dial) {
     double  a = ((127.0 - fmin(fmax(dial, 0.0), 127.0)) * 0.9375) + 8.0;
     int64_t v = llround(a * 65536.0);
 
-    v += (v >> 7) + (v >> 14);
     return RATE_HZ_PER_POINT * (double)ti_env_fall_curve(((v >> 2) + (v >> 5)) << 2);
 }
 
@@ -40,6 +40,7 @@ static double random_bipolar(uint32_t * s) {
 
 void ti_lfo_trigger(tTiLfo * l, double phase, uint32_t seed) {
     l->phase = phase;
+    l->lead  = false;
     l->spent = false;
     l->seen  = 0.0;
     l->start = phase;
@@ -92,6 +93,13 @@ static double shape_value(const tTiLfo * l, const tTiLfoShape * s, double phase)
 double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
     double inc = s->rateHz * seconds * (s->envMode ? 2.0 : 1.0);   // notes §2
 
+    if (l->lead) {   // notes §5: the instrument's first update after a trigger comes a block early
+        l->lead   = false;
+        l->phase += s->rateHz * LFO_LEAD_SECONDS * (s->envMode ? 2.0 : 1.0);
+        l->run   += s->rateHz * LFO_LEAD_SECONDS * (s->envMode ? 2.0 : 1.0);
+        l->phase -= floor(l->phase);
+    }
+
     if (l->wraps) {
         l->wraps = false;
         l->seen += 1.0;
@@ -99,8 +107,9 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
     l->spent  = l->run >= 1.0;   // notes §2: one whole cycle from where it started
     double v   = shape_value(l, s, l->phase);
 
-    l->run   += inc;
-    l->phase += inc;
+    l->run    += inc;
+    l->phase  += inc;
+    l->lastInc = inc;
 
     if (l->phase >= 1.0) {
         l->phase -= floor(l->phase);
@@ -121,4 +130,13 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
     }
     l->value  = v;
     return v;
+}
+
+double ti_lfo_ahead(const tTiLfo * l, const tTiLfoShape * s) {
+    if (s->envMode || (s->shape == 4) || (s->shape == 5)) {
+        return l->value;   // one-shot and random shapes: as they stand
+    }
+    double p = l->phase - l->lastInc + (s->rateHz * LFO_LEAD_SECONDS);
+
+    return shape_value(l, s, p - floor(p));
 }

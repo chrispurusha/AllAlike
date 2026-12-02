@@ -55,7 +55,7 @@
 #define GLIDE_STEP            (64.0 / 44100.0)  // notes §10: seconds between the glide's steps
 #define PUNCH_SECONDS         (0.03)
 #define PUNCH_TAU             (0.0004)
-#define PUNCH_LEVEL           (3.376)
+#define PUNCH_LEVEL           (3.817)
 #define PUNCH_OCTAVE          (9.6)
 
 // Matrix destinations (the instrument's numbering)
@@ -467,6 +467,7 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
 
                 if ((trig > 0) || (l == 2) || envMode) {
                     ti_lfo_trigger(&vc->lfo[l], ph, 0u);
+                    vc->lfo[l].lead = (trig > 0) && !envMode;   // tiLfo notes §5: key-triggered LFO 1 and 2 only
                 } else {
                     vc->lfo[l].spent = false;
                     vc->lfo[l].seen  = 0.0;
@@ -1146,6 +1147,13 @@ static double semitone_interval(double byte) {
     return (12.0 * octave) + (kJust[steps - (12 * octave)] / 65536.0);
 }
 
+// notes §7b: a fractional dial position read through the same table, straight between its steps
+static double semitone_interval_between(double byte) {
+    double below = floor(byte);
+
+    return semitone_interval(below) + ((byte - below) * (semitone_interval(below + 1.0) - semitone_interval(below)));
+}
+
 // notes §7b: Osc 3's Detune, in cents at note 60 - it lowers the pitch
 double ti_osc3_detune_cents(double dial) {
     static const double kShare[9] = {0.0, 1.0 / 64, 1.0 / 16, 1.0 / 8, 3.0 / 16, 1.0 / 4, 13.0 / 32, 5.0 / 8, 1.0};   // Osc 2 Detune's
@@ -1219,7 +1227,7 @@ static double velocity_scale(uint8_t byte, double velocity) {
 
 // notes §24
 static double pitch_offset(uint8_t semi, double amount) {
-    return clamp(semitone_interval(clamp((double)semi, 16.0, 112.0)) + (PITCH_MOD_DEPTH * amount), -PITCH_MOD_LIMIT, PITCH_MOD_LIMIT);
+    return semitone_interval_between(clamp(clamp((double)semi, 16.0, 112.0) + (PITCH_MOD_DEPTH * amount), 64.0 - PITCH_MOD_LIMIT, 64.0 + PITCH_MOD_LIMIT));   // notes §7b: modulation joins the dial, ahead of the table
 }
 
 static double key_pitch(double pitch, uint8_t keyfollow) {
@@ -1499,8 +1507,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     uint8_t         smooth2   = modded(s->c[64], mod[kDstInterp2]);
     double          bend      = fabs(v->control[eTiCtlBend]) * ((v->control[eTiCtlBend] >= 0.0) ? bipolar(s->b[26]) : bipolar(s->b[27])) * 64.0;
     double          env       = vc->filterEnv.level;
-    double          semi1     = note1 + bend + unison + pitch_offset(s->a[20], mod[kDstPitch1]);
-    double          semi2     = note2 + bend + unison + pitch_offset(s->a[25], mod[kDstPitch2]) + ((detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale) / 100.0)
+    double          semi1     = note1 + bend + unison + pitch_offset(s->a[20], mod[kDstPitch1]) + vc->pitchFixed[0];
+    double          semi2     = note2 + bend + unison + pitch_offset(s->a[25], mod[kDstPitch2]) + vc->pitchFixed[1] + ((detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale) / 100.0)
                                 + (2.0 * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[29], mod[kDstEnvPitch]))) * env);
     double          semi3     = key_pitch(vc->pitch, s->a[31]) + ((double)s->a[93] - 64.0) + (mod[kDstTranspose] * 48.0) + bend + unison + semitone_interval(s->b[43]) - ((ti_osc3_detune_cents(dial_moved(s->b[44], mod[kDstOsc3Detune])) * scale) / 100.0) + (PITCH_MOD_DEPTH * mod[kDstOsc3Pitch]);
     double          syncStart = (s->a[28] != 0) ? (clamp(s->a[26] + (127.0 * mod[kDstDetune]), 0.0, 127.0) / 128.0) : 0.0;   // notes §7g: Sync restarts Osc 2 at Detune/128
@@ -1548,8 +1556,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     uint8_t         fmode     = (s->b[34] > 3) ? 0 : s->b[34];
     double          hp        = 1.0 - exp(-2.0 * M_PI * DC_BLOCK_HZ / v->rate);
     double          pAmt      = clamp((s->b[36] + (MOD_DEPTH * mod[kDstPunch])) / 127.0, 0.0, 1.0);
-    double          punch     = PUNCH_LEVEL * pow(pAmt, 1.6);
-    double          punchTau  = PUNCH_TAU * pow(2.0, (36.0 - (double)vc->note) / PUNCH_OCTAVE);
+    double          punch     = PUNCH_LEVEL * ti_env_sustain_level(127.0 * pAmt);                                           // notes §15: the dial through the amplifier's sustain curve
+    double          punchTau  = PUNCH_TAU * pow(2.0, (36.0 - ((double)vc->note + (double)s->a[93] - 64.0)) / PUNCH_OCTAVE); // notes §15: by the note as transposed
 
     bool            table1    = (s->c[30] == 2);
     bool            table2    = (s->c[35] == 2);
@@ -1625,10 +1633,10 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     }
 
     for (uint32_t f = 0; f < frames; f++) {
-        double o1        = 0.0;
-        double step      = (double)(f + 1) / (double)frames;
-        double index1    = from1 + ((shape1 - from1) * step);
-        double index2    = from2 + ((shape2 - from2) * step);
+        double o1     = 0.0;
+        double step   = (double)(f + 1) / (double)frames;
+        double index1 = from1 + ((shape1 - from1) * step);
+        double index2 = from2 + ((shape2 - from2) * step);
 
         if (!useO1) {
             // silent
@@ -1647,6 +1655,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else {
             o1 = ti_osc_classic(wave1, shape1, width1, vc->phase[0], inc1);
         }
+
         if (vc->syncPlace) {   // notes §7g: with Sync on a note starts Osc 2 at its restart phase, whatever Init Phase says
             vc->syncPlace = false;
 
@@ -1665,7 +1674,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             case 3:  modulator = noise_sample(vc, 64.0, v->rate);
                 break;
             case 4:  break;
-            default: modulator = 0.5 + (0.5 * ti_osc_triangle(vc->phase[0] + (0.5 * inc1)));
+            default: modulator = sync ? wrap1(vc->phase[0] + (0.5 * inc1))                                   // notes §14d: synced, Osc 1's own phase, rising
+                                      : (0.5 + (0.5 * ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25))); // free, a raised triangle peaking at Osc 1's restart
                 break;
         }
         double i2        = pm2 ? inc2 : (inc2 * (1.0 + ((sync ? vc->fmHeld : fm) * modulator)));   // notes §14c
@@ -2085,21 +2095,30 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             lfo[2]             *= fade3;
             voice_mods(v, s, vc, lfo, mod);
 
+            double     lfo1Ahead = lfo[0];   // notes §7b: LFO 1's fixed pitch routes read it an update ahead
+
             for (int l = 0; l < 3; l++) {
                 if (!isMono[l]) {
                     tTiLfoShape shape;
 
                     lfo_shape(v, s, l, mod, &shape);
                     lfo[l] = ti_lfo_tick(&vc->lfo[l], &shape, seconds);
+
+                    if (l == 0) {
+                        lfo1Ahead = ti_lfo_ahead(&vc->lfo[0], &shape);
+                    }
+                } else if (l == 0) {
+                    lfo1Ahead = lfo[0];
                 }
             }
 
             lfo[2]             *= isMono[2] ? 1.0 : fade3; // a Mono LFO 3 took its fade above
             vc->lfo3Fade        = fmin(vc->lfo3Fade + (lfo3_fade_rate(s) * seconds), 1.0);
+            voice_mods(v, s, vc, lfo, mod);   // notes §38: the matrix and the assigns read this block's LFOs, as the fixed routes do
 
             // the fixed routes
-            mod[kDstPitch1]    += lfo[0] * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1]))) / PITCH_MOD_DEPTH;
-            mod[kDstPitch2]    += lfo[0] * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[75], mod[kDstLfo1Pitch2]))) / PITCH_MOD_DEPTH;
+            vc->pitchFixed[0]   = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1])));   // notes §7b: after the table
+            vc->pitchFixed[1]   = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[75], mod[kDstLfo1Pitch2])));
             mod[kDstLfo1Width] += lfo[0] * bipolar(s->a[76]);
             vc->filtGainTo      = filter_gain(modded(s->a[78], mod[kDstLfo1Gain]), lfo[0], s->a[69] != 0);
             mod[kDstRes1]      += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
