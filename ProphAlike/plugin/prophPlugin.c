@@ -243,11 +243,13 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
+        float    headroom = (t->values[kProphParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM; // the GLOBAL page's Headroom: 0 dB is the instrument's level
+
         for (uint32_t i = 0; i < chunk; i++) {
-            outL[i] = OUTPUT_HEADROOM * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
+            outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
 
             if (outR != NULL) {
-                outR[i] = OUTPUT_HEADROOM * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outR[i]));
+                outR[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outR[i]));
             }
         }
 
@@ -596,7 +598,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kProphParamVoiceLimit) && (id != kProphParamAntiAlias) && (id != kProphParamArithmetic) && (id != kProphParamSameNote) && (id != kProphParamMaster) && (id != kProphParamEffectsBypass) && (id != kProphParamSustainPedal)
+    return (id != kProphParamVoiceLimit) && (id != kProphParamAntiAlias) && (id != kProphParamArithmetic) && (id != kProphParamSameNote) && (id != kProphParamHeadroom) && (id != kProphParamMaster) && (id != kProphParamEffectsBypass) && (id != kProphParamSustainPedal)
            && (id != kProphParamHwLink) && (id != kProphParamHwChannel) && (id != kProphParamHwDevice) && (id != kProphParamProgram) && (id != kProphParamBank)
            && (id != kProphParamPitchBend) && (id != kProphParamModWheel);
 }

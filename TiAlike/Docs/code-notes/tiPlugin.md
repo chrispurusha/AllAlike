@@ -65,6 +65,11 @@ or another reproduction of it hears ours 6.02 dB down whatever the Panorama, and
 compare. Master cannot make it up (127 is unity). Checked 2026-12-01 at Panorama 0, 64 and 127 with tirender against
 the reference: within 0.7 dB on the panned side, so the 6 dB in a host is this and nothing else.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner) takes the 6 dB away: -6 dB, the default, is the above; 0 dB
+plays at the instrument's level, the same as `tools/tirender`, for a direct comparison in a host. An instance setting,
+held by the host and never part of a sound. At 0 dB the loudest sounds can pass a host's full scale; the voices' own
+limit is unchanged.
+
 ## 15. User wavetables
 Each instance owns two user tables, Osc 1's and Osc 2's (tiOsc notes §5a). The main thread builds one and swaps it in
 atomically; the audio thread hands both to the oscillators at the start of every block. The table it replaced is kept

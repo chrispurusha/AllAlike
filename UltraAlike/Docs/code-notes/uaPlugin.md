@@ -119,6 +119,10 @@ The output is half the engine's level, 6 dB down, as in every Alike (AllAlike fe
 a loud preset or a chord stays under full scale in the host. It is the last step, folded into Polarity's sign. The
 engine and its offline harnesses keep the instrument's own level for comparisons with the E5000.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
+above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
+the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+
 ## 19. Bend, wheel and pedal at their own frame
 Each pitch-bend, mod-wheel and sustain-pedal value a block brings is played at its own frame (paramPoints, SynthLib
 synthlibCtlPoints.h): the loop stops at each, sets it and remakes the layer's play settings - the pedal's lift

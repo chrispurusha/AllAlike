@@ -68,7 +68,7 @@ static const uint8_t gControllerUid[16] = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0
 #define LINK_SOUND_SECONDS     (1.0)   // what a whole Single takes on this port
 #define MAX_MONO_FRAMES        (8192)
 #define HOST_CHUNK             (256u)
-#define OUTPUT_HEADROOM        (0.5f)  // notes §14: 6 dB under the instrument's level, after its limit
+#define OUTPUT_HEADROOM        (0.5f)  // notes §14: 6 dB under the instrument's level, after its limit - unless Headroom says 0 dB
 #define ENGINE_FRAMES          (1024u) // HOST_CHUNK at any host rate the voices fall back from
 
 #define RETIRED_TABLES         (16)
@@ -600,11 +600,12 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
             atomic_store(&t->clipped, true);
         }
     }
-
     // after the ceiling: it turns the output down and never saves the sound from it
+    float headroom = (t->values[kTiParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;   // notes §14
+
     for (uint32_t f = 0; f < frames; f++) {
-        left[f]  *= OUTPUT_HEADROOM * (float)t->values[kTiParamMaster];   // notes §14
-        right[f] *= OUTPUT_HEADROOM * (float)t->values[kTiParamMaster];
+        left[f]  *= headroom * (float)t->values[kTiParamMaster];
+        right[f] *= headroom * (float)t->values[kTiParamMaster];
     }
 
     synthlib_swap_fade_apply(&t->fade, left, right, frames, t->hostRate);
@@ -774,7 +775,7 @@ static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * s
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
+    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
 }
 
 static void current_values(void * user, double values[kTiParamCount]) {

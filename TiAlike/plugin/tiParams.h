@@ -301,6 +301,7 @@ enum {
     kTiParamB17ArpClock,
     kTiParamAntiAlias,           // tiOsc notes §9: Global, after the rest so no saved id moves
     kTiParamSameNote,            // tiVoices notes §34: Global, Stack or Piano
+    kTiParamHeadroom,            // tiPlugin notes §14: Global, the output 6 dB down or at the instrument's level
     kTiParamCount
 };
 

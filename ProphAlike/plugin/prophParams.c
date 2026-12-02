@@ -207,6 +207,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamAmpAttackLevel,   "Amp EG Attack Level",     "A.Level",  eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpBreak,         "Amp EG Break Point",      "Break",    eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpSlope,         "Amp EG Slope Time",       "Slope",    eSynthLibUnitGeneric,   0.0,             99.0,                   50.0 / 99.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -273,11 +274,13 @@ static const tProphControl kAmp[]                                    = {
 static const char *const   kPolyModes[]                              = {"Poly", "Mono"};
 static const char *const   kEnvTriggers[]                            = {"Retrigger", "Legato"};
 static const char *const   kAntiAlias[]                              = {"OFF", "ON"};
+static const char *const   kHeadroom[]                               = {"-6 DB", "0 DB"};
 static const char *const   kSameNote[]                               = {"STACK", "PIANO"};
 static const tProphControl kVoices[]                                 = {
     {kProphParamVoiceLimit, "Voices",     eTiControlDial,   PROPH_MAX_VOICES - 1, 1.0, NULL      },     // ../Docs/panel-layout.md
     {kProphParamSameNote,   "Same Note",  eTiControlChoice,                    1, 0.0, kSameNote },
     {kProphParamAntiAlias,  "Anti-alias", eTiControlChoice,                    1, 0.0, kAntiAlias},
+    {kProphParamHeadroom,   "Headroom",   eTiControlChoice,                    1, 0.0, kHeadroom },
 };
 static const tProphControl kPlay[]                                   = {
     {kProphParamPolyMode,   "Mode",    eTiControlChoice, 1, 0.0, kPolyModes  },

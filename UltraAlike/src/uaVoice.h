@@ -50,6 +50,7 @@ typedef struct {
     double         delay;        // notes §10: seconds a note waits before it sounds
     bool           antiAlias;    // Off: a bank's notes read through the E-mu kernels (uaEmuInterp), aliasing as it does
     bool           invert;       // the output's polarity flipped, as the E5000's main outputs are
+    bool           fullLevel;    // the GLOBAL page's Headroom at 0 dB: no 6 dB taken off the output
     // the E5000's own controls (uaBankVoice), which a bank preset and a loose sample both play through
     tUaEosEnvelope eosEnv;       // the AMP ENVELOPE dials
     int            depth;        // its range: 96 - 3 x depth dB

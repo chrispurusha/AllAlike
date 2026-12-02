@@ -54,6 +54,9 @@ Missing everywhere, or built in one and wanted in the others:
 - **Master Tune** (per instance, held by the host, not in the sound, on GLOBAL): Pulse2Alike has it (A4 420-460 Hz);
   TiAlike, Sn2Alike and Nl3Alike are fixed (Nl3Alike at its instrument's 439.89 Hz). Each takes its instrument's own form
   where it has one - the Nord Lead 3's is ±6 semitones and ±100 cents, applied to its tuning word (osc notes §8).
+- **Headroom switch, for every Alike with the 6 dB** (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, UltraAlike;
+  per instance, held by the host, not in the sound, on GLOBAL; owner 2026-12-02): -6 dB (the default) is the output
+  6 dB under the instrument's level as before; 0 dB is the instrument's level, for direct comparison.
 - **Anti-alias switch, for every Alike** (Pulse2Alike included; per instance, held by the host, not in the sound, on
   GLOBAL; owner 2026-11-12): On (the default) is clean; Off plays the instrument's own band-limiting and its aliases.
   Nl3Alike has it for the Saw and Pulse (On about -90 dB at A4, -76 dB at C7); TiAlike has it for the classic oscillators (Off within about 1 dB of the instrument's alias lines at C7). UltraAlike has it for sample playback (Off = the E5000's own interpolation, measured). Measured on

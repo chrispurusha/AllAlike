@@ -286,6 +286,7 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamNoiseHardLfo1,    "Noise LFO 1 Soften",      "LFO 1",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardLfo2,    "Noise LFO 2 Soften",      "LFO 2",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardWheel,   "Noise Wheel Soften",      "Wheel",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -354,12 +355,14 @@ static const char *const kPolyModes[]       = {"Poly", "Mono"};
 static const char *const kEnvTriggers[]     = {"Retrigger", "Legato"};
 static const char *const kAntiAlias[]       = {"OFF", "ON"};
 static const char *const kArithmetic[]      = {"FLOAT", "FIXED"};
+static const char *const kHeadroom[]        = {"-6 DB", "0 DB"};
 static const char *const kSameNote[]        = {"STACK", "PIANO"};
 static const tSn2Control kVoices[]          = {
     {kSn2ParamVoiceLimit, "Voices",     eTiControlDial,   SN2_MAX_VOICES - 1, 1.0, NULL       },    // ../Docs/panel-layout.md
     {kSn2ParamSameNote,   "Same Note",  eTiControlChoice,                  1, 0.0, kSameNote  },
     {kSn2ParamAntiAlias,  "Anti-alias", eTiControlChoice,                  1, 0.0, kAntiAlias },
     {kSn2ParamArithmetic, "Maths",      eTiControlChoice,                  1, 0.0, kArithmetic},
+    {kSn2ParamHeadroom,   "Headroom",   eTiControlChoice,                  1, 0.0, kHeadroom  },
 };
 static const tSn2Control kPlay[]            = {
     {kSn2ParamPolyMode,   "Mode",    eTiControlChoice, 1, 0.0, kPolyModes  },

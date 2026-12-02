@@ -58,6 +58,10 @@ the loudest programs stay under a host's full scale. It is applied after the out
 clipping is unchanged and only what the host receives is lower; `tools/sn2render` renders the engine itself and so
 keeps the instrument's level for comparisons.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
+above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
+the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+
 ## 17. Wheel and bend at their own frame
 Each wheel and pitch-bend value a block brings is played at its own frame (paramPoints, SynthLib synthlibCtlPoints.h):
 the loop stops at each, sets it, and remakes the sound. Without it a host hands over only a block's last value and a

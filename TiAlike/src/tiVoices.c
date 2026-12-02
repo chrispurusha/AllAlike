@@ -22,21 +22,24 @@
 #include "tiFixed.h"
 #include "tiVoices.h"
 
-#define SMOOTH_S              (2048.0 / 46875.0)        // notes §5
-#define SUB_BLOCK             (32u)                     // notes §4
-#define DC_BLOCK_HZ           (15.0)                    // notes §7
-#define OUTPUT_GAIN           (-0.4155)                 // notes §7: a sine at Patch Volume 127 and Filter 1 alone
-#define RING_GAIN             (3.0)                     // notes §7
-#define RING_OTHER_PATH       (0.44157)                 // notes §7d: -7.1 dB, the ring with either oscillator off Classic
-#define PM_PER_STEP           (0.010966)                // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
-#define NOISE_LEVEL           (0.719)                   // notes §7
-#define SUB_SQUARE            (2.0 / 3.0)               // notes §7
-#define SUB_TRIANGLE          (2.62)                    // notes §7
-#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD)) // notes §6, §13a: 1.28 at a hard-panned side
-#define OSC3_GAIN             (0.01332)                 // notes §7: of a sine, per step: Volume is a straight line
-#define PAN_HARD              (0.585)                   // notes §7
-#define KEY_CENTRE            (60.0)                    // notes §7
-#define TUNE_CENTS            (-1.12)                   // notes §7
+#define LFO3_FADE_START       (-0.125)                    // notes §37: the fade-in waits an eighth of its length
+#define LFO3_FADE_SCALE       (46875.0 / (16.0 * TI_Q23)) // notes §37: a fall-curve word, per update of 16 at 46875 Hz
+
+#define SMOOTH_S              (2048.0 / 46875.0)          // notes §5
+#define SUB_BLOCK             (32u)                       // notes §4
+#define DC_BLOCK_HZ           (15.0)                      // notes §7
+#define OUTPUT_GAIN           (-0.4155)                   // notes §7: a sine at Patch Volume 127 and Filter 1 alone
+#define RING_GAIN             (3.0)                       // notes §7
+#define RING_OTHER_PATH       (0.44157)                   // notes §7d: -7.1 dB, the ring with either oscillator off Classic
+#define PM_PER_STEP           (0.010966)                  // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
+#define NOISE_LEVEL           (0.719)                     // notes §7
+#define SUB_SQUARE            (2.0 / 3.0)                 // notes §7
+#define SUB_TRIANGLE          (2.62)                      // notes §7
+#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))   // notes §6, §13a: 1.28 at a hard-panned side
+#define OSC3_GAIN             (0.01332)                   // notes §7: of a sine, per step: Volume is a straight line
+#define PAN_HARD              (0.585)                     // notes §7
+#define KEY_CENTRE            (60.0)                      // notes §7
+#define TUNE_CENTS            (-1.12)                     // notes §7
 #define TUNE_SLOPE            (1.55)
 #define DETUNE_SLOPE          (1.393)
 #define FIRST_LAST_NOTE       (84)              // notes §10
@@ -449,6 +452,10 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
         for (int l = 0; l < 3; l++) {
             uint8_t trig = (l == 0) ? s->a[73] : ((l == 1) ? s->a[85] : 0);
             bool    mono = lfo_is_mono(s, l);
+
+            if (l == 2) {
+                vc->lfo3Fade = LFO3_FADE_START;   // notes §37: every note, Mono or not
+            }
 
             if (!mono) {
                 double ph      = fmod(((trig > 0) ? ((trig - 1.0) / 128.0) : 0.0) + lfoPhase + 1.0, 1.0); // notes §12: in 128ths of a cycle
@@ -1288,20 +1295,20 @@ static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, const doub
     uint8_t             clock       = (l == 0) ? s->b[18] : ((l == 1) ? s->b[19] : s->b[21]);
     int                 dstR        = (l == 0) ? kDstLfo1Rate : ((l == 1) ? kDstLfo2Rate : kDstLfo3Rate);
 
-    out->rateHz   = ti_lfo_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0));
+    out->rateHz  = ti_lfo_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0));
 
     if ((clock > 0) && (clock < 22)) {
         out->rateHz = (v->tempo / 60.0) / (4.0 * kDivide[clock]);     // notes §12: the host's tempo
         out->rateHz = (env != 0) ? (0.5 * out->rateHz) : out->rateHz; // tiLfo notes §2: Env Mode does not hurry a clocked LFO
     }
-    out->shape    = (shape > 67) ? 67 : shape;
-    out->contour  = clamp(bipolar(cont) + ((l < 2) ? mod[(l == 0) ? kDstLfo1Contour : kDstLfo2Contour] : 0.0), -1.0, 1.0);
-    out->envMode  = (env != 0);
-    out->fadeStep = 0.0;
+    out->shape   = (shape > 67) ? 67 : shape;
+    out->contour = clamp(bipolar(cont) + ((l < 2) ? mod[(l == 0) ? kDstLfo1Contour : kDstLfo2Contour] : 0.0), -1.0, 1.0);
+    out->envMode = (env != 0);
+}
 
-    if ((l == 2) && (s->b[13] > 0)) {
-        out->fadeStep = (32.0 / 46875.0) / fmax(ti_lfo_rate_hz(127.0 - s->b[13]) > 0.0 ? 1.0 / ti_lfo_rate_hz(127.0 - s->b[13]) : 1.0, 0.001);
-    }
+// notes §37: LFO 3's fade-in per second - the fall curve at the Fade dial, a quarter of the envelope's rate
+static double lfo3_fade_rate(const tTiSound * s) {
+    return (double)ti_env_fall_curve(llround(s->b[13] * 65536.0)) * LFO3_FADE_SCALE;
 }
 
 // notes §22: which destination moves each slot's amount
@@ -2059,10 +2066,13 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             double     lfo[3] = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
             double     mod[kDstCount];
 
+            double     fade3  = (s->b[13] > 0) ? fmin(fmax(vc->lfo3Fade, 0.0), 1.0) : 1.0;   // notes §37
+
             for (int l = 0; l < 3; l++) {
                 lfo[l] = isMono[l] ? mono[l] : lfo[l];
             }
 
+            lfo[2]             *= fade3;
             voice_mods(v, s, vc, lfo, mod);
 
             for (int l = 0; l < 3; l++) {
@@ -2073,6 +2083,9 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                     lfo[l] = ti_lfo_tick(&vc->lfo[l], &shape, seconds);
                 }
             }
+
+            lfo[2]             *= isMono[2] ? 1.0 : fade3; // a Mono LFO 3 took its fade above
+            vc->lfo3Fade        = fmin(vc->lfo3Fade + (lfo3_fade_rate(s) * seconds), 1.0);
 
             // the fixed routes
             mod[kDstPitch1]    += lfo[0] * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1]))) / PITCH_MOD_DEPTH;

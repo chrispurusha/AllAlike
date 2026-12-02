@@ -46,6 +46,10 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
+above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
+the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+
 ## §17
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.

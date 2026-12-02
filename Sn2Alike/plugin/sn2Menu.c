@@ -216,6 +216,8 @@ static void action_panel_help(int index) {
                "Anti-alias (PLUG-IN, GLOBAL page): On, the default, keeps the oscillators clean - no tones folding back from above "
                "the top of the audio band. Off plays them as the instrument makes them, aliases included, for its grittier top end, "
                "most of all at a high Soften.\n\n"
+               "Headroom (PLUG-IN, GLOBAL page): -6 dB, the default, plays 6 dB under the instrument's own level so the loudest "
+               "sounds stay under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/sn2alike-log, then reload the plug-in; the log is "
                "/tmp/sn2alike.log.");
 }

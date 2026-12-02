@@ -131,6 +131,13 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Oscillator polarity (voices notes §7f): ours run the other way up from the instrument's stream, compensated at the output. Trace the ring's own sign (where the ring product is written) and whether a high pass sits after the oscillator write - then settle the 15 Hz high pass and the ring sign together; check the other oscillator models' streams too
 - A019 AerialPd: our delay repeats longer than the reference's (owner by ear, 2026-12-01). Delay Send 91, Time 64, Feedback 108, Colour 74, modulation Rate 8 / Depth 117 / shape 0, free (no clock). Suspects: feedback per repeat (the gain law near the top), the colour filter's loss per repeat, and the delay modulation depth, which is not built - a deep modulation may smear the reference's repeats away sooner
 - Owner by ear, 2026-12-01 (after the ring+sub, Split, LFO-sign and Filter 2 fixes): A012 much closer, not 100%; A028 still not right (C5 also scores badly); D022 diverging on distortion - it has Distortion Curve 7 at Intensity 0 with Quality 0 (Init 127) and Saturation 4: check whether the reference distorts at Intensity 0 or Quality changes it (the no-effects scoring zeroes Intensity, so it never showed); D025 still not right (Serial low-cutoff shut-off now built, tiFilter notes §8: 4.3/1.2 FIXED, 4.9/0.9 FLOAT - check by ear); A005 still not quite right (the owner's simplified sync+FM version now matches; the full Single still differs - FM 127 on a synced Osc 2 misses a wrap near each restart, h5 18 dB low, and it is 4-8 dB quiet from 0.3 s)
+- Owner by ear, 2026-12-02 (after the Serial dead band): D023 now very close; A012 very close, a very slight touch brighter (not a worry)
+- D025: missing a metallic component (after the Serial low-cutoff fix)
+- D011: the envelope shape sounds different
+- G004: closer, not 100%
+- G001: ours has more highs, the reference more lows
+- B004: the tone behind the noise is different
+- A028: LFO 3's fade-in rebuilt (notes §37) - by ear again; score 1.5 -> 1.8 in the second window (the free LFO 3's phase, or something else)
 
 ## Later
 - Effects (next to last), then the arpeggiator (last, if at all) - design §4

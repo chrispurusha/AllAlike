@@ -575,6 +575,7 @@ static tUaPlay make_play(const tUaLayer * l) {
         .delay        = ua_delay_time(value(l, kUaParamDelay)),
         .antiAlias    = step(l, kUaParamAntiAlias) > 0,
         .invert       = step(l, kUaParamPolarity) > 0,
+        .fullLevel    = step(l, kUaParamHeadroom) > 0,
         .voiceLimit   = 1 + (int)step(l, kUaParamVoiceLimit),
         .stealOldest  = step(l, kUaParamSteal) > 0,
         .piano        = step(l, kUaParamSameNote) > 0,
@@ -911,7 +912,8 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
         render(t, p, fx, left + done, (right != NULL) ? right + done : NULL, frames - done);
     }
     // notes §18: 6 dB of headroom as every Alike; notes §14: Polarity Inverted, as the E5000's main outputs
-    float outGain = p[0].invert ? -OUTPUT_HEADROOM : OUTPUT_HEADROOM;
+    float headroom = p[0].fullLevel ? 1.0f : OUTPUT_HEADROOM;   // unless the GLOBAL page's Headroom says 0 dB
+    float outGain  = p[0].invert ? -headroom : headroom;
 
     for (uint32_t k = 0; k < frames; k++) {
         left[k] *= outGain;

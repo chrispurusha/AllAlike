@@ -284,6 +284,7 @@ enum {
     kSn2ParamNoiseHardLfo1,
     kSn2ParamNoiseHardLfo2,
     kSn2ParamNoiseHardWheel,
+    kSn2ParamHeadroom,       // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kSn2ParamCount
 };
 

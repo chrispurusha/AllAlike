@@ -150,6 +150,7 @@ enum {
     kP2ParamControlX,   // the instrument's global CONTROL X: which CC is the CONTROL-X mod source
     kP2ParamControlXIn, //   that controller's value, as it arrives
     kP2ParamThump,      // the VCA's control leaking into the output (p2Plugin notes §43); appended, so nothing renumbers
+    kP2ParamHeadroom,   // GLOBAL: the output 6 dB down or at the instrument's level (p2Plugin notes §19); appended
     kP2ParamCount
 };
 

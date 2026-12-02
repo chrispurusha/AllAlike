@@ -275,6 +275,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamArpMask15,                        "Arpeggio Mask Step 15",                  "15",       eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamArpMask16,                        "Arpeggio Mask Step 16",                  "16",       eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",    eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kNl3ParamHeadroom,                         "Headroom",                               "Head",     eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §3: measured on the instrument
@@ -517,6 +518,7 @@ const uint32_t           gNl3FieldCount      = sizeof(gNl3Fields) / sizeof(gNl3F
 // notes §4: the names of each switch's positions
 static const char *const kChoiceArithmetic[] = {"FLOAT", "FIXED"};
 static const char *const kChoiceAliasing[]   = {"OFF", "ON"};
+static const char *const kChoiceHeadroom[]   = {"-6 DB", "0 DB"};
 static const char *const kChoiceSameNote[]   = {"STACK", "PIANO"};
 static const char *const kChoiceWave[]       = {"SAW", "PULSE", "TRI", "SINE", "NOISE", "DUAL SINE"};
 static const char *const kChoiceOffon[]      = {"OFF", "ON"};
@@ -564,6 +566,9 @@ const char * const * nl3_param_choices(uint32_t id) {
 
         case kNl3ParamAliasing:
             return kChoiceAliasing;
+
+        case kNl3ParamHeadroom:
+            return kChoiceHeadroom;
 
         case kNl3ParamSameNote:
             return kChoiceSameNote;
@@ -1022,6 +1027,7 @@ static const tNl3Control kPlugin[]              = {
     {kNl3ParamSameNote,   "Same Note",  eTiControlChoice,                  1, 0.0, nl3_choices_SameNote  },
     {kNl3ParamAliasing,   "Anti-alias", eTiControlChoice,                  1, 0.0, nl3_choices_Aliasing  },
     {kNl3ParamArithmetic, "Maths",      eTiControlChoice,                  1, 0.0, nl3_choices_Arithmetic},
+    {kNl3ParamHeadroom,   "Headroom",   eTiControlChoice,                  1, 0.0, kChoiceHeadroom       },
 };
 static const char *const kChannels[]            = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tNl3Control kHardware[]            = {

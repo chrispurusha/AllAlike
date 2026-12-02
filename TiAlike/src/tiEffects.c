@@ -1229,7 +1229,7 @@ static void delay_times(const tTiEffects * e, const uint8_t * a, const uint8_t *
 
 // notes §8a: the voices' LFO at half their rate
 static double delay_lfo(tTiEffects * e, const uint8_t * a, uint32_t frames) {
-    tTiLfoShape shape = {ti_lfo_rate_hz(a[116]) / 2.0, (a[118] <= 5) ? a[118] : 5, 0.0, false, 0.0};
+    tTiLfoShape shape = {ti_lfo_rate_hz(a[116]) / 2.0, (a[118] <= 5) ? a[118] : 5, 0.0, false};
 
     return ti_lfo_tick(&e->delayLfo, &shape, frames / e->rate);
 }
