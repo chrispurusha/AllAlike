@@ -55,3 +55,4 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - By ear (2026-11-30, last): FM from Velocity or the Filter Envelope on any Single - deeper than before on a Classic Osc 2, shallower on a Wavetable one (tiVoices notes §14b); EP3DogNyt (C050), TouchGate (C118), VelFmBas (E114)
 - Serial at a low cutoff (Init, Cutoff under 8, Resonance 0): the note fades into silence as both filters close, as on the instrument (tiFilter notes §8)
 - LFO 3 Fade (any Single with Fade above 0, e.g. A028): the vibrato waits, then grows in, on every note - Mono or not (tiVoices notes §37)
+- Anti-alias off, Sync with FM (the Eat Bass Single): Osc 2 follows the FM under sync, and the octave-up sync carries the instrument's faint odd harmonics (tiOsc notes §9)
