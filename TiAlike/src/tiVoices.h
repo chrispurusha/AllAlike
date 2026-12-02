@@ -101,6 +101,7 @@ typedef struct {
     double       punchSign;
     double       syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample
     bool         syncJust;             // the restart came at the end of the last sample
+    bool         syncPlace;            // notes §7g: synced, the first sample places Osc 2 where a restart would
     tTiEnv       amp, filterEnv, env3, env4;
     double       filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
     bool         filtGainSet;

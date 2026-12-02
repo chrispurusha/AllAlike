@@ -43,7 +43,7 @@ typedef struct {
     int    points;                             // per cycle, frozen while a cycle plays
     double ratio;                              // synced: the slave's frequency over the master's, whose phase drives it; 0 when free
     bool   synced;                             // notes §9: made on the master's points (the ratio may be negative under FM)
-    double master, masterInc, slave, slaveInc; // notes §9: synced, both phases at the sample's start and their steps
+    double master, masterInc, slave, slaveInc, restart; // notes §9: synced, both phases at the sample's start and their steps
     double subPoint[5];                        // notes §9: the sub square on the same points, flipping at each wrap
     double subOut[2];
     double subSign;
@@ -53,7 +53,8 @@ typedef struct {
 int ti_osc_points_per_cycle(double frequency);
 double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment);
 // notes §9: Osc 2 synced to Osc 1, made on Osc 1's points; Osc 1's phase and increment, then Osc 2's
-double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase, double slaveIncrement);
+double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase, double slaveIncrement,
+                                    double restart);
 // notes §9: the sub square made on the same points as the last call, -1..1
 double ti_osc_points_sub(const tTiOscPoints * g);
 

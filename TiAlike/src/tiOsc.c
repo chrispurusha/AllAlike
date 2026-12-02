@@ -235,7 +235,7 @@ static double point_place(const tTiOscPoints * g, int k) {
         }
 
         if ((g->master + g->masterInc >= 1.0) && (place < g->master + g->masterInc - 1.0)) {
-            place *= g->ratio;   // Osc 1 wrapped within this sample: Osc 2 restarted there
+            place = g->restart + (place * g->ratio);   // Osc 1 wrapped within this sample: Osc 2 restarted there, at its restart phase
         } else {
             place = g->slave + (((place - g->master) / g->masterInc) * g->slaveInc);
         }
@@ -323,13 +323,14 @@ double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shap
 }
 
 double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase,
-                                    double slaveIncrement) {
+                                    double slaveIncrement, double restart) {
     g->synced    = true;   // notes §9: synced whatever the ratio's sign - FM can run Osc 2 backwards
     g->ratio     = (increment > 0.0) ? (slaveIncrement / increment) : 0.0;
     g->master    = phase - floor(phase);
     g->masterInc = increment;
     g->slave     = slavePhase;
     g->slaveInc  = slaveIncrement;
+    g->restart   = restart;
     return points_run(g, points, wave, shape, width, phase, increment);
 }
 

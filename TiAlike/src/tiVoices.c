@@ -496,6 +496,7 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
         vc->subPhase    = 0.0;
         vc->twin[0][0]  = vc->twin[0][1] = vc->phase[0];
         vc->twin[1][0]  = vc->twin[1][1] = vc->phase[1];
+        vc->syncPlace   = true;   // notes §7g
         vc->grain[0][0] = 0.5 * vc->phase[0];
         vc->grain[1][0] = 0.5 * vc->phase[1];
         vc->grain[0][1] = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
@@ -1502,6 +1503,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     double          semi2     = note2 + bend + unison + pitch_offset(s->a[25], mod[kDstPitch2]) + ((detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale) / 100.0)
                                 + (2.0 * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[29], mod[kDstEnvPitch]))) * env);
     double          semi3     = key_pitch(vc->pitch, s->a[31]) + ((double)s->a[93] - 64.0) + (mod[kDstTranspose] * 48.0) + bend + unison + semitone_interval(s->b[43]) - ((ti_osc3_detune_cents(dial_moved(s->b[44], mod[kDstOsc3Detune])) * scale) / 100.0) + (PITCH_MOD_DEPTH * mod[kDstOsc3Pitch]);
+    double          syncStart = (s->a[28] != 0) ? (clamp(s->a[26] + (127.0 * mod[kDstDetune]), 0.0, 127.0) / 128.0) : 0.0;   // notes §7g: Sync restarts Osc 2 at Detune/128
     double          inc1      = semitones_to_increment(v, semi1, semi1);
     double          inc2      = semitones_to_increment(v, semi2, semi2);
     double          inc3      = semitones_to_increment(v, semi3, semi3);
@@ -1645,6 +1647,14 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else {
             o1 = ti_osc_classic(wave1, shape1, width1, vc->phase[0], inc1);
         }
+        if (vc->syncPlace) {   // notes §7g: with Sync on a note starts Osc 2 at its restart phase, whatever Init Phase says
+            vc->syncPlace = false;
+
+            if (sync) {
+                vc->phase[1]   = wrap1(syncStart + (vc->phase[0] * (inc2 / inc1)));
+                vc->twin[1][0] = vc->twin[1][1] = vc->phase[1];
+            }
+        }
         double modulator = 0.0;
 
         switch (useFm ? fmode : 4) {
@@ -1690,7 +1700,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (table2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, vc->phase[1], i2);
         } else if (aliased && sync) {
-            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, width2, vc->phase[0], inc1, vc->phase[1], i2);   // tiOsc notes §9
+            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, width2, vc->phase[0], inc1, vc->phase[1], i2, syncStart);   // tiOsc notes §9
         } else if (aliased) {
             o2 = ti_osc_classic_points(&vc->points[1], points2, wave2, shape2, width2, vc->phase[1], i2);
         } else {
@@ -1702,7 +1712,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             if (sync && ((vc->phase[0] + inc1) >= 1.0) && (inc1 > 0.0)) {   // tiOsc notes §2a: Osc 1 wraps within this sample
                 double at     = (1.0 - vc->phase[0]) / inc1;                // where, 0..1 of the sample
                 double before = vc->phase[1] + (at * i2);
-                double step   = ti_osc_classic(wave2, shape2, width2, 1e-9, 1e-12) - ti_osc_classic(wave2, shape2, width2, before - floor(before), 1e-12);
+                double step   = ti_osc_classic(wave2, shape2, width2, syncStart + 1e-9, 1e-12) - ti_osc_classic(wave2, shape2, width2, before - floor(before), 1e-12);
 
                 o2           += step * (1.0 - at) * (1.0 - at) * 0.5;
                 vc->syncCarry = -step * at * at * 0.5;
@@ -1823,7 +1833,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
             if (sync) {
                 vc->syncJust   = true;
-                vc->phase[1]   = vc->phase[0] * (i2 / inc1);  // notes §7: hard, at the sample's own fraction
+                vc->phase[1]   = syncStart + (vc->phase[0] * (i2 / inc1));  // notes §7: hard, at the sample's own fraction; §7g: from Detune/128
                 vc->twin[1][0] = vc->twin[1][1] = vc->phase[1];
             }
 
