@@ -109,7 +109,7 @@ own way of making the classic models, aliases included. Off reproduces it step f
    come at 70-84 kHz whatever the note (40 a cycle at C7, 32 at C sharp 7, 28 at F7, 24 at G7).
 2. **A point's value** is the classic mix of §1 with nothing band-limited: the saw at the point's own place in the
    cycle, the wave and the pulse at the point before (the wave is read in full, every partial).
-3. **A short filter** on the points: (p0 + 4 p1 + 5 p2 + 4 p3 + p4) / 16.
+3. **A short filter** on the points: (p0 + 4 p1 + 5 p2 + 4 p3 + p4) / 15 - unit gain. (It was / 16, as the shape had been read, which left every oscillator with Anti-alias off at 15/16 of its level, 0.56 dB low; against the instrument's oscillator stream every shape, Osc Volume and Balance now sits within 0.05-0.08 dB.)
 4. **Two passes a sample.** Each pass moves the place in the cycle on by half a sample; a pass that crosses a point
    takes it in. The value is the filter's last two outputs interpolated in a straight line by how far the place is past
    the newest point, and the second pass of each sample is the one heard.
@@ -129,7 +129,7 @@ only right for a steady ratio: under FM Osc 2 ran in bursts and backwards, and t
 came out 7-10 dB short.) Deep FM runs Osc 2 backwards for part of each cycle (FM 127 swings its speed from about -15 to +17 times its own);
 the points follow it either way, since the generator is marked synced rather than judged by the ratio's sign (until
 2026-12-02 a negative ratio dropped it back to unsynced points for that half, and the backwards stretch came out a slow
-forward ramp). The restart goes through the same filter and interpolation as the rest. Against the instrument's
+forward ramp). Osc 2 restarts at its restart phase, Detune/128 of a cycle (tiVoices notes §7g). The restart goes through the same filter and interpolation as the rest. Against the instrument's
 synced oscillator (Osc 2 a fifth up, C6 and C7) the energy between the harmonics is within 0.2 dB, and the lines
 themselves within 1-2 dB at C3. The restart is one point late: the point where Osc 1 wraps
 repeats the old cycle's last place, and Osc 2 carries on at its exact place from the next point - so the jump at a

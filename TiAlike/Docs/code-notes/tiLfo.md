@@ -1,10 +1,13 @@
 # tiLfo.c - the LFOs
 
 ## 1. Rate
-The envelope's fall curve (tiEnvelope §7) read at (127 - dial) x 15/16 + 8, that scaled by 128/127 and taken at 9/32,
-times 0.0008918 Hz a unit - the instrument's own law. Against reference renders (the saw's jumps timed over several
-cycles, 2026-11-11) it is within 1% from 48 to 104 and 2% at 40 and 112, where the measurement has few cycles; the
-table it replaces was out by up to 4.4% (at 104).
+The envelope's fall curve (tiEnvelope §7) read at (127 - dial) x 15/16 + 8, taken at 9/32 of that, times 0.00087478 Hz
+a unit. There is no 128/127 stretch: the instrument computes one and then overwrites it before reading the curve (as
+for the envelopes' decay). Read from the instrument's own rate word for all 128 dial values (2026-12-02): the word is
+exactly the fall-curve value times 21.2585 (its x20 and its rate scale), spread 0.0009, and the frequency is that word
+times 4.1150e-5 Hz - so the LFO period now matches the instrument's within 0.1-0.2% from 40 to 120 (it was 1.9% long
+at 40, 0.9% long in the middle and 0.4-0.9% short above 100 while the stretch was applied). The delay and chorus LFOs
+share the law.
 
 ## 2. Env Mode
 One cycle, lifted to sit on zero (so it swings 0..2), from the Keytrigger phase (the top with Keytrigger off), and

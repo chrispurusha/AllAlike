@@ -266,7 +266,7 @@ static void points_take(tTiOscPoints * g, int wave, double shape, double width, 
     g->point[1]    = g->point[0];
     g->point[0]    = p;
     g->out[0]      = g->out[1];
-    g->out[1]      = (g->point[0] + (4.0 * g->point[1]) + (5.0 * g->point[2]) + (4.0 * g->point[3]) + g->point[4]) / 16.0;
+    g->out[1]      = (g->point[0] + (4.0 * g->point[1]) + (5.0 * g->point[2]) + (4.0 * g->point[3]) + g->point[4]) / 15.0;   // notes §9: unit gain
 
     if ((((k % g->points) + g->points) % g->points) == 0) {
         g->subSign = (g->subSign > 0.0) ? -1.0 : 1.0;   // notes §9: the sub flips on the wrap's own point
@@ -277,7 +277,7 @@ static void points_take(tTiOscPoints * g, int wave, double shape, double width, 
     g->subPoint[1] = g->subPoint[0];
     g->subPoint[0] = g->subSign;
     g->subOut[0]   = g->subOut[1];
-    g->subOut[1]   = (g->subPoint[0] + (4.0 * g->subPoint[1]) + (5.0 * g->subPoint[2]) + (4.0 * g->subPoint[3]) + g->subPoint[4]) / 16.0;
+    g->subOut[1]   = (g->subPoint[0] + (4.0 * g->subPoint[1]) + (5.0 * g->subPoint[2]) + (4.0 * g->subPoint[3]) + g->subPoint[4]) / 15.0;
 }
 
 static void points_pass(tTiOscPoints * g, int wave, double shape, double width, double phase) {

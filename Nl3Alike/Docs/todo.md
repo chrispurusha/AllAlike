@@ -65,3 +65,4 @@
 - Poly Legato (manual p.108): a chord played over a held one takes over the old voices without restarting the envelopes, and with Glide each glides in parallel to its new note, plus the rules for a chord with more or fewer notes - replaces the stopgap in voices notes §12a (poly + Legato glides each voice from its own last pitch while a key is held; envelopes restart)
 - Arpeggiator BUILT 11-21 (arp notes): still open - with Chord Memory and Unison; nl3render does not run it
 - Mono note priority (stored 1 = lowest, 2 = highest, arp notes §4): the arpeggiator follows it; ordinary Mono playing does not, always the last note
+- Read the reference's own words before fitting: find the oscillator's clock, phase and stream words in the firmware probe, fold the stream on the master's logged phase, and compare sample by sample with a fixed start phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)
