@@ -225,16 +225,27 @@ int ti_osc_points_per_cycle(double frequency) {
 // notes §9: one point - the saw at its own place, the wave and the pulse at the point before
 // notes §9: synced, the points are the master's and the slave's place is the ratio times the master's, so it
 // restarts on the master's wrap
-static double point_place(int k, int points, double ratio) {
-    double place = (double)(((k % points) + points) % points) / points;
+// notes §9: where point k falls in the cycle - Osc 1's own place, or synced, Osc 2's at the moment Osc 1 reaches it
+static double point_place(const tTiOscPoints * g, int k) {
+    double place = (double)(((k % g->points) + g->points) % g->points) / g->points;
 
-    place *= (ratio > 0.0) ? ratio : 1.0;
+    if (g->synced) {
+        if ((((k % g->points) + g->points) % g->points) == 0) {
+            return point_place(g, k - 1);   // notes §9: the wrap's own point repeats the old cycle's last - the restart a point late
+        }
+
+        if ((g->master + g->masterInc >= 1.0) && (place < g->master + g->masterInc - 1.0)) {
+            place *= g->ratio;   // Osc 1 wrapped within this sample: Osc 2 restarted there
+        } else {
+            place = g->slave + (((place - g->master) / g->masterInc) * g->slaveInc);
+        }
+    }
     return place - floor(place);
 }
 
-static double classic_point(int wave, double shape, double width, int k, int points, double ratio) {
-    double here = point_place(k, points, ratio);
-    double back = point_place(k - 1, points, ratio);
+static double classic_point(const tTiOscPoints * g, int wave, double shape, double width, int k) {
+    double here = point_place(g, k);
+    double back = point_place(g, k - 1);
     double f    = classic_mix(shape);
     double saw  = SAW_LEVEL * (1.0 - (2.0 * here));
 
@@ -247,7 +258,7 @@ static double classic_point(int wave, double shape, double width, int k, int poi
 }
 
 static void points_take(tTiOscPoints * g, int wave, double shape, double width, int k) {
-    double p = classic_point(wave, shape, width, k, g->points, g->ratio);
+    double p = classic_point(g, wave, shape, width, k);
 
     g->point[4]    = g->point[3];
     g->point[3]    = g->point[2];
@@ -284,17 +295,7 @@ static void points_pass(tTiOscPoints * g, int wave, double shape, double width, 
     g->place = place;
 }
 
-double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
-    if (g->ratio != 0.0) {
-        g->ratio   = 0.0;
-        g->started = false;
-    }
-    return ti_osc_classic_points_synced(g, points, wave, shape, width, phase, increment, 0.0);
-}
-
-double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double ratio) {
-    g->ratio = ratio;
-
+static double points_run(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
     if (!g->started || (points != g->points)) {
         g->points  = points;
         g->place   = (phase - floor(phase)) * points;
@@ -305,11 +306,31 @@ double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, doub
     points_pass(g, wave, shape, width, half - floor(half));   // two passes a sample, the second one heard
     double whole = phase + increment;
 
-    whole   -= floor(whole);
+    whole -= floor(whole);
     points_pass(g, wave, shape, width, whole);
     double u     = g->place - floor(g->place);
 
     return g->out[0] + (u * (g->out[1] - g->out[0]));
+}
+
+double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
+    if (g->synced) {
+        g->synced  = false;
+        g->started = false;
+    }
+    g->ratio = 0.0;
+    return points_run(g, points, wave, shape, width, phase, increment);
+}
+
+double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase,
+                                    double slaveIncrement) {
+    g->synced    = true;   // notes §9: synced whatever the ratio's sign - FM can run Osc 2 backwards
+    g->ratio     = (increment > 0.0) ? (slaveIncrement / increment) : 0.0;
+    g->master    = phase - floor(phase);
+    g->masterInc = increment;
+    g->slave     = slavePhase;
+    g->slaveInc  = slaveIncrement;
+    return points_run(g, points, wave, shape, width, phase, increment);
 }
 
 // notes §4: the voices at each breakpoint of Density

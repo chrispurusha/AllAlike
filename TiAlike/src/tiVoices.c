@@ -1690,7 +1690,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (table2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, vc->phase[1], i2);
         } else if (aliased && sync) {
-            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, width2, vc->phase[0], inc1, i2 / inc1);   // tiOsc notes §9
+            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, width2, vc->phase[0], inc1, vc->phase[1], i2);   // tiOsc notes §9
         } else if (aliased) {
             o2 = ti_osc_classic_points(&vc->points[1], points2, wave2, shape2, width2, vc->phase[1], i2);
         } else {

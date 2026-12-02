@@ -183,4 +183,5 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Fixed-point residues the reference leaves and ours does not: a trace of the harmonics with the filter collapsed (Cutoff 10 and below, about -50 dB of the fundamental at 16) and a DC of about -83 dB with an envelope at its floor (Sustain Time 0)
 - LFO 3 to pitch at 112 and 127: 3.8% and 5.8% shallower than the reference (voices notes §12b); LFO 1 at the same depth is not
 - FM into a Wavetable Osc 2, modes 4-6 (audio in), and Wave PWM at Width 127: still far apart in the mode sweep (2026-11-12)
-
+- Anti-alias off, Sync at a whole-number ratio of 3 (Osc 2 +19): the lines between Osc 2's harmonics 6-7 dB weak; Eat Bass at C1 (note 36) high odd harmonics still low late in the note
+- Anti-alias off, Sync with FM (the owner's later Eat Bass, FM 127): Osc 2 now runs backwards as the instrument's does, h2 within 2 dB, h5/h8/h9 13-22 dB low. Osc 2 alone, FM Amount 80-127 synced: 8-12 dB rms apart. Not the depth (scaling does not converge); moving the triangle 0.0067 cycle closes FM 127 (10 -> 0.7 dB) but wrecks depth ~1 (the simple Eat Bass 0.7 -> 17) and does not fit FM 80-96 - so the way the deviation is applied per pass differs. Next: the instrument's oscillator loop itself

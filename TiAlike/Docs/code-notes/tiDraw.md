@@ -122,3 +122,10 @@ Up to 64 Osc Volume sets the oscillators' level; past it the level stays and the
 the pointer drawn over it, so the drive is seen at a glance (SynthLib's morph-range dial filled the whole face with
 the theme's orange, which the plug-in never sets, so it went black and hid the pointer); its text already reads "+n Drv". The Saturation Curve beside Filter 1
 chooses what the drive does; with Filter 1 in an analog mode the drive goes to the analog stage instead.
+
+## 21. Menu buttons as wide as their names
+A menu button (a choice of more than two) takes the width its longest name needs at the button's text size, from one
+column (58) up to two, and its section widens with it; the pages have the room. The mod slots' and LFO assigns'
+destinations are the ones that grow. Worked out once per control from its fixed list (the wavetable names that replace
+a list for some models do not move the layout). A name still too wide at two columns shrinks to the smallest readable
+size (`LABEL_MIN_H`) and then loses letters from its end, rather than run past the box; the menu shows it whole.

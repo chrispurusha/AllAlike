@@ -106,6 +106,7 @@ typedef struct {
     const tTiSection * section;
     tRectangle         dial;          // the dial's square; a choice's button sits across its middle
     double             x;             // the control's column
+    double             w;             // notes §21: its width, wider for a menu with long names
 } tPlaced;
 
 typedef struct {
@@ -1061,9 +1062,19 @@ static bool is_off_on(const tTiControl * c) {
 static void fitted_button_text(tRectangle r, const char * text, tRgb colour, tRgb textColour) {
     double h = r.size.h;
 
+    char   fitted[64];
+
     while ((h > LABEL_MIN_H) && (get_text_width(text, h, eNoCache) > r.size.w)) {
         h -= 0.5;
     }
+    // notes §21: at the smallest size a name still too wide loses letters from its end, rather than leave the box
+    snprintf(fitted, sizeof(fitted), "%s", text);
+
+    for (size_t n = strlen(fitted); (n > 1) && (get_text_width(fitted, h, eNoCache) > r.size.w); n--) {
+        fitted[n - 1] = '\0';
+    }
+
+    text = fitted;
     // where draw_button puts its own label: the box grows by its margin all round, the text starts a margin in
     draw_button(mainArea, r, "", colour);
     set_rgb_colour(textColour);
@@ -1080,6 +1091,28 @@ static int32_t step_of(const tTiControl * c) {
     return (int32_t)((step < 0) ? 0 : ((step > c->steps) ? c->steps : step));
 }
 
+// notes §21: a menu button as wide as its longest name needs, from one column to two; worked out once per control
+static double control_w(const tTiControl * c) {
+    static double width[MAX_PARAMS];
+
+    if ((c->kind != eTiControlChoice) || is_toggle(c) || (c->names == NULL) || (c->paramId >= MAX_PARAMS)) {
+        return CONTROL_W;
+    }
+
+    if (width[c->paramId] <= 0.0) {
+        double need = 0.0;
+
+        for (int32_t i = 0; i <= c->steps; i++) {
+            if (c->names[i] != NULL) {
+                need = fmax(need, get_text_width(c->names[i], BUTTON_H, eNoCache));
+            }
+        }
+
+        width[c->paramId] = fmin(fmax(ceil(need + 6.0 + (2.0 * DRAW_BUTTON_MARGIN)), CONTROL_W), 2.0 * CONTROL_W);
+    }
+    return width[c->paramId];
+}
+
 // notes §6: sections flow left to right and wrap onto a new row when the next would not fit
 static void layout(void) {
     gPlacedCount        = 0;
@@ -1094,7 +1127,11 @@ static void layout(void) {
 
     for (uint32_t s = 0; (s < page->count) && (gPlacedSectionCount < MAX_PLACED); s++) {
         const tTiSection * section = &page->sections[s];
-        double             w       = section->count * CONTROL_W;
+        double             w       = 0.0;
+
+        for (uint32_t i = 0; i < section->count; i++) {
+            w += control_w(&section->controls[i]);
+        }
 
         if ((x > MARGIN_X) && ((x + w) > (TI_CANVAS_W - MARGIN_X))) {
             x  = MARGIN_X;
@@ -1104,22 +1141,25 @@ static void layout(void) {
             section, x, y, w
         };
 
+        double             cx      = x;
+
         for (uint32_t i = 0; (i < section->count) && (gPlacedCount < MAX_PLACED); i++) {
-            double cx = x + (i * CONTROL_W);
+            double cw = control_w(&section->controls[i]);
 
             gPlaced[gPlacedCount++] = (tPlaced){
                 &section->controls[i], section,
                 {{
-                     cx + ((CONTROL_W - DIAL_SIZE) / 2.0), y + HEADING_TO_DIAL
+                     cx + ((cw - DIAL_SIZE) / 2.0), y + HEADING_TO_DIAL
                  }, {
                      DIAL_SIZE, DIAL_SIZE
                  }
                 },
-                cx
+                cx, cw
             };
+            cx                     += cw;
         }
 
-        x                                     += w + SECTION_GAP;
+        x += w + SECTION_GAP;
     }
 }
 
@@ -1266,7 +1306,7 @@ void ti_draw_frame(int pixelWidth, int pixelHeight) {
             lit = synthlib_button_held(pc) ? synthlib_button_held_colour(lit) : lit;
             fitted_button_text((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, lit, on ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
         } else if (c->kind == eTiControlChoice) {
-            fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, synthlib_button_held(pc) ? synthlib_button_held_colour(colour) : colour);
+            fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {pc->w - 6.0, BUTTON_H}}, text, synthlib_button_held(pc) ? synthlib_button_held_colour(colour) : colour);
         } else {
             uint32_t range = (uint32_t)c->steps + 1u;
 
@@ -1338,7 +1378,7 @@ static const tPlaced * hit(double x, double y) {
     for (uint32_t i = 0; i < gPlacedCount; i++) {
         tPlaced * pc = &gPlaced[i];
 
-        if ((x >= pc->x) && (x < pc->x + CONTROL_W) && (y >= pc->dial.coord.y - 16.0) && (y < pc->dial.coord.y + DIAL_SIZE + 20.0)) {
+        if ((x >= pc->x) && (x < pc->x + pc->w) && (y >= pc->dial.coord.y - 16.0) && (y < pc->dial.coord.y + DIAL_SIZE + 20.0)) {
             return pc;
         }
     }

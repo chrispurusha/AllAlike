@@ -121,11 +121,22 @@ line within about 1 dB. N follows the note the pitch rounds to and is held for a
 they move the phase. Osc 1, Osc 2 and Osc 3's classic, saw and square modes use it, and each saw of a HyperSaw on points of its own (a lone HyperSaw saw aliases within 0.3 dB of the instrument's at C6 and C7, against 9-11 dB cleaner band-limited; a synced HyperSaw stays band-limited); the other models are unchanged.
 
 With Sync on, Osc 2 is made on Osc 1's points: the same count per cycle, chosen by Osc 1's note, and clocked by Osc 1's
-place in its cycle, with Osc 2's place the ratio of their frequencies times Osc 1's - so Osc 2 restarts exactly on one
-of Osc 1's points and the restart goes through the same filter and interpolation as the rest. Against the instrument's
+place in its cycle. Osc 2's place at each point is its own running phase carried to the moment Osc 1 reaches that
+point (its phase at the sample's start plus its own step for the fraction of the sample), and after Osc 1 wraps
+within the sample, Osc 1's place times the ratio of their frequencies - so FM, which changes that ratio within every
+cycle, moves Osc 2 as it moves the phase. (Until 2026-12-02 every point took the ratio times Osc 1's place, which is
+only right for a steady ratio: under FM Osc 2 ran in bursts and backwards, and the Eat Bass Single's lowest octaves
+came out 7-10 dB short.) Deep FM runs Osc 2 backwards for part of each cycle (FM 127 swings its speed from about -15 to +17 times its own);
+the points follow it either way, since the generator is marked synced rather than judged by the ratio's sign (until
+2026-12-02 a negative ratio dropped it back to unsynced points for that half, and the backwards stretch came out a slow
+forward ramp). The restart goes through the same filter and interpolation as the rest. Against the instrument's
 synced oscillator (Osc 2 a fifth up, C6 and C7) the energy between the harmonics is within 0.2 dB, and the lines
-themselves within 1-2 dB at C3. Still apart: the instrument's restart runs about one point late, which at a whole-number
-ratio leaves a faint line at every harmonic of Osc 1 (about -38 dB two octaves up); ours has none.
+themselves within 1-2 dB at C3. The restart is one point late: the point where Osc 1 wraps
+repeats the old cycle's last place, and Osc 2 carries on at its exact place from the next point - so the jump at a
+restart comes a point after Osc 1's wrap while Osc 2's own wraps in between stay on time (the instrument's
+oscillator stream shows exactly this). At a whole-number ratio that leaves a faint line at every harmonic of Osc 1:
+Osc 2 an octave up at C3 is now within 2 dB rms of the instrument over 16 harmonics (it had none of those lines,
+44 dB rms apart). At three times (a twelfth up) the in-between lines are still 6-7 dB weak.
 
 The sub's square, with Anti-alias off, is made on Osc 1's points too: it flips on the point where Osc 1 wraps and goes
 through the same filter and interpolation, so its edges always land on Osc 1's points. Against the instrument at C6 and
