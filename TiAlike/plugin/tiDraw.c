@@ -77,6 +77,7 @@
 #define ROW_H                     (112.0)
 #define SECTION_GAP               (16.0)
 #define CONTROL_W                 (58.0)
+#define OSC_DRIVE_FROM            (64)    // notes §20: Osc Volume's step where the drive begins
 #define DIAL_SIZE                 (40.0)
 #define LABEL_H                   (11.0)
 #define LABEL_CLEAR               (4.0)    // between one control's text and the next's
@@ -1267,7 +1268,23 @@ void ti_draw_frame(int pixelWidth, int pixelHeight) {
         } else if (c->kind == eTiControlChoice) {
             fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, synthlib_button_held(pc) ? synthlib_button_held_colour(colour) : colour);
         } else {
-            render_dial(mainArea, pc->dial, (uint32_t)shown, (uint32_t)c->steps + 1u, 0, colour);
+            uint32_t range = (uint32_t)c->steps + 1u;
+
+            render_dial(mainArea, pc->dial, (uint32_t)shown, range, 0u, colour);
+
+            // notes §20: past 64 Osc Volume drives the filter's saturation - an arc from 64, the dial keeps its colour
+            if ((c->paramId == kTiParamOscVolume) && (shown > OSC_DRIVE_FROM)) {
+                double radius = pc->dial.size.w / 2.0;
+                tCoord centre = {pc->dial.coord.x + radius, pc->dial.coord.y + radius};
+                double at     = value_to_angle((uint32_t)shown, range);
+                double from   = value_to_angle(OSC_DRIVE_FROM, range);
+
+                set_rgb_colour(synthlib_button_off_colour(colour));
+                render_circle_part_angle(mainArea, centre, radius, fmin(from, at), fmax(from, at), 25);
+                set_rgb_colour((tRgb)RGB_BLACK);
+                render_radial_line(mainArea, centre, radius, at, 2.0);
+                render_circle_line(mainArea, centre, radius, 25, 1.0);
+            }
             set_rgb_colour((tRgb)RGB_WHITE);
             fitted_text(pc->x, pc->dial.coord.y + DIAL_SIZE + 6.0, text);
         }

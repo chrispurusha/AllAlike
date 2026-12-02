@@ -22,6 +22,13 @@ about half the cycle at Symmetry 96, most of it at 112, and is a square with sin
 middle it stays a sine (at 0 the instrument's is slightly skewed; not modelled). The triangle's bend was checked
 against the instrument at 64, 96 and 127 and matches.
 
+## 3a. The wave shapes' sign
+The wave shapes (6 and up) read the oscillators' waves, and the oscillators are the other way up from the output
+(tiVoices §7), so the LFO takes them turned over. Against the reference's own LFO word (Y:$c, LFO 2, keytriggered, Rate
+60): shapes 0-3 follow it at a constant scale, and shapes 6, 7, 8, 12, 20, 40 and 67 did too, but with the opposite sign,
+until this (2026-12-01). The shapes' small departures from the reference (within about 20% at a few points) are not
+looked at yet.
+
 ## 4. Where a cycle starts
 Sine and triangle start at their minimum, saw and square at their top. A free-running LFO (Keytrigger off) starts half
 a cycle in when the Single is loaded (voices §20): a note straight after loading finds the saw halfway down and the

@@ -116,6 +116,21 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - A092 very different
 - A094 something here not following pitch
 - A100 the hardware much brighter
+- Sync + FM at exactly full swing (FM 32), and at FM 127 near each restart: ours misses one of Osc 2's wraps that the reference makes (FM 127: h5 18 dB low, h4 4 dB) - likely the reference's sync lag (tiOsc §2a); A005's late-note level (4-8 dB low from 0.3 s) follows it
+- Synced pulse below Osc 2's duty point is silent (Pulse Width 64, Osc 2 -5 semitones and lower; the reference keeps its level). Offsetting the pulse by its duty when synced fixes the lone pulse (within 1-3 dB) but makes C007's attack 8 dB quiet - not the law
+- Sync with Anti-alias off and FM: badly out against the reference
+- Not yet checked for 127 reading as full: Unison Detune, the effects' tables, HyperSaw's dial curve (no control word to compare yet); Filter Env Amount reads ~0.6% high below 127
+- D025 with effects on: first window 15.8 against the reference
+- D025 (no effects): first 300 ms 8-15 dB too bright above 250 Hz, only with old-format Unison on and the cutoff moving (LFO 2 or the envelope). Traced per voice: both voices' controls (cutoff, envelopes, LFOs) and oscillator input match the reference; the difference is inside the filter's output with a stack - the reference darkens 9-31 dB when Unison goes on, ours does not change
+- D022: a fixed Init Phase with deep Mode 0 FM (96, 127) on a pulse or saw Osc 2 at Osc 1's pitch is 3-7 dB out on some harmonics (64 and 112 match); free phase or Detune 32 match
+- A028 at C5 (note 72) still ~11 against the reference; C2-C4 now within 1-3
+- FLOAT and FIXED still differ on D011 (first window 4.5 against 1.5; the filters are now the same words in both, so another stage) and G001 (3.4/2.7 against 2.5/0.9): find the stage
+- FlatHat G035 (amp envelope into its own Decay, voices notes §37): our level word is a shade slow against the reference's (0.35 against 0.32 at 80 ms) - depth 50 where 48 fits; check the source's scale (the level word at $7F0000 top?) or a one-update lag
+- FlatHat G035's state trace shows LFO 2 (Sine, Rate 64) at twice the reference's word (0.998 against 0.498 from the note): check LFO 2's sine scale or start, and whether it reaches any destination there
+- PyroFlow G085 (sync cluster's worst): the oscillators now match the instrument's stream; what is left is the analog ladder (Mode 7, Cutoff 40, Resonance 89, Osc Volume 127) - the reference keeps a top end 20-70 dB above ours from 1 kHz up. On simpler signals ours falls 5-20 dB faster above the cutoff too: trace the ladder's saturation at high drive
+- Oscillator polarity (voices notes §7f): ours run the other way up from the instrument's stream, compensated at the output. Trace the ring's own sign (where the ring product is written) and whether a high pass sits after the oscillator write - then settle the 15 Hz high pass and the ring sign together; check the other oscillator models' streams too
+- A019 AerialPd: our delay repeats longer than the reference's (owner by ear, 2026-12-01). Delay Send 91, Time 64, Feedback 108, Colour 74, modulation Rate 8 / Depth 117 / shape 0, free (no clock). Suspects: feedback per repeat (the gain law near the top), the colour filter's loss per repeat, and the delay modulation depth, which is not built - a deep modulation may smear the reference's repeats away sooner
+- Owner by ear, 2026-12-01 (after the ring+sub, Split, LFO-sign and Filter 2 fixes): A012 much closer, not 100%; A028 still not right (C5 also scores badly); D022 diverging on distortion - it has Distortion Curve 7 at Intensity 0 with Quality 0 (Init 127) and Saturation 4: check whether the reference distorts at Intensity 0 or Quality changes it (the no-effects scoring zeroes Intensity, so it never showed); D025 still not right (Serial low-cutoff shut-off now built, tiFilter notes §8: 4.3/1.2 FIXED, 4.9/0.9 FLOAT - check by ear); A005 still not quite right (the owner's simplified sync+FM version now matches; the full Single still differs - FM 127 on a synced Osc 2 misses a wrap near each restart, h5 18 dB low, and it is 4-8 dB quiet from 0.3 s)
 
 ## Later
 - Effects (next to last), then the arpeggiator (last, if at all) - design §4

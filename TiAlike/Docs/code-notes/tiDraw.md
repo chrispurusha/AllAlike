@@ -115,3 +115,10 @@ a control that does nothing, so no section is grey: PLUG-IN and HARDWARE take `R
 `RGB_SECTION_OUTPUT`, the play sections `RGB_SECTION_PLAY`, the performance controllers `RGB_SECTION_CONTROL`. A choice
 of OFF and ON is a button that flips on the release that lands on it (as Nl3Alike's), lit in its section's colour when
 on and that colour dimmed (`synthlib_button_off_colour()`) with light text when off. CLIP is the same when not lit.
+
+## 20. Where Osc Volume starts to drive
+Up to 64 Osc Volume sets the oscillators' level; past it the level stays and the rest drives the filter's saturation
+(tiVoices §7, §17). Past 64 the dial keeps its colour and a darker arc runs from 64 to where it stands, with
+the pointer drawn over it, so the drive is seen at a glance (SynthLib's morph-range dial filled the whole face with
+the theme's orange, which the plug-in never sets, so it went black and hid the pointer); its text already reads "+n Drv". The Saturation Curve beside Filter 1
+chooses what the drive does; with Filter 1 in an analog mode the drive goes to the analog stage instead.

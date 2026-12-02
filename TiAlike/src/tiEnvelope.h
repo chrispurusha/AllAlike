@@ -42,6 +42,7 @@ typedef struct {
     double  slopeMul;      // falling, multiplied down to the floor; 1 when rising or held
     double  releaseMul;
     double  glideStep;
+    double  start, top;    // notes §7: where a note from silence starts; where Attack stops
     // notes §7: Fixed - the instrument's own arithmetic, every 16 samples
     bool    fixed;
     int64_t attackRate, decayRate, slopeRate, releaseRate;  // per update, in the level's high word
@@ -60,7 +61,8 @@ typedef struct {
 } tTiEnv;
 
 // The panel's 0..127 for Attack, Decay, Sustain, Sustain Time (64 holds) and Release
-void ti_env_shape(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate, tTiEnvShape * shape);
+void ti_env_shape(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate, bool amplifier, tTiEnvShape * shape);
+bool ti_env_update_due(const tTiEnv * env, const tTiEnvShape * shape, uint32_t frame);
 void ti_env_shape_fixed(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate, bool amplifier, tTiEnvShape * shape); // notes §7: amplifier false for the filter's and envelopes 3 and 4
 int64_t ti_env_fall_curve(int64_t position);                                                                                                                      // tiLfo notes §1
 double ti_env_sustain_level(double dial);                                                                                                                         // notes §4, the curve Osc Volume and the mix levels also use

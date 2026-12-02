@@ -20,7 +20,8 @@
 
 #include "tiEnvelope.h"
 
-#define TOP                 (1.0)
+#define AMP_TOP             (127.0 / 128.0)   // notes §7: where the amplifier's Attack stops
+#define AMP_START           (1.0 / 2048.0)    // and where a note from silence starts
 #define RISE_TOP            (127.0 / 128.0)   // notes §4
 #define FLOOR               (1.0 / 32768.0)
 #define SILENT              (1.0 / 65536.0)   // notes §5
@@ -115,8 +116,11 @@ static double between(double ( *curve )(int), double index) {
     return (curve(i) * (1.0 - f)) + (curve(i + 1) * f);
 }
 
+// notes §4: the dial over 127, read as the instrument reads it - limited at full scale
 double ti_env_sustain_level(double dial) {
-    return (between(sustain_curve, dial / 4.0) / 2.0) + (dial / 256.0) + FLOOR;
+    double x = dial / 127.0;
+
+    return fmin(1.0, (between(sustain_curve, fmin(32.0, 32.0 * x)) / 2.0) + (x / 2.0) + FLOOR);
 }
 
 // notes §4a: Sub, Noise and Ring's level - a quarter of the dial and three quarters of the sustain table, the dial over 127
@@ -126,16 +130,27 @@ double ti_env_mix_level(double dial) {
     return (x / 4.0) + (0.75 * between(sustain_curve, 32.0 * x));
 }
 
-void ti_env_shape(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate,
+void ti_env_shape(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate, bool amplifier,
                   tTiEnvShape * shape) {
     double ticks = TI_ENV_TICKS / sampleRate;   // per sample
 
     shape->fixed      = false;
+    shape->start      = amplifier ? AMP_START : 0.0;
+    shape->top        = amplifier ? AMP_TOP : 1.0;
 
-    shape->attackStep = between(attack_rate, attack / 4.0) * ticks;
+    if (amplifier) {
+        shape->attackStep = between(attack_rate, attack / 4.0) * ticks;
+    } else if (attack <= 0.0) {
+        shape->attackStep = 1.0;
+    } else {
+        // notes §7: the others' Attack reads the fall curve - half its rate, and a sliver more
+        double t = between(fall_rate, attack / 4.0);
+
+        shape->attackStep = 0.5 * t * (1.0 + (t / 2.0)) * ticks;
+    }
     shape->decayMul   = pow(1.0 - between(fall_rate, decay / 4.0), ticks);
     shape->releaseMul = pow(1.0 - between(fall_rate, release / 4.0), ticks);
-    shape->sustain    = ti_env_sustain_level(sustain);
+    shape->sustain    = amplifier ? ti_env_sustain_level(sustain) : fmin(1.0, (sustain / 127.0) + FLOOR);
     shape->glideStep  = GLIDE_RATE * ticks;
     shape->slopeStep  = 0.0;
     shape->slopeMul   = 1.0;
@@ -174,7 +189,7 @@ void ti_env_shape_fixed(double attack, double decay, double sustain, double sust
                         tTiEnvShape * shape) {
     int64_t k = llround(0.5 * 46875.0 / sampleRate * WORD);   // notes §7: the rate's scale for this sample rate
 
-    ti_env_shape(attack, decay, sustain, sustainTime, release, sampleRate, shape);
+    ti_env_shape(attack, decay, sustain, sustainTime, release, sampleRate, amplifier, shape);
     shape->fixed       = true;
     shape->startWord   = amplifier ? START_WORD : 0;
     shape->topWord     = amplifier ? ATTACK_TOP_WORD : (WORD - 1);
@@ -286,6 +301,14 @@ static double next_fixed(tTiEnv * env, const tTiEnvShape * shape) {
     return env->level;
 }
 
+// voices notes §37: whether the next sample brings an update - Fixed's own, Float's every 16 samples
+bool ti_env_update_due(const tTiEnv * env, const tTiEnvShape * shape, uint32_t frame) {
+    if (!shape->fixed) {
+        return ((frame % UPDATE_SAMPLES) == 0) || (env->stage == eTiEnvAttack);   // and all through Attack, which Fixed takes at once
+    }
+    return ((env->stage == eTiEnvAttack) && (env->acc == 0)) || ((env->count + 1u) >= UPDATE_SAMPLES);
+}
+
 void ti_env_gate(tTiEnv * env, bool on) {
     if (on) {
         env->stage = eTiEnvAttack;
@@ -307,10 +330,10 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
 
     switch (env->stage) {
         case eTiEnvAttack:
-            env->level += shape->attackStep;
+            env->level  = fmax(env->level, shape->start) + shape->attackStep;  // notes §7: from silence, the start and a step at once
 
-            if (env->level >= TOP) {
-                env->level = TOP;
+            if (env->level >= shape->top) {
+                env->level = shape->top;
                 env->stage = eTiEnvDecay;
             }
             break;

@@ -21,9 +21,13 @@ rate at breakpoints i = 0, 4, 7, 12, 24, 28, 33, 34, 35 of -4, -8, -9.5, -11, -1
 between, nothing past 35. Time constants: Release 4 2.7 ms, 32 76 ms, 64 350 ms, 96 1.40 s, 127 9.0 s.
 
 ## 4. Sustain, and Sustain Time
-The sustain level is half a curve plus half a line: s = c(dial/4)/2 + dial/256 + 2^-15, where c is 0 at 0, then
-0.1 x 2^(-2.8 - 0.8(5 - i)) up to i = 5, 0.1 x 2^(-0.4(12 - i)) up to 12 (-20 dB), then 1 dB per point to 0 dB at 32.
-Sustain 64 sits at 0.33, 127 at 0.996.
+The amplifier's sustain level is half a curve plus half a line, with x = dial / 127: s = c(32x)/2 + x/2 + 2^-15,
+limited at 1, where c is 0 at 0, then 0.1 x 2^(-2.8 - 0.8(5 - i)) up to i = 5, 0.1 x 2^(-0.4(12 - i)) up to 12
+(-20 dB), then 1 dB per point to 0 dB at 32. Sustain 64 sits at 0.33, 127 at full scale - above where Attack stops,
+so Decay ends at once and Sustain Time starts falling as the note starts. The filter's envelope and envelopes 3 and 4
+take x + 2^-15, a straight line (§7). Until 2026-12-02 Float read c at dial/4 and added dial/256, 2% low at 127, and
+used the amplifier's curve for all four envelopes; Sustain Time 0 at Sustain 127 then held full level for 150 ms
+(Gruvalimb C058 played 20 dB loud in Float), and every filter envelope's sustain sat low.
 
 Sustain Time (the panel's -64..+63; 64 on the wire is 0) moves the level once it has reached sustain:
 - below the centre, an exponential fall towards 2^-15 at half the decay curve's rate at (9/16) x dial;
@@ -82,4 +86,6 @@ Between updates the level moves in a straight line, sample by sample, from one u
 reference's does (an attack measured sample by sample rises at a constant 0.002 a sample); a note from silence takes
 its first update at once, so Attack 0 starts at full level on the first sample. The amplifier uses it directly in Fixed
 (voices §32's block-wide line remains for Float). Amp envelope sweep: worst level 2.16 -> 0.43 dB.
-Float keeps the closed forms of §2-§4.
+Float keeps the closed forms of §2-§4 but with Fixed's laws throughout (2026-12-02): the sustain levels above, the
+others' Attack off the fall curve (half the rate, times 1 + half the point; 0 jumps to the top), the amplifier's start
+at 1/2048 and its top at 127/128. Both paths now give the same level within 0.1 dB after the first update.

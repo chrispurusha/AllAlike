@@ -87,7 +87,7 @@ most within 0.05.
 
 After an analog Filter 1, Filter 2 has no output gain falling with resonance, except in band pass.
 
-A linked Filter 2 follows Filter 1's cutoff with its modulation, not only the dial.
+A linked Filter 2 follows Filter 1's cutoff with its modulation, not only the dial. Its cutoff is one sum - Filter 1's cutoff, the link's offset, Filter 2's own modulation, envelope and keyfollow - limited once at the end: limited after the offset, as it was, a link far down left Filter 2 sitting on its keyfollow above the bottom where the reference stays on it (D025 Explora, Cutoff 2 at 0 and Keyfollow 2 at 127: up to 3.3 index points high, 2026-12-01).
 
 In Split, Filter 1 takes Osc 1 and the sub, Filter 2 takes Osc 2, Osc 3 and the noise, and the ring modulator is left
 out (2026-11-12, against reference renders with each source alone: Osc 3 and the noise had gone to Filter 1, and the
@@ -112,6 +112,8 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
 - A fixed Init Phase restarts the oscillators on every new note, but not on a legato one in a mono mode: there the
   reference keeps the phase running (a Mono 1 glide shows no restart).
 - A gentle high pass at about 15 Hz on the oscillators, before noise and ring, so two identical pulses multiplied keep their DC.
+  The instrument's stream where the oscillators write shows none (an 8 Hz saw comes out clean there and bent here),
+  but one could sit after that point; taken out on 2026-12-02 it cost A116 and D050 badly, so it stays (§7f).
 - The output is inverted against the oscillators.
 - Noise is white at Color 64, a low pass below it and a shelf away from the lows above it.
 
@@ -119,6 +121,15 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
 Init Phase sets Osc 2's phase against Osc 1, value/128 of a cycle, and above 0 every note starts its oscillators from there, so a run of notes is identical from one to the next. The oscillators' high pass starts clean on such a note: a voice left to keep its own would bring back whatever DC its last note ended on, and a run of notes would drift. At 0 the oscillators run free, so two at the same pitch sit at a different phase on every note, and their sum and ring product change from note to note.
 
 What cannot be heard is not computed: an oscillator with no level unless ring or FM needs it, the FM modulator with no FM, Osc 3 with no level, the second high pass outside Split, Filter 1 in Parallel with no share. Phases run on regardless, so the sound is byte for byte the same.
+
+## 7f. Which way up the oscillators are
+Traced 2026-12-02 against the instrument's own stream where the oscillators write (each voice's samples into the
+filter): every Classic shape from sine to pulse, and the sub, correlate -1.000 with ours, one sample apart. Ours run
+the other way up, and the output's inversion (above) turns it back - an asymmetric pulse at the output correlates
++0.98 with the reference - so nothing linear hears it. Turning the mix over (and the output with it) broke every
+asymmetric curve fitted since (Saturation curves 1-4: Trumps HS G119 went 0.2 -> 14 and 14 dB quiet), and turning the
+ring alone against the oscillators broke A116 (7.7 -> 23.5) while helping Riptide HS held-still - so neither is in;
+the ring's own way up has not been read from the instrument. Left as it was until the ring is traced.
 
 ## 7a. Osc 2 Detune drifts
 Up to Detune 92 Osc 2's detune is not fixed: it is the dial's cents times (1 + 0.273 d), where d is a triangle of
@@ -148,6 +159,15 @@ the Classic one, where every model other than Classic works at twice the level i
 product, and two non-Classic ones 5 dB above it. Measured with the ring alone (Osc Volume 0, Ring 127), sines and lone
 saws at note 48, every pair of the eight models: within 0.5 dB except Simple Grain or Formant on Osc 1 against a
 HyperSaw on Osc 2 (5 dB low) and against another Simple model (1-2 dB low).
+
+## 7e. The sub and the ring
+The ring modulator takes Osc 1 with its sub: the product is (Osc 1 + sub) x Osc 2, the sub at its own mix level. With
+the ring on, the sub also sounds on its own only at Osc 1's share of Osc Balance (all of it at 0, 0.8 at the centre,
+none at 127), as if it had joined Osc 1; with the ring at 0 it sounds at its own level whatever the balance, as before.
+Split carries no ring (§6), so there the sub stays as it was. Against reference renders (pulse Osc 2, open filter): a
+triangle or square sub, Ring 0, 20 and 80, Osc Balance 0, 64 and 127 - every harmonic of the sub's series within 3 dB
+(2026-12-01). Before, the triangle sub with the ring was 9-21 dB short on the sub's odd harmonics, and the square sub
+up to 23 dB hot at Balance 127, worst at low Ring (A028 Furley; Rezonard D095).
 
 ## 7b. The oscillators' Semitone; Osc 3's Detune
 No oscillator's Semitone is equal-tempered: within each octave it is a just ratio - 1, 17/16, 9/8, 6/5, 5/4, 4/3, 7/5,
@@ -180,9 +200,10 @@ Filter key follow takes Transpose into account, up and down (an upward one was l
 ## 11. What moves the cutoff
 A cutoff pushed past the top of the dial by envelope, key or modulation stays at the top: on the reference every
 setting from 127 up gives the same response.
-- Env Amount: three slopes, 0.5, 1 and 1.25 dial units per step (`env_amount`).
+- The cutoff's floor: the control (cutoff / 128 plus the rate's shift, tiFilter §1a) stops at 0, as the reference's does - a little below the dial's 0 at rates under 46875 Hz (dial -1.13 at 44.1 kHz), where the reference's cutoff word reads its bottom (index 1.0; ours read 1.26 when the cutoff stopped at 0, 2026-12-01).
+- Env Amount: three slopes, 0.5, 1 and 1.25 dial units per step (`env_amount`), reaching 128 at the top, where 127 reads as 128 - a double step from 126, as the reference's cutoff word shows for both filters (2026-12-01).
 - A filter envelope's attack is a straight line in time, but on its own curve: exactly 8 times the amplifier's time at 64, drawing level with it near 120 (`attack_rate`). Decay and release are the amplifier's.
-- Only the amplifier's sustain is curved. A filter envelope's sustain is a straight line in its dial.
+- Only the amplifier's sustain is curved. A filter envelope's sustain is a straight line in its dial; envelopes 3 and 4 likewise. Both arithmetics take these laws, and the others' Attack, from tiEnvelope (notes §4, §7) since 2026-12-02; Float's own overrides here (a bare line without the floor, an Attack table) are gone.
 - Keyfollow: a straight line, about one dial unit per semitone at full, centred on Filter Keytrack Base.
 - Velocity scales the envelope's offset, linearly in velocity, its amount through the same 9-point curve as Filter Balance: a positive amount from full at the loudest note down, a negative amount from full at the softest down.
 - Velocity to Shape, Pulse Width and FM add straight lines: (byte - 64) x 2 x velocity for the first two.
@@ -245,9 +266,21 @@ Env Mode, whose cycle swings 0..2 from rest (tiLfo notes §2), u is half of it: 
 a full depth leaves silence, as the reference does (B093: it fell to -23 dB here and held there, 2026-11-12).
 
 ## 14. FM
-Osc 2's frequency swings by up to 15.75 times itself at full amount, through zero. The swing is 1, 4, 8 and 16 times the frequency at amounts 32, 64, 96 and 128, a straight line between each. The modulator is Osc 1 as a positive triangle, a triangle, its wave, or noise. The triangle starts from its peak
+Osc 2's frequency swings by up to 16 times itself at full amount, through zero. The swing is 1, 4, 8 and 16 times the frequency at amounts 32, 64, 96 and 128, a straight line between each, and Amount 127 reads as 128 - the reference's depth word is exactly its top there and on the line everywhere below (16-112), 2026-12-01; ours stopped at 15.75. The modulator is Osc 1 as a positive triangle, a triangle, its wave, or noise. The triangle starts from its peak
 when Osc 1 restarts: with sync on, where the modulator sits against the restart decides the fundamental, and only from
 the peak does a synced Osc 2 match reference renders (20 dB too much fundamental before, C007).
+
+## 14c. FM into a synced Osc 2
+The modulator is read at the middle of each sample, not its start: Osc 2's phase over a sample is the frequency's
+integral, and read at the start a falling triangle sums high (+0.006 a sample at C3). Near the trough, where full FM
+nearly stops Osc 2, that bias moved its wrap 2.5 samples and left the two cycles of an octave-up synced Osc 2 unequal:
+odd harmonics of Osc 1 12-15 dB above the reference. Synced, Osc 2 also holds the FM depth its Osc 1 cycle started with,
+taking a new one at each restart: a depth falling within the cycle (FM from the Filter Envelope) otherwise unbalanced the
+cycles the same way. Checked against the reference's own oscillator stream (its writes, not its audio): with constant FM
+8-31 and with the Filter Envelope's FM (A005 EatBass, simplified by the owner) Osc 2 wraps where the reference's does,
+within 1-2 samples; the odd harmonics sit at or below the reference's, whose floor (-38 dB) is its sync lag (§7, tiOsc §2a).
+Unsynced the hold makes no difference that can be measured and is not used. At exactly full swing (FM 32) ours can still
+miss a wrap where the reference does not.
 
 ## 14a. FM into a Wavetable or Wave PWM Osc 2
 With Osc 2 in Wavetable or Wave PWM, FM moves its phase, not its frequency: the pitch stays put whatever the amount, and
@@ -392,3 +425,20 @@ The classic sub sounds only while Osc 1 is Classic. With Osc 1 in Wavetable, Wav
 reference plays no sub at all, at any Sub Volume, whatever Osc 2 does: measured at note 48, Sub 0 and Sub 127 render
 the same there. A HyperSaw, on either oscillator, turns Sub Volume into its own crossfade instead (tiOsc notes §4a),
 and with Osc 1 a HyperSaw there is no classic sub on top.
+
+## 36. Filter words, and Serial's Filter 2 gain
+Each filter's coefficients are turned into words once all the routing's gains are on them (tiFilter notes §7), and the
+digital filters run in words whichever arithmetic is chosen (tiFilter notes §8): the dead band a low cutoff opens in
+Serial's second filter is the instrument's behaviour, and Float would otherwise miss it. Serial's Filter 2 gain is
+0.707, the instrument's word $5A7EF9, not 0.70703 as fitted before: at a low cutoff Filter 2's numerator is a dozen
+LSBs, and the difference moved it by one.
+
+## 37. An envelope moving an envelope's controls
+A matrix slot from the amplifier's or the filter's envelope into Attack, Decay, Sustain, Sustain Time or Release (of
+either envelope) is read again before each of the instrument's envelope updates, every 16 samples, at the envelope's
+level then, and not once per sub-block. FlatHat HS (G035) sends the amplifier's envelope to its own Decay (amount +25)
+from Decay 0: the instrument's level word falls 0.99 -> 0.32 over 80 ms, a Decay of 48-50 times the level re-read at
+every update; read every 32 samples the first reads find the level still at 0, run a few updates at Decay 0, and the
+note was gone in 40 ms. Traced against the reference's word: max difference 0.59 -> 0.045, ours a shade slow
+(depth 50 against a fitted 48). Float re-reads all through Attack too, because Fixed reaches the top in one update
+and Float's Attack 0 takes a few samples. Score 27 -> 6.5 (Fixed), 6.4 (Float).
