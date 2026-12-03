@@ -109,6 +109,7 @@ void ua_voices_stop(tUaVoices * v);
 void ua_voices_note_on(tUaVoices * v, const tUaSample * sample, const tUaPlay * play, uint8_t note, float velocity);
 void ua_voices_note_off(tUaVoices * v, const tUaPlay * play, uint8_t note);
 void ua_voices_fade_all(tUaVoices * v);
+void ua_voices_release_all(tUaVoices * v);   // notes §14: Tails - every note into its release, Gate or not
 
 // notes §5: where a note starts in the sample, in its frames - Start, snapped as the settings ask
 uint32_t ua_voices_start_frame(const tUaSample * sample, const tUaPlay * play);

@@ -401,6 +401,18 @@ static void release_note(tProphVoices * v, const tProphSound * sound, uint8_t no
     }
 }
 
+// notes §22: every sounding note into its release, whatever holds it
+void proph_voices_release_all(tProphVoices * v, const tProphSound * sound) {
+    v->heldCount = 0;
+    memset(v->pedalled, 0, sizeof(v->pedalled));
+
+    for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
+        if (v->voice[i].active) {
+            let_go(sound, &v->voice[i]);
+        }
+    }
+}
+
 void proph_voices_all_off(tProphVoices * v) {
     v->heldCount = 0;
     memset(v->pedalled, 0, sizeof(v->pedalled));

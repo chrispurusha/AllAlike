@@ -93,6 +93,8 @@ typedef struct {
     double    phaserNow[5];    // mix, depth, frequency, feedback, spread - as bytes
     double    delayNow[6];     // wet, dry, feedback, left and right taps in samples, Colour's q
     double    delayTone[2][2]; // notes §25a: Colour's last input and output, each line
+    double    delayColour;     // notes §25a: Colour as the matrix moves it, unrounded; below 0, the byte
+    double    delayColourNow;  // the value this block uses
     tTiLfo    delayLfo;        // notes §8a
     double    tapeBand[4][4];  // notes §8b: Bandwidth's two high-pass and two low-pass poles - each line's loop, then each line's input
     double    tapeAt[2];       // its two read points, in samples, gliding

@@ -44,3 +44,4 @@ Finished work not yet checked against the instrument.
 - EQ, Dry and Distortion levels from the instrument (2026-11-22, sn2Effects notes §7b, §8a): A015 and everything else with effects on, by ear - more bass than before; A024 no longer rings up
 - FLOAT's Soften and Overdrive laws made exact (2026-11-22, sn2Osc notes §2, sn2Filter notes §5): A013 and other low-Soften sounds, FLOAT against FIXED and the instrument
 - Glide: FLOAT on FIXED's law, and FIXED's third note of a run starting where the second one got to (2026-11-22, sn2Voices notes §12c)
+- Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent

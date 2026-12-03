@@ -64,6 +64,14 @@ static void fade_out(tUaVoices * v, tUaVoice * voice, double seconds) {
     }
 }
 
+void ua_voices_release_all(tUaVoices * v) {
+    for (int i = 0; i < UA_VOICES; i++) {
+        if (v->voice[i].active) {
+            ua_env_release(&v->voice[i].env);
+        }
+    }
+}
+
 void ua_voices_fade_all(tUaVoices * v) {
     for (int i = 0; i < UA_VOICES; i++) {
         if (v->voice[i].active) {

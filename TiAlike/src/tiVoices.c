@@ -22,8 +22,10 @@
 #include "tiFixed.h"
 #include "tiVoices.h"
 
-#define LFO3_FADE_START       (-0.125)                    // notes §37: the fade-in waits an eighth of its length
-#define LFO3_FADE_SCALE       (46875.0 / (16.0 * TI_Q23)) // notes §37: a fall-curve word, per update of 16 at 46875 Hz
+#define FREE_LFO_LAG          (-0.0028)                   // notes §20: seconds
+#define FREE_LFO3_PHASE       (0.134)                     // notes §20
+#define LFO3_FADE_START       (-0.125)                    // notes §37a: the fade-in waits an eighth of its length
+#define LFO3_FADE_SCALE       (46875.0 / (16.0 * TI_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
 
 #define SMOOTH_S              (2048.0 / 46875.0)          // notes §5
 #define SUB_BLOCK             (32u)                       // notes §4
@@ -108,6 +110,7 @@ enum {
     kDstLfo3Rate      = 57,
     kDstLfo3Amount    = 58,
     kDstNoiseColor    = 91,
+    kDstDelayColor    = 92,
     kDstRing          = 90,
     kDstPunch         = 89,
     kDstOsc3Volume    = 97,
@@ -251,11 +254,12 @@ double ti_voices_engine_rate(double hostRate) {
 
 void ti_voices_init(tTiVoices * v, double rate) {
     memset(v, 0, sizeof(*v));
-    v->limit      = 16;
-    v->tempo      = 120.0;           // notes §12: until the host gives one
-    v->lastNote   = FIRST_LAST_NOTE; // notes §10: a voice that has never played glides from here
-    v->fixedPoint = false;
-    v->antiAlias  = true;
+    v->limit        = 16;
+    v->tempo        = 120.0;           // notes §12: until the host gives one
+    v->lastNote     = FIRST_LAST_NOTE; // notes §10: a voice that has never played glides from here
+    v->fixedPoint   = false;
+    v->antiAlias    = true;
+    v->freePhase[2] = FREE_LFO3_PHASE; // notes §20
     ti_arp_reset(&v->arp);
     ti_osc_init();
     ti_voices_set_rate(v, rate);
@@ -265,6 +269,10 @@ void ti_voices_init(tTiVoices * v, double rate) {
         v->voice[i].driftSeed = (i * 2246822519u) + 7u;
         v->voice[i].drift     = fmod(((double)i * 0.618034) + 0.3, 2.0) - 1.0;
         v->voice[i].driftStep = ((i & 1u) ? 2.0 : -2.0) * 0.5 / DRIFT_RAMP_SECONDS;
+
+        for (uint32_t l = 0; l < 3; l++) {   // notes §12d: each voice draws its own S&H values
+            v->voice[i].lfo[l].noise = (i * 2654435761u) + (l * 40503u) + 99991u;
+        }
     }
 
     for (int l = 0; l < 3; l++) {
@@ -298,8 +306,14 @@ void ti_voices_set_transport(tTiVoices * v, bool playing, double quarterNotes) {
 
 // notes §5: a whole new Single takes its values at once, and a change held from the old one is dropped
 void ti_voices_new_sound(tTiVoices * v, const tTiSound * s) {
-    v->sound = *s;
-    v->heard = true;
+    v->sound  = *s;
+    v->heard  = true;
+    v->loaded = v->seconds;   // notes §20: the free LFOs start again
+
+    for (int l = 0; l < 3; l++) {
+        ti_lfo_trigger(&v->monoLfo[l], 0.0, 12345u + (uint32_t)l);   // as at the start
+        v->monoSync[l] = true;
+    }
 }
 
 void ti_voices_set_tempo(tTiVoices * v, double bpm) {
@@ -388,9 +402,9 @@ static tTiVoice * pick_voice(tTiVoices * v) {
 }
 
 // notes §9: a note's voice from silence or stolen
-#define FREE_LFO_PHASE    (0.5)   // notes §20
 
-static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, const double * mod, tTiLfoShape * out);
+static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, int note, const double * mod, tTiLfoShape * out);
+static double free_phase(const tTiVoices * v, const tTiSound * s, int l, double rateHz);
 static double wrap1(double p);
 
 // notes §12a: Env Mode takes precedence over Mono, so such an LFO runs per voice and restarts with each note
@@ -454,7 +468,7 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
             bool    mono = lfo_is_mono(s, l);
 
             if (l == 2) {
-                vc->lfo3Fade = LFO3_FADE_START;   // notes §37: every note, Mono or not
+                vc->lfo3Fade = LFO3_FADE_START;   // notes §37a: every note, Mono or not
             }
 
             if (!mono) {
@@ -465,9 +479,9 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
 
                 vc->lfo[l].pinned = envMode && clocked && oddVoice;     // notes §13
 
-                if ((trig > 0) || (l == 2) || envMode) {
+                if ((trig > 0) || envMode) {
                     ti_lfo_trigger(&vc->lfo[l], ph, 0u);
-                    vc->lfo[l].lead = (trig > 0) && !envMode;   // tiLfo notes §5: key-triggered LFO 1 and 2 only
+                    vc->lfo[l].lead = ((trig > 0) || envMode) ? 1.0 : 0.0;   // tiLfo notes §5: key-triggered or Env Mode, one update
                 } else {
                     vc->lfo[l].spent = false;
                     vc->lfo[l].seen  = 0.0;
@@ -477,8 +491,8 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
                         double      none[kDstCount] = {0.0};
                         tTiLfoShape shape;
 
-                        lfo_shape(v, s, l, none, &shape);
-                        ti_lfo_trigger(&vc->lfo[l], fmod(FREE_LFO_PHASE + (shape.rateHz * v->seconds) + lfoPhase + 1.0, 1.0), 0u);
+                        lfo_shape(v, s, l, vc->note, none, &shape);
+                        ti_lfo_trigger(&vc->lfo[l], wrap1(free_phase(v, s, l, shape.rateHz) + lfoPhase), 0u);
                     }
                 }
             }
@@ -663,6 +677,22 @@ void ti_voices_all_off(tTiVoices * v) {
 
     v->heldCount = 0u;
     ti_voices_silence(v);
+}
+
+// notes §5b: every sounding note let go, pedals and Hold included, and the arpeggiator stopped
+void ti_voices_release_all(tTiVoices * v) {
+    ti_arp_reset(&v->arp);
+
+    v->heldCount           = 0u;
+    v->control[eTiCtlHold] = 0.0;
+
+    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+        if (v->voice[i].active && v->voice[i].gate) {
+            v->voice[i].gate            = false;
+            v->voice[i].releaseVelocity = 0.5f;
+            gate_voice(&v->voice[i], false);
+        }
+    }
 }
 
 // notes §5a: every voice stopped where it stands - a new sound starts no note of its own and continues none of the
@@ -1135,7 +1165,7 @@ static double lfo_pitch_amount(double amount);
 
 // notes §12b: LFO 3's pitch depth, cents at the top of its swing - the pitch curve's upper half at half the amount, a quarter as deep
 static double lfo3_pitch_cents(double amount) {
-    return 100.0 * lfo_pitch_amount(clamp(amount, 0.0, 127.0) / 128.0) / 4.0;
+    return 100.0 * lfo_pitch_amount(((amount >= 127.0) ? 128.0 : fmax(amount, 0.0)) / 128.0) / 4.0;   // 127 counts as 128
 }
 
 // notes §7b: an oscillator's Semitone - a just ratio for each interval within the octave, in 1/65536ths of a semitone
@@ -1292,7 +1322,20 @@ static double source_value(const tTiVoices * v, const tTiVoice * vc, const doubl
 static uint8_t modded(uint8_t byte, double amount);
 static double dial_moved(uint8_t byte, double amount);
 
-static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, const double * mod, tTiLfoShape * out) {
+// notes §20a: an LFO following the clock
+static bool lfo_clocked(const tTiSound * s, int l) {
+    uint8_t clock = (l == 0) ? s->b[18] : ((l == 1) ? s->b[19] : s->b[21]);
+
+    return (clock > 0) && (clock < 22);
+}
+
+// notes §20, §20a: a free LFO's phase now, counted from the sound's load
+static double free_phase(const tTiVoices * v, const tTiSound * s, int l, double rateHz) {
+    return lfo_clocked(s, l) ? wrap1(rateHz * (v->seconds - v->loaded + v->clockLag))
+                             : wrap1(v->freePhase[l] + (rateHz * (v->seconds - v->loaded - FREE_LFO_LAG)));
+}
+
+static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, int note, const double * mod, tTiLfoShape * out) {
     static const double kDivide[22] = {
         0,        1.0 / 64, 1.0 / 32, 1.0 / 16, 1.0 / 8, 1.0 / 4, 1.0 / 2, 3.0 / 64, 3.0 / 32, 3.0 / 16, 3.0 / 8,
         1.0 / 24, 1.0 / 12,  1.0 / 6,  1.0 / 3, 2.0 / 3, 3.0 / 4,     1.0,      2.0,      4.0,      8.0, 16.0
@@ -1304,7 +1347,9 @@ static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, const doub
     uint8_t             clock       = (l == 0) ? s->b[18] : ((l == 1) ? s->b[19] : s->b[21]);
     int                 dstR        = (l == 0) ? kDstLfo1Rate : ((l == 1) ? kDstLfo2Rate : kDstLfo3Rate);
 
-    out->rateHz  = ti_lfo_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0));
+    out->rateHz  = (env != 0) ? ti_lfo_env_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0)) // tiLfo notes §2
+                                : ti_lfo_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0));
+    out->rateHz *= ((l == 2) && (note >= 0)) ? ti_lfo_key_scale(note, s->b[10]) : 1.0;                // tiLfo notes §6: per voice only
 
     if ((clock > 0) && (clock < 22)) {
         out->rateHz = (v->tempo / 60.0) / (4.0 * kDivide[clock]);     // notes §12: the host's tempo
@@ -1315,7 +1360,7 @@ static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, const doub
     out->envMode = (env != 0);
 }
 
-// notes §37: LFO 3's fade-in per second - the fall curve at the Fade dial, a quarter of the envelope's rate
+// notes §37a: LFO 3's fade-in per second - the fall curve at the Fade dial, a quarter of the envelope's rate
 static double lfo3_fade_rate(const tTiSound * s) {
     return (double)ti_env_fall_curve(llround(s->b[13] * 65536.0)) * LFO3_FADE_SCALE;
 }
@@ -1968,10 +2013,10 @@ static void analog_boost(tTiVoices * v, const tTiSound * s, float * left, float 
 static const struct {
     uint8_t dst, page, at;
 } kFxDst[] = {
-    { 62, 0, 105}, { 63, 0, 106}, { 64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, { 67, 0, 113}, { 68, 0, 114}, { 69, 0, 115},
-    { 70, 0, 116}, { 71, 0, 117}, { 92, 0, 119}, {95, 1, 101}, {102, 1,  85}, {103, 1,  86}, {104, 1,  87}, {105, 1,  88},
-    {106, 1,  89}, {117, 1,  92}, {118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {109, 2,   5}, {110, 2,   6}, {111, 2,   7},
-    { 96, 2,  21}, { 78, 2,  25}, { 79, 2,  23}, {81, 2,  24},
+    { 62, 0, 105}, { 63, 0, 106}, {            64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, { 67, 0, 113}, { 68, 0, 114}, { 69, 0, 115},
+    { 70, 0, 116}, { 71, 0, 117}, {kDstDelayColor, 0, 119}, {95, 1, 101}, {102, 1,  85}, {103, 1,  86}, {104, 1,  87}, {105, 1,  88},
+    {106, 1,  89}, {117, 1,  92}, {           118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {109, 2,   5}, {110, 2,   6}, {111, 2,   7},
+    { 96, 2,  21}, { 78, 2,  25}, {            79, 2,  23}, {81, 2,  24},
 };
 
 static void render_block(tTiVoices * v, const tTiSound * given, float * left, float * right, uint32_t frames);
@@ -2070,23 +2115,28 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
         for (int l = 0; l < 3; l++) {
             tTiLfoShape shape;
 
-            lfo_shape(v, s, l, none, &shape);
-            shape.envMode = false;
-            mono[l]       = ti_lfo_tick(&v->monoLfo[l], &shape, seconds);
+            lfo_shape(v, s, l, -1, none, &shape);
+            shape.envMode  = false;
+
+            if (v->monoSync[l] && lfo_clocked(s, l)) {   // notes §20a
+                v->monoLfo[l].phase = free_phase(v, s, l, shape.rateHz);
+            }
+            v->monoSync[l] = v->monoSync[l] && (v->seconds < v->loaded);
+            mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, seconds);
         }
 
         uint64_t newest    = 0u;
 
         for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
-            tTiVoice * vc     = &v->voice[i];
+            tTiVoice * vc        = &v->voice[i];
 
             if (!vc->active) {
                 continue;
             }
-            double     lfo[3] = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
+            double     lfo[3]    = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
             double     mod[kDstCount];
 
-            double     fade3  = (s->b[13] > 0) ? fmin(fmax(vc->lfo3Fade, 0.0), 1.0) : 1.0;   // notes §37
+            double     fade3     = (s->b[13] > 0) ? fmin(fmax(vc->lfo3Fade, 0.0), 1.0) : 1.0; // notes §37a
 
             for (int l = 0; l < 3; l++) {
                 lfo[l] = isMono[l] ? mono[l] : lfo[l];
@@ -2101,7 +2151,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                 if (!isMono[l]) {
                     tTiLfoShape shape;
 
-                    lfo_shape(v, s, l, mod, &shape);
+                    lfo_shape(v, s, l, vc->note, mod, &shape);
                     lfo[l] = ti_lfo_tick(&vc->lfo[l], &shape, seconds);
 
                     if (l == 0) {
@@ -2114,7 +2164,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
             lfo[2]             *= isMono[2] ? 1.0 : fade3; // a Mono LFO 3 took its fade above
             vc->lfo3Fade        = fmin(vc->lfo3Fade + (lfo3_fade_rate(s) * seconds), 1.0);
-            voice_mods(v, s, vc, lfo, mod);   // notes §38: the matrix and the assigns read this block's LFOs, as the fixed routes do
+            voice_mods(v, s, vc, lfo, mod);                // notes §38: the matrix and the assigns read this block's LFOs, as the fixed routes do
 
             // the fixed routes
             vc->pitchFixed[0]   = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1])));   // notes §7b: after the table
@@ -2134,11 +2184,15 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                 static const int kPitch[7][3] = {{kDstPitch1,          0, 0}, {kDstPitch1, kDstPitch2, 0}, {kDstPitch2, 0, 0}, {kDstWidth1, 0, 0},
                                                  {kDstWidth1, kDstWidth2, 0}, {kDstWidth2,          0, 0}, {         0, 0, 0}};
                 double           raw          = fmin(fmax((s->b[12] / 127.0) + mod[kDstLfo3Amount], 0.0), 1.0);
-                double           amount       = lfo[2] * ((s->b[11] < 3) ? (lfo3_pitch_cents(127.0 * raw) / (100.0 * PITCH_MOD_DEPTH)) : raw);
+                double           amount       = lfo[2] * ((s->b[11] < 3) ? (lfo3_pitch_cents(127.0 * raw) / 100.0) : raw);
 
                 for (int k = 0; k < 2; k++) {
-                    if (kPitch[s->b[11]][k] != 0) {
-                        mod[kPitch[s->b[11]][k]] += amount;
+                    int dst = kPitch[s->b[11]][k];
+
+                    if ((dst == kDstPitch1) || (dst == kDstPitch2)) {
+                        vc->pitchFixed[dst == kDstPitch2] += amount;   // notes §7b: in semitones, after the table like LFO 1's
+                    } else if (dst != 0) {
+                        mod[dst] += amount;
                     }
                 }
             }
@@ -2223,6 +2277,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
         page[kFxDst[k].at] = modded(page[kFxDst[k].at], v->fxMod[kFxDst[k].dst]);
     }
 
+    v->effects.delayColour = dial_moved(s->a[119], v->fxMod[kDstDelayColor]);   // notes §22b
     ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91], 1.0)), left, right, frames);
 
     // notes §18: the end of the chain clips hard at full scale, with no limiter before it

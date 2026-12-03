@@ -75,3 +75,7 @@ Reverse, the stretcher (its channels together, so the image keeps its phase) and
 (equal power; centre leaves both as they are). Checked (`tools/osCacheTest.c`, 440 Hz left and 660 Hz right): every
 path keeps each tone on its own side, the other side's at least 115 dB down - stretched, 68 dB (the stretcher's
 joint processing) - and half-left pan gives +2.4 / -5.3 dB.
+
+## 14. Releasing every note
+For Tails (osPlugin notes §12): every sounding voice starts its release from where its envelope is, whether the
+layer's Mode is Gate or not, so a one-shot stops being held to its end and dies away instead.

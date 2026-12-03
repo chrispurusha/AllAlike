@@ -105,8 +105,14 @@ int main(int argc, char ** argv) {
 
     ti_osc_set_user_tables(user[0], user[1]);                                     // tiOsc notes §9
     gVoices.seconds   = getenv("TI_LOAD_AT") ? -atof(getenv("TI_LOAD_AT")) : 0.0; // the Single loaded this long before the render starts
+
+    if (getenv("TI_FREE_PHASE")) {   // the free LFOs' phases at the load, to line up with a reference started otherwise
+        sscanf(getenv("TI_FREE_PHASE"), "%lf %lf %lf", &gVoices.freePhase[0], &gVoices.freePhase[1], &gVoices.freePhase[2]);
+    }
+    gVoices.clockLag  = getenv("TI_CLOCK_LAG") ? atof(getenv("TI_CLOCK_LAG")) : 0.0; // a clocked LFO's origin before the load, to line up with a reference
     ti_voices_new_sound(&gVoices, &sound);
-    int            next    = 0;
+    gVoices.loaded    = 0.0;                                                         // TI_LOAD_AT: the load was that long before the render
+    int next = 0;
 
     for (uint32_t done = 0; done < frames;) {
         uint32_t at = frames;

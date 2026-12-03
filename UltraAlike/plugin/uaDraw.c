@@ -271,6 +271,16 @@ void ua_draw_set_oversampling(bool on) {
     }
 }
 
+bool ua_draw_tails(void) {
+    return have_host() && gHost->tails(gUser);
+}
+
+void ua_draw_set_tails(bool on) {
+    if (have_host()) {
+        gHost->setTails(gUser, on);
+    }
+}
+
 static void on_clear_confirmed(bool confirmed) {
     if (confirmed && have_host()) {
         gHost->clear(gUser, gClearing);

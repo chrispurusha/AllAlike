@@ -207,7 +207,8 @@ enum {
     kProphParamAmpAttackLevel,
     kProphParamAmpBreak,
     kProphParamAmpSlope,
-    kProphParamHeadroom,       // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
+    kProphParamHeadroom, // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
+    kProphParamTails,    // prophPlugin notes §18: GLOBAL, the old sound plays out across a change of sound
     kProphParamCount
 };
 

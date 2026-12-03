@@ -22,8 +22,9 @@
 #include "tiLfo.h"
 #include "tiOsc.h"
 
-#define RATE_HZ_PER_POINT    (0.00087478)   // notes §1: Hz for each unit of the fall curve
-#define LFO_LEAD_SECONDS     (64.0 / 44100.0)   // notes §5: one of the instrument's 64-sample updates
+#define RATE_HZ_PER_POINT    (0.00087478)     // notes §1: Hz for each unit of the fall curve
+#define LFO_ENV_SCALE        (0.8)            // notes §2
+#define LFO_LEAD_SECONDS     (64.0 / 44100.0) // notes §5: one of the instrument's 64-sample updates
 
 // notes §1: the envelope's fall curve, read at (127 - dial) x 15/16 + 8 and taken at 9/32 of that (no 128/127 stretch)
 double ti_lfo_rate_hz(double dial) {
@@ -33,6 +34,22 @@ double ti_lfo_rate_hz(double dial) {
     return RATE_HZ_PER_POINT * (double)ti_env_fall_curve(((v >> 2) + (v >> 5)) << 2);
 }
 
+// notes §2: in Env Mode the curve is read at (127 - dial) itself, without the 15/16 and the 8, at 0.8 of the scale
+double ti_lfo_env_rate_hz(double dial) {
+    double  a = 127.0 - fmin(fmax(dial, 0.0), 127.0);
+    int64_t v = llround(a * 65536.0);
+
+    return LFO_ENV_SCALE * RATE_HZ_PER_POINT * (double)ti_env_fall_curve(((v >> 2) + (v >> 5)) << 2);
+}
+
+// notes §6: LFO 3's Keyfollow scales its rate by 2^x about note 60, 2^x read between half-octave points
+double ti_lfo_key_scale(double note, double keyfollow) {
+    double x    = 2.0 * ((note - 60.0) / 12.0) * (fmin(fmax(keyfollow, 0.0), 127.0) / 128.0);
+    double step = floor(x);
+
+    return exp2(0.5 * step) * (1.0 + ((x - step) * (M_SQRT2 - 1.0)));
+}
+
 static double random_bipolar(uint32_t * s) {
     *s = (*s * 1664525u) + 1013904223u;
     return ((double)(int32_t)*s) / 2147483648.0;
@@ -40,7 +57,7 @@ static double random_bipolar(uint32_t * s) {
 
 void ti_lfo_trigger(tTiLfo * l, double phase, uint32_t seed) {
     l->phase = phase;
-    l->lead  = false;
+    l->lead  = 0.0;
     l->spent = false;
     l->seen  = 0.0;
     l->start = phase;
@@ -93,10 +110,12 @@ static double shape_value(const tTiLfo * l, const tTiLfoShape * s, double phase)
 double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
     double inc = s->rateHz * seconds * (s->envMode ? 2.0 : 1.0);   // notes §2
 
-    if (l->lead) {   // notes §5: the instrument's first update after a trigger comes a block early
-        l->lead   = false;
-        l->phase += s->rateHz * LFO_LEAD_SECONDS * (s->envMode ? 2.0 : 1.0);
-        l->run   += s->rateHz * LFO_LEAD_SECONDS * (s->envMode ? 2.0 : 1.0);
+    if (l->lead > 0.0) {   // notes §5: the instrument's first update after a trigger comes early
+        double ahead = s->rateHz * LFO_LEAD_SECONDS * l->lead * (s->envMode ? 2.0 : 1.0);
+
+        l->lead   = 0.0;
+        l->phase += ahead;
+        l->run   += ahead;
         l->phase -= floor(l->phase);
     }
 
@@ -104,7 +123,7 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
         l->wraps = false;
         l->seen += 1.0;
     }
-    l->spent  = l->run >= 1.0;   // notes §2: one whole cycle from where it started
+    l->spent   = l->run >= 1.0;  // notes §2: one whole cycle from where it started
     double v   = shape_value(l, s, l->phase);
 
     l->run    += inc;
@@ -128,7 +147,7 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
             v = l->pinned ? 2.0 : ((l->spent ? shape_value(l, s, (l->start > 0.0) ? (l->start - 1e-9) : (1.0 - 1e-9)) : v) + 1.0);
         }
     }
-    l->value  = v;
+    l->value   = v;
     return v;
 }
 

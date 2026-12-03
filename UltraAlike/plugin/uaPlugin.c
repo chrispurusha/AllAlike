@@ -138,6 +138,7 @@ typedef struct {
     uint32_t           auditionLeft;     // notes §12: audio thread - frames until a program's audition is let go
     uint8_t            auditionKey;
     bool               oversampling;     // audio thread: what it last ran with
+    _Atomic bool       tails;            // notes §21: a new sample or preset lets the old one's notes release
     tSynthLibCtlPoints ctl;              // notes §19: this block's bend, wheel and pedal, each at its frame
 } tUaPlugin;
 
@@ -437,6 +438,7 @@ static uint32_t ua_latency(void * inst) {
 #define STATE2_MAGIC       "OSS2"
 #define STATE2_LENGTH      (4 + (UA_LAYERS * PATH_LENGTH))
 #define FLAG_OVERSAMPLE    (1u)
+#define FLAG_TAILS         (2u)
 #define STATE1_MAGIC       "OSS1"
 #define STATE1_LENGTH      (4 + PATH_LENGTH)
 
@@ -452,7 +454,7 @@ static size_t ua_get_state(void * inst, void * out, size_t len) {
         memcpy((uint8_t *)out + 4 + (i * PATH_LENGTH), t->layer[i].path, PATH_LENGTH);
     }
 
-    uint32_t    flags = atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u;
+    uint32_t    flags = (atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u) | (atomic_load(&t->tails) ? FLAG_TAILS : 0u);
     uint8_t *   f     = (uint8_t *)out + STATE2_LENGTH;
 
     f[0] = (uint8_t)flags;
@@ -505,6 +507,7 @@ static void ua_set_state(void * inst, const void * data, size_t len) {
         }
 
         set_oversampling(t, v3 && ((p[STATE2_LENGTH] & FLAG_OVERSAMPLE) != 0));
+        atomic_store(&t->tails, v3 && ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));
     } else if ((data != NULL) && (len >= STATE1_LENGTH) && (memcmp(data, STATE1_MAGIC, 4) == 0)) {
         restore_layer(t, 0, p + 4, 0);
 
@@ -781,7 +784,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        tUaLayer * l = &t->layer[i];
+        tUaLayer * l       = &t->layer[i];
 
         generation[i]    = atomic_load(&l->generation);
         sample[i]        = atomic_load(&l->sample);
@@ -797,14 +800,25 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
         fx[i].oversample = oversampling;
         apply_stretch(l, t->hostTempo, &p[i]);
 
-        // notes §1: a new sample ends what the old one was playing, with a short fade
+        // notes §1: a new sample ends what the old one was playing, with a short fade - with Tails, its notes
+        // release instead (notes §21)
+        bool       tailing = atomic_load(&t->tails);
+
         if (sample[i] != l->playing) {
-            ua_voices_fade_all(&l->voices);
+            if (tailing) {
+                ua_voices_release_all(&l->voices);
+            } else {
+                ua_voices_fade_all(&l->voices);
+            }
             l->playing = sample[i];
         }
 
         if (program[i] != l->playingProgram) {
-            ua_bank_voices_fade_all(&l->bankVoices);
+            if (tailing) {
+                ua_bank_voices_release_all(&l->bankVoices);
+            } else {
+                ua_bank_voices_fade_all(&l->bankVoices);
+            }
             l->playingProgram = program[i];
         }
 
@@ -1212,6 +1226,14 @@ static bool host_oversampling(void * user) {
     return atomic_load(&((tUaPlugin *)user)->oversample);
 }
 
+static bool host_tails(void * user) {
+    return atomic_load(&((tUaPlugin *)user)->tails);
+}
+
+static void host_set_tails(void * user, bool on) {
+    atomic_store(&((tUaPlugin *)user)->tails, on);
+}
+
 static void host_set_oversampling(void * user, bool on) {
     set_oversampling((tUaPlugin *)user, on);
 }
@@ -1219,6 +1241,7 @@ static void host_set_oversampling(void * user, bool on) {
 static const tUaSampleHost gSampleHost = {
     .load         = host_load,         .sample          = host_sample,           .path = host_path, .audition = host_audition, .reset = host_reset, .clear = host_clear,
     .oversampling = host_oversampling, .setOversampling = host_set_oversampling,
+    .tails        = host_tails,        .setTails        = host_set_tails,
     .stepPreset   = host_step_preset,  .presetText      = host_preset_text,
 };
 

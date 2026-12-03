@@ -106,6 +106,7 @@ typedef struct {
     _Atomic(const tOsSample *) borrowed;         // the sample the cache's thread is reading; never freed under it
     _Atomic bool oversample;                     // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
     bool         oversampling;                   // audio thread: what it last ran with
+    _Atomic bool tails;                          // notes §12: a new sample lets the old one's notes release
 } tOsPlugin;
 
 // ---- parameters: every layer's - notes §6 ------------------------------------------------------------------
@@ -308,6 +309,7 @@ static uint32_t os_latency(void * inst) {
 #define STATE2_MAGIC       "OSS2"
 #define STATE2_LENGTH      (4 + (OS_LAYERS * PATH_LENGTH))
 #define FLAG_OVERSAMPLE    (1u)
+#define FLAG_TAILS         (2u)
 #define STATE1_MAGIC       "OSS1"
 #define STATE1_LENGTH      (4 + PATH_LENGTH)
 
@@ -323,7 +325,7 @@ static size_t os_get_state(void * inst, void * out, size_t len) {
         memcpy((uint8_t *)out + 4 + (i * PATH_LENGTH), t->layer[i].path, PATH_LENGTH);
     }
 
-    uint32_t    flags = atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u;
+    uint32_t    flags = (atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u) | (atomic_load(&t->tails) ? FLAG_TAILS : 0u);
     uint8_t *   f     = (uint8_t *)out + STATE2_LENGTH;
 
     f[0] = (uint8_t)flags;
@@ -361,6 +363,7 @@ static void os_set_state(void * inst, const void * data, size_t len) {
         }
 
         set_oversampling(t, v3 && ((p[STATE2_LENGTH] & FLAG_OVERSAMPLE) != 0));
+        atomic_store(&t->tails, v3 && ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));
     } else if ((data != NULL) && (len >= STATE1_LENGTH) && (memcmp(data, STATE1_MAGIC, 4) == 0)) {
         restore_layer(t, 0, p + 4);
 
@@ -590,9 +593,14 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
         fx[i].oversample = oversampling;
         apply_stretch(l, t->hostTempo, &p[i]);
 
-        // notes §1: a new sample ends what the old one was playing, with a short fade
+        // notes §1: a new sample ends what the old one was playing, with a short fade - with Tails, its notes
+        // release instead (notes §12)
         if (sample[i] != l->playing) {
-            os_voices_fade_all(&l->voices);
+            if (atomic_load(&t->tails)) {
+                os_voices_release_all(&l->voices);
+            } else {
+                os_voices_fade_all(&l->voices);
+            }
             l->playing = sample[i];
         }
 
@@ -737,9 +745,18 @@ static void host_set_oversampling(void * user, bool on) {
     set_oversampling((tOsPlugin *)user, on);
 }
 
+static bool host_tails(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->tails);
+}
+
+static void host_set_tails(void * user, bool on) {
+    atomic_store(&((tOsPlugin *)user)->tails, on);
+}
+
 static const tOsSampleHost gSampleHost = {
     .load         = host_load,         .sample          = host_sample,           .path = host_path, .audition = host_audition, .reset = host_reset, .clear = host_clear,
     .oversampling = host_oversampling, .setOversampling = host_set_oversampling,
+    .tails        = host_tails,        .setTails        = host_set_tails,
 };
 
 // An edit from the panel is to the shown layer's copy of the parameter

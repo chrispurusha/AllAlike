@@ -48,3 +48,4 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Normalise (11-16, osSample notes §7): 0% by default; turning it up grows the waveform and the corner shows the gain and the most there is; at 100% the peak is at full scale and it goes no further
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): Off buttons dimmed in their section's colour, not grey; OUTPUT sage, PLAY rose; greyed controls still read as unavailable
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
+- Tails (Controls > Tails): with it on, hold a long note and step to the next sample - the old note should release under the new one rather than fade at once; saved with the project (osPlugin notes §12)

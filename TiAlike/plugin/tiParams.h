@@ -302,6 +302,7 @@ enum {
     kTiParamAntiAlias,           // tiOsc notes §9: Global, after the rest so no saved id moves
     kTiParamSameNote,            // tiVoices notes §34: Global, Stack or Piano
     kTiParamHeadroom,            // tiPlugin notes §14: Global, the output 6 dB down or at the instrument's level
+    kTiParamTails,               // tiPlugin notes §19: Global, the old sound plays out across a change of sound
     kTiParamCount
 };
 

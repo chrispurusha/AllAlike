@@ -71,6 +71,9 @@ static const uint8_t gControllerUid[16] = {0xDB, 0xDA, 0x8B, 0x35, 0x1F, 0xAB, 0
 #define HOST_CHUNK             (256u)
 #define WHEEL_STEPS            (8)              // notes §18: a new wheel value is reached in 8 equal steps
 #define WHEEL_STEP_S           (20.0 / 22050.0) // about 0.9 ms apart (6.5 ms in all)
+#define TAIL_FLOOR             (1.0e-5f)        // notes §20: -100 dB
+#define TAIL_HOLD_SECONDS      (3.0)            // notes §20: that quiet for this long
+#define TAIL_WAIT_MS           (100)            // notes §20: a load gives the audio thread this long to take the tail
 #define ENGINE_FRAMES          (4096u)          // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 typedef struct {
@@ -122,6 +125,13 @@ typedef struct {
     _Atomic bool       startPreset;                   // notes: a new instance plays 1:1
     _Atomic int        wantPreset;                    // a program change waiting for the fade
     _Atomic bool       clearEffects;                  // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tNl3Voices         tailVoices;                    // notes §20: the last sound's notes, playing out beside the new one
+    tNl3Sound          tailSound, lastSound;
+    double             tailGain, lastGain;
+    bool               tailOn, haveLast;
+    uint32_t           tailQuiet;                     // engine frames below TAIL_FLOOR
+    _Atomic bool       tailWanted;                    // a load from the main thread waits for the audio thread to take the tail
+    float              tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
 } tNl3Plugin;
 
 static uint32_t voice_limit(const tNl3Plugin * t) {
@@ -150,6 +160,7 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     nl3_voices_init(&t->voices);
     nl3_arp_init(&t->arp);
     nl3_effects_reset(&t->effects);
+    nl3_voices_init(&t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, NL3_ENGINE_HZ, t->hostRate);
@@ -218,8 +229,54 @@ static void nl3_set_state(void * inst, const void * data, size_t len) {
     t->preset                            = ((t->preset >= 1) && (t->preset <= NL3_PRESETS)) ? t->preset : 0;
 }
 
+static bool tails(const tNl3Plugin * t) {
+    return t->values[kNl3ParamTails] >= 0.5;
+}
+
+// notes §20: the sounding voices carry on with the sound they had, every note let go
+static void tail_take(tNl3Plugin * t) {
+    if (!t->haveLast) {
+        return;
+    }
+    t->tailVoices = t->voices;
+    t->tailSound  = t->lastSound;
+    t->tailGain   = t->lastGain;
+    nl3_voices_release_all(&t->tailVoices);
+    t->tailOn     = true;
+    t->tailQuiet  = 0u;
+}
+
+// notes §20: the tail into the voices' output, until it has been quiet long enough to be let go
+static void tail_render(tNl3Plugin * t, uint32_t need) {
+    float peak = 0.0f;
+
+    memset(t->tailLeft, 0, (size_t)need * sizeof(float));
+    memset(t->tailRight, 0, (size_t)need * sizeof(float));
+    nl3_voices_render(&t->tailVoices, &t->tailSound, t->tailLeft, t->tailRight, need, t->tailGain);
+
+    for (uint32_t k = 0; k < need; k++) {
+        if (!isfinite(t->tailLeft[k]) || !isfinite(t->tailRight[k])) {   // notes §17
+            t->tailOn = false;
+            return;
+        }
+        t->engine[k]      += t->tailLeft[k];
+        t->engineRight[k] += t->tailRight[k];
+        peak               = fmaxf(peak, fmaxf(fabsf(t->tailLeft[k]), fabsf(t->tailRight[k])));
+    }
+
+    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
+    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * NL3_ENGINE_HZ));
+}
+
 // notes §12: voices at their own rate, converted to the host's
 static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+    t->lastSound = *sound;   // notes §20: what a tail taken at the next change keeps
+    t->lastGain  = gain;
+    t->haveLast  = true;
+
     if (atomic_exchange(&t->clearEffects, false)) {
         nl3_effects_reset(&t->effects);   // notes §15
         nl3_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
@@ -288,6 +345,9 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
             }
         }
 
+        if (t->tailOn) {
+            tail_render(t, need);
+        }
         nl3_effects_bypass(&t->effects, t->engine, t->engineRight, t->engineL, t->engineR, need);    // notes §15: the instrument has no effects
 
         if (t->effects.clipped) {
@@ -420,8 +480,12 @@ static void take_start_preset(tNl3Plugin * t) {
 static void take_program_change(tNl3Plugin * t) {
     int number = atomic_load(&t->wantPreset);
 
-    if ((number != 0) && synthlib_swap_fade_silent(&t->fade)) {
+    if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
+
+        if (tails(t)) {
+            tail_take(t);   // notes §20: this is the audio thread, so at once
+        }
         nl3_load_single(t, nl3_presets_single(number), "", 0, number);
         synthlib_swap_fade_end(&t->fade);
     }
@@ -563,7 +627,10 @@ static void nl3_set_param(void * inst, uint32_t id, double normalized) {
         // already on it, nothing happens, edits and all
         if ((number != t->preset) && (nl3_presets_single(number)[0] == 0xF0)) {
             atomic_store(&t->wantPreset, number);
-            synthlib_swap_fade_start(&t->fade);
+
+            if (!tails(t)) {   // notes §20: with Tails, no fade - the old sound plays out beside the new
+                synthlib_swap_fade_start(&t->fade);
+            }
         }
     } else if (id == kNl3ParamVoiceLimit) {
         nl3_voices_set_limit(&t->voices, voice_limit(t));
@@ -651,7 +718,7 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom);
+    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom) && (id != kNl3ParamTails);
 }
 
 static void current_values(void * user, double values[kNl3ParamCount]) {
@@ -719,9 +786,22 @@ static bool nl3_save_patch(void * user, const char * path) {
 static void nl3_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
     tNl3Plugin * t = (tNl3Plugin *)user;
 
-    synthlib_swap_fade_begin(&t->fade);
-    nl3_load_single(user, single, path, index, preset);
-    synthlib_swap_fade_end(&t->fade);
+    if (tails(t)) {   // notes §20: the tail is taken before any value changes, and no fade
+        const struct timespec tick = {0, 1000000};
+
+        atomic_store(&t->tailWanted, true);
+
+        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
+            nanosleep(&tick, NULL);
+        }
+
+        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        nl3_load_single(user, single, path, index, preset);
+    } else {
+        synthlib_swap_fade_begin(&t->fade);
+        nl3_load_single(user, single, path, index, preset);
+        synthlib_swap_fade_end(&t->fade);
+    }
     synthlib_log_line("loaded \"%s\" (%s #%d, preset %d)", t->soundName, path, index, preset);
 }
 

@@ -272,6 +272,7 @@ void nl3_voices_set_clean(tNl3Voices * v, bool clean);
 void nl3_voices_note_on(tNl3Voices * v, const tNl3Sound * sound, uint8_t note, float velocity);
 void nl3_voices_note_off(tNl3Voices * v, const tNl3Sound * sound, uint8_t note);
 void nl3_voices_all_off(tNl3Voices * v);
+void nl3_voices_release_all(tNl3Voices * v);   // notes §48: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 // out is the left channel, outRight the right (NULL: a mono sum into out)
 void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, float * outRight, uint32_t frames, double gain);

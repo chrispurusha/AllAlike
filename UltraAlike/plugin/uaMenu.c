@@ -81,6 +81,11 @@ static void action_dial_mode(int index) {
     ua_set_dial_mode((tDialMode)gContextMenu.items[index].param);
 }
 
+static void action_tails(int index) {
+    (void)index;
+    ua_draw_set_tails(!ua_draw_tails());
+}
+
 static void action_audition(int index) {
     (void)index;
     ua_set_audition_on_browse(!ua_audition_on_browse());
@@ -104,7 +109,10 @@ static void open_controls_menu(tCoord anchor) {
     items[3] = (tMenuItem){
         ua_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
     };
-    items[4] = END_OF_MENU;
+    items[4] = (tMenuItem){
+        ua_draw_tails() ? "* Tails" : "Tails", ITEM, action_tails, 0, NULL, 0, 0.0, NULL
+    };
+    items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

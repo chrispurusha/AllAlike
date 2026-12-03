@@ -138,3 +138,10 @@ opens the next at its first. A bank that will not load is passed over (up to 64 
 drive's root and looks into at most 20,000 folders in one step, so it never sweeps a whole drive; when it finds
 nothing, the step wraps round within the bank as before. An SFZ is a bank of one preset, so Prev / Next walks a folder
 of SFZs.
+
+## 21. Tails (2026-12-03)
+Controls > Tails, for the whole instance and saved with the project (a flag beside Oversampling's; a project from
+before reads it Off), as OneShot's. Off, a new sample or preset ends what the old one was playing with a short fade
+(§1). On, every note the old one is playing goes into its release instead (uaVoice notes §14, uaBankVoice notes §14)
+and plays out under the new one's notes. The voices hold their own sample or preset, and §1 keeps a replaced one in
+memory until no voice plays it.

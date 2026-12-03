@@ -37,7 +37,8 @@
 
 void ti_effects_init(tTiEffects * e, double rate) {
     memset(e, 0, sizeof(*e));
-    e->rate = rate;
+    e->rate        = rate;
+    e->delayColour = -1.0;
 }
 
 // notes §15: empty lines and filters for a new sound; the rate and the plug-in's settings stay
@@ -1171,8 +1172,7 @@ static double delay_wet(double send) {
 }
 
 // notes §8: the two sides' delays, in samples
-#define DELAY_STEP         (256.0 / 48000.0)   // notes §8: seconds a Delay Time step ...
-#define TAPE_STEP          (256.0 / 46875.0)   // notes §8b: ... and a tape's
+#define DELAY_STEP         (256.0 / 46875.0)   // notes §8: seconds a Delay Time step, classic or tape
 #define DELAY_TEMPO_LAW    (0.9816)
 
 // notes §11: a whole note, in samples at the current tempo
@@ -1198,7 +1198,8 @@ static double delay_clocked(const tTiEffects * e, uint8_t clock) {
 }
 
 double ti_delay_seconds(double time, bool tape) {
-    return fmax(time, 1.0) * (tape ? TAPE_STEP : DELAY_STEP);
+    (void)tape;
+    return fmax(time, 1.0) * DELAY_STEP;
 }
 
 static void delay_times(const tTiEffects * e, const uint8_t * a, const uint8_t * b, double * left, double * right, double * whole) {
@@ -1225,7 +1226,7 @@ static void delay_times(const tTiEffects * e, const uint8_t * a, const uint8_t *
     }
 }
 
-#define DELAY_MOD_DEPTH    (0.104)   // notes §8a: of the delay time, either way, at full Depth
+#define DELAY_MOD_DEPTH    (0.2)     // notes §8a: of the delay time, between the extremes, at Depth 128
 
 // notes §8a: the voices' LFO at half their rate
 static double delay_lfo(tTiEffects * e, const uint8_t * a, uint32_t frames) {
@@ -1244,7 +1245,7 @@ static double line_read(const float * line, uint32_t size, uint32_t at, double b
 }
 
 // notes §25a: Colour's corner, on the third-octave points the filters use: low pass below 64, high pass above
-static double color_q(uint8_t color, double rate) {
+static double color_q(double color, double rate) {
     double x = 2.0 * ((0.75 * color / 128.0) - 0.375);
     double p = (31.0 * ((color < 64) ? (x + 1.0) : x)) + DELAY_COLOR_OFFSET;
     double t = tan(M_PI * fmin(19.7 * pow(2.0, p / 3.0), 0.49 * rate) / rate);
@@ -1252,16 +1253,17 @@ static double color_q(uint8_t color, double rate) {
     return t / (1.0 + t);
 }
 
-static double delay_color_q(const tTiEffects * e, uint8_t color) {
+static double delay_color_q(const tTiEffects * e, double color) {
     return color_q(color, e->rate);
 }
 
 // notes §25a: Colour on what goes into the line, so each repeat is coloured again - a bilinear one-pole
-static double delay_tone(tTiEffects * e, const uint8_t * a, int line, double x) {
+static double delay_tone(tTiEffects * e, int line, double x) {
     double q    = e->delayNow[5];
     double last = e->delayTone[line][0];
-    double y    = (a[119] < 64) ? ((q * (x + last)) + ((1.0 - (2.0 * q)) * e->delayTone[line][1]))
-                                : ((a[119] > 64) ? (((1.0 - q) * (x - last)) + ((1.0 - (2.0 * q)) * e->delayTone[line][1])) : x);
+    double c    = e->delayColourNow;
+    double y    = (c < 64.0) ? ((q * (x + last)) + ((1.0 - (2.0 * q)) * e->delayTone[line][1]))
+                             : ((c > 64.0) ? (((1.0 - q) * (x - last)) + ((1.0 - (2.0 * q)) * e->delayTone[line][1])) : x);
 
     e->delayTone[line][0] = x;
     e->delayTone[line][1] = y;
@@ -1329,12 +1331,14 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
         tape_times(e, a, c, &at[0], &at[1]);
         whole = 0.0;
     }
-    double  swing     = DELAY_MOD_DEPTH * (a[117] / 127.0) * whole * delay_lfo(e, a, frames);
+    double  lfo       = delay_lfo(e, a, frames);
+    double  half      = 0.5 * DELAY_MOD_DEPTH * (a[117] / 128.0) * whole;
 
-    at[0] -= swing;                                 // notes §8a: the two sides in antiphase
-    at[1] += swing;
+    at[0]            -= half * (1.0 - lfo);         // notes §8a: both taps shortened, in antiphase
+    at[1]            -= half * (1.0 + lfo);
 
-    bool    apart     = tape || (a[112] == 1);
+    e->delayColourNow = (e->delayColour >= 0.0) ? e->delayColour : a[119]; // notes §25a
+    bool    apart     = tape;                                              // notes §8: every classic mode is one line
     double  bw        = c[17];
     double  hp        = 1.0 - exp(-2.0 * M_PI * 31.0 * exp2(bw / 26.0) / e->rate);
     double  lp        = 1.0 - exp(-2.0 * M_PI * fmin(29000.0 * exp2(-bw / 26.5), 0.45 * e->rate) / e->rate);
@@ -1343,13 +1347,14 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
     double  timeGlide = tape ? (1.0 - exp(-1.0 / (TAPE_TIME_GLIDE * e->rate))) : 0.0;
     float * lineL     = e->delayLine[0];
     float * lineR     = e->delayLine[apart ? 1 : 0];
-    double  target[6] = {wet, dry, feedback, fmin(fmax(at[0], 1.0), TI_DELAY_LINE - 2.0), fmin(fmax(at[1], 1.0), TI_DELAY_LINE - 2.0), delay_color_q(e, a[119])};
+    double  target[6] = {wet, dry, feedback, fmin(fmax(at[0], 1.0), TI_DELAY_LINE - 2.0), fmin(fmax(at[1], 1.0), TI_DELAY_LINE - 2.0), delay_color_q(e, e->delayColourNow)};
 
     for (uint32_t f = 0; f < frames; f++) {
         glide_all(e->delayNow, target, 6, &e->delayGliding, e->rate);   // notes §25: a moving time slides
-        wet      = e->delayNow[0];
-        dry      = e->delayNow[1];
-        feedback = e->delayNow[2];
+        e->delayNow[5] = target[5];                                     // notes §25a: Colour does not
+        wet            = e->delayNow[0];
+        dry            = e->delayNow[1];
+        feedback       = e->delayNow[2];
         double xl    = left[f];
         double xr    = right[f];
 
@@ -1365,14 +1370,13 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
             // notes §8b: the whole Bandwidth once on the way in, a share of it again on each trip round
             lineL[e->delayAt] = (float)(tape_band(e, 2, hp, lp, xl) + tape_band(e, 0, hpLoop, lpLoop, tape_limit(feedback * lateL)));
             lineR[e->delayAt] = (float)(tape_band(e, 3, hp, lp, xr) + tape_band(e, 1, hpLoop, lpLoop, tape_limit(feedback * lateR)));
-        } else if (apart) {
-            lineL[e->delayAt] = (float)delay_tone(e, a, 0, xl + (feedback * lateL));
-            lineR[e->delayAt] = (float)delay_tone(e, a, 1, xr + (feedback * lateR));
-        } else {                                      // notes §8: one line, the left tap feeding it
-            lineL[e->delayAt] = (float)delay_tone(e, a, 0, (0.5 * (xl + xr)) + (feedback * lateL));
+        } else {                                      // notes §8: one line, Send on its way in, the left tap fed back inverted
+            lineL[e->delayAt] = (float)delay_tone(e, 0, (wet * 0.5 * (xl + xr)) - (feedback * lateL));
         }
-        left[f]    = (float)((dry * xl) + (wet * lateL));
-        right[f]   = (float)((dry * xr) + (wet * lateR));
+        double out   = tape ? wet : 1.0;
+
+        left[f]    = (float)((dry * xl) + (out * lateL));
+        right[f]   = (float)((dry * xr) + (out * lateR));
         e->delayAt = (e->delayAt + 1u) % TI_DELAY_LINE;
     }
 }

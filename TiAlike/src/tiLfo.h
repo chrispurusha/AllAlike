@@ -29,7 +29,7 @@ typedef struct {
     double   start, run;           // notes §2: Env Mode's start phase, and how far it has gone since
     bool     wraps, spent;
     bool     pinned;               // tiVoices notes §13: held at the top of Env Mode
-    bool     lead;                 // notes §5: a triggered start runs one update ahead
+    double   lead;                 // notes §5: updates a triggered start runs ahead (0 or 1)
     double   lastInc;              // notes §5: the last tick's step, to look ahead from that tick's start
     uint32_t noise;
     double   value;                // -1..1 as last computed
@@ -43,6 +43,8 @@ typedef struct {
 } tTiLfoShape;
 
 double ti_lfo_rate_hz(double dial);
+double ti_lfo_env_rate_hz(double dial);                 // notes §2: Env Mode's own law
+double ti_lfo_key_scale(double note, double keyfollow); // notes §6: LFO 3's Keyfollow
 void ti_lfo_trigger(tTiLfo * l, double phase, uint32_t seed);
 double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * shape, double seconds);
 // notes §5: the value one of the instrument's updates ahead of the last tick's start, the state untouched (sine to square)

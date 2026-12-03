@@ -57,3 +57,7 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 ## §21
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+
+## §22 Releasing every note
+For Tails (prophPlugin notes §18): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
+still down, a mono voice's held notes - so the old sound plays out and starts nothing new.

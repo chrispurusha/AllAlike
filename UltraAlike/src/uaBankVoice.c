@@ -52,6 +52,15 @@ static void fade_out(tUaBankVoices * v, tUaBankVoice * voice) {
     }
 }
 
+void ua_bank_voices_release_all(tUaBankVoices * v) {
+    for (int i = 0; i < UA_BANK_VOICES; i++) {
+        if (v->voice[i].active) {
+            v->voice[i].pedalHeld = false;
+            ua_eos_env_release(&v->voice[i].env);
+        }
+    }
+}
+
 void ua_bank_voices_fade_all(tUaBankVoices * v) {
     for (int i = 0; i < UA_BANK_VOICES; i++) {
         if (v->voice[i].active) {

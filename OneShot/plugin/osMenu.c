@@ -86,6 +86,11 @@ static void action_oversample(int index) {
     os_draw_set_oversampling(!os_draw_oversampling());
 }
 
+static void action_tails(int index) {
+    (void)index;
+    os_draw_set_tails(!os_draw_tails());
+}
+
 static void action_audition(int index) {
     (void)index;
     os_set_audition_on_browse(!os_audition_on_browse());
@@ -93,7 +98,7 @@ static void action_audition(int index) {
 
 // "* " marks the one in force, as the sibling editors' Controls menus do
 static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[6];
+    static tMenuItem items[7];
     tDialMode        mode = os_dial_mode();
 
     items[0] = (tMenuItem){
@@ -112,7 +117,10 @@ static void open_controls_menu(tCoord anchor) {
     items[4] = (tMenuItem){
         os_draw_oversampling() ? "* Oversample Saturation 2x" : "Oversample Saturation 2x", ITEM, action_oversample, 0, NULL, 0, 0.0, NULL
     };
-    items[5] = END_OF_MENU;
+    items[5] = (tMenuItem){
+        os_draw_tails() ? "* Tails" : "Tails", ITEM, action_tails, 0, NULL, 0, 0.0, NULL
+    };
+    items[6] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

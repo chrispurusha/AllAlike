@@ -72,6 +72,8 @@ typedef struct {
     void (*clear)(void * user, int layer);                                                     // notes §15: back to empty; its settings kept
     bool (*oversampling)(void * user);                                                         // notes §16: the whole instance's, not a layer's
     void (*setOversampling)(void * user, bool on);
+    bool (*tails)(void * user);                                                                // uaPlugin notes §21: the whole instance's
+    void (*setTails)(void * user, bool on);
     bool (*stepPreset)(void * user, int layer, int direction);                                 // notes §18: false unless it plays a bank
     bool (*presetText)(void * user, int layer, char * out, size_t size);                       // the bank preset it plays, if it does
 } tUaSampleHost;
@@ -103,5 +105,7 @@ void ua_draw_audition(bool stack);                    // the tab's layer alone, 
 void ua_draw_reset_controls(void);                    // after a confirm
 bool ua_draw_oversampling(void);                      // notes §16: Controls > Oversample Saturation 2x
 void ua_draw_set_oversampling(bool on);
+bool ua_draw_tails(void);                             // uaPlugin notes §21: Controls > Tails
+void ua_draw_set_tails(bool on);
 
 #endif // __UA_DRAW_H__
