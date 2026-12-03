@@ -314,7 +314,7 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamAntiAlias,                       "Anti-alias",              "AA",                eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamSameNote,                        "Same Note",               "Same",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamHeadroom,                        "Headroom",                "Head",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kTiParamTails,                           "Tails",                   "Tails",             eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamTails,                           "Tails",                   "Tails",             eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand

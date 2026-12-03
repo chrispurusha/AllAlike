@@ -208,7 +208,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamAmpBreak,         "Amp EG Break Point",      "Break",    eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpSlope,         "Amp EG Slope Time",       "Slope",    eSynthLibUnitGeneric,   0.0,             99.0,                   50.0 / 99.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kProphParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand

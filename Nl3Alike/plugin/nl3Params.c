@@ -276,7 +276,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamArpMask16,                        "Arpeggio Mask Step 16",                  "16",       eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",    eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kNl3ParamHeadroom,                         "Headroom",                               "Head",     eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamTails,                            "Tails",                                  "Tails",    eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamTails,                            "Tails",                                  "Tails",    eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §3: measured on the instrument

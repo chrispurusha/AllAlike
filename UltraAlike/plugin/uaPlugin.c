@@ -355,6 +355,7 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
+    atomic_store(&t->tails, true);   // on by default
     t->hostRate  = 48000.0;
     t->hostTempo = 120.0;   // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
@@ -507,7 +508,7 @@ static void ua_set_state(void * inst, const void * data, size_t len) {
         }
 
         set_oversampling(t, v3 && ((p[STATE2_LENGTH] & FLAG_OVERSAMPLE) != 0));
-        atomic_store(&t->tails, v3 && ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));
+        atomic_store(&t->tails, !v3 || ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));   // older states: the default, on
     } else if ((data != NULL) && (len >= STATE1_LENGTH) && (memcmp(data, STATE1_MAGIC, 4) == 0)) {
         restore_layer(t, 0, p + 4, 0);
 
