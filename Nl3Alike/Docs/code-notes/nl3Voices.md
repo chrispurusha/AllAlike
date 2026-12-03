@@ -372,3 +372,7 @@ whole chord and another key landing on one of its pitches is a voice of its own.
 parameters (Chord Count, Chord Note 1-12) loaded with the program. Odd counts (14 of the 194 programs using a chord)
 are not understood: on the reference 3 played nothing and 5 played only the second note; here they round down.
 Chords in Mono mode are not done. 1:35's blame score went from 25 to 13.4.
+
+## 48. Releasing every note
+For Tails (nl3Plugin notes §20): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
+still down, a mono voice's held notes - so the old sound plays out and starts nothing new.

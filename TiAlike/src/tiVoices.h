@@ -106,7 +106,7 @@ typedef struct {
     double       filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
     bool         filtGainSet;
     tTiLfo       lfo[3];
-    double       lfo3Fade;                 // notes §37: LFO 3's fade-in, from -1/8 up to 1
+    double       lfo3Fade;                 // notes §37a: LFO 3's fade-in, from -1/8 up to 1
     double       pitchFixed[2];            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
     tTiFilter    filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
     uint64_t     started;                  // for stealing the oldest
@@ -128,16 +128,20 @@ typedef struct {
     tTiVoice        voice[TI_MAX_VOICES];
     tTiSmooth       cutoff, resonance, cutoff2, resonance2, balance;
     tTiLfo          monoLfo[3];
-    uint32_t        limit;       // 1..TI_MAX_VOICES (design §1: the instance's voice limit)
+    uint32_t        limit;        // 1..TI_MAX_VOICES (design §1: the instance's voice limit)
     double          rate, tempo;
-    double          seconds;     // since the instance started, for the free LFOs
-    bool            hostPlaying; // notes §5: Quantise counts the host's beats while it plays
-    double          hostBeats;   // quarter notes, as of the next sample to render
-    bool            releaseHeld; // notes §5: the transport started - held controls land now
-    bool            heard;       // sound holds a Single
-    bool            glideNow;    // notes §10: the note being started glides
-    tTiArp          arp;         // notes §33: while it runs, the keys go to it
-    double          fxMod[128];  // the newest voice's modulation, for the effects
+    double          seconds;      // since the instance started, for the free LFOs
+    double          loaded;       // notes §20: seconds at the sound's load, where the free LFOs count from
+    double          freePhase[3]; // notes §20: each free LFO's phase at that moment
+    double          clockLag;     // notes §20a: how long before the load a clocked LFO's cycles start
+    bool            monoSync[3];  // notes §20a: a clocked Mono LFO takes its phase from the time at its next tick
+    bool            hostPlaying;  // notes §5: Quantise counts the host's beats while it plays
+    double          hostBeats;    // quarter notes, as of the next sample to render
+    bool            releaseHeld;  // notes §5: the transport started - held controls land now
+    bool            heard;        // sound holds a Single
+    bool            glideNow;     // notes §10: the note being started glides
+    tTiArp          arp;          // notes §33: while it runs, the keys go to it
+    double          fxMod[128];   // the newest voice's modulation, for the effects
     double          control[eTiCtlCount];
     tTiFilterTables filterTables;
     uint64_t        clock;
@@ -169,6 +173,7 @@ void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity);
 void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity);
 void ti_voices_control(tTiVoices * v, tTiControlId id, double value);
 void ti_voices_all_off(tTiVoices * v);
+void ti_voices_release_all(tTiVoices * v);                                    // notes §5b: every note into its release
 void ti_voices_silence(tTiVoices * v);                                        // notes §5a: a new sound stops the old one's notes
 // notes §6: Filter 2's cutoff, 0..127 and beyond, from Cutoff, Cutoff 2 and Link
 double ti_voices_cutoff2(double cutoff, double cutoff2, bool link);

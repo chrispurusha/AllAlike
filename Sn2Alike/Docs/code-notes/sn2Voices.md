@@ -167,3 +167,8 @@ takes a voice it has just taken. Against the instrument 2026-11-22, 2 to 8 voice
 within half a cent, the level within 0.6 dB.
 A glide starts where the voice's pitch was before the new note (until 2026-11-22 the note was set first, and nothing
 glided); its rate was checked on the instrument in both curves.
+
+## 25. Releasing every note, and copying the engine
+For Tails (sn2Plugin notes §18): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
+still down, a mono voice's held notes - so the old sound plays out and starts nothing new.
+sn2_voices_copy copies the whole engine into another but keeps the copy's own fixed-point twins, filled from the source's, so the two never share memory.

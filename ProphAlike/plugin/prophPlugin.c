@@ -67,9 +67,12 @@ static const uint8_t gControllerUid[16] = {0x1B, 0xA4, 0x4D, 0x94, 0xB8, 0x7D, 0
 #define DEFAULT_TEMPO            (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S              (1.5)
 #define HOST_CEILING             (0.97675f)
-#define OUTPUT_HEADROOM          (0.5f)  // notes §16: 6 dB under the instrument's level, after its ceiling
+#define OUTPUT_HEADROOM          (0.5f)    // notes §16: 6 dB under the instrument's level, after its ceiling
 #define HOST_CHUNK               (256u)
-#define ENGINE_FRAMES            (4096u) // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
+#define TAIL_FLOOR               (1.0e-5f) // notes §18: -100 dB
+#define TAIL_HOLD_SECONDS        (3.0)     // notes §18: that quiet for this long, delay gaps included
+#define TAIL_WAIT_MS             (100)     // notes §18: a load gives the audio thread this long to take the tail
+#define ENGINE_FRAMES            (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 typedef struct {
     uint32_t offset;
@@ -109,6 +112,15 @@ typedef struct {
     _Atomic bool       startPreset;  // notes: a new instance plays A000
     _Atomic int        wantPreset;   // a program change waiting for the fade
     _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tProphVoices       tailVoices;   // notes §18: the last sound, playing out beside the new one
+    tProphEffects      tailEffects;
+    tProphSound        tailSound, lastSound;
+    tProphEffectsSound tailFx, lastFx;
+    double             tailGain, lastGain;
+    bool               tailOn, haveLast;
+    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
+    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
+    float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
     tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
 } tProphPlugin;
 
@@ -139,6 +151,7 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     proph_voices_set_clean(&t->voices, t->values[kProphParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
     proph_voices_set_fixed(&t->voices, t->values[kProphParamArithmetic] >= 0.5);
     proph_effects_reset(&t->effects);
+    proph_voices_init(&t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, PROPH_ENGINE_HZ, t->hostRate);
@@ -208,9 +221,59 @@ static void proph_set_state(void * inst, const void * data, size_t len) {
     t->preset                              = ((t->preset >= 1) && (t->preset <= PROPH_PRESETS)) ? t->preset : 0;
 }
 
+static bool tails(const tProphPlugin * t) {
+    return t->values[kProphParamTails] >= 0.5;
+}
+
+// notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
+static void tail_take(tProphPlugin * t) {
+    if (!t->haveLast) {
+        return;
+    }
+    t->tailVoices  = t->voices;
+    t->tailEffects = t->effects;
+    t->tailSound   = t->lastSound;
+    t->tailFx      = t->lastFx;
+    t->tailGain    = t->lastGain;
+    proph_voices_release_all(&t->tailVoices, &t->tailSound);
+    t->tailOn      = true;
+    t->tailQuiet   = 0u;
+}
+
+// notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
+static void tail_render(tProphPlugin * t, uint32_t need) {
+    float peak = 0.0f;
+
+    memset(t->tailEngine, 0, (size_t)need * sizeof(float));
+    proph_voices_render(&t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
+
+    if (t->values[kProphParamEffectsBypass] > 0.5) {
+        proph_effects_bypass(&t->tailEffects, t->tailEngine, t->tailL, t->tailR, need);
+    } else {
+        proph_effects_process(&t->tailEffects, &t->tailFx, t->tailEngine, t->tailL, t->tailR, need);
+    }
+
+    for (uint32_t k = 0; k < need; k++) {
+        t->engineL[k] += t->tailL[k];
+        t->engineR[k] += t->tailR[k];
+        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
+    }
+
+    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
+    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * PROPH_ENGINE_HZ));
+}
+
 // notes §12: voices at their own rate, converted to the host's
 static void render_host(tProphPlugin * t, const tProphSound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tProphEffectsSound effects = proph_effects_sound(t->values, t->tempo);
+
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+    t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
+    t->lastFx    = effects;
+    t->lastGain  = gain;
+    t->haveLast  = true;
 
     if (atomic_exchange(&t->clearEffects, false)) {
         proph_effects_reset(&t->effects);   // notes §15
@@ -230,6 +293,10 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             proph_effects_process(&t->effects, &effects, t->engine, t->engineL, t->engineR, need);
         }
 
+        if (t->tailOn) {
+            tail_render(t, need);
+        }
+
         if (t->effects.clipped) {
             t->effects.clipped = false;
 
@@ -238,12 +305,12 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             }
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
-        float    discard[HOST_CHUNK];
+        float discard[HOST_CHUNK];
 
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float    headroom = (t->values[kProphParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM; // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float headroom = (t->values[kProphParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;    // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
@@ -372,8 +439,12 @@ static void take_start_preset(tProphPlugin * t) {
 static void take_program_change(tProphPlugin * t) {
     int number = atomic_load(&t->wantPreset);
 
-    if ((number != 0) && synthlib_swap_fade_silent(&t->fade)) {
+    if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
+
+        if (tails(t)) {
+            tail_take(t);   // notes §18: this is the audio thread, so at once
+        }
         proph_load_single(t, proph_presets_single(number), "", 0, number);
         synthlib_swap_fade_end(&t->fade);
     }
@@ -483,7 +554,10 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
         // already on it, nothing happens, edits and all
         if ((number != t->preset) && (proph_presets_single(number)[0] == 0xF0)) {
             atomic_store(&t->wantPreset, number);
-            synthlib_swap_fade_start(&t->fade);
+
+            if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
+                synthlib_swap_fade_start(&t->fade);
+            }
         }
     } else if (id == kProphParamAntiAlias) {
         proph_voices_set_clean(&t->voices, normalized >= 0.5);   // voices notes §17
@@ -598,7 +672,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kProphParamVoiceLimit) && (id != kProphParamAntiAlias) && (id != kProphParamArithmetic) && (id != kProphParamSameNote) && (id != kProphParamHeadroom) && (id != kProphParamMaster) && (id != kProphParamEffectsBypass) && (id != kProphParamSustainPedal)
+    return (id != kProphParamVoiceLimit) && (id != kProphParamAntiAlias) && (id != kProphParamArithmetic) && (id != kProphParamSameNote) && (id != kProphParamHeadroom) && (id != kProphParamTails) && (id != kProphParamMaster) && (id != kProphParamEffectsBypass) && (id != kProphParamSustainPedal)
            && (id != kProphParamHwLink) && (id != kProphParamHwChannel) && (id != kProphParamHwDevice) && (id != kProphParamProgram) && (id != kProphParamBank)
            && (id != kProphParamPitchBend) && (id != kProphParamModWheel);
 }
@@ -668,9 +742,22 @@ static bool proph_save_patch(void * user, const char * path) {
 static void proph_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
     tProphPlugin * t = (tProphPlugin *)user;
 
-    synthlib_swap_fade_begin(&t->fade);
-    proph_load_single(user, single, path, index, preset);
-    synthlib_swap_fade_end(&t->fade);
+    if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade
+        const struct timespec tick = {0, 1000000};
+
+        atomic_store(&t->tailWanted, true);
+
+        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
+            nanosleep(&tick, NULL);
+        }
+
+        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        proph_load_single(user, single, path, index, preset);
+    } else {
+        synthlib_swap_fade_begin(&t->fade);
+        proph_load_single(user, single, path, index, preset);
+        synthlib_swap_fade_end(&t->fade);
+    }
     synthlib_log_line("loaded \"%s\" (%s #%d, preset %d)", t->soundName, path, index, preset);
 }
 

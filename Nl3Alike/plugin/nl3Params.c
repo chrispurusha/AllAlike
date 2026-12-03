@@ -276,6 +276,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamArpMask16,                        "Arpeggio Mask Step 16",                  "16",       eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",    eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kNl3ParamHeadroom,                         "Headroom",                               "Head",     eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamTails,                            "Tails",                                  "Tails",    eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §3: measured on the instrument
@@ -569,6 +570,9 @@ const char * const * nl3_param_choices(uint32_t id) {
 
         case kNl3ParamHeadroom:
             return kChoiceHeadroom;
+
+        case kNl3ParamTails:
+            return kChoiceAliasing;   // OFF, ON
 
         case kNl3ParamSameNote:
             return kChoiceSameNote;
@@ -1028,6 +1032,7 @@ static const tNl3Control kPlugin[]              = {
     {kNl3ParamAliasing,   "Anti-alias", eTiControlChoice,                  1, 0.0, nl3_choices_Aliasing  },
     {kNl3ParamArithmetic, "Maths",      eTiControlChoice,                  1, 0.0, nl3_choices_Arithmetic},
     {kNl3ParamHeadroom,   "Headroom",   eTiControlChoice,                  1, 0.0, kChoiceHeadroom       },
+    {kNl3ParamTails,      "Tails",      eTiControlChoice,                  1, 0.0, kChoiceAliasing       },
 };
 static const char *const kChannels[]            = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tNl3Control kHardware[]            = {

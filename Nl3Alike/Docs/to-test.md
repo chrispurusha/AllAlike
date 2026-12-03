@@ -64,3 +64,4 @@ Finished work not yet checked against the instrument or in a host.
 - HARDWARE Channel is a list, 1-16 (2026-11-22)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Dial values in their units, panel and host, while dragging too (2026-11-22, nl3Params notes §6)
+- Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent

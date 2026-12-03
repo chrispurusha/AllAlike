@@ -192,6 +192,7 @@ void proph_voices_set_fixed(tProphVoices * v, bool fixedPoint);
 void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t note, float velocity);
 void proph_voices_note_off(tProphVoices * v, const tProphSound * sound, uint8_t note);
 void proph_voices_all_off(tProphVoices * v);
+void proph_voices_release_all(tProphVoices * v, const tProphSound * sound);   // notes §22: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 void proph_voices_render(tProphVoices * v, const tProphSound * sound, float * out, uint32_t frames, double gain);
 

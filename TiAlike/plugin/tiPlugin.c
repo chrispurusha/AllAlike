@@ -68,8 +68,10 @@ static const uint8_t gControllerUid[16] = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0
 #define LINK_SOUND_SECONDS     (1.0)   // what a whole Single takes on this port
 #define MAX_MONO_FRAMES        (8192)
 #define HOST_CHUNK             (256u)
-#define OUTPUT_HEADROOM        (0.5f)  // notes §14: 6 dB under the instrument's level, after its limit - unless Headroom says 0 dB
-#define ENGINE_FRAMES          (1024u) // HOST_CHUNK at any host rate the voices fall back from
+#define OUTPUT_HEADROOM        (0.5f)    // notes §14: 6 dB under the instrument's level, after its limit - unless Headroom says 0 dB
+#define ENGINE_FRAMES          (1024u)   // HOST_CHUNK at any host rate the voices fall back from
+#define TAIL_FLOOR             (1.0e-5f) // notes §19: -100 dB
+#define TAIL_HOLD_SECONDS      (3.0)     // notes §19: that quiet for this long, delay gaps included
 
 #define RETIRED_TABLES         (16)
 
@@ -112,6 +114,12 @@ typedef struct {
     double                 hostRate;
     bool                   resampling;
     float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
+    tTiVoices              tail;                  // notes §19: the last sound, playing out
+    tTiSound               tailSound;
+    bool                   tailOn;
+    uint32_t               tailQuiet;             // frames below TAIL_FLOOR
+    _Atomic bool           tailWanted;            // set by a load with Tails on, before any value changes
+    float                  tailL[MAX_MONO_FRAMES], tailR[MAX_MONO_FRAMES];
     // notes §15: the user wavetables, Wave 100 on Osc 1 and Osc 2 - swapped in by the main thread, read by the audio
     tTiUserTable * _Atomic userTable[2];
     tTiUserTable *         retired[RETIRED_TABLES];
@@ -342,6 +350,7 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
     t->hostRate   = setup->sampleRate;
     t->resampling = (engine != setup->sampleRate);
     ti_voices_set_rate(&t->voices, engine);
+    t->tailOn     = false;   // notes §19: a tail at the old rate is not worth converting
     synthlib_resample_free(&t->resampler);
     synthlib_resample_free(&t->resamplerR);
 
@@ -480,9 +489,31 @@ static void take_program_change(tTiPlugin * t);
 // notes §13: the voices straight into the host's buffers, or at their own rate and converted
 static void ti_set_param(void * inst, uint32_t id, double normalized);
 
+// notes §19: the last sound beside the new one, until it has been quiet long enough to be let go
+static void render_tail(tTiPlugin * t, float * left, float * right, uint32_t frames, double rate) {
+    float peak = 0.0f;
+
+    if (!t->tailOn) {
+        return;
+    }
+    memset(t->tailL, 0, (size_t)frames * sizeof(float));
+    memset(t->tailR, 0, (size_t)frames * sizeof(float));
+    ti_voices_render(&t->tail, &t->tailSound, t->tailL, t->tailR, frames);
+
+    for (uint32_t f = 0; f < frames; f++) {
+        left[f]  += t->tailL[f];
+        right[f] += t->tailR[f];
+        peak      = fmaxf(peak, fmaxf(fabsf(t->tailL[f]), fabsf(t->tailR[f])));
+    }
+
+    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + frames) : 0u;
+    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * rate));
+}
+
 static void render_host(tTiPlugin * t, float * left, float * right, uint32_t frames) {
     if (!t->resampling) {
         ti_voices_render(&t->voices, &t->sound, left, right, frames);
+        render_tail(t, left, right, frames, t->hostRate);
         return;
     }
 
@@ -494,6 +525,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         memset(t->engineL, 0, (size_t)need * sizeof(float));
         memset(t->engineR, 0, (size_t)need * sizeof(float));
         ti_voices_render(&t->voices, &t->sound, t->engineL, t->engineR, need);
+        render_tail(t, t->engineL, t->engineR, need, t->voices.rate);
         synthlib_resample_process(&t->resampler, t->engineL, left, chunk);
         synthlib_resample_process(&t->resamplerR, t->engineR, right, chunk);
         left   += chunk;
@@ -512,6 +544,14 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     ti_osc_set_user_tables(atomic_load(&t->userTable[0]), atomic_load(&t->userTable[1]));   // notes §15
     take_start_preset(t);
     take_program_change(t);
+
+    if (atomic_exchange(&t->tailWanted, false)) {   // notes §19: before the new sound reaches the voices
+        memcpy(&t->tail, &t->voices, sizeof(t->tail));
+        t->tailSound = t->sound;
+        ti_voices_release_all(&t->tail);
+        t->tailOn    = true;
+        t->tailQuiet = 0u;
+    }
     bool        newSound = atomic_exchange(&t->clearEffects, false);
 
     if (newSound) {   // notes §12: the old sound's notes and echoes stop before anything of the new sound is heard
@@ -526,6 +566,7 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     ti_voices_set_effects(&t->voices, t->values[kTiParamDelayOn] >= 0.5, t->values[kTiParamReverbOn] >= 0.5);
     t->voices.antiAlias = (t->values[kTiParamAntiAlias] >= 0.5);   // tiOsc notes §9
     t->voices.piano     = (t->values[kTiParamSameNote] >= 0.5);    // tiVoices notes §34
+    t->tail.antiAlias   = t->voices.antiAlias;
 
     if ((transport != NULL) && transport->tempoValid) {
         ti_voices_set_tempo(&t->voices, transport->tempo);
@@ -626,6 +667,10 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
 
 static void ti_load_single(void * user, const uint8_t * single, const char * path, int index, int preset);
 
+static bool tails(const tTiPlugin * t) {
+    return t->values[kTiParamTails] >= 0.5;
+}
+
 // notes §10: already on it, nothing happens, edits and all
 static void program_change(tTiPlugin * t, int program) {
     int bank   = (int)lround(t->values[kTiParamBank] * 127.0) % (TI_PRESETS / TI_BANK_SIZE);
@@ -633,7 +678,10 @@ static void program_change(tTiPlugin * t, int program) {
 
     if ((number != t->preset) && (ti_presets_single(number)[0] == 0xF0)) {
         atomic_store(&t->wantPreset, number);
-        synthlib_swap_fade_start(&t->fade);
+
+        if (!tails(t)) {   // notes §19: with Tails, no fade - the old sound carries on beside the new
+            synthlib_swap_fade_start(&t->fade);
+        }
     }
 }
 
@@ -647,7 +695,7 @@ static void take_start_preset(tTiPlugin * t) {
 static void take_program_change(tTiPlugin * t) {
     int number = atomic_load(&t->wantPreset);
 
-    if ((number != 0) && synthlib_swap_fade_silent(&t->fade)) {
+    if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
         ti_load_single(t, ti_presets_single(number), "", 0, number);
         synthlib_swap_fade_end(&t->fade);
@@ -775,7 +823,7 @@ static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * s
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
+    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
 }
 
 static void current_values(void * user, double values[kTiParamCount]) {
@@ -800,6 +848,9 @@ static void ti_load_single(void * user, const uint8_t * single, const char * pat
 
     // the instance's own values, not the host's: asking the host takes a lock on VST3, and a program
     // change runs this on the audio thread
+    if (tails(t)) {
+        atomic_store(&t->tailWanted, true);   // notes §19: the old notes go on with the old sound, in the tail
+    }
     atomic_store(&t->clearEffects, true);   // notes §12: before any value changes - the old notes stop before they
                                             // can be heard with any part of the new sound
     memcpy(values, t->values, sizeof(values));
@@ -861,11 +912,18 @@ static bool ti_store_preset(void * user, int number) {
 }
 
 static void ti_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
-    tTiPlugin * t = (tTiPlugin *)user;
+    tTiPlugin * t    = (tTiPlugin *)user;
 
-    synthlib_swap_fade_begin(&t->fade);
+    bool        fade = !tails(t);   // notes §19
+
+    if (fade) {
+        synthlib_swap_fade_begin(&t->fade);
+    }
     ti_load_single(user, single, path, index, preset);
-    synthlib_swap_fade_end(&t->fade);
+
+    if (fade) {
+        synthlib_swap_fade_end(&t->fade);
+    }
     synthlib_log_line("loaded \"%s\" (%s #%d, preset %d)", t->soundName, path, index, preset);
 }
 

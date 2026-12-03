@@ -53,3 +53,14 @@ the host and never part of a sound; at 0 dB the loudest sounds can pass a host's
 ## §17
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+
+## §18 Tails (2026-12-03)
+Global, Off by default, which is the instrument's behaviour (§15: a new sound starts with empty effects and the old
+notes stop). With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound.
+Every block keeps the sound, effects settings and gain it rendered with. A change of sound copies the whole voice engine and its effects
+into the tail with them, lets every note go into its release (prophVoices notes §22), and then clears the live voices as before.
+The tail renders beside the new sound at the engine rate, mixed in after the effects, until it has stayed below -100 dB for
+3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
+main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
+holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
+A second change while a tail still plays replaces it.

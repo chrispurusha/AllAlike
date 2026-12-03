@@ -67,9 +67,12 @@ static const uint8_t gControllerUid[16] = {0x2B, 0xE4, 0x1E, 0xF9, 0xA5, 0x0F, 0
 #define DEFAULT_TEMPO          (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S            (1.5)
 #define HOST_CEILING           (0.97675f)
-#define OUTPUT_HEADROOM        (0.5f)  // notes §16: 6 dB under the instrument's level, after its ceiling
+#define OUTPUT_HEADROOM        (0.5f)    // notes §16: 6 dB under the instrument's level, after its ceiling
 #define HOST_CHUNK             (256u)
-#define ENGINE_FRAMES          (4096u) // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
+#define TAIL_FLOOR             (1.0e-5f) // notes §18: -100 dB
+#define TAIL_HOLD_SECONDS      (3.0)     // notes §18: that quiet for this long, delay gaps included
+#define TAIL_WAIT_MS           (100)     // notes §18: a load gives the audio thread this long to take the tail
+#define ENGINE_FRAMES          (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 typedef struct {
     uint32_t offset;
@@ -110,6 +113,15 @@ typedef struct {
     _Atomic bool       startPreset;  // notes: a new instance plays A000
     _Atomic int        wantPreset;   // a program change waiting for the fade
     _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tSn2Voices         tailVoices;   // notes §18: the last sound, playing out beside the new one
+    tSn2Effects        tailEffects;
+    tSn2Sound          tailSound, lastSound;
+    tSn2EffectsSound   tailFx, lastFx;
+    double             tailGain, lastGain;
+    bool               tailOn, haveLast;
+    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
+    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
+    float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
     tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
 } tSn2Plugin;
 
@@ -140,6 +152,8 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     sn2_voices_set_clean(&t->voices, t->values[kSn2ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
     sn2_voices_set_fixed(&t->voices, t->values[kSn2ParamArithmetic] >= 0.5);  // sn2Fixed notes §9
     sn2_effects_reset(&t->effects);
+    sn2_voices_init(&t->tailVoices);
+    sn2_voices_set_fixed(&t->tailVoices, true);   // notes §18: its own twins, allocated here and not on the audio thread
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
@@ -152,6 +166,7 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
 
 static void sn2_destroy(void * inst) {
     sn2_voices_free(&((tSn2Plugin *)inst)->voices);
+    sn2_voices_free(&((tSn2Plugin *)inst)->tailVoices);
     sn2_hardware_release(&((tSn2Plugin *)inst)->hwLock);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resampler);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resamplerR);
@@ -208,9 +223,59 @@ static void sn2_set_state(void * inst, const void * data, size_t len) {
     t->preset                            = ((t->preset >= 1) && (t->preset <= SN2_PRESETS)) ? t->preset : 0;
 }
 
+static bool tails(const tSn2Plugin * t) {
+    return t->values[kSn2ParamTails] >= 0.5;
+}
+
+// notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
+static void tail_take(tSn2Plugin * t) {
+    if (!t->haveLast) {
+        return;
+    }
+    sn2_voices_copy(&t->tailVoices, &t->voices);
+    t->tailEffects = t->effects;
+    t->tailSound   = t->lastSound;
+    t->tailFx      = t->lastFx;
+    t->tailGain    = t->lastGain;
+    sn2_voices_release_all(&t->tailVoices, &t->tailSound);
+    t->tailOn      = true;
+    t->tailQuiet   = 0u;
+}
+
+// notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
+static void tail_render(tSn2Plugin * t, uint32_t need) {
+    float peak = 0.0f;
+
+    memset(t->tailEngine, 0, (size_t)need * sizeof(float));
+    sn2_voices_render(&t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
+
+    if (t->values[kSn2ParamEffectsBypass] > 0.5) {
+        sn2_effects_bypass(&t->tailEffects, t->tailEngine, t->tailL, t->tailR, need);
+    } else {
+        sn2_effects_process(&t->tailEffects, &t->tailFx, t->tailEngine, t->tailL, t->tailR, need);
+    }
+
+    for (uint32_t k = 0; k < need; k++) {
+        t->engineL[k] += t->tailL[k];
+        t->engineR[k] += t->tailR[k];
+        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
+    }
+
+    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
+    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * SN2_ENGINE_HZ));
+}
+
 // notes §12: voices at their own rate, converted to the host's
 static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tSn2EffectsSound effects = sn2_effects_sound(t->values, t->tempo);
+
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+    t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
+    t->lastFx    = effects;
+    t->lastGain  = gain;
+    t->haveLast  = true;
 
     if (atomic_exchange(&t->clearEffects, false)) {
         sn2_effects_reset(&t->effects);   // notes §15
@@ -230,6 +295,10 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
             sn2_effects_process(&t->effects, &effects, t->engine, t->engineL, t->engineR, need);
         }
 
+        if (t->tailOn) {
+            tail_render(t, need);
+        }
+
         if (t->effects.clipped) {
             t->effects.clipped = false;
 
@@ -238,12 +307,12 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
             }
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
-        float    discard[HOST_CHUNK];
+        float discard[HOST_CHUNK];
 
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float    headroom = (t->values[kSn2ParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM; // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float headroom = (t->values[kSn2ParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;    // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
@@ -373,8 +442,12 @@ static void take_start_preset(tSn2Plugin * t) {
 static void take_program_change(tSn2Plugin * t) {
     int number = atomic_load(&t->wantPreset);
 
-    if ((number != 0) && synthlib_swap_fade_silent(&t->fade)) {
+    if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
+
+        if (tails(t)) {
+            tail_take(t);   // notes §18: this is the audio thread, so at once
+        }
         sn2_load_single(t, sn2_presets_single(number), "", 0, number);
         synthlib_swap_fade_end(&t->fade);
     }
@@ -484,7 +557,10 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
         // already on it, nothing happens, edits and all
         if ((number != t->preset) && (sn2_presets_single(number)[0] == 0xF0)) {
             atomic_store(&t->wantPreset, number);
-            synthlib_swap_fade_start(&t->fade);
+
+            if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
+                synthlib_swap_fade_start(&t->fade);
+            }
         }
     } else if (id == kSn2ParamAntiAlias) {
         sn2_voices_set_clean(&t->voices, normalized >= 0.5);   // voices notes §17
@@ -617,7 +693,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
+    return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamTails) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
            && (id != kSn2ParamHwLink) && (id != kSn2ParamHwChannel) && (id != kSn2ParamHwDevice) && (id != kSn2ParamProgram) && (id != kSn2ParamBank)
            && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel);
 }
@@ -687,9 +763,22 @@ static bool sn2_save_patch(void * user, const char * path) {
 static void sn2_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
     tSn2Plugin * t = (tSn2Plugin *)user;
 
-    synthlib_swap_fade_begin(&t->fade);
-    sn2_load_single(user, single, path, index, preset);
-    synthlib_swap_fade_end(&t->fade);
+    if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade
+        const struct timespec tick = {0, 1000000};
+
+        atomic_store(&t->tailWanted, true);
+
+        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
+            nanosleep(&tick, NULL);
+        }
+
+        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        sn2_load_single(user, single, path, index, preset);
+    } else {
+        synthlib_swap_fade_begin(&t->fade);
+        sn2_load_single(user, single, path, index, preset);
+        synthlib_swap_fade_end(&t->fade);
+    }
     synthlib_log_line("loaded \"%s\" (%s #%d, preset %d)", t->soundName, path, index, preset);
 }
 

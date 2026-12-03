@@ -63,6 +63,7 @@ typedef struct {
 void ua_bank_voices_init(tUaBankVoices * v, double hostRate);
 void ua_bank_voices_stop(tUaBankVoices * v);
 void ua_bank_voices_fade_all(tUaBankVoices * v);
+void ua_bank_voices_release_all(tUaBankVoices * v);   // notes §14: Tails - every note into its release, pedal and one-shot too
 // notes §1: every zone of the preset whose keys and velocities hold the note
 void ua_bank_voices_note_on(tUaBankVoices * v, const tEmuPreset * preset, const tUaEosEnvelope * envs, const tUaEosEnvelope * ref, const tUaPlay * play, uint8_t note, float velocity);
 void ua_bank_voices_note_off(tUaBankVoices * v, uint8_t note, bool pedal);

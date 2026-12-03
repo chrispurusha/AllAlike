@@ -51,3 +51,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 - ModAlike: started 2026-11-13 - its own list is ModAlike/Docs/todo.md
 
+
+## New plug-ins
+
+- Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return

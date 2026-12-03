@@ -64,6 +64,14 @@ static void fade_out(tOsVoices * v, tOsVoice * voice, double seconds) {
     }
 }
 
+void os_voices_release_all(tOsVoices * v) {
+    for (int i = 0; i < OS_VOICES; i++) {
+        if (v->voice[i].active) {
+            os_env_release(&v->voice[i].env);
+        }
+    }
+}
+
 void os_voices_fade_all(tOsVoices * v) {
     for (int i = 0; i < OS_VOICES; i++) {
         if (v->voice[i].active) {

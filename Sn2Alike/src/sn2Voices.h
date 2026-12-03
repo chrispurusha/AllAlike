@@ -219,6 +219,8 @@ void sn2_voices_free(tSn2Voices * v);
 void sn2_voices_note_on(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, float velocity);
 void sn2_voices_note_off(tSn2Voices * v, const tSn2Sound * sound, uint8_t note);
 void sn2_voices_all_off(tSn2Voices * v);
+void sn2_voices_copy(tSn2Voices * to, const tSn2Voices * from);       // notes §25: Tails - to keeps its own fixed twins
+void sn2_voices_release_all(tSn2Voices * v, const tSn2Sound * sound); // notes §25: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uint32_t frames, double gain);
 

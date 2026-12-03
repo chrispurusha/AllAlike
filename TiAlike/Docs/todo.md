@@ -30,7 +30,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - O040 FM Sequ jh: LFO 2 on a wave shape (15) into Amp Env Decay - ours dies away within 0.4 s, the instrument lasts 0.75 s; matches with the filter open (Cutoff 28), so look at what the LFO does to the filter path too
 - N031 Donky BC: Patch Volume 0 raised by an LFO, with Distortion on - ours applies the volume's modulation before the distortion (as a ratio to the static volume, which comes after it), so from 0 the distortion is driven 86 dB hard and the result is 47 dB quiet; the instrument plays it as at volume 100. Where the instrument applies modulated volume against Distortion, and whether per voice, to work out
 - Ring with Osc Volume 0: 8-12 dB louder here than on the instrument (Init with Ring 100, at Filter Gain depths 64, 32 and 0) - how Osc Volume scales the ring
-- K019 DesolateBC: a free-running S&H on LFO 1 into Filter Gain at full negative depth; every voice here starts from the same held value, which shuts the gain - on the instrument the value at a note is whatever the free LFO holds, so start each note's S&H from a fresh value
 - Blame tool: longer windows (several seconds) for evolving patches before trusting a short-window score
 - Bank C still apart from the reference after the Serial 6 fix: C001 (analog 4-pole, top octaves 15-30 dB dark), C009 AprilPad, C003 Aeternal, C008 AnlogFeel
 - C074 M@inTheBox and C117 TouchGate (Key Mode Hold, so no arpeggio since 2026-11-12): still 14 dB apart in the first quarter second
@@ -129,15 +128,15 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - FlatHat G035's state trace shows LFO 2 (Sine, Rate 64) at twice the reference's word (0.998 against 0.498 from the note): check LFO 2's sine scale or start, and whether it reaches any destination there
 - PyroFlow G085 (sync cluster's worst): the oscillators now match the instrument's stream; what is left is the analog ladder (Mode 7, Cutoff 40, Resonance 89, Osc Volume 127) - the reference keeps a top end 20-70 dB above ours from 1 kHz up. On simpler signals ours falls 5-20 dB faster above the cutoff too: trace the ladder's saturation at high drive
 - Oscillator polarity (voices notes §7f): ours run the other way up from the instrument's stream, compensated at the output. Trace the ring's own sign (where the ring product is written) and whether a high pass sits after the oscillator write - then settle the 15 Hz high pass and the ring sign together; check the other oscillator models' streams too
-- A019 AerialPd: our delay repeats longer than the reference's (owner by ear, 2026-12-01). Delay Send 91, Time 64, Feedback 108, Colour 74, modulation Rate 8 / Depth 117 / shape 0, free (no clock). Suspects: feedback per repeat (the gain law near the top), the colour filter's loss per repeat, and the delay modulation depth, which is not built - a deep modulation may smear the reference's repeats away sooner
 - Owner by ear, 2026-12-01 (after the ring+sub, Split, LFO-sign and Filter 2 fixes): A012 much closer, not 100%; A028 still not right (C5 also scores badly); D022 diverging on distortion - it has Distortion Curve 7 at Intensity 0 with Quality 0 (Init 127) and Saturation 4: check whether the reference distorts at Intensity 0 or Quality changes it (the no-effects scoring zeroes Intensity, so it never showed); D025 still not right (Serial low-cutoff shut-off now built, tiFilter notes §8: 4.3/1.2 FIXED, 4.9/0.9 FLOAT - check by ear); A005 still not quite right (the owner's simplified sync+FM version now matches; the full Single still differs - FM 127 on a synced Osc 2 misses a wrap near each restart, h5 18 dB low, and it is 4-8 dB quiet from 0.3 s)
 - Owner by ear, 2026-12-02 (after the Serial dead band): D023 now very close; A012 very close, a very slight touch brighter (not a worry)
 - D025: missing a metallic component (after the Serial low-cutoff fix)
+- D025: the reference swells about 20 dB some 0.85 s after the note (a clocked LFO event, seen in both reference renderers once the probe is warmed up); ours does not
 - D011: the envelope shape sounds different
 - G004: closer, not 100%
 - G001: ours has more highs, the reference more lows
 - B004: the tone behind the noise is different
-- A028: LFO 3's fade-in rebuilt (notes §37) - by ear again; score 1.5 -> 1.8 in the second window (the free LFO 3's phase, or something else)
+- A028: LFO 3's fade-in rebuilt (notes §37a), LFO 3 per voice now free and Keyfollow built (12-02) - by ear again; score 1.5 -> 1.8 in the second window (the free LFO 3's phase, or something else)
 
 ## Later
 - Effects (next to last), then the arpeggiator (last, if at all) - design §4
@@ -160,7 +159,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Panel: not offered: vocoder and input follower, soft knobs
 - Delay Clock: tempo law built but unverified on our side; the times wander at 60, 120 and 200 BPM, possibly with sample rate; sequencer patterns, whose right channel runs at the exact tempo
 - Wave and wavetable images above their top partial (a stored cycle's mirror images, near -65 dB)
-- HyperSaw and oscillators sit 0.3 cents sharp of the reference
 - Oscillators at the very top: about 6 dB down at note 108 on every model - NOT REPRODUCED 2026-11-08: saw, pulse, wave 10 and sine at notes 60/96/102/108 (48 kHz, open filter, Osc 1 alone) match the reference in level within 0.2 dB; delete unless it shows again under other settings
 - Stored waves alias near -50 dB, by note range; ours are cleaner. Saw and pulse are 6 dB cleaner than PolyBLEP
 - Analog filter modes at high resonance; Osc 3 sine (blamed in real patches)
@@ -181,7 +179,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Distortion: Wave Shaper; Bounces and Folds at high Amount; Rate Reducer at Intensity 96 depends on phase
 - Matrix to effects: routes built but not yet measured or heard
 - Fixed-point residues the reference leaves and ours does not: a trace of the harmonics with the filter collapsed (Cutoff 10 and below, about -50 dB of the fundamental at 16) and a DC of about -83 dB with an envelope at its floor (Sustain Time 0)
-- LFO 3 to pitch at 112 and 127: 3.8% and 5.8% shallower than the reference (voices notes §12b); LFO 1 at the same depth is not
 - FM into a Wavetable Osc 2, modes 4-6 (audio in), and Wave PWM at Width 127: still far apart in the mode sweep (2026-11-12)
 - Anti-alias off, Sync at a whole-number ratio of 3 (Osc 2 +19): the lines between Osc 2's harmonics 6-7 dB weak; Eat Bass at C1 (note 36) high odd harmonics still low late in the note
 
@@ -190,7 +187,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Anti-alias off for the other oscillator models (Wavetable, HyperSaw, Osc 3): check each against the reference's oscillator stream, folded on Osc 1's logged phase
 - Band pass and band stop coefficients: build them from the reference's own words, as low and high pass now are (tiFilter notes §7)
 
-- D015 (Dayz M): FM Mode 0 (tiVoices notes §14d) and the LFO rate (tiLfo notes §1) fixed; every part of its sync matches alone. Narrowing (each group added alone to the Init, held still, sample correlation 0.05-0.4 s): LFO 2 assigned to Osc 2 pitch at 72 drops 0.967 -> 0.53 though its LFO and pitch words now match the instrument's (timing within 0.5 ms, 64-sample pitch steps) - deep vibrato makes samples sensitive to ~2 cents; LFO 1 group 0.75, oscillator group 0.92: next, the pitch word per 64-sample block exactly (ramped within the block?) and the LFO 1 group
+- D015 (Dayz M): FM Mode 0, LFO rate, Env Mode rate, matrix pitch through the Semitone table, LFO 3 free per voice + Keyfollow + fixed route after the table (12-02; pitch words of every route now within 0.5-8 cents rms). Next: the LFO 2 assign at 72 (0.53 correlation; ours lagged 1.75 ms with Trigger Phase 72), then re-run narrow.py
 - With Sync and Init Phase on, Osc 2's first mid-cycle wrap (near its stall under FM) lands ~10 samples early: the instrument seems to place Osc 2 a point of its own late at note-on, but a plain one-point offset trades the first 10 ms for the next 20 - read it from the stream
 - The instrument's voice level unit is 45/256 of full scale (a sine at full Osc Volume), ours 1/(4 root 2) - 0.05 dB; matters only where words meet nonlinear stages (saturation, ladder, the filters' dead band)
 - Punch at 127 comes out 4% over the instrument's (limited downstream there?); the decay time ~10% short at low notes
@@ -198,3 +195,8 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - A028 (2.4 from 1.2) and D011 with Anti-alias on (4.0 from 1.5) scored worse after the FM Mode 0 fix, though Osc 2 alone in their setups now matches the instrument at 0.99+ - something else in those Singles; narrow them the same way
 - The oscillator-stream fold has no Osc 1 phase when Osc 1 is a sine (its phase is not in X:$6a): find the sine path's phase word
 - D010 second window 4.9 -> 5.4 after the LFO rate fix (tiLfo notes §1): check its LFO
+- D011 first window 2.4 -> 5.2 and A027 6.9 -> 8.2 since the Env Mode rate law (tiLfo notes §2), though both LFO 1 sweeps now match the instrument's pitch words (5.8 and 8 cents rms over 64 semitones): the old law was hiding another error - look past pitch (Filter Gain route, the matrix)
+- G005 second window 1.6 -> 5.1 with the clocked LFO origin (voices notes §20a): read its Mono LFO 2 (Clock 5) and LFO 3 (Clock 16) phases in the words
+- D009: its level swing (10 dB, 0.3-1.0 s) follows Transpose -24 and stays with a sine through an open filter and every route off - a low-note oscillator matter (note 24); the reference also has a quiet noise floor ~55 dB under the signal, falling 6 dB/octave, that ours lacks (the owner's "band-passed noise"?) - not the noise generator, not in the oscillator stream into the filter
+- Free LFO phase: the probe and the reference plug-in start free LFOs half a cycle apart (voices notes §20) - find what the load does on the instrument (does a program change restart them?)
+- Owner by ear 2026-12-02 (OsTIrus): D009 lacks some band-passed noise the reference has; D010 brighter; D017 brighter; D025 still a fair bit different

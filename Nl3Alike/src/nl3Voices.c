@@ -624,6 +624,25 @@ static void release_note(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) 
     rank_voices(v);
 }
 
+// notes §48: every sounding note into its release, whatever holds it
+void nl3_voices_release_all(tNl3Voices * v) {
+    v->heldCount = 0;
+    memset(v->pedalled, 0, sizeof(v->pedalled));
+
+    for (uint32_t i = 0; i < NL3_MAX_VOICES; i++) {
+        if (v->voice[i].active) {
+            v->voice[i].gate = false;
+            nl3_env_gate(&v->voice[i].amp, false);
+
+            for (int e = 0; e < NL3_MOD_ENVS; e++) {
+                nl3_env_gate(&v->voice[i].env[e], false);
+            }
+        }
+    }
+
+    rank_voices(v);
+}
+
 void nl3_voices_all_off(tNl3Voices * v) {
     v->heldCount = 0;
     memset(v->pedalled, 0, sizeof(v->pedalled));

@@ -116,3 +116,15 @@ in `VST2 Plugins`.
 for testing on the owner's MPC only: the MPC build reads its presets from there (tiPatch notes §5a) and SynthLib's wrapper
 lists them as the plug-in's programs, named through the Program parameter's text (§10). Without a letter there are no
 presets. No other build takes presets from anywhere but the user's own file, and a bank is never committed or released.
+
+## 19. Tails (2026-12-03)
+Global, Off by default, which is the instrument's behaviour (§12: a new sound stops the old one's notes and echoes).
+With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound. The loader sets
+`tailWanted` before any value changes; at its next block the audio thread copies the whole voice engine, effects
+included, into `tail` with the sound it was playing, lets every note go into its release (tiVoices notes §5b), and
+then clears the live voices as before. The tail renders beside the new sound, at the same rate, until it has stayed
+below -100 dB for 3 s (long enough to cover the gap between delay repeats), and is then dropped. No swap fade with
+Tails On: the old notes are not cut, and the new sound starts from empty voices, so there is nothing to hide. A second
+change while a tail still plays replaces it with the newer one. A rate change drops it. The copy is about 2.9 MB,
+once per change of sound.
+

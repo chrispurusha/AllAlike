@@ -540,6 +540,34 @@ static void release_note(tSn2Voices * v, const tSn2Sound * sound, uint8_t note) 
     }
 }
 
+// notes §25: the whole engine into another, the fixed twins into the copy's own memory
+void sn2_voices_copy(tSn2Voices * to, const tSn2Voices * from) {
+    tSn2FixedVoice * mine = to->fixed;
+
+    memcpy(to, from, sizeof(*to));
+    to->fixed = mine;
+
+    for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
+        to->voice[i].fixed = ((from->voice[i].fixed != NULL) && (mine != NULL)) ? &mine[i] : NULL;
+    }
+
+    if ((mine != NULL) && (from->fixed != NULL)) {
+        memcpy(mine, from->fixed, SN2_MAX_VOICES * sizeof(tSn2FixedVoice));
+    }
+}
+
+// notes §25: every sounding note into its release, whatever holds it
+void sn2_voices_release_all(tSn2Voices * v, const tSn2Sound * sound) {
+    v->heldCount = 0;
+    memset(v->pedalled, 0, sizeof(v->pedalled));
+
+    for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
+        if (v->voice[i].active) {
+            let_go(sound, &v->voice[i]);
+        }
+    }
+}
+
 void sn2_voices_all_off(tSn2Voices * v) {
     v->heldCount = 0;
     memset(v->pedalled, 0, sizeof(v->pedalled));

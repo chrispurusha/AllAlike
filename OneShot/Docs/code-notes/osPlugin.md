@@ -77,3 +77,11 @@ builds only the newest (osCache §6), and notes meanwhile play live, or stretche
 These are taken when a note starts: a sounding note keeps its pitch, stretch, Start, End and Delay. The envelope,
 Volume, Pan, the filter and saturation are read each block and shape sounding notes too, gliding where a step would
 click. A bounce builds what it needs before each note (osVoice §12), so it does not depend on how fast the cache is.
+
+## 12. Tails (2026-12-03)
+Controls > Tails, for the whole instance and saved with the project (a flag beside Oversampling's in the state's
+flags byte; a project from before reads it Off). Off, a new sample in a layer ends what the old one was playing
+with a short fade (§1). On, every note the old sample is playing goes into its release instead, Gate or not
+(osVoice notes §14), and plays out under the new sample's notes. Each voice already holds its own sample and
+resampled copy, and §1 keeps a replaced sample in memory until no voice plays it, so the old sample is freed once
+its last release ends. A note's release follows the layer's settings as they now are.

@@ -52,6 +52,10 @@ carries on with the new sound's settings. The keys still down are kept, so their
 smoothed copy of the output is emptied too: it held the old sound and, scaled by the new sound's boost, put a
 clipping-loud transient into the first block (A061 to A112, CT).
 
+
+## 5b. Releasing every note
+For Tails (tiPlugin notes §19): every gated voice goes into its release, whatever holds it - the sustain pedal, Key
+Mode Hold, the keys still down - and the arpeggiator stops, so the old sound plays out and starts nothing new.
 ## 6. The two filters: routing, Balance, Link
 Filter 2 has the digital modes only (low, high, band pass, band stop). Balance runs through a centre-detented curve,
 bal = -1, -0.6875, -0.375, -0.125, 0, then the mirror up to +1, at dial 0, 16, 32 ... 112, 127 and straight between
@@ -192,6 +196,13 @@ in sixteenths), scaled to 46.5 and then with pitch as before (2026-11-12; it was
 15% deep at the top). Against reference renders at notes 48 and 60: within 0.3 cent up to dial 77; above, ours is 3-7%
 deeper (3.6 cents at the end at C3).
 
+Pitch modulation (2026-12-02, read from the instrument's Osc 1 and Osc 2 pitch words, 4096 to the semitone, written
+every 64 samples): the matrix and the assigns join the Semitone dial ahead of the table, so a route sweeping across
+semitones passes through the just ratios, straight between table entries. The fixed LFO routes are added after the
+table, in semitones, so they swing evenly about the note: LFO 1 to Osc 1 and to Osc 2, and LFO 3's pitch destinations
+(through the table LFO 3 at amount 60 swung -48..+45 cents against the instrument's -43..+42; now -43..+43). LFO 1's
+fixed routes read the LFO one update ahead (tiLfo §5).
+
 ## 10. Keys
 Mono modes keep the keys held and fall back to the last still down. Hold keeps notes after release, as the pedal does.
 Portamento steps every 64 samples at 44.1 kHz (1.45 ms, whatever the host's rate): each step moves the pitch by a share
@@ -262,8 +273,9 @@ SPLIT_GAIN is 1.28 at a hard-panned side, the level it had when Split ignored th
 
 ## 12b. LFO 3's pitch depth
 To the oscillators' pitch LFO 3's amount a gives a quarter of the pitch curve of §12 read at a / 2 above its middle:
-1.2 cents at the top of the swing at 8, 50 at 64, 200 at 96, 400 at 112, 775 at 127. Against reference pitch tracks
-within 0.5% up to 96; at 112 and 127 ours is 3.8% and 5.8% shallower, which LFO 1 at the same depth is not - open.
+1.2 cents at the top of the swing at 8, 50 at 64, 200 at 96, 400 at 112, 800 at 127. Against reference pitch tracks
+within 0.5% up to 96. Amount 127 counts as 128, as LFO 1's does (§12): 800 cents at the top, the reference's 797 (it
+was 775, 3% shallow, 2026-12-02).
 The width destinations keep the straight line.
 
 ## 12c. LFO 1 to Filter Gain
@@ -274,6 +286,13 @@ read at 128 |d| u. At 0 depth the gain is 1; at either end it swings from silenc
 ramped across it. Against reference renders: within a dB at the loud end at every amount (C039 14 -> 3 dB). With LFO 1 in
 Env Mode, whose cycle swings 0..2 from rest (tiLfo notes §2), u is half of it: 0 at rest, so once the cycle is spent
 a full depth leaves silence, as the reference does (B093: it fell to -23 dB here and held there, 2026-11-12).
+
+
+## 12d. Each voice's S&H
+Every voice's three LFOs draw their random values (S&H, S&G) from a sequence of their own, seeded from the voice and
+the LFO at start-up. They all used to start from 0, so every voice drew the same values: a free-running S&H into
+Filter Gain at full negative depth (K019 DesolateBC) opened every note at the one held value, which shut the gain on
+all of them. On the instrument the value at a note is whatever that voice's free LFO holds. Unchecked by ear.
 
 ## 14. FM
 Osc 2's frequency swings by up to 16 times itself at full amount, through zero. The swing is 1, 4, 8 and 16 times the frequency at amounts 32, 64, 96 and 128, a straight line between each, and Amount 127 reads as 128 - the reference's depth word is exactly its top there and on the line everywhere below (16-112), 2026-12-01; ours stopped at 15.75. The modulator is Osc 1 as a positive triangle, a triangle, its wave, or noise. The triangle starts from its peak
@@ -364,7 +383,29 @@ It clips hard at full scale. There is no limiter: a quiet note under a loud chor
 See tiFixed.md.
 
 ## 20. Free LFOs
-An LFO with Keytrigger off runs from the moment the instance starts, whether clocked or not, so a note finds it wherever it has got to and two notes struck apart agree. Its phase at a note is worked out from the time since start, rate times seconds, starting from half a cycle (tiLfo §4).
+An LFO with Keytrigger off runs from the moment the sound is loaded, whether clocked or not, so a note finds it
+wherever it has got to and two notes struck apart agree; loading another sound starts them again (ti_voices_new_sound
+keeps the time as `loaded`, and restarts the Mono LFOs). A voice's phase at a note is rate times the seconds since the
+load, from the bottom of the wave (phase 0) 2.8 ms before it - LFO 3 from 0.134 of a cycle further round. Fitted to
+reference plug-in renders (the Single sent at the start, notes at 0.3 and 0.55 s, rates 2.3 to 7.7 Hz): LFO 1 and
+LFO 3 within 0.007 of a cycle (2026-12-02; before, half a cycle out).
+
+The instrument run another way starts elsewhere: in the probe a free LFO is at half a cycle 24 ms before its first
+step, and LFO 3 has no extra 0.134. `freePhase` holds the three origins, and tools/tirender takes TI_FREE_PHASE so the
+probe-based score lines up. To the ear any of these is right.
+
+LFO 3 per voice (not Mono) is free too: it does not restart with a note (2026-12-02, the instrument's pitch words at
+notes struck 0, 50 and 130 ms apart all fold onto one phase). It had been restarted from the bottom at every note.
+
+## 20a. Clocked LFOs
+A clocked LFO, Mono or per voice, Keytrigger off, starts its cycles from the bottom of the wave at a fixed moment after
+the sound's load, whatever the clock's note value or the tempo: in the probe at Clock 5, 6 and 10 and tempos 120 and
+160, LFO 1 per voice and Mono, the phase at its start is 0.96-0.99 (2026-12-02, from the instrument's pitch words). A
+per-voice LFO takes that phase at a note (free_phase()); a Mono one takes it at its first tick after the load
+(monoSync), then runs on. `clockLag` says how long before the load the cycles start: 0 here, and tools/tirender's
+TI_CLOCK_LAG lines up the probe-based score (14.9 ms). D015 2026-12-02: first window 4.9 -> 2.8, D025 3.3 -> 2.9.
+G005 (Mono LFO 2 on Clock 5) went 1.6 -> 5.1 in its second window, though the law holds for a Mono LFO 1 at Clock 5
+in the words - open.
 
 ## 21. HyperSaw sync
 With Osc 2 in the HyperSaw model the FM Amount, and whatever modulates it, sets a cross-oscillator sync frequency. The saws run at 2^(amount / 32) times their pitch, reaching 16 times at full, and all restart when Osc 1 does. At 0 nothing restarts. Restarting together the saws would add in step, so the stack is scaled back to the level of one. FM itself does not apply.
@@ -383,6 +424,12 @@ The moved dial is not rounded where the law reads between table points (the pitc
 hands the parameter's law the dial plus the sum unrounded (Osc 3 Detune at 64 with the 10% constant source at amounts 96
 and 127 reads 70.4 and 76.8). An amount of 127 counts as full (128 steps), as on the dials. Against reference renders
 with that source at full amount: Filter Gain within 0.2 dB; Osc 3 Detune exact.
+
+## 22b. Delay Coloration
+The one effects destination read unrounded: the delay takes the dial plus the newest voice's sum (full amount = 128
+steps, held within 0-127) as a fraction, as the reference does - a full-amount 10% constant moves Colour 32 to 44.8, and
+a bipolar LFO at full amount swings it 64 steps either way. The other effects destinations still take the rounded byte
+(§22). See tiEffects notes §25a.
 
 ## 23. Pulse width under modulation
 The dial covers the upper half of the width, but modulation carries it on through the square to the narrow side, so the value is limited to -127 to 127 and not 0 to 127.
@@ -464,7 +511,7 @@ note was gone in 40 ms. Traced against the reference's word: max difference 0.59
 (depth 50 against a fitted 48). Float re-reads all through Attack too, because Fixed reaches the top in one update
 and Float's Attack 0 takes a few samples. Score 27 -> 6.5 (Fixed), 6.4 (Float).
 
-## 37. LFO 3's fade-in
+## 37a. LFO 3's fade-in
 Fade (page B 13) is a ramp each voice keeps, restarted on every note, whether LFO 3 runs Mono or per voice: it starts
 at -1/8, climbs at the envelope's fall-curve rate for the dial divided by 4 (one step of the fall-curve word every 16
 samples at 46875 Hz, so the same in seconds at any rate), and stops at 1. LFO 3 is multiplied by the ramp held at 0
@@ -474,3 +521,8 @@ Fade 1 to 112 (4% at 127), and the vibrato's depth over time matches with a saw 
 Before, the fade lived in the LFO, so a Mono LFO 3 (started once, at load) faded in once and every later note had its
 whole depth at once; and it stepped once per block, so its length followed the block size.
 
+## 38. The matrix reads this block's LFOs
+voice_mods() runs a second time after the LFOs have ticked, so the matrix and the assigns see the LFO values of the
+block they are applied to, as the fixed routes do. With only the first pass an LFO's matrix route ran one block
+behind its fixed route: D015's LFO 2 assign onto Osc 2's pitch lagged the instrument's pitch word by a block
+(2026-12-02).

@@ -56,3 +56,8 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Serial at a low cutoff (Init, Cutoff under 8, Resonance 0): the note fades into silence as both filters close, as on the instrument (tiFilter notes §8)
 - LFO 3 Fade (any Single with Fade above 0, e.g. A028): the vibrato waits, then grows in, on every note - Mono or not (tiVoices notes §37)
 - Anti-alias off, Sync with FM (the Eat Bass Single): Osc 2 follows the FM under sync, and the octave-up sync carries the instrument's faint odd harmonics (tiOsc notes §9)
+- LFO 3 per voice now free (no restart per note), its Keyfollow, Env Mode LFO rates, free LFOs restarting on a preset load (2026-12-02): by ear on sounds with LFO 3 vibrato (D015) and Env Mode LFOs
+- Delay Coloration under the matrix (2026-12-02, tiEffects notes §25a): an LFO swinging Delay Colour through 64 - no click or lag at the crossing, as on the reference
+- Delay (2026-12-02, tiEffects notes §8, §8a): Delay Time 2.4% longer; Simple Delay one line (a hard-left sound echoes on the right too); deep slow delay modulation shortens the left tap - A019 AerialPd, P@rtials by ear; the classic delay's feedback inverted and Send on the way in (A019's LFO 2 on Send) - A019 by ear against the reference
+- K019 DesolateBC: each voice's S&H now draws its own values (tiVoices notes §12d) - notes should no longer all open on one held Filter Gain value
+- Tails (Global, PLUG-IN section): with it On, change program mid-note with a long delay/reverb and a slow release - the old sound should play out under the new one with no click, and stop costing CPU a few seconds after it falls silent (tiPlugin notes §19)

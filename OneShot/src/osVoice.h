@@ -93,6 +93,7 @@ void os_voices_stop(tOsVoices * v);
 void os_voices_note_on(tOsVoices * v, const tOsSample * sample, const tOsPlay * play, uint8_t note, float velocity);
 void os_voices_note_off(tOsVoices * v, const tOsPlay * play, uint8_t note);
 void os_voices_fade_all(tOsVoices * v);
+void os_voices_release_all(tOsVoices * v);   // notes §14: Tails - every note into its release, Gate or not
 
 // notes §5: where a note starts in the sample, in its frames - Start, snapped as the settings ask
 uint32_t os_voices_start_frame(const tOsSample * sample, const tOsPlay * play);

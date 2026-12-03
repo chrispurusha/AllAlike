@@ -67,3 +67,14 @@ Each wheel and pitch-bend value a block brings is played at its own frame (param
 the loop stops at each, sets it, and remakes the sound. Without it a host hands over only a block's last value and a
 fast wheel or bend moves once a block - 3 to 10 ms apart in Live. As Nl3Alike (2026-11-16); the instrument's own
 smoothing of them is not measured, so none is added.
+
+## 18. Tails (2026-12-03)
+Global, Off by default, which is the instrument's behaviour (§15: a new sound starts with empty effects and the old
+notes stop). With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound.
+Every block keeps the sound, effects settings and gain it rendered with. A change of sound copies the whole voice engine and its effects
+into the tail with them, lets every note go into its release (sn2Voices notes §25), and then clears the live voices as before.
+The tail renders beside the new sound at the engine rate, mixed in after the effects, until it has stayed below -100 dB for
+3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
+main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
+holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
+A second change while a tail still plays replaces it. The tail's fixed-point twins live in memory allocated when the instance is made, never on the audio thread (sn2_voices_copy).

@@ -60,7 +60,7 @@ Filter bank values are measured on a mono signal at 48 kHz.
 An effect that is off does no work: Distortion at Mix 0 or Off, the Filter Bank at Mix 0, the Widener at Intensity 0, the EQ's flat bands. When one goes off its delay lines and filters are cleared, so switching it on again plays nothing stale. The voices do the same (tiVoices §7).
 
 ## 8. Delay
-A step of Delay Time is 256 samples at 48 kHz. Send leaves the dry signal alone up to 96 and then takes it to nothing at 127, while the wet rises to 0.92. Feedback is a straight line, reaching just under 1. Ping Pong and the Patterns read one line from two places, the left tap feeding it back, so both sides repeat at the left's period: Ping Pong sets the right to a ratio of the left, and Patterns count sixteenths of the tempo for each side. Their sixteenth measures about 8% short of the tempo's, at 120 BPM only. Color, modulation, Tape delay and where Delay sits against the EQ are not measured.
+A step of Delay Time is 256 samples at 46.875 kHz, 5.461 ms, as on a tape (the reference plug-in at 44.1 and 48 kHz and the firmware agree within 0.3%, 2026-12-02; 5.333 ms had been assumed). Send leaves the dry signal alone up to 96 and then takes it to nothing at 127, while the wet rises to 0.92. Feedback is a straight line, reaching just under 1. Every classic mode, Simple Delay included, reads one line from two places, fed with the sum of both sides and the left tap's feedback, so both sides repeat at the left's period (Simple Delay had been two lines; a sound panned hard left then never echoed on the right, which the reference does). The feedback comes back inverted, every repeat the negative of the one before (correlation -0.77 to -1.00 at Feedback 30-127, Simple, Ping Pong and Pattern, 2026-12-02): overlapping repeats of a long note partly cancel instead of piling up. Send sets what goes into the line, not what comes out, so a Send the matrix moves shapes each repeat as it enters and the repeats already in the line keep their level (the reference's repeat-to-repeat ratio stays at the feedback's with LFO 2 on Send; with the Send at the output it swung 0.83-1.2). Tape keeps its own loop, unmeasured: Ping Pong sets the right to a ratio of the left, and Patterns count sixteenths of the tempo for each side. Their sixteenth measures about 8% short of the tempo's, at 120 BPM only. Color, modulation, Tape delay and where Delay sits against the EQ are not measured.
 
 The plug-in has global Delay and Reverb switches, outside the sound, so a DAW's effects can take over. Off means the dry signal, untouched, whatever Send says.
 
@@ -73,7 +73,7 @@ Tape Type replaces the classic delay with a tape: two lines, left and right, wha
 
 - **Times.** Tape Clocked takes Left and Right from their lists, 1/32 and 1 to 8 sixteenths at the host's tempo, each
   side stopping at 734 ms. Tape Free and Tape Doppler take Delay Time, 5.461 ms a step (256 samples at 46.875 kHz,
-  not the classic delay's 5.333), and Ratio shortens one side: 1/4, 2/4 and 3/4 the left, 4/3, 4/2 and 4/1 the right
+  the classic delay's too), and Ratio shortens one side: 1/4, 2/4 and 3/4 the left, 4/3, 4/2 and 4/1 the right
   (to 3/4, 1/2 and 1/4 of the time). Against reference renders: every case tried within 0.6 ms (Clocked within 4 ms
   at the longest).
 - **No delay modulation.** Rate and Depth move nothing on a tape: the reference's two sides stay together.
@@ -147,8 +147,11 @@ The sweep is a triangle, straight in octaves, starting at the top. It rises from
 
 ## 8a. Delay modulation
 Rate, Depth and Shape run an LFO of their own: the voices' LFO (tiLfo notes §1) at half its rate - 0.29 Hz at Rate 50,
-1.14 Hz at 80 - with its first six shapes. It moves the delay time by up to 0.104 of the delay time either way at full
-Depth, straight in Depth, the left side one way and the right the other. In the Ping Pong and Pattern modes the swing is
+1.14 Hz at 80 - with its first six shapes. Taken from 0 to 1 (u), it shortens the left tap by D u and the right by D (1 - u),
+D = 0.2 x Depth/128 of the delay time: each tap swings D/2 either way, the two in antiphase, and both sit D/2 short of
+the delay time on average. The LFO starts at u = 1, the left tap at its shortest and the right at the delay time (read
+from the probe's echo times at Depth 64 and 117, Rate 8, within 2-12 ms, 2026-12-02; the earlier form kept both taps
+centred on the delay time and swung 0.104 either way, so a slow, deep modulation repeated 18% too slowly on the left). In the Ping Pong and Pattern modes the swing is
 a share of the Delay Time (or its clocked length), not of either side's tap. Measured from the pitch track of a sine's echo
 in reference renders, wet only: the rate within 1% at Rate 50 and 80, the swing 10.4% at Depth 127 at both rates. The
 LFO starts its cycle afresh when the delay is switched on.
@@ -169,4 +172,11 @@ x 2^(p/3)): with x = 2 (0.75 Colour / 128 - 0.375), p = 31 (x + 1) for the low p
 point added (fitted at 44.1 kHz) - about 133 Hz at 0, 1.9 kHz at 32, 320 Hz at 96 and 4.4 kHz at 127. Against reference
 renders, octave bands of a saw's echo against Colour 64: within about 1 dB from 125 Hz to 8 kHz at 0, 32 and 96 (at 0
 the reference levels off near -29 dB above 4 kHz where ours keeps falling); at 127 the lowest band is 9 dB short.
+
+Under the matrix (Delay Coloration, tiVoices notes §22b) the filter takes the moved Colour unrounded, and its
+coefficient is set outright at each block - it does not glide as the delay's other settings do (§25), and the low or
+high pass is chosen from the same moved value, so a sweep through 64 switches cleanly. The reference re-derives the
+coefficients from the moved value every 64 samples and writes them straight in, with no smoothing (read from its
+coefficient words, 2026-12-02). With a bipolar LFO at full amount through 32 and through 64, against reference renders:
+octave-band error 2.6 -> 2.2 and 4.4 -> 2.9 (fast LFO), the static sound's own being 2.3.
 

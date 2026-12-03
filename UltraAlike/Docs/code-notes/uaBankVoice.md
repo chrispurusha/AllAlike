@@ -74,3 +74,6 @@ hits. Note-on starts only the struck zones and remembers the key's velocity; aft
 that key start, chosen by the velocity it was struck with (as SFZ does), and play to their end whatever the key does
 next. Only a layer that played the note releases it, so a muted layer or one out of range stays silent. The sustain
 pedal does not delay them: the hand leaves the skin when the key does.
+
+## 14. Releasing every note
+For Tails (uaPlugin notes §21): every sounding voice starts its release, a pedal-held or one-shot zone too. Release zones are not triggered.
