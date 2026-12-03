@@ -451,6 +451,14 @@ static void load_preset(int number) {
 static tBankBrowserItem gSlotItems[NL3_PRESETS];
 static void fill_slot_items(void);
 
+// notes §13: a program's Sound Category (byte 23 of its dump), as the instrument names it; 14 is no category
+static const char *const kCategoryNames[] = {
+    "Acoustic", "Arpeggio", "Bass",  "Classic", "Drum",  "Fantasy", "FX", "Lead",
+    "Organ",    "Pad",      "Piano", "Synth",   "User1", "User2",   "No Cat"
+};
+#define CATEGORY_COUNT    ((uint32_t)(sizeof(kCategoryNames) / sizeof(kCategoryNames[0])))
+#define CATEGORY_AT       (23)
+
 // notes §11: Prev/Next step through the presets in the order the browser lists them under the Sort menu, and wrap;
 // from no preset, Next is the first and Prev the last
 static void step_patch(int direction) {
@@ -458,7 +466,7 @@ static void step_patch(int direction) {
     int             at   = -1;
 
     fill_slot_items();
-    bank_browser_sorted_order(gSlotItems, NL3_PRESETS, NULL, 0, bank_browser_sort_mode(), order);
+    bank_browser_sorted_order(gSlotItems, NL3_PRESETS, kCategoryNames, CATEGORY_COUNT, bank_browser_sort_mode(), order);
 
     for (int i = 0; (i < NL3_PRESETS) && (gPreset != 0); i++) {
         if ((int)order[i] == (gPreset - 1)) {
@@ -509,13 +517,6 @@ void nl3_draw_store_preset(int number) {
 
 static char              gSlotNames[NL3_PRESETS][NL3_SINGLE_NAME_LENGTH + 8];
 
-// notes §13: a program's Sound Category (byte 23 of its dump), as the instrument names it; 14 is no category
-static const char *const kCategoryNames[] = {
-    "Acoustic", "Arpeggio", "Bass",  "Classic", "Drum",  "Fantasy", "FX", "Lead",
-    "Organ",    "Pad",      "Piano", "Synth",   "User1", "User2",   "No Cat"
-};
-#define CATEGORY_COUNT    ((uint32_t)(sizeof(kCategoryNames) / sizeof(kCategoryNames[0])))
-#define CATEGORY_AT       (23)
 
 static uint8_t slot_category(int n) {
     const uint8_t * single = nl3_presets_single(n);
