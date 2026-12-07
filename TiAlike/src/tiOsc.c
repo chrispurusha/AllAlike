@@ -302,7 +302,7 @@ static void points_pass(tTiOscPoints * g, int wave, double shape, double width, 
 
 static double points_run(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
     if (!g->started || (points != g->points)) {
-        g->points  = points;
+        g->points   = points;
         g->place    = (phase - floor(phase)) * points;
         g->takenSet = g->takenSet && g->started;
         g->started  = true;

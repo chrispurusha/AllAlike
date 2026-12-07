@@ -536,15 +536,11 @@ sample from where the last block left it, as the instrument's crossfade of two f
 frames slides instead of stepping each block. A new note starts at its own Index.
 
 ## 32. The amplifier, a block at a time
-The amplifier's level reaches the output once a block (32 samples, as the filters, §4): the gain goes in a straight
-line from where it stood to where the envelope will stand at the end of the block. The envelope itself still moves
-every sample - it is what the matrix reads and what ends a voice. A slow envelope sounds the same either way; what
-it changes is a jump. Attack 0 lands in one sample, and a key struck again in a mono mode, its envelope still high in
-the release, jumped the last few dB at once: on a dark, resonant sound that is a click every note (W010, a Single in
-Mono 1 with Attack 0 and Filter 1 near shut). Spread over the block, the same jump is no longer heard. Measured
-2026-11-11: W010's re-strikes left a burst above 6 kHz 10-14 dB over the sound around it, now 0-2 dB; on a plain
-tone through a dark filter the re-strike's burst fell from -30 to -52 dB against the note, which is what the
-instrument does; the fastest release keeps its shape (within 0.03 of the instrument, sample for sample).
+Until 2026-12-07 Float's amplifier reached the output once a block (32 samples): the gain went in a straight line from
+where it stood to where the envelope would stand at the end of the block, which kept an Attack 0 re-strike (W010, Mono 1,
+Filter 1 near shut) from clicking. Both Arithmetics now take the envelope's own level, which moves as the instrument's
+does - an update every 16 samples and a straight line between (tiEnvelope notes §7, §7a) - and that line does the
+same job; the block-wide line was what held Float apart from Fixed on arpeggiated and re-struck notes.
 
 ## 33. The arpeggiator
 In modes Up to Chord the keys go to the arpeggiator (tiArp notes) and not to the voices; it starts and stops notes,

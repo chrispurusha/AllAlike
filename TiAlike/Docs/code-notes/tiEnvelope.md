@@ -89,8 +89,19 @@ envelope 4, different settings each) the same level word at every update. Filter
 Attack 0 band error 6.3 -> 0.5 dB; what is left is common to every setting, the filter's answer to the envelope.
 Between updates the level moves in a straight line, sample by sample, from one update's level to the next's, as the
 reference's does (an attack measured sample by sample rises at a constant 0.002 a sample); a note from silence takes
-its first update at once, so Attack 0 starts at full level on the first sample. The amplifier uses it directly in Fixed
-(voices §32's block-wide line remains for Float). Amp envelope sweep: worst level 2.16 -> 0.43 dB.
+its first update at once, so Attack 0 starts at full level on the first sample. The amplifier uses it directly, in Float
+too since 2026-12-07 (§7a). Amp envelope sweep: worst level 2.16 -> 0.43 dB.
 Float keeps the closed forms of §2-§4 but with Fixed's laws throughout (2026-12-02): the sustain levels above, the
 others' Attack off the fall curve (half the rate, times 1 + half the point; 0 jumps to the top), the amplifier's start
 at 1/2048 and its top at 127/128. Both paths now give the same level within 0.1 dB after the first update.
+
+## 7a. Float updates as Fixed does
+Float's envelopes keep their closed forms (§2-§4) but reach the outside as Fixed's do (2026-12-07): every 16 samples an
+update carries the next 16 samples' steps at once, and between updates the level moves in a straight line from one
+update's level to the next's; a note from silence takes its first update at once. A gate (a new note, a release) takes
+effect at the next update, as on the instrument. Before this Float moved every sample, so an Attack 0 note from
+silence started at about a quarter of the level Fixed reaches at once, and a re-strike from a release rose without the
+instrument's wait for its update. That was all that kept Float apart from Fixed on T076 (an arpeggio through the ring
+modulator: 6.6/6.6 against the reference, now 3.1/2.3 as Fixed's 3.1/2.4), U048 (the filter envelope's opening into a
+resonant band pass: 9.2 -> 1.9 in the first quarter second) and O062 (5.0 -> 2.3). The amplifier uses the level
+directly in both Arithmetics, so voices notes §32's block-wide line has gone.
