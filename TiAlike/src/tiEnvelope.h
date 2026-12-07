@@ -42,6 +42,7 @@ typedef struct {
     double  slopeMul;      // falling, multiplied down to the floor; 1 when rising or held
     double  releaseMul;
     double  glideStep;
+    bool    sustainHeld;   // notes §6: something moves Sustain - the level is the sustain at every update, no slope
     double  start, top;    // notes §7: where a note from silence starts; where Attack stops
     // notes §7: Fixed - the instrument's own arithmetic, every 16 samples
     bool    fixed;

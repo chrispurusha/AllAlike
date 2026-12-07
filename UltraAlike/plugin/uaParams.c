@@ -82,7 +82,7 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamRls2Level,    "Release 2 Level", "R2 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
     {kUaParamSustainPedal, "Sustain Pedal",   "Pedal",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kUaParamPitchBend,    "Pitch Bend",      "Bend",    GEN,                    -8192.0, 8191.0,            0.5, 16383, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kUaParamModWheel,     "Mod Wheel",       "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kUaParamModWheel,     "Mod Wheel",       "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP},
     {kUaParamBendRange,    "Bend Range",      "Bend",    eSynthLibUnitSemitones,     0.0,   12.0,     2.0 / 12.0,    12, NONE,                                                                  0},
     {kUaParamVoiceLimit,   "Voice Limit",     "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
     {kUaParamSteal,        "Steal",           "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },

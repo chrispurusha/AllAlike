@@ -1,7 +1,7 @@
 # tiOsc.c - the oscillators
 
 ## 1. The classic oscillator
-Shape crossfades the wave to a saw and the saw to a pulse, each a straight line: the wave's share below the middle is (127 - 2 Shape) / 127, the pulse's above it (2 Shape - 127) / 127, the rest saw - so Shape 64 is 126/127 saw and 1/127 pulse, and no setting is a pure saw (the instrument's law, 2026-11-12; it was Shape / 64 and (Shape - 64) / 63). The saw falls, in phase with the sine and the pulse, so the crossfades add. Pulse width: duty 1/2 + width / 254, silent at the far end.
+Shape crossfades the wave to a saw and the saw to a pulse, each a straight line: the wave's share below the middle is (127 - 2 Shape) / 127, the pulse's above it (2 Shape - 127) / 127, the rest saw - so Shape 64 is 126/127 saw and 1/127 pulse, and no setting is a pure saw (the instrument's law, 2026-11-12; it was Shape / 64 and (Shape - 64) / 63). The saw falls, in phase with the sine and the pulse, so the crossfades add. Pulse width: the part right after the restart lasts 1/2 - width / 254 of the cycle, silent at the far end - high here, low on the instrument, whose oscillators run the other way up (tiVoices notes §7f), so ours is exactly its pulse turned over. Until 2026-12-06 the duty was 1/2 + width / 254, a pulse shifted rather than turned over: a lone free pulse cannot tell, but a synced one restarts in the wrong half, and the ring then adds the wrong way (tiVoices notes §7f). Osc 2 synced at Pulse Width 64, 5 semitones under Osc 1, was 31 dB louder than the instrument and is now 5 dB louder.
 
 ## 2. PolyBLEP
 Band-limits the saw's and the pulse's steps.

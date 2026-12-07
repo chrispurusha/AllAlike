@@ -24,11 +24,13 @@ parameter keeps its value when a Single loads. A value past a list's end (some o
 shows as the list's last entry.
 
 ## 3a. Older Singles
-A Single older than the TI format (page A byte 0 below 12) keeps three settings where its format had them, and the
-voices read them there: Arp Mode in page B 1 (not 15), Unison's voices, detune, spread and phase in page A 97-100 (not
-page D 120-123) and Ring in page A 38 (not 50). The panel reads and writes those bytes for such a Single, so its
-controls change what is heard and the Single stays in its own format (2026-11-12: Arp Mode, Unison and Ring did
-nothing on factory Singles of that age).
+A Single older than the current format (page A byte 0 below 12) is brought up to it as it arrives, the way the
+instrument does when it loads one (tiUpgrade notes): ti_patch_upgrade() on every Single the plug-in loads, from a
+file, a preset or a program change, and on the one a saved project holds. So the panel, the voices and anything
+written back all see the current format, and saving such a Single writes it as format 12, as the instrument would.
+Until 2026-12-06 the Single stayed in its own format and the voices and the panel read three settings where it had
+them (Arp Mode in page B 1, Unison in page A 97-102, Ring in page A 38). Those reads went with the upgrade: only
+tiUpgrade.c knows an older format now.
 
 ## 4. Writing one back
 Over the Single it came from, so every byte the panel does not show survives a save. A carried parameter's byte is
@@ -57,5 +59,3 @@ rest are Init.
 
 ## 7. The pages, and a new sound
 `ti_patch_sound` hands the voices the four pages. A new sound starts from the instrument's own starting bytes rather than zeros.
-
-Older Singles (byte 0 below 12) keep Unison, Arp Mode and the Ring Modulator elsewhere: page A 97-100, page B 1 and page A 38.

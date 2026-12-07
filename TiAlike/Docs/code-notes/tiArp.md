@@ -7,7 +7,7 @@ octaves; all 64 patterns onset for onset within 6 ms; swing, the clock divisions
 ## 1. Keys and Hold
 The keys are kept in the order played. A key let go is forgotten, unless Hold is on: then it stays until a new key goes
 down with none held, which replaces the chord. Turning Hold off lets go of the keys it was keeping. The sustain pedal is a second Hold while the arpeggiator runs: keys let go with it down stay, lifting it lets go of those no longer down, and it never holds the arpeggiator's own notes, which still stop at each step (the reference, rendered with and without the pedal, 2026-11-12). The mode is page B
-15 (page B 1 in a Single older than the TI format): Off, Up, Down, Up&Down, As Played, Random, Chord, Arp>Matrix.
+15 (page B 1 in a Single older than format 11, moved by the upgrade): Off, Up, Down, Up&Down, As Played, Random, Chord, Arp>Matrix.
 
 ## 1a. Key Mode Hold
 With Key Mode on Hold the arpeggiator does nothing: a held key plays at its own pitch with one attack, whatever Arp Mode

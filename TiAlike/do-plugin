@@ -105,6 +105,7 @@ SOURCES=(
     "$HERE/src/tiArpPatterns.c"
     "$HERE/src/tiVoices.c"
     "$HERE/src/tiUserTable.c"
+    "$HERE/src/tiUpgrade.c"
     "$HERE/plugin/tiParams.c"
     "$HERE/plugin/tiPatch.c"
     "$HERE/plugin/tiHardware.c"

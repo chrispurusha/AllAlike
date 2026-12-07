@@ -320,6 +320,7 @@ static void ti_set_state(void * inst, const void * data, size_t len) {
     d                                  += TI_SINGLE_NAME_LENGTH + 1;
     t->haveBase                         = (*d++ != 0);
     memcpy(t->base, d, TI_SINGLE_LENGTH);
+    ti_patch_upgrade(t->base);   // tiPatch notes §3a: a project saved before the upgrade existed
     d                                  += TI_SINGLE_LENGTH;
     memcpy(t->patchPath, d, 1024);
     t->patchPath[1023]                  = '\0';
@@ -842,9 +843,13 @@ static void current_single(void * user, uint8_t single[TI_SINGLE_LENGTH]) {
 }
 
 // notes §6: every parameter the sound carries, through the host, so the change is one the host sees
-static void ti_load_single(void * user, const uint8_t * single, const char * path, int index, int preset) {
+static void ti_load_single(void * user, const uint8_t * given, const char * path, int index, int preset) {
     tTiPlugin * t = (tTiPlugin *)user;
     double      values[kTiParamCount];
+    uint8_t     single[TI_SINGLE_LENGTH];
+
+    memcpy(single, given, TI_SINGLE_LENGTH);
+    ti_patch_upgrade(single);   // tiPatch notes §3a
 
     // the instance's own values, not the host's: asking the host takes a lock on VST3, and a program
     // change runs this on the audio thread

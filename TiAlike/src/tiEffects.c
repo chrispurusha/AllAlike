@@ -37,8 +37,9 @@
 
 void ti_effects_init(tTiEffects * e, double rate) {
     memset(e, 0, sizeof(*e));
-    e->rate        = rate;
-    e->delayColour = -1.0;
+    e->rate          = rate;
+    e->delayColour   = -1.0;
+    e->delaySendDial = -1.0;
 }
 
 // notes §15: empty lines and filters for a new sound; the rate and the plug-in's settings stay
@@ -551,9 +552,9 @@ static void shaped(tTiEffects * e, int ch, uint8_t curve, double intensity, doub
     }
 }
 
-static void distort(tTiEffects * e, int ch, uint8_t version, const uint8_t * b, const uint8_t * c, float * io, uint32_t frames) {
+static void distort(tTiEffects * e, int ch, const uint8_t * b, const uint8_t * c, float * io, uint32_t frames) {
     int    curve = (int)b[100];
-    double mix   = (version < 9) ? 1.0 : (c[72] / 127.0);                 // notes §2
+    double mix   = c[72] / 127.0;
 
     if ((curve < 1) || (curve > TI_DIST_CURVES) || (mix == 0.0)) {
         return;
@@ -671,9 +672,8 @@ static double chorus_wave(double phase, uint8_t shape) {
 }
 
 // notes §4: a line read at a moving delay, the two sides in antiphase
-// notes §13: a Single older than format 12 has no Chorus Type; Mix alone turns it on
 static bool chorus_active(const uint8_t * a) {
-    return (a[105] != 0) && ((a[103] != 0) || (a[0] < 12));
+    return (a[105] != 0) && (a[103] != 0);
 }
 
 #define CHORUS_GLIDE_SECONDS    (0.01)   // notes §13
@@ -897,8 +897,34 @@ static void widener(tTiEffects * e, const uint8_t * b, float * left, float * rig
     }
 }
 
+// notes §5: Analog Boost, a low shelf after the distortion; its corner follows Tune and its lift falls as the corner rises
+static void analog_boost(tTiEffects * e, const uint8_t * b, float * left, float * right, uint32_t frames) {
+    double intensity = b[97] / 127.0;
+    double tune      = b[98] / 127.0;
+
+    if (intensity <= 0.0) {
+        return;
+    }
+    double dB        = 5.96 * ((intensity < 0.504) ? (1.55 * intensity) : (0.78 + (0.44 * (intensity - 0.504))));
+    double side      = (tune < 0.252) ? 1.0 : ((tune < 0.504) ? (1.0 - (1.11 * (tune - 0.252))) : (0.72 - (1.03 * (tune - 0.504))));
+    double gain      = pow(10.0, dB * side / 20.0) - 1.0;
+    double a         = 1.0 - exp(-2.0 * M_PI * (130.0 * pow(23.0, tune)) / e->rate);
+
+    for (uint32_t f = 0; f < frames; f++) {
+        e->boost[0] += a * (left[f] - e->boost[0]);
+        e->boost[1] += a * (right[f] - e->boost[1]);
+        left[f]     += (float)(gain * e->boost[0]);
+        right[f]    += (float)(gain * e->boost[1]);
+    }
+}
+
 static void character(tTiEffects * e, const uint8_t * b, const uint8_t * c, float * left, float * right, uint32_t frames) {
     uint8_t type = c[26];
+
+    if (type == 0) {
+        analog_boost(e, b, left, right, frames);
+        return;
+    }
 
     if (type == 8) {
         cabinet(e, b, left, right, frames);
@@ -912,7 +938,7 @@ static void character(tTiEffects * e, const uint8_t * b, const uint8_t * c, floa
         return;
     }
 
-    if ((type == 0) || (type == 3)) {
+    if (type == 3) {
         return;
     }
 
@@ -1320,8 +1346,9 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
     }
     double  send      = a[113];
     double  wet       = delay_wet(send);
-    double  dry       = (send <= 96.0) ? 1.0 : ((127.0 - send) / 31.0);
-    bool    tape      = (c[10] >= 1) && (c[10] <= 3);   // notes §8b
+    double  dial      = (e->delaySendDial >= 0.0) ? e->delaySendDial : send; // notes §8: the matrix moves what goes in, not the dry
+    double  dry       = (dial <= 96.0) ? 1.0 : ((127.0 - dial) / 31.0);
+    bool    tape      = (c[10] >= 1) && (c[10] <= 3);                        // notes §8b
     double  feedback  = tape ? (a[115] / 64.0) : (0.00772 * a[115]);
     double  at[2], whole;
 
@@ -1870,8 +1897,8 @@ static void forget_when_off(tTiEffects * e, const uint8_t * a, const uint8_t * b
 void ti_effects_render(tTiEffects * e, const uint8_t * a, const uint8_t * b, const uint8_t * c, double volume, float * left, float * right, uint32_t frames) {
     forget_when_off(e, a, b, c);
     bank(e, c, left, right, frames);
-    distort(e, 0, a[0], b, c, left, frames);
-    distort(e, 1, a[0], b, c, right, frames);
+    distort(e, 0, b, c, left, frames);
+    distort(e, 1, b, c, right, frames);
 
     // notes §2: Patch Volume comes after distortion
     for (uint32_t f = 0; f < frames; f++) {

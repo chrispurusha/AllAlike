@@ -134,9 +134,10 @@ void ti_env_shape(double attack, double decay, double sustain, double sustainTim
                   tTiEnvShape * shape) {
     double ticks = TI_ENV_TICKS / sampleRate;   // per sample
 
-    shape->fixed      = false;
-    shape->start      = amplifier ? AMP_START : 0.0;
-    shape->top        = amplifier ? AMP_TOP : 1.0;
+    shape->fixed       = false;
+    shape->sustainHeld = false;
+    shape->start       = amplifier ? AMP_START : 0.0;
+    shape->top         = amplifier ? AMP_TOP : 1.0;
 
     if (amplifier) {
         shape->attackStep = between(attack_rate, attack / 4.0) * ticks;
@@ -148,12 +149,12 @@ void ti_env_shape(double attack, double decay, double sustain, double sustainTim
 
         shape->attackStep = 0.5 * t * (1.0 + (t / 2.0)) * ticks;
     }
-    shape->decayMul   = pow(1.0 - between(fall_rate, decay / 4.0), ticks);
-    shape->releaseMul = pow(1.0 - between(fall_rate, release / 4.0), ticks);
-    shape->sustain    = amplifier ? ti_env_sustain_level(sustain) : fmin(1.0, (sustain / 127.0) + FLOOR);
-    shape->glideStep  = GLIDE_RATE * ticks;
-    shape->slopeStep  = 0.0;
-    shape->slopeMul   = 1.0;
+    shape->decayMul    = pow(1.0 - between(fall_rate, decay / 4.0), ticks);
+    shape->releaseMul  = pow(1.0 - between(fall_rate, release / 4.0), ticks);
+    shape->sustain     = amplifier ? ti_env_sustain_level(sustain) : fmin(1.0, (sustain / 127.0) + FLOOR);
+    shape->glideStep   = GLIDE_RATE * ticks;
+    shape->slopeStep   = 0.0;
+    shape->slopeMul    = 1.0;
 
     // notes §4: below 64 a fall, above it a rise, both off the decay curve
     if (sustainTime < 64.0) {
@@ -258,7 +259,9 @@ static void update_fixed(tTiEnv * env, const tTiEnvShape * shape) {
         case eTiEnvSustain:
         case eTiEnvGlide:
 
-            if (shape->slopeRate < 0) {
+            if (shape->sustainHeld) {   // notes §6
+                env->acc = shape->sustainWord << 24;
+            } else if (shape->slopeRate < 0) {
                 b        = env->acc + (2 * hi * shape->slopeRate);
                 env->acc = (b > ((int64_t)SLOPE_FLOOR_WORD << 24)) ? b : ((int64_t)SLOPE_FLOOR_WORD << 24);
             } else if (shape->slopeRate > 0) {
@@ -349,7 +352,9 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
         case eTiEnvSustain:
 
             // notes §6
-            if (shape->sustain != env->held) {
+            if (shape->sustainHeld) {
+                hold(env, shape->sustain);
+            } else if (shape->sustain != env->held) {
                 env->held  = shape->sustain;
                 env->stage = eTiEnvGlide;
             } else if (shape->slopeStep > 0.0) {
@@ -361,7 +366,9 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
 
         case eTiEnvGlide:
 
-            if (env->level < shape->sustain) {
+            if (shape->sustainHeld) {   // notes §6
+                hold(env, shape->sustain);
+            } else if (env->level < shape->sustain) {
                 env->level = fmin(shape->sustain, env->level + shape->glideStep);
             } else {
                 env->level = fmax(shape->sustain, env->level - shape->glideStep);

@@ -76,3 +76,4 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - MPC build (2026-11-21): `tools/mpc-install Pulse2Alike <address or drive>` from AllAlike, load it under External Plugins on the MPC Live or Force, play, save and reload a project
 - HARDWARE Channel is a list, 1-16 (2026-11-22)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
+- Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
