@@ -6,7 +6,7 @@ A low shelf, a parametric middle and a high shelf, 0.25 dB a step about 64. The 
 The middle is not the cookbook's peak, whose cut is as wide as its boost: it is a band pass of unit peak added to the signal, (G - 1) of it, so a cut is much narrower than the boost of the same size (at Q 64, 0.87 octaves at -12 dB against 3.0 at +12, half-gain width). It is built as the digital filters are (tiFilter notes): on their third-octave points, the point Frequency / 4 - 1 (a semitone a step, 630 Hz at 64), and on their Q rows with two broader ones below them, Q -11 and -7 dB, then -3, -1, 4 and 9 dB; the row is 5 Q / 128, so the dial spans Q 0.28 to about 2.7. Point and row interpolate as the filter's do, the cosine linearly and r^2 / 2 between rows, which is why the Q does not climb smoothly. Against reference renders, every Frequency, Q and Gain tried within 0.24 dB (0.01-0.04 rms), Frequency 127 within 0.64.
 
 ## 2. Distortion
-After the voices and before Patch Volume and the EQ, on each side, so its character does not change with Patch Volume. A Single older than format 9 has no Distortion Mix; the upgrade sets it to full (tiUpgrade notes).
+After the voices and before Patch Volume and the EQ, on each side, so its character does not change with Patch Volume, nor with its modulation, which is the part's (voices notes §7). Patch Volume slides from the last block's value across each block. A Single older than format 9 has no Distortion Mix; the upgrade sets it to full (tiUpgrade notes).
 
 Nearly every curve is a shaper with no memory, then a delay of 26 samples, then a 14.7 Hz high-pass. A plain input-to-output curve cannot hold that, and is what the first version tried.
 

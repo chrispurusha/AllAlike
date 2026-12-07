@@ -2060,11 +2060,18 @@ void ti_effects_render(tTiEffects * e, const uint8_t * a, const uint8_t * b, con
     distort(e, 0, b, c, left, frames);
     distort(e, 1, b, c, right, frames);
 
-    // notes §2: Patch Volume comes after distortion
+    // notes §2: Patch Volume comes after distortion, sliding across the block
+    double from = e->volumeSet ? e->volume : volume;
+
     for (uint32_t f = 0; f < frames; f++) {
-        left[f]  *= (float)volume;
-        right[f] *= (float)volume;
+        double g = from + ((volume - from) * (double)(f + 1) / (double)frames);
+
+        left[f]  *= (float)g;
+        right[f] *= (float)g;
     }
+
+    e->volume    = volume;
+    e->volumeSet = true;
 
     character(e, b, c, left, right, frames);
     phaser(e, b, left, right, frames);
