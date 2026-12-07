@@ -323,7 +323,7 @@ void ti_env_gate(tTiEnv * env, bool on) {
 }
 
 static void hold(tTiEnv * env, double level) {
-    env->raw = level;
+    env->raw   = level;
     env->held  = level;
     env->stage = eTiEnvSustain;
 }
@@ -334,7 +334,7 @@ static void float_step(tTiEnv * env, const tTiEnvShape * shape) {
             env->raw  = fmax(env->raw, shape->start) + shape->attackStep;  // notes §7: from silence, the start and a step at once
 
             if (env->raw >= shape->top) {
-                env->raw = shape->top;
+                env->raw   = shape->top;
                 env->stage = eTiEnvDecay;
             }
             break;
@@ -382,7 +382,7 @@ static void float_step(tTiEnv * env, const tTiEnvShape * shape) {
 
             // notes §5
             if (env->raw < SILENT) {
-                env->raw = 0.0;
+                env->raw   = 0.0;
                 env->stage = eTiEnvIdle;
             }
             break;
@@ -393,8 +393,8 @@ static void float_step(tTiEnv * env, const tTiEnvShape * shape) {
     }
 }
 
-// notes §7a: Float reaches the outside as Fixed does - an update every 16 samples, a straight line between, a note
-// from silence taking its first update at once
+// notes §7a: Float reaches the outside as Fixed does - an update every 16 samples carrying that many steps, a straight
+// line between, a note from silence taking its first update at once
 double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
     if (shape->fixed) {
         return next_fixed(env, shape);
@@ -404,9 +404,12 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
         env->count   = UPDATE_SAMPLES - 1u;
         env->started = false;
     }
-    float_step(env, shape);
 
-    if (++env->count >= UPDATE_SAMPLES) {
+    if (++env->count >= UPDATE_SAMPLES) {   // an update carries the next 16 samples' steps at once, as Fixed's rate per update does
+        for (uint32_t k = 0; k < UPDATE_SAMPLES; k++) {
+            float_step(env, shape);
+        }
+
         env->count   = 0;
         env->from    = env->started ? env->to : env->raw;
         env->to      = env->raw;
