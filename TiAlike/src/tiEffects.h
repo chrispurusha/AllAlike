@@ -103,6 +103,8 @@ typedef struct {
     bool      tapeSet;
     double    verbNow[12];     // wet, dry, pre-delay, low pass, high pass, then the tank's seven coefficients
     bool      phaserGliding, delayGliding, verbGliding;
+    double    volume;          // notes §2: Patch Volume at the end of the last block
+    bool      volumeSet;
 } tTiEffects;
 
 #define TI_DIST_CURVES    (25)

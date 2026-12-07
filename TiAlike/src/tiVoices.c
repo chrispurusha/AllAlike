@@ -2328,9 +2328,9 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
             double       ampVel  = bipolar(s->b[60]);
             double       velDial = (ampVel >= 0.0) ? (127.0 - (ampVel * 127.0 * (1.0 - vel))) : (127.0 + (ampVel * 127.0 * vel)); // notes §11
-            double       level   = (ti_patch_volume(s->a[91] + (MOD_DEPTH * mod[kDstVolume])) / ti_patch_volume(fmax(s->a[91], 1.0))) * ((ampVel == 0.0) ? 1.0 : ti_mix_level(velDial));
+            double       level   = (ampVel == 0.0) ? 1.0 : ti_mix_level(velDial);                                                 // notes §7: Patch Volume and its modulation are the part's, after the distortion
             double       pan     = ((s->a[10] >= 127) ? 1.0 : bipolar(s->a[10])) + (2.0 * mod[kDstPan]) + (bipolar(s->b[61]) * vel);
-            double       width   = clamp(2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, 0.0, 1.0); // notes §13
+            double       width   = clamp(2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, 0.0, 1.0);              // notes §13
             double       gains[4];
 
             if (set.routing == eTiRoutingSplit) {   // notes §13a: the filters' sides take the stack's places, the voices none
@@ -2378,7 +2378,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     memcpy(dryL, left, kept * sizeof(float));
     memcpy(dryR, right, kept * sizeof(float));
 #endif
-    ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91], 1.0)), left, right, frames);
+    ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91] + (MOD_DEPTH * v->fxMod[kDstVolume]), 1.0)), left, right, frames);   // notes §7
 #ifdef TI_STATE_DUMP
     ti_voices_tap_mix(dryL, dryR, left, right, kept);
 #endif

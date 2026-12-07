@@ -39,6 +39,7 @@ first stage that differs. Where a stage stands, and what is not yet certain. The
 
 **Exact or matching**
 - Envelopes, LFO words, the arpeggiator's patterns: number for number (earlier sessions).
+- Patch Volume's modulation: one value for the part, from the newest voice, after the distortion (2026-12-07, two notes at two velocities; voices notes §7).
 - A modulated Sustain: the filter envelope sits at the modulated sustain at every update, with no slope (2026-12-07,
   envelope notes §6). The amplifier's envelope is taken to do the same, not yet traced.
 - The Classic oscillators at moderate pitch: the same wave, the same way up (Init, note 48: correlation 0.997, residue
