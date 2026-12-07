@@ -47,6 +47,8 @@ typedef struct {
     double subPoint[5];                                 // notes §9: the sub square on the same points, flipping at each wrap
     double subOut[2];
     double subSign;
+    double taken;                                       // notes §9a: the place the newest point was given
+    bool   takenSet;
     bool   started;
 } tTiOscPoints;
 

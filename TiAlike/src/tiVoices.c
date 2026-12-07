@@ -1589,15 +1589,6 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     vc->outSet      = true;
     drift_advance(vc, (double)frames / v->rate);
 
-    // notes §32: the amplifier reaches its level for the end of the block in a straight line across the block
-    tTiEnv          ampAhead    = vc->amp;
-
-    for (uint32_t k = 0; k < frames; k++) {
-        (void)ti_env_next(&ampAhead, amp);
-    }
-
-    double          ampFrom     = vc->amp.level;
-    double          ampTo       = ampAhead.level;
     double          ampRoute[2][5], fenvRoute[2][5];
     bool            ampMoved    = env_routes(s, kDstAAttack, ampRoute);
     bool            fenvMoved   = env_routes(s, kDstFAttack, fenvRoute);
@@ -1934,7 +1925,6 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 #endif
         double y1        = filters_process(vc, set, fg * raw, fg * raw2, &r2, v->rate);
 
-        double y         = ampFrom + ((ampTo - ampFrom) * (double)(f + 1) / (double)frames); // notes §32
         double levels[2] = {vc->amp.level, vc->filterEnv.level};
 
         if (reread && ti_env_update_due(&vc->amp, amp, f)) {   // notes §37: before each of the instrument's updates
@@ -1946,7 +1936,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         }
         double now       = ti_env_next(&vc->amp, &ampNow);
 
-        y              = (amp->fixed || reread) ? now : y;   // tiEnvelope notes §7: Fixed has the instrument's own line between updates
+        double y         = now;   // tiEnvelope notes §7, §7a: the instrument's own line between updates, in either Arithmetic
 
         (void)ti_env_next(&vc->filterEnv, &fenvNow);
         (void)ti_env_next(&vc->env3, e3);

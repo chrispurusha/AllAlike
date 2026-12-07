@@ -55,6 +55,7 @@ typedef struct {
     tTiEnvStage stage;
     double      level;     // 0..1, the amplifier's gain
     double      held;      // the sustain level the sustain stage started from
+    double      raw;       // notes §7a: Float - the level its closed forms reach, sample by sample, before the update line
     int64_t     acc;       // notes §7: Fixed - the level as a 48-bit word
     uint32_t    count;     // samples since the last update
     double      from, to;  // notes §7: the levels of the last two updates, a line between them sample by sample

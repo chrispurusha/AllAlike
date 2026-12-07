@@ -243,9 +243,14 @@ static double point_place(const tTiOscPoints * g, int k) {
     return place - floor(place);
 }
 
-static double classic_point(const tTiOscPoints * g, int wave, double shape, double width, int k) {
-    double here = point_place(g, k);
-    double back = point_place(g, k - 1);
+// notes §9a: a point keeps the place it was given when taken; the one before is never worked out again
+static double classic_point(tTiOscPoints * g, int wave, double shape, double width, int k) {
+    bool   wrap = g->synced && ((((k % g->points) + g->points) % g->points) == 0);
+    double back = g->takenSet ? g->taken : point_place(g, k - 1);
+    double here = wrap ? back : point_place(g, k);
+
+    g->taken    = here;
+    g->takenSet = true;
     double f    = classic_mix(shape);
     double saw  = SAW_LEVEL * (1.0 - (2.0 * here));
 
@@ -298,8 +303,9 @@ static void points_pass(tTiOscPoints * g, int wave, double shape, double width, 
 static double points_run(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
     if (!g->started || (points != g->points)) {
         g->points  = points;
-        g->place   = (phase - floor(phase)) * points;
-        g->started = true;
+        g->place    = (phase - floor(phase)) * points;
+        g->takenSet = g->takenSet && g->started;
+        g->started  = true;
     }
     double half  = phase + (0.5 * increment);
 
