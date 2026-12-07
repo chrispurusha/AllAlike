@@ -11,7 +11,8 @@ After the voices and before Patch Volume and the EQ, on each side, so its charac
 Nearly every curve is a shaper with no memory, then a delay of 26 samples, then a 14.7 Hz high-pass. A plain input-to-output curve cannot hold that, and is what the first version tried.
 
 - Light, Soft, Medium, Hard and Digital are saturation curves 1-5, with Intensity as drive.
-- Wide, the Bounces and the Folds are one curve: level times a sine at a rate rising 10 dB every 16 steps. They differ in how far they follow it before holding: a quarter turn for Wide, three quarters for the Bounces, without limit for the Folds. Triangle, Hard Bounce and Sawtooth use the same rate with their own wave. The level keeps the slope near 1 at low Intensity, so one formula covers the whole dial.
+- Wide is the parabola of §2b on its own, with no filters, and straight through at Intensity 0 (2026-12-07).
+- The Bounces and the Folds are one curve: level times a sine at a rate rising 10 dB every 16 steps. They differ in how far they follow it before holding: three quarters of a turn for the Bounces, without limit for the Folds. Triangle, Hard Bounce and Sawtooth use the same rate with their own wave. The level keeps the slope near 1 at low Intensity, so one formula covers the whole dial.
 - Wave Shaper is a sine whose rate climbs 18 dB across Intensity.
 - Rectifier crossfades from the signal to a folded form of it, and has no delay, but keeps the high-pass: the fold leaves a large offset, which the instrument does not pass (without it a quiet input came out 7-20 dB loud, all of it DC; the rest within 0.5 dB, 2026-11-12).
 - Bit Reducer and its older form round to a step. The newer step doubles every 12 steps of Intensity up to 64 and every 24 above it.
@@ -19,8 +20,30 @@ Nearly every curve is a shaper with no memory, then a delay of 26 samples, then 
 - The Rate Reducers are a sample and hold. The older hold doubles every 23 steps, the newer every 12. Neither reducer takes Treble Booster or High Cut, and neither goes through the delay and high-pass.
 - Low Pass and High Pass are first-order filters with the corner moved by Intensity.
 - At a low Intensity, where the signal has not reached the curve, some curves run straight through.
-- The Overdrives are the Wide curve between filters: a first-order low cut and a two-pole top in front, then a level, ramped in over the first 48 steps of Intensity, then one pole after it, 350 Hz or 550 Hz, except Curry. The pole shapes the buzz at high drive, so it cannot sit ahead of the curve, though at Intensity 0 the response is the same. Measured against a saw: a near-sine leaves a fit with almost nothing to hold it. Mint comes out at twice the level of the others: it measured 5-7 dB low at every Intensity and every input level, Intensity 0 included, and at twice it is within about 1 dB, 2.6 at most (2026-11-12).
+- The Overdrives are a chain of their own, in §2b.
 - The Rate Reducers pass no DC: a hold landing on the same point of each cycle gives silence, not a constant.
+
+## 2b. The Overdrives
+Each Overdrive is the instrument's own chain: first-order filters around a shaper, then the delay and high-pass of §2. Traced word for word in the instrument (2026-12-07); every stage of every curve matches its output to within rounding.
+
+**Filters.** Every filter is a bilinear first-order section, its corner on a 1/12-octave grid from 13.6 Hz. Low-pass and high-pass have unity gain unless a gain is given. The **tilt** is a low-pass and a high-pass on one corner f, weighted 1/r and r, with r = sqrt(f / 82.42 Hz). It has a zero fixed at 82.42 Hz and a pole at f: the lows are cut by sqrt(82.42 / f), the highs lifted by sqrt(f / 82.42), and it is unity at the geometric mean of the two. A **split** feeds one input to a low-pass and a high-pass with gains of their own, and sums them; Tone moves the gains. Pepper's **band-pass** is a two-pole band-pass whose peak gain is 1.
+
+**Shaper.** The shaper has no memory. Its input is scaled by 2^15 y34. Mint, Curry and Saffron then read a 129-point curve of the instrument's, which is odd and saturates to 1. It is kept as its 65 positive points: no closed form came within 2% of it. Onion, Pepper and Wide use 2u - u|u| instead, with u clipped to ±1. The output is scaled by y35. With d = max(0, 0.625 Intensity/128 - 0.013672):
+- y34 = 2^((64/3)(d - c - 0.703125)), where c is 0.140625 for the curve and 0.046875 for the parabola.
+- y35 = 2^((64/3)(g - 0.220703)), where a = max(0, 0.408203 - d) and g = (4/3) a^2 up to a = 0.375, a - 0.1875 above.
+
+Intensity moves only these two words and, in Curry and Pepper, the tilt (and Pepper's Q). It does not move the level, so the old level ramp over Intensity is gone. Our signal is 3.73 times the instrument's at the shaper: the input is divided by that, and the output multiplied by it.
+
+**Chains.** Points are at Tone or Intensity 0, 32, 64, 96 and 128. Mint's and Pepper's Tone corners are at 0, 16, 32, 48 and 64, and hold from 64. Corners are interpolated in their logarithm; gains and Q are linear in the gain and logarithmic in Q.
+- **Mint**: tilt 1077 Hz, low-pass 5275 Hz, curve, low-pass on Tone (440, 622, 784, 1108, 3521 Hz), high-pass 49 Hz.
+- **Curry**: tilt on Intensity (82, 151, 247, 360, 933 Hz), low-pass 2218 Hz, high-pass 87 Hz, then the curve, last.
+- **Saffron**: tilt 831 Hz, curve, split (low-pass 293 Hz with gains 1, 0.64, 0.55, 0.31, 0.14; high-pass 985 Hz with gains 0, 0.16, 0.34, 0.55, 0.69), low-pass 14036 Hz at 2.83.
+- **Onion**: low-pass 465 Hz, high-pass 155 Hz, parabola, split (low-pass 522 Hz with gains 1, 0.75, 0.56, 0.34, 0.125; high-pass 1314 Hz with gains 0, 0.16, 0.39, 0.625, 0.91), low-pass 11139 Hz at 2.
+- **Pepper**: tilt on Intensity (1760, 1760, 1047, 523, 82 Hz), band-pass at 586 Hz with Q on Intensity (0.031, 0.195, 0.195, 0.489, 0.696), parabola, low-pass on Tone (414, 696, 2628, 3508, 9366 Hz).
+
+Wide matches the instrument from Intensity 1 (-97 dB at 64, -102 dB at 127, -42 to -62 dB below 24, where the drive word is only a few bits); its three presets came closer (mean 3.3 to 3.0). Against reference renders, every preset using an Overdrive (12 of them) came closer, and none came further: mean 5.6 to 2.3, A060 6.5 to 3.4.
+
+Not yet the instrument's: after the chain, before the mix, the instrument runs a 13.6 Hz high-pass (ours is the 14.7 Hz of §2). It then runs a low shelf at 252 Hz (+3 dB at DC); whether that belongs to the distortion or to Analog Boost (§5) is not settled.
 
 ## 2a. Quality
 Quality acts on the Rate Reducer and the Bit Reducer only, as a share q = Quality / 128 (127 is a full 1).
