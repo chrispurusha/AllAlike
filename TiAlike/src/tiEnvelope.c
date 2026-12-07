@@ -306,8 +306,10 @@ static double next_fixed(tTiEnv * env, const tTiEnvShape * shape) {
 
 // voices notes §37: whether the next sample brings an update - Fixed's own, Float's every 16 samples
 bool ti_env_update_due(const tTiEnv * env, const tTiEnvShape * shape, uint32_t frame) {
+    (void)frame;
+
     if (!shape->fixed) {
-        return ((frame % UPDATE_SAMPLES) == 0) || (env->stage == eTiEnvAttack);   // and all through Attack, which Fixed takes at once
+        return ((env->stage == eTiEnvAttack) && (env->raw <= 0.0)) || ((env->count + 1u) >= UPDATE_SAMPLES);   // notes §7a: as Fixed
     }
     return ((env->stage == eTiEnvAttack) && (env->acc == 0)) || ((env->count + 1u) >= UPDATE_SAMPLES);
 }
@@ -321,30 +323,26 @@ void ti_env_gate(tTiEnv * env, bool on) {
 }
 
 static void hold(tTiEnv * env, double level) {
-    env->level = level;
+    env->raw = level;
     env->held  = level;
     env->stage = eTiEnvSustain;
 }
 
-double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
-    if (shape->fixed) {
-        return next_fixed(env, shape);
-    }
-
+static void float_step(tTiEnv * env, const tTiEnvShape * shape) {
     switch (env->stage) {
         case eTiEnvAttack:
-            env->level  = fmax(env->level, shape->start) + shape->attackStep;  // notes §7: from silence, the start and a step at once
+            env->raw  = fmax(env->raw, shape->start) + shape->attackStep;  // notes §7: from silence, the start and a step at once
 
-            if (env->level >= shape->top) {
-                env->level = shape->top;
+            if (env->raw >= shape->top) {
+                env->raw = shape->top;
                 env->stage = eTiEnvDecay;
             }
             break;
 
         case eTiEnvDecay:
-            env->level *= shape->decayMul;
+            env->raw *= shape->decayMul;
 
-            if (env->level <= shape->sustain) {
+            if (env->raw <= shape->sustain) {
                 hold(env, shape->sustain);
             }
             break;
@@ -358,9 +356,9 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
                 env->held  = shape->sustain;
                 env->stage = eTiEnvGlide;
             } else if (shape->slopeStep > 0.0) {
-                env->level = (env->level < RISE_TOP) ? fmin(RISE_TOP, env->level + shape->slopeStep) : env->level;
+                env->raw = (env->raw < RISE_TOP) ? fmin(RISE_TOP, env->raw + shape->slopeStep) : env->raw;
             } else {
-                env->level = fmax(FLOOR, env->level * shape->slopeMul);
+                env->raw = fmax(FLOOR, env->raw * shape->slopeMul);
             }
             break;
 
@@ -368,23 +366,23 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
 
             if (shape->sustainHeld) {   // notes §6
                 hold(env, shape->sustain);
-            } else if (env->level < shape->sustain) {
-                env->level = fmin(shape->sustain, env->level + shape->glideStep);
+            } else if (env->raw < shape->sustain) {
+                env->raw = fmin(shape->sustain, env->raw + shape->glideStep);
             } else {
-                env->level = fmax(shape->sustain, env->level - shape->glideStep);
+                env->raw = fmax(shape->sustain, env->raw - shape->glideStep);
             }
 
-            if (env->level == shape->sustain) {
+            if (env->raw == shape->sustain) {
                 hold(env, shape->sustain);
             }
             break;
 
         case eTiEnvRelease:
-            env->level *= shape->releaseMul;
+            env->raw *= shape->releaseMul;
 
             // notes §5
-            if (env->level < SILENT) {
-                env->level = 0.0;
+            if (env->raw < SILENT) {
+                env->raw = 0.0;
                 env->stage = eTiEnvIdle;
             }
             break;
@@ -393,5 +391,27 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
         default:
             break;
     }
+}
+
+// notes §7a: Float reaches the outside as Fixed does - an update every 16 samples, a straight line between, a note
+// from silence taking its first update at once
+double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
+    if (shape->fixed) {
+        return next_fixed(env, shape);
+    }
+
+    if ((env->stage == eTiEnvAttack) && (env->raw <= 0.0)) {
+        env->count   = UPDATE_SAMPLES - 1u;
+        env->started = false;
+    }
+    float_step(env, shape);
+
+    if (++env->count >= UPDATE_SAMPLES) {
+        env->count   = 0;
+        env->from    = env->started ? env->to : env->raw;
+        env->to      = env->raw;
+        env->started = true;
+    }
+    env->level = env->from + ((env->to - env->from) * (double)(env->count + 1) / (double)UPDATE_SAMPLES);
     return env->level;
 }

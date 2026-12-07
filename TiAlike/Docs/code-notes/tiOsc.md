@@ -143,6 +143,15 @@ through the same filter and interpolation, so its edges always land on Osc 1's p
 C7 its aliasing is within 1-2 dB (with the band-limited square it was 4-8 dB cleaner than the instrument). The triangle
 sub is unchanged.
 
+### 9a. A point keeps its place
+Each point's place in the cycle is worked out once, when it is taken, and kept: the wave reads the point before at the
+place that point was given, and with Sync on the wrap's own point repeats it. Until 2026-12-07 both were worked out
+again from the current sample's phases, which for a point before Osc 1's wrap meant carrying Osc 2 back almost a whole
+cycle at this sample's speed. With a steady speed that lands where Osc 2 was; under Noise FM (FM Mode 3), whose speed
+changes every sample, it landed anywhere, and every restart gave a spike of about a tenth of full scale - broadband junk
+10-34 dB above the instrument's from 1 kHz up on a synced sine (B092 with Anti-alias off scored 3.3/4.2, now 1.1/1.4;
+the band-limited oscillator never had it).
+
 ## 10. Anti-alias off: Osc 3
 Osc 3 runs at the host's rate, a sample at a time, and each sample is the plain wave's average over the phase that
 sample spans - worked exactly from the wave's integral, so a step is spread across the sample it falls in. Saw, square
