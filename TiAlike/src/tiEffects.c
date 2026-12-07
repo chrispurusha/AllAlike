@@ -358,12 +358,6 @@ static double dist_shape(const tDistShape * d, double x) {
         case 19:
             return DIST_QUANTISED * floor((x / d->step) + 0.5) * d->step;
 
-        case 12:
-        case 20:
-        case 21:
-        case 22:
-        case 23:
-        case 24:
         case 25:
             return d->level * sin(fmin(fmax(v, -0.5 * M_PI), 0.5 * M_PI));
 
@@ -408,31 +402,217 @@ static bool dist_direct(uint8_t curve, double intensity) {
     }
 }
 
-typedef struct {
-    double b0, b1, b2, a1, a2;
-} tBiquadCoeffs;
+// notes §2b: the Overdrives, each the instrument's own chain of first-order filters around a shaper
+#define OD_UNIT           (3.73)   // our level against the instrument's at the shaper
+#define OD_TILT_CENTRE    (82.42)
+#define OD_MAX_STAGES     (6)
 
-// notes §2: each Overdrive's filter ahead of the shaper
-typedef struct {
-    double gain, lowCut, highCut, q, afterDb, postHz, out;   // postHz: a pole after the shaper, 0 none; out: its output level
-} tOverdrive;
-
-static const tOverdrive kOverdrive[5] = {
-    {12.8121, 4980.7,  5615.1, 0.1971, -0.24, 350.0, 2.0},   // notes §2: Mint twice the others, at every Intensity
-    { 0.8958,   87.0, 22808.0, 0.0114,  0.00,   0.0, 1.0},
-    {40.6764, 6000.0, 18243.1, 0.0200,  8.76, 350.0, 1.0},
-    { 2.1389,  172.6,  2436.5, 0.2441,  6.48, 350.0, 1.0},
-    { 2.4389,  959.3,  5654.4, 1.0593, -0.23, 550.0, 1.0},
+enum {
+    OD_LP,
+    OD_HP,
+    OD_TILT,
+    OD_BAND,
+    OD_SPLIT,
+    OD_TABLE,
+    OD_PARABOLA
 };
 
-static double overdrive_filter(tTiEffects * e, int ch, const tBiquadCoeffs * top, double lowCut, double gain, double x) {
-    double * s = e->driveState[ch];
-    double   y = (top->b0 * x) + s[0];
+typedef struct {
+    uint8_t kind;
+    double  b0, b1, b2, a1, a2;   // OD_SPLIT: b0..b1 the low-pass half, b2/a2 the high-pass half's gains
+} tOdStage;
 
-    s[0]  = (top->b1 * x) - (top->a1 * y) + s[1];
-    s[1]  = (top->b2 * x) - (top->a2 * y);
-    s[2] += lowCut * (y - s[2]);
-    return gain * (y - s[2]);
+typedef struct {
+    tOdStage stage[OD_MAX_STAGES];
+    int      n;
+    double   y34, y35;   // the shaper's drive and output level
+} tOdChain;
+
+static const double kOdCurve[65] = {
+    0.000000, 0.116243, 0.216864, 0.304305, 0.380573, 0.447325, 0.505937, 0.557556, 0.603145, 0.643516, 0.679354,
+    0.711244, 0.739681, 0.765091, 0.787840, 0.808244, 0.826576, 0.843070, 0.857934, 0.871346, 0.883464, 0.894426,
+    0.904351, 0.913349, 0.921511, 0.928923, 0.935657, 0.941781, 0.947351, 0.952421, 0.957038, 0.961243, 0.965073,
+    0.968563, 0.971743, 0.974640, 0.977279, 0.979681, 0.981869, 0.983858, 0.985667, 0.987310, 0.988801, 0.990152,
+    0.991375, 0.992480, 0.993476, 0.994373, 0.995177, 0.995897, 0.996539, 0.997109, 0.997612, 0.998055, 0.998441,
+    0.998774, 0.999060, 0.999301, 0.999501, 0.999663, 0.999791, 0.999885, 0.999951, 0.999988, 1.000000,
+};
+
+// notes §2b: five points over 0..4, linear in the value or in its logarithm
+static double od_points(const double * v, double at, bool logarithmic) {
+    int    i = (int)fmin(floor(fmax(at, 0.0)), 3.0);
+    double f = fmin(fmax(at, 0.0), 4.0) - i;
+
+    return logarithmic ? (v[i] * pow(v[i + 1] / v[i], f)) : (v[i] + (f * (v[i + 1] - v[i])));
+}
+
+static double od_k(double hz, double rate) {
+    return tan(M_PI * fmin(hz, 0.49 * rate) / rate);
+}
+
+static void od_add(tOdChain * o, uint8_t kind, double hz, double gain, double rate) {
+    tOdStage * s = &o->stage[o->n++];
+    double     k = od_k(hz, rate);
+
+    s->kind = kind;
+    s->a1   = (1.0 - k) / (1.0 + k);
+    s->b0   = gain * ((kind == OD_LP) ? (k / (1.0 + k)) : (1.0 / (1.0 + k)));
+    s->b1   = (kind == OD_LP) ? s->b0 : -s->b0;
+}
+
+static void od_tilt(tOdChain * o, double hz, double rate) {
+    tOdStage * s = &o->stage[o->n++];
+    double     k = od_k(hz, rate);
+    double     r = sqrt(hz / OD_TILT_CENTRE);
+
+    s->kind = OD_TILT;
+    s->a1   = (1.0 - k) / (1.0 + k);
+    s->b0   = ((k / r) + r) / (1.0 + k);
+    s->b1   = ((k / r) - r) / (1.0 + k);
+}
+
+static void od_split(tOdChain * o, double lowHz, double lowGain, double highHz, double highGain, double rate) {
+    tOdStage * s = &o->stage[o->n++];
+    double     k = od_k(lowHz, rate), h = od_k(highHz, rate);
+
+    s->kind = OD_SPLIT;
+    s->b0   = lowGain * k / (1.0 + k);
+    s->a1   = (1.0 - k) / (1.0 + k);
+    s->b2   = highGain / (1.0 + h);
+    s->a2   = (1.0 - h) / (1.0 + h);
+}
+
+static void od_band(tOdChain * o, double hz, double q, double rate) {
+    tOdStage * s  = &o->stage[o->n++];
+    double     w  = 2.0 * M_PI * fmin(hz, 0.49 * rate) / rate;
+    double     al = sin(w) / (2.0 * q);
+
+    s->kind = OD_BAND;
+    s->b0   = al / (1.0 + al);
+    s->a1   = 2.0 * cos(w) / (1.0 + al);
+    s->a2   = -(1.0 - al) / (1.0 + al);
+}
+
+// notes §2b: the shaper's drive and level from Intensity
+static void od_drive(tOdChain * o, double intensity, double offset) {
+    double d  = fmax(0.0, -0.1875 + (0.625 * intensity / 128.0) + 0.173828125);
+    double a0 = fmax(0.0, 0.408203125 - d);
+    double g  = (a0 <= 0.375) ? ((4.0 / 3.0) * a0 * a0) : (a0 - 0.1875);
+
+    o->y34 = exp2((64.0 / 3.0) * (d - offset - 0.703125));
+    o->y35 = exp2((64.0 / 3.0) * (g - 0.220703125));
+}
+
+static void od_chain(uint8_t curve, double intensity, double tone, double rate, tOdChain * o) {
+    static const double kMintTone[]    = {440.12, 622.2, 784.2, 1108.3, 3520.7};
+    static const double kCurryTilt[]   = {82.42, 151.17, 246.99, 359.54, 932.5};
+    static const double kSaffronLow[]  = {1.0, 0.640625, 0.546875, 0.3125, 0.140625};
+    static const double kSaffronHigh[] = {0.0, 0.15625, 0.34375, 0.546875, 0.6875};
+    static const double kOnionLow[]    = {1.0, 0.75, 0.5625, 0.3359375, 0.125};
+    static const double kOnionHigh[]   = {0.0, 0.1640625, 0.390625, 0.625, 0.90625};
+    static const double kPepperTilt[]  = {1760.28, 1760.28, 1046.69, 523.36, 82.42};
+    static const double kPepperQ[]     = {0.031384, 0.195092, 0.195092, 0.489069, 0.695501};
+    static const double kPepperTone[]  = {413.9, 696.2, 2628.3, 3508.3, 9366.3};
+    double              i = intensity / 32.0, t = tone / 32.0;
+
+    o->n = 0;
+    od_drive(o, intensity, ((curve == 12) || (curve >= 23)) ? 0.046875 : 0.140625);
+
+    switch (curve) {
+        case 12:   // Wide: the parabola alone, and straight through at Intensity 0
+
+            if (intensity > 0.0) {
+                o->stage[o->n++].kind = OD_PARABOLA;
+            }
+            break;
+
+        case 20:   // Mint
+            od_tilt(o, 1077.38, rate);
+            od_add(o, OD_LP, 5275.08, 1.0, rate);
+            o->stage[o->n++].kind = OD_TABLE;
+            od_add(o, OD_LP, od_points(kMintTone, 2.0 * t, true), 1.0, rate);
+            od_add(o, OD_HP, 49.01, 1.0, rate);
+            break;
+
+        case 21:   // Curry
+            od_tilt(o, od_points(kCurryTilt, i, true), rate);
+            od_add(o, OD_LP, 2217.5, 1.0, rate);
+            od_add(o, OD_HP, 87.0, 1.0, rate);
+            o->stage[o->n++].kind = OD_TABLE;
+            break;
+
+        case 22:   // Saffron
+            od_tilt(o, 830.76, rate);
+            o->stage[o->n++].kind = OD_TABLE;
+            od_split(o, 292.7, od_points(kSaffronLow, t, false), 984.5, od_points(kSaffronHigh, t, false), rate);
+            od_add(o, OD_LP, 14035.8, M_SQRT2 * 2.0, rate);
+            break;
+
+        case 23:   // Onion
+            od_add(o, OD_LP, 464.64, 1.0, rate);
+            od_add(o, OD_HP, 155.1, 1.0, rate);
+            o->stage[o->n++].kind = OD_PARABOLA;
+            od_split(o, 521.5, od_points(kOnionLow, t, false), 1314.2, od_points(kOnionHigh, t, false), rate);
+            od_add(o, OD_LP, 11139.0, 2.0, rate);
+            break;
+
+        default:   // Pepper
+            od_tilt(o, od_points(kPepperTilt, i, true), rate);
+            od_band(o, 585.56, od_points(kPepperQ, i, true), rate);
+            o->stage[o->n++].kind = OD_PARABOLA;
+            od_add(o, OD_LP, od_points(kPepperTone, 2.0 * t, true), 1.0, rate);
+            break;
+    }
+}
+
+static double od_run(const tOdChain * o, double(*st)[4], double x) {
+    for (int k = 0; k < o->n; k++) {
+        const tOdStage * s = &o->stage[k];
+        double *         m = st[k];
+        double           y;
+
+        switch (s->kind) {
+            case OD_TABLE:
+            {
+                double v = 64.0 * fmin(fabs(32768.0 * o->y34 * x / OD_UNIT), 1.0);
+                int    j = (int)fmin(v, 63.0);
+
+                y = copysign(OD_UNIT * o->y35 * (kOdCurve[j] + ((v - j) * (kOdCurve[j + 1] - kOdCurve[j]))), x);
+                break;
+            }
+
+            case OD_PARABOLA:
+            {
+                double u = fmin(fmax(32768.0 * o->y34 * x / OD_UNIT, -1.0), 1.0);
+
+                y = OD_UNIT * o->y35 * ((2.0 * u) - (u * fabs(u)));
+                break;
+            }
+
+            case OD_BAND:
+                y    = (s->b0 * (x - m[1])) + (s->a1 * m[2]) + (s->a2 * m[3]);
+                m[1] = m[0];
+                m[0] = x;
+                m[3] = m[2];
+                m[2] = y;
+                break;
+
+            case OD_SPLIT:
+                m[2] = (s->b0 * (x + m[0])) + (s->a1 * m[2]);
+                m[3] = (s->b2 * (x - m[0])) + (s->a2 * m[3]);
+                m[0] = x;
+                y    = m[2] + m[3];
+                break;
+
+            default:
+                y    = (s->b0 * x) + (s->b1 * m[0]) + (s->a1 * m[1]);
+                m[0] = x;
+                m[1] = y;
+                break;
+        }
+        x = y;
+    }
+
+    return x;
 }
 
 // notes §2a: the Bit Reducer's share of the reduced signal against Quality, 0..1
@@ -442,48 +622,35 @@ static double dist_quality_share(double q) {
 
 // notes §2: the shaper, a delay and a high-pass
 static void shaped(tTiEffects * e, int ch, uint8_t curve, double intensity, double mix, const uint8_t * c, float * io, uint32_t frames) {
-    tDistShape         d;
-    double             a       = 1.0 - exp(-2.0 * M_PI * DIST_HIGH_PASS / e->rate);
-    bool               direct  = dist_direct(curve, intensity);
-    double             quality = (c[73] >= 127) ? 1.0 : (c[73] / 128.0);   // notes §2a
-    double             share   = dist_quality_share(quality);
+    tDistShape d;
+    double     a       = 1.0 - exp(-2.0 * M_PI * DIST_HIGH_PASS / e->rate);
+    bool       direct  = dist_direct(curve, intensity);
+    double     quality = (c[73] >= 127) ? 1.0 : (c[73] / 128.0);           // notes §2a
+    double     share   = dist_quality_share(quality);
 
-    const tOverdrive * od      = ((curve >= 20) && (curve <= 24)) ? &kOverdrive[curve - 20] : NULL;
-    tBiquadCoeffs      top     = {0};
-    double             lowCut = 0.0, after = 1.0, postPole = 0.0;
+    bool       od      = (curve == 12) || ((curve >= 20) && (curve <= 24));   // notes §2b
+    tOdChain   chain;
 
     shape_at(curve, intensity, &d);
 
     // notes §2: Treble Booster tilts what goes in, High Cut smooths what comes out
-    double             m       = c[70] / 127.0;
-    double             lows    = 1.0 - (0.75 * m);
-    double             highs   = 1.0 + (2.4 * m);
-    double             tilt    = 1.0 - exp(-2.0 * M_PI * 130.0 * pow(fmax(m, 0.01) / 0.25, 1.2) / e->rate);
-    double             w       = 2.0 * M_PI * fmin(750.0 * pow(2.0, (127.0 - (double)c[71]) / 21.0), 0.45 * e->rate) / e->rate;
-    double             al      = sin(w) / 1.414;
-    double             co      = cos(w);
-    double             n0      = 1.0 + al;
-    double             cutB    = 0.5 * (1.0 - co) / n0;
-    double             cutA1   = -2.0 * co / n0;
-    double             cutA2   = (1.0 - al) / n0;
-    bool               reducer = (curve == 8) || (curve == 9) || (curve == 18) || (curve == 19);   // notes §2
-    bool               useTilt = (c[70] != 0) && !reducer;
-    bool               useCut  = (c[71] != 0) && !reducer;
+    double     m       = c[70] / 127.0;
+    double     lows    = 1.0 - (0.75 * m);
+    double     highs   = 1.0 + (2.4 * m);
+    double     tilt    = 1.0 - exp(-2.0 * M_PI * 130.0 * pow(fmax(m, 0.01) / 0.25, 1.2) / e->rate);
+    double     w       = 2.0 * M_PI * fmin(750.0 * pow(2.0, (127.0 - (double)c[71]) / 21.0), 0.45 * e->rate) / e->rate;
+    double     al      = sin(w) / 1.414;
+    double     co      = cos(w);
+    double     n0      = 1.0 + al;
+    double     cutB    = 0.5 * (1.0 - co) / n0;
+    double     cutA1   = -2.0 * co / n0;
+    double     cutA2   = (1.0 - al) / n0;
+    bool       reducer = (curve == 8) || (curve == 9) || (curve == 18) || (curve == 19);           // notes §2
+    bool       useTilt = (c[70] != 0) && !reducer;
+    bool       useCut  = (c[71] != 0) && !reducer;
 
-    if (od != NULL) {
-        double w  = 2.0 * M_PI * fmin(od->highCut, 0.49 * e->rate) / e->rate;   // Curry's corner passes Nyquist at 44.1 kHz
-        double al = sin(w) / (2.0 * od->q);
-        double c  = cos(w);
-        double n  = 1.0 + al;
-
-        top.b0   = 0.5 * (1.0 - c) / n;
-        top.b1   = (1.0 - c) / n;
-        top.b2   = top.b0;
-        top.a1   = -2.0 * c / n;
-        top.a2   = (1.0 - al) / n;
-        lowCut   = 1.0 - exp(-2.0 * M_PI * od->lowCut / e->rate);
-        after    = od->out * pow(10.0, od->afterDb * fmin(intensity / 48.0, 1.0) / 20.0);
-        postPole = (od->postHz > 0.0) ? (1.0 - exp(-2.0 * M_PI * od->postHz / e->rate)) : 0.0;
+    if (od) {
+        od_chain(curve, intensity, c[74], e->rate, &chain);
     }
 
     for (uint32_t f = 0; f < frames; f++) {
@@ -517,15 +684,8 @@ static void shaped(tTiEffects * e, int ch, uint8_t curve, double intensity, doub
                 e->treble[ch] += tilt * (in - e->treble[ch]);
                 in             = (lows * e->treble[ch]) + (highs * (in - e->treble[ch]));
             }
-            in = (od != NULL) ? overdrive_filter(e, ch, &top, lowCut, od->gain, in) : in;
-
-            y  = after * dist_shape(&d, in);
-            y  = (curve == 19) ? (in + (share * (y - in))) : y;   // notes §2a: Quality fades the Bit Reducer in
-
-            if (postPole > 0.0) {
-                e->driveState[ch][3] += postPole * (y - e->driveState[ch][3]);
-                y                     = e->driveState[ch][3];
-            }
+            y = od ? od_run(&chain, e->odState[ch], in) : dist_shape(&d, in);
+            y = (curve == 19) ? (in + (share * (y - in))) : y;   // notes §2a: Quality fades the Bit Reducer in
         }
 
         if (!direct) {
@@ -1844,7 +2004,7 @@ static void forget_when_off(tTiEffects * e, const uint8_t * a, const uint8_t * b
         memset(e->distHeld, 0, sizeof(e->distHeld));
         memset(e->distFrom, 0, sizeof(e->distFrom));
         memset(e->distRamp, 0, sizeof(e->distRamp));
-        memset(e->driveState, 0, sizeof(e->driveState));
+        memset(e->odState, 0, sizeof(e->odState));
         memset(e->treble, 0, sizeof(e->treble));
         memset(e->highCut, 0, sizeof(e->highCut));
         memset(e->distLine, 0, sizeof(e->distLine));

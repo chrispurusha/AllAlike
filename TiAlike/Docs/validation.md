@@ -46,6 +46,8 @@ first stage that differs. Where a stage stands, and what is not yet certain. The
 - The Classic emphasis before the filters: exact on the instrument's own input (voices notes §7h).
 - Filter 1 and Filter 2: coefficients and outputs identical to the word (Init, B094).
 - DC through the filters, and the DC blocker on the summed voices: the instrument's own coefficients, and the summed bus after it matches (Init 0.988, a synced saw 0.984; voices notes §7).
+- The Overdrives (Distortion Curves 20-24): every filter, the shaper and the Intensity and Tone laws, against the
+  instrument's own buffers stage by stage (2026-12-07, effects notes §2b).
 - Which way up each oscillator model is: Classic, Wave PWM, HyperSaw, Osc 3, Wavetable, Grain and Formant all match
   (voices notes §7f).
 

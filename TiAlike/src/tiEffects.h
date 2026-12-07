@@ -62,7 +62,7 @@ typedef struct {
     double    distFrom[2], distRamp[2];   // tiEffects notes §2a: Quality's glide between held values
     double    treble[2];
     double    highCut[2][2];
-    double    driveState[2][4];
+    double    odState[2][6][4];   // tiEffects notes §2b: each Overdrive stage's memory
     float     distLine[2][TI_DIST_DELAY];
     uint32_t  distAt[2];
     // notes §3: the phaser
