@@ -66,3 +66,4 @@ Finished work not yet checked against the instrument or in a host.
 - Dial values in their units, panel and host, while dragging too (2026-11-22, nl3Params notes §6)
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
 - Prev/Next with the browser sorted by category (2026-12-03): steps within the current category, then on to the next/previous category (category names were not passed to the sort before)
+- Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below

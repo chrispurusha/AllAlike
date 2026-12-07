@@ -90,7 +90,7 @@ typedef struct {
     bool         outSet;
     double       noiseState;
     uint32_t     noise;
-    double       highPass[2];
+    double       emphasisLast[2];           // notes §7h: the Classic part's previous sample, each filter's side
     double       random;
     double       drift, driftStep;          // notes §7a: Osc 2 Detune's triangle, -1..1, and its step per second
     uint32_t     driftSeed;
@@ -149,13 +149,13 @@ typedef struct {
     uint8_t         held[128];   // notes §10: keys down, oldest first, for the mono modes
     uint32_t        heldCount;
     int             lastNote;
-    bool            legatoNow;   // the note being started follows a held key (mono)
-    bool            fixedPoint;  // notes §19: the arithmetic the instrument uses
-    bool            antiAlias;   // tiOsc notes §9: off plays the instrument's own aliases
-    bool            piano;       // notes §34: Same Note Piano
-    double          boostState[2];
+    bool            legatoNow;         // the note being started follows a held key (mono)
+    bool            fixedPoint;        // notes §19: the arithmetic the instrument uses
+    bool            antiAlias;         // tiOsc notes §9: off plays the instrument's own aliases
+    bool            piano;             // notes §34: Same Note Piano
+    double          dcIn[2], dcOut[2]; // notes §7: the DC blocker on the summed voices, left and right
     tTiEffects      effects;
-    tTiSound        sound;       // as the voices play it: a Quantise-held byte keeps its old value (notes §5)
+    tTiSound        sound;             // as the voices play it: a Quantise-held byte keeps its old value (notes §5)
 } tTiVoices;
 
 // notes §30: the rate the voices run at for a host rate - the host's own if the instrument has it
@@ -189,6 +189,9 @@ double ti_glide_seconds(double dial);         // notes §10: from one note to th
 // Adds frames of every voice into left and right
 // notes §17: curves 1-5, also what Distortion Light to Digital are
 double ti_saturate_curve(double x, uint8_t curve, double drive, double unit);
+#ifdef TI_STATE_DUMP
+void ti_voices_tap_mix(const float * l0, const float * r0, const float * l1, const float * r1, uint32_t frames);
+#endif
 void ti_voices_render(tTiVoices * v, const tTiSound * sound, float * left, float * right, uint32_t frames);
 
 #endif // __TI_VOICES_H__

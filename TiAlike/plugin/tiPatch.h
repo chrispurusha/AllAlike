@@ -35,6 +35,7 @@
 int ti_patch_read_file(const char * path, uint8_t(*singles)[TI_SINGLE_LENGTH], int capacity);
 
 // notes §3: the parameters a Single carries, to normalized values; the others keep theirs
+void ti_patch_upgrade(uint8_t single[TI_SINGLE_LENGTH]);   // notes §3a
 void ti_patch_from_single(const uint8_t single[TI_SINGLE_LENGTH], double normalized[kTiParamCount]);
 void ti_patch_name(const uint8_t single[TI_SINGLE_LENGTH], char name[TI_SINGLE_NAME_LENGTH + 1]);
 

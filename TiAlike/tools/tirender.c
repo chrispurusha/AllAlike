@@ -9,6 +9,7 @@
 #include "tiVoices.h"
 #include "tiUserTable.h"
 #include "tiOsc.h"
+#include "tiUpgrade.h"
 
 #define SINGLE_LENGTH    (524)
 #define BLOCK            (64u)
@@ -50,6 +51,7 @@ int main(int argc, char ** argv) {
     memcpy(sound.b, single + PAGE_A + 128, 128);
     memcpy(sound.c, single + PAGE_C, 128);
     memcpy(sound.d, single + PAGE_C + 128, 128);
+    ti_single_upgrade(sound.a, sound.b, sound.c, sound.d);
 
     static tEvent events[4096];
     int           count = 0;

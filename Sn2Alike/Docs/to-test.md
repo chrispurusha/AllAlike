@@ -45,3 +45,4 @@ Finished work not yet checked against the instrument.
 - FLOAT's Soften and Overdrive laws made exact (2026-11-22, sn2Osc notes §2, sn2Filter notes §5): A013 and other low-Soften sounds, FLOAT against FIXED and the instrument
 - Glide: FLOAT on FIXED's law, and FIXED's third note of a run starting where the second one got to (2026-11-22, sn2Voices notes §12c)
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
+- Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below

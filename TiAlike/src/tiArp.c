@@ -23,7 +23,6 @@
 #include "tiArp.h"
 
 #define TICKS_PER_QUARTER    (96.0)
-#define FORMAT_TI            (12)     // a Single older than this keeps its mode in page B 1
 #define STEP_UNIT            (65536.0)
 #define VELOCITY_CENTRE      (100)    // notes §3: a step at 100 leaves the key's velocity as it is
 
@@ -39,7 +38,7 @@ void ti_arp_reset(tTiArp * a) {
 #define KEY_MODE_HOLD    (5)
 
 int ti_arp_mode(const uint8_t * pageA, const uint8_t * pageB) {
-    int mode = (pageA[0] < FORMAT_TI) ? pageB[1] : pageB[15];
+    int mode = pageB[15];
 
     if (pageA[94] == KEY_MODE_HOLD) {
         return 0;   // notes §1a: Key Mode Hold plays the keys as they are, with no arpeggio

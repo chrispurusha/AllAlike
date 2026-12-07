@@ -45,8 +45,13 @@ A release ends, and frees its voice, once the level is below 2^-16 (-96 dB). Whe
 is not known; this is far enough down not to be heard.
 
 ## 6. Changing Sustain while a note holds
-The level glides to the new sustain level in a straight line, 2^-12 a tick (about 2.9 full-scale a second), then
-Sustain Time carries on from there. Not yet checked against the reference.
+While something moves Sustain (an LFO's assign, a matrix route - any modulation of it that is not zero), the level
+in the Sustain stage is the modulated sustain at every update: it takes a new value at once, in one update, and
+Sustain Time adds no slope. Checked against the reference 2026-12-07 on the filter envelope: a square LFO 2 on
+Sustain steps the level within one update, word for word, and with Sustain Time 40 the level stays flat; a route at
+amount 0 slopes as usual. With no modulation, a Sustain dial turned while a note holds glides to the new level in a
+straight line, 2^-12 a tick (about 2.9 full-scale a second), then Sustain Time carries on from there - not yet
+checked against the reference.
 
 ## 7. Checks (2026-10-27)
 Against reference renders with the Init Single (oscillator 2 out, filter open, A4 held), each envelope against its own

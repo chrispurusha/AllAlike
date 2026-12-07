@@ -115,16 +115,15 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
   above 0 they sit 0.31 cents sharp. Checked against long reference renders, C2 to C6, within 0.1 cents.
 - A fixed Init Phase restarts the oscillators on every new note, but not on a legato one in a mono mode: there the
   reference keeps the phase running (a Mono 1 glide shows no restart).
-- A gentle high pass at about 15 Hz on the oscillators, before noise and ring, so two identical pulses multiplied keep their DC.
-  The instrument's stream where the oscillators write shows none (an 8 Hz saw comes out clean there and bent here),
-  but one could sit after that point; taken out on 2026-12-02 it cost A116 and D050 badly, so it stays (§7f).
+- DC is taken out on the summed voices, not in each voice: a one-pole DC blocker on each side before the effects, y[n] = g (x[n] - x[n-1]) + p y[n-1] with p = 0.998058 at 44.1 kHz (a corner of 13.6 Hz) and g = (1 + p) / 2, the instrument's own coefficients; at other rates p is p^(44100 / rate). The oscillators' DC goes through the filters, as the instrument's words show (a synced saw at Osc 2 +7 holds -0.30 of its rms as DC there on both sides), and is gone on the summed bus. The old 15 Hz high pass ahead of the filters is gone (2026-12-06). Not yet certain: only checked at 44.1 kHz.
+- The Classic oscillators are emphasised before the filters (§7h).
 - The output is inverted against the oscillators.
 - Noise is white at Color 64, a low pass below it and a shelf away from the lows above it.
 
 
-Init Phase sets Osc 2's phase against Osc 1, value/128 of a cycle, and above 0 every note starts its oscillators from there, so a run of notes is identical from one to the next. The oscillators' high pass starts clean on such a note: a voice left to keep its own would bring back whatever DC its last note ended on, and a run of notes would drift. At 0 the oscillators run free, so two at the same pitch sit at a different phase on every note, and their sum and ring product change from note to note.
+Init Phase sets Osc 2's phase against Osc 1, value/128 of a cycle, and above 0 every note starts its oscillators from there, so a run of notes is identical from one to the next. The DC block and the emphasis start clean on such a note: a voice left to keep its own would bring back whatever DC its last note ended on, and a run of notes would drift. At 0 the oscillators run free, so two at the same pitch sit at a different phase on every note, and their sum and ring product change from note to note.
 
-What cannot be heard is not computed: an oscillator with no level unless ring or FM needs it, the FM modulator with no FM, Osc 3 with no level, the second high pass outside Split, Filter 1 in Parallel with no share. Phases run on regardless, so the sound is byte for byte the same.
+What cannot be heard is not computed: an oscillator with no level unless ring or FM needs it, the FM modulator with no FM, Osc 3 with no level, Filter 1 in Parallel with no share. Phases run on regardless, so the sound is byte for byte the same.
 
 ## 7f. Which way up the oscillators are
 Traced 2026-12-02 against the instrument's own stream where the oscillators write (each voice's samples into the
@@ -133,7 +132,34 @@ the other way up, and the output's inversion (above) turns it back - an asymmetr
 +0.98 with the reference - so nothing linear hears it. Turning the mix over (and the output with it) broke every
 asymmetric curve fitted since (Saturation curves 1-4: Trumps HS G119 went 0.2 -> 14 and 14 dB quiet), and turning the
 ring alone against the oscillators broke A116 (7.7 -> 23.5) while helping Riptide HS held-still - so neither is in;
-the ring's own way up has not been read from the instrument. Left as it was until the ring is traced.
+the ring's own way up had not been read from the instrument.
+
+Traced 2026-12-06 (R034 Fingers, 4.6 dB loud): the pulse was the one shape not turned over. Away from Pulse Width 0 the
+instrument's pulse is low right after its restart and ours was high, which a free pulse cannot show and a synced one
+can. With the duty mirrored (tiOsc notes §1) every Classic shape is the instrument's exactly turned over, and so the
+Classic ring is subtracted: a product of two turned-over oscillators does not turn over with them. With Sync the ring
+correlates with Osc 1 through the synced Osc 2's DC, which is how it showed. Ring against Osc 1 in the instrument's
+stream and ours, Init with Sync and Ring 127: saws at +5, +7 and +12 semitones and pulses at +5 now agree in sign and
+in how the ring adds to Osc 1 (within 0.4 dB); R034 7.8 -> 4.3 and +4.6 -> -0.8 dB, Riptide HS 5.8 -> 1.6. The earlier
+trial (ring alone turned over) broke A116 because its synced pulse was still restarting in the wrong half; A116's
+stream now matches, its remaining error comes after the oscillators. The other ring path (§7d, either oscillator off
+Classic) keeps its old sign: turned over, W114, W105, B070 and B099 got worse. Its own way up is still unread.
+
+The other models, 2026-12-06: each alone (fixed start phase, open filter), the reference's output against ours,
+best correlation within 12 ms either way. Classic, HyperSaw, Wave PWM and Osc 3 (saw, pulse, waves) came out the
+instrument's way up (+1.00 against -0.5 to -0.9 the other way); Wavetable, Grain Simple and Complex and Formant Simple
+and Complex came out upside down (-1.00 against +0.4 to +0.9), on Osc 1 and Osc 2 alike. Those five are now turned over
+where they join the mix (and in Punch's sign), so all of them reach the output the instrument's way up. What they feed
+elsewhere is left as it was: Osc 1 as the phase or FM modulator of Osc 2, and the ring's product, whose signs were
+set against reference renders with these models as they had been.
+
+Corrected the same day from the instrument's oscillator stream itself (each model alone on Osc 1, Init, note 48, waves
+0, 10 and 61), where the lag is fixed to a few samples as for Classic: Grain Simple and Complex and Formant Simple and
+Complex correlate -0.99 to -1.000 with ours turned over, like Classic, but Wavetable correlates +0.84 to +1.000 turned
+over - it was already the right way up. The output test above searched 12 ms, more than half a cycle at these
+pitches, and found the opposite sign half a period away. So only Grain and Formant are turned over. Turning Wavetable
+too had made B094 (wavetable 61 into Distortion curve 4, which clips its two sides at different levels) 9.6 dB loud
+and 2.4 -> 21.2. Grain Simple and Formant Simple also start half a cycle away from the instrument's.
 
 ## 7g. Sync: Osc 2's restart phase, and where a note starts it
 With Sync on, Osc 2 restarts at Detune/128 of its cycle, not at its start: Detune 8 restarts it at 0.0625, 64 at
@@ -144,6 +170,26 @@ Phase says: with Sync on, Init Phase 1, 33 and 65 all start it at 0 with Detune 
 quarter. Without Sync, Init Phase places Osc 2 as §7 says. Both apply to the band-limited oscillator, its restart step
 and the Anti-alias off points (tiOsc notes §9). The owner's Eat Bass (Sync, Detune 32, FM 127) was a quarter cycle
 off at every turnaround before, its h5/h8/h9 13-22 dB low; now within about 1 dB over the first ten harmonics.
+
+## 7h. The Classic oscillators' emphasis
+The instrument rewrites the Classic oscillators' sum in place before the filters, two taps a sample:
+
+y[n] = (1 + max(0, 0.5 - d)) x[n] - min(1, 0.5 + d) x[n-1],  d = 1 - max(f1, f2)
+
+where f is each oscillator's reach, clamp((128.77 - s) / 32, 0, 1), s its pitch in semitones as the oscillator plays it (note 60 = C4, Transpose, Semitone, keyfollow and pitch modulation included), and the larger of the two oscillators' reaches decides. Up to s = 96.8 (about 2.2 kHz) it is 1.5 x[n] - 0.5 x[n-1], a lift of the top octave; it fades to x[n] - x[n-1] by s = 128.8 (about 13.9 kHz). The 0.5 is a constant in the instrument; the min(1, ...) is its accumulator saturating. Checked against the instrument's own words at notes 48, 100, 104, 108 and 112 and with the two oscillators at different pitches: exact to the word on its input.
+
+What it covers: Osc 1 and Osc 2 when Classic, the sub, and the Classic ring product. Wavetable, Wave PWM, HyperSaw, Grain and Formant are added after the emphasis and are not touched; neither is noise, which has its own pass after it. In ours Punch's click joins the unemphasised part (§15).
+
+Not yet certain:
+- The rate. The instrument runs at its own rate; ours applies the same two taps at the host's rate, so above 48 kHz the lift moves up in frequency. The threshold is in pitch, not hertz, and is kept as such.
+- The tuning the threshold is measured against: master tune was at its default throughout.
+- Which pitch modulation enters s. The instrument's pitch word sums the keyboard and the modulation terms; ours takes the oscillator's pitch at the block's start. Only static pitches were checked.
+- How often it updates: per voice update in the instrument, per block in ours.
+- Osc 3: placement not seen (never audible in the checks); ours leaves it out of the emphasis.
+- The sub when neither oscillator is Classic, the ring with an oscillator off Classic (§7d), Punch, and Split's second side: ours places each by analogy, not by trace.
+- An extra pass the instrument makes on some blocks with Classic Osc 1 at Balance 0 is not understood.
+
+The emphasis does not explain all of the top end: above about note 100 the instrument's Classic saw is already darker before the emphasis (15 dB down at note 120 against note 48, where ours is flat). That is the oscillator's own band limit, open in the todo.
 
 ## 7a. Osc 2 Detune drifts
 Up to Detune 92 Osc 2's detune is not fixed: it is the dial's cents times (1 + 0.273 d), where d is a triangle of
@@ -175,7 +221,7 @@ saws at note 48, every pair of the eight models: within 0.5 dB except Simple Gra
 HyperSaw on Osc 2 (5 dB low) and against another Simple model (1-2 dB low).
 
 ## 7e. The sub and the ring
-The ring modulator takes Osc 1 with its sub: the product is (Osc 1 + sub) x Osc 2, the sub at its own mix level. With
+The ring modulator takes Osc 1 with its sub: the product is (Osc 1 + sub) x Osc 2, the sub at its own mix level times Osc Volume (as the sub is in the oscillator mix), Osc 1 not. Measured 2026-12-06 in the instrument's stream where the oscillators write, the ring found as the difference between Ring 127 and Ring 0 with a fixed Init Phase: square and triangle subs at 127 with Osc Volume 64, 48, 32, 16 and 0, all within 1 dB; without the Osc Volume the sub in the ring was up to 12 dB hot at Osc Volume 0. With
 the ring on, the sub also sounds on its own only at Osc 1's share of Osc Balance (all of it at 0, 0.8 at the centre,
 none at 127), as if it had joined Osc 1; with the ring at 0 it sounds at its own level whatever the balance, as before.
 Split carries no ring (§6), so there the sub stays as it was. Against reference renders (pulse Osc 2, open filter): a
@@ -222,6 +268,13 @@ Filter key follow takes Transpose into account, up and down (an upward one was l
 A cutoff pushed past the top of the dial by envelope, key or modulation stays at the top: on the reference every
 setting from 127 up gives the same response.
 - The cutoff's floor: the control (cutoff / 128 plus the rate's shift, tiFilter §1a) stops at 0, as the reference's does - a little below the dial's 0 at rates under 46875 Hz (dial -1.13 at 44.1 kHz), where the reference's cutoff word reads its bottom (index 1.0; ours read 1.26 when the cutoff stopped at 0, 2026-12-01).
+- Two stops (2026-12-07, the instrument's cutoff words): the dial plus its matrix modulation stops at dial 0 first
+  (index 1.26), and only then are keyfollow, the envelope and LFO 2's own depth added, the sum stopping at the floor
+  above. So at Cutoff 3 with LFO 3 pulling Cutoff 1 down by 11 points, full keyfollow still opens the filter by its
+  0.25 points a semitone from where dial 0 is, and the linked Filter 2 (which follows the stopped value) moves only
+  the 3 steps down to dial 0. With Link off Cutoff 2 and its matrix stop the same way. Checked at notes 48 and 72,
+  keyfollow 0, 64 and 127, LFO 2 to Cutoff 1 (below the first stop). Not yet certain: whether a linked Filter 2's own
+  matrix modulation is inside the first stop.
 - Env Amount: three slopes, 0.5, 1 and 1.25 dial units per step (`env_amount`), reaching 128 at the top, where 127 reads as 128 - a double step from 126, as the reference's cutoff word shows for both filters (2026-12-01).
 - A filter envelope's attack is a straight line in time, but on its own curve: exactly 8 times the amplifier's time at 64, drawing level with it near 120 (`attack_rate`). Decay and release are the amplifier's.
 - Only the amplifier's sustain is curved. A filter envelope's sustain is a straight line in its dial; envelopes 3 and 4 likewise. Both arithmetics take these laws, and the others' Attack, from tiEnvelope (notes §4, §7) since 2026-12-02; Float's own overrides here (a bare line without the floor, an Attack table) are gone.
@@ -250,8 +303,15 @@ On the instrument the two settings give the same sweep, within a hertz of bright
 2 in bank C's CuttaD6, 2026-11-08). Before this a Mono LFO ignored Env Mode and ran free, which left that sound's
 filter sweep out. What a chord does with a Mono LFO in Env Mode was not checked.
 
+## 12b. A key-triggered Mono LFO
+A Mono LFO with Keytrigger on restarts with each note, at the Keytrigger phase, as a per-voice one does - clocked or
+not. On the reference (A054's LFO 2: Mono, Clock 2/1, Keytrigger 1) the LFO word starts from the bottom at the note
+whether the note comes 0.1 s or 0.84 s after the load; ours had kept the clock's phase from the load, so a note played
+some time after loading found the filter elsewhere (2026-12-07). Not yet checked: whether a second note of a chord,
+or a legato note, restarts it too.
+
 ## 13. Unison
-A stack is at most six voices. Each stands at a place from -1 to 1, not quite evenly (four are at -1, -0.5, 0.5, 1), which sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune is 24 cents at full, 10 at 96, 4.6 at 64. Unison LFO Phase moves every second voice by (byte - 64) x 2.8125 degrees, so 64 is no offset. With an LFO both clocked and in Env Mode, every second voice of a stack holds that LFO at its top instead of running it. A Single older than the TI format (byte 0 below 12) keeps Unison in page A 97-100.
+A stack is at most six voices. Each stands at a place from -1 to 1, not quite evenly (four are at -1, -0.5, 0.5, 1), which sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune is 24 cents at full, 10 at 96, 4.6 at 64. The stack is built in pairs from the centre out: each pair stands at -x and +x, the innermost first, and an odd stack's first voice stands alone at the centre. The pairs carry the LFOs' phases (2026-12-07, from the instrument's own per-voice phase words): the innermost pair starts its poly LFOs as a single voice would (free-running, or from the key-triggered phase); the next pair starts a free-running LFO from a fixed 0.71875 of a cycle and the one after from 0.09375, every note. For the LFOs an odd stack's centre stands outside the pairs: its outer two voices are the innermost pair, and the centre runs as a single voice would. The second voice of each pair takes its partner's phase moved by Unison LFO Phase, (byte - 64) x 2.8125 degrees, so 64 is no offset; the centre, and a voice played without unison, takes none (A020 and A043, Phase 81 and 127 on one voice: 4.4 -> 0.9 and 5.1 -> 2.1). The hold below still treats the centre as a second voice: a single voice with an LFO clocked and in Env Mode (A116, B112) scores better pinned. Traced on three-voice stacks 2026-12-07 (A059, B094, J075, L014, S115): all three voices on one phase, and in S115 (phase byte 126) one voice alone half a cycle away; before this the centre took the offset and the outer pair the fixed phase. Not yet certain: in J075 and L014 the outer pair runs a little behind the centre, by an amount that grows with the LFO's rate (a tenth of a cycle at rate 92), which ours does not do; and the fixed phases of later pairs are now unchecked in any stack. With an LFO both clocked and in Env Mode, the second voice of each pair holds that LFO at its top instead of running it. Before this every voice of a stack took the first voice's phase and the odd voices the offset: an LFO into Filter Gain under unison (B094's pair of settings) opened and shut half a cycle away from the instrument. The fixed phases are the same for a triangle and a square and at two rates. A key-triggered or Env Mode LFO is then put back at the top of its cycle in every voice of the stack, so for those only the offset differs between voices. Not yet certain: LFO 2 and 3 checked only at the second pair. A Single older than format 11 keeps Unison in page A 97-102; the upgrade moves it (tiUpgrade notes).
 
 Pan Spread gives a stack voice an offset o = 2 x place x Spread / 127, at most 1 either way, so it is full from 64 up.
 With p the voice's own pan (Panorama, Pan modulation and Pan Velocity together), the voice sits at p + o + |o| x p,
@@ -265,8 +325,7 @@ In Split the two filters' outputs take the places of a two-voice stack: Filter 1
 §13's rule from the voice's own pan with o = -/+ 2 x Spread / 127 (full from 64), whether Unison is on or not. So Spread 0
 puts both sides in the middle (a mono sound), 64 and above sends Filter 1 hard left and Filter 2 hard right, and Panorama
 moves both: at Panorama 32 and Spread 127 both are hard left. The voices of a stack take no places of their own in Split -
-none is offset and none is turned down at the edges - so they sit together on the sides. A Single older than the TI format
-reads Spread from page A 99, as Unison does. Against reference renders (Osc 1 or Osc 2 alone, open filter, Filter Balance
+none is offset and none is turned down at the edges - so they sit together on the sides. Against reference renders (Osc 1 or Osc 2 alone, open filter, Filter Balance
 0 or 127): Spread 0, 16, 32, 64, 127, Panorama 32 and 96, with and without a two-voice stack: within 0.4 dB on each side,
 the stack's own level apart (1.2 dB hot, as outside Split). Eastside D023 (Spread 0) had played hard left (2026-12-01).
 SPLIT_GAIN is 1.28 at a hard-panned side, the level it had when Split ignored the pan.
@@ -355,17 +414,19 @@ cycle late, and under Sync was still a triangle. Now within 0.002 of the instrum
 before). D022 8.1 -> 3.7, D021 4.8 -> 3.8, D015 5.3 -> 4.3.
 
 ## 15. Punch
-A decaying offset added to the oscillators, ahead of their high pass and the filters: full size from the start, its level the Punch dial read through the amplifier's sustain curve (the instrument's Punch handler calls that same curve) times Osc Volume, not Balance, its sign that of the wave's first sample, taken without the correction at a wave's edge. Its time constant is 0.4 ms at note 36, 2.4 times shorter an octave up - by the note as transposed, not the key: Eat Bass (Transpose -24) at C3 decays as C1 does. Against the instrument, the click alone (Punch 32-127 minus Punch 0) correlates 0.998 at four transpositions, its size within 1% at Punch 32-96 (4% over at 127). The power law it replaced (Punch^1.6) was 1.5 times too small at Punch 32.
+A decaying offset added to the oscillators after their emphasis (§7h) and ahead of the filters: full size from the start, its level the Punch dial read through the amplifier's sustain curve (the instrument's Punch handler calls that same curve) times Osc Volume, not Balance, its sign that of the wave's first sample, taken without the correction at a wave's edge. Its time constant is 0.4 ms at note 36, 2.4 times shorter an octave up - by the note as transposed, not the key: Eat Bass (Transpose -24) at C3 decays as C1 does. Against the instrument, the click alone (Punch 32-127 minus Punch 0) correlates 0.998 at four transpositions, its size within 1% at Punch 32-96 (4% over at 127). The power law it replaced (Punch^1.6) was 1.5 times too small at Punch 32.
 
 ## 16. Analog Boost
-A low shelf at the output. Intensity sets the lift, up to about 6 dB; Tune moves its corner and takes the lift down as it rises. The small dip at the very top is not reproduced. The other character types are not built.
+Moved to the effects, Character's place after the distortion and Patch Volume (tiEffects notes §5), 2026-12-06.
 
 ## 17. Saturation
+The voice runs upside down against the instrument's until the output turns it over (§7), so each curve is applied mirrored, -f(-x): the same curve on the instrument's own signal. It matters for the curves that are not odd - the Digital ones and the Rectifier - and shows as the sign of the DC they make: on B094, D050 and A116 the instrument's DC after the saturation has the opposite sign to what ours made before the mirror and the same sign after it (2026-12-06; it is still larger than the instrument's, 0.15-0.18 of rms against 0.06-0.14). The Shaper's sine and the analogue ladder's curve are odd and are unchanged by it. The distortion in the effects comes after the output's turn and is not mirrored.
+
 On Filter 1's output, before the mix, so Filter 2 on its own hears none of it. The analog modes have no saturation stage at all.
 
 Above Osc Volume 64 the drive sets two things across nine points: the gain into the curve, 0.125 up to 1 in equal ratios, and a make-up gain out of it, its own for each curve. Curves 1-4 are arctangents, a different one each side of zero. Digital is a hard limit well below full scale. Rectifier blends from the signal to a folded form of it. Shaper is a sine of the driven signal, its level falling by a quarter across the drive. Rate Reducer (9, and 10 with key follow) follows the Distortion curve of that name (tiEffects §2), with drive as Intensity.
 
-Bit Reducer (8) rounds to a step set over nine points of drive: the step is 1 / (16384 n) in the instrument's units, n running 1/16, 1/32, 1/64, 1/128, 1/192, 1/256, 1/384, 1/512, 1/1024 and interpolated between. Its harmonics cannot be compared closely with reference renders (rounding a saw makes them depend on the exact level and phase), but its level is within 0.6 dB.
+Bit Reducer (8) rounds to a step set over nine points of drive: the step is 2 / (16384 n) in the instrument's units, n running 1/16, 1/32, 1/64, 1/128, 1/192, 1/256, 1/384, 1/512, 1/1024 and interpolated between, in n (1/step) as the table holds it. Its harmonics cannot be compared closely with reference renders (rounding a saw makes them depend on the exact level and phase), but its level can: a loud signal keeps its level whatever the step, and only a quiet one shows how coarse the step is. With Resonance high the filter's output is quiet, and at Osc Volume 125-127 the step passes it and the reference falls 15-25 dB (B120 Voltage, whose Osc 1 cut out for most of each note). Against reference renders at Resonance 0, 64, 96 and 110 and Osc Volume 100-127, the factor 2 is the best single one (1.75 and 2.25 both worse): within 0.8 dB at Resonance 0 and 0.3 dB at 64, and at 96 to Osc Volume 123. Above that the reference keeps a floor 47-50 dB down where ours rounds to silence; that floor is not modelled. The step had been half this (2026-12-06), so a quiet filter never fell silent at all.
 
 Low Pass and High Pass (11 and 13, and 12 and 14 with key follow) are bilinear one-poles: low pass y = q (x + x[-1]) + (1 - 2q) y[-1], high pass y = (1 - q)(x - x[-1]) + (1 - 2q) y[-1]. The corner moves over the digital filters' 32 third-octave points (tiFilter notes §1), from 19.7 Hz to 22969 Hz, q = t / (1 + t) with t = tan(pi f / rate) at each point and interpolated between them. The point is 31 x control, the control 1 - drive for low pass and drive for high pass, so low pass closes and high pass opens as Osc Volume rises above 64; key follow adds (note - 60) x 0.535 / 128, about half an octave of corner per octave of note. Against reference renders, a saw at Osc Volume 72-120 and notes 48 and 72: levels within 0.7 dB and harmonics within 1 dB where the oscillator itself agrees (median error 0.95 dB, was 2.9).
 
@@ -432,7 +493,15 @@ a bipolar LFO at full amount swings it 64 steps either way. The other effects de
 (§22). See tiEffects notes §25a.
 
 ## 23. Pulse width under modulation
-The dial covers the upper half of the width, but modulation carries it on through the square to the narrow side, so the value is limited to -127 to 127 and not 0 to 127.
+The dial covers the upper half of the width. The matrix (and LFO 3's fixed width destination) moves the dial and stops
+at its ends, 0 to 127, as other matrix destinations do (§22). The dedicated routes - LFO 1 to Pulse Width and Velocity
+to Pulse Width - are added after that and carry the width on through the square to the narrow side, the sum limited to
+-127 to 127. Checked 2026-12-07 against the reference as steady tones, Osc 1 alone at Shape 127: velocity through two
+matrix slots pushing ±200 steps from widths 0, 64 and 127 (below 0 the reference holds the square's level, -23.6 dB,
+however far it is pushed; above 127 both silent at the same points), Velocity to Pulse Width and a held LFO 1 square
+pushing below 0 (both carry on to the narrow side, within 0.2 dB). Not yet certain: LFO 1 at full depth from width 0
+(the reference is 49 dB down, not silent), and LFO 3 counted with the matrix only because A031, A069 and B037 score
+best so (25.6/25.3/23.0 -> 3.7/3.4/3.0).
 
 ## 24. Pitch limit
 An oscillator's Semi and its matrix pitch modulation are added, and the sum stops at 48 semitones either way.

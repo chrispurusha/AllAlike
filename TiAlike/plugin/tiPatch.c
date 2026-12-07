@@ -28,6 +28,7 @@
 #include <strings.h>
 
 #include "tiPatch.h"
+#include "tiUpgrade.h"
 
 #include <sys/stat.h>
 
@@ -513,30 +514,15 @@ int ti_patch_read_file(const char * path, uint8_t(*singles)[TI_SINGLE_LENGTH], i
     return count;
 }
 
-// notes §3a: a Single older than the TI format keeps a few settings where its format had them
-#define TI_FORMAT    (12)
-
-static uint16_t carried_at(size_t k, const uint8_t single[TI_SINGLE_LENGTH]) {
-    uint16_t at = kCarried[k].at;
-
-    if (single[PAGE_A] >= TI_FORMAT) {
-        return at;
-    }
-
-    if (at == (PAGE_B + 15)) {
-        return PAGE_B + 1;                      // Arp Mode
-    }
-
-    if ((at >= (PAGE_D + 120)) && (at <= (PAGE_D + 123))) {
-        return (uint16_t)(PAGE_A + 97 + (at - (PAGE_D + 120)));   // Unison voices, detune, spread, phase
-    }
-    return (at == (PAGE_A + 50)) ? (PAGE_A + 38) : at;   // Ring
+// notes §3a: a Single in an older format, brought up to the current one as it arrives
+void ti_patch_upgrade(uint8_t single[TI_SINGLE_LENGTH]) {
+    ti_single_upgrade(&single[PAGE_A], &single[PAGE_B], &single[PAGE_C], &single[PAGE_D]);
 }
 
 void ti_patch_from_single(const uint8_t single[TI_SINGLE_LENGTH], double normalized[kTiParamCount]) {
     for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {
         int32_t steps = gTiParams[kCarried[k].paramId].stepCount;
-        int32_t value = single[carried_at(k, single)] & kCarried[k].mask;
+        int32_t value = single[kCarried[k].at] & kCarried[k].mask;
 
         value                           = (value > steps) ? steps : value;
         normalized[kCarried[k].paramId] = (double)value / steps;
@@ -600,7 +586,7 @@ void ti_patch_to_single(const double normalized[kTiParamCount], const uint8_t * 
         if ((base != NULL) && (value == lround(was[kCarried[k].paramId] * steps))) {
             continue;
         }
-        uint16_t at    = carried_at(k, out);
+        uint16_t at    = kCarried[k].at;
 
         out[at] = (uint8_t)((out[at] & ~kCarried[k].mask) | ((uint8_t)value & kCarried[k].mask));
     }

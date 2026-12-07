@@ -144,7 +144,7 @@ static double classic_mix(double shape) {
 }
 
 static double classic_duty(double width) {
-    return 0.5 + (0.5 * fmin(fmax(width, -127.0), 127.0) / 127.0);
+    return 0.5 - (0.5 * fmin(fmax(width, -127.0), 127.0) / 127.0);   // notes §1: low first, as the instrument has it
 }
 
 double ti_osc_classic(int wave, double shape, double width, double phase, double increment) {

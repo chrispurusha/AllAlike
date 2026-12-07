@@ -7,3 +7,4 @@ The current implementation is temporary scaffolding and has not been validated a
 - Replace this list with checks against measured Prophecy behaviour as the engine is implemented.
 - First playable version (2026-11-21): Filter 1 (THRU/LPF/HPF/BPF/BRF, Cutoff, Resonance) by ear against the Prophecy, in Maths FIXED and FLOAT; the Amp EG's eight controls
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
+- Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
