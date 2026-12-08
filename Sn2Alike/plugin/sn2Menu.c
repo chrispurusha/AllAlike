@@ -235,10 +235,10 @@ static void open_help_menu(tCoord anchor) {
         "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "About Sn2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "About Sn2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
     items[3] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
