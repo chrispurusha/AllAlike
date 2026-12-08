@@ -67,9 +67,9 @@ typedef struct {
     uint32_t  distAt[2];
     // notes §3: the phaser
     double    phaseLfo;
-    double    apX[2][12], apY[2][12];
-    double    phaserLast[2];
-    double    apCoeff[2][12];
+    double    apState[2][6][4];   // each section's last two inputs and last two outputs
+    double    phaserLast[2];      // each side's output a sample ago, fed back into its input
+    double    apA1[2], apA2[2];   // notes §14: each side's coefficients, the same for all its sections
     uint32_t  phaserLeft;
     // notes §5: the character curves
     tTiBiquad character[8];
@@ -97,6 +97,7 @@ typedef struct {
     double    delayColour;     // notes §25a: Colour as the matrix moves it, unrounded; below 0, the byte
     double    delayColourNow;  // the value this block uses
     double    delaySendDial;   // notes §8: Send as the dial has it, which sets the dry level; below 0, the byte
+    double    delayTime;       // tiVoices notes §22c: Delay Time as the matrix moves it, unrounded; below 0, the byte
     tTiLfo    delayLfo;        // notes §8a
     double    tapeBand[4][4];  // notes §8b: Bandwidth's two high-pass and two low-pass poles - each line's loop, then each line's input
     double    tapeAt[2];       // its two read points, in samples, gliding

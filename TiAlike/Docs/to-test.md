@@ -2,6 +2,8 @@
 
 Built but not yet checked by ear or in a host. Confirmed: delete the line. Failed: move it to `todo.md`.
 
+- On the MPC: parameter 0 is the spare "-", Voices shows its own value after loading and stays there, and chords no longer cut each other short (2026-12-08)
+- The effects sleep (voices notes §41): a sound with a long delay or reverb, a note, then silence - the echoes and the tail play out whole, nothing clicks when the next note wakes them; on the MPC, the idle CPU should drop on such sounds (2026-12-08)
 - Presets > Load Preset / Store Preset to...: the browser reads Bank A-W, Loc 001-128 (as A001-W128), names without the slot prefix; A-Z sorts by name (2026-11-06)
 - ***FIRST BUILD (2026-10-26)*** - load TiAlike in a host: the panel (OSC, FILTER, AMP, GLOBAL), dials and lists, a chord at
   Voice Limit 16 and 2 (the oldest voice is taken), Cutoff and Reso by ear, both formats.
@@ -64,3 +66,8 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - By ear against the instrument (2026-12-06): V037 Fearless and V038 Fellacio (Analog Boost after the distortion, now level); R034 Fingers, Riptide HS (G090), W077, C004, K017 (ring with Sync, the ring's sign and the pulse turned over); any Classic pulse with Sync at Pulse Width away from 0
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
 - Float envelopes update as Fixed's do (2026-12-07, tiEnvelope notes §7a): Attack 0 notes, arpeggios and re-struck notes in Float by ear against Fixed (T076, U048, O062, W010); B092 with Anti-alias off (Noise FM under sync, tiOsc notes §9a)
+- G029 by ear (2026-12-07, voices notes §22c): no pitch wobble with the delay on; any Single with an LFO on Delay Time glides rather than blips
+- Phaser rebuilt as the instrument's (2026-12-07): G029 and other phaser sounds by ear, and the Chorus's slow rates (below Rate 32 they are now much slower)
+- Held first note (2026-12-07, voices notes §39): a mono Single, a key pressed twice from two sources or overlapping clip notes, then let go - nothing left sounding; Prev/Next while holding a key onto an arpeggiator Single and back
+- Pressure (Global, PLUG-IN, 2026-12-08, tiPlugin notes §20): POLY with a poly-pressure keyboard - a matrix slot on Chan Pressure moves only the pressed key's note; CHANNEL unchanged; MPE from the Osmose in Ableton with MPE on for the plug-in - each note's pressure and lateral bend its own (does Live deliver a VST3's member channels through the MIDI mapping? if not, try the AU)
+- GLOBAL Aftertouch Off (2026-12-08): on the MPC, a sound with pressure in it no longer changes when a pad is pressed; On behaves as before. Checked offline: with Off, pressure changes none of bank A

@@ -173,7 +173,7 @@ static inline int64_t sn2_normf(tSn2Dsp * d, int64_t acc, int32_t s) {   // keep
 }
 
 // notes §2: address arithmetic - linear, or wrapping within a block of a power of two
-static inline uint32_t sn2_step(const tSn2Dsp * d, int reg, int32_t delta) {
+static inline uint32_t sn2_step_any(const tSn2Dsp * d, int reg, int32_t delta) {
     uint32_t r = d->r[reg], m = d->m[reg];
 
     if ((m & 0xFFFF) == 0xFFFF) {
@@ -188,6 +188,20 @@ static inline uint32_t sn2_step(const tSn2Dsp * d, int reg, int32_t delta) {
     uint32_t size = m + 1, base = r - (r % size);
 
     return base + (uint32_t)(((int64_t)(r - base) + delta + size) % size);
+}
+
+// notes §2a: every register's mode but r6's is fixed at start, so the generated code's literal reg folds this
+static inline uint32_t sn2_step(const tSn2Dsp * d, int reg, int32_t delta) {
+    if ((reg == 1) || (reg == 2)) {   // m = 0x7FFF: a block of 0x8000
+        uint32_t r = d->r[reg], base = r - (r % 0x8000u);
+
+        return base + (uint32_t)(((int64_t)(r - base) + delta + 0x8000) % 0x8000);
+    }
+
+    if (reg != 6) {                   // m = 0xFFFF: linear
+        return (d->r[reg] + (uint32_t)delta) & 0xFFFFFFu;
+    }
+    return sn2_step_any(d, reg, delta);
 }
 
 #endif // __SN2_DSP_H__

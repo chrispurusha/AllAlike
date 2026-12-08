@@ -28,6 +28,9 @@
 #define LFO3_FADE_SCALE       (46875.0 / (16.0 * TI_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
 
 #define SMOOTH_S              (2048.0 / 46875.0)          // notes §5
+#define FX_QUIET              (1e-6f)                     // notes §41
+#define FX_SLEEP_FRAMES       (TI_DELAY_LINE + TI_REVERB_PRE + TI_REVERB_LINE)
+#define MPE_BEND_SEMITONES    (48.0)                      // notes §40: MPE's default per-note bend range
 #define SUB_BLOCK             (32u)                       // notes §4
 #define DC_BLOCK_POLE         (0.998058)                  // notes §7: on the summed voices, at 44.1 kHz
 #define EMPHASIS_FULL_TOP     (128.7676)                  // notes §7h: the pitch, in notes, where the emphasis has gone
@@ -113,6 +116,7 @@ enum {
     kDstLfo3Amount    = 58,
     kDstNoiseColor    = 91,
     kDstDelayColor    = 92,
+    kDstDelayTime     = 68,
     kDstRing          = 90,
     kDstPunch         = 89,
     kDstOsc3Volume    = 97,
@@ -383,6 +387,26 @@ void ti_voices_set_limit(tTiVoices * v, uint32_t limit) {
 
 static bool arp_on(const tTiVoices * v);
 
+// notes §40: every sounding voice on the key - a unison stack has several
+void ti_voices_key_pressure(tTiVoices * v, uint8_t note, double value) {
+    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+        if (v->voice[i].active && v->voice[i].gate && (v->voice[i].note == note)) {
+            v->voice[i].keyPressure = value;
+        }
+    }
+}
+
+// notes §40: in MPE a member channel's pressure and bend are its own notes'; otherwise any channel's are the channel's
+void ti_voices_channel_control(tTiVoices * v, uint8_t channel, tTiControlId id, double value) {
+    if ((v->pressureMode != eTiPressureMpe) || (channel == 0) || (channel >= TI_MIDI_CHANNELS)) {
+        ti_voices_control(v, id, value);
+    } else if (id == eTiCtlPressure) {
+        v->mpePressure[channel] = value;
+    } else if (id == eTiCtlBend) {
+        v->mpeBend[channel] = value;
+    }
+}
+
 void ti_voices_control(tTiVoices * v, tTiControlId id, double value) {
     bool lifted = (id == eTiCtlHold) && (v->control[id] >= 0.5) && (value < 0.5) && !arp_on(v);   // notes §33: with the arpeggiator the pedal is its Hold
 
@@ -488,6 +512,8 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
     vc->active            = true;
     vc->gate              = true;
     vc->note              = note;
+    vc->channel           = v->noteChannel;
+    vc->keyPressure       = 0.0;
     vc->velocity          = velocity;
     vc->releaseVelocity   = 1.0f;
     vc->detune            = detune;
@@ -657,8 +683,23 @@ static void trigger_note(tTiVoices * v, uint8_t note, float velocity, bool retri
     }
 }
 
+// notes §39: a key leaves the list of keys down, every place it stands in it
+static void forget_held(tTiVoices * v, uint8_t note) {
+    uint32_t kept = 0u;
+
+    for (uint32_t i = 0; i < v->heldCount; i++) {
+        if (v->held[i] != note) {
+            v->held[kept++] = v->held[i];
+        }
+    }
+
+    v->heldCount = kept;
+}
+
 static void play_note_on(tTiVoices * v, uint8_t note, float velocity) {
     bool mono       = (v->sound.a[94] >= 1) && (v->sound.a[94] <= 4);
+
+    forget_held(v, note);   // notes §39: a key pressed again without a release is down once
     bool legato     = mono && (v->heldCount > 0u);
 
     if (v->heldCount < 128u) {
@@ -676,13 +717,7 @@ static void play_note_on(tTiVoices * v, uint8_t note, float velocity) {
 static void play_note_off(tTiVoices * v, uint8_t note, float velocity) {
     bool mono = (v->sound.a[94] >= 1) && (v->sound.a[94] <= 4);
 
-    for (uint32_t i = 0; i < v->heldCount; i++) {
-        if (v->held[i] == note) {
-            memmove(&v->held[i], &v->held[i + 1], v->heldCount - i - 1);
-            v->heldCount--;
-            break;
-        }
-    }
+    forget_held(v, note);
 
     // notes §10: a mono voice falls back to the last key still down
     if (mono && (v->heldCount > 0u)) {
@@ -719,9 +754,12 @@ void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity) {
     }
 }
 
+// notes §39: a release reaches both lists, whichever took the key - the sound may have changed while it was down
 void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity) {
+    ti_arp_key(&v->arp, v->sound.b, note, velocity, false);
+
     if (arp_on(v)) {
-        ti_arp_key(&v->arp, v->sound.b, note, velocity, false);
+        forget_held(v, note);
     } else {
         play_note_off(v, note, velocity);
     }
@@ -1336,9 +1374,36 @@ static double semitones_to_increment(const tTiVoices * v, double semitones, doub
     return 440.0 * pow(2.0, (semitones - 69.0 + (cents / 100.0)) / 12.0) / v->rate;
 }
 
+// notes §40: the channel's pressure, or the voice's own where the mode gives it one - whichever is the more
+static double voice_pressure(const tTiVoices * v, const tTiVoice * vc) {
+    double own = 0.0;
+
+    if (v->pressureOff) {
+        return 0.0;
+    }
+    if (v->pressureMode == eTiPressurePoly) {
+        own = vc->keyPressure;
+    } else if ((v->pressureMode == eTiPressureMpe) && (vc->channel > 0) && (vc->channel < TI_MIDI_CHANNELS)) {
+        own = v->mpePressure[vc->channel];
+    }
+    return fmax(v->control[eTiCtlPressure], own);
+}
+
+// notes §40: an MPE note's own bend, in semitones, on top of the channel's
+static double voice_bend(const tTiVoices * v, const tTiVoice * vc) {
+    if ((v->pressureMode != eTiPressureMpe) || (vc->channel == 0) || (vc->channel >= TI_MIDI_CHANNELS)) {
+        return 0.0;
+    }
+    return MPE_BEND_SEMITONES * v->mpeBend[vc->channel];
+}
+
 static double source_value(const tTiVoices * v, const tTiVoice * vc, const double * lfo, uint8_t source) {
     if (source == 0) {
         return 0.0;
+    }
+
+    if (source == (eTiCtlPressure + 1)) {
+        return voice_pressure(v, vc);
     }
 
     if (source <= eTiCtlCount) {
@@ -1606,7 +1671,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     double          unison      = vc->stack * ti_unison_cents(modded(uni[1], mod[kDstUnisonDetune])) / 100.0;
     uint8_t         smooth1     = modded(s->c[44], mod[kDstInterp1]);
     uint8_t         smooth2     = modded(s->c[64], mod[kDstInterp2]);
-    double          bend        = fabs(v->control[eTiCtlBend]) * ((v->control[eTiCtlBend] >= 0.0) ? bipolar(s->b[26]) : bipolar(s->b[27])) * 64.0;
+    double          bend        = (fabs(v->control[eTiCtlBend]) * ((v->control[eTiCtlBend] >= 0.0) ? bipolar(s->b[26]) : bipolar(s->b[27])) * 64.0) + voice_bend(v, vc);
     double          env         = vc->filterEnv.level;
     double          semi1       = note1 + bend + unison + pitch_offset(s->a[20], mod[kDstPitch1]) + vc->pitchFixed[0];
     double          semi2       = note2 + bend + unison + pitch_offset(s->a[25], mod[kDstPitch2]) + vc->pitchFixed[1] + ((detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale) / 100.0)
@@ -2080,9 +2145,9 @@ static void env_shape_mod(const uint8_t * base, const double * mod, int first, d
 static const struct {
     uint8_t dst, page, at;
 } kFxDst[] = {
-    { 62, 0, 105}, { 63, 0, 106}, {            64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, { 67, 0, 113}, { 68, 0, 114}, { 69, 0, 115},
-    { 70, 0, 116}, { 71, 0, 117}, {kDstDelayColor, 0, 119}, {95, 1, 101}, {102, 1,  85}, {103, 1,  86}, {104, 1,  87}, {105, 1,  88},
-    {106, 1,  89}, {117, 1,  92}, {           118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {109, 2,   5}, {110, 2,   6}, {111, 2,   7},
+    { 62, 0, 105}, { 63, 0, 106}, {            64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, { 67, 0, 113}, {kDstDelayTime, 0, 114}, { 69, 0, 115},
+    { 70, 0, 116}, { 71, 0, 117}, {kDstDelayColor, 0, 119}, {95, 1, 101}, {102, 1,  85}, {103, 1,  86}, {          104, 1,  87}, {105, 1,  88},
+    {106, 1,  89}, {117, 1,  92}, {           118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {109, 2,   5}, {          110, 2,   6}, {111, 2,   7},
     { 96, 2,  21}, { 78, 2,  25}, {            79, 2,  23}, {81, 2,  24},
 };
 
@@ -2361,6 +2426,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
     v->effects.delayColour   = dial_moved(s->a[119], v->fxMod[kDstDelayColor]); // notes §22b
     v->effects.delaySendDial = s->a[113];
+    v->effects.delayTime     = dial_moved(s->a[114], v->fxMod[kDstDelayTime]);  // notes §22c
 #ifdef TI_STATE_DUMP
     static float dryL[8192], dryR[8192];
     uint32_t     kept    = (frames < 8192u) ? frames : 8192u;
@@ -2368,7 +2434,23 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     memcpy(dryL, left, kept * sizeof(float));
     memcpy(dryR, right, kept * sizeof(float));
 #endif
-    ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91] + (MOD_DEPTH * v->fxMod[kDstVolume]), 1.0)), left, right, frames);   // notes §7
+    float        heard   = 0.0f;
+
+    for (uint32_t f = 0; f < frames; f++) {
+        heard = fmaxf(heard, fmaxf(fabsf(left[f]), fabsf(right[f])));
+    }
+
+    if ((heard > FX_QUIET) || (v->fxQuietFrames < FX_SLEEP_FRAMES)) {   // notes §41
+        float made = 0.0f;
+
+        ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91] + (MOD_DEPTH * v->fxMod[kDstVolume]), 1.0)), left, right, frames);   // notes §7
+
+        for (uint32_t f = 0; f < frames; f++) {
+            made = fmaxf(made, fmaxf(fabsf(left[f]), fabsf(right[f])));
+        }
+
+        v->fxQuietFrames = ((heard <= FX_QUIET) && (made <= FX_QUIET)) ? (v->fxQuietFrames + frames) : 0u;
+    }
 #ifdef TI_STATE_DUMP
     ti_voices_tap_mix(dryL, dryR, left, right, kept);
 #endif

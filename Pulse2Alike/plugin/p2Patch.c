@@ -176,12 +176,32 @@ const char * p2_patch_sounds_folder(void) {
     return folder;
 }
 
+#if defined (__linux__)
+#include "synthlibPluginFiles.h"
+
+// on the MPC: the user's AllAlike Presets/Pulse2Alike.syx at the top of the drive, else Content/ in the plug-in's own folder
+// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
+const char * p2_presets_path(void) {
+    static char path[1024];
+    char        dir[1024];
+
+    if (synthlib_plugin_user_bank((const void *)p2_presets_path, 4, "AllAlike Presets", "Pulse2Alike", path, sizeof(path))) {
+        return path;
+    }
+    if (!synthlib_plugin_library_dir((const void *)p2_presets_path, 2, dir, sizeof(dir))) {
+        return "";
+    }
+    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
+    return path;
+}
+#else
 const char * p2_presets_path(void) {
     static char path[1024];
 
     snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
     return path;
 }
+#endif
 
 const char * p2_presets_voices_path(void) {
     static char path[1024];
@@ -659,8 +679,10 @@ void p2_random_sound(uint32_t * seed, uint8_t dump[P2_DUMP_LENGTH]) {
         do {
             r = random_next(seed) & 0x7F;
         } while ((r < kRandomRange[b][0]) || (r > kRandomRange[b][1]));
+
         s[b] = (uint8_t)r;
     }
+
     s[112] = 1;
     memcpy(s + P2_SOUND_NAME_OFFSET, kName, sizeof(kName) - 1);
     r      = random_next(seed);
@@ -706,6 +728,7 @@ void p2_random_sound(uint32_t * seed, uint8_t dump[P2_DUMP_LENGTH]) {
     for (b = 1; b < (P2_DUMP_LENGTH - 2); b++) {
         sum += dump[b];
     }
+
     dump[P2_DUMP_LENGTH - 2] = (uint8_t)(sum & 0x7F);
 }
 

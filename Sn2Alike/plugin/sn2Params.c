@@ -116,7 +116,7 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamEqBass,           "EQ Bass",                 "Bass",     eSynthLibUnitGeneric,   0.0,          127.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEqTreble,         "EQ Treble",               "Treble",   eSynthLibUnitGeneric,   0.0,          127.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamPitchBend,        "Pitch Bend",              "Bend",     eSynthLibUnitGeneric,   0.0,            1.0,                         0.5,                  0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
-    {kSn2ParamModWheel,         "Mod Wheel",               "Wheel",    eSynthLibUnitGeneric,   0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                         },
+    {kSn2ParamModWheel,         "Mod Wheel",               "Wheel",    eSynthLibUnitGeneric,   0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                          },
     {kSn2ParamOsc1BendRange,    "Osc 1 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,           12.0,                 14.0 / 24.0,                 24, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamOsc2BendRange,    "Osc 2 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,           12.0,                 14.0 / 24.0,                 24, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamOsc3BendRange,    "Osc 3 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,           12.0,                 14.0 / 24.0,                 24, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -288,6 +288,18 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamNoiseHardWheel,   "Noise Wheel Soften",      "Wheel",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpOn,            "Arp On",                  "Arp",      eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpBank,          "Arp Pattern Bank",        "Bank",     eSynthLibUnitIndexed,   0.0,            2.0,                    0.000000,                  2, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpPattern,       "Arp Pattern",             "Pattern",  eSynthLibUnitGeneric,   0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kSn2ParamArpSync,          "Arp Sync",                "Sync",     eSynthLibUnitIndexed,   0.0,           34.0,                    0.117647,                 34, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpGate,          "Arp Gate",                "Gate",     eSynthLibUnitIndexed,   0.0,            3.0,                    0.666667,                  3, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpOctaves,       "Arp Octaves",             "Octaves",  eSynthLibUnitIndexed,   0.0,            3.0,                    0.000000,                  3, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpFill,          "Arp Fill In",             "Fill In",  eSynthLibUnitIndexed,   0.0,            5.0,                    1.000000,                  5, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpVelocity,      "Arp Velocity",            "Velocity", eSynthLibUnitIndexed,   0.0,            3.0,                    1.000000,                  3, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpKeysync,       "Arp Keysync",             "Keysync",  eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpQuantise,      "Arp Quantise",            "Quantise", eSynthLibUnitIndexed,   0.0,            4.0,                    1.000000,                  4, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpLatch,         "Arp Latch",               "Latch",    eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamArpLatchType,     "Arp Latch Type",          "Type",     eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -622,6 +634,34 @@ static const tSn2Control kPan[]             = {
     {kSn2ParamPanDepth,   "Depth",   eTiControlDial,   127, 0.0, NULL  },
     {kSn2ParamPanEffects, "Effects", eTiControlChoice,   1, 0.0, kOffOn},
 };
+static const char *const kArpBanks[]        = {"MONO", "POLY", "USER"};
+static const char *const kArpSyncs[]        = {"OFF", "32 T", "32", "16 T", "16", "8 T", "16 .", "8", "4 T", "8 .", "4", "2 T", "4 .", "2", "1B T", "2 .", "1B", "2B T", "1B .", "2B", "4B T", "3B", "5B T", "4B", "3B .", "7B T", "5B", "8B T", "6B", "7B", "5B .", "8B", "6B .", "7B .", "8B ."};
+static const char *const kArpGates[]        = {"25%", "50%", "75%", "99%"};
+static const char *const kArpOctaves[]      = {"1", "2", "3", "4"};
+static const char *const kArpFills[]        = {"OFF UP", "ON UP", "OFF DOWN", "ON DOWN", "OFF PLAY", "ON PLAY"};
+static const char *const kArpVelocities[]   = {"PLAYED", "FULL", "HALF", "PROG"};
+static const char *const kArpQuantises[]    = {"OFF", "MODE 1", "MODE 2", "MODE 3", "MODE 4"};
+static const char *const kArpLatchTypes[]   = {"CONSTANT", "PATTERN"};
+static const tSn2Control kArp[]             = {
+    {kSn2ParamArpOn,      "Arp",     eTiControlChoice,   1, 0.0, kOffOn     },
+    {kSn2ParamArpBank,    "Bank",    eTiControlChoice,   2, 0.0, kArpBanks  },
+    {kSn2ParamArpPattern, "Pattern", eTiControlDial,   127, 0.0, NULL       },
+    {kSn2ParamArpOctaves, "Octaves", eTiControlChoice,   3, 0.0, kArpOctaves},
+    {kSn2ParamArpFill,    "Fill In", eTiControlChoice,   5, 0.0, kArpFills  },
+};
+static const tSn2Control kArpRhythm[]       = {
+    {kSn2ParamArpSync,      "Sync",     eTiControlChoice, 34, 0.0, kArpSyncs     },
+    {kSn2ParamArpGate,      "Gate",     eTiControlChoice,  3, 0.0, kArpGates     },
+    {kSn2ParamArpVelocity,  "Velocity", eTiControlChoice,  3, 0.0, kArpVelocities},
+    {kSn2ParamArpKeysync,   "Keysync",  eTiControlChoice,  1, 0.0, kOffOn        },
+    {kSn2ParamArpQuantise,  "Quantise", eTiControlChoice,  4, 0.0, kArpQuantises },
+    {kSn2ParamArpLatch,     "Latch",    eTiControlChoice,  1, 0.0, kOffOn        },
+    {kSn2ParamArpLatchType, "Type",     eTiControlChoice,  1, 0.0, kArpLatchTypes},
+};
+static const tSn2Section kArpPage[]         = {
+    {"ARPEGGIATOR", {0.55, 0.75, 0.40}, kArp,       COUNT(kArp)      },
+    {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm)},
+};
 #define COLOUR_EFFECTS    {0.65, 0.55, 0.85}
 static const tSn2Section kGlobalPage[]      = {
     {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices)  },
@@ -641,6 +681,7 @@ const tSn2Page           gSn2Pages[]        = {
     {"MOD",     kWheelPage,       COUNT(kWheelPage)      },
     {"LEVELS",  kLevelsPage,      COUNT(kLevelsPage)     },
     {"EFFECTS", kEffectsPage,     COUNT(kEffectsPage)    },
+    {"ARP",     kArpPage,         COUNT(kArpPage)        },
     {"GLOBAL",  kGlobalPage,      COUNT(kGlobalPage)     },
 };
 const uint32_t           gSn2PageCount      = sizeof(gSn2Pages) / sizeof(gSn2Pages[0]);

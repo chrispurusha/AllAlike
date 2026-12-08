@@ -2,6 +2,7 @@
 
 Built, not yet checked against the instrument or in a host. Confirmed → delete the line; failed → move it to `todo.md`.
 
+- The engine sleeps (plugin notes §70): after a long silence the next note starts cleanly (no click, no stale glide or filter sweep), with Hiss on it never sleeps, EXT IN audio wakes it, the arpeggiator keeps time; MPC idle CPU near zero (2026-12-08)
 - Load Preset / Open Patch / Init in a host (AU and VST3), notes held: one clean fade to the new sound, no old sound returning and no values arriving after
 - The pulse flip (Anomalies on): a narrow pulse played low then high sometimes sounds the complement; Anomalies off never
 - P500 by program change and from Presets > Load Preset: a new RANDOM sound each time (via another preset), playable, not P500*; Save keeps it
@@ -77,3 +78,4 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - HARDWARE Channel is a list, 1-16 (2026-11-22)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
+- GLOBAL Aftertouch Off (2026-12-08): on the MPC, a sound with pressure in it no longer changes when a pad is pressed; On behaves as before. Checked offline: with Off, pressure changes none of bank A

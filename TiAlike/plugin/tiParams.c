@@ -56,7 +56,7 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     // notes §3: not on the panel; the matrix reads them
     {kTiParamBend,                            "Pitch Bend",              "Pitch Bend",        eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamPressure,                        "Channel Pressure",        "Channel Pressure",  eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
-    {kTiParamWheel,                           "Mod Wheel",               "Mod Wheel",         eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                         },
+    {kTiParamWheel,                           "Mod Wheel",               "Mod Wheel",         eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                          },
     {kTiParamBreath,                          "Breath",                  "Breath",            eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0, SYNTHLIB_MIDI_BREATH,     SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamControl3,                        "Controller 3",            "Controller 3",      eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0,                        3, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamFoot,                            "Foot Pedal",              "Foot Pedal",        eSynthLibUnitGeneric,   0.0,           1.0,                                               0,                 0, SYNTHLIB_MIDI_FOOT,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
@@ -315,6 +315,38 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamSameNote,                        "Same Note",               "Same",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamHeadroom,                        "Headroom",                "Head",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamTails,                           "Tails",                   "Tails",             eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamPressureMode,                    "Pressure",                "Pressure",          eSynthLibUnitIndexed,   0.0,           2.0,                                             0.0,                 2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamMpePressure + 0,                 "MPE Pressure 2",          "Press 2",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 1,                 "MPE Pressure 3",          "Press 3",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 2,                 "MPE Pressure 4",          "Press 4",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 3,                 "MPE Pressure 5",          "Press 5",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 4,                 "MPE Pressure 6",          "Press 6",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 5,                 "MPE Pressure 7",          "Press 7",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 6,                 "MPE Pressure 8",          "Press 8",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 7,                 "MPE Pressure 9",          "Press 9",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 8,                 "MPE Pressure 10",         "Press 10",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 9,                 "MPE Pressure 11",         "Press 11",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 10,                "MPE Pressure 12",         "Press 12",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 11,                "MPE Pressure 13",         "Press 13",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 12,                "MPE Pressure 14",         "Press 14",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 13,                "MPE Pressure 15",         "Press 15",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpePressure + 14,                "MPE Pressure 16",         "Press 16",          eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 0,                     "MPE Bend 2",              "Bend 2",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 1,                     "MPE Bend 3",              "Bend 3",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 2,                     "MPE Bend 4",              "Bend 4",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 3,                     "MPE Bend 5",              "Bend 5",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 4,                     "MPE Bend 6",              "Bend 6",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 5,                     "MPE Bend 7",              "Bend 7",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 6,                     "MPE Bend 8",              "Bend 8",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 7,                     "MPE Bend 9",              "Bend 9",            eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 8,                     "MPE Bend 10",             "Bend 10",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 9,                     "MPE Bend 11",             "Bend 11",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 10,                    "MPE Bend 12",             "Bend 12",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 11,                    "MPE Bend 13",             "Bend 13",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 12,                    "MPE Bend 14",             "Bend 14",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 13,                    "MPE Bend 15",             "Bend 15",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamMpeBend + 14,                    "MPE Bend 16",             "Bend 16",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
+    {kTiParamAftertouch,                      "Aftertouch",              "Aftertouch",        eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -326,6 +358,7 @@ static const char *const kOffOn[]                       = {"OFF", "ON"};
 static const char *const kArithmetic[]                  = {"FLOAT", "FIXED"};
 static const char *const kSameNote[]                    = {"STACK", "PIANO"};
 static const char *const kHeadroom[]                    = {"-6 DB", "0 DB"};
+static const char *const kPressureModes[]               = {"CHANNEL", "POLY", "MPE"};
 static const char *const kModels[]                      = {"CLASSIC", "HYPER", "WAVE", "PWM", "GRAIN", "GRAIN+", "FORMANT", "FORM+"};
 static const char *const kUnison[]                      = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const char *const kSubShapes[]                   = {"SQUARE", "TRI"};
@@ -521,14 +554,16 @@ static const tTiControl  kAmp[]                         = {
     {kTiParamMaster, "Master", eTiControlDial, 127, 0.0, NULL},
 };
 static const tTiControl  kVoices[]                      = {
-    {kTiParamVoiceLimit, "Voices",     eTiControlDial,   TI_MAX_VOICES - 1, 1.0, NULL       },   // ../Docs/panel-layout.md
-    {kTiParamSameNote,   "Same Note",  eTiControlChoice,                 1, 0.0, kSameNote  },
-    {kTiParamAntiAlias,  "Anti-alias", eTiControlChoice,                 1, 0.0, kOffOn     },
-    {kTiParamArithmetic, "Maths",      eTiControlChoice,                 1, 0.0, kArithmetic},
-    {kTiParamHeadroom,   "Headroom",   eTiControlChoice,                 1, 0.0, kHeadroom  },
-    {kTiParamDelayOn,    "Delay",      eTiControlChoice,                 1, 0.0, kOffOn     },
-    {kTiParamReverbOn,   "Reverb",     eTiControlChoice,                 1, 0.0, kOffOn     },
-    {kTiParamTails,      "Tails",      eTiControlChoice,                 1, 0.0, kOffOn     },
+    {kTiParamVoiceLimit,   "Voices",     eTiControlDial,   TI_MAX_VOICES - 1, 1.0, NULL          }, // ../Docs/panel-layout.md
+    {kTiParamSameNote,     "Same Note",  eTiControlChoice,                 1, 0.0, kSameNote     },
+    {kTiParamAntiAlias,    "Anti-alias", eTiControlChoice,                 1, 0.0, kOffOn        },
+    {kTiParamArithmetic,   "Maths",      eTiControlChoice,                 1, 0.0, kArithmetic   },
+    {kTiParamHeadroom,     "Headroom",   eTiControlChoice,                 1, 0.0, kHeadroom     },
+    {kTiParamPressureMode, "Pressure",   eTiControlChoice,                 2, 0.0, kPressureModes},
+    {kTiParamAftertouch,   "Aftertouch", eTiControlChoice,                 1, 0.0, kOffOn        },
+    {kTiParamDelayOn,      "Delay",      eTiControlChoice,                 1, 0.0, kOffOn        },
+    {kTiParamReverbOn,     "Reverb",     eTiControlChoice,                 1, 0.0, kOffOn        },
+    {kTiParamTails,        "Tails",      eTiControlChoice,                 1, 0.0, kOffOn        },
 };
 static const tTiControl  kHardware[]                    = {
     {kTiParamHwLink, "Link", eTiControlChoice, 1, 0.0, kOffOn},

@@ -423,12 +423,32 @@ void nl3_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%d:%d", 1 + ((number - 1) / NL3_BANK_SIZE), 1 + ((number - 1) % NL3_BANK_SIZE));   // bank:program from 1, as the instrument shows them
 }
 
+#if defined (__linux__)
+#include "synthlibPluginFiles.h"
+
+// on the MPC: the user's AllAlike Presets/Nl3Alike.syx at the top of the drive, else Content/ in the plug-in's own folder
+// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
+const char * nl3_presets_path(void) {
+    static char path[1024];
+    char        dir[1024];
+
+    if (synthlib_plugin_user_bank((const void *)nl3_presets_path, 4, "AllAlike Presets", "Nl3Alike", path, sizeof(path))) {
+        return path;
+    }
+    if (!synthlib_plugin_library_dir((const void *)nl3_presets_path, 2, dir, sizeof(dir))) {
+        return "";
+    }
+    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
+    return path;
+}
+#else
 const char * nl3_presets_path(void) {
     static char path[1024];
 
     snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
     return path;
 }
+#endif
 
 // slots past what was found are Init, and each is addressed to its own place
 static void fill_and_address(uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH], int found) {

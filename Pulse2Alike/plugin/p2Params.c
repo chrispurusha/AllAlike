@@ -208,6 +208,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamControlXIn,      "Control X Value",      "CtrlXIn",   eSynthLibUnitGeneric,     0.0, 127.0, 0.000000,   0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kP2ParamThump,           "Thump",                "Thump",     eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamHeadroom,        "Headroom",             "Head",      eSynthLibUnitIndexed,     0.0,   1.0, 0.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamAftertouch,      "Aftertouch",           "Aftertouch", eSynthLibUnitIndexed,    0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -442,6 +443,8 @@ const char * const * p2_param_names(uint32_t id) {
 
         case kP2ParamHeadroom: return kNamesHeadroom;
 
+        case kP2ParamAftertouch: return kNamesHiss;   // OFF, ON
+
         default: return NULL;
     }
 }
@@ -592,6 +595,7 @@ static const tP2Control  kSection25[]     = {  // ../Docs/panel-layout.md
     {kP2ParamSameNote,   "Same Note", eP2ControlChoice,  1, 0.0, kNamesSameNote  },
     {                 0, NULL,        eP2ControlGap,     0, 0.0, NULL            },   // Anti-alias's place: Oversample does its job
     {kP2ParamHeadroom,   "Headroom",  eP2ControlChoice,  1, 0.0, kNamesHeadroom  },
+    {kP2ParamAftertouch, "Aftertouch", eP2ControlChoice, 1, 0.0, kNamesHiss      },
     {kP2ParamOversample, "OvrSmp",    eP2ControlChoice,  2, 0.0, kNamesOversample},
     {kP2ParamAnomalies,  "Anomalies", eP2ControlChoice,  1, 0.0, kNamesAnomalies },
     {kP2ParamHiss,       "Hiss",      eP2ControlChoice,  1, 0.0, kNamesHiss      },

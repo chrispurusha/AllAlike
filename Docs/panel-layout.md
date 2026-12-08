@@ -40,6 +40,8 @@ The last tab. Its sections, in this order:
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
    | Maths | FLOAT / FIXED | where the instrument's fixed-point arithmetic is built |
    | Headroom | -6 DB / 0 DB | -6 DB, the default, 6 dB under the instrument's level; 0 DB at its level, to compare directly (2026-12-02) |
+   | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
+   | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |
    | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump (Pulse2Alike); Delay, Reverb (TiAlike) |
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
@@ -73,10 +75,10 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 
 | | PLUG-IN | HARDWARE | then |
 |---|---|---|---|
-| Nl3Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel, SysEx ID | - |
+| Nl3Alike | Voices, Same Note, Anti-alias, Maths, Headroom, Aftertouch | Link, Channel, SysEx ID | - |
 | Sn2Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel | PLAY (Mode, Trigger), EFFECTS, PAN |
-| Pulse2Alike | Voices, Same Note, (empty), Headroom, OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
-| TiAlike | Voices, Same Note, Anti-alias, Maths, Headroom, Delay, Reverb | Link | PLAY, UNISON, CONTROL |
+| Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
+| TiAlike | Voices, Same Note, Anti-alias, Maths, Headroom, Pressure, Aftertouch, Delay, Reverb, Tails | Link | PLAY, UNISON, CONTROL |
 | ModAlike | Anti-alias, Maths, Rate, Stage (an effect: no Voices or Same Note) | - | - |
 
 UltraAlike waits for its GUI overhaul (its `Docs/todo.md`: plug-in settings are a section called GLOBAL). OneShot checked 2026-11-17: one page, no plug-in settings or hardware, so no GLOBAL page. Saved projects from

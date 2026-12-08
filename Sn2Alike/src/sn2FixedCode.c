@@ -29,7 +29,7 @@
 #endif
 
 // notes §3: once a sample, ahead of the voices - the buses mixed out and cleared
-void sn2_fixed_head(tSn2Dsp * d) {
+static inline __attribute__((always_inline)) void fixed_head(tSn2Dsp * d) {
     {
         d->r[4] = sn2_w24(sn2_s24(0xc02));
     }
@@ -606,7 +606,7 @@ void sn2_fixed_head(tSn2Dsp * d) {
 }
 
 // notes §3: one voice, once a sample - its slow words on one sample in four, then its sound
-void sn2_fixed_pass(tSn2Dsp * d) {
+static inline __attribute__((always_inline)) void fixed_pass(tSn2Dsp * d) {
     {
         uint32_t   wi = d->r[0];
         uint32_t   wv = SN2_XR(d, wi);
@@ -6790,4 +6790,19 @@ L15_pass:;
         SN2_XW(d, d->r[1], sn2_w24(v881));
     }
 L_end:;
+}
+
+// notes §2a: on a local copy, which nothing else can reach, so the registers stay in registers
+void sn2_fixed_head(tSn2Dsp * d) {
+    tSn2Dsp local = *d;
+
+    fixed_head(&local);
+    *d = local;
+}
+
+void sn2_fixed_pass(tSn2Dsp * d) {
+    tSn2Dsp local = *d;
+
+    fixed_pass(&local);
+    *d = local;
 }

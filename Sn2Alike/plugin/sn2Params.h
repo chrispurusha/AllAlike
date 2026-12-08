@@ -286,6 +286,18 @@ enum {
     kSn2ParamNoiseHardWheel,
     kSn2ParamHeadroom, // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kSn2ParamTails,    // sn2Plugin notes §18: GLOBAL, the old sound plays out across a change of sound
+    kSn2ParamArpOn,    // sn2Arp notes §1: the arpeggiator, after the rest so no saved id moves
+    kSn2ParamArpBank,
+    kSn2ParamArpPattern,
+    kSn2ParamArpSync,
+    kSn2ParamArpGate,
+    kSn2ParamArpOctaves,
+    kSn2ParamArpFill,
+    kSn2ParamArpVelocity,
+    kSn2ParamArpKeysync,
+    kSn2ParamArpQuantise,
+    kSn2ParamArpLatch,
+    kSn2ParamArpLatchType,
     kSn2ParamCount
 };
 

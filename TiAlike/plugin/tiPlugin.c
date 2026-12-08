@@ -79,7 +79,9 @@ typedef struct {
     uint32_t offset;
     uint8_t  note;
     bool     on;
-    float    velocity;
+    float    velocity;    // a key's pressure, for a pressure event
+    uint8_t  channel;     // notes §20: an MPE note's own channel
+    bool     pressure;    // notes §20: the key's polyphonic pressure, in Poly
 } tTiEvent;
 
 typedef struct {
@@ -373,7 +375,10 @@ static void ti_set_active(void * inst, bool active) {
 }
 
 static void play(tTiPlugin * t, const tTiEvent * e) {
-    if (e->on) {
+    if (e->pressure) {
+        ti_voices_key_pressure(&t->voices, e->note, e->velocity);
+    } else if (e->on) {
+        t->voices.noteChannel = e->channel;
         ti_voices_note_on(&t->voices, e->note, e->velocity);
     } else {
         ti_voices_note_off(&t->voices, e->note, e->velocity);
@@ -390,13 +395,12 @@ static void queue(tTiPlugin * t, tTiEvent e) {
 }
 
 static void ti_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
-    (void)channel;   // notes §9: the instrument takes its notes from the host, not from Link
-    queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, true, velocity});
+    // notes §9: the instrument takes its notes from the host, not from Link; notes §20: the channel for MPE
+    queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, true, velocity, (uint8_t)(channel & 0x0F), false});
 }
 
 static void ti_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
-    (void)channel;
-    queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, false, velocity});
+    queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, false, velocity, (uint8_t)(channel & 0x0F), false});
 }
 
 // notes §8: the host's values written over the Single they came from, when anything changed
@@ -565,9 +569,11 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
         ti_voices_new_sound(&t->voices, &t->sound); // tiVoices notes §5
     }
     ti_voices_set_effects(&t->voices, t->values[kTiParamDelayOn] >= 0.5, t->values[kTiParamReverbOn] >= 0.5);
-    t->voices.antiAlias = (t->values[kTiParamAntiAlias] >= 0.5);   // tiOsc notes §9
-    t->voices.piano     = (t->values[kTiParamSameNote] >= 0.5);    // tiVoices notes §34
-    t->tail.antiAlias   = t->voices.antiAlias;
+    t->voices.antiAlias    = (t->values[kTiParamAntiAlias] >= 0.5);                          // tiOsc notes §9
+    t->voices.piano        = (t->values[kTiParamSameNote] >= 0.5);                           // tiVoices notes §34
+    t->voices.pressureMode = (tTiPressureMode)lround(t->values[kTiParamPressureMode] * 2.0); // notes §20
+    t->voices.pressureOff  = (t->values[kTiParamAftertouch] < 0.5);
+    t->tail.antiAlias      = t->voices.antiAlias;
 
     if ((transport != NULL) && transport->tempoValid) {
         ti_voices_set_tempo(&t->voices, transport->tempo);
@@ -720,6 +726,14 @@ static void ti_set_param(void * inst, uint32_t id, double normalized) {
         ti_voices_set_fixed(&t->voices, normalized >= 0.5);
     } else if ((id >= kTiParamBend) && (id <= kTiParamSostenuto)) {
         ti_voices_control(&t->voices, (tTiControlId)(id - kTiParamBend), (id == kTiParamBend) ? ((2.0 * normalized) - 1.0) : normalized);
+    } else if ((id >= kTiParamMpePressure) && (id <= kTiParamMpePressureLast)) {
+        ti_voices_channel_control(&t->voices, (uint8_t)(1 + id - kTiParamMpePressure), eTiCtlPressure, normalized);   // notes §20
+    } else if ((id >= kTiParamMpeBend) && (id <= kTiParamMpeBendLast)) {
+        ti_voices_channel_control(&t->voices, (uint8_t)(1 + id - kTiParamMpeBend), eTiCtlBend, (2.0 * normalized) - 1.0);
+    } else if (id == kTiParamPressureMode) {
+        t->voices.pressureMode = (tTiPressureMode)lround(normalized * 2.0);
+    } else if (id == kTiParamAftertouch) {
+        t->voices.pressureOff = (normalized < 0.5);
     } else {
         atomic_store(&t->soundStale, true);
     }
@@ -733,7 +747,7 @@ static void ti_param_points(void * inst, uint32_t id, const tSynthLibParamPoint 
         return;
     }
 
-    if ((id >= kTiParamBend) && (id <= kTiParamSostenuto)) {
+    if (((id >= kTiParamBend) && (id <= kTiParamSostenuto)) || ((id >= kTiParamMpePressure) && (id <= kTiParamMpeBendLast))) {
         synthlib_ctl_points_add(&t->ctl, id, points, count);
     } else {
         ti_set_param(inst, id, points[count - 1].value);
@@ -749,6 +763,11 @@ static void ti_poly_pressure(void * inst, uint8_t channel, uint8_t note, float p
 
     (void)channel;
 
+    if (t->voices.pressureMode == eTiPressurePoly) {
+        queue(t, (tTiEvent){sampleOffset, note, false, pressure, 0, true});   // notes §20: the key's own
+        return;
+    }
+
     // as G2Alike: only a key actually sounding moves it - in Mono a key held underneath would fight the one played
     for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
         sounding = sounding || (t->voices.voice[i].active && t->voices.voice[i].gate && (t->voices.voice[i].note == note));
@@ -757,6 +776,32 @@ static void ti_poly_pressure(void * inst, uint8_t channel, uint8_t note, float p
     if (sounding) {
         synthlib_ctl_points_add(&t->ctl, kTiParamPressure, &point, 1);
     }
+}
+
+// notes §20: channels 2-16's pressure and bend have their own parameters, so MPE can tell the notes apart; channel
+// 1's, and every other control, map as the parameter table says. Fixed whatever the mode: a host asks once
+static bool ti_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8_t channel, int16_t control, uint32_t * idOut) {
+    (void)desc;
+    (void)inst;
+
+    if ((channel >= 1) && (channel <= TI_MPE_MEMBERS) && (control == SYNTHLIB_MIDI_AFTERTOUCH)) {
+        *idOut = kTiParamMpePressure + (uint32_t)(channel - 1);
+        return true;
+    }
+
+    if ((channel >= 1) && (channel <= TI_MPE_MEMBERS) && (control == SYNTHLIB_MIDI_PITCH_BEND)) {
+        *idOut = kTiParamMpeBend + (uint32_t)(channel - 1);
+        return true;
+    }
+
+    for (uint32_t i = 0; i < kTiParamCount; i++) {
+        if ((gTiParams[i].midiControl == control) && (control != SYNTHLIB_MIDI_NONE)) {
+            *idOut = gTiParams[i].id;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 static double ti_get_param(void * inst, uint32_t id) {
@@ -824,7 +869,7 @@ static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * s
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
+    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && (id < kTiParamPressureMode) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
 }
 
 static void current_values(void * user, double values[kTiParamCount]) {
@@ -1233,6 +1278,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .noteOn       = ti_note_on,
         .noteOff      = ti_note_off,
         .polyPressure = ti_poly_pressure,
+        .midiMapping  = ti_midi_mapping,
         .setParam     = ti_set_param,
         .paramPoints  = ti_param_points,
         .getParam     = ti_get_param,

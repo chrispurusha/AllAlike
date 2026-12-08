@@ -65,7 +65,7 @@ Against the instrument:
 - Link: the SysEx ID from the identity reply (hardware notes §4, built 2026-11-08): check on the instrument that choosing the port sets it
 - Outliers after the LFOs: Vanilla group -3 dB, TB1, BubbleArp, China Cymbal, Ride 2, A Syncy Feeling, RainPicks, Timpani
 - FM built 2026-11-12 (voices notes §18). Still out: Elect Hi Tom 2 and Ride 2 (square modulators at 111 and 66) are no closer with FM on - look at what else they use; look at whether the level routes (voices notes §19) scale the depth as the level does
-- Arpeggiator: 58 of the backup's programs use it and play without it here; the ranking lists them apart (A001 SkewedArp: the instrument steps a held C over 36/48/60/67 - pattern bank 76, octave range 2; owner compares with it off meanwhile)
+- Arpeggiator, not built yet: Constant pitch, RT transpose, Output ranging, Mute (58 of the backup's programs use the arpeggiator; A001 stores it Off though the instrument stepped a held C - check the instrument's own Arp switch)
 - Mixer level routes (voices notes §19): checked on Env 2 to Osc 1 only; the LFO and Env 3 routes and the ring and noise slots take the same law untested
 - Filter Oscs Bypass: whether the ring products go round the filter with the oscillators
 - Self Osc (6:85): Resonance 127, Q Normalise 127, a short Env 2 noise burst - ours starts self-oscillating from 33 dB lower and reaches full 0.3 s late; the filter words match ours, the cause is elsewhere

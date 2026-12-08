@@ -488,10 +488,17 @@ and 127 reads 70.4 and 76.8). An amount of 127 counts as full (128 steps), as on
 with that source at full amount: Filter Gain within 0.2 dB; Osc 3 Detune exact.
 
 ## 22b. Delay Coloration
-The one effects destination read unrounded: the delay takes the dial plus the newest voice's sum (full amount = 128
+Read unrounded, as Delay Time is (§22c): the delay takes the dial plus the newest voice's sum (full amount = 128
 steps, held within 0-127) as a fraction, as the reference does - a full-amount 10% constant moves Colour 32 to 44.8, and
-a bipolar LFO at full amount swings it 64 steps either way. The other effects destinations still take the rounded byte
-(§22). See tiEffects notes §25a.
+a bipolar LFO at full amount swings it 64 steps either way. The other effects destinations, Delay Time apart, still
+take the rounded byte (§22). See tiEffects notes §25a.
+
+## 22c. Delay Time under modulation
+Delay Time takes the dial plus the newest voice's sum unrounded too (2026-12-07), so a slow LFO on it moves the echo's
+pitch smoothly, as the reference's does. Rounded to the byte, the time sat still and then hopped a whole step - several
+milliseconds, slid over in 10 ms (tiEffects notes §25) - which put a blip of 30-325 cents into the echo each time it
+hopped: G029's pitch wobble every couple of seconds, from LFO 1 on Delay Time at amount 65. Against the reference, a sine's
+echo with LFO 1 (Rate 17) on Delay Time: a swing of 7 cents at amount 65 as the reference's 7, 57 at 72 against 61.
 
 ## 23. Pulse width under modulation
 The dial covers the upper half of the width. The matrix (and LFO 3's fixed width destination) moves the dial and stops
@@ -592,3 +599,32 @@ voice_mods() runs a second time after the LFOs have ticked, so the matrix and th
 block they are applied to, as the fixed routes do. With only the first pass an LFO's matrix route ran one block
 behind its fixed route: D015's LFO 2 assign onto Osc 2's pitch lagged the instrument's pitch word by a block
 (2026-12-02).
+
+## 39. Keys down, kept honest
+The voices keep a list of the keys down, for the mono modes' fall-back (§10), legato and the pedal; the arpeggiator keeps
+its own. Both outlive a change of sound (§5a), so a key that stayed on a list without a key being down would stay for
+good: in a mono mode every later release of that key fell back to it and it sounded on, through Prev and Next, until the
+plug-in was reloaded (CT, 2026-12-07). Two ways in are closed. A key pressed again without a release in between, which a
+host can send (overlapping notes, two sources on one track), is listed once, so one release clears it. And a release
+leaves both lists, whichever took the key: a key pressed on a sound without the arpeggiator and let go on one with it
+went to the arpeggiator and never left the voices' list.
+
+## 40. Each voice's pressure and bend (2026-12-08)
+`voice_pressure()` is what the matrix source Chan Pressure reads for a voice: the channel's pressure, or the voice's own
+where the mode gives it one, whichever is the more - so in POLY and MPE a keyboard sending only channel pressure still
+plays as before. POLY: `keyPressure`, set by `ti_voices_key_pressure()` on every sounding voice of the key (a unison
+stack has several) and cleared at the voice's start. MPE: the voice records its note's channel (`noteChannel`, set by
+the caller before the note-on) and reads that channel's pressure; channel 1 (index 0) is the zone's master, moving every
+note. `voice_bend()` adds the note's channel bend, at MPE's default range of +-48 semitones, on top of the channel bend
+and the sound's own bend range. A note started by the arpeggiator takes the last note-on's channel.
+
+`pressureOff` (GLOBAL's Aftertouch Off, tiPlugin notes §20) makes `voice_pressure()` answer 0 before anything else.
+
+## 41. The effects sleep (2026-12-08)
+With every voice silent the effects went on running, and a sound with a delay, reverb, chorus or phaser switched on
+cost more silent than playing one note (0.63% of real time natively on some factory sounds, against 0.27% for a
+note; probably the 12% the MPC Live showed with nothing playing). They now stop once they have heard nothing and made nothing
+(both under 1e-6) for longer than the delay line, the reverb's pre-delay and its line together: by then everything
+written into them has come out, so no pending echo is lost. Any signal from the voices wakes them in the same block.
+While asleep their LFOs stand still, and whatever lay under 1e-6 in the lines is picked up again on waking.
+

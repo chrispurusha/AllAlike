@@ -48,9 +48,12 @@ Read again whenever the file's modification time changes, so a store from anothe
 first so it never drops another instance's.
 
 ## 5a. The presets on the MPC
-The MPC build reads its presets from `Content/Presets.syx` inside its own plug-in folder, found from where the
-library was loaded (`dladdr`; the library is in `<folder>/VST/`), since the machine has no home folder of ours.
-`do-mpc` puts a bank there when asked (plugin notes §18); without one the presets are Init.
+The machine has no home folder of ours, so the MPC build finds its presets from where its library was loaded
+(SynthLib's synthlibPluginFiles; the library is `<drive>/VST2 Plugins/<folder>/VST/`): first the user's own bank,
+`AllAlike Presets/TiAlike.syx` (any case) at the top of the drive, then `Content/Presets.syx` in its own folder
+(which no build fills any more, plugin notes §18); with neither the presets are Init. The first load makes
+`AllAlike Presets` and a `Read Me.txt` in it; the user's folder is outside the plug-in's because an update replaces
+that whole. AllAlike's `Docs/mpc.md` is the user's side of it (2026-12-08).
 
 ## 6. Importing
 From a file, its Singles from A001 in file order; from a folder, every `.syx` and `.mid` in name order, one after the

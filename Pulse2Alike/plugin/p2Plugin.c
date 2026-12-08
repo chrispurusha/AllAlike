@@ -108,7 +108,7 @@ static const uint8_t gControllerUid[16] = {0xC4, 0x71, 0x0E, 0x9B, 0x52, 0xF3, 0
 #define OSC3_COUPLING_HZ           (14.0)
 #define EXT_IN_GAIN                (3.59)    // notes §65: the side-chain into osc 3's place, as EXT IN at INPUT GAIN 0, measured
 #define EXT_IN_POLE_HZ             (4800.0)  // notes §65: the EXT input rolls off, one pole, measured with noise
-#define OUTPUT_GAIN                (3.926)   // notes §19: the instrument's own level
+#define OUTPUT_GAIN                (4.497)   // notes §19: the instrument's own level
 #define OUTPUT_HEADROOM            (0.5)     // notes §19: 6 dB under that at the output, so the loudest sounds stay under full scale
 #define FAULT_LEVEL                (16.0)    // notes §47: 24 dB over full scale, far past any sound
 
@@ -350,6 +350,7 @@ typedef struct tP2Plugin_ {
     uint32_t          faults;         // notes §47
     tSynthLibSwapFade fade;
     _Atomic int       wantPreset;     // a program change waiting for the fade
+    int               mainQuiet;      // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
 } tP2Plugin;
 
 static double plain(const tP2Plugin * p, uint32_t id) {
@@ -831,7 +832,7 @@ static void control_tick(tP2Plugin * p, double dt) {
     double source[25] = {0};
 
     double wheel      = plain(p, kP2ParamModWheel) / 127.0;
-    double pressure   = plain(p, kP2ParamPressure) / 127.0;
+    double pressure   = (plain_int(p, kP2ParamAftertouch) != 0) ? (plain(p, kP2ParamPressure) / 127.0) : 0.0;   // notes §71
 
     source[1]                = lfo1;
     source[2]                = lfo1 * wheel;          // notes §28
@@ -928,13 +929,15 @@ static void control_tick(tP2Plugin * p, double dt) {
     }
 
     // notes §15: one VCA curve, of envelope × the volume velocity has moved
-    double volume = plain(p, kP2ParamVolume) + (p->velocity * 127.0 * (plain(p, kP2ParamAmpVelocity) - 64.0) / 64.0) + p->mod[eModVolume];
+    // notes §15a: a sound's Volume gives way to velocity as Amp Velocity rises above 64
+    double velAmount = (plain(p, kP2ParamAmpVelocity) - 64.0) / 64.0;
+    double volume    = (plain(p, kP2ParamVolume) * (1.0 - (0.5 * fmax(0.0, velAmount)))) + (p->velocity * 127.0 * velAmount) + p->mod[eModVolume];
 
-    double vcaIn  = envA * fmin(127.0, fmax(0.0, volume)) / 127.0 * p->driveGate;   // notes §55
+    double vcaIn     = envA * fmin(127.0, fmax(0.0, volume)) / 127.0 * p->driveGate; // notes §55
 
     p->vcaTarget    = p2_vca_gain(vcaIn);
     // notes §53: each side's VCA sees envelope x volume x sqrt(its share); a panning mod moves Pan half as far, the other way
-    double right  = fmin(1.0, fmax(0.0, (plain(p, kP2ParamPan) - (0.5 * p->mod[eModPanning])) / 128.0));
+    double right     = fmin(1.0, fmax(0.0, (plain(p, kP2ParamPan) - (0.5 * p->mod[eModPanning])) / 128.0));
 
     p->panTarget[0] = (p->vcaTarget > 0.0) ? (p2_vca_gain(vcaIn * sqrt(2.0 * (1.0 - right))) / p->vcaTarget) : 1.0;
     p->panTarget[1] = (p->vcaTarget > 0.0) ? (p2_vca_gain(vcaIn * sqrt(2.0 * right)) / p->vcaTarget) : 1.0;
@@ -1936,7 +1939,7 @@ static void preset_change(tP2Plugin * p, int number) {
     }
 
     for (uint32_t id = 0; id < kP2ParamCount; id++) {
-        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHeadroom) || (id == kP2ParamHwLink)
+        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHeadroom) || (id == kP2ParamAftertouch) || (id == kP2ParamHwLink)
            || (id == kP2ParamHwChannel) || (id == kP2ParamMaster) || (id == kP2ParamMasterTune) || (id == kP2ParamTranspose)
            || (id == kP2ParamControlX) || (id == kP2ParamControlXIn)
            || (id == kP2ParamProgram) || (id == kP2ParamBank) || ((id >= kP2ParamPitchBend) && (id <= kP2ParamSustain)) || (values[id] == p->param[id])) {
@@ -2153,10 +2156,54 @@ static void p2_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 }
 
+// notes §70: nothing that could make the plug-in's own engine sound this block
+static bool main_idle(tP2Plugin * p, const float *const * in, uint32_t numIn, uint32_t frames) {
+    if (  p->poly[0].held || (p->noteCount > 0) || arp_on(p) || p->arp.running || atomic_load(&p->startPreset)
+       || (atomic_load(&p->wantPreset) != 0)) {
+        return false;
+    }
+
+    for (int n = 0; n < 128; n++) {
+        if (p->sustained[n]) {
+            return false;
+        }
+    }
+
+    for (uint32_t ch = 0; (in != NULL) && (ch < numIn); ch++) {
+        for (uint32_t f = 0; (in[ch] != NULL) && (f < frames); f++) {
+            if (fabsf(in[ch][f]) > POLY_QUIET) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 // notes §57: each voice through its own drive, mixed after
 static void process_own_drives(tP2Plugin * p, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                                uint32_t frames, const tSynthLibTransport * t, int voices) {
-    render_engine(p, in, numIn, out, numOut, frames, t);
+    bool idle = main_idle(p, in, numIn, frames);
+
+    if (idle && (p->mainQuiet >= POLY_QUIET_BLOCKS)) {   // notes §70
+        for (uint32_t ch = 0; (ch < numOut) && (out != NULL); ch++) {
+            if (out[ch] != NULL) {
+                memset(out[ch], 0, frames * sizeof(float));
+            }
+        }
+    } else {
+        float peak = 0.0f;
+
+        render_engine(p, in, numIn, out, numOut, frames, t);
+
+        for (uint32_t ch = 0; (ch < numOut) && (out != NULL); ch++) {
+            for (uint32_t f = 0; (out[ch] != NULL) && (f < frames); f++) {
+                peak = fmaxf(peak, fabsf(out[ch][f]));
+            }
+        }
+
+        p->mainQuiet = (idle && (peak <= POLY_QUIET)) ? (p->mainQuiet + 1) : 0;
+    }
 
     for (int i = 1; i < POLY_VOICES_MAX; i++) {
         tP2PolyVoice * pv = &p->poly[i];
@@ -2256,6 +2303,8 @@ static void p2_poly_pressure(void * inst, uint8_t channel, uint8_t note, float p
 static void p2_set_param(void * inst, uint32_t id, double normalized) {
     tP2Plugin * p = (tP2Plugin *)inst;
 
+    p->mainQuiet = 0;   // notes §70
+
     if ((id == kP2ParamSustain) && (normalized < 0.5) && (p->param[id] >= 0.5)) {
         p->param[id] = normalized;
         release_sustained(p);
@@ -2288,7 +2337,11 @@ static bool p2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
     const char *const * names = (id < kP2ParamCount) ? p2_param_names(id) : NULL;
 
     (void)desc;
-    (void)inst;
+
+    if ((id == kP2ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
+        snprintf(out, len, "%s", p2_presets_name(p2_patch_program_number(plain_int((const tP2Plugin *)inst, kP2ParamBank), (int)lround(value * 127.0))));
+        return true;
+    }
 
     if (names == NULL) {
         return false;
@@ -2350,7 +2403,7 @@ static void p2_panel_init(void) {
 
 // What a sound carries: everything but the plug-in's own settings and the program change's two
 static bool sound_param(uint32_t id) {
-    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHeadroom) && (id != kP2ParamHwLink)
+    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHeadroom) && (id != kP2ParamAftertouch) && (id != kP2ParamHwLink)
            && (id != kP2ParamHwChannel) && (id != kP2ParamMaster) && (id != kP2ParamMasterTune) && (id != kP2ParamTranspose)
            && (id != kP2ParamControlX) && (id != kP2ParamControlXIn)
            && (id != kP2ParamProgram) && (id != kP2ParamBank) && ((id < kP2ParamPitchBend) || (id > kP2ParamSustain));

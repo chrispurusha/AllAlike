@@ -11,6 +11,16 @@ tables (exponential, reciprocal and the oscillators' edge table). Address regist
 block of a power of two (`sn2_step`). The voice loop's count (`lc`) tells the code which voice it is; each voice
 works out its slow words (filter, pitch) on one sample in four.
 
+## 2a. Speed (2026-12-08)
+FIXED cost about 30% of real time for 16 voices, nearly all of it in the generated code. Two changes, together about
+40% faster, with identical output (20 programs rendered as four-note chords, byte-equal):
+- Every address register's mode is fixed at start (`sn2Fixed.c`) and only r6's is ever rewritten, so `sn2_step` picks
+  the mode from the register number: linear for r0, r3, r4, r5 and r7, a block of 0x8000 for r1 and r2, and the general
+  `sn2_step_any` for r6. The generated code always names the register as a literal, so the choice folds away. If the
+  code ever writes another m register, this has to follow.
+- `sn2_fixed_head` and `sn2_fixed_pass` run on a local copy of the state and write it back. Nothing else can reach
+  the copy, so the compiler keeps the registers in machine registers across memory writes.
+
 ## 3. Status (2026-11-22)
 The voice's per-sample arithmetic, its slow words included, agrees with the instrument's word for word - registers
 and every memory word - on seven filter settings (plain, resonant, parallel, Overdrive 0-127, Resonance 127), with

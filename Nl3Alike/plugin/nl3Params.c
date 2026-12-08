@@ -277,6 +277,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",    eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kNl3ParamHeadroom,                         "Headroom",                               "Head",     eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamTails,                            "Tails",                                  "Tails",    eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamAftertouch,                       "Aftertouch",                             "Aftertouch", eSynthLibUnitIndexed,  0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §3: measured on the instrument
@@ -572,6 +573,7 @@ const char * const * nl3_param_choices(uint32_t id) {
             return kChoiceHeadroom;
 
         case kNl3ParamTails:
+        case kNl3ParamAftertouch:
             return kChoiceAliasing;   // OFF, ON
 
         case kNl3ParamSameNote:
@@ -1032,6 +1034,7 @@ static const tNl3Control kPlugin[]              = {
     {kNl3ParamAliasing,   "Anti-alias", eTiControlChoice,                  1, 0.0, nl3_choices_Aliasing  },
     {kNl3ParamArithmetic, "Maths",      eTiControlChoice,                  1, 0.0, nl3_choices_Arithmetic},
     {kNl3ParamHeadroom,   "Headroom",   eTiControlChoice,                  1, 0.0, kChoiceHeadroom       },
+    {kNl3ParamAftertouch, "Aftertouch", eTiControlChoice,                  1, 0.0, kChoiceAliasing       },
     {kNl3ParamTails,      "Tails",      eTiControlChoice,                  1, 0.0, kChoiceAliasing       },
 };
 static const char *const kChannels[]            = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
@@ -1154,6 +1157,11 @@ static tNl3OscShape osc_shape(int waveform) {
 }
 
 static double vibrato_hz(double rate);
+
+// nl3Plugin notes §22: GLOBAL's Aftertouch Off reads every pressure as 0
+static double pressure(const double * v) {
+    return (v[kNl3ParamAftertouch] >= 0.5) ? v[kNl3ParamPressure] : 0.0;
+}
 
 void nl3_sound_from_values(const double * v, tNl3Sound * s) {
     static const int kLfoShape[6] = {2, 1, 0, 3, 3, 2};                                                               // the engine's Square, Saw, Triangle, S+H
@@ -1336,7 +1344,7 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
     // voices notes §31: a cent an Amount step to 100, scaled by the pressure or the wheel; 3.98 to 8 Hz
     {
         int    source = choice(v, kNl3ParamVibratoSource);
-        double by     = (source == 1) ? v[kNl3ParamPressure] : ((source == 2) ? v[kNl3ParamModWheel] : 0.0);
+        double by     = (source == 1) ? pressure(v) : ((source == 2) ? v[kNl3ParamModWheel] : 0.0);
 
         s->vibratoSemis = vibrato_semis(plain(v, kNl3ParamVibratoAmount)) * (by * 127.0 / 128.0);
         s->vibratoHz    = vibrato_hz(plain(v, kNl3ParamVibratoRate));
@@ -1418,7 +1426,7 @@ bool nl3_morph_values(const double * v, float velocity, int note, double * out) 
     double                wheel      = v[kNl3ParamModWheel];
     double                source[4]  = {
         (wheel >= 1.0) ? 1.0 : (wheel * 127.0 / 128.0),                                // 127 is the whole range
-        (v[kNl3ParamPressure] >= 1.0) ? 1.0 : (v[kNl3ParamPressure] * 127.0 / 128.0),  // aftertouch, as the wheel (law not yet measured)
+        (pressure(v) >= 1.0) ? 1.0 : (pressure(v) * 127.0 / 128.0),                    // aftertouch, as the wheel (law not yet measured)
         (double)velocity * 127.0 / 128.0,                                              // 127 is not quite all of it
         ((double)note + (12.0 * (choice(v, kNl3ParamOctaveShift) - 2)) - 36.0) / 48.0, // C2 to C6, and on past either end; the shifted note (voices notes §33)
     };

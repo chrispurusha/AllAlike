@@ -1,6 +1,7 @@
 # Sn2Alike to test
 
 Finished work not yet checked against the instrument.
+- FIXED in a host after the speed-up (sn2Fixed notes §2a): sounds as before, CPU about half (2026-12-08)
 - Presets > Load Preset / Store Preset to...: the browser reads Bank A-L, Loc 000-127 (as A000-L127), names without the slot prefix; A-Z sorts by name (2026-11-06)
 - Filter tab no longer crashes: not yet opened in a host
 - A new instance starts on A001: seen in the log, with stored presets that are all Init
@@ -46,3 +47,4 @@ Finished work not yet checked against the instrument.
 - Glide: FLOAT on FIXED's law, and FIXED's third note of a run starting where the second one got to (2026-11-22, sn2Voices notes §12c)
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
+- Arpeggiator (2026-12-07), matched offline with the reference: by ear against the instrument on A073, A076, A103, B051, B076, H011 and a poly one (A010) - order, timing, gate, glide steps, programmed accents; Keysync and Quantise restarts while playing; Latch, Latch type Pattern and the sustain pedal as a latch

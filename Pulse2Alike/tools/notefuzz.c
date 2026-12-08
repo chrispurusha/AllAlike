@@ -51,6 +51,7 @@ static void fail(int event, const char * what, int preset, int voices, int arp) 
     for (const char * c = what; (*c != '\0') && (k < 47); c++) {
         kind[k++] = ((*c >= '0') && (*c <= '9')) ? '#' : *c;
     }
+
     kind[k] = '\0';
 
     for (int i = 0; i < gSeenCount; i++) {
@@ -134,7 +135,6 @@ int main(int argc, char ** argv) {
             d->cb.setParam(inst, kP2ParamBank, (double)((to - 1) / 100) / 127.0);
             d->cb.setParam(inst, kP2ParamProgram, (double)((to - 1) % 100) / 127.0);
         }
-
         // a few blocks, so the fade can finish and the voices follow
         int blocks = 1 + (int)rnd(40);
 
@@ -146,6 +146,7 @@ int main(int argc, char ** argv) {
 
                 attackBefore[i] = (v != NULL) && (v->ampEnv.stage == eP2EnvAttack);
             }
+
             d->cb.process(inst, NULL, 0, outs, 2, BLOCK, NULL);
 
             // the host's echo, now and then a block late
@@ -158,12 +159,12 @@ int main(int argc, char ** argv) {
                     d->cb.setParam(inst, gEchoId[k], gEchoValue[k]);
                 }
             }
-
             int nowKeys = 0;
 
             for (int n = 0; n < 128; n++) {
                 nowKeys += held[n] ? 1 : 0;
             }
+
             int voices = poly_voices(p);
             int arp    = arp_on(p) ? plain_int(p, kP2ParamArpActive) : eP2ArpOff;
             int shown  = atomic_load(&p->programShown);

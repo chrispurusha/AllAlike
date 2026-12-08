@@ -275,6 +275,7 @@ enum {
     kNl3ParamPressure, // channel pressure, the aftertouch morph's source (voices notes §25)
     kNl3ParamHeadroom, // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kNl3ParamTails,    // nl3Plugin notes §20: GLOBAL, the old sound plays out across a change of sound
+    kNl3ParamAftertouch, // nl3Plugin notes §22: GLOBAL, Off ignores pressure
     kNl3ParamCount
 };
 

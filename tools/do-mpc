@@ -13,7 +13,14 @@
 # editor (*Draw.c, *Menu.c, *Prefs.c) and with *HardwareWin.c, the stand-in with no MIDI, for *Hardware.c. The
 # product's own source decides what else an editor-less build leaves out.
 #
+# PARAMETER 0 IS A SPARE that does nothing (SYNTHLIB_VST2_SPARE_PARAM0, SynthLib's synthlibPluginVst2.c notes §10):
+# the MPC sets parameter 0 to 1.0 or 0.0 and back on every prepare, and a product's own first parameter (TiAlike's
+# Voices, Pulse2Alike's Osc 1 Shape) must not take that. Every other parameter's MPC index is one more than before.
+#
 # $MPC_CONTENT, a folder, is copied to the plug-in's Content/ - files for the machine, never committed.
+# NO PRESETS are packed: every program is Init. A bank of your own goes in the MPC's AllAlike Presets folder
+# (tools/mpc-install <Product> <address> bank [file]; Docs/mpc.md), which the plug-in reads first and an update
+# never touches.
 #
 # Needs the MPC plug-in SDK ($MPC_SDK, default ../mpc-plugin-builder-sdk beside AllAlike) for its description of
 # the VST2 interface, its zig and its checks. See SynthLib's Docs/build.md, "The Akai MPC and Force".
@@ -43,12 +50,13 @@ SOURCES=(${SOURCES:#*Prefs.c})
 SOURCES=(${SOURCES:#*Hardware.c})
 SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
-          $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/audio/synthlibResample.c)
+          $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c
+          $SL/audio/synthlibResample.c)
 SLUG=${(L)PLUGIN_NAME}
 VERSION=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
 
 FLAGS=(-std=gnu11 -O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
-       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 $DEFS $EXTRA
+       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $DEFS $EXTRA
        -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
 
@@ -95,7 +103,7 @@ cat > "$OUT/plugin.json" <<EOF
   "license": "GPL-3.0-or-later"
 }
 EOF
-if [[ -n $MPC_CONTENT && -d $MPC_CONTENT ]]; then   # a product's files for the machine (TiAlike: a bank of presets)
+if [[ -n $MPC_CONTENT && -d $MPC_CONTENT ]]; then   # files a product needs on the machine
     mkdir -p "$OUT/Content"
     cp -R "$MPC_CONTENT"/. "$OUT/Content/"
     echo "==> Content: $(ls $MPC_CONTENT | tr '\n' ' ')"

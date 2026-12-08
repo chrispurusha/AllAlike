@@ -543,12 +543,32 @@ void proph_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%c%03d", 'A' + ((number - 1) / PROPH_BANK_SIZE), (number - 1) % PROPH_BANK_SIZE);   // the instrument counts from 000
 }
 
+#if defined (__linux__)
+#include "synthlibPluginFiles.h"
+
+// on the MPC: the user's AllAlike Presets/ProphAlike.syx at the top of the drive, else Content/ in the plug-in's own folder
+// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
+const char * proph_presets_path(void) {
+    static char path[1024];
+    char        dir[1024];
+
+    if (synthlib_plugin_user_bank((const void *)proph_presets_path, 4, "AllAlike Presets", "ProphAlike", path, sizeof(path))) {
+        return path;
+    }
+    if (!synthlib_plugin_library_dir((const void *)proph_presets_path, 2, dir, sizeof(dir))) {
+        return "";
+    }
+    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
+    return path;
+}
+#else
 const char * proph_presets_path(void) {
     static char path[1024];
 
     snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
     return path;
 }
+#endif
 
 // slots past what was found are Init, and each is addressed to its own place
 static void fill_and_address(uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH], int found) {

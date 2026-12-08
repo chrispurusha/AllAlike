@@ -3,10 +3,10 @@
 One line per item. Measurements and reasoning go in `findings.md`, design in `design.md`.
 
 ## First
-- **Doubled notes (CT, 2026-12-03), not heard again by 12-07 - possibly the host; keep the repro, test with tirender before closing:** a 16th-note rolling bass at 145 BPM in Ableton started to sound extra notes after a while, occasionally (not every run); no program change. CT's MIDI (kept privately): ONE note, C2, every 16th, gate 75% (a gap before each next note-on), velocities 68/106/125/125, 2944 notes. Note-off releases every gated voice on the note, so not a stuck note-off; suspects: voice stealing once releases fill the Voices limit (a repeated note keeps adding releasing voices), unison, or the arp. Preset A051; fails with Voices 1 / mono too, so not voice stealing. Repro files and next steps kept privately; then tirender the same pattern and count active voices over time
-- Held first note (CT, 2026-12-07, not yet reproduced): the first note on a Single kept sounding; Prev/Next to another Single silenced it, but the first note held again there; only reloading the plug-in cleared it. Look for state that outlives a program change (a voice, the arp, Hold/sustain, Key Mode Hold)
+- **Doubled notes (CT, 2026-12-03), not heard again by 12-07 - possibly the host; keep the repro, test with tirender before closing:** a 16th-note rolling bass at 145 BPM in Ableton started to sound extra notes after a while, occasionally (not every run); no program change. CT's MIDI (kept privately): ONE note, C2, every 16th, gate 75% (a gap before each next note-on), velocities 68/106/125/125, 2944 notes. Note-off releases every gated voice on the note, so not a stuck note-off; suspects: voice stealing once releases fill the Voices limit (a repeated note keeps adding releasing voices), unison, or the arp. Preset A051; fails with Voices 1 / mono too, so not voice stealing. Repro files and next steps kept privately; then tirender the same pattern and count active voices over time. 12-07: tirender of the repro (A051, 2000 notes, 120/145 BPM, 44.1/48 kHz) starts exactly one voice per note-on, never more than two sounding; the VST3 and AU note intake deliver in order - not found in the plug-in
+- Held first note (CT, 2026-12-07): likely found and fixed 12-07 - a key pressed twice without a release (or released on a sound with the arpeggiator after being pressed on one without) stayed on the list of keys down, and in a mono mode every later release fell back to it, through Prev/Next until a reload (voices notes §39; reproduced offline). Close once CT has not seen it again
 - Standard cutoff and resonance controllers (CT, 2026-12-07): pass them through to Cutoff and Resonance, in every AllAlike plug-in where it fits
-- G029 (CT's favourite, 2026-12-07): a fairly regular pitch wobble every couple of seconds, gone with the delay off - the delay's modulation or clock; with the delay on the reference is also louder than ours
+- G029 (CT's favourite, 2026-12-07): the pitch wobble was LFO 1 on Delay Time taken rounded - fixed 12-07 (voices notes §22c). Its level: the delay is right (+3.3 dB on the reference, +3.6 ours); the phaser now is (tiEffects notes §3, §14)
 - A049 Donut (CT 12-07): ours thinner at note F3. Fixed 12-07: Velocity On drives Patch Volume (17), and ours applied that per voice before the Saffron distortion; the instrument applies it to the part, after the distortion (voices notes §7). Sub partials 2-11 dB short -> within 2 dB. CT 12-07: good
 - **CT's remix presets A049-A064 (2026-12-07), next after the doubled notes.** Against the hardware TI (analogue, effects on, Init-calibrated) ours scores 1.3-4.6 on most, closer than the reference; worst A049 Donut 9.2 (8.9 dB quiet; the reference 4.6 quiet), A059 6.5 (second window 8.3), A057 5.3 (4.7 dB quiet). CT by ear against the reference:
   - A054 6 Pad: the extra noise was LFO 2 (Mono, clocked, Keytrigger) not restarting with the note, so the resonant filters sat elsewhere - fixed 2026-12-07 (voices notes §12b; A054 now within 1.3 dB of the reference in every octave, effects off); CT by ear: better. Chords and legato on a key-triggered Mono LFO unchecked
@@ -59,7 +59,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Portamento by key mode built 2026-11-08 (Poly/Mono 1/Mono 3 from the last key, Mono 2/Mono 4 legato only; voices notes §10) - every mode matches the reference separated and legato; its time law is the reference's since 2026-11-12 (a share of the gap plus 1/32 of the interval per step): check a legato glide that starts mid-glide
 - Smooth Mode On glides Shape (Wavetable Index) changes: a dial swept through a table is smoother on the instrument (5 dB less between the harmonics with On than Off, where ours matches Off). Find which controls it glides, and the rate per step (one-step changes did not resolve against noise; try a high note, On against Off)
 - Reference caveat: the reference is buggy when stepping through presets - program changes and anything carried across a change of sound are checked on the hardware Virus TI, not the reference
-- Phaser: Spread between 0 and 96, the LFO's depth and shape, and matrix routes to it
+- Phaser: matrix routes to it (settings, sweep, feedback and mix are the instrument's since 2026-12-07)
 - Chorus: the other types, and Feedback checked. 
 - Filter Bank: VariSlope in-between Shapes, Vowel at high resonance, Vowel and shifter Stereo Phase
 - Programmable arpeggiator (CT, 2026-11-20): the user pattern plays from page D but cannot be edited - a step grid on the ARP page (each step on/off, length, velocity; pattern length), written back into page D so it is stored with the Single
@@ -167,6 +167,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - A028: LFO 3's fade-in rebuilt (notes §37a), LFO 3 per voice now free and Keyfollow built (12-02) - by ear again; score 1.5 -> 1.8 in the second window (the free LFO 3's phase, or something else)
 
 ## Later
+- Pressure MPE: each note's own Breath (CC2) too, so an Osmose sends key depth as pressure and aftertouch as CC2 and each drives its own matrix source per note (15 more hidden parameters, as the pressure and bend ones; tiPlugin notes §20). First check the MPE mode itself with the Osmose in Ableton
 - Effects (next to last), then the arpeggiator (last, if at all) - design §4
 - A Virus TI over USB (design §6): the instrument follows the instance's sound, a Single read back from it, and the instrument as a second reference through the audio interface
 
@@ -195,7 +196,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Matrix: the new destinations (Contours, Interpolation, F-Shift/Spread, Unison, arp) not yet checked against the reference; effect modulation is by block. Osc 3 Detune's curve 3-7% deep above dial 96 (tiVoices notes §7b)
 - Filterbank Frequency Shifter driven by the matrix swings too far
 - Chorus: types other than Classic, sample and hold LFO shapes, the first cycle about 0.1 s ahead
-- Phaser feedback at the extremes, 4-6 dB in a static test
 - Filter attack within a block: a note partway through a block still sees it late
 - Punch: decay by note is measured, up to about note 48; the law behind it and a second parameter are not known
 - Punch: sign is opposite on Osc Init Phase 64 and on Osc 1 saw with Osc 2 near its edge; recheck since the move ahead of the high pass

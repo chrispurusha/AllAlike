@@ -114,3 +114,12 @@ A001 with effects and distortion off, held 1/2/4/8 notes (48 55 60 64 67 72 76 7
 - Fourteen programs dry on the instrument (A000 2 4 6 7 8 9 11 12 22 23 24 26 27), the rig's 12.3 dB off: FIXED within 1-3 dB in every band above the recording's noise, FLOAT within 2 except A007 and A026 held (up to 5 dB in places) and A023. Captures in `/Volumes/ext-ssd/Captures/Sn2Alike/hw/ab_2026-11-22/`.
 - The output tilt noted earlier on 11-22 does not appear here: an open saw agrees to 0.2 dB from 250 Hz to 8 kHz, 0.8 dB above.
 - Correction: A001 and the other programs recorded above as 16 voices of unison do not use it - byte 238 holds $42, its unison switch off. Eight of the 1424 do (808 Clap 3, Noise Shot, Ride 2, China Cymbal, Nova Crash 2, three of them twice), so the 2026-11-02 chord levels under "Unison 16" are not of a unison.
+
+## 2026-12-08 - FIXED made about twice as fast
+Measured with 16 notes at 48 kHz: FIXED cost 30.4% of real time against FLOAT's 8.2%, nearly all of it in the
+generated per-sample code (the pass about 70%, the head about 28%). The address step tested each register's mode and
+used `%` on every update, though only r6's mode ever changes; and the state was reached through a pointer, so the
+compiler reloaded the registers after every memory write. Choosing the step by register and running on a local copy
+(sn2Fixed notes §2a) took a 17-voice, 20-second render from 6.22 s to 3.17 s. The output is byte-identical: 51
+programs of a full bank, FIXED, as six-note chords. -O3 bought nothing and link-time optimisation about 5%; neither is
+used.
