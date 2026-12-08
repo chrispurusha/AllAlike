@@ -311,10 +311,10 @@ static void open_help_menu(tCoord anchor) {
     }
 
     items[i++] = (tMenuItem){
-        "About Pulse2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[i++] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "About Pulse2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
     items[i++] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);

@@ -374,10 +374,10 @@ static void open_help_menu(tCoord anchor) {
         "The Virus TI...", ITEM, action_help_hardware, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "About TiAlike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "About TiAlike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
     items[7] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
