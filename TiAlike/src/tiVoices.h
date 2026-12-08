@@ -64,10 +64,22 @@ typedef enum {
     eTiCtlCount
 } tTiControlId;
 
+// notes §40: what each voice's Chan Pressure reads, and where its own bend comes from
+typedef enum {
+    eTiPressureChannel = 0,   // the channel's one pressure, every key folded into it
+    eTiPressurePoly,          // each key's own polyphonic pressure
+    eTiPressureMpe,           // each note's own channel: its pressure and its bend
+    eTiPressureModes
+} tTiPressureMode;
+
+#define TI_MIDI_CHANNELS    (16)
+
 typedef struct {
     bool         active;
     bool         gate;
     uint8_t      note;
+    uint8_t      channel;     // notes §40: the MIDI channel its note came on
+    double       keyPressure; // notes §40: its key's polyphonic pressure, 0..1
     float        velocity, releaseVelocity;
     double       pitch;       // semitones, gliding to note
     double       glideFrom;   // notes §10: where the glide started, which sets its straight-line part
@@ -149,13 +161,19 @@ typedef struct {
     uint8_t         held[128];   // notes §10: keys down, oldest first, for the mono modes
     uint32_t        heldCount;
     int             lastNote;
-    bool            legatoNow;         // the note being started follows a held key (mono)
-    bool            fixedPoint;        // notes §19: the arithmetic the instrument uses
-    bool            antiAlias;         // tiOsc notes §9: off plays the instrument's own aliases
-    bool            piano;             // notes §34: Same Note Piano
-    double          dcIn[2], dcOut[2]; // notes §7: the DC blocker on the summed voices, left and right
+    bool            legatoNow;                     // the note being started follows a held key (mono)
+    bool            fixedPoint;                    // notes §19: the arithmetic the instrument uses
+    bool            antiAlias;                     // tiOsc notes §9: off plays the instrument's own aliases
+    bool            piano;                         // notes §34: Same Note Piano
+    tTiPressureMode pressureMode;                  // notes §40
+    bool            pressureOff;                   // notes §40: Aftertouch Off, every pressure reads 0
+    uint8_t         noteChannel;                   // notes §40: the channel of the note being started
+    double          mpePressure[TI_MIDI_CHANNELS]; // notes §40: each channel's pressure, 0..1
+    double          mpeBend[TI_MIDI_CHANNELS];     // notes §40: each channel's bend, -1..1
+    double          dcIn[2], dcOut[2];             // notes §7: the DC blocker on the summed voices, left and right
     tTiEffects      effects;
-    tTiSound        sound;             // as the voices play it: a Quantise-held byte keeps its old value (notes §5)
+    uint32_t        fxQuietFrames;                 // notes §41: how long the effects have heard and made nothing
+    tTiSound        sound;                         // as the voices play it: a Quantise-held byte keeps its old value (notes §5)
 } tTiVoices;
 
 // notes §30: the rate the voices run at for a host rate - the host's own if the instrument has it
@@ -172,9 +190,11 @@ void ti_voices_set_fixed(tTiVoices * v, bool fixed);
 void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity);
 void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity);
 void ti_voices_control(tTiVoices * v, tTiControlId id, double value);
+void ti_voices_key_pressure(tTiVoices * v, uint8_t note, double value);                        // notes §40
+void ti_voices_channel_control(tTiVoices * v, uint8_t channel, tTiControlId id, double value); // notes §40: pressure or bend
 void ti_voices_all_off(tTiVoices * v);
-void ti_voices_release_all(tTiVoices * v);                                    // notes §5b: every note into its release
-void ti_voices_silence(tTiVoices * v);                                        // notes §5a: a new sound stops the old one's notes
+void ti_voices_release_all(tTiVoices * v);                                                     // notes §5b: every note into its release
+void ti_voices_silence(tTiVoices * v);                                                         // notes §5a: a new sound stops the old one's notes
 // notes §6: Filter 2's cutoff, 0..127 and beyond, from Cutoff, Cutoff 2 and Link
 double ti_voices_cutoff2(double cutoff, double cutoff2, bool link);
 // The dials' laws, as the panel's units read them

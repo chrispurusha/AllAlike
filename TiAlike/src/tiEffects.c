@@ -33,13 +33,14 @@
 #define VERB_LEVEL            (0.87)
 #define BANK_LEVEL            (1.0)
 #define BANK_FLAT             (1.0) // a section\'s damping at its lowest Q
-#define PHASER_TICK           (32u)
+#define PHASER_TICK           (64u) // notes §14
 
 void ti_effects_init(tTiEffects * e, double rate) {
     memset(e, 0, sizeof(*e));
     e->rate          = rate;
     e->delayColour   = -1.0;
     e->delaySendDial = -1.0;
+    e->delayTime     = -1.0;
 }
 
 // notes §15: empty lines and filters for a new sound; the rate and the plug-in's settings stay
@@ -729,18 +730,11 @@ static void distort(tTiEffects * e, int ch, const uint8_t * b, const uint8_t * c
     }
 }
 
-// notes §3: coefficients every so often, as the corner moves
-// notes §13
+// notes §13: the chorus's and the phaser's rate
 double ti_chorus_rate(double dial) {
-    static const double kAt[9] = {0, 16, 28, 40, 52, 64, 76, 88, 100};
-    static const double kTo[9] = {-6.299, -4.071, -3.540, -2.542, -1.694, -0.876, -0.082, 0.710, 1.635};
-
-    return (dial >= 100.0) ? (0.5 * ti_lfo_rate_hz(dial)) : breakpoints(kAt, kTo, 9, dial);
+    return 0.5 * ti_lfo_rate_hz(dial);
 }
 
-#define PHASER_RIGHT        (1.11) // notes §14
-
-// notes §14: an octave-straight triangle up from the Frequency, starting at the top
 #define FX_GLIDE_SECONDS    (0.01)       // notes §25
 
 // notes §25: each value one step of a 10 ms glide toward its target - or onto it, the first time
@@ -754,25 +748,49 @@ static void glide_all(double * now, const double * target, int n, bool * gliding
     *gliding = true;
 }
 
-static void phaser_tune(tTiEffects * e, const uint8_t * b, int sections) {
-    double p      = e->phaseLfo;
-    double up     = (p < 0.5) ? (1.0 - (2.0 * p)) : ((2.0 * p) - 1.0);
-    double floor_ = 393.0 * pow(2.3, (e->phaserNow[2] - 48.0) / 16.0);
-    double centre = floor_ * exp2(0.0465 * e->phaserNow[1] * up);
-    double spread = (e->phaserNow[4] <= 96.0) ? 0.0 : ((e->phaserNow[4] - 96.0) / 31.0);
-    double span   = pow(5.0, spread);
+#define PHASER_RIGHT     (2.0 / 128.0)         // notes §14
+#define PHASER_OFFSET    (69238.0 / 8388608.0)
+#define PHASER_EVEN      (0.707)               // notes §3: either side's level at Mix 64
 
+static const double kPhaserWidthDb[7] = {11.0, 7.0, 3.0, 1.0, -4.0, -9.0, -14.0};   // notes §14: 1/Q down the Spread rows
+
+// notes §14: column k's centre, three columns to the octave
+static double phaser_column_hz(int k, double rate) {
+    return fmin(fmin(18.52 * exp2(k / 3.0), 21609.0), 0.49 * rate);
+}
+
+static double phaser_a2(int k, int row, double rate) {
+    double t = tan(M_PI * phaser_column_hz(k, rate) / rate);
+    double w = t * pow(10.0, kPhaserWidthDb[row] / 20.0);
+
+    return (1.0 - w + (t * t)) / (1.0 + w + (t * t));
+}
+
+// notes §14: once every 64 samples, both sides' coefficients from the sweep, Frequency, Depth and Spread
+static void phaser_tune(tTiEffects * e, const uint8_t * b) {
     e->phaseLfo += ti_chorus_rate(b[86]) * PHASER_TICK / e->rate;
     e->phaseLfo -= floor(e->phaseLfo);
 
-    for (int ch = 0; ch < 2; ch++) {
-        for (int i = 0; i < sections; i++) {
-            double place = (sections > 1) ? (((2.0 * i) / (sections - 1.0)) - 1.0) : 0.0;
-            double hz    = fmin(centre * ((ch == 0) ? 1.0 : PHASER_RIGHT) * pow(span, place), 0.45 * e->rate);
-            double t     = tan(M_PI * hz / e->rate);
+    double p      = e->phaseLfo;
+    double up     = (p < 0.5) ? (1.0 - (2.0 * p)) : ((2.0 * p) - 1.0);
+    double floor_ = e->phaserNow[2] / 128.0;
+    double word   = floor_ + (up * (1.0 - floor_) * e->phaserNow[1] / 128.0);
+    double row    = 5.0 * (1.0 - (e->phaserNow[4] / 128.0));
+    int    r      = (int)fmin(row, 5.0);
+    double rf     = row - r;
 
-            e->apCoeff[ch][i] = (t - 1.0) / (t + 1.0);
-        }
+    for (int ch = 0; ch < 2; ch++) {
+        double at  = fmin(fmax(word + (ch * PHASER_RIGHT) + PHASER_OFFSET, 0.0), 1.0 - (1.0 / 8388608.0));
+        double pos = (512.0 + floor(at * 7424.0)) / 256.0;
+        int    k   = (int)pos;
+        double kf  = pos - k;
+        double a2  = mid_lerp(mid_lerp(phaser_a2(k, r, e->rate), phaser_a2(k + 1, r, e->rate), kf),
+                              mid_lerp(phaser_a2(k, r + 1, e->rate), phaser_a2(k + 1, r + 1, e->rate), kf), rf);
+        double c   = mid_lerp(cos(2.0 * M_PI * phaser_column_hz(k, e->rate) / e->rate),
+                              cos(2.0 * M_PI * phaser_column_hz(k + 1, e->rate) / e->rate), kf);
+
+        e->apA2[ch] = a2;
+        e->apA1[ch] = -c * (1.0 + a2);
     }
 }
 
@@ -780,40 +798,42 @@ static void phaser(tTiEffects * e, const uint8_t * b, float * left, float * righ
     if (b[85] == 0) {
         return;
     }
-    int    sections  = 2 * (((b[84] > 5) ? 5 : b[84]) + 1);
-    int    tap       = (sections <= 2) ? 2 : ((sections >= 10) ? 8 : (sections - 2));  // notes §14
+    int    sections  = ((b[84] > 5) ? 5 : b[84]) + 1;
     double target[5] = {b[85], b[87], b[88], b[89], b[90]};
 
     for (uint32_t f = 0; f < frames; f++) {
-        glide_all(e->phaserNow, target, 5, &e->phaserGliding, e->rate);   // notes §25
-        double wet      = sin(0.5 * M_PI * e->phaserNow[0] / 127.0);      // notes §3: equal power
-        double dry      = cos(0.5 * M_PI * e->phaserNow[0] / 127.0);
-        double feedback = 0.89 * (e->phaserNow[3] - 64.0) / 64.0;
+        glide_all(e->phaserNow, target, 5, &e->phaserGliding, e->rate);                         // notes §25
+        double mix      = (e->phaserNow[0] >= 127.0) ? 1.0 : ((e->phaserNow[0] - 64.0) / 64.0); // notes §3
+        double dry      = (mix < 0.0) ? (PHASER_EVEN - ((1.0 - PHASER_EVEN) * mix)) : (PHASER_EVEN * (1.0 - mix));
+        double wet      = (mix < 0.0) ? (PHASER_EVEN * (1.0 + mix)) : (PHASER_EVEN + ((1.0 - PHASER_EVEN) * mix));
+        double feedback = 0.9375 * (e->phaserNow[3] - 64.0) / 64.0;
 
         if (e->phaserLeft == 0u) {
             e->phaserLeft = PHASER_TICK;
-            phaser_tune(e, b, sections);
+            phaser_tune(e, b);
         }
         e->phaserLeft--;
 
         for (int ch = 0; ch < 2; ch++) {
             float * io = (ch == 0) ? left : right;
             double  x  = io[f];
-            double  y  = x + (feedback * e->phaserLast[ch]);
+            double  y  = x + (feedback * e->phaserLast[ch]);   // notes §3
+            double  a1 = e->apA1[ch];
+            double  a2 = e->apA2[ch];
 
             for (int i = 0; i < sections; i++) {
-                double out = (e->apCoeff[ch][i] * y) + e->apX[ch][i] - (e->apCoeff[ch][i] * e->apY[ch][i]);
+                double * st  = e->apState[ch][i];
+                double   out = (a2 * y) + (a1 * st[0]) + st[1] - (a1 * st[2]) - (a2 * st[3]);
 
-                e->apX[ch][i] = y;
-                e->apY[ch][i] = out + 1e-30;
-                y             = out;
-
-                if (i == (tap - 1)) {
-                    e->phaserLast[ch] = out;
-                }
+                st[1] = st[0];
+                st[0] = y;
+                st[3] = st[2];
+                st[2] = out + 1e-30;
+                y     = out;
             }
 
-            io[f] = (float)((dry * x) + (wet * y));
+            e->phaserLast[ch] = y;
+            io[f]             = (float)((dry * x) + (wet * y));
         }
     }
 }
@@ -1388,12 +1408,17 @@ double ti_delay_seconds(double time, bool tape) {
     return fmax(time, 1.0) * DELAY_STEP;
 }
 
+// tiVoices notes §22c: the dial as the matrix moves it, unrounded
+static double delay_time_dial(const tTiEffects * e, const uint8_t * a) {
+    return (e->delayTime >= 0.0) ? e->delayTime : (double)a[114];
+}
+
 static void delay_times(const tTiEffects * e, const uint8_t * a, const uint8_t * b, double * left, double * right, double * whole) {
     static const double kRatio[4]       = {0.5, 0.75, 0.25, 0.875};
     // notes §8: Pattern x+y, x sixteenths on the left and y on the right, modes 6-22 in the instrument's order
     static const int    kPattern[17][2] = {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {2, 3}, {2, 5}, {3, 2}, {3, 3},
                                            {3, 4}, {3, 5}, {4, 3}, {4, 5}, {5, 2}, {5, 3}, {5, 4}, {5, 5}};
-    double              base            = (b[20] != 0) ? delay_clocked(e, b[20]) : (ti_delay_seconds(a[114], false) * e->rate);
+    double              base            = (b[20] != 0) ? delay_clocked(e, b[20]) : (ti_delay_seconds(delay_time_dial(e, a), false) * e->rate);
     uint8_t             mode            = a[112];
 
     *whole = base;
@@ -1473,7 +1498,7 @@ static void tape_times(const tTiEffects * e, const uint8_t * a, const uint8_t * 
         *right = fmin(kSixteenths[(c[14] <= 8) ? c[14] : 8] * sixteenth, TAPE_LONGEST) * e->rate;
         return;
     }
-    double              t              = ti_delay_seconds(a[114], true) * e->rate;
+    double              t              = ti_delay_seconds(delay_time_dial(e, a), true) * e->rate;
     int                 ratio          = (c[12] <= 6) ? c[12] : 3;
 
     *left  = (ratio < 3) ? (t * (ratio + 1) / 4.0) : t;   // 1/4, 2/4, 3/4 shorten the left
@@ -2019,8 +2044,7 @@ static void forget_when_off(tTiEffects * e, const uint8_t * a, const uint8_t * b
 
     if (!phaser_on && e->wasOn[2]) {
         e->phaserGliding = false;
-        memset(e->apX, 0, sizeof(e->apX));
-        memset(e->apY, 0, sizeof(e->apY));
+        memset(e->apState, 0, sizeof(e->apState));
         memset(e->phaserLast, 0, sizeof(e->phaserLast));
     }
 

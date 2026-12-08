@@ -167,7 +167,9 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     synthlib_resample_init(&t->resamplerR, NL3_ENGINE_HZ, t->hostRate);
     nl3_voices_set_limit(&t->voices, voice_limit(t));
     nl3_voices_set_clean(&t->voices, t->values[kNl3ParamAliasing] >= 0.5);   // voices notes §20: On unless the host says otherwise
+#ifndef SYNTHLIB_NO_EDITOR
     nl3_prefs_init();
+#endif
     synthlib_log_line("created - Nl3Alike %s", NL3_VERSION_STRING);
     return t;
 }
@@ -689,6 +691,13 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     }
     const tSynthLibParam * p       = &gNl3Params[id];
     long                   step    = lround(value * p->stepCount);
+
+    if ((id == kNl3ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
+        int bank = (int)lround(((tNl3Plugin *)inst)->values[kNl3ParamBank] * 127.0) % (NL3_PRESETS / NL3_BANK_SIZE);
+
+        snprintf(out, len, "%s", nl3_presets_name((bank * NL3_BANK_SIZE) + (int)step + 1));
+        return true;
+    }
     const char *const *    choices = nl3_param_choices(id);
 
     if (inst != NULL) {   // nl3Params notes §6: in its unit, where the other settings say how
@@ -718,7 +727,7 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom) && (id != kNl3ParamTails);
+    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom) && (id != kNl3ParamTails) && (id != kNl3ParamAftertouch);
 }
 
 static void current_values(void * user, double values[kNl3ParamCount]) {
@@ -872,6 +881,8 @@ static bool preset_edited(tNl3Plugin * t, void * user) {
 
 #define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
 #define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
+
+#ifndef SYNTHLIB_NO_EDITOR   // notes §21: the MPC build has no editor and no instrument link
 
 static double now_seconds(void) {
     struct timespec ts;
@@ -1202,6 +1213,7 @@ static void * nl3_create_view(const tSynthLibPluginDesc * desc, void * inst, dou
     (void)desc;
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
+#endif // SYNTHLIB_NO_EDITOR
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
@@ -1250,7 +1262,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .paramText      = nl3_param_text,
         .getState       = nl3_get_state,
         .setState       = nl3_set_state,
+#ifndef SYNTHLIB_NO_EDITOR
         .createView     = nl3_create_view,
+#endif
     }
 };
 

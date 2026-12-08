@@ -137,6 +137,16 @@ static const struct {
     {kSn2ParamOsc3WidthWheel,   MAIN(110), 0x7F,   0},
     {kSn2ParamOsc3WidthEnv2,    MAIN(111), 0x7F,   0},
     {kSn2ParamOsc3WidthEnv3,    MAIN(112), 0x7F,   0},
+    {kSn2ParamArpBank,          MAIN(240), 0x7F,  76},   // sn2Arp notes §1: the values are a list's, from where it starts
+    {kSn2ParamArpPattern,       MAIN(241), 0x7F,   0},
+    {kSn2ParamArpVelocity,      MAIN(242), 0x7F,  86},
+    {kSn2ParamArpFill,          MAIN(244), 0x7F, 122},
+    {kSn2ParamArpQuantise,      MAIN(245), 0x7F,  81},
+    {kSn2ParamArpOctaves,       MAIN(246), 0x07,   1},
+    {kSn2ParamArpLatch,         MAIN(247), 0x7F,   0},
+    {kSn2ParamArpLatchType,     MAIN(248), 0x7F,  79},
+    {kSn2ParamArpSync,          MAIN(252), 0x7F,   0},
+    {kSn2ParamArpGate,          MAIN(253), 0x03,   0},
     {kSn2ParamAmpKeyTime,       EXTRA(4),  0x7F,   0},
     {kSn2ParamEnv2KeyTime,      EXTRA(5),  0x7F,   0},
     {kSn2ParamEnv3KeyTime,      EXTRA(6),  0x7F,   0},
@@ -489,6 +499,8 @@ void sn2_patch_from_single(const uint8_t single[SN2_SINGLE_LENGTH], double norma
     normalized[kSn2ParamOscShape]   = shape_from_type(single[MAIN(22)]);
     normalized[kSn2ParamOsc2Shape]  = shape_from_type(single[MAIN(56)] - 10);
     normalized[kSn2ParamOsc3Shape]  = shape_from_type(single[MAIN(90)] - 20);
+    normalized[kSn2ParamArpOn]      = (single[MAIN(250)] == 72) ? 1.0 : 0.0;   // sn2Arp notes §1: On before Off in its list
+    normalized[kSn2ParamArpKeysync] = (single[MAIN(243)] == 74) ? 1.0 : 0.0;
 }
 
 void sn2_patch_name(const uint8_t single[SN2_SINGLE_LENGTH], char name[SN2_SINGLE_NAME_LENGTH + 1]) {
@@ -588,6 +600,14 @@ void sn2_patch_to_single(const double normalized[kSn2ParamCount], const uint8_t 
         out[MAIN(238)] = (uint8_t)((out[MAIN(238)] & 0x43) | ((unison > 0) ? (0x20 | ((unison - 1) << 2)) : (out[MAIN(238)] & 0x1C)));
     }
 
+    if ((base == NULL) || ((normalized[kSn2ParamArpOn] > 0.5) != (was[kSn2ParamArpOn] > 0.5))) {
+        out[MAIN(250)] = (normalized[kSn2ParamArpOn] > 0.5) ? 72 : 73;
+    }
+
+    if ((base == NULL) || ((normalized[kSn2ParamArpKeysync] > 0.5) != (was[kSn2ParamArpKeysync] > 0.5))) {
+        out[MAIN(243)] = (normalized[kSn2ParamArpKeysync] > 0.5) ? 74 : 75;
+    }
+
     if ((base == NULL) || ((normalized[kSn2ParamEnvTrigger] > 0.5) != (was[kSn2ParamEnvTrigger] > 0.5))) {
         out[MAIN(235)] = (normalized[kSn2ParamEnvTrigger] > 0.5) ? 32 : 34;
     }
@@ -660,12 +680,32 @@ void sn2_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%c%03d", 'A' + ((number - 1) / SN2_BANK_SIZE), (number - 1) % SN2_BANK_SIZE);   // the instrument counts from 000
 }
 
+#if defined (__linux__)
+#include "synthlibPluginFiles.h"
+
+// on the MPC: the user's AllAlike Presets/Sn2Alike.syx at the top of the drive, else Content/ in the plug-in's own folder
+// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
+const char * sn2_presets_path(void) {
+    static char path[1024];
+    char        dir[1024];
+
+    if (synthlib_plugin_user_bank((const void *)sn2_presets_path, 4, "AllAlike Presets", "Sn2Alike", path, sizeof(path))) {
+        return path;
+    }
+    if (!synthlib_plugin_library_dir((const void *)sn2_presets_path, 2, dir, sizeof(dir))) {
+        return "";
+    }
+    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
+    return path;
+}
+#else
 const char * sn2_presets_path(void) {
     static char path[1024];
 
     snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
     return path;
 }
+#endif
 
 // slots past what was found are Init, and each is addressed to its own place
 static void fill_and_address(uint8_t singles[SN2_PRESETS][SN2_SINGLE_LENGTH], int found) {

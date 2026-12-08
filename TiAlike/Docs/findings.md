@@ -426,3 +426,14 @@ carries no ring; ours sent both through Filter 1 and kept the ring. Fixed (tiVoi
   law; the law itself matches the reference in Modes 0-2 at those settings, so what is left there is elsewhere (both ring
   at 127). The rest of the worse rows are the bank-A test Singles and the Init Single, which have random parts.
 
+## 2026-12-08 Idle cost and the MPC
+Natively the voices already cost nothing once silent (0.03-0.05% of real time through the VST2 wrapper, 44.1 kHz,
+block 128), but the effects ran on: factory sounds with a delay, reverb, chorus or phaser used more silent than one
+held note did (up to 0.63% against 0.27%) - probably what the MPC Live showed as 12% with nothing playing. The effects
+now sleep after a silence longer than their delay lines (voices notes §41); output while playing and through the tails
+is byte-identical to before. Some sounds (programs 8 and 21 of the default bank) go on at about -28 dB after the key,
+so they rightly never sleep.
+
+Voices cut short on the MPC (CT): the MPC host sets parameter 0 to 1.0 or 0.0 and back on every prepare (the SDK's host
+contract says to make parameter 0 harmless), and TiAlike's parameter 0 was Voices, where 0.0 means one voice. Every MPC
+build now puts a spare, do-nothing parameter first (SynthLib's VST2 wrapper, `do-mpc`). Not yet confirmed on the machine.

@@ -99,3 +99,28 @@ At 1x oversampling a stage's pole near Nyquist made the trapezoidal step ring at
 turned into broadband noise (an open saw at note 96: +3.8 dB off-harmonic against -28). The stages' pole is held
 under 0.33 of the rate they run at: at 2x and 4x it never binds (the filter tops out at 25 kHz), at 1x the widest-open
 filter's top octave is ~1.5 dB darker at 10 kHz.
+
+## 12. The leak terms removed (2026-12-07)
+The last leak terms - LP24's `-0.00099 x` and `0.00074 y1`, LP12's `-0.00068 u` and `0.00144 y1` - are zero. A
+sustained saw at note 48, the test sound with only the cutoff moved, taken on the instrument at cutoffs 0-127
+(`48k-qu/live20-1207/cut_*`): with the terms, both modes' deep stopband (cutoff 0-24) came out up to 15 dB bright in
+the upper harmonics; without them, LP12 is within about 1 dB harmonic by harmonic over the whole range (a flat
+-1 dB at the low cutoffs, -0.2 open). LP24 improved at cutoffs 8-32 but stayed 5-20 dB bright there - settled in §13. The October finding that removing LP24's leak made P001/P013/P014 10-17 dB
+dark was about the large `-0.173 x + 0.172 u` leak of §10, not these. P013 (LP24) and P014 (LP12) still match their
+takes.
+
+## 13. LP24 is stage 4 alone, with a leak floor (2026-12-08)
+LP24's output was `-0.052 y2 + 0.239 y3 + 1.54 y4`. The y2 and y3 taps fall only 12 and 18 dB an octave, so they
+overtake y4 at 5-6 times the cutoff and flatten the slope: against the saw takes of §12 the engine's harmonics there
+were 5-24 dB bright at cutoffs 16-48. The instrument's go on falling at 24 dB an octave until they reach a floor
+about 85-88 dB under the open level, with the input's own spectral shape - a leak of the input, far smaller than the
+old `-0.00099 x` (-65 dB). LP24 is now `0.00005 x + 1.72746 y4`, the same gain at DC. Harmonics 1-24, both sides
+clipped at the rig's floor (-40), rms over cutoffs 0/8/16/24/32/48: 2.9 3.0 4.9 5.6 7.6 7.1 -> 1.4 1.2 2.0 2.1 3.3 3.4 dB.
+- Resonance: the resonant response against resonance 0 (`resonance_response.py`, cutoff 64, resonance 41-92) is
+  unchanged within 0.1 dB, and filtercheck passes; the taps only mattered far above the cutoff.
+- Sounds: P013's held spectrum 1.8 -> 0.2 dB rms, P018 5.7 -> 3.4; of 29 library/patch sounds on LP24 at cutoff 60 or
+  below, none worse by more than 0.5 dB, five better (073 by 3.3, 103 by 2.4). Levels do not move.
+- Not settled: the instrument's own noise through LP24 at cutoffs 0-30 (`noise_stopband/`) keeps 100-500 Hz only
+  18-30 dB under its open level, the same at cutoffs 0, 10 and 20 - a path the cutoff does not touch. No mix of the
+  filter reproduces it (October's, the 12-07 one and this one all 10-40 dB dark there), and the saw takes show no
+  such floor, so it is the noise's own route, not the filter's.

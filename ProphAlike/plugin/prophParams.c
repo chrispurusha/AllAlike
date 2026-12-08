@@ -111,7 +111,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamEqBass,           "EQ Bass",                 "Bass",     eSynthLibUnitGeneric,   0.0,            127.0,                  64.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamEqTreble,         "EQ Treble",               "Treble",   eSynthLibUnitGeneric,   0.0,            127.0,                  64.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPitchBend,        "Pitch Bend",              "Bend",     eSynthLibUnitGeneric,   0.0,              1.0,                           0.5,                    0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
-    {kProphParamModWheel,         "Mod Wheel",               "Wheel",    eSynthLibUnitGeneric,   0.0,              1.0,                           0.0,                    0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                         },
+    {kProphParamModWheel,         "Mod Wheel",               "Wheel",    eSynthLibUnitGeneric,   0.0,              1.0,                           0.0,                    0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP                          },
     {kProphParamOsc1BendRange,    "Osc 1 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,             12.0,                   14.0 / 24.0,                   24, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamOsc2BendRange,    "Osc 2 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,             12.0,                   14.0 / 24.0,                   24, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamOsc3BendRange,    "Osc 3 Bend Range",        "Bend",     eSynthLibUnitGeneric, -12.0,             12.0,                   14.0 / 24.0,                   24, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -274,15 +274,17 @@ static const tProphControl kAmp[]                                    = {
 };
 static const char *const   kPolyModes[]                              = {"Poly", "Mono"};
 static const char *const   kEnvTriggers[]                            = {"Retrigger", "Legato"};
+static const char *const   kArithmetic[]                             = {"FLOAT", "FIXED"};
 static const char *const   kAntiAlias[]                              = {"OFF", "ON"};
 static const char *const   kHeadroom[]                               = {"-6 DB", "0 DB"};
 static const char *const   kSameNote[]                               = {"STACK", "PIANO"};
 static const tProphControl kVoices[]                                 = {
-    {kProphParamVoiceLimit, "Voices",     eTiControlDial,   PROPH_MAX_VOICES - 1, 1.0, NULL      },     // ../Docs/panel-layout.md
-    {kProphParamSameNote,   "Same Note",  eTiControlChoice,                    1, 0.0, kSameNote },
-    {kProphParamAntiAlias,  "Anti-alias", eTiControlChoice,                    1, 0.0, kAntiAlias},
-    {kProphParamHeadroom,   "Headroom",   eTiControlChoice,                    1, 0.0, kHeadroom },
-    {kProphParamTails,      "Tails",      eTiControlChoice,                    1, 0.0, kAntiAlias},
+    {kProphParamVoiceLimit, "Voices",     eTiControlDial,   PROPH_MAX_VOICES - 1, 1.0, NULL       },    // ../Docs/panel-layout.md
+    {kProphParamSameNote,   "Same Note",  eTiControlChoice,                    1, 0.0, kSameNote  },
+    {kProphParamAntiAlias,  "Anti-alias", eTiControlChoice,                    1, 0.0, kAntiAlias },
+    {kProphParamArithmetic, "Maths",      eTiControlChoice,                    1, 0.0, kArithmetic},
+    {kProphParamHeadroom,   "Headroom",   eTiControlChoice,                    1, 0.0, kHeadroom  },
+    {kProphParamTails,      "Tails",      eTiControlChoice,                    1, 0.0, kAntiAlias },
 };
 static const tProphControl kPlay[]                                   = {
     {kProphParamPolyMode,   "Mode",    eTiControlChoice, 1, 0.0, kPolyModes  },
@@ -514,7 +516,6 @@ static const tProphControl kPan[]                                    = {
     {kProphParamPanEffects, "Effects", eTiControlChoice,   1, 0.0, kOffOn},
 };
 #define COLOUR_EFFECTS    {0.65, 0.55, 0.85}
-static const char *const   kArithmetic[]                             = {"FLOAT", "FIXED"};
 static const char *const   kOsc1Shapes[]                             = {"SAW", "SQUARE"};
 static const tProphControl kProphOsc1[]                              = { // design: a placeholder oscillator until the instrument's is decoded
     {kProphParamOscShape,     "Wave",   eTiControlChoice,   1,   0.0, kOsc1Shapes},
@@ -539,9 +540,6 @@ static const tProphControl kProphAmpEg[]                             = {
     {kProphParamAmpSustain,     "Sustain", eTiControlDial, 99, 0.0, NULL},
     {kProphParamAmpRelease,     "Release", eTiControlDial, 99, 0.0, NULL},
 };
-static const tProphControl kProphMaths[]                             = {
-    {kProphParamArithmetic, "Maths", eTiControlChoice, 1, 0.0, kArithmetic},
-};
 static const tProphSection kProphOscPage[]                           = {
     {"OSC 1", COLOUR_OSC_1, kProphOsc1, COUNT(kProphOsc1)},
 };
@@ -552,12 +550,11 @@ static const tProphSection kProphAmpPage[]                           = {
     {"AMP EG", {0.85, 0.75, 0.25}, kProphAmpEg, COUNT(kProphAmpEg)},
 };
 static const tProphSection kGlobalPage[]                             = {
-    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,     COUNT(kVoices)    },
-    {"ENGINE",   RGB_SECTION_PLUGIN, kProphMaths, COUNT(kProphMaths)},
-    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware,   COUNT(kHardware)  },
-    {"PLAY",     RGB_SECTION_PLAY,   kPlay,       COUNT(kPlay)      },
-    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx,   COUNT(kGlobalFx)  },
-    {"PAN",      RGB_SECTION_OUTPUT, kPan,        COUNT(kPan)       },
+    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices)  },
+    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware, COUNT(kHardware)},
+    {"PLAY",     RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay)    },
+    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx, COUNT(kGlobalFx)},
+    {"PAN",      RGB_SECTION_OUTPUT, kPan,      COUNT(kPan)     },
 };
 
 const tProphPage           gProphPages[]                             = {

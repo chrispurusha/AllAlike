@@ -95,7 +95,8 @@ Live. As Nl3Alike (2026-11-16); the instrument's own smoothing of them is not me
 ## 17. Polyphonic pressure (2026-11-16)
 Many keyboards send polyphonic key pressure (0xA0), which a VST3 host delivers as an event, not through the channel
 pressure parameter IMidiMapping maps, so aftertouch did nothing from such a keyboard. Each key's pressure is taken as
-the channel's, at its own frame, through the controller points (§16).
+the channel's, at its own frame, through the controller points (§16). Pressure POLY and MPE give each note its own
+(§20).
 Only a key actually sounding is taken, as G2Alike does: in Mono a key still held underneath would otherwise fight the
 one being played.
 
@@ -112,10 +113,15 @@ validator on the result.
 `tools/mpc-install TiAlike <address or mounted drive>` (AllAlike) puts the build on the machine: over the network through the SDK's
 `mpc_remote.py` (developer mode on), or by copying onto a USB stick or SD card; either way it first lists what is already
 in `VST2 Plugins`.
-`./do-mpc E` (any bank letter) puts that bank of the owner's own presets file into the MPC folder as `Content/Presets.syx`,
-for testing on the owner's MPC only: the MPC build reads its presets from there (tiPatch notes §5a) and SynthLib's wrapper
-lists them as the plug-in's programs, named through the Program parameter's text (§10). Without a letter there are no
-presets. No other build takes presets from anywhere but the user's own file, and a bank is never committed or released.
+The MPC build packs no presets: every program is Init. A bank goes in the MPC's `AllAlike Presets/TiAlike.syx`
+(tiPatch notes §5a), put there by the user (AllAlike's `Docs/mpc.md`) or by `tools/mpc-install TiAlike <address> bank
+[file]`; SynthLib's wrapper lists it as the plug-in's programs, named through the Program parameter's text (§10). The
+owner's own banks go there for his comparisons and are never packed, committed or released (CT 2026-12-08).
+
+Since 2026-12-08 the MPC sees a spare parameter 0 that does nothing, ahead of the plug-in's own (SynthLib's
+synthlibPluginVst2.c notes §10): the MPC nudges parameter 0 on every prepare. The MPC's parameter indices are one
+more than the plug-in's own order.
+
 
 ## 19. Tails (2026-12-03)
 Global, Off by default, which is the instrument's behaviour (§12: a new sound stops the old one's notes and echoes).
@@ -128,3 +134,14 @@ Tails On: the old notes are not cut, and the new sound starts from empty voices,
 change while a tail still plays replaces it with the newer one. A rate change drops it. The copy is about 2.9 MB,
 once per change of sound.
 
+## 20. Pressure: Channel, Poly or MPE (2026-12-08)
+The instrument has one pressure (its matrix lists only Chan Pressure). GLOBAL > PLUG-IN > Pressure chooses what a
+voice's Chan Pressure reads (tiVoices notes §40):
+- CHANNEL, the default: as §17 - polyphonic pressure folded into the one value.
+- POLY: each key's polyphonic pressure goes to that key's voices, as an event at its own frame (`tTiEvent.pressure`).
+- MPE: every note-on carries its channel; channels 2-16 each have a hidden pressure and bend parameter
+  (`kTiParamMpePressure`, `kTiParamMpeBend`, 15 each, unsaved) so a host can deliver them apart. `ti_midi_mapping()`
+  maps those channels' pressure and bend to them whatever the mode - a VST3 host asks for the mapping once - and the
+  engine folds them back into the one channel value outside MPE, so a keyboard on channel 5 plays as before.
+
+**Aftertouch (2026-12-08).** GLOBAL's Aftertouch, beside Pressure, Off/On, default On: Off reads every pressure - channel, the key's own, an MPE member's - as 0, at the one place a voice takes it (`voice_pressure()`, tiVoices notes §40). Added because the MPC's pads send pressure as soon as they are touched, so a sound with pressure in it jumps straight there (CT 2026-12-08). A plug-in setting, not part of the sound; appended to the parameters so no saved id moves.

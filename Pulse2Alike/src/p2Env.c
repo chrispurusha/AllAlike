@@ -74,14 +74,14 @@ double p2_env_sustain_level(double value) {
     return fmin(1.0, fmax(0.0, value / 127.0));
 }
 
-// notes §4: the VCA's curve, of envelope × volume (0..1): the measured volume law, dB relative to full
+// notes §4: the VCA's curve, of envelope × volume (0..1): the measured volume law, dB relative to full (2026-12-07)
 #define VCA_KNEE               (0.0029)
 #define VCA_FLOOR              (6.1e-4)   // -64.3 dB
 #define VCA_LEAK_BELOW_KNEE    (1.53e-4)  // -76.3 dB
 
 static const double kVcaDb[17] = {
-    -999.0, -47.5, -32.2, -22.5, -16.7, -12.9, -10.1, -8.1, -6.2,
-    -4.8,    -3.5,  -2.5,  -1.5,  -1.0,  -0.5,  -0.2, 0.0
+    -999.0, -50.46, -34.35, -24.03, -18.01, -14.08, -11.25, -9.05, -7.27,
+    -5.77,   -4.49,  -3.37,  -2.39,  -1.62,  -0.99,  -0.43, 0.0
 };
 
 // notes §4a: the VCA never closes further than a floor while its control is above a knee, and below the knee

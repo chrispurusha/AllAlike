@@ -12,7 +12,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - LEVEL2 below osc 2 Level 101 1.5-4 dB loud (findings 2026-10-25); the synced pulse against osc 3's square (0.78); P046, P073, P160, P228 slightly worse with sync/LEVEL2 in
 - LEVEL2 (P006, P015): the engine's slew and loop saturation compress loud fast signals more than the instrument (2 kHz takes, open triangle) - refit with the filter
 - P002: a steady +2.2 dB loud against a fresh take (osc 3 on VCF at Level 51, cutoff 13); its attack
-- P001: its release ~3.6 dB short
 - P006: 1-4 kHz 3-7 dB bright; first 150 ms ~3 dB quiet; 2nd-4th harmonics 4/5/10 dB under over 7.5 s; its tail's VCA knee ~0.1 s early
 - Filter envelope short attacks: measure with noise through the filter (p2Plugin notes §43); P004's burst; redo `fenv_attack/` with Filter Velocity set (at 0 the envelope did not open)
 - The first ~4 ms of a note over a release: the instrument's first half-cycle is smoother (P004)
@@ -20,11 +19,15 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Other near-DC constants fitted through the Fireface (MIX_COUPLING_HZ 5, LEVEL2's coupling, the drive's) may carry its input's low-end loss like the thump did: recheck against QU-24 takes
 - The thump (VCA feedthrough, p2Plugin notes §43): Decay 0 too big (0.149 against 0.103), Attack 20's small positive bump
 
+## Low priority (CT 2026-12-08: noise is generally problematic, don't chase it)
+- The noise through a closed LP24 keeps 100-500 Hz 10-40 dB above the engine, whatever the cutoff (a route around the filter; p2Filter notes §13)
+
 ## Drive
 - RESUME HERE (2026-11-07 eve): CT's listening, P016-P029 (findings 2026-11-07). Done: P021's fizz (p2Plugin §66), output 6 dB headroom (§19), TUBE for noise (p2Drive §14; §13 logged), envelope loops (p2Env §5, P022). Open: P016 (+15 dB fundamental, BP12 at resonance 103); P029's decay faster without the drive; the filter envelope's 1.08 time scale (p2Env §6 against the D-D loop, which wants 1.0); P021's attack still bright with osc 3 on VCF; the 33 Hz triangle's top step
 - P022 (CT 2026-11-07): the instrument sounds higher with the arpeggiator on. Found: step events 9-15 play as NORM on the instrument, the plug-in had them OFF (p2Arp notes §2, fixed; P022 has six). Not yet checked against a fresh take - redo P022 with the arpeggiator on once the rig is up
 - Stray note (CT 2026-11-07): three causes found and fixed with tools/notefuzz (p2Plugin notes §67): voices left holding keys across a change of Voices, the pedal's release retriggering notes it still held, the arpeggiator leaving voice 0 marked held. CT to confirm it has gone; the other plug-ins' note handling is different code, untested
-- Levels (CT 2026-11-07): some sounds do not match the instrument in level, hardware against plug-in, though all sound closer. Go through the library with patch_levels.py (fresh takes, the 6 dB output headroom compensated by p2render) and list which are off and by how much; single takes of detuned oscillators swing with their phases, so take several
+- Levels (2026-12-07, the 78 library/patch takes against the current engine, loudest 100 ms of the held note, median offset 0): 57 within 3 dB, 51 within 2. Off: SNAREROLL (030) +14 and ATOMIC BASS (155) +14, both flat across the spectrum (a gain, not the filter; both BP); AUTOBAHNEN (031) -9 flat; JUNOPULSE (P001) +7; SWEET SYNC (054) -6; APW PIANO (033), BUTTERBASS (160), SWEEPER PAD (P010) +5; NOISE TOMS2 (203) -5. SNAREROLL's engine noise comes from LFO1 -> Noise Level alone (Noise Level 0 changes nothing), so the non-cutoff mod scaling is suspect. Next: variant takes on the instrument (mods off one at a time) for these
+- P001-P020 (CT's live set, findings 2026-12-07/08): within about 1 dB after the volume law, the loaded Amp Velocity law and the stopband fix, apart from beats and modulation phases. Open: P019 opens 3-4 dB low for 300 ms (modulation or start phase); P018 attack -3; Volume over CC switching back to the plain velocity sum (not modelled)
 - Drive refitted (p2Drive notes §10, 2026-11-06): coupling held at the clipper's rest (FUZZ's bias now acts), a cubic for TUBE; P003's sustain -15 -> -6 dB. CT to listen: P003 and other drive sounds
 - FUZZ at the quietest inputs: even products -7 dB on the instrument at -36 dBFS, -26 in the model - a one-sided dead zone (diode-like) ahead of the clipper? fit against drive_imd/ and drive_sweep's low Levels
 - TUBE: odd products that dip with level (two-tone, -16..-37 dB at Drive 64) not reproduced; 3-5 dB quiet on noise; Drive 127's switch-like cycle (26 %)

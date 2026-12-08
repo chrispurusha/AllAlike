@@ -1456,3 +1456,65 @@ residue is 0.00-0.04 below self-oscillation, so it is one waveform, scaled.
   P043 (LP24, Resonance 90) with no thump on the instrument where the engine's single thump was LP12's full one;
   the factor there is -0.07, 24 dB down.
 
+## 2026-12-07 - P001-P020 and the volume law (`48k-qu/live20-1207/`)
+
+- **The live set (P001-P020, CT).** Read back from the instrument: unchanged since the October takes. Three or four
+  takes each through the QU-24 (inputs 23/24), against the engine rendering the same dumps. The level reference is
+  the one-oscillator test sound at Volume 100 (`p2rig.set_sound()`): the QU is only relative, the Fireface takes are
+  the absolute one. Every sound is within 2 dB at peak and over the held note; P001's attack swings 7.5 dB take to
+  take on the instrument (osc 1 and 3 beat, see 2026-10-19) and the engine's falls inside that.
+- **Volume law.** The test sound swept over Volume 8-127 repeats to 0.01 dB and lies 0.2-3 dB below the October table
+  (Volume 120 -0.43 against -0.2, 64 -7.27 against -6.2, 32 -18.01 against -16.7, 8 -50.46 against -47.5). Those takes
+  were through the Fireface, whose loud end clipped (Volume 100 did, 10-17). With the new table, Volume 31 and 63,
+  Amp Velocity 95, and Volume 31 with Amp Velocity 95 all land within 0.06 dB of the instrument. Amp Velocity 95 and
+  127 at velocity 100 play alike on both: the effective volume stops at 127.
+- **Sustain x volume.** Sustain 16-127 at Volume 127, 100 and 40: the engine is within 0.3 dB down to a product of
+  about 30. Below that the instrument is louder than one curve predicts: with the new table, 1-2 dB down to a
+  product of 10 and 4.8 dB at 5.
+- **Left:** P002, P005, P009 and P012 hold 1.3-2 dB loud. P008 taken apart (Volume, Amp Velocity, Filter Velocity,
+  then the filter opened) closes to -0.2 dB; P009's own chain moves most of its offset in the Volume / Amp Velocity
+  step without settling it.
+- **Trap:** the instrument ignores a program change to the program it is on, so CC edits from one variant carry into
+  the next unless another program is selected between them. Leave 4 s between takes of long-release sounds, or the
+  last one is still sounding when the next take starts.
+
+
+
+## 2026-12-07/08 - Amp Velocity, the stopband, and the live-set retakes (`48k-qu/live20-1207/`)
+
+- **Amp Velocity on a loaded sound** (p2Plugin notes §15a). The CC sweep fitted the plain sum of Volume and velocity;
+  a sound loaded by program change or dump does not follow it: Volume gives way as Amp Velocity rises
+  (Volume x (1 - a/2) + velocity x a). 16 dumps of the test sound fit within 0.6 step. This was the leftover
+  +1.3-2 dB on P002/P005/P009/P012 (Volume 31, Amp Velocity 95).
+- **The stopband** (p2Filter notes §12). The remaining small leak terms made the deep stopband up to 15 dB bright in
+  the upper harmonics. Removed; LP12 now within ~1 dB harmonic by harmonic at cutoffs 0-127. LP24's upper harmonics at
+  cutoffs 16-32 still 5-20 dB bright.
+- **Osc 1 Level** (osc1 32-127, on P008 and on the test sound): the engine follows the instrument within 0.3 dB, and
+  0.5 dB at 127 into a closed LP12 (`ol_*`).
+- **Retakes** (`rt_*`, three each, a throwaway note first, 2 s holds, 4.5 s apart; `p14_*`):
+  - P001's release matches (engine -46.6, -47.6, -55.6, -68.6 dB in 100 ms windows after note-off, instrument -48,
+    -48, -57, -66). The "release 3.6 dB short" was the slow osc 1 / osc 3 beat in the held note before it, which
+    moves the last half second by 15 dB from take to take. Not a defect.
+  - P016's attack is within 1 dB. P019's engine opens 3-4 dB low and rises over 300 ms where the instrument starts
+    at full level; neither Amp Attack nor Drive changes it in the engine, and its two clean takes differ by up to
+    3 dB: a modulation or start phase, left open.
+  - P011 tracks its takes within their 2.4 dB spread. P014's old and new takes agree; its -2 to -6 dB in the summary
+    was the onset pick (a fast attack's first 100 ms moves 3-4 dB with 70 ms of alignment). Aligned, it matches
+    on average, under a +-4 dB swing every ~150 ms (a modulation at another phase).
+- **Trap:** the first take after a throwaway note of a sound with a long release (P016/P019, Release 84/85) still
+  holds that note's tail at 4 s. Leave 6 s, or drop the first take.
+
+## 2026-12-08 - LP24 at low cutoffs (p2Filter notes §13)
+
+- LP24's y2/y3 output taps flattened its slope above 5-6 x the cutoff: 5-24 dB bright at cutoffs 16-48 against the
+  12-07 saw takes (`cut_LP24_*`). The instrument falls at 24 dB/octave down to an input-shaped floor 85-88 dB under the
+  open level. Now stage 4 alone plus a 0.00005 input leak; error at cutoffs 0-48 roughly halved, resonance unchanged
+  (resonance_response, filtercheck), P013 and P018 closer, no library sound worse.
+- The instrument's noise through LP24 at cutoffs 0-30 holds 100-500 Hz far above any filter model, identically at
+  cutoffs 0, 10 and 20: the noise reaches the output by a route the cutoff does not touch. Open.
+
+## 2026-12-08 - A silent instance costs nothing
+The extra engines of Voices slept once silent, the plug-in's own engine never did, so an idle instance cost what a
+playing one did: about 1.1% of real time natively, and the 20% the MPC Live showed with nothing playing. It now sleeps
+the same way (plugin notes §70): 310 s of silence went from 3.41 s of CPU to 0.14 s, and the MPC build's idle cost
+from about 1.1% to 0.005% natively. Notes after long silences play at the same level and their releases are intact.

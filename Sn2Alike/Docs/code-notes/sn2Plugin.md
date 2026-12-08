@@ -78,3 +78,15 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
 A second change while a tail still plays replaces it. The tail's fixed-point twins live in memory allocated when the instance is made, never on the audio thread (sn2_voices_copy).
+
+## 19. The arpeggiator (2026-12-07)
+The keys go to the arpeggiator (sn2Arp.md) while ARP On is set, and its notes go to the voices. The block renders in
+pieces, up to each arpeggiator note's own frame, so a step lands on its sample and not on a block boundary. Its clock
+is the host's tempo. With the arpeggiator on, the sustain pedal latches it and holds no voice. Switching it off
+stops its notes at once.
+
+## 20. The MPC build (2026-12-08)
+
+`tools/do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
+
+Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.

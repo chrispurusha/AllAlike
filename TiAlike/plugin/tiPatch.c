@@ -16,10 +16,6 @@
  */
 // Notes: Docs/code-notes/tiPatch.md - "// notes §k" refers there.
 
-#if defined (__linux__)
-#define _GNU_SOURCE    // dladdr, for the MPC build (notes §5a)
-#include <dlfcn.h>
-#endif
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -664,26 +660,21 @@ void ti_preset_label(int number, char * out, size_t len) {
 }
 
 #if defined (__linux__)
+#include "synthlibPluginFiles.h"
 
-// notes §5a: on the MPC, Content/Presets.syx in the plug-in's own folder - the library is in <folder>/VST/
+// on the MPC: the user's AllAlike Presets/TiAlike.syx at the top of the drive, else Content/ in the plug-in's own folder
+// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
 const char * ti_presets_path(void) {
     static char path[1024];
-    Dl_info     info;
+    char        dir[1024];
 
-    if ((dladdr((void *)ti_presets_path, &info) == 0) || (info.dli_fname == NULL)) {
+    if (synthlib_plugin_user_bank((const void *)ti_presets_path, 4, "AllAlike Presets", "TiAlike", path, sizeof(path))) {
+        return path;
+    }
+    if (!synthlib_plugin_library_dir((const void *)ti_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
-    snprintf(path, sizeof(path), "%s", info.dli_fname);
-
-    for (int up = 0; up < 2; up++) {
-        char * slash = strrchr(path, '/');
-
-        if (slash != NULL) {
-            *slash = '\0';
-        }
-    }
-
-    strncat(path, "/Content/" PRESETS_FILE, sizeof(path) - strlen(path) - 1);
+    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
     return path;
 }
 #else

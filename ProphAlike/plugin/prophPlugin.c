@@ -600,6 +600,13 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     }
     long                     step      = lround(value * gProphParams[id].stepCount);
 
+    if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
+        int bank = (int)lround(((tProphPlugin *)inst)->values[kProphParamBank] * 127.0) % (PROPH_PRESETS / PROPH_BANK_SIZE);
+
+        snprintf(out, len, "%s", proph_presets_name((bank * PROPH_BANK_SIZE) + (int)step + 1));
+        return true;
+    }
+
     if ((id == kProphParamOscShape) || (id == kProphParamOsc2Shape) || (id == kProphParamOsc3Shape)) {
         snprintf(out, len, "%s", shapes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
     } else if (id == kProphParamFilterType) {

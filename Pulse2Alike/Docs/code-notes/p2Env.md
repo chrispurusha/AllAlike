@@ -46,6 +46,15 @@ envelope's time constant is 1.08 times the engine's at every one, while the amp 
 at Decay 56 and 63) matches within about 2%. The two share the table, which was measured through the amp envelope;
 the filter envelope's decay and release are scaled by 1.08 (timeScale). Its release is assumed to go with its decay.
 
+## 4. The volume law (remeasured 2026-12-07)
+`kVcaDb` is the level at Volume 0, 8, 16 ... 120, 127, in dB relative to 127, of a steady saw through the open filter
+with the amp envelope as a gate, at velocity 100 and Amp Velocity 64 (findings 2026-12-07). Volume, the amp
+envelope's level and Amp Velocity all go through this one curve, as effective volume x envelope: on the instrument
+that holds to 0.3 dB for Sustain 16-127 at Volume 127, 100 and 40, down to a product of about 30. Below that the
+instrument is up to 5 dB louder than the product predicts (Volume 40 with Sustain 16), which only the near-silent
+end of a sound reaches. The October table came from Fireface takes whose loud end clipped, and read 0.2-3 dB high
+everywhere below 127.
+
 ## 4a. The VCA's floor and its leak below the knee
 On the instrument a release does not fall away to nothing: a saw through the open filter, amp envelope 0/39/63/50, at
 Volume 48 and at Volume 100 (and at Volume 0 with Amp Velocity 95 at velocity 100, which plays exactly as Volume 48)

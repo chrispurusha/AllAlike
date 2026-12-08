@@ -8,7 +8,8 @@ MIDISEND = os.path.join(HERE, 'midisend')
 CAPTURE = os.path.join(HERE, '..', '..', '..', 'G2Alike', 'tools', 'capture')
 PORT = 'Pulse2'
 CHANNEL = 12                     # the instrument's, 1-indexed
-IN_CHANNELS = '6,7'              # Fireface inputs 7/8 = Pulse 2 L/R
+IN_DEVICE = os.environ.get('P2_IN_DEVICE', 'QU-24')          # the instrument's audio, L/R, 0-indexed channels
+IN_CHANNELS = os.environ.get('P2_IN_CHANNELS', '22,23')      # QU-24 inputs 23/24 (2026-12-07; the Fireface's 7/8 before)
 EXT_OUT_CHANNEL = 5              # Fireface output 6 = EXT IN
 
 CC = dict(osc1_shape=34, osc1_pw=35, osc1_semi=70, osc1_detune=71, osc1_keytrack=73, osc1_level=45,
@@ -67,9 +68,9 @@ def note_items(note, seconds, velocity=100):
             hexmsg(0x80 | (CHANNEL - 1), note, 0)]
 
 
-def capture(path, seconds, rate=96000):
+def capture(path, seconds, rate=48000):
     """Starts a capture in the background; wait() the result. It starts 0.06-0.6 s late - align on the signal."""
-    return subprocess.Popen([CAPTURE, '--device', 'Fireface', '--out', path, '--seconds', str(seconds),
+    return subprocess.Popen([CAPTURE, '--device', IN_DEVICE, '--out', path, '--seconds', str(seconds),
                              '--rate', str(rate), '--channels', IN_CHANNELS],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 

@@ -59,7 +59,7 @@ Quality acts on the Rate Reducer and the Bit Reducer only, as a share q = Qualit
 Against reference renders, a sine at Intensity 32, 64 and 96 and Quality 0-127: octave bands within about 1 dB.
 
 ## 3. Phaser
-Stages n is 2n first-order allpass sections, so n notches once mixed with the dry signal; Mix is an equal-power crossfade, all wet at full. The corner is 393 Hz at Frequency 48 and 2.3 times higher every 16 steps. Feedback goes as the 1.5th power of its amount. The LFO swings the corner, up to 1.7 octaves each way. Spread is approximate: 5 times across the chain at full and none up to 96, which fits the two ends but not the middle.
+Stages n is n second-order allpass sections on each side, all sharing one pair of coefficients, so n notches once mixed with the dry signal (the instrument's own structure, 2026-12-07; it had been 2n first-order sections). Each side's input gets its own output from a sample ago times the feedback, 0.9375 x (Feedback - 64)/64. Mix is two straight lines, not an equal-power crossfade: with m = (Mix - 64)/64, and 1 at 127, the dry is 0.707 - 0.293 m below the centre and 0.707 (1 - m) above it, the wet 0.707 (1 + m) below and 0.707 + 0.293 m above - 0.707 each at 64, all wet at 127. Checked against the reference on a saw at nine settings, held and swept, every octave within 0.1 dB of the reference's on-minus-off. The phaser comes before the panning, so a sound panned hard left stays left; which side feeds which cannot be told from the output, and each side feeding itself matches.
 
 ## 4. Chorus
 A delay line read at a moving point, the two sides in antiphase, Mix an equal-power crossfade. Delay sets the base time, 0.156 ms a step, and Depth the movement, up to half the base either way; at Delay 0 nothing is left to hear. Vintage, Hyper, Air, Vibrato and Rotary use the same for now.
@@ -155,7 +155,7 @@ A bilinear one pole: the corner is 711 Hz at Amount 64 and six times higher for 
 ## 13. Chorus
 A Single older than format 11 has no Chorus Type; the upgrade sets it to Classic (tiUpgrade notes), so Mix alone turns it on.
 
-The delay is 8 samples per step of Delay at 48 kHz, and swings down from there, reaching nothing at full Depth: d x (1 - Depth x (1 - wave) / 2), with the two sides mirror images. Rate is half an LFO's at the same dial value from the middle of the dial up, and measured below that. Sine and triangle start at the top; the saw falls and jumps half way; the square starts low.
+The delay is 8 samples per step of Delay at 48 kHz, and swings down from there, reaching nothing at full Depth: d x (1 - Depth x (1 - wave) / 2), with the two sides mirror images. Rate is half an LFO's at the same dial value across the whole dial, the phaser's too: the instrument's three LFOs, the chorus and the phaser run one rate routine, and the phaser's sweep measures half an LFO's within 0.4% from Rate 0 (0.0017 Hz) to 127 (50 Hz). Below 64 it had been measured from renders and was far too fast at the bottom, 0.0127 Hz at Rate 0 (2026-12-07). Sine and triangle start at the top; the saw falls and jumps half way; the square starts low.
 
 The chorus's delay and depth glide toward their values over 10 ms, every sample (2026-11-09). Modulation reaches
 the effects by rewriting their bytes once per block (tiVoices notes §22), and a step of Chorus Delay is 8 samples of
@@ -163,7 +163,9 @@ delay time, so a modulated chorus jumped at every block boundary - a fast zipper
 larger host blocks. Reading the line between samples cannot hide a jump in the delay itself.
 
 ## 14. Phaser sweep
-The sweep is a triangle, straight in octaves, starting at the top. It rises from the Frequency by 0.0465 octave per step of Depth, and its rate is the Chorus's. The right side stands 0.15 octave above the left at all times. Spread sets how far apart the stages lie, not the stereo. Feedback is 0.89 of the dial either side of centre, and is taken from the second section of the chain from the end, or the eighth at most.
+Once every 64 samples both sides' coefficients are worked out afresh. The sweep is a triangle u from 1 down to 0 and back, at the Chorus's rate (§13), starting at the top. With F = Frequency/128 and D = Depth/128 the place is F + u (1 - F) D: Depth sweeps from the Frequency up towards the top, by a share of what is left above it. The right side stands 2/128 higher.
+
+The place, plus 0.00825, reads a grid of 32 columns, three to the octave from 18.52 Hz (column k at 18.52 x 2^(k/3) Hz, the last held at 21.6 kHz): column 2 + 29 x place, taken to 1/256 of a column. Each column holds the centre's cosine and, for each of seven rows, the allpass's a2 = (1 - t/Q + t^2)/(1 + t/Q + t^2), t = tan(pi f/rate); 1/Q down the rows is 11, 7, 3, 1, -4, -9, -14 dB. Spread picks the row, 5 (1 - Spread/128): Spread 0 gives the narrowest notches, 127 the widest. Both are read between neighbouring columns and rows in a straight line, and the section is a2 x + a1 x1 + x2 - a1 y1 - a2 y2 with a1 = -cos (1 + a2). The grid's frequencies are in hertz, so the notches stand where the instrument's do at any sample rate. Spread was thought to space the stages apart; it does not - every section shares the same coefficients.
 
 ## 15. Reset
 `ti_effects_reset` empties every line and filter, as a new instance has them, and keeps the rate, the tempo and the plug-in's Delay and Reverb switches. The plug-in calls it on the audio thread when a sound loads (tiPlugin §12).

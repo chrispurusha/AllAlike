@@ -105,6 +105,15 @@ effective volume = volume + velocity × (amp velocity − 64)/64. The volume law
 the sustain table (measured at volume 40) to about 1 dB, which is why one curve serves both. Filter velocity
 adds (value − 64) × velocity / 128 cutoff steps.
 
+## 15a. Amp Velocity on a loaded sound (2026-12-07)
+Loaded by program change or dump, a sound's Volume gives way to velocity as Amp Velocity rises: with
+a = (Amp Velocity - 64)/64, effective volume = Volume x (1 - a/2) + velocity x a for a above 0, and Volume +
+velocity x a otherwise (§15), clamped to 127. Fitted to 16 dumps of the test sound (Volume 0-127, Amp Velocity
+0-127, velocity 32-127; `48k-qu/live20-1207/velload2.json`): every point within about 0.6 of a step. Turning Volume
+over its CC switches the instrument back to §15's plain sum until the next load; the engine does not model that and
+always uses the loaded law. Stored Volume 31 with Amp Velocity 95 - most of CT's live set - played 1.2-1.9 dB loud
+under the plain sum.
+
 ## 16. Loading a patch
 `p2_load_patch()` reads the `.syx` (`p2Patch.c`) over the current values and hands every parameter to the host
 through `synthlib_plugin_param_edited()`, so the host sees the change (automation, undo) and the processor
@@ -134,7 +143,8 @@ These follow the instrument's behaviour as far as studied. M-DELAY's timing and 
 confirmed by capture (todo).
 
 ## 19. Output gain and Master
-The final gain is 3.926: the instrument's own level, as captured through the rig (Fireface inputs at +4 dBu, the
+The final gain is 4.497 (3.926 until the volume law was remeasured on 2026-12-07; raised by the 1.18 dB the new law
+puts Volume 40 lower, so Volume 40 stays where it was measured): the instrument's own level, as captured through the rig (Fireface inputs at +4 dBu, the
 same path the instrument is heard through). The same saw at Volume 40 measured −14.1 dBFS on the instrument and
 −22.0 from the engine at the previous 1.58 (which was itself +10 dB on the first version's 0.5), so +7.9 dB. Master Volume (default 127) is the plug-in's own
 volume after everything else, with a squared taper (−12 dB at 64, −6 dB at 90). The sound's Volume stays as the
@@ -690,3 +700,23 @@ with `P2_NO_EDITOR` (the offline renderer's switch: no panel, no instrument link
 Live and Force are 32-bit Cortex-A17s, and the DCO at 2x was expected to cost far more than Akai's guide of about
 15% of one core for a whole instrument. The setting can still be raised on the machine. The side-chain input
 (EXT IN, §65) is an aux bus, which the MPC build does not offer.
+
+Since 2026-12-08 the MPC sees a spare parameter 0 that does nothing, ahead of the plug-in's own (SynthLib's
+synthlibPluginVst2.c notes §10): the MPC nudges parameter 0 on every prepare. The MPC's parameter indices are one
+more than the plug-in's own order.
+
+Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
+
+## 70. The plug-in's own engine sleeps (2026-12-08)
+The extra engines of Voices already stopped rendering after `POLY_QUIET_BLOCKS` silent blocks; the plug-in's own
+engine never did, so a silent instance cost as much as a playing one (about 1.1% of real time natively, 20% of the
+MPC Live's core). It now sleeps the same way, on the path where each voice has its own drive, once it has been
+silent for that many host blocks with nothing that could wake it: no key held or sustained, the arpeggiator off and
+stopped, no preset change waiting, and no signal at the input. Any parameter change wakes it too. While it sleeps its
+free-running parts (oscillator phases, LFOs) stand still, as the extra engines' already did; the next note starts
+them from where they stopped, which is as arbitrary as the instrument's own phases at a key.
+
+
+## 71. Aftertouch (2026-12-08)
+
+GLOBAL's Aftertouch, after Headroom, Off/On, default On: Off reads pressure as 0 where the modulation takes it (the `pressure` source of the eight slots), so neither channel nor polyphonic pressure moves the sound. Added because the MPC's pads send pressure as soon as they are touched, so a sound with pressure in it jumps straight there (CT 2026-12-08). A plug-in setting, not part of the sound; appended so no saved id moves.

@@ -23,6 +23,8 @@
 #include "tiDraw.h"
 
 // APPENDED TO, NEVER INSERTED INTO: the ids are what host projects save
+#define TI_MPE_MEMBERS    (15)   // tiPlugin notes §20: MPE's member channels, 2-16
+
 enum {
     kTiParamVoiceLimit = 0,
     kTiParamVolume,
@@ -303,6 +305,12 @@ enum {
     kTiParamSameNote,            // tiVoices notes §34: Global, Stack or Piano
     kTiParamHeadroom,            // tiPlugin notes §14: Global, the output 6 dB down or at the instrument's level
     kTiParamTails,               // tiPlugin notes §19: Global, the old sound plays out across a change of sound
+    kTiParamPressureMode,        // tiPlugin notes §20: Global, Channel, Poly or MPE
+    kTiParamMpePressure,         // tiPlugin notes §20: channels 2-16's pressure, hidden, one each
+    kTiParamMpePressureLast = kTiParamMpePressure + (TI_MPE_MEMBERS - 1),
+    kTiParamMpeBend,             // tiPlugin notes §20: channels 2-16's bend, hidden, one each
+    kTiParamMpeBendLast     = kTiParamMpeBend + (TI_MPE_MEMBERS - 1),
+    kTiParamAftertouch,          // tiPlugin notes §20: Global, Off ignores every pressure (the MPC's pads press at a touch)
     kTiParamCount
 };
 
