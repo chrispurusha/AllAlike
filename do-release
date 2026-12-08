@@ -129,7 +129,7 @@ for entry in $PRODUCTS; do
     echo "==> building $NAME"
 
     # --no-install: a release must not disturb what is installed for testing
-    if ! ( cd "$NAME" && env "${PREFIX}_VERSION=$VERSION_CLEAN" "${PREFIX}_PLUGIN_OUT_DIR=$OUT" ./do-plugin --no-install ) >"$WORK/$NAME.log" 2>&1; then
+    if ! ( cd "$NAME" && env "${PREFIX}_VERSION=$VERSION_CLEAN" "${PREFIX}_PLUGIN_OUT_DIR=$OUT" SYNTHLIB_RELEASE_BUILD=1 ./do-plugin --no-install ) >"$WORK/$NAME.log" 2>&1; then
         tail -20 "$WORK/$NAME.log" >&2
         echo "error: the $NAME build failed (log above)." >&2
         exit 1

@@ -28,6 +28,7 @@
 #include "maMenu.h"
 #include "maPrefs.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -343,6 +344,7 @@ void ma_draw_frame(int pixelWidth, int pixelHeight) {
     }
 
     render_menu_bar(ma_menu_bar(), ma_menu_bar_rect());
+    SYNTHLIB_UPDATE_TICK("ModAlike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus and dialogues, front-most last
     render_backend_flush();

@@ -29,6 +29,7 @@
 #include "nl3Hardware.h"
 #include "nl3Params.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -1079,6 +1080,7 @@ void nl3_draw_frame(int pixelWidth, int pixelHeight) {
 
     render_menu_bar(nl3_menu_bar(), nl3_menu_bar_rect());
     draw_read_progress();
+    SYNTHLIB_UPDATE_TICK("Nl3Alike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
     render_backend_flush();

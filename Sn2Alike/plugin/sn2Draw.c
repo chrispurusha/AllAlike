@@ -29,6 +29,7 @@
 #include "sn2Hardware.h"
 #include "sn2Params.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -1081,6 +1082,7 @@ void sn2_draw_frame(int pixelWidth, int pixelHeight) {
 
     render_menu_bar(sn2_menu_bar(), sn2_menu_bar_rect());
     draw_read_progress();
+    SYNTHLIB_UPDATE_TICK("Sn2Alike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
     render_backend_flush();
