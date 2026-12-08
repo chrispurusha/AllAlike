@@ -4,8 +4,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Distribution
 
-- Update check on Windows: the fetch is a stub there (SynthLib synthlibUpdate notes §3); write it with WinHTTP so the Windows VST3s check too
-- Auto-install updates (CT 2026-11-14): investigate whether it is possible - download the .dmg/.zip, verify it, replace the app or the installed plug-ins; unsigned builds mean quarantine to clear, /Library plug-in folders may need admin, a plug-in cannot be replaced while a host has it loaded, and a public repo must never fetch and run anything unverified
 - MPC/Force plug-ins (CT 2026-11-14): inMusic's official SDK (MIT) is cloned at GitHub/mpc-plugin-builder-sdk - a VST2-ABI .so (arm32 for Live/X/One/Key/Force, arm64 for Live III/XL), MPC OS 3.10.1+, 44.1 kHz fixed, no GUI (UI from ui.json skins + 16 Q-Links), state as a chunk, glibc 2.31, a few % of one core per instance (10-40x slower than a laptop). Route: a SynthLib wrapper from tSynthLibPluginDesc to its mpc::Plugin, and ui.json generated from our page/section tables; candidates OneShot and Pulse2Alike (measure first), ModAlike only once SOUND_ENGINE_MAX_ENGINES is settable (the MPC checks free memory before loading)
 
 ## Presets and sound files
@@ -32,13 +30,14 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 - Double-click to default BUILT 11-14 in every Alike panel; keyboard tracking's 1:1 marked and the double-click target in Pulse2Alike and Sn2Alike (TiAlike has no fixed point)
 
-## AllAlike and SynthEdit
+## AllAlike and SynthPatchLibEdit
 - Converge (CT, 2026-11-20): every Alike learns its instrument's parameters exactly - program layout, CCs, switch
   positions, ranges and laws (Nl3Alike's fields, CC and switch tables; TiAlike's pages; Pulse2Alike's and Sn2Alike's
-  dumps). SynthEdit edits and librarian-manages instruments from `layouts/*.txt`; feed it from the same descriptions
+  dumps). SynthPatchLibEdit edits and librarian-manages instruments from `layouts/*.txt`; feed it from the same descriptions
   (a layout per instrument generated from, or shared with, the Alike), so one parameter map serves both the editor
   and the reproduction
-- SynthEdit's panels to follow `panel-layout.md` (CT, 2026-11-23): sn2.txt rebuilt from Sn2Alike first, the other layouts restyled, its renderer brought to the Alike style - the items are in `SynthEdit/Docs/todo.md`; not started, another priority first
+- SynthPatchLibEdit's panels to follow `panel-layout.md` (CT, 2026-11-23): sn2.txt rebuilt from Sn2Alike first, the other layouts restyled, its renderer brought to the Alike style - the items are in `SynthPatchLibEdit/Docs/todo.md`; not started, another priority first
+- Apply the work done here to SynthPatchLibEdit (CT, 2026-12-08): each Alike's tables, dump map and hardware link as a SynthPatchLibEdit layout and librarian - Sn2Alike, TiAlike (Virus TI, new), Pulse2Alike, Nl3Alike, ProphAlike; the items are in `SynthPatchLibEdit/Docs/todo.md`
 
 ## Shared code into SynthLib (survey 2026-12-08, in order; moving any of it is CT's call)
 

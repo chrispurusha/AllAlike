@@ -15,7 +15,7 @@ wrappers; the panel follows Pulse2Alike's.
 
 - **Pulse2Alike**: a reproduction inspired by the Waldorf Pulse 2
 - **G2Alike**: editor for the Nord G2, and the G2Alike plug-in. The capture and analysis tools live in its `tools/`.
-- **SynthEdit**, **EmuUtility**, **GenBridge**, **MidiSyncTool**, **MidiSeqTool**: editors and plug-ins on the same
+- **SynthPatchLibEdit**, **EmuUtility**, **GenBridge**, **MidiSyncTool**, **MidiSeqTool**: editors and plug-ins on the same
   library.
 
 ## Building

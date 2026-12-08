@@ -153,7 +153,7 @@ static tRectangle draw_held_button(const tRectangle * rect, const char * text, t
     return draw_button(mainArea, *rect, text, synthlib_button_held(rect) ? synthlib_button_held_colour(colour) : colour);
 }
 
-// notes §6: the sound's name, edited in place as SynthEdit's program name is
+// notes §6: the sound's name, edited in place as SynthPatchLibEdit's program name is
 static struct {
     bool     active;
     char     buffer[P2_SOUND_NAME_LENGTH + 1];
@@ -368,7 +368,7 @@ void p2_draw_store_preset(int number) {
     show_confirm("Store Preset", message, "Store", on_store_confirmed);
 }
 
-// ---- choosing a slot - notes §4: SynthLib's bank browser, as SynthEdit and G2Alike choose one -----------------
+// ---- choosing a slot - notes §4: SynthLib's bank browser, as SynthPatchLibEdit and G2Alike choose one -----------------
 
 static tBankBrowserItem  gSlotItems[P2_PATCH_SLOTS];
 static char              gSlotNames[P2_PATCH_SLOTS][P2_SOUND_NAME_LENGTH + 1];
@@ -477,7 +477,7 @@ void p2_draw_backup_done(int found, bool stored) {
     }
 }
 
-// As SynthEdit's "Backing Up Bank": a box over the panel, the count and a bar
+// As SynthPatchLibEdit's "Backing Up Bank": a box over the panel, the count and a bar
 static void draw_backup_progress(void) {
     double boxW = 360.0, boxH = 90.0, margin = 10.0, titleH = 24.0;
     double boxX = (P2_CANVAS_W - boxW) / 2.0, boxY = (P2_CANVAS_H - boxH) / 2.0;
