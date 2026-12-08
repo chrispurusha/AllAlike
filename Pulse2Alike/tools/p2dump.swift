@@ -1,4 +1,4 @@
-// Backs up the Pulse 2's sounds the way SynthEdit backs up a bank: one "NNN Name.syx" per sound and a
+// Backs up the Pulse 2's sounds the way SynthPatchLibEdit backs up a bank: one "NNN Name.syx" per sound and a
 // "Patches.txt" index, in a folder of the caller's choosing (iCloud Drive/Patches/Pulse2, beside the other synths). READ-ONLY on the instrument: it only
 // sends sound REQUESTS. (A sound DUMP sent to the instrument with a slot number is stored to that slot.)
 //

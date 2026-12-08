@@ -1,22 +1,22 @@
 # p2Draw.c / p2Draw.h - notes
 
-The editor panel, drawn through SynthLib's renderer with SynthEdit's look: dark grey, section headings with a
+The editor panel, drawn through SynthLib's renderer with SynthPatchLibEdit's look: dark grey, section headings with a
 rule, `render_dial()` for continuous controls, and `draw_button()` for lists, which step on each click. It is
 hosted by SynthLib's `synthlibPanelView`, as MidiSyncTool's and GenBridge's panels are.
 
 ## 1. Dragging a dial
-As SynthEdit and G2Alike do it. A press on a dial grabs it, and SynthLib's panel view hides the pointer and
+As SynthPatchLibEdit and G2Alike do it. A press on a dial grabs it, and SynthLib's panel view hides the pointer and
 holds it still. The raw movement turns the dial, at `dial_drag_pixels_for_full_range()` per full range, which
 is SynthLib's shared policy, so Shift drags slowly. On release the pointer reappears where it was. The value
 runs unrounded while it moves, so a continuous parameter (cutoff, resonance) moves smoothly.
 
 ## 2. Value menus
 A list control (the oscillator shapes, the filter type) opens SynthLib's context menu under itself, as
-SynthEdit's value menus and MidiSyncTool's selectors do. While the menu is open, a click belongs to it, either
+SynthPatchLibEdit's value menus and MidiSyncTool's selectors do. While the menu is open, a click belongs to it, either
 choosing or dismissing, never to the control underneath.
 
 ## 3. Pages and layout
-Page tabs across the top (SynthEdit's `draw_button`, green for the current page), then the page's sections
+Page tabs across the top (SynthPatchLibEdit's `draw_button`, green for the current page), then the page's sections
 flowing left to right and wrapping onto a new row when the next would not fit. Layout is recomputed every
 frame and every press, from the page table alone, so a page needs no coordinates of its own. Value menus
 open in columns of 8 rows (the 32 modulation targets as 4 columns), so a long list fits under a control in
@@ -32,7 +32,7 @@ release, hover and scroll is its own.
 
 After the name: the preset (`P012`, grey; `P012*`, white, once edited - p2Plugin notes §48), or the file's name
 when the sound came from a file, cut to what fits before the panel's right margin. Load Preset... and Store Preset to... choose the slot in SynthLib's bank browser,
-as SynthEdit and G2Alike choose a bank location: 500 named rows numbered 1-500, sortable A-Z. They go in unbanked (bank 0, SynthLib bankBrowser.cpp notes §9);
+as SynthPatchLibEdit and G2Alike choose a bank location: 500 named rows numbered 1-500, sortable A-Z. They go in unbanked (bank 0, SynthLib bankBrowser.cpp notes §9);
 the instrument's banks of 100 matter only to program changes (p2Patch notes §3). A store is
 always confirmed, naming what the slot holds now; so is Revert.
 
@@ -48,7 +48,7 @@ on the RELEASE (contextMenu acts on mouse-up), which is why p2_draw_release retu
 value menu is chosen there too. Keys come from SynthLib's panel view once a click has given it the keyboard.
 
 ## 6. The name field
-The sound's name, beside Prev/Next/Load, edited in place as SynthEdit edits a program name: a click starts it,
+The sound's name, beside Prev/Next/Load, edited in place as SynthPatchLibEdit edits a program name: a click starts it,
 Return or a click elsewhere keeps it, Escape drops it. Typing is upper-cased and stops at 14 characters, which
 is the dump's name field and how the instrument's own sounds are named. The name goes to a file only at the
 next save. The file the sound came from is shown greyed after it.
@@ -81,7 +81,7 @@ are, and reports only a failure.
 
 ## 11. Backup progress
 Pulse 2 > Backup Pulse 2 to Presets... asks first (all 500 replaced; nothing on the instrument changes), then shows
-SynthEdit's "Backing Up Bank" box over the panel: the sound being asked for, how many have answered, a bar. The
+SynthPatchLibEdit's "Backing Up Bank" box over the panel: the sound being asked for, how many have answered, a bar. The
 menu offers Cancel Backup while it runs. The end says how many were read and how many are INIT.
 
 ## 12. The opening click's release

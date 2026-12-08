@@ -1,6 +1,6 @@
 # p2Menu.c - notes
 
-The panel's menu bar, modelled on SynthEdit's, with only the items that make sense without the instrument
+The panel's menu bar, modelled on SynthPatchLibEdit's, with only the items that make sense without the instrument
 connected (no Device, Backup or Restore; those talk to the hardware).
 
 - **File:** Open Patch..., Load Patch by Number, Save Patch (over the current file, after a confirm; disabled with
