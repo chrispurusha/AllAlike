@@ -77,6 +77,7 @@ static const uint8_t gControllerUid[16] = {0xC4, 0x71, 0x0E, 0x9B, 0x52, 0xF3, 0
 #define CONTROL_TICK_SECONDS       (0.001)   // notes §10
 #define LFO2_DELAY_MS_PER_STEP2    (2.0)     // notes §14: the wait is 2 x Delay^2 ms
 #define LFO2_START_PHASE           (0.5)
+#define LFO2_NOTE_PHASE            (0.25)    // notes §14: the triangle's bottom, going up
 #define CONTROL_SMOOTH_SECONDS     (0.0003)
 #define KEYTRACK_REFERENCE_NOTE    (64.0)    // measured: keytrack changes nothing at note 64
 #define ENV_CUTOFF_PER_UNIT        (2.0)     // cutoff steps per filter-env amount step from 64, measured
@@ -937,7 +938,7 @@ static void control_tick(tP2Plugin * p, double dt) {
 
     p->vcaTarget    = p2_vca_gain(vcaIn);
     // notes §53: each side's VCA sees envelope x volume x sqrt(its share); a panning mod moves Pan half as far, the other way
-    double right     = fmin(1.0, fmax(0.0, (plain(p, kP2ParamPan) - (0.5 * p->mod[eModPanning])) / 128.0));
+    double right     = fmin(1.0, fmax(0.0, (plain(p, kP2ParamPan) + (0.5 * p->mod[eModPanning])) / 128.0));
 
     p->panTarget[0] = (p->vcaTarget > 0.0) ? (p2_vca_gain(vcaIn * sqrt(2.0 * (1.0 - right))) / p->vcaTarget) : 1.0;
     p->panTarget[1] = (p->vcaTarget > 0.0) ? (p2_vca_gain(vcaIn * sqrt(2.0 * right)) / p->vcaTarget) : 1.0;
@@ -1275,11 +1276,14 @@ static void play_note_on(tP2Plugin * p, uint8_t note, float velocity) {
     triggers(p, first, false);
 }
 
-// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) and a fast-shaped LFO 1
+// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1
 static void triggers(tP2Plugin * p, bool first, bool returning) {
     if (trigger(&p->filterEnv, plain_int(p, kP2ParamEnvFTrigger), first, returning)) {
         p->lfo2Wait = LFO2_DELAY_MS_PER_STEP2 * 0.001 * plain(p, kP2ParamLfo2Delay) * plain(p, kP2ParamLfo2Delay);
-        p2_lfo_note(&p->lfo2, (tP2LfoPhase)plain_int(p, kP2ParamLfo2Phase));
+
+        if (plain_int(p, kP2ParamLfo2Phase) != eP2LfoPhaseFree) {
+            p->lfo2.phase = LFO2_NOTE_PHASE;
+        }
 
         if (plain_int(p, kP2ParamLfo1Shape) < LFO_SLOW_SHAPES_FROM) {
             p2_lfo_note(&p->lfo1, (tP2LfoPhase)plain_int(p, kP2ParamLfo1Phase));

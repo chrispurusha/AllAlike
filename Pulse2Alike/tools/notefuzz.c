@@ -8,13 +8,13 @@
 
 #include <stdio.h>
 
-#define BLOCK    (256)
-#define ECHO_MAX (4096)
+#define BLOCK       (256)
+#define ECHO_MAX    (4096)
 
 // a host's copy of an edited parameter comes back as setParam a block or more later; the harness does the same
-static uint32_t gEchoId[ECHO_MAX];
-static double   gEchoValue[ECHO_MAX];
-static int      gEchoCount = 0;
+static uint32_t                    gEchoId[ECHO_MAX];
+static double                      gEchoValue[ECHO_MAX];
+static int                         gEchoCount  = 0;
 
 static void echo_param_edited(void * inst, uint32_t id, double normalized) {
     (void)inst;
@@ -30,19 +30,19 @@ static const tSynthLibPluginFormat kEchoFormat = {
     .paramEdited = echo_param_edited,
 };
 
-static uint32_t gSeed = 1;
+static uint32_t                    gSeed       = 1;
 
 static uint32_t rnd(uint32_t n) {
     gSeed = (gSeed * 1103515245u) + 12345u;
     return (gSeed >> 8) % n;
 }
 
-static int          gFailures = 0;
-static const char * gLast     = "";   // what the last event was
+static int                         gFailures   = 0;
+static const char *                gLast       = ""; // what the last event was
 
 // each kind of failure printed the first time it is seen (its text up to the first digit), then only counted
-static char gSeen[64][48];
-static int  gSeenCount = 0;
+static char                        gSeen[64][48];
+static int                         gSeenCount  = 0;
 
 static void fail(int event, const char * what, int preset, int voices, int arp) {
     char kind[48];
@@ -69,18 +69,18 @@ static void fail(int event, const char * what, int preset, int voices, int arp) 
 }
 
 int main(int argc, char ** argv) {
-    int                         events = (argc > 1) ? atoi(argv[1]) : 20000;
-    int                         first  = (argc > 3) ? atoi(argv[3]) : 1;
-    int                         last   = (argc > 4) ? atoi(argv[4]) : 30;
+    int                         events  = (argc > 1) ? atoi(argv[1]) : 20000;
+    int                         first   = (argc > 3) ? atoi(argv[3]) : 1;
+    int                         last    = (argc > 4) ? atoi(argv[4]) : 30;
 
     gSeed = (argc > 2) ? (uint32_t)atoi(argv[2]) : 1u;
     synthlib_plugin_set_format(&kEchoFormat);
-    const tSynthLibPluginDesc * d      = &synthlib_plugin_variants()->variants[0];
-    void *                      inst   = d->cb.create(d);
-    tP2Plugin *                 p      = (tP2Plugin *)inst;
-    tSynthLibSetup              setup  = {.sampleRate = 48000, .maxFrames = BLOCK, .offline = true};
+    const tSynthLibPluginDesc * d       = &synthlib_plugin_variants()->variants[0];
+    void *                      inst    = d->cb.create(d);
+    tP2Plugin *                 p       = (tP2Plugin *)inst;
+    tSynthLibSetup              setup   = {.sampleRate = 48000, .maxFrames = BLOCK, .offline = true};
     bool                        held[128];
-    bool                        pedal  = false;
+    bool                        pedal   = false;
     float                       left[BLOCK], right[BLOCK];
     float *                     outs[2] = {left, right};
 
@@ -159,15 +159,15 @@ int main(int argc, char ** argv) {
                     d->cb.setParam(inst, gEchoId[k], gEchoValue[k]);
                 }
             }
-            int nowKeys = 0;
+            int  nowKeys = 0;
 
             for (int n = 0; n < 128; n++) {
                 nowKeys += held[n] ? 1 : 0;
             }
 
-            int voices = poly_voices(p);
-            int arp    = arp_on(p) ? plain_int(p, kP2ParamArpActive) : eP2ArpOff;
-            int shown  = atomic_load(&p->programShown);
+            int  voices  = poly_voices(p);
+            int  arp     = arp_on(p) ? plain_int(p, kP2ParamArpActive) : eP2ArpOff;
+            int  shown   = atomic_load(&p->programShown);
 
             // no keys, no pedal, no arpeggiator: every engine must be empty and no envelope may start
             if ((nowKeys == 0) && !pedal && (arp == eP2ArpOff)) {

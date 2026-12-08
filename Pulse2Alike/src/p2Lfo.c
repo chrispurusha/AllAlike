@@ -82,7 +82,7 @@ void p2_lfo_note(tP2Lfo * l, tP2LfoPhase phase) {
     if (phase == eP2LfoPhaseRandom) {
         l->phase = (next_random(l) + 1.0) / 2.0;
     } else if (phase >= eP2LfoPhase0) {
-        l->phase = 0.25 * (phase - eP2LfoPhase0);
+        l->phase = fmod(0.5 + (0.25 * (phase - eP2LfoPhase0)), 1.0);   // notes §3: phase 0 is half a period in
     }
 }
 

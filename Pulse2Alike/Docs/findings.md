@@ -1518,3 +1518,24 @@ The extra engines of Voices slept once silent, the plug-in's own engine never di
 playing one did: about 1.1% of real time natively, and the 20% the MPC Live showed with nothing playing. It now sleeps
 the same way (plugin notes §70): 310 s of silence went from 3.41 s of CPU to 0.14 s, and the MPC build's idle cost
 from about 1.1% to 0.005% natively. Notes after long silences play at the same level and their releases are intact.
+
+## 2026-12-08 - LFO starts and pan direction (p2Plugin notes §14, §27, §53; p2Lfo notes §3)
+
+Fresh QU-24 stereo takes of the library's level outliers (`48k-qu/outliers-1208/`), each side against the engine:
+- **AUTOBAHNEN (031) and SWEET SYNC (054) panned the wrong way.** The instrument louder left, the engine right.
+  The test sound with one source on PANNING (`48k-qu/pandir-1208/`) settled it: the wheel at +63 sends it hard right,
+  the wheel at -64 hard left, the filter envelope at +63 starts it right and decays to the centre. A positive PANNING
+  mod moves Pan RIGHT, still at half the depth of another target. The engine had it the other way, fitted to P014.
+- **LFO 2 restarts at its bottom going up**, whatever its Phase (0, 90, 180, 270 and RAND alike; FREE runs on), at
+  speed 16 into the self-oscillating filter (`48k-qu/lfo2-phase-1208/`, `tools/lfo_session.py phase2`). After a Delay
+  (30) it holds the middle, then rises from it, as §14 had.
+- **LFO 1's fast shapes start half a period on** from the October reading, on the cutoff and on PANNING alike: at 0,
+  TRI and SINE from the middle going up, SAW from the middle of its ramp, SQR high; SAW at 90 three quarters up, at 180
+  from the bottom. The October takes put SAW at the bottom at 0.
+- Together these explain why P014 fitted the old sign: both LFOs were half a period off, which flipped what the pan
+  looked like. With all three changes: 031 attack/sustain -18.3/-6.8 -> -1.0/-0.6 dB, 054 -6.2/-13.6 -> -2.9/-1.3,
+  113 +4.4/+2.2 -> +1.4/-0.8, P005 attack -2.5 -> +0.3; nothing worse by more than 1 dB over the 78 takes (sum of
+  |attack| + |sustain| 750 -> 706 dB). Per side against the fresh takes, 031, 051, 054 and 113 average within 2.3 dB.
+- **The 192 kHz Fireface takes of ATOMIC BASS (155) and SNAREROLL (030) were wrong:** +14 dB in the old ranking, +0.4
+  and -5.9 dB peak against fresh takes. MOD ZAPS (118) is silent on the instrument too: not a defect.
+- Still quiet: SNAREROLL -6/-8 dB (peak/sustain) and NOISE TOMS2 (203) -4/-8.
