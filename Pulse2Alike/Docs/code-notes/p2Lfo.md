@@ -1,14 +1,17 @@
 
 ## 3. Phase
 FREE, RAND, 0, 90, 180, 270 (the instrument's own list; the manual does not describe it, and no CC reaches it).
-FREE never resets the LFO; RAND starts it anywhere at each note; the others at that point of the cycle, measured:
-with SAW at 0 the cutoff starts at the bottom of the ramp, and 90/180/270 move the reset a quarter, half and three
-quarters of the period earlier.
+FREE never resets the LFO; RAND starts it anywhere at each note; the others at that point of the cycle. Measured
+2026-12-08 (findings, "LFO starts and pan direction"), on the cutoff and on PANNING alike: at 0 the fast shapes start
+HALF A PERIOD into the cycles of §4 - SAW in the middle of its ramp, SINE and TRI at the middle going up, SQR high
+first - and 90/180/270 move the start a further quarter, half and three quarters on (SAW at 180 starts at the
+bottom). The October reading, SAW from the bottom at 0, was half a period out. LFO 2 is not restarted here; see
+p2Plugin notes §14.
 
 ## 4. Which way each shape starts
-From a note at phase 0 (findings, "LFO phase and direction" and "P011"). SAW and sSAW rise from the bottom (a
-positive amount raises the cutoff). The fast SINE, TRI and SQR start at the middle going DOWN (SQR low for the first
-half). The slow sSIN, sTRI and sSQR start at their TOP and go down (sSQR high first). The slow ones were first read
+Where each shape's own cycle begins (a note starts the fast ones half a period on, §3; findings, "LFO phase and
+direction", "P011" and "LFO starts and pan direction"). SAW and sSAW rise from the bottom (a positive amount raises
+the cutoff). The fast SINE, TRI and SQR begin at the middle going DOWN (SQR low for the first half). The slow sSIN, sTRI and sSQR start at their TOP and go down (sSQR high first). The slow ones were first read
 from the self-oscillating filter, where the start of the take is uncertain; P011's pulse width settled it: with
 the filter open, its sTRI on the width starts wide and narrows steadily from the first window.
 

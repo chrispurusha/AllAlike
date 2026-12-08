@@ -65,7 +65,7 @@ double p2_dco_pulse_fraction(int32_t width) {
     return (double)(((uint32_t)(width + 0x200) * (uint32_t)width) >> 15) / 65536.0;
 }
 
-#define PULSE_EDGE_HZ    (16000.0)   // notes §11
+#define PULSE_EDGE_HZ        (16000.0) // notes §11
 
 // notes §12: a period over this many ticks is counted out in steps with the pin set explicitly
 #define LONG_PERIOD_TICKS    (0x10000u)
@@ -184,8 +184,8 @@ float p2_dco_next(tP2Dco * dco) {
             }
             out  = (t >= rise) ? 1.0 : -1.0;
             out += poly_blep(fall, dt) - poly_blep(t, dt);
-            out  = -out;            // notes §6: high for the width's fraction once the mix has inverted it
-            out  = dco->flipped ? -out : out;   // notes §12: complemented
+            out  = -out;                      // notes §6: high for the width's fraction once the mix has inverted it
+            out  = dco->flipped ? -out : out; // notes §12: complemented
             break;
         }
     }

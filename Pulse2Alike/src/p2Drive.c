@@ -45,24 +45,24 @@ static const double      kDriveAt[DRIVE_POINTS] = {0.0, 16.0, 32.0, 64.0, 96.0, 
 // held open); §13's tone-first version is logged there. 96 between
 static const tCurveShape kTube                  = {
     0.03157, 0.02130, -0.00270, 71.05, 0.9952, 228.7, 2.672, 4.274, 0.03116, 0.0,
-    {-6.99, -0.18, 3.47, 7.38, 9.64, 11.83},
-    {9.53,  7.71,  6.74, 6.34, 6.20, 6.07},
-    {-4.71, 1.55,  2.65, 2.06, 1.92, 1.79}
+    {-6.99,    -0.18,     3.47,  7.38,   9.64,11.83},
+    {9.53,      7.71,     6.74,  6.34,   6.20, 6.07},
+    {-4.71,     1.55,     2.65,  2.06,   1.92, 1.79}
 };
 // notes §11: FUZZ refitted 2026-11-06 with the dead zone (drive_fit2.py deadzone: the cycles, harmonics, two tones)
 static const tCurveShape kFuzz                  = {
     0.05421, 0.07687, -0.02002, 894.9, 0.7199, 178.2, 0.5656, 0.7650, 0.0, -0.06256,
-    {18.59, 30.08, 30.69, 32.98, 37.74, 42.35},
-    {0.58, -0.31, 0.22, 0.55, 0.36, 0.18},
-    {0.0,  0.0,   0.0,  0.0,  0.0,  0.0}
+    {18.59,    30.08,    30.69, 32.98,  37.74,42.35},
+    {0.58,     -0.31,     0.22,  0.55,   0.36, 0.18},
+    {0.0,        0.0,      0.0,   0.0,    0.0, 0.0}
 };
 
 void p2_drive_init(tP2Drive * d, double rate) {
-    d->rate    = rate;
-    d->coupled = 0.0;
-    d->lowPass = 0.0;
-    d->dcBlock = 0.0;
-    d->dcIn    = 0.0;
+    d->rate      = rate;
+    d->coupled   = 0.0;
+    d->lowPass   = 0.0;
+    d->dcBlock   = 0.0;
+    d->dcIn      = 0.0;
     d->rest      = 0.0;
     d->restDrive = -1.0;
     d->restCurve = -1;
@@ -114,14 +114,14 @@ double p2_drive_process(tP2Drive * d, tP2DriveCurve curve, double drive, double 
     if (curve == eP2DriveFx) {
         return 0.0;
     }
-    c       = (curve == eP2DriveTube) ? &kTube : &kFuzz;
-    hw      = x * HARDWARE_UNITS_PER_ENGINE;
-    ceiling = pow(10.0, at_drive(c->trimDb, drive) / 20.0);
-    pos     = c->positive * ceiling * pow(10.0, at_drive(c->topDb, drive) / 20.0);
-    neg     = c->negative * ceiling;
-    bias    = c->bias * ceiling;
-    e       = c->expand / (pos * pos);
-    w       = c->deadZone * ceiling;
+    c           = (curve == eP2DriveTube) ? &kTube : &kFuzz;
+    hw          = x * HARDWARE_UNITS_PER_ENGINE;
+    ceiling     = pow(10.0, at_drive(c->trimDb, drive) / 20.0);
+    pos         = c->positive * ceiling * pow(10.0, at_drive(c->topDb, drive) / 20.0);
+    neg         = c->negative * ceiling;
+    bias        = c->bias * ceiling;
+    e           = c->expand / (pos * pos);
+    w           = c->deadZone * ceiling;
 
     // notes §10: the coupling holds the clipper at what it gives the bias alone - worked out when Drive or curve change
     if ((drive != d->restDrive) || ((int)curve != d->restCurve)) {

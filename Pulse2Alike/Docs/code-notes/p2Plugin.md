@@ -98,6 +98,10 @@ LFO 2 has no shape setting; it is taken as a triangle. Its Delay is a wait, not 
 2026-10-25, LFO 2 at ~9.75 Hz on osc 1's pitch, Delay 0-127: the vibrato starts at 0.512, 1.800, 4.050 and
 7.17 s for Delay 16, 30, 45 and 60, full depth within its first cycle; from Delay 75 the wait outlasts a 12 s
 note). The engine had faded it in over the attack-time law, which at Delay 30 gave 0.1 s.
+With no Delay it starts at its BOTTOM going up instead, and its Phase setting does not move that: 0, 90, 180, 270
+and RAND all started at the bottom, FREE ran on (measured 2026-12-08, LFO 2 at speed 16 into the self-oscillating
+filter, `tools/lfo_session.py phase2`; Delay 30 held the middle, then rose from it). The engine had started it at
+its Phase like LFO 1, at the middle going down for 0.
 
 ## 15. Volume, velocity and the VCA
 Measured (findings, "velocity and volume"): the level is one curve of envelope × effective volume, where
@@ -229,7 +233,7 @@ release was far shorter than the instrument's when every voice faded by itself).
 
 ## 27. LFO phase at a note
 What restarts an LFO is the FILTER envelope's trigger, following that envelope's Trigger mode (SNG on a fresh note
-only, RET on every note). When it triggers, LFO 2 restarts at its Phase setting and its delay starts again, and
+only, RET on every note). When it triggers, LFO 2 restarts at its bottom (§14) unless its Phase is FREE, its delay starts again, and
 LFO 1 does too if its shape is one of the fast five. The slow shapes (sSIN on) are never restarted by a note: they
 run free whatever their Phase, which is why two identical takes of P011 (sTRI) started at different points.
 ## 28. Performance controls
@@ -528,7 +532,9 @@ to the right, 1 - p to the left, and each side's gain is the VCA curve (§15) of
 - against centre +5.1 dB at the hard side, -6.2 at Pan 96, -14.0 at 112 (measured, `tools/pan_session.py`; the
 engine within 0.5 dB, 1 at 112). The engine keeps one VCA at the centre's gain and scales each output by its side's
 ratio to it, so a centred sound is unchanged. A PANNING mod moves Pan half as far as it would move another target's
-dial, and the other way (P014's level envelope 1.9 -> 0.6 dB with it; the same way round, 5.7).
+dial, and a positive one moves it RIGHT (measured 2026-12-08: the wheel at +63 sends the test sound hard right, the
+filter envelope at +63 starts it right; findings, "LFO starts and pan direction"). The engine had it the other way,
+fitted to P014 when LFO 1 and LFO 2 were both thought to start half a period from where they do.
 
 ## 54. The remaining mod targets
 Every target is its dial plus the modulation in that dial's own steps (§51), clamped to the dial's range. ENVF RATES

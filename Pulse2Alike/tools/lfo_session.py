@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # LFO measurements (todo, Engine): an LFO into the cutoff of the self-oscillating filter (resonance 127, no
 # input), whose pitch track is then the LFO's waveform in cutoff steps.
-# usage: lfo_session.py <outdir> rate|shapes|amount|lfo2
+# usage: lfo_session.py <outdir> rate|shapes|amount|lfo2|phase|phase2 [delay]
 import os, sys, time
 
 import numpy as np
@@ -11,12 +11,12 @@ import p2rig
 from mod_step import cycle_track
 from fenv_session import cutoff_steps
 
-RATE = 192000
+RATE = int(os.environ.get('P2_LFO_RATE', '192000'))   # 48000 on the QU-24 rig
 SRC = {'lfo1': 1, 'lfo2': 4}
 TGT_CUTOFF = 10
 
 
-def take(outdir, tag, seconds, source='lfo1', speed=64, shape=1, amount=96, cutoff=64, extra=None, phase=None):
+def take(outdir, tag, seconds, source='lfo1', speed=64, shape=1, amount=96, cutoff=64, extra=None, phase=None, delay=None):
     ch = 0xB0 | (p2rig.CHANNEL - 1)
     p2rig.set_sound(dict(osc1_level=0, resonance=127, cutoff=cutoff, volume=40, **(extra or {})))
     speed_cc, shape_cc = (p2rig.CC_LFO1_SPEED, p2rig.CC_LFO1_SHAPE) if source == 'lfo1' else (26, None)
@@ -24,6 +24,8 @@ def take(outdir, tag, seconds, source='lfo1', speed=64, shape=1, amount=96, cuto
              p2rig.hexmsg(ch, 109, amount)]
     if shape_cc is not None:
         items.append(p2rig.hexmsg(ch, shape_cc, shape))
+    if delay is not None:
+        items.append(p2rig.hexmsg(ch, 27, delay))   # LFO 2 Delay
     p2rig.send(*items)
     if phase is not None:
         p2rig.set_bytes({'%s_phase' % source: phase})
@@ -87,6 +89,17 @@ def main():
                 at = np.arange(0.0, 1.2, 0.05)
                 v = np.interp(g[0] + at, g, s) - np.median(s)
                 print('  %-3s %-4s: %s' % (shn, names[ph], ' '.join('%+.0f' % x for x in v)))
+    elif what == 'phase2':
+        # LFO 2 at each fixed Phase, slow enough that the filter's start-up hides less than a quarter period
+        names = ['FREE', 'RAND', '0', '90', '180', '270']
+        delay = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+        print('LFO 2 at speed 16, amount +32, Delay %d: the cutoff (steps from the mean) every 100 ms' % delay)
+        for ph in ((2, 3, 4, 5, 2) if delay == 0 else (2, 4)):
+            g, s = steps_track(take(outdir, 'phase2_d%d_%d' % (delay, ph), 3.0 + delay * delay * 0.002, source='lfo2', speed=16,
+                                    amount=96, phase=ph, delay=delay))
+            at = np.arange(0.0, 2.8 + delay * delay * 0.002, 0.1)
+            v = np.interp(g[0] + at, g, s) - np.median(s)
+            print('  %-4s (track from %.2f s): %s' % (names[ph], g[0], ' '.join('%+.0f' % x for x in v)), flush=True)
     elif what == 'lfo2':
         print('LFO 2 (its own shape): speed -> Hz, and delay')
         for sp in (16, 40, 64, 96):
