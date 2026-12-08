@@ -27,6 +27,7 @@
 
 #include "osDraw.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -964,6 +965,7 @@ void os_draw_frame(int pixelWidth, int pixelHeight) {
     }
 
     render_menu_bar(os_menu_bar(), os_menu_bar_rect());
+    SYNTHLIB_UPDATE_TICK("OneShot", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
     render_backend_flush();

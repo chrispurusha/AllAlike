@@ -30,6 +30,7 @@
 #include "tiParams.h"
 #include "tiUserTable.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -1332,6 +1333,7 @@ void ti_draw_frame(int pixelWidth, int pixelHeight) {
 
     render_menu_bar(ti_menu_bar(), ti_menu_bar_rect());
     draw_transfer_progress();
+    SYNTHLIB_UPDATE_TICK("TiAlike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
     render_backend_flush();

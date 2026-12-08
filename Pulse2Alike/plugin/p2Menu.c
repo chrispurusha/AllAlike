@@ -23,6 +23,7 @@
 #include "synthlibGlobals.h"
 #include "synthlibTypes.h"
 #include "synthlibVersion.h"
+#include "synthlibUpdate.h"
 #include "contextMenu.h"
 #include "alertDialog.h"
 #include "bankBrowser.h"
@@ -224,6 +225,11 @@ static void open_controls_menu(tCoord anchor) {
 
 // ---- Help -------------------------------------------------------------------------------------------------
 
+static void action_check_for_updates(int index) {
+    (void)index;
+    synthlib_update_check_now();
+}
+
 static void action_about(int index) {
     (void)index;
     SYNTHLIB_APP_INIT();
@@ -293,7 +299,7 @@ static void action_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[HELP_TOPICS + 2];
+    static tMenuItem items[HELP_TOPICS + 3];
     static char      labels[HELP_TOPICS][48];
     int              i = 0;
 
@@ -306,6 +312,9 @@ static void open_help_menu(tCoord anchor) {
 
     items[i++] = (tMenuItem){
         "About Pulse2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[i++] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[i++] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);

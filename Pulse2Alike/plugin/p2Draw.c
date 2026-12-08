@@ -27,6 +27,7 @@
 #include "p2Draw.h"
 #include "p2Hardware.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -1220,6 +1221,7 @@ void p2_draw_frame(int pixelWidth, int pixelHeight) {
         draw_steps();
     }
     render_menu_bar(p2_menu_bar(), p2_menu_bar_rect());
+    SYNTHLIB_UPDATE_TICK("Pulse2Alike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     draw_backup_progress();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last

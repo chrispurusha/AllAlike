@@ -27,6 +27,7 @@
 
 #include "uaDraw.h"
 
+#include "synthlibUpdate.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -988,6 +989,7 @@ void ua_draw_frame(int pixelWidth, int pixelHeight) {
     }
 
     render_menu_bar(ua_menu_bar(), ua_menu_bar_rect());
+    SYNTHLIB_UPDATE_TICK("UltraAlike", "chrispurusha/AllAlike");
     synthlib_popups_tick();
     synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
     render_backend_flush();

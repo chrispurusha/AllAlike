@@ -131,6 +131,7 @@ own_werror() {
 }
 
 DEFS=(-DOS_VERSION_STRING="\"$UA_VERSION\"" -DSYNTHLIB_VERSION_STRING="\"$UA_VERSION\"" -DOS_AU_VERSION=$AU_VERSION)
+if [ -n "${SYNTHLIB_RELEASE_BUILD:-}" ]; then DEFS+=(-DSYNTHLIB_RELEASE_BUILD=1); fi
 
 # glfw for its HEADERS ONLY - SynthLib's key and mouse constants come from them. freetype is real: the panel
 # draws its text with it, linked statically below.
