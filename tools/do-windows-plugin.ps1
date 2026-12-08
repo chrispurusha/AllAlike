@@ -21,7 +21,10 @@ $G2 = if ($env:G2ALIKE_DIR) { $env:G2ALIKE_DIR } else { Join-Path (Split-Path -P
 $Win = "$G2\platform\windows"
 $Sdk = if ($env:VST3_SDK) { $env:VST3_SDK } else { "$env:USERPROFILE\Documents\vst3sdk" }
 if (-not (Test-Path "$Sdk\pluginterfaces")) { throw "VST3 SDK not found at $Sdk - set VST3_SDK" }
-if ($Products -contains 'all') { $Products = @('Pulse2Alike', 'TiAlike', 'Sn2Alike', 'Nl3Alike') }
+if ($Products -contains 'all') {
+    $Products = @('Pulse2Alike', 'TiAlike', 'Sn2Alike', 'Nl3Alike', 'UltraAlike', 'OneShot', 'ModAlike', 'ProphAlike')
+}
+$G2AMDir = if ($env:G2AM_DIR) { $env:G2AM_DIR } else { Join-Path (Split-Path -Parent $AllAlike) 'G2AlikeMaths' }
 
 # SynthLib from source, as the Mac library takes it but without the Mac's files
 $slSources = @(Get-ChildItem "$SynthLib\src\*.c", "$SynthLib\audio\*.c", "$SynthLib\plugin\*.c" |
@@ -57,13 +60,35 @@ function Build-Product([string]$product, $t, [string]$archName) {
                  Where-Object { $_ -notlike '*Hardware.c' })
     $sources += @(Get-ChildItem "$dir\plugin\*HardwareWin.c" | ForEach-Object FullName)
     $sources += "$AllAlike\tools\windows\alikeWin.c"
-    foreach ($s in $sources + $slSources + $slCxx) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
+
+    # A product's own C++ (OneShot's osStretch.cpp) goes to the C++ compiler; one that uses Rubber Band gets its
+    # single-file build, as the zsh script does
+    $productCxx = @($sources | Where-Object { $_ -like '*.cpp' })
+    $sources = @($sources | Where-Object { $_ -notlike '*.cpp' })
+    if ($productCxx.Count -gt 0 -and (Select-String -Path $productCxx -Pattern 'rubberband/' -SimpleMatch -Quiet)) {
+        $productCxx += "$Third\rubberband\single\RubberBandSingle.cpp"
+    }
+    foreach ($s in $sources + $productCxx + $slSources + $slCxx) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
 
     $incs = @("$dir\src", "$dir\plugin", "$SynthLib\src", "$SynthLib\audio", "$SynthLib\plugin",
-              "$Third\glfw\include", "$Third\freetype\include") | ForEach-Object { Quote "-I$_" }
+              "$Third\glfw\include", "$Third\freetype\include", "$Third\rubberband") | ForEach-Object { Quote "-I$_" }
+    $base = @('-O2', '-include', (Quote "$Win\winCompat.h"), '-include', (Quote "$AllAlike\tools\windows\alikeCompat.h"),
+              '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1')
+    if ($env:SYNTHLIB_RELEASE_BUILD) { $base += '-DSYNTHLIB_RELEASE_BUILD=1' }    # a release: the weekly update check
+
+    # A product on G2AlikeMaths (ModAlike) compiles it with its own includes - its headers share names with SynthLib's
+    $g2amSources = @()
+    $g2amFlags = @()
+    if ($script -match '(?m)^G2AM=') {
+        if (-not (Test-Path "$G2AMDir\Makefile")) { throw "G2AlikeMaths not found at $G2AMDir (set G2AM_DIR)" }
+        $incs += Quote "-I$G2AMDir\include"
+        $engineVersion = (Get-Content "$G2AMDir\g2alike\VERSION" -TotalCount 1).Trim()
+        $g2amFlags = @('-w', '-DG2AM_ADDITIONS', (Quote "-DG2AM_ENGINE_VERSION=`"$engineVersion`"")) +
+                     (@("$G2AMDir\include", "$G2AMDir\engine", "$G2AMDir\g2alike", "$G2AMDir\g2alike\synthlib") | ForEach-Object { Quote "-I$_" })
+        $g2amSources = @(Get-ChildItem "$G2AMDir\engine\*.c", "$G2AMDir\g2alike\*.c", "$G2AMDir\src\*.c" | ForEach-Object FullName)
+    }
     $incs += '-isystem', (Quote $Sdk)
-    $flags = @('-O2', '-include', (Quote "$Win\winCompat.h"), '-include', (Quote "$AllAlike\tools\windows\alikeCompat.h"),
-               '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1') + $defs + $incs
+    $flags = $base + $defs + $incs
 
     $out = "$dir\build\windows-$archName"
     $obj = "$out\obj"
@@ -71,9 +96,15 @@ function Build-Product([string]$product, $t, [string]$archName) {
     New-Item -ItemType Directory -Force $obj | Out-Null
 
     Write-Host "==> $name $version VST3 for $($t.Triple) ($($sources.Count) + $($slSources.Count) C, $($slCxx.Count) C++)"
-    $own = foreach ($s in $sources) {
+    $own = @(foreach ($s in $sources) {
         New-CompileJob $t.CC $s (Join-Path $obj (([IO.Path]::GetFileNameWithoutExtension($s)) + '.o')) (@('-std=gnu17') + $flags)
-    }
+    }) + @(foreach ($s in $productCxx) {
+        $quiet = @(if ($s.StartsWith($Third)) { '-w' })    # a third party's own file, theirs to warn about
+        New-CompileJob $t.CXX $s (Join-Path $obj (([IO.Path]::GetFileNameWithoutExtension($s)) + '.oxx')) (@('-std=gnu++17') + $flags + $quiet)
+    })
+    $g2am = @(foreach ($s in $g2amSources) {
+        New-CompileJob $t.CC $s (Join-Path $obj ('g2am_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.o')) (@('-std=gnu17') + $base + $g2amFlags)
+    })
     $lib = @(foreach ($s in $slSources) {
         New-CompileJob $t.CC $s (Join-Path $obj ('sl_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.o')) (@('-std=gnu17') + $flags)
     }) + @(foreach ($s in $slCxx) {
@@ -81,7 +112,23 @@ function Build-Product([string]$product, $t, [string]$archName) {
         New-CompileJob $t.CXX $s (Join-Path $obj (([IO.Path]::GetFileNameWithoutExtension($s)) + '.oxx')) `
             (@('-std=gnu++17') + $flags + $quiet + @('-Wno-pragma-pack'))
     })
-    Invoke-Compile (@($own) + @($lib))
+    Invoke-Compile (@($own) + @($lib) + @($g2am))
+
+    # Only g2am_* may be global, as the Mac's ld -r makes it: every other name the engine defines is renamed in all
+    # its objects alike, or its gSynthLibLog* would collide with SynthLib's
+    if ($g2am.Count -gt 0) {
+        $map = "$obj\g2am-private.map"
+        $g2amObjs = @($g2am | ForEach-Object Obj)
+        & "$($t.Llvm)\bin\llvm-nm.exe" -g --defined-only $g2amObjs | ForEach-Object {
+            $f = -split $_
+            if ($f.Count -eq 3 -and $f[2] -notlike 'g2am_*') { "$($f[2]) g2amPrivate_$($f[2])" }
+        } | Sort-Object -Unique | Set-Content -Encoding ascii $map
+        foreach ($o in $g2amObjs) {
+            & "$($t.Llvm)\bin\llvm-objcopy.exe" "--redefine-syms=$map" $o
+            if ($LASTEXITCODE) { throw "llvm-objcopy failed on $o" }
+        }
+        $own += $g2am
+    }
 
     # SynthLib as an archive, as on the Mac, so the files this plug-in never calls (the GLFW window) drop out
     $archive = "$obj\libSynthLib.a"

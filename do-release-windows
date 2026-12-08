@@ -143,7 +143,8 @@ STAGE="$WORK/AllAlike-$VERSION_CLEAN-windows"
 
 echo "==> building for Windows (x64 + arm64): ${NAMES[*]}"
 
-if ! ALIKE_WIN_VERSION="$VERSION_CLEAN" tools/do-windows-plugin $NAMES >"$WORK/build.log" 2>&1; then
+# SYNTHLIB_RELEASE_BUILD: the weekly update check, as ./do-release gives the Mac builds
+if ! ALIKE_WIN_VERSION="$VERSION_CLEAN" SYNTHLIB_RELEASE_BUILD=1 tools/do-windows-plugin $NAMES >"$WORK/build.log" 2>&1; then
     tail -20 "$WORK/build.log" >&2
     echo "error: the Windows build failed (log above)." >&2
     exit 1
