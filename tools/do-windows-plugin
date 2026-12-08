@@ -94,6 +94,7 @@ SL_CXX=(
 )
 
 FLAGS=(-O2 -include $WIN/winCompat.h -include $HERE/windows/alikeCompat.h -D_USE_MATH_DEFINES -D_POSIX_THREAD_SAFE_FUNCTIONS=200112L -DSYNTHLIB_PLUGIN_BUILD=1)
+[[ -n ${SYNTHLIB_RELEASE_BUILD:-} ]] && FLAGS+=(-DSYNTHLIB_RELEASE_BUILD=1)    # do-release-windows: the weekly update check
 
 build_one() {
     local product=$1
