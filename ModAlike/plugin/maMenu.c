@@ -49,12 +49,12 @@ static void action_drag_horizontal(int index) {
     ma_set_dial_mode(eDialModeHorizontal);
 }
 
-static void action_knobs_classic(int index) {
+static void action_look_classic(int index) {
     (void)index;
     ma_set_knob_style(eDialStyleClassic);
 }
 
-static void action_knobs_shaded(int index) {
+static void action_look_shaded(int index) {
     (void)index;
     ma_set_knob_style(eDialStyleShaded);
 }
@@ -74,10 +74,10 @@ static void open_controls_menu(tCoord anchor) {
         (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
     };
     items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
@@ -104,7 +104,7 @@ static void action_panel_help(int index) {
                "Stereo: Linked runs a module a side in step; Wide puts the right side's LFO behind the left by "
                "LFO Offset; Mid/Side processes only the mid. Chorus Input: Stereo keeps the source's image, Mono "
                "sums both sides into one.\n\n"
-               "Mix blends the dry signal back, lined up. Dials drag; Controls sets how, and Classic or Shaded Knobs. Lists open on a click.");
+               "Mix blends the dry signal back, lined up. Dials drag; Controls sets how, and the Classic or Shaded Look. Lists open on a click.");
 }
 
 static void action_engine_help(int index) {

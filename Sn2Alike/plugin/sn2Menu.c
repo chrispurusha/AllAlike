@@ -172,12 +172,12 @@ static void action_drag_horizontal(int index) {
     sn2_set_dial_mode(eDialModeHorizontal);
 }
 
-static void action_knobs_classic(int index) {
+static void action_look_classic(int index) {
     (void)index;
     sn2_set_knob_style(eDialStyleClassic);
 }
 
-static void action_knobs_shaded(int index) {
+static void action_look_shaded(int index) {
     (void)index;
     sn2_set_knob_style(eDialStyleShaded);
 }
@@ -197,10 +197,10 @@ static void open_controls_menu(tCoord anchor) {
         (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
     };
     items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
@@ -230,7 +230,7 @@ static void action_panel_help(int index) {
                "every byte it came with, though only what is built so far plays.\n\n"
                "Link (HARDWARE, GLOBAL page): the Supernova II follows this sound. Play it from the host on its own MIDI channel: Link sends no notes, so a key sounds once. Choose its output in the MIDI menu (the button reads NO PORT, in amber, until you do, and BUSY while another instance has the instrument); Channel must match the instrument's Global MIDI channel. Only its edit buffer is written, never a stored program.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
-               "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Knobs sets their look.\n\n"
+               "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Lists (the oscillator's shape, the filter's mode) open a menu of their values on a click.\n\n"
                "Same Note (PLUG-IN, GLOBAL page): Piano, the default, gives a key struck again its own voice back, as a piano's "
                "damper does - the better choice with a sustain pedal, where repeated notes would otherwise pile up and use every "

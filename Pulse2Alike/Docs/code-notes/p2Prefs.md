@@ -13,7 +13,7 @@ until 2026-10-20, so its Controls menu changed nothing and every drag was vertic
 saved as `dialMode` with the sibling apps' values (0 rotary, 1 vertical, 2 horizontal); the default is vertical.
 
 ## 3. The knob style
-Controls > Classic Knobs / Shaded Knobs picks how SynthLib's `render_dial()` draws every dial on the panel
+Controls > Classic Look / Shaded Look picks how SynthLib's `render_dial()` and `draw_button()` draw the panel's dials and buttons
 (`set_dial_style()`, SynthLib `utilsGraphics.h` notes §15). Classic is the flat dial; Shaded, a lit
 knob drawn from a picture shaded once per size. Saved as `knobStyle` (0 Classic, 1 Shaded) and applied when the
 settings are read, so every instance in the process draws the same way. Shaded when nothing is saved (owner,
