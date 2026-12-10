@@ -74,3 +74,4 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
 - Next week (CT 2026-12-10): optimisations and architecture across the Alikes; hardware-patch mode (Pulse2Alike first: Link sending presets on host program change, editor-closed Link); GUI (filmstrip dials, ideas only from JUCE - AGPLv3); ProphAlike; UltraAlike filters; OneShot compressor/EQ
+- Hardware-patch plug-ins (CT 2026-12-10, idea): separate variants built from each Alike's sources (e.g. Pulse2Alike HW: same panel, parameters and presets, no engine; MIDI port per instance, sends the sound on load and program change; later the instrument's audio from an input, GenBridge-style), rather than a mode inside the instrument; instruments with no Alike (Minitaur, Z1) via SynthPatchLibEdit's layouts, once that code is in SynthLib
