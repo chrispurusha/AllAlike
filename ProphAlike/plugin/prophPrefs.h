@@ -23,12 +23,14 @@
 #define PROPH_PREF_HW_PORT      "hardwarePort"
 
 #include "synthlibTypes.h"
+#include "utilsGraphics.h"
 
 void proph_prefs_init(void);    // once per process; restores the drag mode
 
 // the plug-in's own, since SynthLib's plug-in stubs keep no dial mode
 tDialMode proph_dial_mode(void);
 void proph_set_dial_mode(tDialMode mode);    // and saves it
+void proph_set_knob_style(tDialStyle style);    // Classic or Shaded knobs, applied and saved
 
 // The MIDI output the instrument hangs from, by name; "" none. Machine-wide, not per project.
 const char * proph_hw_port(void);

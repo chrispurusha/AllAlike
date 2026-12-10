@@ -34,6 +34,11 @@ void proph_set_dial_mode(tDialMode mode) {
     prefs_set_int(PROPH_PREF_DIAL_MODE, (long)mode);
 }
 
+void proph_set_knob_style(tDialStyle style) {
+    set_dial_style(style);
+    prefs_set_int("knobStyle", (long)style);
+}
+
 const char * proph_hw_port(void) {
     return gHwPort;
 }
@@ -57,4 +62,5 @@ void proph_prefs_init(void) {
     if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
         gDialMode = (tDialMode)mode;
     }
+    set_dial_style((prefs_get_int("knobStyle", (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
 }
