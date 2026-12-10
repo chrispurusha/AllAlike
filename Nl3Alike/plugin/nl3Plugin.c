@@ -902,7 +902,7 @@ static const struct {
     {kNl3ParamOsc2Fine,       33}, {kNl3ParamAmpDecay,       36}, {kNl3ParamAmpSustain,     37}, {kNl3ParamFEnvAttack,    38},
     {kNl3ParamFEnvDecay,      39}, {kNl3ParamFEnvSustain,    40}, {kNl3ParamFEnvRelease,    41}, {kNl3ParamResonance,     42},
     {kNl3ParamFEnvAmount,     43}, {kNl3ParamArpRate,        50}, {kNl3ParamUnisonDetune,   53}, {kNl3ParamVibratoRate,   54},
-    {kNl3ParamVibratoAmount,  55}, {kNl3ParamCutoff2,        59}, {kNl3ParamOscModAmount,   70}, {kNl3ParamLevel,         71},
+    {kNl3ParamCutoff2,        59}, {kNl3ParamOscModAmount,   70}, {kNl3ParamLevel,          71},
     {kNl3ParamAmpRelease,     72}, {kNl3ParamAmpAttack,      73}, {kNl3ParamCutoff,         74}, {kNl3ParamOsc2Coarse,    78},
     {kNl3ParamOsc1Shape,      79}, {kNl3ParamOsc2NoiseType,  90}, {kNl3ParamOsc2FmAmount,   93}, {kNl3ParamOsc2Carrier,   95},
     {kNl3ParamOsc2Modulator,  96}, {kNl3ParamOsc2NoiseFreq,  97}, {kNl3ParamArpDivisor,     98}, {kNl3ParamLfo1Divisor,   99},
@@ -916,16 +916,21 @@ static const struct {
     uint32_t id;
     uint8_t  cc, positions;
 } kLinkSwitches[]    = {
-    {kNl3ParamOsc1Waveform,  30,  6}, {kNl3ParamOsc2Waveform, 31, 6}, {kNl3ParamOscModType,  105,  6}, {kNl3ParamLfo1Waveform, 20,  6},
-    {kNl3ParamLfo1Dest,      21, 12}, {kNl3ParamLfo2Waveform, 85, 6}, {kNl3ParamLfo2Dest,     24, 12}, {kNl3ParamMEnvDest,     28, 12},
-    {kNl3ParamFilterSlope,   58,  3}, {kNl3ParamLfo1EnvKbs,   82, 3}, {kNl3ParamLfo2EnvKbs,   87,  3}, {kNl3ParamGlideMode,    65,  3},
-    {kNl3ParamVibratoSource, 56,  3}, {kNl3ParamMonoPriority, 94, 3}, {kNl3ParamOctaveShift,  17,  5},
+    {kNl3ParamOsc1Waveform,  30,   6}, {kNl3ParamOsc2Waveform, 31, 6}, {kNl3ParamOscModType,  105,  6}, {kNl3ParamLfo1Waveform, 20,  6},
+    {kNl3ParamLfo1Dest,      21,  12}, {kNl3ParamLfo2Waveform, 85, 6}, {kNl3ParamLfo2Dest,     24, 12}, {kNl3ParamMEnvDest,     28, 12},
+    {kNl3ParamFilterSlope,   58,   3}, {kNl3ParamLfo1EnvKbs,   82, 3}, {kNl3ParamLfo2EnvKbs,   87,  3}, {kNl3ParamGlideMode,    65,  3},
+    {kNl3ParamVibratoSource, 56,   3}, {kNl3ParamMonoPriority, 94, 3}, {kNl3ParamOctaveShift,  17,  5},
+    {kNl3ParamVibratoAmount, 55, 101}, // notes §14: stored 0-100, its controller in 101 shares
 };
 
 #define LINK_FILTER_TYPE_CC    (44)   // notes §14: one switch over the single modes (0-5) and the multi modes (6-11)
 
+// notes §14: the middle of the controller values that land on the position, exact however narrow the share
 static uint8_t link_position_value(long position, int positions) {
-    return (uint8_t)(((2 * position) + 1) * 64 / positions);
+    long first = ((position * 128) + positions - 1) / positions;
+    long last  = ((((position + 1) * 128) + positions - 1) / positions) - 1;
+
+    return (uint8_t)((first + last) / 2);
 }
 
 static long link_plain(uint32_t id, double normalized) {
