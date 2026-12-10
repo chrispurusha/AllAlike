@@ -73,3 +73,4 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 ## New plug-ins
 
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
+- Next week (CT 2026-12-10): optimisations and architecture across the Alikes; hardware-patch mode (Pulse2Alike first: Link sending presets on host program change, editor-closed Link); GUI (filmstrip dials, ideas only from JUCE - AGPLv3); ProphAlike; UltraAlike filters; OneShot compressor/EQ
