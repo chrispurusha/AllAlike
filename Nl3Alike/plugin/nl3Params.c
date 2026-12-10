@@ -120,7 +120,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamGlideRate,                        "Glide Rate",                             "Rate",     eSynthLibUnitGeneric,    0.0,          127.0,                    0.503937,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamGlideMode,                        "Glide Mode",                             "Glide",    eSynthLibUnitIndexed,    0.0,            2.0,                    0.000000,                  2, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamVibratoRate,                      "Vibrato Rate",                           "Rate",     eSynthLibUnitGeneric,    0.0,          127.0,                    0.503937,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamVibratoAmount,                    "Vibrato Amount",                         "Amount",   eSynthLibUnitGeneric,    0.0,          127.0,                    0.472441,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamVibratoAmount,                    "Vibrato Amount",                         "Amount",   eSynthLibUnitGeneric,    0.0,          100.0,                    0.6,                     100, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamVibratoSource,                    "Vibrato Source",                         "Source",   eSynthLibUnitIndexed,    0.0,            2.0,                    0.000000,                  2, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamMono,                             "Mono",                                   "Mono",     eSynthLibUnitIndexed,    0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamLegato,                           "Legato",                                 "Legato",   eSynthLibUnitIndexed,    0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
@@ -841,7 +841,7 @@ static const tNl3Control kGlide[]               = {
 };
 static const tNl3Control kVibrato[]             = {
     {kNl3ParamVibratoRate,   "Rate",   eTiControlDial,   127, 0.0, NULL                     },
-    {kNl3ParamVibratoAmount, "Amount", eTiControlDial,   127, 0.0, NULL                     },
+    {kNl3ParamVibratoAmount, "Amount", eTiControlDial,   100, 0.0, NULL                     },
     {kNl3ParamVibratoSource, "Source", eTiControlChoice,   2, 0.0, nl3_choices_VibratoSource},
 };
 static const tNl3Control kVoice[]               = {

@@ -51,7 +51,10 @@ Run from the panel's sync, so it needs the editor open. The instrument takes a w
 switches too (15 of them: waveforms, Osc Mod type, LFO waveforms and destinations, Mod Env destination, slope, Env/KB
 Sync, glide mode, vibrato source, mono priority, octave shift), each position sent in the middle of its share of 0-127
 ((2p + 1) x 64 / n, as measured), and Filter Type as one 12-position switch over the single modes then the multi
-modes (CC 44). Every controller sent is logged; any other change sends the sound whole, at most every 0.5 s. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). The output is chosen in the MIDI menu and kept for the machine.
+modes (CC 44). Vibrato Amount is sent the same way, as 101 positions: the instrument stores it 0-100 and divides its
+controller (55) into 101 shares, CC v storing floor(v x 101 / 128) (measured 2026-12-10). (2p + 1) x 64 / n misses
+36 of those narrow shares, so a position is sent as the middle of the values that land on it - first = ceil(p x 128 /
+n), last = ceil((p + 1) x 128 / n) - 1 - which gives the same values as before for every switch. All 101 steps sent this way read back exact from the slot (2026-12-10). Every controller sent is logged; any other change sends the sound whole, at most every 0.5 s. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). The output is chosen in the MIDI menu and kept for the machine.
 
 ## 15. A new sound starts with empty effects
 The delay, chorus and reverb kept running across a change of sound, so a long delay left by one preset went on echoing under the next, near-forever if the new sound's feedback was high (A003 to A004, 2026-11-02). Loading a sound sets a flag, and the audio thread clears the effects before its next block - never the loading thread, which may be the main one. The swap is already faded to silence, so nothing audible is cut. The instrument does the same: its echoes stop on a program change (checked by ear 2026-11-02).

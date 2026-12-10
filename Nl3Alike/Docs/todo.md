@@ -11,7 +11,6 @@
 - Modulation (CT 2026-11-14: first): LFO 2 to Resonance and Pan, Invert on the positive-only destinations, LFO to Osc Mod once Osc Mod exists (pitch, filter, Shape, Osc Mix and Amp done, voices notes §21-22); keyed start phase (Env single cycle BUILT 11-20, voices notes §37)
 - Modulation: what the Mod Env's Amount 127 does to pitch (the offset reads zero); its destinations are built bar FILT 2 (OSCMOD is built: voices notes §39)
 - Morph: aftertouch BUILT 11-14 (channel pressure, the wheel's law assumed - measure it); the Control Pedal as a source; whether a morphed knob is clamped to its range before or after the groups add
-- Vibrato Amount is stored 0-100, and its controller (55) is divided into 101 shares: CC v stores floor(v * 101 / 128), so CC 1 stores 0, 33 stores 26, 127 stores 100 (measured 2026-12-10 from SynthPatchLibEdit). The parameter runs 0-127 (101-127 do nothing), Link sends the raw value and an incoming CC 55 is taken as the value: make the range 0-100 and send/read CC 55 by share, as the switches are
 - Check the switch names against the instrument (stored value = panel position is measured; the names follow the
   manual's order)
 - Replace the placeholder engine section by section: oscillators, envelopes, LFOs, then FM, sync, morph
