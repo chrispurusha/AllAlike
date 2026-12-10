@@ -32,7 +32,7 @@ PRODUCTS=(
     "Pulse2Alike|A reproduction inspired by the Waldorf Pulse 2."
     "TiAlike|A reproduction inspired by the Access Virus TI. Beta."
     "Sn2Alike|A reproduction inspired by the Novation Supernova II. Beta."
-    "Nl3Alike|A reproduction inspired by the Clavia Nord Lead 3. Beta."
+    "Nl3Alike|A reproduction inspired by the Clavia Nord Lead 3."
     "UltraAlike|An instrument inspired by the E-mu Ultra samplers: plays .E4B, .exb, SFZ, WAV and AIFF. Alpha."
     "OneShot|A layered sample player: four samples, with key ranges and an envelope, filter and saturation each. Work in progress."
     "ModAlike|A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix. Work in progress."
