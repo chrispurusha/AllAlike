@@ -3,6 +3,8 @@
 One line per item. Measurements and reasoning go in `findings.md`, design in `design.md`.
 
 ## First
+- Link with the editor closed (CT 2026-12-10): it runs from the panel frame (p2Plugin notes §41), so a host program change reaches the Pulse 2 only while the editor is open - drive it from a timer of its own, off the audio thread
+- Hardware mode (CT 2026-12-10, idea, the AllAlikes as hardware-patch plug-ins): Link as the mode switch, MIDI port chosen per instance, and later the instrument's audio taken from an input and resampled back into the track, as GenBridge does
 - P001-P015 close by ear (CT 2026-11-06) apart from P003, the only one of them with drive on (FUZZ, Drive 17) - the drive rebuild below is next; then listen on from P016
 - Presets, still to do (design §7): Restore Presets to Pulse 2 (writes only slots that differ, never P500) - waits for CT; Store Sound to Pulse 2 Slot is built (2026-11-06, in to-test.md)
 
