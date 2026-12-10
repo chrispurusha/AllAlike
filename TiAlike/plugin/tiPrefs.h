@@ -23,12 +23,14 @@
 #define TI_PREF_HW_PORT      "hardwarePort"
 
 #include "synthlibTypes.h"
+#include "utilsGraphics.h"
 
 void ti_prefs_init(void);    // once per process; restores the drag mode
 
 // the plug-in's own, since SynthLib's plug-in stubs keep no dial mode
 tDialMode ti_dial_mode(void);
 void ti_set_dial_mode(tDialMode mode);    // and saves it
+void ti_set_knob_style(tDialStyle style);    // Classic or Shaded knobs, applied and saved
 
 // notes §2: the MIDI output Link sends to, kept for the machine; "" is the Virus TI's own port
 const char * ti_hw_port(void);

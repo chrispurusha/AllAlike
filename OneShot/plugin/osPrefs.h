@@ -21,11 +21,13 @@
 #include <stdbool.h>
 
 #include "synthlibTypes.h"
+#include "utilsGraphics.h"
 
 void os_prefs_init(void);    // once per process
 
 tDialMode os_dial_mode(void);
 void os_set_dial_mode(tDialMode mode);
+void os_set_knob_style(tDialStyle style);    // Classic or Shaded knobs, applied and saved
 
 bool os_audition_on_browse(void);    // a sample loaded from the panel plays once
 void os_set_audition_on_browse(bool on);

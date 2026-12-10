@@ -31,6 +31,11 @@ void ma_set_dial_mode(tDialMode mode) {
     prefs_set_int(MA_PREF_DIAL_MODE, (long)mode);
 }
 
+void ma_set_knob_style(tDialStyle style) {
+    set_dial_style(style);
+    prefs_set_int("knobStyle", (long)style);
+}
+
 void ma_prefs_init(void) {
     static bool done = false;
 
@@ -44,4 +49,5 @@ void ma_prefs_init(void) {
     if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
         gDialMode = (tDialMode)mode;
     }
+    set_dial_style((prefs_get_int("knobStyle", (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
 }

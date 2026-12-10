@@ -21,13 +21,17 @@
 
 #define P2_PREF_DIAL_MODE     "dialMode"
 #define P2_PREF_HW_CHANNEL    "pulse2Channel"    // 1-16, p2Plugin notes §46
+#define P2_PREF_KNOB_STYLE    "knobStyle"        // tDialStyle, notes §3
 
 #include "synthlibTypes.h"
+#include "utilsGraphics.h"
 
 void p2_prefs_init(void);    // notes §1: once per process; restores the drag mode
 
 // notes §2: the plug-in's own, since SynthLib's plug-in stubs keep no dial mode
 tDialMode p2_dial_mode(void);
 void p2_set_dial_mode(tDialMode mode);    // and saves it
+
+void p2_set_knob_style(tDialStyle style);    // notes §3: Classic or Shaded, applied and saved
 
 #endif // __P2_PREFS_H__

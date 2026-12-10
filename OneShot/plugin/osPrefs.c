@@ -39,6 +39,11 @@ void os_set_dial_mode(tDialMode mode) {
     prefs_set_int(PREF_DIAL_MODE, (long)mode);
 }
 
+void os_set_knob_style(tDialStyle style) {
+    set_dial_style(style);
+    prefs_set_int("knobStyle", (long)style);
+}
+
 bool os_audition_on_browse(void) {
     return gAudition;
 }
@@ -73,6 +78,7 @@ void os_prefs_init(void) {
     if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
         gDialMode = (tDialMode)mode;
     }
+    set_dial_style((prefs_get_int("knobStyle", (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
     gAudition = prefs_get_int(PREF_AUDITION, 1) != 0;
     snprintf(gLastFolder, sizeof(gLastFolder), "%s", (folder != NULL) ? folder : DEFAULT_FOLDER);
 }

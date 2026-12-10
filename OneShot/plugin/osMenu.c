@@ -97,9 +97,19 @@ static void action_audition(int index) {
     os_set_audition_on_browse(!os_audition_on_browse());
 }
 
+static void action_knobs_classic(int index) {
+    (void)index;
+    os_set_knob_style(eDialStyleClassic);
+}
+
+static void action_knobs_shaded(int index) {
+    (void)index;
+    os_set_knob_style(eDialStyleShaded);
+}
+
 // "* " marks the one in force, as the sibling editors' Controls menus do
 static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[7];
+    static tMenuItem items[9];
     tDialMode        mode = os_dial_mode();
 
     items[0] = (tMenuItem){
@@ -113,15 +123,21 @@ static void open_controls_menu(tCoord anchor) {
         NULL
     };
     items[3] = (tMenuItem){
-        os_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        os_draw_oversampling() ? "* Oversample Saturation 2x" : "Oversample Saturation 2x", ITEM, action_oversample, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
+        os_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
+    };
+    items[6] = (tMenuItem){
+        os_draw_oversampling() ? "* Oversample Saturation 2x" : "Oversample Saturation 2x", ITEM, action_oversample, 0, NULL, 0, 0.0, NULL
+    };
+    items[7] = (tMenuItem){
         os_draw_tails() ? "* Tails" : "Tails", ITEM, action_tails, 0, NULL, 0, 0.0, NULL
     };
-    items[6] = END_OF_MENU;
+    items[8] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -162,7 +178,7 @@ static void action_panel_help(int index) {
                "Filter: Low Cut and High Cut; Slope Soft (a gentle 12 dB Low Cut, a 6 dB High Cut), 12 or 24 dB an octave. Saturation: Classic (soft), Drums (hard) or Tape (Warmth "
                "shapes the lows, HF the highs), with Gain in and Output after. Both are per layer. 2x Oversample (on the SATURATION heading, or in Controls) is cleaner, for 0.5 ms of latency the host makes up.\n\n"
                "Dials: drag to turn, Shift-drag for fine steps (Attack has 1000, a fifth of them in its first 5 ms); "
-               "double-click one to put it back to its default.\n\n"
+               "double-click one to put it back to its default. Controls: Classic or Shaded Knobs sets their look.\n\n"
                "The project keeps the sample's path, not the sample: a moved file shows as Missing.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/oneshot-log, then reload the plug-in; the log is "
                "/tmp/oneshot.log.");

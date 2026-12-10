@@ -205,10 +205,21 @@ static void action_drag_horizontal(int index) {
     p2_set_dial_mode(eDialModeHorizontal);
 }
 
+static void action_knobs_classic(int index) {
+    (void)index;
+    p2_set_knob_style(eDialStyleClassic);
+}
+
+static void action_knobs_shaded(int index) {
+    (void)index;
+    p2_set_knob_style(eDialStyleShaded);
+}
+
 // "* " marks the one in force, as the sibling editors' Controls menus do
 static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[4];
-    tDialMode        mode = p2_dial_mode();
+    static tMenuItem items[6];
+    tDialMode        mode  = p2_dial_mode();
+    tDialStyle       style = dial_style();
 
     items[0] = (tMenuItem){
         (mode == eDialModeRotary) ? "* Rotary" : "Rotary", ITEM, action_drag_rotary, 0, NULL, 0, 0.0, NULL
@@ -219,7 +230,13 @@ static void open_controls_menu(tCoord anchor) {
     items[2] = (tMenuItem){
         (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = END_OF_MENU;
+    items[3] = (tMenuItem){
+        (style == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
+    };
+    items[4] = (tMenuItem){
+        (style == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
+    };
+    items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -243,7 +260,7 @@ static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "Sounds and Pr
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
-    "round the dial, Vertical and Horizontal count its movement.\n\n"
+    "round the dial, Vertical and Horizontal count its movement; Classic or Shaded Knobs sets their look.\n\n"
     "Lists (shapes, filter type, modulation sources and targets) open a menu of their values on a click.\n\n"
     "The name field: click to rename the sound (14 characters, capitals); Return keeps it, Escape drops it. "
     "It reaches a file at the next save.\n\n"
