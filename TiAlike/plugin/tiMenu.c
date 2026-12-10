@@ -240,12 +240,12 @@ static void action_drag_horizontal(int index) {
     ti_set_dial_mode(eDialModeHorizontal);
 }
 
-static void action_knobs_classic(int index) {
+static void action_look_classic(int index) {
     (void)index;
     ti_set_knob_style(eDialStyleClassic);
 }
 
-static void action_knobs_shaded(int index) {
+static void action_look_shaded(int index) {
     (void)index;
     ti_set_knob_style(eDialStyleShaded);
 }
@@ -265,10 +265,10 @@ static void open_controls_menu(tCoord anchor) {
         (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
     };
     items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
@@ -294,7 +294,7 @@ static void action_help_panel(int index) {
                "The tabs along the top choose a page: OSC, TABLES, FILTER, AMP, ENV, LFO, the matrix (MOD 1-3, MOD 4-6), "
                "DRIVE, MOD FX, EFFECTS, ARP and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
                "Dials: drag to turn, with Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
-               "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Knobs sets their look.\n\n"
+               "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Lists (a wave, a filter mode, a matrix source) open a menu of their values on a click.\n\n"
                "Beside each oscillator's Wave are Prev and Next for its user wavetable - see User Wavetables.\n\n"
                "The CLIP lamp lights when the output reaches full scale.\n\n"

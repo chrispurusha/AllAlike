@@ -92,12 +92,12 @@ static void action_audition(int index) {
     ua_set_audition_on_browse(!ua_audition_on_browse());
 }
 
-static void action_knobs_classic(int index) {
+static void action_look_classic(int index) {
     (void)index;
     ua_set_knob_style(eDialStyleClassic);
 }
 
-static void action_knobs_shaded(int index) {
+static void action_look_shaded(int index) {
     (void)index;
     ua_set_knob_style(eDialStyleShaded);
 }
@@ -118,10 +118,10 @@ static void open_controls_menu(tCoord anchor) {
         NULL
     };
     items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Knobs" : "Classic Knobs", ITEM, action_knobs_classic, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Knobs" : "Shaded Knobs", ITEM, action_knobs_shaded, 0, NULL, 0, 0.0, NULL
+        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
         ua_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
@@ -163,7 +163,7 @@ static void action_panel_help(int index) {
                "(Released) or the oldest (Oldest). Same Note Piano (the default) fades a key's last note when it is struck "
                "again, as a piano's damper does - the better choice with a sustain pedal, where repeated notes would otherwise "
                "pile up and use every voice. Stack lets each strike ring on, as the E5000 itself does.\n\n"
-               "Dials: drag to turn, Shift-drag for fine steps; double-click one to put it back to its default. Controls: Classic or Shaded Knobs sets their look.\n\n"
+               "Dials: drag to turn, Shift-drag for fine steps; double-click one to put it back to its default. Controls: Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "The project keeps the bank's or sample's path and the preset, not the samples: a moved file shows as Missing.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/ultraalike-log, then reload the plug-in; the log is "
                "/tmp/ultraalike.log.");
