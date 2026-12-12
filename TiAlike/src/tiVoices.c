@@ -2436,6 +2436,10 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 #endif
     float        heard   = 0.0f;
 
+    if (v->dryTap != NULL) {   // notes §42
+        v->dryTap(v->dryTapUser, left, right, frames);
+    }
+
     for (uint32_t f = 0; f < frames; f++) {
         heard = fmaxf(heard, fmaxf(fabsf(left[f]), fabsf(right[f])));
     }

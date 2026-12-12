@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "tiParams.h"
+#include "presetBanks.h"
 #include "tiVoices.h"
 
 #define TI_SINGLE_LENGTH         (524)    // notes §1: the whole SysEx message, F0 to F7
@@ -47,19 +48,27 @@ bool ti_patch_save_file(const char * path, const uint8_t single[TI_SINGLE_LENGTH
 
 const char * ti_patch_sounds_folder(void);   // where Load... starts with no file loaded
 
-// notes §5: the presets - A001..W128 in one file, read when it changes, main thread only
-#define TI_PRESETS    (23 * TI_BANK_SIZE)
+// notes §5: the presets, in SynthLib's presetBanks: the instrument's 23 banks at least, and any added after
+// them, up to one per Bank Select value; main thread only, but the audio thread may read a sound
+#define TI_FACTORY_BANKS    (23)
+#define TI_PRESETS          (TI_FACTORY_BANKS * TI_BANK_SIZE)   // the instrument's own, as Import and a read from it fill
+#define TI_MAX_BANKS        (128)
+#define TI_MAX_PRESETS      (TI_MAX_BANKS * TI_BANK_SIZE)
 
-void ti_patch_init_single(uint8_t out[TI_SINGLE_LENGTH]);                                   // every carried parameter at its default, "Init"
-void ti_patch_address(uint8_t single[TI_SINGLE_LENGTH], int number);                        // to preset number; 0 the edit buffer
-void ti_preset_label(int number, char * out, size_t len);                                   // "A001"
+void ti_patch_init_single(uint8_t out[TI_SINGLE_LENGTH]);                                        // every carried parameter at its default, "Init"
+void ti_patch_address(uint8_t single[TI_SINGLE_LENGTH], int number);                             // to preset number; 0 the edit buffer
+void ti_preset_label(int number, char * out, size_t len);                                        // "A001"
 const char * ti_presets_path(void);
-bool ti_presets_refresh(void);                                                              // re-read if the file changed; true if so
-const uint8_t * ti_presets_single(int number);                                              // 1..TI_PRESETS, as last refreshed
+bool ti_presets_refresh(void);                                                                   // re-read if the file changed; true if so
+const uint8_t * ti_presets_single(int number);                                                   // 1..ti_presets_count(), as last refreshed
 const char * ti_presets_name(int number);
-bool ti_presets_store(int number, const uint8_t single[TI_SINGLE_LENGTH]);                  // false if not written
-bool ti_presets_store_all(const uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]);
-int ti_presets_read_file(const char * path, uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]); // notes §6
+bool ti_presets_store(int number, const uint8_t single[TI_SINGLE_LENGTH]);                       // false if not written
+bool ti_presets_store_all(const uint8_t singles[][TI_SINGLE_LENGTH], int count);                 // count sounds from the first
+tPresetBanks * ti_presets(void);                                                                 // SynthLib's store, for its menus
+void ti_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)); // the editor's
+int ti_presets_banks(void);                                                                      // as last refreshed
+int ti_presets_count(void);                                                                      // banks x 128
+int ti_presets_read_file(const char * path, uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]);      // notes §6
 int ti_presets_read_folder(const char * folder, uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]);
 bool ti_presets_write_file(const char * path);
 

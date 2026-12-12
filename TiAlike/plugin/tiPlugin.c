@@ -39,6 +39,7 @@
 #include "tiOsc.h"
 #include "tiUserTable.h"
 #include "tiVoices.h"
+#include "synthlibTap.h"
 #include "synthlibCtlPoints.h"
 
 // touch /tmp/tialike-log, read /tmp/tialike.log - see SynthLib's plugin/synthlibLog.h.
@@ -85,6 +86,9 @@ typedef struct {
 } tTiEvent;
 
 typedef struct {
+    tSynthLibTap           tapVoices;  // notes §21: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap           tapOutput;
+    tSynthLibHeldNotes     held;
     tTiVoices              voices;
     tTiEvent               events[MAX_EVENTS];
     float                  mono[MAX_MONO_FRAMES]; // notes §8: the right side, when the host gives one output
@@ -98,7 +102,7 @@ typedef struct {
     uint8_t                base[TI_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char                   patchPath[1024];
     int                    patchIndex;             // its place in that file
-    int                    preset;                 // 1..TI_PRESETS, 0 none
+    int                    preset;                 // 1..ti_presets_count(), 0 none
     double                 presetsChecked;
     // notes §9: Link, on the editor's frame
     int                    hwLock;
@@ -132,6 +136,8 @@ typedef struct {
     tSynthLibCtlPoints     ctl; // notes §16: this block's controllers, each at its frame
 } tTiPlugin;
 
+static void tap_dry(void * user, const float * left, const float * right, uint32_t frames);
+
 static uint32_t voice_limit(const tTiPlugin * t) {
     return 1u + (uint32_t)lround(t->values[kTiParamVoiceLimit] * (TI_MAX_VOICES - 1));
 }
@@ -151,13 +157,17 @@ static void * ti_create(const tSynthLibPluginDesc * desc) {
 
     synthlib_swap_fade_init(&t->fade);
     ti_presets_refresh();
-    t->startPreset = true;
+    t->startPreset       = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
-    t->hwLock      = -1;
+    t->hwLock            = -1;
     atomic_store(&t->soundStale, true);
     ti_voices_init(&t->voices, 48000.0);
-    t->hostRate    = 48000.0;
+    synthlib_tap_init(&t->tapVoices, 48000.0);
+    synthlib_tap_init(&t->tapOutput, 48000.0);
+    t->voices.dryTap     = tap_dry;
+    t->voices.dryTapUser = t;
+    t->hostRate          = 48000.0;
     ti_voices_set_limit(&t->voices, voice_limit(t));
 #ifndef SYNTHLIB_NO_EDITOR
     ti_prefs_init();
@@ -329,7 +339,7 @@ static void ti_set_state(void * inst, const void * data, size_t len) {
     d                                  += 1024;
     t->patchIndex                       = (d[0] << 8) | d[1];
     t->preset                           = (d[2] << 8) | d[3];
-    t->preset                           = ((t->preset >= 1) && (t->preset <= TI_PRESETS)) ? t->preset : 0;
+    t->preset                           = ((t->preset >= 1) && (t->preset <= TI_MAX_PRESETS)) ? t->preset : 0;
     atomic_store(&t->soundStale, true);
 
     // notes §8: a project from before a parameter existed has no value for it; its Single does
@@ -353,6 +363,8 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
     t->hostRate   = setup->sampleRate;
     t->resampling = (engine != setup->sampleRate);
     ti_voices_set_rate(&t->voices, engine);
+    synthlib_tap_init(&t->tapVoices, engine);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
     t->tailOn     = false;   // notes §19: a tail at the old rate is not worth converting
     synthlib_resample_free(&t->resampler);
     synthlib_resample_free(&t->resamplerR);
@@ -394,12 +406,28 @@ static void queue(tTiPlugin * t, tTiEvent e) {
     }
 }
 
+// notes §21
+static void tap_dry(void * user, const float * left, const float * right, uint32_t frames) {
+    synthlib_tap_write(&((tTiPlugin *)user)->tapVoices, left, right, frames);
+}
+
+// notes §21: the oscilloscope steadies on the lowest key held
+static void note_heard(tTiPlugin * t, uint8_t note, bool on) {
+    int lowest = synthlib_held_notes_change(&t->held, note, on);
+
+    if (lowest >= 0) {
+        synthlib_tap_note(&t->tapVoices, 440.0 * pow(2.0, (lowest - 69) / 12.0));
+    }
+}
+
 static void ti_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     // notes §9: the instrument takes its notes from the host, not from Link; notes §20: the channel for MPE
+    note_heard((tTiPlugin *)inst, note, true);
     queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, true, velocity, (uint8_t)(channel & 0x0F), false});
 }
 
 static void ti_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    note_heard((tTiPlugin *)inst, note, false);
     queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, false, velocity, (uint8_t)(channel & 0x0F), false});
 }
 
@@ -550,12 +578,13 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     take_start_preset(t);
     take_program_change(t);
 
-    if (atomic_exchange(&t->tailWanted, false)) {   // notes §19: before the new sound reaches the voices
+    if (atomic_exchange(&t->tailWanted, false)) { // notes §19: before the new sound reaches the voices
         memcpy(&t->tail, &t->voices, sizeof(t->tail));
-        t->tailSound = t->sound;
+        t->tail.dryTap = NULL;                    // notes §21: the panel shows the new sound
+        t->tailSound   = t->sound;
         ti_voices_release_all(&t->tail);
-        t->tailOn    = true;
-        t->tailQuiet = 0u;
+        t->tailOn      = true;
+        t->tailQuiet   = 0u;
     }
     bool        newSound = atomic_exchange(&t->clearEffects, false);
 
@@ -664,6 +693,7 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
             left[f] = 0.5f * (left[f] + right[f]);
         }
     }
+    synthlib_tap_write(&t->tapOutput, left, (right == t->mono) ? NULL : right, frames);
 
     for (uint32_t ch = 2; ch < numOut; ch++) {
         if (out[ch] != NULL) {
@@ -680,7 +710,7 @@ static bool tails(const tTiPlugin * t) {
 
 // notes §10: already on it, nothing happens, edits and all
 static void program_change(tTiPlugin * t, int program) {
-    int bank   = (int)lround(t->values[kTiParamBank] * 127.0) % (TI_PRESETS / TI_BANK_SIZE);
+    int bank   = (int)lround(t->values[kTiParamBank] * 127.0) % ti_presets_banks();
     int number = (bank * TI_BANK_SIZE) + program + 1;
 
     if ((number != t->preset) && (ti_presets_single(number)[0] == 0xF0)) {
@@ -840,7 +870,7 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", (step != 0) ? "On" : "Off");
     } else if (id == kTiParamProgram) {   // notes §10: the stored sound the program change would load
         tTiPlugin * t    = (tTiPlugin *)inst;
-        int         bank = (t != NULL) ? ((int)lround(t->values[kTiParamBank] * 127.0) % (TI_PRESETS / TI_BANK_SIZE)) : 0;
+        int         bank = (t != NULL) ? ((int)lround(t->values[kTiParamBank] * 127.0) % ti_presets_banks()) : 0;
 
         snprintf(out, len, "%s", ti_presets_name((bank * TI_BANK_SIZE) + (int)step + 1));
     } else {
@@ -1112,7 +1142,7 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > TI_PRESETS)) {
+    if ((number < 1) || (number > ti_presets_count())) {
         return false;
     }
     (void)ti_presets_refresh();
@@ -1137,6 +1167,7 @@ static void ti_panel_sync(void * user) {
         ((tTiPlugin *)user)->clipUntil = now_seconds() + CLIP_HOLD_S;
     }
     ti_draw_set_clip(now_seconds() < ((tTiPlugin *)user)->clipUntil);
+    ti_draw_set_taps(&t->tapVoices, &t->tapOutput);
 
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
@@ -1169,13 +1200,17 @@ static bool ti_panel_press(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
     return grabbed;
 }
 
 static bool ti_panel_keeps_pointer(void * user) {
     (void)user;
-    return ti_dial_mode() == eDialModeRotary;
+    return (ti_dial_mode() == eDialModeRotary) || ti_draw_keeps_pointer();
 }
 
 static void ti_panel_drag_to(void * user, double x, double y) {
@@ -1183,6 +1218,10 @@ static void ti_panel_drag_to(void * user, double x, double y) {
 
     if (ti_draw_drag_to(x, y, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1191,6 +1230,10 @@ static void ti_panel_drag_by(void * user, double dx, double dy) {
 
     if (ti_draw_drag_by(dx, dy, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1201,6 +1244,10 @@ static void ti_panel_release(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 

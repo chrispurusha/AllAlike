@@ -44,5 +44,19 @@ Resonance 99. The floating-point path is the same structure without the truncati
 -95 dB away from full scale.
 
 ## §9. Level in and out
-The oscillator mix reaches the filter at a quarter of full scale and its output is scaled back by 4. The real level
-into the filter is not known until the oscillators are; a half clipped the fixed-point path at moderate resonance.
+The filter's program forms each filter's input from the mixer's levels (2026-12-12):
+- Filter 1's input is `c40·(½·OSC1 + c19·shaped) + c41·(½·OSC2 + c1B·shaped) + c42·noise + c43·sub + c44·feedback`,
+  then times the input gain (§10). The halves are the program's own input weights; the shaped paths are zero in a
+  plain program.
+- A mixer level v (0..99) is the word `(x >> 2)·0x10002`, with `x = floor(v·32767/99)` and 50 exactly 16384: a
+  quarter of full scale at 99. The sub oscillator's level is `x >> 3`; feedback's is x itself. Filter 2's levels are
+  the same words.
+- So a Standard oscillator at Mixer Level 99 reaches the filter at one eighth of its own word. `FILTER_IN` is the
+  quarter every level shares and `DSP_INPUT_HALF` the half OSC 1 is taken in at; the other oscillators are not the
+  instrument's yet and keep their balance against OSC 1.
+- `FILTER_OUT` (4) stands for the stages after the filter, not decoded yet, so the plug-in is as loud as before.
+
+## §10. Input Trim
+Input Trim (0..99) scales the resonance's input gain (§6): the gain's 16-bit part g, and `x = floor(v·32767/99)`
+(50 exactly 16384), give `ceil(x·g / 2^31)`, written back as `·0x10002` (32767 as full scale). Checked against every
+logged word at resonance 90 and the end points at resonance 0 (2026-12-12).

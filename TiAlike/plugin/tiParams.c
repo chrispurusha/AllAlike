@@ -601,6 +601,10 @@ static const tTiControl  kFilterEnv[]                   = {
     {kTiParamFilterSustain,     "Sustain", eTiControlDial, 127,   0.0, NULL},
     {kTiParamFilterSustainTime, "Time",    eTiControlDial, 127, -64.0, NULL},
     {kTiParamFilterRelease,     "Release", eTiControlDial, 127,   0.0, NULL},
+    {kTiParamEnvAmount1,        "Filt 1",  eTiControlDial, 127,   0.0, NULL},   // where it goes, also on FILTER and OSC (tiDraw notes §22)
+    {kTiParamEnvAmount2,        "Filt 2",  eTiControlDial, 127,   0.0, NULL},
+    {kTiParamA29Osc2FiltEnvAmt, "Osc 2",   eTiControlDial, 127, -64.0, NULL},
+    {kTiParamA30FmFiltEnvAmt,   "FM",      eTiControlDial, 127, -64.0, NULL},
 };
 static const tTiControl  kLfo1[]                        = {
     {kTiParamLfo1Rate,              "Rate",     eTiControlDial,   127,   0.0, NULL                    },
@@ -750,78 +754,112 @@ static const tTiControl  kMod6[]                        = {
 };
 
 // notes §2: Pulse2Alike's page names and section colours, a page only once something on it is built
+// Draw notes §22: the envelopes as drawn - each stage's time, the level it goes to, and its curve
+#define ENV_MAX_SECONDS    (30.0)
+static const tEnvStage   kAmpEnvStages[]                = {
+    {kTiParamAmpAttack,  SYNTHLIB_ENV_NONE,  1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamAmpDecay,   kTiParamAmpSustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,  kTiParamAmpSustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamAmpRelease, SYNTHLIB_ENV_NONE,  0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+static const tEnvStage   kFilterEnvStages[]             = {
+    {kTiParamFilterAttack,  SYNTHLIB_ENV_NONE,     1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamFilterDecay,   kTiParamFilterSustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,     kTiParamFilterSustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamFilterRelease, SYNTHLIB_ENV_NONE,     0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+static const tEnvStage   kEnv3EnvStages[]               = {
+    {kTiParamEnv3Attack,  SYNTHLIB_ENV_NONE,   1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamEnv3Decay,   kTiParamEnv3Sustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,   kTiParamEnv3Sustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamEnv3Release, SYNTHLIB_ENV_NONE,   0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+static const tEnvStage   kEnv4EnvStages[]               = {
+    {kTiParamEnv4Attack,  SYNTHLIB_ENV_NONE,   1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamEnv4Decay,   kTiParamEnv4Sustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,   kTiParamEnv4Sustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kTiParamEnv4Release, SYNTHLIB_ENV_NONE,   0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+#define ENVELOPE(stages)    {stages, sizeof(stages) / sizeof(stages[0]), 0.0, ENV_MAX_SECONDS, SYNTHLIB_ENV_NONE}
+static const tEnvelope   kAmpEnvShape                   = ENVELOPE(kAmpEnvStages);
+static const tEnvelope   kFilterEnvShape                = ENVELOPE(kFilterEnvStages);
+static const tEnvelope   kEnv3Shape                     = ENVELOPE(kEnv3EnvStages);
+static const tEnvelope   kEnv4Shape                     = ENVELOPE(kEnv4EnvStages);
+
 static const tTiSection  kOscillatorsPage[]             = {
-    {"OSC 1",       {0.30, 0.55, 0.85}, kOsc,          COUNT(kOsc)         },
-    {"OSC 2",       {0.30, 0.55, 0.85}, kOsc2,         COUNT(kOsc2)        },
-    {"MIX",         {0.30, 0.55, 0.85}, kMix,          COUNT(kMix)         },
-    {"OSC 3",       {0.30, 0.55, 0.85}, kOsc3,         COUNT(kOsc3)        },
-    {"MODEL",       {0.30, 0.55, 0.85}, kModelsCtl,    COUNT(kModelsCtl)   },
-    {"KEY AND MOD", {0.30, 0.55, 0.85}, kNewKeyAndMod, COUNT(kNewKeyAndMod)},
+    {"OSC 1",       {0.30, 0.55, 0.85}, kOsc,          COUNT(kOsc),          NULL},
+    {"OSC 2",       {0.30, 0.55, 0.85}, kOsc2,         COUNT(kOsc2),         NULL},
+    {"MIX",         {0.30, 0.55, 0.85}, kMix,          COUNT(kMix),          NULL},
+    {"OSC 3",       {0.30, 0.55, 0.85}, kOsc3,         COUNT(kOsc3),         NULL},
+    {"MODEL",       {0.30, 0.55, 0.85}, kModelsCtl,    COUNT(kModelsCtl),    NULL},
+    {"KEY AND MOD", {0.30, 0.55, 0.85}, kNewKeyAndMod, COUNT(kNewKeyAndMod), NULL},
 };
 static const tTiSection  kFilterPage[]                  = {
-    {"FILTER 1", {0.90, 0.55, 0.20}, kFilter,      COUNT(kFilter)     },
-    {"FILTER 2", {0.90, 0.55, 0.20}, kFilter2,     COUNT(kFilter2)    },
-    {"ROUTING",  {0.90, 0.55, 0.20}, kRouting,     COUNT(kRouting)    },
-    {"MOD",      {0.90, 0.55, 0.20}, kFilterMod,   COUNT(kFilterMod)  },
-    {"ENVELOPE", {0.90, 0.55, 0.20}, kNewEnvelope, COUNT(kNewEnvelope)},
+    {"FILTER 1", {0.90, 0.55, 0.20}, kFilter,      COUNT(kFilter),      NULL},
+    {"FILTER 2", {0.90, 0.55, 0.20}, kFilter2,     COUNT(kFilter2),     NULL},
+    {"ROUTING",  {0.90, 0.55, 0.20}, kRouting,     COUNT(kRouting),     NULL},
+    {"MOD",      {0.90, 0.55, 0.20}, kFilterMod,   COUNT(kFilterMod),   NULL},
+    {"ENVELOPE", {0.90, 0.55, 0.20}, kNewEnvelope, COUNT(kNewEnvelope), NULL},
 };
 static const tTiSection  kAmpPage[]                     = {
-    {"OUTPUT",   RGB_SECTION_OUTPUT,  kAmp,         COUNT(kAmp)        },
-    {"VELOCITY", RGB_SECTION_CONTROL, kNewVelocity, COUNT(kNewVelocity)},
+    {"OUTPUT",   RGB_SECTION_OUTPUT,  kAmp,         COUNT(kAmp),         NULL},
+    {"VELOCITY", RGB_SECTION_CONTROL, kNewVelocity, COUNT(kNewVelocity), NULL},
 };
 static const tTiSection  kEnvelopesPage[]               = {
-    {"AMP ENV",    {0.85, 0.75, 0.25}, kAmpEnv,    COUNT(kAmpEnv)   },
-    {"FILTER ENV", {0.85, 0.75, 0.25}, kFilterEnv, COUNT(kFilterEnv)},
-    {"ENV 3",      {0.85, 0.75, 0.25}, kEnv3,      COUNT(kEnv3)     },
-    {"ENV 4",      {0.85, 0.75, 0.25}, kEnv4,      COUNT(kEnv4)     },
+    {"AMP ENV",    {0.85, 0.75, 0.25}, kAmpEnv,    COUNT(kAmpEnv),    &kAmpEnvShape   },
+    {"FILTER ENV", {0.85, 0.75, 0.25}, kFilterEnv, COUNT(kFilterEnv), &kFilterEnvShape},
+};
+static const tTiSection  kEnvelopes34Page[]             = {   // tiDraw notes §22: an envelope's drawing takes a row
+    {"ENV 3", {0.85, 0.75, 0.25}, kEnv3, COUNT(kEnv3), &kEnv3Shape},
+    {"ENV 4", {0.85, 0.75, 0.25}, kEnv4, COUNT(kEnv4), &kEnv4Shape},
 };
 static const tTiSection  kLfoPage[]                     = {
-    {"LFO 1",      {0.45, 0.75, 0.45}, kLfo1,         COUNT(kLfo1)        },
-    {"LFO 2",      {0.45, 0.75, 0.45}, kLfo2,         COUNT(kLfo2)        },
-    {"LFO 3",      {0.45, 0.75, 0.45}, kLfo3,         COUNT(kLfo3)        },
-    {"LFO ASSIGN", {0.45, 0.75, 0.45}, kNewLfoAssign, COUNT(kNewLfoAssign)},
+    {"LFO 1",      {0.45, 0.75, 0.45}, kLfo1,         COUNT(kLfo1),         NULL},
+    {"LFO 2",      {0.45, 0.75, 0.45}, kLfo2,         COUNT(kLfo2),         NULL},
+    {"LFO 3",      {0.45, 0.75, 0.45}, kLfo3,         COUNT(kLfo3),         NULL},
+    {"LFO ASSIGN", {0.45, 0.75, 0.45}, kNewLfoAssign, COUNT(kNewLfoAssign), NULL},
 };
 static const tTiSection  kModPage[]                     = {
-    {"SLOT 1", {0.70, 0.45, 0.80}, kMod1, COUNT(kMod1)},
-    {"SLOT 2", {0.70, 0.45, 0.80}, kMod2, COUNT(kMod2)},
-    {"SLOT 3", {0.70, 0.45, 0.80}, kMod3, COUNT(kMod3)},
+    {"SLOT 1", {0.70, 0.45, 0.80}, kMod1, COUNT(kMod1), NULL},
+    {"SLOT 2", {0.70, 0.45, 0.80}, kMod2, COUNT(kMod2), NULL},
+    {"SLOT 3", {0.70, 0.45, 0.80}, kMod3, COUNT(kMod3), NULL},
 };
 static const tTiSection  kModPage2[]                    = {
-    {"SLOT 4", {0.70, 0.45, 0.80}, kMod4, COUNT(kMod4)},
-    {"SLOT 5", {0.70, 0.45, 0.80}, kMod5, COUNT(kMod5)},
-    {"SLOT 6", {0.70, 0.45, 0.80}, kMod6, COUNT(kMod6)},
+    {"SLOT 4", {0.70, 0.45, 0.80}, kMod4, COUNT(kMod4), NULL},
+    {"SLOT 5", {0.70, 0.45, 0.80}, kMod5, COUNT(kMod5), NULL},
+    {"SLOT 6", {0.70, 0.45, 0.80}, kMod6, COUNT(kMod6), NULL},
 };
 static const tTiSection  kGlobalPage[]                  = {
-    {"PLUG-IN",  RGB_SECTION_PLUGIN,  kVoices,     COUNT(kVoices)    },
-    {"HARDWARE", RGB_SECTION_PLUGIN,  kHardware,   COUNT(kHardware)  },
-    {"PLAY",     RGB_SECTION_PLAY,    kPlay,       COUNT(kPlay)      },
-    {"UNISON",   RGB_SECTION_PLAY,    kUnisonCtl,  COUNT(kUnisonCtl) },
-    {"CONTROL",  RGB_SECTION_CONTROL, kNewControl, COUNT(kNewControl)},
+    {"PLUG-IN",  RGB_SECTION_PLUGIN,  kVoices,     COUNT(kVoices),     NULL},
+    {"HARDWARE", RGB_SECTION_PLUGIN,  kHardware,   COUNT(kHardware),   NULL},
+    {"PLAY",     RGB_SECTION_PLAY,    kPlay,       COUNT(kPlay),       NULL},
+    {"UNISON",   RGB_SECTION_PLAY,    kUnisonCtl,  COUNT(kUnisonCtl),  NULL},
+    {"CONTROL",  RGB_SECTION_CONTROL, kNewControl, COUNT(kNewControl), NULL},
 };
 
 static const tTiSection  kArpPage[]                     = {
-    {"ARPEGGIATOR", {0.55, 0.75, 0.40}, kArpCtl,    COUNT(kArpCtl)   },
-    {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm)},
+    {"ARPEGGIATOR", {0.55, 0.75, 0.40}, kArpCtl,    COUNT(kArpCtl),    NULL},
+    {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm), NULL},
 };
 
 static const tTiSection  kTablesPage[]                  = {
-    {"OSC 1 TABLE", {0.30, 0.55, 0.85}, kNewOsc1Table, COUNT(kNewOsc1Table)},
-    {"OSC 2 TABLE", {0.30, 0.55, 0.85}, kNewOsc2Table, COUNT(kNewOsc2Table)},
+    {"OSC 1 TABLE", {0.30, 0.55, 0.85}, kNewOsc1Table, COUNT(kNewOsc1Table), NULL},
+    {"OSC 2 TABLE", {0.30, 0.55, 0.85}, kNewOsc2Table, COUNT(kNewOsc2Table), NULL},
 };
 static const tTiSection  kDistortionPage[]              = {
-    {"DISTORTION", {0.85, 0.35, 0.30}, kNewDistortion, COUNT(kNewDistortion)},
-    {"CHARACTER",  {0.85, 0.35, 0.30}, kNewCharacter,  COUNT(kNewCharacter) },
-    {"FILTERBANK", {0.85, 0.35, 0.30}, kNewFilterbank, COUNT(kNewFilterbank)},
+    {"DISTORTION", {0.85, 0.35, 0.30}, kNewDistortion, COUNT(kNewDistortion), NULL},
+    {"CHARACTER",  {0.85, 0.35, 0.30}, kNewCharacter,  COUNT(kNewCharacter),  NULL},
+    {"FILTERBANK", {0.85, 0.35, 0.30}, kNewFilterbank, COUNT(kNewFilterbank), NULL},
 };
 static const tTiSection  kModulationPage[]              = {
-    {"CHORUS", {0.35, 0.75, 0.75}, kNewChorus, COUNT(kNewChorus)},
-    {"PHASER", {0.35, 0.75, 0.75}, kNewPhaser, COUNT(kNewPhaser)},
-    {"EQ",     {0.35, 0.75, 0.75}, kNewEq,     COUNT(kNewEq)    },
+    {"CHORUS", {0.35, 0.75, 0.75}, kNewChorus, COUNT(kNewChorus), NULL},
+    {"PHASER", {0.35, 0.75, 0.75}, kNewPhaser, COUNT(kNewPhaser), NULL},
+    {"EQ",     {0.35, 0.75, 0.75}, kNewEq,     COUNT(kNewEq),     NULL},
 };
 static const tTiSection  kDelayPage[]                   = {
-    {"DELAY",  {0.70, 0.60, 0.90}, kNewDelay,  COUNT(kNewDelay) },
-    {"TAPE",   {0.70, 0.60, 0.90}, kNewTape,   COUNT(kNewTape)  },
-    {"REVERB", {0.70, 0.60, 0.90}, kNewReverb, COUNT(kNewReverb)},
+    {"DELAY",  {0.70, 0.60, 0.90}, kNewDelay,  COUNT(kNewDelay),  NULL},
+    {"TAPE",   {0.70, 0.60, 0.90}, kNewTape,   COUNT(kNewTape),   NULL},
+    {"REVERB", {0.70, 0.60, 0.90}, kNewReverb, COUNT(kNewReverb), NULL},
 };
 const tTiTableNames      gTiTableNames[2]               = {
     {kTiParamOsc1Wave, kTiParamOsc1Model, kListWavetable},
@@ -832,7 +870,8 @@ const tTiPage            gTiPages[]                     = {
     {"TABLES",  kTablesPage,      COUNT(kTablesPage)     },
     {"FILTER",  kFilterPage,      COUNT(kFilterPage)     },
     {"AMP",     kAmpPage,         COUNT(kAmpPage)        },
-    {"ENV",     kEnvelopesPage,   COUNT(kEnvelopesPage)  },
+    {"ENV 1-2", kEnvelopesPage,   COUNT(kEnvelopesPage)  },
+    {"ENV 3-4", kEnvelopes34Page, COUNT(kEnvelopes34Page)},
     {"LFO",     kLfoPage,         COUNT(kLfoPage)        },
     {"MOD 1-3", kModPage,         COUNT(kModPage)        },
     {"MOD 4-6", kModPage2,        COUNT(kModPage2)       },
@@ -921,6 +960,32 @@ static double attack_seconds(double dial) {
     double fall = 1.0 - pow(env_at(0.0, dial, 64.0).decayMul, UNIT_RATE / TI_ENV_TICKS);
 
     return (dial < 1.0) ? (1.0 / TI_ENV_TICKS) : (2.0 / (fall * TI_ENV_TICKS));
+}
+
+// Draw notes §22: the times the unit text gives, a fall drawn to a sixteenth (four halves)
+double ti_env_view_seconds(uint32_t paramId, double normalized, void * user) {
+    double dial = round(normalized * 127.0);
+
+    (void)user;
+
+    if (paramId == kTiParamAmpAttack) {
+        return 1.0 / (env_at(dial, 0.0, 64.0).attackStep * UNIT_RATE);
+    }
+
+    if ((paramId == kTiParamFilterAttack) || (paramId == kTiParamEnv3Attack) || (paramId == kTiParamEnv4Attack)) {
+        return attack_seconds(dial);
+    }
+    double mul  = env_at(0.0, dial, 64.0).decayMul;
+
+    return (mul >= 1.0) ? ENV_MAX_SECONDS : (4.0 * log(0.5) / (log(mul) * UNIT_RATE));
+}
+
+double ti_env_view_level(uint32_t paramId, double normalized, void * user) {
+    tTiEnvShape shape;
+
+    (void)user;
+    ti_env_shape(0.0, 0.0, round(normalized * 127.0), 64.0, 0.0, UNIT_RATE, paramId == kTiParamAmpSustain, &shape);
+    return shape.sustain;
 }
 
 // Sustain Time: below the centre a fall, its time to half; above it a rise, its whole time

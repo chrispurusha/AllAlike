@@ -726,3 +726,10 @@ them from where they stopped, which is as arbitrary as the instrument's own phas
 ## 71. Aftertouch (2026-12-08)
 
 GLOBAL's Aftertouch, after Headroom, Off/On, default On: Off reads pressure as 0 where the modulation takes it (the `pressure` source of the eight slots), so neither channel nor polyphonic pressure moves the sound. Added because the MPC's pads send pressure as soon as they are touched, so a sound with pressure in it jumps straight there (CT 2026-12-08). A plug-in setting, not part of the sound; appended so no saved id moves.
+
+## 72. The panel's tap (2026-12-12)
+
+The instrument has no effects, so one tap serves: the output as it leaves the plug-in, every voice and the shared
+drive included. The panel draws the oscilloscope and the left and right meters from it, with no separate voices
+meter (SynthLib synthlibTap.c and meterView.c notes). Every note on and off goes through `note_heard()`, so the
+scope knows the lowest key held.

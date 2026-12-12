@@ -41,14 +41,20 @@ the measurements on the hardware. Keep measurement findings in this document or 
 - Engine at 48 kHz, the instrument's voice rate.
 - Panel pages OSC, FILTER, AMP EG, GLOBAL with the Prophecy's own control names and ranges.
 
+- **OSC 1, the Standard oscillator** (`code-notes/prophStdOsc.md`, 2026-12-12): saw, double saw, pulse, ramp and the
+  high-note sine, from the instrument's own arithmetic in fixed point (word for word) and floating point. Wave, Edge,
+  Wave Level, Ramp Level and Wave Form set their words by the instrument's laws, checked at every step.
+- **Programs from SysEx** (`code-notes/prophPatch.md`): the instrument's current-program dumps load, carrying what the
+  engine models.
+
 ### Placeholder
-- The oscillator: the skeleton's band-limited saw and square (no Prophecy oscillator model yet).
+- The other oscillator models: a program with one on OSC 1 keeps OSC 1's controls; OSC 2 and the sub oscillator are the skeleton's.
 - The amp EG: the Prophecy's eight controls with straight segments and approximate times.
-- The level the oscillators reach the filter at (a quarter of full scale), until the oscillators are known.
+- The stages after Filter 1 (amplifier, output); the mixer and Filter 1's input are the instrument's (filter notes §9, §10).
 - Cutoff between Cutoff steps (modulation): linear interpolation of the 100-step table.
 
 ### Next, in order
-1. The Standard oscillator set (saw, pulse), then the level it feeds the filter.
+1. Compare the factory programs with the reference (both banks load), then the stages after the filter.
 2. The amp EG's times and segment curves.
 3. Filter 2 and the filter routing; Input Trim; Cutoff key tracking, EG and LFO modulation at fine resolution.
 4. The mixer, the amp stage before it, the output stage.

@@ -23,6 +23,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "envelopeView.h"
+#include "synthlibTap.h"
+
 #define NL3_CANVAS_W    (780.0)
 #define NL3_CANVAS_H    (560.0)   // four rows of controls under the tabs
 
@@ -45,6 +48,7 @@ typedef struct {
     double              colour[3];
     const tNl3Control * controls;
     uint32_t            count;
+    const tEnvelope *   envelope;   // notes §19: drawn in columns at the section's start; NULL for none
 } tNl3Section;
 
 typedef struct {
@@ -53,10 +57,13 @@ typedef struct {
     uint32_t            count;
 } tNl3Page;
 
-// What a click or drag asked for: one parameter, its new normalized value.
+// What a click or drag asked for: a parameter and its new normalized value, and a second where an envelope's point
+// moves two (paramId2 UINT32_MAX when not)
 typedef struct {
     uint32_t paramId;
     double   normalized;
+    uint32_t paramId2;
+    double   normalized2;
 } tNl3Edit;
 
 void nl3_draw_init(void);
@@ -73,8 +80,9 @@ void nl3_draw_set_display(tNl3DialDisplay display);
 typedef bool (*tNl3UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
 void nl3_draw_set_units(tNl3UnitText units);
 void nl3_draw_set_clip(bool on);
-void nl3_draw_read_hardware(void);     // Presets > Read from Hardware
-void nl3_draw_read_tick(void);         // from the panel's sync
+void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
+void nl3_draw_read_hardware(void);                                                // Presets > Read from Hardware
+void nl3_draw_read_tick(void);                                                    // from the panel's sync
 void nl3_draw_set_mouse(double x, double y);
 void nl3_draw_frame(int pixelWidth, int pixelHeight);
 bool nl3_draw_menu_active(void);
@@ -83,8 +91,9 @@ bool nl3_draw_menu_active(void);
 // nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
 bool nl3_draw_press(double x, double y, tNl3Edit * edit, bool * grabbed);
 bool nl3_draw_drag_by(double dx, double dy, tNl3Edit * edit);
-bool nl3_draw_drag_to(double x, double y, tNl3Edit * edit);   // Rotary: the pointer's own position
-void nl3_draw_release(double x, double y, tNl3Edit * edit);   // a menu choice is taken here
+bool nl3_draw_drag_to(double x, double y, tNl3Edit * edit); // Rotary: the pointer's own position
+void nl3_draw_release(double x, double y, tNl3Edit * edit);
+bool nl3_draw_keeps_pointer(void);                          // notes §19: an envelope's point is held   // a menu choice is taken here
 bool nl3_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
 void nl3_draw_scroll(double dy);
 

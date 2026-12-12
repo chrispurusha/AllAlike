@@ -42,7 +42,7 @@ A saved Single is addressed to the edit buffer (device 10 omni, bank 0, program 
 instrument plays it without storing it anywhere. With nothing to keep bytes from (after Init) the rest is zeros.
 
 ## 5. The presets
-A001-W128: 23 banks of 128 (`TI_PRESETS`, 2944 Singles), one `.syx` in `~/Library/Application Support/TiAlike/Presets.syx`,
+A001-W128: 23 banks of 128 (`TI_FACTORY_BANKS`, 2944 Singles), and any banks added after them (§6a), one `.syx` in `~/Library/Application Support/TiAlike/Presets.syx`,
 each addressed to its own bank and program, as the instrument's banks are. Missing or short, the rest are Init.
 Read again whenever the file's modification time changes, so a store from another instance shows; a store re-reads
 first so it never drops another instance's.
@@ -57,8 +57,15 @@ that whole. AllAlike's `Docs/mpc.md` is the user's side of it (2026-12-08).
 
 ## 6. Importing
 From a file, its Singles from A001 in file order; from a folder, every `.syx` and `.mid` in name order, one after the
-other - so a folder of four bank files (A, B, C, D) lands as banks A-D. Past the 23rd bank (2944 Singles) the rest are ignored; short of it the
-rest are Init.
+other - so a folder of four bank files (A, B, C, D) lands as banks A-D. Import fills A-W and drops any banks added after them;
+past W128 the rest are ignored, short of it the rest are Init.
+
+## 6a. Banks past W (2026-12-11)
+The presets are A-W and then as many more banks as have been added, up to 128 - one for each Bank Select value, so a
+program change can reach any of them. After W come X, Y and Z, then AA, AB ... AZ, BA; a preset is labelled `AB017`.
+The store is SynthLib's presetBanks (its notes), shared with Sn2Alike, Nl3Alike and ProphAlike; this file keeps the
+format, the label and Import. A read from the instrument replaces the banks it read and keeps the rest, added ones
+included.
 
 ## 7. The pages, and a new sound
 `ti_patch_sound` hands the voices the four pages. A new sound starts from the instrument's own starting bytes rather than zeros.

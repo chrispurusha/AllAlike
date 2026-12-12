@@ -24,6 +24,7 @@
 #include <strings.h>
 
 #include "nl3Patch.h"
+#include "presetBanks.h"
 
 #include <sys/stat.h>
 
@@ -414,14 +415,6 @@ static int by_name(const void * a, const void * b) {
 
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
-static uint8_t gPresets[NL3_PRESETS][NL3_SINGLE_LENGTH];
-static char    gPresetNames[NL3_PRESETS][NL3_SINGLE_NAME_LENGTH + 1];
-static bool    gPresetsRead;
-static time_t  gPresetsModified;
-
-void nl3_preset_label(int number, char * out, size_t len) {
-    snprintf(out, len, "%d:%d", 1 + ((number - 1) / NL3_BANK_SIZE), 1 + ((number - 1) % NL3_BANK_SIZE));   // bank:program from 1, as the instrument shows them
-}
 
 #if defined (__linux__)
 #include "synthlibPluginFiles.h"
@@ -435,6 +428,7 @@ const char * nl3_presets_path(void) {
     if (synthlib_plugin_user_bank((const void *)nl3_presets_path, 4, "AllAlike Presets", "Nl3Alike", path, sizeof(path))) {
         return path;
     }
+
     if (!synthlib_plugin_library_dir((const void *)nl3_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
@@ -442,6 +436,7 @@ const char * nl3_presets_path(void) {
     return path;
 }
 #else
+
 const char * nl3_presets_path(void) {
     static char path[1024];
 
@@ -458,97 +453,6 @@ static void fill_and_address(uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH], in
         }
         nl3_patch_address(singles[i], i + 1);
     }
-}
-
-static void read_presets(void) {
-    static uint8_t found[NL3_PRESETS][NL3_SINGLE_LENGTH];
-    int            count = nl3_patch_read_file(nl3_presets_path(), found, NL3_PRESETS);
-
-    fill_and_address(found, count);
-    memcpy(gPresets, found, sizeof(gPresets));
-
-    for (int i = 0; i < NL3_PRESETS; i++) {
-        nl3_patch_name(gPresets[i], gPresetNames[i]);
-    }
-}
-
-static time_t presets_modified(void) {
-    struct stat st;
-
-    return (stat(nl3_presets_path(), &st) == 0) ? st.st_mtime : 0;
-}
-
-bool nl3_presets_refresh(void) {
-    time_t modified = presets_modified();
-
-    if (gPresetsRead && (modified == gPresetsModified)) {
-        return false;
-    }
-    gPresetsRead     = true;
-    gPresetsModified = modified;
-    read_presets();
-    return true;
-}
-
-const uint8_t * nl3_presets_single(int number) {
-    return gPresets[((number >= 1) && (number <= NL3_PRESETS)) ? (number - 1) : 0];
-}
-
-const char * nl3_presets_name(int number) {
-    return ((number >= 1) && (number <= NL3_PRESETS)) ? gPresetNames[number - 1] : "";
-}
-
-static bool write_all(const char * path, const uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(singles, NL3_SINGLE_LENGTH, NL3_PRESETS, f) == NL3_PRESETS;
-    return (fclose(f) == 0) && ok;
-}
-
-static bool write_presets(void) {
-    char folder[1024];
-    bool ok;
-
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER);
-
-    for (char * p = folder + 1; *p != '\0'; p++) {
-        if (*p == '/') {
-            *p = '\0';
-            mkdir(folder, 0755);
-            *p = '/';
-        }
-    }
-
-    mkdir(folder, 0755);
-    ok               = write_all(nl3_presets_path(), (const uint8_t(*)[NL3_SINGLE_LENGTH]) gPresets);
-    gPresetsModified = presets_modified();
-
-    for (int i = 0; i < NL3_PRESETS; i++) {
-        nl3_patch_name(gPresets[i], gPresetNames[i]);
-    }
-
-    return ok;
-}
-
-bool nl3_presets_store(int number, const uint8_t single[NL3_SINGLE_LENGTH]) {
-    if ((number < 1) || (number > NL3_PRESETS)) {
-        return false;
-    }
-    (void)nl3_presets_refresh();   // another instance's store is kept
-    memcpy(gPresets[number - 1], single, NL3_SINGLE_LENGTH);
-    nl3_patch_address(gPresets[number - 1], number);
-    return write_presets();
-}
-
-bool nl3_presets_store_all(const uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH]) {
-    memcpy(gPresets, singles, sizeof(gPresets));
-    fill_and_address(gPresets, NL3_PRESETS);
-    gPresetsRead = true;
-    return write_presets();
 }
 
 // notes §6: at their own bank and number where they carry one; what is left over is Init
@@ -615,6 +519,68 @@ int nl3_presets_read_file(const char * path, uint8_t singles[NL3_PRESETS][NL3_SI
     return count;
 }
 
+// notes §6a: Add Banks' layout - as Import's above, from out's first slot; fromFirstBank, the lowest bank found
+// goes there. The slots used, gaps (left zero, for Init) included
+static int arrange(const uint8_t * found, int count, uint8_t * out, int capacity, bool fromFirstBank) {
+    static int  where[NL3_MAX_PRESETS];
+    static bool taken[NL3_MAX_PRESETS];
+    bool        distinct = true;
+    int         bank = 0, last = NL3_BANK_SIZE, lowest = -1, used = 0, next = 0;
+
+#define FOUND(i)    (found + ((size_t)(i) * NL3_SINGLE_LENGTH))
+
+    count = (count > NL3_MAX_PRESETS) ? NL3_MAX_PRESETS : count;
+    memset(taken, 0, sizeof(taken));
+
+    for (int i = 0; i < count; i++) {
+        where[i] = (FOUND(i)[COMMAND_AT] == FROM_MEMORY) ? ((FOUND(i)[BANK_AT] * NL3_BANK_SIZE) + FOUND(i)[PROGRAM_AT]) : -1;
+
+        for (int j = 0; distinct && (where[i] >= 0) && (j < i); j++) {
+            distinct = (where[j] != where[i]);
+        }
+    }
+
+    for (int i = 0; i < count; i++) {
+        if (where[i] < 0) {
+            continue;
+        }
+
+        if (!distinct) {
+            bank    += (i > 0) && (FOUND(i)[PROGRAM_AT] <= last) ? 1 : 0;
+            last     = FOUND(i)[PROGRAM_AT];
+            where[i] = (bank * NL3_BANK_SIZE) + FOUND(i)[PROGRAM_AT];
+        }
+        lowest = ((lowest < 0) || ((where[i] / NL3_BANK_SIZE) < lowest)) ? (where[i] / NL3_BANK_SIZE) : lowest;
+    }
+
+    for (int i = 0; i < count; i++) {
+        int at = (where[i] < 0) ? -1 : (where[i] - ((fromFirstBank && (lowest > 0)) ? (lowest * NL3_BANK_SIZE) : 0));
+
+        if ((at >= 0) && (at < capacity) && !taken[at]) {
+            memcpy(out + ((size_t)at * NL3_SINGLE_LENGTH), FOUND(i), NL3_SINGLE_LENGTH);
+            taken[at] = true;
+            used      = (at + 1 > used) ? (at + 1) : used;
+        }
+    }
+
+    for (int i = 0; i < count; i++) {
+        if (where[i] < 0) {
+            while ((next < capacity) && taken[next]) {
+                next++;
+            }
+
+            if (next < capacity) {
+                memcpy(out + ((size_t)next * NL3_SINGLE_LENGTH), FOUND(i), NL3_SINGLE_LENGTH);
+                taken[next] = true;
+                used        = (next + 1 > used) ? (next + 1) : used;
+            }
+        }
+    }
+
+#undef FOUND
+    return used;
+}
+
 // notes §6: every .syx and .mid in the folder, in name order, one after the other
 int nl3_presets_read_folder(const char * folder, uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH]) {
     const char *    names[MAX_FOLDER_FILES];
@@ -647,7 +613,99 @@ int nl3_presets_read_folder(const char * folder, uint8_t singles[NL3_PRESETS][NL
     return count;
 }
 
+// ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
+
+static const char * (*gStartFolder)(void);
+static void         (*gChanged)(int bank, int to);
+
+static const char * start_folder(void) {
+    return (gStartFolder != NULL) ? gStartFolder() : nl3_patch_sounds_folder();
+}
+
+static void banks_changed(int bank, int to) {
+    if (gChanged != NULL) {
+        gChanged(bank, to);
+    }
+}
+
+static void init_single(uint8_t * out) {
+    nl3_patch_init_single(out);
+}
+
+static void address_single(uint8_t * single, int number) {
+    nl3_patch_address(single, number);
+}
+
+static void name_single(const uint8_t * single, char * out) {
+    nl3_patch_name(single, out);
+}
+
+static int read_singles(const char * path, uint8_t * singles, int capacity) {
+    return nl3_patch_read_file(path, (uint8_t(*)[NL3_SINGLE_LENGTH]) singles, capacity);
+}
+
+tPresetBanks * nl3_presets(void) {
+    static tPresetBanks * pb;
+
+    if (pb == NULL) {
+        pb = preset_banks_create(&(tPresetBanksDesc){
+            .title         = "Nl3Alike",
+            .singleLength  = NL3_SINGLE_LENGTH,
+            .nameLength    = NL3_SINGLE_NAME_LENGTH,
+            .bankSize      = NL3_BANK_SIZE,
+            .minBanks      = NL3_FACTORY_BANKS,
+            .maxBanks      = NL3_MAX_BANKS,
+            .numberedBanks = true,
+            .path          = nl3_presets_path,
+            .initSingle    = init_single,
+            .address       = address_single,
+            .name          = name_single,
+            .readFile      = read_singles,
+            .arrange       = arrange,
+            .startFolder   = start_folder,
+            .changed       = banks_changed,
+        });
+    }
+    return pb;
+}
+
+void nl3_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
+    gStartFolder = startFolder;
+    gChanged     = changed;
+}
+
+void nl3_preset_label(int number, char * out, size_t len) {
+    snprintf(out, len, "%d:%d", 1 + ((number - 1) / NL3_BANK_SIZE), 1 + ((number - 1) % NL3_BANK_SIZE));   // bank:program from 1, as the instrument shows them
+}
+
+int nl3_presets_banks(void) {
+    return preset_banks_banks(nl3_presets());
+}
+
+int nl3_presets_count(void) {
+    return preset_banks_count(nl3_presets());
+}
+
+bool nl3_presets_refresh(void) {
+    return preset_banks_refresh(nl3_presets());
+}
+
+const uint8_t * nl3_presets_single(int number) {
+    return preset_banks_single(nl3_presets(), number);
+}
+
+const char * nl3_presets_name(int number) {
+    return preset_banks_name(nl3_presets(), number);
+}
+
+bool nl3_presets_store(int number, const uint8_t single[NL3_SINGLE_LENGTH]) {
+    return preset_banks_store(nl3_presets(), number, single);
+}
+
+bool nl3_presets_store_all(const uint8_t singles[][NL3_SINGLE_LENGTH], int count) {
+    return preset_banks_store_all(nl3_presets(), (const uint8_t *)singles, count);
+}
+
 bool nl3_presets_write_file(const char * path) {
-    (void)nl3_presets_refresh();
-    return write_all(path, (const uint8_t(*)[NL3_SINGLE_LENGTH]) gPresets);
+    return preset_banks_write_file(nl3_presets(), path);
 }

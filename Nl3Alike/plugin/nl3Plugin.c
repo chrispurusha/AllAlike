@@ -39,6 +39,7 @@
 #include "synthlibCtlPoints.h"
 #include "nl3Effects.h"
 #include "nl3Voices.h"
+#include "synthlibTap.h"
 
 // touch /tmp/nl3alike-log, read /tmp/nl3alike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -84,6 +85,9 @@ typedef struct {
 } tNl3Event;
 
 typedef struct {
+    tSynthLibTap       tapVoices;  // notes §23: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap       tapOutput;
+    tSynthLibHeldNotes held;
     tNl3Voices         voices;
     tSynthLibResampler resampler;  // notes §12
     tSynthLibResampler resamplerR;
@@ -100,7 +104,7 @@ typedef struct {
     double             beats;                          // arp notes §5: quarter notes at this block's start - the host's, or run on at its tempo
     float              engine[ENGINE_FRAMES];
     float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    float              engineRight[ENGINE_FRAMES];   // voices notes §26: the voices' right channel
+    float              engineRight[ENGINE_FRAMES];   // voices notes §23: the voices' right channel
     tNl3Event          events[MAX_EVENTS];
     uint32_t           eventCount;
     double             values[kNl3ParamCount];   // normalized
@@ -111,7 +115,7 @@ typedef struct {
     uint8_t            base[NL3_SINGLE_LENGTH];  // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;               // its place in that file
-    int                preset;                   // 1..NL3_PRESETS, 0 none
+    int                preset;                   // 1..nl3_presets_count(), 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
@@ -165,6 +169,8 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, NL3_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, NL3_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapVoices, NL3_ENGINE_HZ);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
     nl3_voices_set_limit(&t->voices, voice_limit(t));
     nl3_voices_set_clean(&t->voices, t->values[kNl3ParamAliasing] >= 0.5);   // voices notes §20: On unless the host says otherwise
 #ifndef SYNTHLIB_NO_EDITOR
@@ -228,7 +234,7 @@ static void nl3_set_state(void * inst, const void * data, size_t len) {
     d                                   += 1024;
     t->patchIndex                        = (d[0] << 8) | d[1];
     t->preset                            = (d[2] << 8) | d[3];
-    t->preset                            = ((t->preset >= 1) && (t->preset <= NL3_PRESETS)) ? t->preset : 0;
+    t->preset                            = ((t->preset >= 1) && (t->preset <= NL3_MAX_PRESETS)) ? t->preset : 0;
 }
 
 static bool tails(const tNl3Plugin * t) {
@@ -347,6 +353,8 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
             }
         }
 
+        synthlib_tap_write(&t->tapVoices, t->engine, t->engineRight, need);   // notes §23
+
         if (t->tailOn) {
             tail_render(t, need);
         }
@@ -375,6 +383,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
             }
         }
 
+        synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
         outL   += chunk;
         outR    = (outR != NULL) ? (outR + chunk) : NULL;
         frames -= chunk;
@@ -391,6 +400,7 @@ static void nl3_prepare(void * inst, const tSynthLibSetup * setup) {
     t->hostRate = setup->sampleRate;
     synthlib_resample_init(&t->resampler, NL3_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, NL3_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
 
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
@@ -453,20 +463,29 @@ static void queue(tNl3Plugin * t, tNl3Event e) {
     }
 }
 
+// notes §23: the oscilloscope steadies on the lowest key held
+static void note_heard(tNl3Plugin * t, uint8_t note, bool on) {
+    int lowest = synthlib_held_notes_change(&t->held, note, on);
+
+    if (lowest >= 0) {
+        synthlib_tap_note(&t->tapVoices, 440.0 * pow(2.0, (lowest - 69) / 12.0));
+    }
+}
+
 static void nl3_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tNl3Plugin * t = (tNl3Plugin *)inst;
 
-    (void)t;   // notes §14: the instrument takes its notes from the host, not from Link
     (void)channel;
+    note_heard(t, note, true);   // notes §14: the instrument takes its notes from the host, not from Link
     queue((tNl3Plugin *)inst, (tNl3Event){sampleOffset, note, true, velocity});
 }
 
 static void nl3_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tNl3Plugin * t = (tNl3Plugin *)inst;
 
-    (void)t;
     (void)channel;
     (void)velocity;
+    note_heard(t, note, false);
     queue((tNl3Plugin *)inst, (tNl3Event){sampleOffset, note, false, 0.0f});
 }
 
@@ -623,7 +642,7 @@ static void nl3_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kNl3ParamProgram) {
-        int bank   = (int)lround(t->values[kNl3ParamBank] * 127.0) % (NL3_PRESETS / NL3_BANK_SIZE);
+        int bank   = (int)lround(t->values[kNl3ParamBank] * 127.0) % nl3_presets_banks();
         int number = (bank * NL3_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
@@ -693,7 +712,7 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     long                   step    = lround(value * p->stepCount);
 
     if ((id == kNl3ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tNl3Plugin *)inst)->values[kNl3ParamBank] * 127.0) % (NL3_PRESETS / NL3_BANK_SIZE);
+        int bank = (int)lround(((tNl3Plugin *)inst)->values[kNl3ParamBank] * 127.0) % nl3_presets_banks();
 
         snprintf(out, len, "%s", nl3_presets_name((bank * NL3_BANK_SIZE) + (int)step + 1));
         return true;
@@ -1095,7 +1114,7 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > NL3_PRESETS)) {
+    if ((number < 1) || (number > nl3_presets_count())) {
         return false;
     }
     (void)nl3_presets_refresh();
@@ -1120,6 +1139,7 @@ static void nl3_panel_sync(void * user) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
     }
     nl3_draw_set_clip(now_seconds() < t->clipUntil);
+    nl3_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
     nl3_draw_read_tick();
 
@@ -1151,13 +1171,17 @@ static bool nl3_panel_press(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
     return grabbed;
 }
 
 static bool nl3_panel_keeps_pointer(void * user) {
     (void)user;
-    return nl3_dial_mode() == eDialModeRotary;
+    return (nl3_dial_mode() == eDialModeRotary) || nl3_draw_keeps_pointer();
 }
 
 static void nl3_panel_drag_to(void * user, double x, double y) {
@@ -1165,6 +1189,10 @@ static void nl3_panel_drag_to(void * user, double x, double y) {
 
     if (nl3_draw_drag_to(x, y, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1173,6 +1201,10 @@ static void nl3_panel_drag_by(void * user, double dx, double dy) {
 
     if (nl3_draw_drag_by(dx, dy, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1183,6 +1215,10 @@ static void nl3_panel_release(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 

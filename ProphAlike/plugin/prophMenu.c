@@ -26,6 +26,7 @@
 #include "synthlibUpdate.h"
 #include "contextMenu.h"
 #include "bankBrowser.h"
+#include "presetBanks.h"
 #include "alertDialog.h"
 
 #include "prophDraw.h"
@@ -116,8 +117,15 @@ static void action_read_hardware(int index) {
     proph_draw_read_hardware();
 }
 
+// notes §1a: after the last bank, from a file or every file in a folder (SynthLib presetBanks notes §7)
+static void action_add_banks(int index) {
+    preset_banks_add(proph_presets(), gContextMenu.items[index].param != 0);
+}
+
 static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[9];
+    static tMenuItem items[12];
+    uint32_t         bankColumns;
+    tMenuItem *      banks    = preset_banks_menu(proph_presets(), ITEM, ITEM_DISABLED, &bankColumns);
     static char      storeLabel[32], revertLabel[40];
     int              preset   = proph_draw_preset();
     char             label[8] = "";
@@ -127,31 +135,40 @@ static void open_presets_menu(tCoord anchor) {
     }
     snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
     snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[0] = (tMenuItem){
+    items[0]  = (tMenuItem){
         "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
     };
-    items[1] = (tMenuItem){
+    items[1]  = (tMenuItem){
         storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[2] = (tMenuItem){
+    items[2]  = (tMenuItem){
         "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = (tMenuItem){
+    items[3]  = (tMenuItem){
         revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[4] = (tMenuItem){
+    items[4]  = (tMenuItem){
         "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
     };
-    items[5] = (tMenuItem){
+    items[5]  = (tMenuItem){
         "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
     };
-    items[6] = (tMenuItem){
+    items[6]  = (tMenuItem){
         "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = (tMenuItem){
+    items[7]  = (tMenuItem){
+        "Add Banks from File...", ITEM, action_add_banks, 0, NULL, 0, 0.0, NULL
+    };
+    items[8]  = (tMenuItem){
+        "Add Banks from Folder...", ITEM, action_add_banks, 1, NULL, 0, 0.0, NULL
+    };
+    items[9]  = (tMenuItem){
+        "Banks", ITEM, NULL, 0, banks, bankColumns, 0.0, NULL
+    };
+    items[10] = (tMenuItem){
         "Read from Hardware...", ITEM, action_read_hardware, 0, NULL, 0, 0.0, NULL
     };
-    items[8] = END_OF_MENU;
+    items[11] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -227,6 +244,8 @@ static void action_panel_help(int index) {
                "of the instrument yet. See Docs/design.md and Docs/todo.md.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
+               "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/prophalike-log, then reload the plug-in; the log is "
                "/tmp/prophalike.log.");
 }

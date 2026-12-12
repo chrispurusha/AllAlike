@@ -28,3 +28,9 @@ Stored with an offset by oscillator. Type: 0, 10, 20 (0 Square, 1 Saw, 2 and 3 a
 Bytes the panel does not carry start where they do nothing (most depths 64, the arpeggiator off, the key's level tracking
 centred), the values the backup's programs hold. They were 0 until 2026-11-22: FIXED played an Init 5 dB loud and Link
 would have sent the instrument depths of -64.
+
+## 6a. Banks past the instrument's (2026-12-11)
+The presets are the instrument's banks (A-L) and then as many more as have been added, up to 128 - one for each Bank
+Select value. After L come M ... Z, then AA, AB and on. The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the
+format, the label and Import, which fills the instrument's banks and drops added ones. A read from the instrument
+keeps the added banks.

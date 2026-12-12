@@ -157,8 +157,10 @@ typedef struct {
     double          control[eTiCtlCount];
     tTiFilterTables filterTables;
     uint64_t        clock;
-    bool            clipped;     // set when the output hits full scale; the caller clears it
-    uint8_t         held[128];   // notes §10: keys down, oldest first, for the mono modes
+    bool            clipped;                                                               // set when the output hits full scale; the caller clears it
+    void (*dryTap)(void * user, const float * left, const float * right, uint32_t frames); // notes §42: the voices before the effects, or NULL
+    void *          dryTapUser;
+    uint8_t         held[128];                                                             // notes §10: keys down, oldest first, for the mono modes
     uint32_t        heldCount;
     int             lastNote;
     bool            legatoNow;                     // the note being started follows a held key (mono)

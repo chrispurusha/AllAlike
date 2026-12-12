@@ -45,7 +45,7 @@ typedef struct {
 } tProphFilter;
 
 // cutoff and resonance in the panel's 0..99 (cutoff fractions allowed, for modulation)
-void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double resonance);
+void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double resonance, double trim);
 void proph_filter_reset(tProphFilter * f);
 // one sample; x and the result in -1..1 of the instrument's full scale
 double proph_filter_process(tProphFilter * f, const tProphFilterSet * s, double x, bool fixedPoint);

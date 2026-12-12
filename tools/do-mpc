@@ -51,7 +51,7 @@ SOURCES=(${SOURCES:#*Hardware.c})
 SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c
-          $SL/audio/synthlibResample.c)
+          $SL/audio/synthlibResample.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
 SLUG=${(L)PLUGIN_NAME}
 VERSION=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
 

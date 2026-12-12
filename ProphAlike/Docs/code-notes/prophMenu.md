@@ -13,3 +13,7 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 ## §4
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+
+## 1a. Add Banks and Banks (2026-12-11)
+Presets also has Add Banks from File / Folder and Banks, a flyout of every bank with Move Earlier, Move Later, Move to
+First, Move to Last and Remove Bank - all SynthLib's presetBanks (its notes §7), as in every Alike with presets.

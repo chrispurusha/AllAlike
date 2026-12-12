@@ -125,3 +125,19 @@ a control that does nothing, so no section is grey: PLUG-IN and HARDWARE take `R
 `RGB_SECTION_OUTPUT`, the play sections `RGB_SECTION_PLAY`, the performance controllers `RGB_SECTION_CONTROL`. A choice
 of OFF and ON is a button that flips on the release that lands on it (as Nl3Alike's), lit in its section's colour when
 on and that colour dimmed (`synthlib_button_off_colour()`) with light text when off. CLIP is the same when not lit.
+
+## 19. Envelope drawings (2026-12-12)
+A section given an envelope (its `envelope` field in p2Params.c) gains `ENV_COLUMNS` columns at its start for
+SynthLib's envelope view (its notes), and its dials move along. Filter and Amp, Attack / Decay / Sustain / Release in the engine's own times (`p2_env_attack_seconds`, `p2_env_decay_seconds`). Loop and Trigger are not drawn yet. A press on a point grabs it before any dial,
+the pointer stays visible (`p2_draw_keeps_pointer`) and the point follows it, snapping to the dial's steps; one drag
+can move two parameters (time and level), so an edit carries a second (`paramId2`). The design, and what is still to
+draw, are in `AllAlike/Docs/envelope-editor-design.md`.
+
+Filter Env Amount is on both pages, FILTER's MODULATION and the ENV page's FILTER ENV (owner, 2026-12-12: an envelope's amount on its own page and on the page it modulates); one parameter, two dials.
+
+## 20. The meters and the oscilloscope (2026-12-12)
+
+At the top right, beside the patch name: a one-cycle oscilloscope of the voices before the effects, a meter of the
+same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
+voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
+hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.

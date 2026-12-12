@@ -13,6 +13,9 @@ Feedback is an estimate. Phaser plays as a chorus, without its feedback: as a co
 ## 4. Delay
 One line with a tap for each side, 6.592 ms per step of Time, up to 838.8 ms. Ratio shortens one side's tap, and the stored byte is its index + 96. The feedback always comes from the full time. Sync sets the time from the tempo instead, capped at the same length; with no tempo from the host it uses 122 BPM. Send is linear and a first echo at full matches the dry level. Width cross-mixes the taps: each side also hears 1 - Width / 127 of the other. Feedback is Feedback / 128 a repeat, through one pole of low pass set by HF Damp, so the first echo is not damped. The Global Delay switch stops new sound entering, so a tail rings out.
 
+## 4a. Delay length glides (2026-12-11)
+The delay's length follows Time, or Sync and the host's tempo, through one pole of about 40 ms, and every tap is read between samples. Before this the length was recomputed each block in whole samples, so a tempo ramp from the host, or turning Time, stepped the read point once a block and zippered. Now a change bends the echoes in pitch the way a tape or analogue delay does. The first block after a reset starts at the set length with no glide. How the instrument itself moves between times is not measured.
+
 ## 5. Reverb
 A model, not the instrument's own network: eight lines around a Householder feedback, shaped to measurements of each type. The decay time at four settings of Decay and the time to the fullest point are measured by type and joined in the logarithm; Send is linear. HF Damp shortens the top of the band and leaves the low end, by one pole in the loop chosen from the wanted loss. Early Reflections measured no effect and is not built. The four Gated types use a short decay with no gate yet. The Global Reverb switch stops new sound entering, so a tail rings out.
 

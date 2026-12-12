@@ -58,6 +58,7 @@ typedef struct {
     float    delayLine[SN2_DELAY_LINE];
     uint32_t delayWrite;
     double   delayLow;
+    double   delayLength;   // samples, gliding to the dial's; 0 until the first block
     float    reverbLine[SN2_REVERB_LINES][SN2_REVERB_LINE];
     float    reverbInput[SN2_REVERB_INPUT];
     double   reverbLow[SN2_REVERB_LINES];

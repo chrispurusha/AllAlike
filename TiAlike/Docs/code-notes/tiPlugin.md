@@ -145,3 +145,11 @@ voice's Chan Pressure reads (tiVoices notes §40):
   engine folds them back into the one channel value outside MPE, so a keyboard on channel 5 plays as before.
 
 **Aftertouch (2026-12-08).** GLOBAL's Aftertouch, beside Pressure, Off/On, default On: Off reads every pressure - channel, the key's own, an MPE member's - as 0, at the one place a voice takes it (`voice_pressure()`, tiVoices notes §40). Added because the MPC's pads send pressure as soon as they are touched, so a sound with pressure in it jumps straight there (CT 2026-12-08). A plug-in setting, not part of the sound; appended to the parameters so no saved id moves.
+
+## 21. The panel's taps (2026-12-12)
+
+The voices are tapped inside the voice render, just before the effects (distortion to reverb; tiVoices notes §42),
+through a callback the plug-in sets, so the voices know nothing of SynthLib's tap; the output is tapped as it leaves
+the plug-in. A tail copied from the voices drops the callback - the panel shows the new sound. The panel draws the
+oscilloscope and one meter from the first, the left and right meters from the second. Every note on and off goes
+through `note_heard()`, so the scope knows the lowest key held.
