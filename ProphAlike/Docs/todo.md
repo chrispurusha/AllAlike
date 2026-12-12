@@ -1,6 +1,9 @@
 # ProphAlike todo
 
-- Replace the placeholder oscillator with the Standard set (saw, pulse), then the level into the filter (design: Status)
+- Decode the stages after Filter 1 (filter notes §9: FILTER_OUT stands for them); then compare loudness with the reference
+- The other mixer inputs (OSC 2, sub, noise, feedback) at the instrument's level words, once their oscillators are modelled
+- Read a bank dump (4C) once one is to hand; confirm its header (patch notes §2)
+
 - Amp EG times and segment curves (approximate now: envelope notes §10)
 - Filter 2, filter routing and Input Trim (Filter 1 is done: filter notes)
 - Cutoff law at fine resolution for modulation (the instrument computes it; the 100-step table is interpolated now)

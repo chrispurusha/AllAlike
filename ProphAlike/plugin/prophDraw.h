@@ -23,6 +23,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "envelopeView.h"
+#include "synthlibTap.h"
 #define PROPH_CANVAS_W    (780.0)
 #define PROPH_CANVAS_H    (440.0)
 
@@ -34,29 +36,32 @@ typedef enum {
 typedef struct {
     uint32_t            paramId;
     const char *        label;
-    tProphControlKind     kind;
+    tProphControlKind   kind;
     int32_t             steps;   // plain range is 0..steps for a dial, entries - 1 for a choice
     double              plainMin;
     const char *const * names;   // a choice's entries
 } tProphControl;
 
 typedef struct {
-    const char *        title;
-    double              colour[3];
+    const char *          title;
+    double                colour[3];
     const tProphControl * controls;
-    uint32_t            count;
+    uint32_t              count;
+    const tEnvelope *     envelope; // notes §17: drawn in columns at the section's start; NULL for none
 } tProphSection;
 
 typedef struct {
-    const char *        title;
+    const char *          title;
     const tProphSection * sections;
-    uint32_t            count;
+    uint32_t              count;
 } tProphPage;
 
 // What a click or drag asked for: one parameter, its new normalized value.
 typedef struct {
     uint32_t paramId;
     double   normalized;
+    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
+    double   normalized2;
 } tProphEdit;
 
 void proph_draw_init(void);
@@ -71,9 +76,10 @@ void proph_draw_set_unity(uint32_t paramId, int32_t step, int32_t steps); // not
 typedef bool (*tProphDialDisplay)(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len);
 void proph_draw_set_display(tProphDialDisplay display);
 void proph_draw_set_clip(bool on);
-void proph_draw_set_link_busy(bool busy); // Link on, the instrument another instance's
-void proph_draw_read_hardware(void);      // Presets > Read from Hardware
-void proph_draw_read_tick(void);          // from the panel's sync
+void proph_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §18: the meters and the oscilloscope
+void proph_draw_set_link_busy(bool busy);                                           // Link on, the instrument another instance's
+void proph_draw_read_hardware(void);                                                // Presets > Read from Hardware
+void proph_draw_read_tick(void);                                                    // from the panel's sync
 void proph_draw_set_mouse(double x, double y);
 void proph_draw_frame(int pixelWidth, int pixelHeight);
 bool proph_draw_menu_active(void);
@@ -82,8 +88,9 @@ bool proph_draw_menu_active(void);
 // nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
 bool proph_draw_press(double x, double y, tProphEdit * edit, bool * grabbed);
 bool proph_draw_drag_by(double dx, double dy, tProphEdit * edit);
-bool proph_draw_drag_to(double x, double y, tProphEdit * edit);   // Rotary: the pointer's own position
-void proph_draw_release(double x, double y, tProphEdit * edit);   // a menu choice is taken here
+bool proph_draw_drag_to(double x, double y, tProphEdit * edit); // Rotary: the pointer's own position
+void proph_draw_release(double x, double y, tProphEdit * edit);
+bool proph_draw_keeps_pointer(void);                            // notes §17: an envelope's point is held   // a menu choice is taken here
 bool proph_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
 void proph_draw_scroll(double dy);
 
@@ -98,7 +105,7 @@ typedef struct {
     void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
 } tProphPatchHost;
 
-void proph_draw_set_host(const tProphPatchHost * host);    // static storage
+void proph_draw_set_host(const tProphPatchHost * host);  // static storage
 void proph_draw_set_user(void * user);
 void proph_draw_set_patch(const char * path, int index); // this instance's file and its place in it; "" none
 void proph_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none

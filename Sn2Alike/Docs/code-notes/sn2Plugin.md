@@ -79,14 +79,27 @@ main thread asks the audio thread to take it and waits up to 100 ms before chang
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
 A second change while a tail still plays replaces it. The tail's fixed-point twins live in memory allocated when the instance is made, never on the audio thread (sn2_voices_copy).
 
+## 18a. The tail is moved, not copied (2026-12-11)
+Taking the tail now also empties the live voices and effects there and then. Before this, a load from the main thread had the audio thread take the tail at the start of a block, but the live voices were only cleared once the new values arrived, a block or more later. Until then the old sound played twice, about 6 dB up, and was then cut dead: the tick heard at a change of sound with Tails On. A program change on the audio thread did not have the gap, but goes through the same path.
+
 ## 19. The arpeggiator (2026-12-07)
 The keys go to the arpeggiator (sn2Arp.md) while ARP On is set, and its notes go to the voices. The block renders in
 pieces, up to each arpeggiator note's own frame, so a step lands on its sample and not on a block boundary. Its clock
 is the host's tempo. With the arpeggiator on, the sustain pedal latches it and holds no voice. Switching it off
 stops its notes at once.
 
+
+## 19a. A change of sound stops the arpeggiator (2026-12-11)
+A change of sound - a program change, a preset, a file - empties the arpeggiator: its held and latched keys go, and it starts again only from new keys. Before this it kept its keys and went on stepping, now playing the new sound, while every other note had stopped (§15) or gone into the tail (§18). The tail is now taken at the very start of a block, before the arpeggiator plans that block's notes, so no step already planned lands in the new sound.
 ## 20. The MPC build (2026-12-08)
 
 `tools/do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
 
 Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
+
+## 21. The panel's taps (2026-12-12)
+
+The voices are tapped as they leave the voice render, mono, before the effects; the output as it leaves the plug-in.
+The panel draws the oscilloscope and one meter from the first, the left and right meters from the second (SynthLib
+synthlibTap.c and meterView.c notes). Every note on and off goes through `note_heard()`, so the scope knows the
+lowest key held.

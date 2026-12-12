@@ -92,3 +92,19 @@ not grab the dial. As OneShot's (osDraw notes §10), added across the Alikes 202
 With Shift held, dragging a dial moves it a quarter as far for the same distance - the same on the Mac and Windows
 (SynthLib's panel views read the modifiers on every drag event). Rotary mode, where the dial follows the pointer's
 angle, is unchanged. Added across the Alikes 2026-11-14.
+
+## 19. Envelope drawings (2026-12-11)
+A section given an envelope (`SECTION_ENV` in nl3Params.c) gains `ENV_COLUMNS` columns at its start for SynthLib's
+envelope view (its notes), and its dials move along; it wraps as any wide section does. The view reads the dials
+through `gValue` and the engine's own time law (`nl3_env_view_seconds`, the amplifier's sustain squared as the
+engine has it). A press on a point grabs it before any dial, the pointer stays visible (`nl3_draw_keeps_pointer`)
+and the point follows it; one drag can move two parameters (time and level), so an edit carries a second
+(`paramId2`). The Mod envelope is drawn as Attack then Decay whichever its Mode (AD or AR) - the AR shape is still to
+do (`AllAlike/Docs/envelope-editor-design.md` §5).
+
+## 20. The meters and the oscilloscope (2026-12-12)
+
+At the top right, beside the patch name: a one-cycle oscilloscope of the voices before the effects, a meter of the
+same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
+voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
+hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.

@@ -1,0 +1,64 @@
+/*
+ * ProphAlike - the Standard oscillator (saw and pulse), in the instrument's fixed point and in floating point.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+ * even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If
+ * not, see <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/prophStdOsc.md - "// notes §k" refers there.
+
+#ifndef __PROPH_STD_OSC_H__
+#define __PROPH_STD_OSC_H__
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// The Standard oscillator's controls, in the panel's units
+typedef struct {
+    bool   pulse;       // Wave: false SAW, true PULSE
+    double edge;        // 0..99
+    double waveLevel;   // 0..99
+    double rampLevel;   // 0..99
+    double waveForm;    // -99..99
+} tProphStdOscSound;
+
+// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+typedef struct {
+    int32_t inc;        // a sample's step of the phase, a cycle being 2^32
+    int32_t edge;
+    int32_t half;       // +1/2 for SAW, -1/2 for PULSE
+    int32_t sine;       // the weights of the sine, the ramp and the two saws
+    int32_t ramp;
+    int32_t wave;
+    int32_t form;       // Wave Form, which the second saw's phase glides to
+} tProphStdOscWords;
+
+// One oscillator's running state, for both arithmetics
+typedef struct {
+    int32_t phase, form;
+    double  fphase, fform;
+} tProphStdOsc;
+
+// notes §2: increment is the phase's step a sample with a cycle running -1..1
+tProphStdOscWords proph_std_osc_words(const tProphStdOscSound * sound, double increment);
+
+// notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
+void proph_std_osc_glide(tProphStdOsc * o, const tProphStdOscWords * w);
+
+// notes §1: one sample, -1..1, in the instrument's arithmetic or in floating point
+double proph_std_osc_fixed(tProphStdOsc * o, const tProphStdOscWords * w);
+double proph_std_osc_float(tProphStdOsc * o, const tProphStdOscWords * w);
+
+// the phase both arithmetics start a note from
+void proph_std_osc_reset(tProphStdOsc * o);
+
+#endif // __PROPH_STD_OSC_H__

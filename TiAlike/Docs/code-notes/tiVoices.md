@@ -628,3 +628,7 @@ note; probably the 12% the MPC Live showed with nothing playing). They now stop 
 written into them has come out, so no pending echo is lost. Any signal from the voices wakes them in the same block.
 While asleep their LFOs stand still, and whatever lay under 1e-6 in the lines is picked up again on waking.
 
+## 42. The dry tap (2026-12-12)
+
+`dryTap`, when set, is handed each block's voices just before the effects, for the panel's oscilloscope and voices
+meter (tiPlugin notes §21). NULL costs nothing.

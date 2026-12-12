@@ -93,7 +93,21 @@ static double word11(const uint32_t * t, double r) {
     return table11(v, r);
 }
 
-void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double resonance) {
+// notes §10: a 0..99 level in 32767ths, 50 exactly a half
+static int64_t level16(double v) {
+    double l = fmin(99.0, fmax(0.0, v));
+
+    return (fabs(l - 50.0) < 1e-9) ? 16384 : (int64_t)floor(l * 32767.0 / 99.0);
+}
+
+// notes §10: Input Trim scales the resonance's input gain, rounded up
+static int32_t trimmed_gain(int32_t gain, double trim) {
+    int64_t x = ((level16(trim) * (int64_t)gain) + 0x7FFFFFFF) >> 31;
+
+    return (x >= 32767) ? 0x7FFFFFFF : (int32_t)(x * 0x10002);
+}
+
+void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double resonance, double trim) {
     double  c    = fmin(99.0, fmax(0.0, cutoff));
     int     i    = (int)floor(c);
     double  base = (i >= 99) ? kCutoffBase[99] : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)));  // notes §5
@@ -102,7 +116,7 @@ void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, doub
 
     s->type       = (type < PROPH_FILTER_TYPES) ? type : 1;
     s->target     = t << 16;
-    s->gainTarget = (int32_t)lround(word11(kGainTarget, r));
+    s->gainTarget = trimmed_gain((int32_t)lround(word11(kGainTarget, r)), trim);
     s->dampTarget = (int32_t)lround(word11(kDampTarget, r));
 
     if (t != f->lastTarget) {   // notes §2: the step is set once, from the last target to the new one

@@ -173,4 +173,8 @@ extern const tP2SoundByte   gP2SoundBytes[P2_SOUND_BYTES];
 // The entry names of a list parameter, NULL for a dial.
 const char * const * p2_param_names(uint32_t id);
 
+// Draw notes §19: an envelope stage's time in seconds and its level, from its dial
+double p2_env_view_seconds(uint32_t paramId, double normalized, void * user);
+double p2_env_view_level(uint32_t paramId, double normalized, void * user);
+
 #endif // __P2_PARAMS_H__

@@ -38,6 +38,7 @@
 #include "p2Params.h"
 #include "p2Patch.h"
 #include "p2Hardware.h"
+#include "synthlibTap.h"
 #ifndef P2_NO_EDITOR
 #include "synthlibPanelView.h"
 #include "prefs.h"
@@ -248,110 +249,112 @@ typedef struct {
 } tP2Bus;
 
 typedef struct tP2Plugin_ {
-    double            sampleRate;
-    double            param[kP2ParamCount]; // normalized
-    bool              isVoice;              // notes §57: an extra voice's engine
-    tP2PolyVoice      poly[POLY_VOICES_MAX];
-    tP2Bus *          busOwned;             // notes §60: the plug-in's own engine only
-    tP2Bus *          bus;                  // where this engine's signal goes before the drive, NULL for its own drive
-    uint32_t          busAt;                // this call's first oversampled sample in the bus
-    double            busPeak;              // the loudest it sent there this call, in output units
-    uint64_t          polyClock;
-    int               polyLastNote;
-    tP2Dco            dco[DCO_COUNT];
-    tP2Voice          voice[PARA_VOICES_MAX];
-    tP2Dco            unison[UNISON_OSCS]; // notes §21
-    tP2Drive          drive;
-    tP2Arp            arp;                 // notes §32
-    double            arpTicks;            // its own clock, when no host is playing
-    double            hostTempo;           // notes §32: the last the host gave, 120 before
-    int               arpActiveSeen;       // notes §45: Arp Active as the engine last followed it
-    int               voicesSeen;          // notes §57: Voices as the engine last followed it, -1 not yet
-    bool              arpGlide;            // the arp step now starting glides
-    double            source[25];          // the mod sources at the last control tick (the arp\'s accent)
-    double            driveOut;            // notes §25: the last drive output, which osc 3\'s FB shape feeds back
-    double            releaseVelocity;     // notes §28: the last note-off\'s
-    bool              sustained[128];      // notes §28: released while the pedal was down
-    double            mixCoupled;          // notes §37
-    double            filterCoupled;
-    double            osc3Coupled;         // notes §25: the coupling capacitor on osc 3\'s control path
-    double            level2Coupled;       // notes §52: osc 3 on LEVEL2, its own coupling
-    uint32_t          voiceClock;          // allocation order, for stealing the most recent
+    double             sampleRate;
+    double             param[kP2ParamCount]; // normalized
+    bool               isVoice;              // notes §57: an extra voice's engine
+    tP2PolyVoice       poly[POLY_VOICES_MAX];
+    tP2Bus *           busOwned;             // notes §60: the plug-in's own engine only
+    tP2Bus *           bus;                  // where this engine's signal goes before the drive, NULL for its own drive
+    uint32_t           busAt;                // this call's first oversampled sample in the bus
+    double             busPeak;              // the loudest it sent there this call, in output units
+    uint64_t           polyClock;
+    int                polyLastNote;
+    tP2Dco             dco[DCO_COUNT];
+    tP2Voice           voice[PARA_VOICES_MAX];
+    tP2Dco             unison[UNISON_OSCS]; // notes §21
+    tP2Drive           drive;
+    tP2Arp             arp;                 // notes §32
+    double             arpTicks;            // its own clock, when no host is playing
+    double             hostTempo;           // notes §32: the last the host gave, 120 before
+    int                arpActiveSeen;       // notes §45: Arp Active as the engine last followed it
+    int                voicesSeen;          // notes §57: Voices as the engine last followed it, -1 not yet
+    bool               arpGlide;            // the arp step now starting glides
+    double             source[25];          // the mod sources at the last control tick (the arp\'s accent)
+    double             driveOut;            // notes §25: the last drive output, which osc 3\'s FB shape feeds back
+    double             releaseVelocity;     // notes §28: the last note-off\'s
+    bool               sustained[128];      // notes §28: released while the pedal was down
+    double             mixCoupled;          // notes §37
+    double             filterCoupled;
+    double             osc3Coupled;         // notes §25: the coupling capacitor on osc 3\'s control path
+    double             level2Coupled;       // notes §52: osc 3 on LEVEL2, its own coupling
+    uint32_t           voiceClock;          // allocation order, for stealing the most recent
 
-    uint8_t           notes[NOTE_STACK_SIZE];
-    int               noteCount;
-    int64_t           glidePitch;                 // notes §17: the glided note, 1/256 semitone units
-    uint32_t          randomSeed;                 // p2Patch notes §8: P500's generator, carried on between recalls
-    uint8_t           randomDump[P2_DUMP_LENGTH]; // the last sound it made (a save keeps its other bytes)
-    bool              glideKnown;                 // a note has sounded, so there is somewhere to glide from
-    double            glideClock;                 // time not yet spent in 1 ms glide steps
-    tP2Lfo            lfo1, lfo2;
-    double            math[MATH_COUNT];           // notes §18
-    double            delayLine[DELAY_LINE_MS];
-    int               delayAt;
-    double            smooth;
-    _Atomic int       programShown;                        // notes §20: the last program change's sound number, for the panel
-    int               preset;                              // notes §48: main thread; the preset the sound came from, 0 none
-    _Atomic bool      clipped;                             // the output passed full scale; the panel holds the lamp
-    double            clipUntil;
-    _Atomic bool      startPreset;                         // notes §48: a new instance loads P001 - first block or first frame
-    double            presetsChecked;                      // notes §48: when the presets file was last looked at
-    bool              haveBase;
-    uint8_t           baseDump[P2_DUMP_LENGTH];            // notes §23: main thread; the bytes a save keeps
-    char              soundName[P2_SOUND_NAME_LENGTH + 1]; // notes §24: main thread, as the panel shows and a save writes it
-    char              patchPath[1024];                     // the file it came from or went to; "" for none
-    double            lfo2Wait;                            // LFO 2's delay: seconds left before it moves
-    double            velocity;                            // the last note's, 0..1
-    double            mod[MOD_TARGETS];                    // what the mod matrix adds to each target, at the last tick
-    tP2Env            ampEnv;
-    tP2Env            filterEnv;
-    int               tickCountdown;        // host samples to the next control tick
-    double            vcaTarget;            // what the last tick asked for
-    double            vca;                  // smoothed, applied to the audio
-    double            pan[2], panTarget[2]; // notes §53: each side against the centre's VCA gain
-    double            driveGate;            // notes §55
-    double            cutoffTarget;
-    double            cutoffNow;            // the cutoff the filter is set to, smoothed
+    uint8_t            notes[NOTE_STACK_SIZE];
+    int                noteCount;
+    int64_t            glidePitch;                 // notes §17: the glided note, 1/256 semitone units
+    uint32_t           randomSeed;                 // p2Patch notes §8: P500's generator, carried on between recalls
+    uint8_t            randomDump[P2_DUMP_LENGTH]; // the last sound it made (a save keeps its other bytes)
+    bool               glideKnown;                 // a note has sounded, so there is somewhere to glide from
+    double             glideClock;                 // time not yet spent in 1 ms glide steps
+    tP2Lfo             lfo1, lfo2;
+    double             math[MATH_COUNT];           // notes §18
+    double             delayLine[DELAY_LINE_MS];
+    int                delayAt;
+    double             smooth;
+    _Atomic int        programShown;                        // notes §20: the last program change's sound number, for the panel
+    int                preset;                              // notes §48: main thread; the preset the sound came from, 0 none
+    _Atomic bool       clipped;                             // the output passed full scale; the panel holds the lamp
+    double             clipUntil;
+    _Atomic bool       startPreset;                         // notes §48: a new instance loads P001 - first block or first frame
+    double             presetsChecked;                      // notes §48: when the presets file was last looked at
+    bool               haveBase;
+    uint8_t            baseDump[P2_DUMP_LENGTH];            // notes §23: main thread; the bytes a save keeps
+    char               soundName[P2_SOUND_NAME_LENGTH + 1]; // notes §24: main thread, as the panel shows and a save writes it
+    char               patchPath[1024];                     // the file it came from or went to; "" for none
+    double             lfo2Wait;                            // LFO 2's delay: seconds left before it moves
+    double             velocity;                            // the last note's, 0..1
+    double             mod[MOD_TARGETS];                    // what the mod matrix adds to each target, at the last tick
+    tP2Env             ampEnv;
+    tP2Env             filterEnv;
+    int                tickCountdown;        // host samples to the next control tick
+    double             vcaTarget;            // what the last tick asked for
+    double             vca;                  // smoothed, applied to the audio
+    double             pan[2], panTarget[2]; // notes §53: each side against the centre's VCA gain
+    double             driveGate;            // notes §55
+    double             cutoffTarget;
+    double             cutoffNow;            // the cutoff the filter is set to, smoothed
 
-    tP2Filter         filter;
-    double            cutoff; // gliding towards the parameter, in steps
-    double            resonance;
-    double            lastNote;
-    int               oversample; // notes §33: 1, 2 or 4
-    double            decimator[DECIMATOR_TAPS];
-    double            history[DECIMATOR_TAPS];
-    uint32_t          historyPos;
-    uint32_t          noise;           // xorshift state
-    double            noiseLp[4];      // notes §34: the band limit, two biquad states
-    double            noiseColour;
-    double            noiseDark;       // notes §64
-    double            extLast;         // notes §65: the side-chain's previous sample, for the oversampling
-    double            extLp;           // notes §65: the EXT input's pole
-    double            levelTarget[5];  // notes §43: osc 1-3, noise, the feedthrough - set per control tick
-    double            levelNow[5];     //   and glided per sample
-    bool              levelsSet;
-    double            feedCoupled;
-    double            oscEvenDc[3];
-    double            vcaCoupled;
-    double            vcaCoupled2;
-    double            paraLp;                // the paraphonic voices' own low-pass
-    double            hwSent[kP2ParamCount]; // notes §41: what the instrument's edit buffer was last given
-    bool              hwValid;
-    bool              hwDumpDue;
-    double            hwLastDump;
-    double            hwDumpNotBefore;
-    int               hwProgram;      // notes §41: the library number the instrument was last sent, 0 none
-    double            hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
-    int               hwLock;         // notes §49: this instance's hold on the instrument, -1 none
-    bool              hwBusy;         // notes §49: Link on, but another instance owns the instrument
-    bool              backingUp;      // notes §50: this instance is reading the instrument's sounds
-    bool              backupLock;     //   and took the lock for it (Link did not already hold it)
-    double            slewed;         // notes §40
-    double            hissLp[8];      // notes §38: the same, for the two hiss sources
-    uint32_t          faults;         // notes §47
-    tSynthLibSwapFade fade;
-    _Atomic int       wantPreset;     // a program change waiting for the fade
-    int               mainQuiet;      // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
+    tP2Filter          filter;
+    double             cutoff; // gliding towards the parameter, in steps
+    double             resonance;
+    double             lastNote;
+    int                oversample; // notes §33: 1, 2 or 4
+    double             decimator[DECIMATOR_TAPS];
+    double             history[DECIMATOR_TAPS];
+    uint32_t           historyPos;
+    uint32_t           noise;          // xorshift state
+    double             noiseLp[4];     // notes §34: the band limit, two biquad states
+    double             noiseColour;
+    double             noiseDark;      // notes §64
+    double             extLast;        // notes §65: the side-chain's previous sample, for the oversampling
+    double             extLp;          // notes §65: the EXT input's pole
+    double             levelTarget[5]; // notes §43: osc 1-3, noise, the feedthrough - set per control tick
+    double             levelNow[5];    //   and glided per sample
+    bool               levelsSet;
+    double             feedCoupled;
+    double             oscEvenDc[3];
+    double             vcaCoupled;
+    double             vcaCoupled2;
+    double             paraLp;                // the paraphonic voices' own low-pass
+    double             hwSent[kP2ParamCount]; // notes §41: what the instrument's edit buffer was last given
+    bool               hwValid;
+    bool               hwDumpDue;
+    double             hwLastDump;
+    double             hwDumpNotBefore;
+    int                hwProgram;      // notes §41: the library number the instrument was last sent, 0 none
+    double             hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
+    int                hwLock;         // notes §49: this instance's hold on the instrument, -1 none
+    bool               hwBusy;         // notes §49: Link on, but another instance owns the instrument
+    bool               backingUp;      // notes §50: this instance is reading the instrument's sounds
+    bool               backupLock;     //   and took the lock for it (Link did not already hold it)
+    double             slewed;         // notes §40
+    double             hissLp[8];      // notes §38: the same, for the two hiss sources
+    uint32_t           faults;         // notes §47
+    tSynthLibSwapFade  fade;
+    _Atomic int        wantPreset;     // a program change waiting for the fade
+    int                mainQuiet;      // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
+    tSynthLibTap       tap;            // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
+    tSynthLibHeldNotes held;
 } tP2Plugin;
 
 static double plain(const tP2Plugin * p, uint32_t id) {
@@ -1164,6 +1167,7 @@ static void p2_prepare(void * inst, const tSynthLibSetup * setup) {
     }
 
     p->sampleRate = setup->sampleRate;
+    synthlib_tap_init(&p->tap, p->sampleRate);
 
     if (setup->offline) {
         atomic_store(&p->startPreset, false);   // notes §48: an offline render plays what it is given
@@ -1500,12 +1504,22 @@ static void poly_note_off(tP2Plugin * p, int voices, uint8_t note, float velocit
     }
 }
 
+// notes §72: the oscilloscope steadies on the lowest key held
+static void note_heard(tP2Plugin * p, uint8_t note, bool on) {
+    int lowest = synthlib_held_notes_change(&p->held, note, on);
+
+    if (lowest >= 0) {
+        synthlib_tap_note(&p->tap, 440.0 * pow(2.0, (lowest - 69) / 12.0));
+    }
+}
+
 static void p2_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tP2Plugin *    p = (tP2Plugin *)inst;
     tP2ArpSettings s;
 
     (void)channel;
     (void)sampleOffset;
+    note_heard(p, note, true);
 
     voices_follow(p);
     arp_follow_active(p);
@@ -1537,6 +1551,7 @@ static void p2_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
     (void)sampleOffset;
 
     p->releaseVelocity = velocity;
+    note_heard(p, note, false);
     voices_follow(p);
     arp_follow_active(p);
     tP2ArpSettings s;
@@ -2157,6 +2172,10 @@ static void p2_process(void * inst, const float *const * in, uint32_t numIn, flo
                 break;
             }
         }
+    }
+
+    if ((out != NULL) && (numOut > 0) && (out[0] != NULL)) {   // notes §72
+        synthlib_tap_write(&p->tap, out[0], (numOut > 1) ? out[1] : NULL, frames);
     }
 }
 
@@ -2942,6 +2961,7 @@ static void p2_panel_sync(void * user) {
         p->clipUntil = now_seconds() + CLIP_HOLD_S;
     }
     p2_draw_set_clip(now_seconds() < p->clipUntil);
+    p2_draw_set_taps(&p->tap, &p->tap);
 
     if (atomic_exchange(&p->startPreset, false)) {   // notes §48: no audio block yet - the editor loads it
         p2_load_preset_now(user, 1);
@@ -2991,13 +3011,17 @@ static bool p2_panel_press(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
     return grabbed;
 }
 
 static bool p2_panel_keeps_pointer(void * user) {
     (void)user;
-    return p2_dial_mode() == eDialModeRotary;
+    return (p2_dial_mode() == eDialModeRotary) || p2_draw_keeps_pointer();
 }
 
 static void p2_panel_drag_to(void * user, double x, double y) {
@@ -3005,6 +3029,10 @@ static void p2_panel_drag_to(void * user, double x, double y) {
 
     if (p2_draw_drag_to(x, y, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -3013,6 +3041,10 @@ static void p2_panel_drag_by(void * user, double dx, double dy) {
 
     if (p2_draw_drag_by(dx, dy, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -3023,6 +3055,10 @@ static void p2_panel_release(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 

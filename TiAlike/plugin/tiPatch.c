@@ -24,6 +24,7 @@
 #include <strings.h>
 
 #include "tiPatch.h"
+#include "presetBanks.h"
 #include "tiUpgrade.h"
 
 #include <sys/stat.h>
@@ -650,14 +651,6 @@ static int by_name(const void * a, const void * b) {
 
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
-static uint8_t gPresets[TI_PRESETS][TI_SINGLE_LENGTH];
-static char    gPresetNames[TI_PRESETS][TI_SINGLE_NAME_LENGTH + 1];
-static bool    gPresetsRead;
-static time_t  gPresetsModified;
-
-void ti_preset_label(int number, char * out, size_t len) {
-    snprintf(out, len, "%c%03d", 'A' + ((number - 1) / TI_BANK_SIZE), ((number - 1) % TI_BANK_SIZE) + 1);
-}
 
 #if defined (__linux__)
 #include "synthlibPluginFiles.h"
@@ -671,6 +664,7 @@ const char * ti_presets_path(void) {
     if (synthlib_plugin_user_bank((const void *)ti_presets_path, 4, "AllAlike Presets", "TiAlike", path, sizeof(path))) {
         return path;
     }
+
     if (!synthlib_plugin_library_dir((const void *)ti_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
@@ -695,97 +689,6 @@ static void fill_and_address(uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH], int 
         }
         ti_patch_address(singles[i], i + 1);
     }
-}
-
-static void read_presets(void) {
-    static uint8_t found[TI_PRESETS][TI_SINGLE_LENGTH];
-    int            count = ti_patch_read_file(ti_presets_path(), found, TI_PRESETS);
-
-    fill_and_address(found, count);
-    memcpy(gPresets, found, sizeof(gPresets));
-
-    for (int i = 0; i < TI_PRESETS; i++) {
-        ti_patch_name(gPresets[i], gPresetNames[i]);
-    }
-}
-
-static time_t presets_modified(void) {
-    struct stat st;
-
-    return (stat(ti_presets_path(), &st) == 0) ? st.st_mtime : 0;
-}
-
-bool ti_presets_refresh(void) {
-    time_t modified = presets_modified();
-
-    if (gPresetsRead && (modified == gPresetsModified)) {
-        return false;
-    }
-    gPresetsRead     = true;
-    gPresetsModified = modified;
-    read_presets();
-    return true;
-}
-
-const uint8_t * ti_presets_single(int number) {
-    return gPresets[((number >= 1) && (number <= TI_PRESETS)) ? (number - 1) : 0];
-}
-
-const char * ti_presets_name(int number) {
-    return ((number >= 1) && (number <= TI_PRESETS)) ? gPresetNames[number - 1] : "";
-}
-
-static bool write_all(const char * path, const uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(singles, TI_SINGLE_LENGTH, TI_PRESETS, f) == TI_PRESETS;
-    return (fclose(f) == 0) && ok;
-}
-
-static bool write_presets(void) {
-    char folder[1024];
-    bool ok;
-
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER);
-
-    for (char * p = folder + 1; *p != '\0'; p++) {
-        if (*p == '/') {
-            *p = '\0';
-            mkdir(folder, 0755);
-            *p = '/';
-        }
-    }
-
-    mkdir(folder, 0755);
-    ok               = write_all(ti_presets_path(), (const uint8_t(*)[TI_SINGLE_LENGTH]) gPresets);
-    gPresetsModified = presets_modified();
-
-    for (int i = 0; i < TI_PRESETS; i++) {
-        ti_patch_name(gPresets[i], gPresetNames[i]);
-    }
-
-    return ok;
-}
-
-bool ti_presets_store(int number, const uint8_t single[TI_SINGLE_LENGTH]) {
-    if ((number < 1) || (number > TI_PRESETS)) {
-        return false;
-    }
-    (void)ti_presets_refresh();   // another instance's store is kept
-    memcpy(gPresets[number - 1], single, TI_SINGLE_LENGTH);
-    ti_patch_address(gPresets[number - 1], number);
-    return write_presets();
-}
-
-bool ti_presets_store_all(const uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]) {
-    memcpy(gPresets, singles, sizeof(gPresets));
-    fill_and_address(gPresets, TI_PRESETS);
-    gPresetsRead = true;
-    return write_presets();
 }
 
 // notes §6: in file order from A001; what is left over is Init
@@ -828,7 +731,101 @@ int ti_presets_read_folder(const char * folder, uint8_t singles[TI_PRESETS][TI_S
     return count;
 }
 
+// ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
+
+static const char * (*gStartFolder)(void);
+static void         (*gChanged)(int bank, int to);
+
+static const char * start_folder(void) {
+    return (gStartFolder != NULL) ? gStartFolder() : ti_patch_sounds_folder();
+}
+
+static void banks_changed(int bank, int to) {
+    if (gChanged != NULL) {
+        gChanged(bank, to);
+    }
+}
+
+static void init_single(uint8_t * out) {
+    ti_patch_init_single(out);
+}
+
+static void address_single(uint8_t * single, int number) {
+    ti_patch_address(single, number);
+}
+
+static void name_single(const uint8_t * single, char * out) {
+    ti_patch_name(single, out);
+}
+
+static int read_singles(const char * path, uint8_t * singles, int capacity) {
+    return ti_patch_read_file(path, (uint8_t(*)[TI_SINGLE_LENGTH]) singles, capacity);
+}
+
+tPresetBanks * ti_presets(void) {
+    static tPresetBanks * pb;
+
+    if (pb == NULL) {
+        pb = preset_banks_create(&(tPresetBanksDesc){
+            .title         = "TiAlike",
+            .singleLength  = TI_SINGLE_LENGTH,
+            .nameLength    = TI_SINGLE_NAME_LENGTH,
+            .bankSize      = TI_BANK_SIZE,
+            .minBanks      = TI_FACTORY_BANKS,
+            .maxBanks      = TI_MAX_BANKS,
+            .numberedBanks = false,
+            .path          = ti_presets_path,
+            .initSingle    = init_single,
+            .address       = address_single,
+            .name          = name_single,
+            .readFile      = read_singles,
+            .startFolder   = start_folder,
+            .changed       = banks_changed,
+        });
+    }
+    return pb;
+}
+
+void ti_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
+    gStartFolder = startFolder;
+    gChanged     = changed;
+}
+
+void ti_preset_label(int number, char * out, size_t len) {
+    char letters[8];
+
+    preset_banks_letters(((number - 1) / TI_BANK_SIZE) + 1, letters, sizeof(letters));
+    snprintf(out, len, "%s%03d", letters, ((number - 1) % TI_BANK_SIZE) + 1);
+}
+
+int ti_presets_banks(void) {
+    return preset_banks_banks(ti_presets());
+}
+
+int ti_presets_count(void) {
+    return preset_banks_count(ti_presets());
+}
+
+bool ti_presets_refresh(void) {
+    return preset_banks_refresh(ti_presets());
+}
+
+const uint8_t * ti_presets_single(int number) {
+    return preset_banks_single(ti_presets(), number);
+}
+
+const char * ti_presets_name(int number) {
+    return preset_banks_name(ti_presets(), number);
+}
+
+bool ti_presets_store(int number, const uint8_t single[TI_SINGLE_LENGTH]) {
+    return preset_banks_store(ti_presets(), number, single);
+}
+
+bool ti_presets_store_all(const uint8_t singles[][TI_SINGLE_LENGTH], int count) {
+    return preset_banks_store_all(ti_presets(), (const uint8_t *)singles, count);
+}
+
 bool ti_presets_write_file(const char * path) {
-    (void)ti_presets_refresh();
-    return write_all(path, (const uint8_t(*)[TI_SINGLE_LENGTH]) gPresets);
+    return preset_banks_write_file(ti_presets(), path);
 }

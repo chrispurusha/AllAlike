@@ -27,6 +27,7 @@
 #include "contextMenu.h"
 #include "alertDialog.h"
 #include "bankBrowser.h"
+#include "presetBanks.h"
 
 #include "tiDraw.h"
 #include "tiHardware.h"
@@ -112,8 +113,15 @@ static void action_export(int index) {
     ti_draw_export_presets();
 }
 
+// notes §1a: after the last bank, from a file or every file in a folder (SynthLib presetBanks notes §7)
+static void action_add_banks(int index) {
+    preset_banks_add(ti_presets(), gContextMenu.items[index].param != 0);
+}
+
 static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[8];
+    static tMenuItem items[11];
+    uint32_t         bankColumns;
+    tMenuItem *      banks    = preset_banks_menu(ti_presets(), ITEM, ITEM_DISABLED, &bankColumns);
     static char      storeLabel[32], revertLabel[40];
     int              preset   = ti_draw_preset();
     char             label[8] = "";
@@ -123,28 +131,37 @@ static void open_presets_menu(tCoord anchor) {
     }
     snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
     snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[0] = (tMenuItem){
+    items[0]  = (tMenuItem){
         "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
     };
-    items[1] = (tMenuItem){
+    items[1]  = (tMenuItem){
         storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[2] = (tMenuItem){
+    items[2]  = (tMenuItem){
         "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = (tMenuItem){
+    items[3]  = (tMenuItem){
         revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[4] = (tMenuItem){
+    items[4]  = (tMenuItem){
         "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
     };
-    items[5] = (tMenuItem){
+    items[5]  = (tMenuItem){
         "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
     };
-    items[6] = (tMenuItem){
+    items[6]  = (tMenuItem){
         "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = END_OF_MENU;
+    items[7]  = (tMenuItem){
+        "Add Banks from File...", ITEM, action_add_banks, 0, NULL, 0, 0.0, NULL
+    };
+    items[8]  = (tMenuItem){
+        "Add Banks from Folder...", ITEM, action_add_banks, 1, NULL, 0, 0.0, NULL
+    };
+    items[9]  = (tMenuItem){
+        "Banks", ITEM, NULL, 0, banks, bankColumns, 0.0, NULL
+    };
+    items[10] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -295,6 +312,8 @@ static void action_help_panel(int index) {
                "DRIVE, MOD FX, EFFECTS, ARP and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
                "Dials: drag to turn, with Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
+               "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Lists (a wave, a filter mode, a matrix source) open a menu of their values on a click.\n\n"
                "Beside each oscillator's Wave are Prev and Next for its user wavetable - see User Wavetables.\n\n"
                "The CLIP lamp lights when the output reaches full scale.\n\n"
@@ -305,13 +324,13 @@ static void action_help_panel(int index) {
 static void action_help_patches(int index) {
     (void)index;
     show_alert("Patches and Presets",
-               "One instance plays one Single. < Prev and Next > in the top bar step through the 2944 presets, A001 to "
-               "W128, in the order the Sort menu chooses: bank and location, category, or name. Load... opens the preset "
+               "One instance plays one Single. < Prev and Next > in the top bar step through the presets, A001 to "
+               "W128 and any banks added after them, in the order the Sort menu chooses: bank and location, category, or name. Load... opens the preset "
                "browser. The name beside them edits on a click.\n\n"
                "File opens a .syx or .mid of Singles (choosing one when it holds several), saves the sound as a .syx, or "
                "starts again from Init.\n\n"
                "Presets stores the sound back to its preset or to another, reverts to the stored one, and imports or "
-               "exports the whole set as .syx files.\n\n"
+               "exports the whole set as .syx files. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (after W come X, Y, Z, then AA, AB and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
                "A Single keeps every byte it came with, so one saved here loads on the instrument as it was. Singles "
                "from before the TI format load too.\n\n"
                "The host's project keeps the sound as edited, and any user wavetables, so it reopens as it was left.");

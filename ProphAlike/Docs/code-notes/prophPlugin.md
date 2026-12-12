@@ -68,3 +68,7 @@ A second change while a tail still plays replaces it.
 ## §19 The MPC build (2026-12-08)
 
 `tools/do-mpc ProphAlike` builds the plug-in for the Akai MPC and Force with no editor (`SYNTHLIB_NO_EDITOR`): no preferences, panel or instrument link. Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
+
+## §20 The panel's taps (2026-12-12)
+
+As Sn2Alike's: the voices before the effects, and the output, with every note through `note_heard()`.

@@ -43,6 +43,7 @@
 #define MS_PER_TIME       (6.592)   // notes §4
 #define LONGEST_MS        (838.8)
 #define DAMP_SLOPE        (0.00685) // notes §4
+#define DELAY_GLIDE_MS    (40.0)    // notes §4a
 
 // notes §4: a side's share of the time, 0 silent, by Ratio
 static const double kRatio[13][2]  = {
@@ -211,10 +212,14 @@ static const int kFeeds[19][3] = {
     {0, D, 0}, {R, 0, 0}, {0, D, D}, {R, 0, R}, {C, C, 0}, {R | C, 0, 0}, {0, D | C, 0}, {0, 0, D | R},
 };
 
-static double read_delay(const tSn2Effects * e, uint32_t samples) {
-    uint32_t back = (samples < SN2_DELAY_LINE - 1u) ? samples : (SN2_DELAY_LINE - 2u);
+static double read_delay(const tSn2Effects * e, double samples) {
+    double   back = fmin(fmax(samples, 1.0), (double)SN2_DELAY_LINE - 3.0);
+    uint32_t i    = (uint32_t)back;
+    double   f    = back - i;
+    float    a    = e->delayLine[(e->delayWrite + SN2_DELAY_LINE - i) % SN2_DELAY_LINE];
+    float    b    = e->delayLine[(e->delayWrite + SN2_DELAY_LINE - i - 1u) % SN2_DELAY_LINE];
 
-    return e->delayLine[(e->delayWrite + SN2_DELAY_LINE - back) % SN2_DELAY_LINE];
+    return a + (f * (b - a));
 }
 
 double sn2_effects_delay_ms(double time) {
@@ -283,8 +288,8 @@ void sn2_effects_process(tSn2Effects * e, const tSn2EffectsSound * s, const floa
     double              pass                 = 1.0 - (DAMP_SLOPE * s->delayDamp);
     double              cross                = 1.0 - (s->delayWidth / 127.0);
     int                 ratio                = ((s->delayRatio >= 0) && (s->delayRatio < 13)) ? s->delayRatio : 0;
-    uint32_t            full                 = (uint32_t)lround(delay_ms(s) * SN2_ENGINE_HZ / 1000.0);
-    uint32_t            times[2]             = {(uint32_t)lround(full * kRatio[ratio][0]), (uint32_t)lround(full * kRatio[ratio][1])};
+    double              target               = delay_ms(s) * SN2_ENGINE_HZ / 1000.0;
+    double              glide                = 1.0 - exp(-1000.0 / (DELAY_GLIDE_MS * SN2_ENGINE_HZ));
     int                 kind                 = (s->reverbType < 0) ? 0 : ((s->reverbType > 15) ? 15 : s->reverbType);
     double              t60                  = reverb_t60(kind, s->reverbDecay);
     double              rsend                = s->reverbOn ? (REVERB_AT_FULL * s->reverbSend / 127.0) : 0.0;
@@ -348,11 +353,14 @@ void sn2_effects_process(tSn2Effects * e, const tSn2EffectsSound * s, const floa
             } else if (fx == FX_DELAY) {
                 double echoes[2];
 
+                // notes §4a: the length glides, so a new time or tempo bends the echoes rather than jumping
+                e->delayLength             += (e->delayLength > 0.0) ? (glide * (target - e->delayLength)) : target;
+
                 for (int side = 0; side < 2; side++) {
-                    echoes[side] = (kRatio[ratio][side] > 0.0) ? read_delay(e, times[side]) : 0.0;
+                    echoes[side] = (kRatio[ratio][side] > 0.0) ? read_delay(e, e->delayLength * kRatio[ratio][side]) : 0.0;
                 }
 
-                e->delayLow                += pass * (read_delay(e, full) - e->delayLow);
+                e->delayLow                += pass * (read_delay(e, e->delayLength) - e->delayLow);
                 e->delayLine[e->delayWrite] = (float)((feed * send) + (e->delayLow * loop));
                 e->delayWrite               = (e->delayWrite + 1u) % SN2_DELAY_LINE;
                 wetL[fx]                    = echo * (echoes[0] + (cross * echoes[1]));

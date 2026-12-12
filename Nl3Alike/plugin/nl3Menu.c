@@ -26,6 +26,7 @@
 #include "synthlibUpdate.h"
 #include "contextMenu.h"
 #include "bankBrowser.h"
+#include "presetBanks.h"
 #include "alertDialog.h"
 
 #include "nl3Draw.h"
@@ -116,8 +117,15 @@ static void action_read_hardware(int index) {
     nl3_draw_read_hardware();
 }
 
+// notes §1a: after the last bank, from a file or every file in a folder (SynthLib presetBanks notes §7)
+static void action_add_banks(int index) {
+    preset_banks_add(nl3_presets(), gContextMenu.items[index].param != 0);
+}
+
 static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[9];
+    static tMenuItem items[12];
+    uint32_t         bankColumns;
+    tMenuItem *      banks    = preset_banks_menu(nl3_presets(), ITEM, ITEM_DISABLED, &bankColumns);
     static char      storeLabel[32], revertLabel[40];
     int              preset   = nl3_draw_preset();
     char             label[8] = "";
@@ -127,31 +135,40 @@ static void open_presets_menu(tCoord anchor) {
     }
     snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
     snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[0] = (tMenuItem){
+    items[0]  = (tMenuItem){
         "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
     };
-    items[1] = (tMenuItem){
+    items[1]  = (tMenuItem){
         storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[2] = (tMenuItem){
+    items[2]  = (tMenuItem){
         "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = (tMenuItem){
+    items[3]  = (tMenuItem){
         revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
     };
-    items[4] = (tMenuItem){
+    items[4]  = (tMenuItem){
         "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
     };
-    items[5] = (tMenuItem){
+    items[5]  = (tMenuItem){
         "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
     };
-    items[6] = (tMenuItem){
+    items[6]  = (tMenuItem){
         "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = (tMenuItem){
+    items[7]  = (tMenuItem){
+        "Add Banks from File...", ITEM, action_add_banks, 0, NULL, 0, 0.0, NULL
+    };
+    items[8]  = (tMenuItem){
+        "Add Banks from Folder...", ITEM, action_add_banks, 1, NULL, 0, 0.0, NULL
+    };
+    items[9]  = (tMenuItem){
+        "Banks", ITEM, NULL, 0, banks, bankColumns, 0.0, NULL
+    };
+    items[10] = (tMenuItem){
         "Read from Hardware...", ITEM, action_read_hardware, 0, NULL, 0, 0.0, NULL
     };
-    items[8] = END_OF_MENU;
+    items[11] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -225,12 +242,14 @@ static void action_panel_help(int index) {
                "A work in progress: the filter (low and high pass at 12 and 24 dB) and the Saw are the instrument's own; the rest "
                "plays through an interim engine for now. Maths (GLOBAL page) chooses floating point or the instrument's "
                "fixed-point arithmetic.\n\n"
-               "Patches: < Prev and Next > step through the presets, 1:1-8:128, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
+               "Patches: < Prev and Next > step through the presets, 1:1-8:128 and any banks added after them, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
                "Singles, choosing one when it holds several. The name beside them edits on a click. A Single keeps "
-               "every byte it came with, though only what is built so far plays.\n\n"
+               "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (9:, 10: and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
                "Link (GLOBAL page): the Nord Lead 3 follows this sound. Play it from the host on the instrument's own MIDI channel: Link sends no notes, so a key sounds once. Choose its output in the MIDI menu; Device is the instrument's. Only its edit buffer is written, never a stored program.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
+               "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Lists (the oscillator's shape, the filter's mode) open a menu of their values on a click.\n\n"
                "Same Note (PLUG-IN, GLOBAL page): Stack, the default, lets each strike of a key ring on and takes another voice, "
                "as the Nord Lead 3 itself does. Piano gives a key struck again its own sounding voice back, as a piano's damper "

@@ -39,6 +39,7 @@
 #include "synthlibCtlPoints.h"
 #include "sn2Effects.h"
 #include "sn2Voices.h"
+#include "synthlibTap.h"
 #include "sn2Arp.h"
 
 // touch /tmp/sn2alike-log, read /tmp/sn2alike.log - see SynthLib's plugin/synthlibLog.h.
@@ -83,6 +84,9 @@ typedef struct {
 } tSn2Event;
 
 typedef struct {
+    tSynthLibTap       tapVoices;  // notes §21: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap       tapOutput;
+    tSynthLibHeldNotes held;
     tSn2Voices         voices;
     tSynthLibResampler resampler;  // notes §12
     tSynthLibResampler resamplerR;
@@ -100,7 +104,7 @@ typedef struct {
     uint8_t            base[SN2_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;              // its place in that file
-    int                preset;                  // 1..SN2_PRESETS, 0 none
+    int                preset;                  // 1..sn2_presets_count(), 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
@@ -162,6 +166,8 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, SN2_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapVoices, SN2_ENGINE_HZ);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
     sn2_voices_set_limit(&t->voices, voice_limit(t));
 #ifndef SYNTHLIB_NO_EDITOR
     sn2_prefs_init();
@@ -226,7 +232,7 @@ static void sn2_set_state(void * inst, const void * data, size_t len) {
     d                                   += 1024;
     t->patchIndex                        = (d[0] << 8) | d[1];
     t->preset                            = (d[2] << 8) | d[3];
-    t->preset                            = ((t->preset >= 1) && (t->preset <= SN2_PRESETS)) ? t->preset : 0;
+    t->preset                            = ((t->preset >= 1) && (t->preset <= SN2_MAX_PRESETS)) ? t->preset : 0;
 }
 
 static bool tails(const tSn2Plugin * t) {
@@ -246,6 +252,9 @@ static void tail_take(tSn2Plugin * t) {
     sn2_voices_release_all(&t->tailVoices, &t->tailSound);
     t->tailOn      = true;
     t->tailQuiet   = 0u;
+    sn2_effects_reset(&t->effects);   // notes §18a: moved, not copied
+    sn2_voices_all_off(&t->voices);
+    sn2_arp_reset(&t->arp);           // notes §19a
 }
 
 // notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
@@ -275,9 +284,6 @@ static void tail_render(tSn2Plugin * t, uint32_t need) {
 static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tSn2EffectsSound effects = sn2_effects_sound(t->values, t->tempo);
 
-    if (atomic_exchange(&t->tailWanted, false)) {
-        tail_take(t);
-    }
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
     t->lastFx    = effects;
     t->lastGain  = gain;
@@ -286,6 +292,7 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
     if (atomic_exchange(&t->clearEffects, false)) {
         sn2_effects_reset(&t->effects);   // notes §15
         sn2_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
+        sn2_arp_reset(&t->arp);           // notes §19a
     }
 
     while (frames > 0) {
@@ -294,6 +301,7 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
         sn2_voices_render(&t->voices, sound, t->engine, need, gain);
+        synthlib_tap_write(&t->tapVoices, t->engine, NULL, need);   // notes §21
 
         if (t->values[kSn2ParamEffectsBypass] > 0.5) {
             sn2_effects_bypass(&t->effects, t->engine, t->engineL, t->engineR, need);
@@ -328,6 +336,7 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
             }
         }
 
+        synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
         outL   += chunk;
         outR    = (outR != NULL) ? (outR + chunk) : NULL;
         frames -= chunk;
@@ -344,6 +353,7 @@ static void sn2_prepare(void * inst, const tSynthLibSetup * setup) {
     t->hostRate = setup->sampleRate;
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, SN2_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
 
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
@@ -511,14 +521,25 @@ static void queue(tSn2Plugin * t, tSn2Event e) {
 }
 
 // notes §14: the instrument takes its notes from the host, never from Link
+// notes §21: the oscilloscope steadies on the lowest key held
+static void note_heard(tSn2Plugin * t, uint8_t note, bool on) {
+    int lowest = synthlib_held_notes_change(&t->held, note, on);
+
+    if (lowest >= 0) {
+        synthlib_tap_note(&t->tapVoices, 440.0 * pow(2.0, (lowest - 69) / 12.0));
+    }
+}
+
 static void sn2_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     (void)channel;
+    note_heard((tSn2Plugin *)inst, note, true);
     queue((tSn2Plugin *)inst, (tSn2Event){sampleOffset, note, true, velocity});
 }
 
 static void sn2_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     (void)channel;
     (void)velocity;
+    note_heard((tSn2Plugin *)inst, note, false);
     queue((tSn2Plugin *)inst, (tSn2Event){sampleOffset, note, false, 0.0f});
 }
 
@@ -551,6 +572,14 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
 
     take_start_preset(t);
     take_program_change(t);
+
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);   // notes §19a: before the arpeggiator plans this block
+    }
+
+    if (atomic_load(&t->clearEffects)) {
+        sn2_arp_reset(&t->arp);   // notes §19a: a change of sound stops the arpeggiator
+    }
     double       gain   = sn2_volume_gain(t->values[kSn2ParamVolume]);
     double       master = t->values[kSn2ParamMaster];
     tSn2Sound    sound  = make_sound(t);
@@ -636,7 +665,7 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kSn2ParamProgram) {
-        int bank   = (int)lround(t->values[kSn2ParamBank] * 127.0) % (SN2_PRESETS / SN2_BANK_SIZE);
+        int bank   = (int)lround(t->values[kSn2ParamBank] * 127.0) % sn2_presets_banks();
         int number = (bank * SN2_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
@@ -688,7 +717,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     long                     step      = lround(value * gSn2Params[id].stepCount);
 
     if ((id == kSn2ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tSn2Plugin *)inst)->values[kSn2ParamBank] * 127.0) % (SN2_PRESETS / SN2_BANK_SIZE);
+        int bank = (int)lround(((tSn2Plugin *)inst)->values[kSn2ParamBank] * 127.0) % sn2_presets_banks();
 
         snprintf(out, len, "%s", sn2_presets_name((bank * SN2_BANK_SIZE) + (int)step + 1));
         return true;
@@ -1072,7 +1101,7 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > SN2_PRESETS)) {
+    if ((number < 1) || (number > sn2_presets_count())) {
         return false;
     }
     (void)sn2_presets_refresh();
@@ -1097,6 +1126,7 @@ static void sn2_panel_sync(void * user) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
     }
     sn2_draw_set_clip(now_seconds() < t->clipUntil);
+    sn2_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
     sn2_draw_read_tick();
     int          id = sn2_hardware_identified(); // hardware notes §4
@@ -1134,13 +1164,17 @@ static bool sn2_panel_press(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
     return grabbed;
 }
 
 static bool sn2_panel_keeps_pointer(void * user) {
     (void)user;
-    return sn2_dial_mode() == eDialModeRotary;
+    return (sn2_dial_mode() == eDialModeRotary) || sn2_draw_keeps_pointer();
 }
 
 static void sn2_panel_drag_to(void * user, double x, double y) {
@@ -1148,6 +1182,10 @@ static void sn2_panel_drag_to(void * user, double x, double y) {
 
     if (sn2_draw_drag_to(x, y, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1156,6 +1194,10 @@ static void sn2_panel_drag_by(void * user, double dx, double dy) {
 
     if (sn2_draw_drag_by(dx, dy, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1166,6 +1208,10 @@ static void sn2_panel_release(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 

@@ -322,4 +322,8 @@ extern const tTiTableNames  gTiTableNames[2];
 // A value in its unit, from every parameter's normalised value; false where its number says it best
 bool ti_param_units(uint32_t id, const double * values, char * out, size_t len);
 
+// Draw notes §22: an envelope stage's time in seconds and its level, from its dial
+double ti_env_view_seconds(uint32_t paramId, double normalized, void * user);
+double ti_env_view_level(uint32_t paramId, double normalized, void * user);
+
 #endif // __TI_PARAMS_H__

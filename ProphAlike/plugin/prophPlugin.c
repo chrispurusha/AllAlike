@@ -39,6 +39,7 @@
 #include "synthlibCtlPoints.h"
 #include "prophEffects.h"
 #include "prophVoices.h"
+#include "synthlibTap.h"
 
 // touch /tmp/prophalike-log, read /tmp/prophalike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -82,6 +83,9 @@ typedef struct {
 } tProphEvent;
 
 typedef struct {
+    tSynthLibTap       tapVoices;  // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap       tapOutput;
+    tSynthLibHeldNotes held;
     tProphVoices       voices;
     tSynthLibResampler resampler;  // notes §12
     tSynthLibResampler resamplerR;
@@ -99,7 +103,7 @@ typedef struct {
     uint8_t            base[PROPH_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;                // its place in that file
-    int                preset;                    // 1..PROPH_PRESETS, 0 none
+    int                preset;                    // 1..proph_presets_count(), 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
@@ -156,6 +160,8 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, PROPH_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, PROPH_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapVoices, PROPH_ENGINE_HZ);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
     proph_voices_set_limit(&t->voices, voice_limit(t));
 #ifndef SYNTHLIB_NO_EDITOR
     proph_prefs_init();
@@ -218,7 +224,7 @@ static void proph_set_state(void * inst, const void * data, size_t len) {
     d                                     += 1024;
     t->patchIndex                          = (d[0] << 8) | d[1];
     t->preset                              = (d[2] << 8) | d[3];
-    t->preset                              = ((t->preset >= 1) && (t->preset <= PROPH_PRESETS)) ? t->preset : 0;
+    t->preset                              = ((t->preset >= 1) && (t->preset <= PROPH_MAX_PRESETS)) ? t->preset : 0;
 }
 
 static bool tails(const tProphPlugin * t) {
@@ -286,6 +292,7 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
         proph_voices_render(&t->voices, sound, t->engine, need, gain);
+        synthlib_tap_write(&t->tapVoices, t->engine, NULL, need);   // notes §20
 
         if (t->values[kProphParamEffectsBypass] > 0.5) {
             proph_effects_bypass(&t->effects, t->engine, t->engineL, t->engineR, need);
@@ -320,6 +327,7 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             }
         }
 
+        synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
         outL   += chunk;
         outR    = (outR != NULL) ? (outR + chunk) : NULL;
         frames -= chunk;
@@ -336,6 +344,7 @@ static void proph_prepare(void * inst, const tSynthLibSetup * setup) {
     t->hostRate = setup->sampleRate;
     synthlib_resample_init(&t->resampler, PROPH_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, PROPH_ENGINE_HZ, t->hostRate);
+    synthlib_tap_init(&t->tapOutput, t->hostRate);
 
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
@@ -352,6 +361,15 @@ static void proph_set_param(void * inst, uint32_t id, double normalized);
 
 static tProphSound make_sound(const tProphPlugin * t) {
     tProphSound sound = (tProphSound){
+        .std            = {
+            .pulse     = t->values[kProphParamStdWave] >= 0.5,
+            .edge      = t->values[kProphParamStdEdge] * 99.0,
+            .waveLevel = t->values[kProphParamStdWaveLevel] * 99.0,
+            .rampLevel = t->values[kProphParamStdRampLevel] * 99.0,
+            .waveForm  = (t->values[kProphParamStdWaveForm] * 198.0) - 99.0,
+        },
+        .osc1Mix        = t->values[kProphParamOsc1Mix] * 99.0,
+        .filterTrim     = t->values[kProphParamFilterTrim] * 99.0,
         .osc            = {
             OSC_SOUND(t->values, kProphParamOscShape,  kProphParamPulseWidth, kProphParamOscSoften,  kProphParamOscLevel,  kProphParamOsc1Octave, kProphParamOsc1Semitone, kProphParamOsc1Fine),
             OSC_SOUND(t->values, kProphParamOsc2Shape, kProphParamOsc2Width,  kProphParamOsc2Soften, kProphParamOsc2Level, kProphParamOsc2Octave, kProphParamOsc2Semitone, kProphParamOsc2Fine),
@@ -410,11 +428,21 @@ static void queue(tProphPlugin * t, tProphEvent e) {
     }
 }
 
+// notes §20: the oscilloscope steadies on the lowest key held
+static void note_heard(tProphPlugin * t, uint8_t note, bool on) {
+    int lowest = synthlib_held_notes_change(&t->held, note, on);
+
+    if (lowest >= 0) {
+        synthlib_tap_note(&t->tapVoices, 440.0 * pow(2.0, (lowest - 69) / 12.0));
+    }
+}
+
 static void proph_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tProphPlugin * t = (tProphPlugin *)inst;
 
     (void)t;   // notes §14: the instrument takes its notes from the host, not from Link
     (void)channel;
+    note_heard((tProphPlugin *)inst, note, true);
     queue((tProphPlugin *)inst, (tProphEvent){sampleOffset, note, true, velocity});
 }
 
@@ -424,6 +452,7 @@ static void proph_note_off(void * inst, uint8_t channel, uint8_t note, float vel
     (void)t;
     (void)channel;
     (void)velocity;
+    note_heard((tProphPlugin *)inst, note, false);
     queue((tProphPlugin *)inst, (tProphEvent){sampleOffset, note, false, 0.0f});
 }
 
@@ -548,7 +577,7 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kProphParamProgram) {
-        int bank   = (int)lround(t->values[kProphParamBank] * 127.0) % (PROPH_PRESETS / PROPH_BANK_SIZE);
+        int bank   = (int)lround(t->values[kProphParamBank] * 127.0) % proph_presets_banks();
         int number = (bank * PROPH_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
@@ -601,7 +630,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     long                     step      = lround(value * gProphParams[id].stepCount);
 
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tProphPlugin *)inst)->values[kProphParamBank] * 127.0) % (PROPH_PRESETS / PROPH_BANK_SIZE);
+        int bank = (int)lround(((tProphPlugin *)inst)->values[kProphParamBank] * 127.0) % proph_presets_banks();
 
         snprintf(out, len, "%s", proph_presets_name((bank * PROPH_BANK_SIZE) + (int)step + 1));
         return true;
@@ -609,6 +638,10 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
 
     if ((id == kProphParamOscShape) || (id == kProphParamOsc2Shape) || (id == kProphParamOsc3Shape)) {
         snprintf(out, len, "%s", shapes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+    } else if (id == kProphParamStdWave) {
+        snprintf(out, len, "%s", (step > 0) ? "PULSE" : "SAW");
+    } else if (id == kProphParamStdWaveForm) {
+        snprintf(out, len, "%+ld", step - 99);
     } else if (id == kProphParamFilterType) {
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
     } else if (id == kProphParamChorusType) {
@@ -930,7 +963,7 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > PROPH_PRESETS)) {
+    if ((number < 1) || (number > proph_presets_count())) {
         return false;
     }
     (void)proph_presets_refresh();
@@ -955,6 +988,7 @@ static void proph_panel_sync(void * user) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
     }
     proph_draw_set_clip(now_seconds() < t->clipUntil);
+    proph_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
     proph_draw_read_tick();
     int            id = proph_hardware_identified(); // hardware notes §4
@@ -992,13 +1026,17 @@ static bool proph_panel_press(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
     return grabbed;
 }
 
 static bool proph_panel_keeps_pointer(void * user) {
     (void)user;
-    return proph_dial_mode() == eDialModeRotary;
+    return (proph_dial_mode() == eDialModeRotary) || proph_draw_keeps_pointer();
 }
 
 static void proph_panel_drag_to(void * user, double x, double y) {
@@ -1006,6 +1044,10 @@ static void proph_panel_drag_to(void * user, double x, double y) {
 
     if (proph_draw_drag_to(x, y, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1014,6 +1056,10 @@ static void proph_panel_drag_by(void * user, double dx, double dy) {
 
     if (proph_draw_drag_by(dx, dy, &edit)) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 
@@ -1024,6 +1070,10 @@ static void proph_panel_release(void * user, double x, double y) {
 
     if (edit.paramId != UINT32_MAX) {
         synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
+
+        if (edit.paramId2 != UINT32_MAX) {
+            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
+        }
     }
 }
 

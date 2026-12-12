@@ -209,6 +209,13 @@ enum {
     kProphParamAmpSlope,
     kProphParamHeadroom, // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kProphParamTails,    // prophPlugin notes §18: GLOBAL, the old sound plays out across a change of sound
+    kProphParamStdWave,  // stdOsc notes §2: OSC 1, the Standard oscillator
+    kProphParamStdEdge,
+    kProphParamStdWaveLevel,
+    kProphParamStdRampLevel,
+    kProphParamStdWaveForm,
+    kProphParamOsc1Mix,    // the mixer's OSC 1 level into the filter
+    kProphParamFilterTrim, // Filter 1 Input Trim
     kProphParamCount
 };
 
@@ -221,5 +228,9 @@ tProphEffectsSound proph_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void proph_controls_sound(const double * values, tProphSound * sound);
+
+// Draw notes §17: an envelope stage's time in seconds and its level, from its dial
+double proph_env_view_seconds(uint32_t paramId, double normalized, void * user);
+double proph_env_view_level(uint32_t paramId, double normalized, void * user);
 
 #endif // __TI_PARAMS_H__

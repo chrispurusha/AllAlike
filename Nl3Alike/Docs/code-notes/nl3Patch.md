@@ -34,3 +34,9 @@ instrument stores a received bank in the bank selected at the time), so when ban
 starts wherever the program number goes back down. Programs from a Slot fill the gaps in file order. What is left over
 is Init. Checked: a whole instrument read, and Clavia's eight factory bank files one after the other - banks 4, 6
 and 8 hold 121, 127 and 120 programs, so their last locations are empty on the instrument too.
+
+## 6a. Banks past the instrument's (2026-12-11)
+The presets are the instrument's banks (1-8) and then as many more as have been added, up to 128 - one for each Bank
+Select value. After 8 come 9, 10 and on; a preset is labelled `9:17`. Add Banks lays a bank file out as Import does, each program at its own number, the lowest bank found going first (`arrange`). The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the
+format, the label and Import, which fills the instrument's banks and drops added ones. A read from the instrument
+keeps the added banks.

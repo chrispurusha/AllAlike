@@ -65,3 +65,17 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 ## §16
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+
+## §17 Envelope drawings (2026-12-12)
+A section given an envelope (its `envelope` field in prophParams.c) gains `ENV_COLUMNS` columns at its start for
+SynthLib's envelope view (its notes), and its dials move along. The amp EG as the instrument has it: Start (a point of its own, its level only), Attack to A.Level, Decay to Break, Slope to Sustain, Release, straight segments in `proph_eg_shape`'s times. Its dials have 99 steps, so a drag snaps to those. A press on a point grabs it before any dial,
+the pointer stays visible (`proph_draw_keeps_pointer`) and the point follows it, snapping to the dial's steps; one drag
+can move two parameters (time and level), so an edit carries a second (`paramId2`). The design, and what is still to
+draw, are in `AllAlike/Docs/envelope-editor-design.md`.
+
+## §18 The meters and the oscilloscope (2026-12-12)
+
+At the top right, beside the patch name: a one-cycle oscilloscope of the voices before the effects, a meter of the
+same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
+voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
+hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.

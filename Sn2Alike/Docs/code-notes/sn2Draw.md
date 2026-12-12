@@ -96,3 +96,19 @@ on and that colour dimmed (`synthlib_button_off_colour()`) with light text when 
 Link is only on the GLOBAL page (owner 2026-11-17, as the other Alikes): the patch bar's Link HW button is gone. Its
 warnings went with Link: on but with no MIDI output chosen it reads NO PORT, with another instance holding the
 instrument BUSY, both in amber.
+
+## 17. Envelope drawings (2026-12-12)
+A section given an envelope (its `envelope` field in sn2Params.c) gains `ENV_COLUMNS` columns at its start for
+SynthLib's envelope view (its notes), and its dials move along. Amp, Env 2 and Env 3 - the last two with their Delay as a first, flat stage - in the times the unit text gives (`sn2_fixed_env_step`, a fall drawn to four halves); the amplifier's sustain squared, as `sn2_env_shape` has it. Sustain Time and Rate are drawn flat for now. A press on a point grabs it before any dial,
+the pointer stays visible (`sn2_draw_keeps_pointer`) and the point follows it, snapping to the dial's steps; one drag
+can move two parameters (time and level), so an edit carries a second (`paramId2`). The design, and what is still to
+draw, are in `AllAlike/Docs/envelope-editor-design.md`.
+
+Env 2 and Env 3's Cutoff are also on FILTER, as ENV TO CUTOFF (owner, 2026-12-12: an envelope's amount on its own page and on the page it modulates); one parameter, two dials. The envelopes' levels stay on LEVELS, which is both their page and the mixer's.
+
+## 18. The meters and the oscilloscope (2026-12-12)
+
+At the top right, beside the patch name: a one-cycle oscilloscope of the voices before the effects, a meter of the
+same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
+voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
+hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.

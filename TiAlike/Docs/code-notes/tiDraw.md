@@ -65,13 +65,18 @@ Drawn as a button, grey with black text like the tabs, wide enough for ten W's (
 name a Single holds; it lightens while being edited.
 
 ## 11. Presets
-A001-W128 through SynthLib's bank browser, banks A-W of 128 (tiPatch notes §5). Prev/Next wrap through all 512 in the
+A001-W128 and any added banks through SynthLib's bank browser, banks of 128 (tiPatch notes §5, §6a). Prev/Next wrap through all of them in the
 order the browser lists them under the Sort menu (SynthLib bankBrowser.cpp notes §11, the same sort as the list); from
 no preset, Next is the first in that order and Prev the last. Store always confirms, naming what the slot holds; Revert loads the stored preset again.
 
 ## 12. Import and export
-Import replaces all 512 after a confirm naming how many were found (tiPatch notes §6). Export writes the 512 as one
+Import replaces all the presets after a confirm naming how many were found (tiPatch notes §6). Export writes them all as one
 `.syx`, which Import reads back.
+
+## 12a. Adding, moving and removing banks (2026-12-11)
+Add Banks and the Banks flyout are SynthLib's presetBanks (its notes §7). The editor gives it the folder to open and
+follows a move or a removal with its current preset (`banks_changed`), so Store and Revert still mean the preset it
+came from; removing the bank it came from leaves it on no preset.
 
 ## 13. Names that follow the model
 An oscillator's Wave byte is a wave in the Classic and HyperSaw models and a wavetable in the others, so its control carries both lists and shows the one its model selects. The lists end at their last name, which is what sets the length of the menu.
@@ -129,3 +134,19 @@ column (58) up to two, and its section widens with it; the pages have the room. 
 destinations are the ones that grow. Worked out once per control from its fixed list (the wavetable names that replace
 a list for some models do not move the layout). A name still too wide at two columns shrinks to the smallest readable
 size (`LABEL_MIN_H`) and then loses letters from its end, rather than run past the box; the menu shows it whole.
+
+## 22. Envelope drawings (2026-12-12)
+A section given an envelope (its `envelope` field in tiParams.c) gains `ENV_COLUMNS` columns at its start for
+SynthLib's envelope view (its notes), and its dials move along. All four, in the times the unit text gives (a fall drawn to four halves); the amplifier's sustain on its own curve. Sustain Time's slope is drawn flat for now. With a drawing each envelope takes a row, and the panel has three, so the ENV page became ENV 1-2 (Amp, Filter) and ENV 3-4, as MOD 1-3 and MOD 4-6 are. A press on a point grabs it before any dial,
+the pointer stays visible (`ti_draw_keeps_pointer`) and the point follows it, snapping to the dial's steps; one drag
+can move two parameters (time and level), so an edit carries a second (`paramId2`). The design, and what is still to
+draw, are in `AllAlike/Docs/envelope-editor-design.md`.
+
+The filter envelope's four amounts - to Filter 1 and 2 (FILTER's MOD), to Osc 2's pitch and to FM (OSC's KEY AND MOD) - are also on ENV 1-2 beside it (owner, 2026-12-12: an envelope's amount on its own page and on the page it modulates); one parameter, two dials.
+
+## 23. The meters and the oscilloscope (2026-12-12)
+
+At the top right, beside the patch name: a one-cycle oscilloscope of the voices before the effects, a meter of the
+same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
+voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
+hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.

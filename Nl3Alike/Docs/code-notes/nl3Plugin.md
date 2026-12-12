@@ -118,3 +118,10 @@ Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Prese
 ## 22. Aftertouch (2026-12-08)
 
 GLOBAL's Aftertouch, after Headroom, Off/On, default On: Off reads pressure as 0 everywhere a sound takes it (`pressure()` in nl3Params.c: the vibrato source and the aftertouch morph). Added because the MPC's pads send pressure as soon as they are touched, so a sound with pressure in it jumps straight there (CT 2026-12-08). A plug-in setting, not part of the sound; appended so no saved id moves.
+
+## 23. The panel's taps (2026-12-12)
+
+The voices are tapped as they leave the voice render (at the engine's rate, before the tail and the effects stage),
+and the output as it leaves the plug-in. The panel draws the oscilloscope and one meter from the first, the left and
+right meters from the second (SynthLib synthlibTap.c and meterView.c notes). Every note on and off goes through
+`note_heard()`, so the scope knows the lowest key held.

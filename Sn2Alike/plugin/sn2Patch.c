@@ -24,6 +24,7 @@
 #include <strings.h>
 
 #include "sn2Patch.h"
+#include "presetBanks.h"
 
 #include <sys/stat.h>
 
@@ -671,14 +672,6 @@ static int by_name(const void * a, const void * b) {
 
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
-static uint8_t gPresets[SN2_PRESETS][SN2_SINGLE_LENGTH];
-static char    gPresetNames[SN2_PRESETS][SN2_SINGLE_NAME_LENGTH + 1];
-static bool    gPresetsRead;
-static time_t  gPresetsModified;
-
-void sn2_preset_label(int number, char * out, size_t len) {
-    snprintf(out, len, "%c%03d", 'A' + ((number - 1) / SN2_BANK_SIZE), (number - 1) % SN2_BANK_SIZE);   // the instrument counts from 000
-}
 
 #if defined (__linux__)
 #include "synthlibPluginFiles.h"
@@ -692,6 +685,7 @@ const char * sn2_presets_path(void) {
     if (synthlib_plugin_user_bank((const void *)sn2_presets_path, 4, "AllAlike Presets", "Sn2Alike", path, sizeof(path))) {
         return path;
     }
+
     if (!synthlib_plugin_library_dir((const void *)sn2_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
@@ -699,6 +693,7 @@ const char * sn2_presets_path(void) {
     return path;
 }
 #else
+
 const char * sn2_presets_path(void) {
     static char path[1024];
 
@@ -715,97 +710,6 @@ static void fill_and_address(uint8_t singles[SN2_PRESETS][SN2_SINGLE_LENGTH], in
         }
         sn2_patch_address(singles[i], i + 1);
     }
-}
-
-static void read_presets(void) {
-    static uint8_t found[SN2_PRESETS][SN2_SINGLE_LENGTH];
-    int            count = sn2_patch_read_file(sn2_presets_path(), found, SN2_PRESETS);
-
-    fill_and_address(found, count);
-    memcpy(gPresets, found, sizeof(gPresets));
-
-    for (int i = 0; i < SN2_PRESETS; i++) {
-        sn2_patch_name(gPresets[i], gPresetNames[i]);
-    }
-}
-
-static time_t presets_modified(void) {
-    struct stat st;
-
-    return (stat(sn2_presets_path(), &st) == 0) ? st.st_mtime : 0;
-}
-
-bool sn2_presets_refresh(void) {
-    time_t modified = presets_modified();
-
-    if (gPresetsRead && (modified == gPresetsModified)) {
-        return false;
-    }
-    gPresetsRead     = true;
-    gPresetsModified = modified;
-    read_presets();
-    return true;
-}
-
-const uint8_t * sn2_presets_single(int number) {
-    return gPresets[((number >= 1) && (number <= SN2_PRESETS)) ? (number - 1) : 0];
-}
-
-const char * sn2_presets_name(int number) {
-    return ((number >= 1) && (number <= SN2_PRESETS)) ? gPresetNames[number - 1] : "";
-}
-
-static bool write_all(const char * path, const uint8_t singles[SN2_PRESETS][SN2_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(singles, SN2_SINGLE_LENGTH, SN2_PRESETS, f) == SN2_PRESETS;
-    return (fclose(f) == 0) && ok;
-}
-
-static bool write_presets(void) {
-    char folder[1024];
-    bool ok;
-
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER);
-
-    for (char * p = folder + 1; *p != '\0'; p++) {
-        if (*p == '/') {
-            *p = '\0';
-            mkdir(folder, 0755);
-            *p = '/';
-        }
-    }
-
-    mkdir(folder, 0755);
-    ok               = write_all(sn2_presets_path(), (const uint8_t(*)[SN2_SINGLE_LENGTH]) gPresets);
-    gPresetsModified = presets_modified();
-
-    for (int i = 0; i < SN2_PRESETS; i++) {
-        sn2_patch_name(gPresets[i], gPresetNames[i]);
-    }
-
-    return ok;
-}
-
-bool sn2_presets_store(int number, const uint8_t single[SN2_SINGLE_LENGTH]) {
-    if ((number < 1) || (number > SN2_PRESETS)) {
-        return false;
-    }
-    (void)sn2_presets_refresh();   // another instance's store is kept
-    memcpy(gPresets[number - 1], single, SN2_SINGLE_LENGTH);
-    sn2_patch_address(gPresets[number - 1], number);
-    return write_presets();
-}
-
-bool sn2_presets_store_all(const uint8_t singles[SN2_PRESETS][SN2_SINGLE_LENGTH]) {
-    memcpy(gPresets, singles, sizeof(gPresets));
-    fill_and_address(gPresets, SN2_PRESETS);
-    gPresetsRead = true;
-    return write_presets();
 }
 
 // notes §6: in file order from A000; what is left over is Init
@@ -848,7 +752,101 @@ int sn2_presets_read_folder(const char * folder, uint8_t singles[SN2_PRESETS][SN
     return count;
 }
 
+// ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
+
+static const char * (*gStartFolder)(void);
+static void         (*gChanged)(int bank, int to);
+
+static const char * start_folder(void) {
+    return (gStartFolder != NULL) ? gStartFolder() : sn2_patch_sounds_folder();
+}
+
+static void banks_changed(int bank, int to) {
+    if (gChanged != NULL) {
+        gChanged(bank, to);
+    }
+}
+
+static void init_single(uint8_t * out) {
+    sn2_patch_init_single(out);
+}
+
+static void address_single(uint8_t * single, int number) {
+    sn2_patch_address(single, number);
+}
+
+static void name_single(const uint8_t * single, char * out) {
+    sn2_patch_name(single, out);
+}
+
+static int read_singles(const char * path, uint8_t * singles, int capacity) {
+    return sn2_patch_read_file(path, (uint8_t(*)[SN2_SINGLE_LENGTH]) singles, capacity);
+}
+
+tPresetBanks * sn2_presets(void) {
+    static tPresetBanks * pb;
+
+    if (pb == NULL) {
+        pb = preset_banks_create(&(tPresetBanksDesc){
+            .title         = "Sn2Alike",
+            .singleLength  = SN2_SINGLE_LENGTH,
+            .nameLength    = SN2_SINGLE_NAME_LENGTH,
+            .bankSize      = SN2_BANK_SIZE,
+            .minBanks      = SN2_FACTORY_BANKS,
+            .maxBanks      = SN2_MAX_BANKS,
+            .numberedBanks = false,
+            .path          = sn2_presets_path,
+            .initSingle    = init_single,
+            .address       = address_single,
+            .name          = name_single,
+            .readFile      = read_singles,
+            .startFolder   = start_folder,
+            .changed       = banks_changed,
+        });
+    }
+    return pb;
+}
+
+void sn2_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
+    gStartFolder = startFolder;
+    gChanged     = changed;
+}
+
+void sn2_preset_label(int number, char * out, size_t len) {
+    char letters[8];
+
+    preset_banks_letters(((number - 1) / SN2_BANK_SIZE) + 1, letters, sizeof(letters));
+    snprintf(out, len, "%s%03d", letters, ((number - 1) % SN2_BANK_SIZE));   // the instrument counts from 000
+}
+
+int sn2_presets_banks(void) {
+    return preset_banks_banks(sn2_presets());
+}
+
+int sn2_presets_count(void) {
+    return preset_banks_count(sn2_presets());
+}
+
+bool sn2_presets_refresh(void) {
+    return preset_banks_refresh(sn2_presets());
+}
+
+const uint8_t * sn2_presets_single(int number) {
+    return preset_banks_single(sn2_presets(), number);
+}
+
+const char * sn2_presets_name(int number) {
+    return preset_banks_name(sn2_presets(), number);
+}
+
+bool sn2_presets_store(int number, const uint8_t single[SN2_SINGLE_LENGTH]) {
+    return preset_banks_store(sn2_presets(), number, single);
+}
+
+bool sn2_presets_store_all(const uint8_t singles[][SN2_SINGLE_LENGTH], int count) {
+    return preset_banks_store_all(sn2_presets(), (const uint8_t *)singles, count);
+}
+
 bool sn2_presets_write_file(const char * path) {
-    (void)sn2_presets_refresh();
-    return write_all(path, (const uint8_t(*)[SN2_SINGLE_LENGTH]) gPresets);
+    return preset_banks_write_file(sn2_presets(), path);
 }

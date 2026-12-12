@@ -36,12 +36,14 @@
 #include "synthlibHost.h"
 #include "synthlibTypes.h"
 #include "utilsGraphics.h"
+#include "meterView.h"
 #include "renderBackend.h"
 #include "contextMenu.h"
 #include "buttonPress.h"
 #include "inputState.h"
 #include "fileBrowser.h"
 #include "bankBrowser.h"
+#include "presetBanks.h"
 #include "alertDialog.h"
 #include "menuBar.h"
 #include "synthlibPopups.h"
@@ -82,6 +84,7 @@
 #define LABEL_CLEAR             (4.0)      // between one control's text and the next's
 #define LABEL_MIN_H             (7.0)
 #define HEADING_TO_DIAL         (34.0)
+#define ENV_COLUMNS             (3)        // notes §17: an envelope's drawing, in control columns
 #define BUTTON_H                (12.0)
 #define PATCH_BAR_X             (300.0)
 #define PATCH_BUTTON_H          (14.0)
@@ -104,65 +107,69 @@ typedef struct {
 typedef struct {
     const tSn2Section * section;
     double              x, y, w;
+    tRectangle          envelope;   // notes §17: its drawing, when the section has one
 } tPlacedSection;
 
-static const tSn2Page *      gPages;
-static uint32_t              gPageCount;
-static uint32_t              gPage;
-static double                gValue[MAX_PARAMS];     // normalized, as the host holds them
-static double                gDefault[MAX_PARAMS];   // notes §13: what a double-click puts a dial back to
-static bool                  gHasDefault[MAX_PARAMS];
-static int32_t               gUnityStep[MAX_PARAMS]; // notes §15: a dial's one-to-one step, 0 for none
-static const void *          gLastPressed;           // notes §13: the dial pressed last, and when
-static double                gLastPressAt;
-static bool                  gFontReady;
-static tCoord                gMouse;
+static const tSn2Page *       gPages;
+static uint32_t               gPageCount;
+static uint32_t               gPage;
+static double                 gValue[MAX_PARAMS];     // normalized, as the host holds them
+static double                 gDefault[MAX_PARAMS];   // notes §13: what a double-click puts a dial back to
+static bool                   gHasDefault[MAX_PARAMS];
+static int32_t                gUnityStep[MAX_PARAMS]; // notes §15: a dial's one-to-one step, 0 for none
+static const void *           gLastPressed;           // notes §13: the dial pressed last, and when
+static double                 gLastPressAt;
+static bool                   gFontReady;
+static tCoord                 gMouse;
 
-static tPlaced               gPlaced[MAX_PLACED];
-static uint32_t              gPlacedCount;
-static tPlacedSection        gPlacedSections[MAX_PLACED];
-static uint32_t              gPlacedSectionCount;
-static tRectangle            gTabs[MAX_PAGES];
+static tPlaced                gPlaced[MAX_PLACED];
+static uint32_t               gPlacedCount;
+static tPlacedSection         gPlacedSections[MAX_PLACED];
+static const tPlacedSection * gEnvGrabbed;   // notes §17: the envelope whose point is being dragged, and which
+static int                    gEnvPoint   = -1;
+static tCoord                 gEnvGrabAt;
+static uint32_t               gPlacedSectionCount;
+static tRectangle             gTabs[MAX_PAGES];
 
 // the dial being dragged; its value runs unrounded while it moves
-static const tSn2Control *   gGrabbed;
-static double                gGrabValue;
-static tRectangle            gGrabDial;         // the grabbed dial's square, for a rotary drag
+static const tSn2Control *    gGrabbed;
+static double                 gGrabValue;
+static tRectangle             gGrabDial;        // the grabbed dial's square, for a rotary drag
 
 // notes §7: the open value menu - which control it sets, and what was chosen
-static const tSn2Control *   gMenuFor;
-static int                   gMenuChoice = -1;
-static tMenuItem             gMenuItems[MENU_MAX + 1];
+static const tSn2Control *    gMenuFor;
+static int                    gMenuChoice = -1;
+static tMenuItem              gMenuItems[MENU_MAX + 1];
 
-static bool                  gOpeningClick;  // notes §3: the press that opened a menu, until its release
-static tCoord                gOpeningAt;
+static bool                   gOpeningClick; // notes §3: the press that opened a menu, until its release
+static tCoord                 gOpeningAt;
 
 // notes §9: the patch bar
-static const tSn2PatchHost * gHost;
-static void *                gUser;
-static char                  gPatchPath[1024];
-static int                   gPatchIndex;
-static int                   gPreset;
-static bool                  gPresetEdited;
-static tRectangle            gPrevRect, gNextRect, gLoadRect, gNameRect;
+static const tSn2PatchHost *  gHost;
+static void *                 gUser;
+static char                   gPatchPath[1024];
+static int                    gPatchIndex;
+static int                    gPreset;
+static bool                   gPresetEdited;
+static tRectangle             gPrevRect, gNextRect, gLoadRect, gNameRect;
 
 // notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
 static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
     return draw_button(mainArea, *rect, text, synthlib_button_held(rect) ? synthlib_button_held_colour(colour) : colour);
 }
-static bool                  gLinkBusy;
+static bool                   gLinkBusy;
 
 // notes §9: the Singles of the file the sound came from, read again only when the file changes
-static uint8_t               gSingles[SN2_MAX_SINGLES][SN2_SINGLE_LENGTH];
-static int                   gSingleCount;
-static char                  gSinglesPath[1024];
+static uint8_t                gSingles[SN2_MAX_SINGLES][SN2_SINGLE_LENGTH];
+static int                    gSingleCount;
+static char                   gSinglesPath[1024];
 
 // notes §10: the sound's name, edited in place as Pulse2Alike's is
 static struct {
     bool     active;
     char     buffer[SN2_SINGLE_NAME_LENGTH + 1];
     uint32_t cursor;
-}                            gNameEdit;
+}                             gNameEdit;
 
 static void menu_action(int index) {
     gMenuChoice = index;
@@ -193,10 +200,63 @@ void sn2_draw_set_pages(const tSn2Page * pages, uint32_t count) {
     }
 }
 
-static tSn2DialDisplay gDisplay;
-static tSn2UnitText    gUnits;
+static tSn2DialDisplay      gDisplay;
+static tSn2UnitText         gUnits;
 
-static bool            gClip;
+static bool                 gClip;
+
+// notes §18: the voices before the effects, for the oscilloscope and a meter, and what leaves the plug-in
+static const tSynthLibTap * gTapVoices;
+static const tSynthLibTap * gTapOutput;
+static tSynthLibMeter       gMeterVoices, gMeterLeft, gMeterRight;
+
+void sn2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output) {
+    gTapVoices = voices;
+    gTapOutput = output;
+}
+
+#define LEVELS_W        (102.0)
+#define SCOPE_W         (74.0)
+#define LEVELS_Y        (23.0)
+#define LEVELS_H        (32.0)
+#define METER_W         (6.0)
+#define METER_GAP       (2.0)
+#define SCOPE_COLOUR    {0.40, 0.95, 0.60}
+
+// notes §18
+static void draw_levels(void) {
+    struct timespec now;
+    double          x          = SN2_CANVAS_W - MARGIN_X - LEVELS_W;
+    float           l, r;
+
+    if ((gTapVoices == NULL) || (gTapOutput == NULL)) {
+        return;
+    }
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    double          seconds    = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
+
+    bool            voiceMeter = (gTapVoices != gTapOutput); // one tap where there are no effects to come after the voices
+
+    if (voiceMeter) {
+        synthlib_tap_take_peaks((tSynthLibTap *)gTapVoices, &l, &r);
+        synthlib_meter_update(&gMeterVoices, fmaxf(l, r), seconds);
+    } else {
+        x += METER_W + (2.0 * METER_GAP);
+    }
+    synthlib_tap_take_peaks((tSynthLibTap *)gTapOutput, &l, &r);
+    synthlib_meter_update(&gMeterLeft, l, seconds);
+    synthlib_meter_update(&gMeterRight, r, seconds);
+
+    synthlib_scope_draw((tRectangle){{x, LEVELS_Y}, {SCOPE_W, LEVELS_H}}, gTapVoices, (tRgb)SCOPE_COLOUR);
+    x += SCOPE_W + (2.0 * METER_GAP);
+
+    if (voiceMeter) {
+        synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterVoices);
+        x += METER_W + (2.0 * METER_GAP);
+    }
+    synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterLeft);
+    synthlib_meter_draw((tRectangle){{x + METER_W + METER_GAP, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterRight);
+}
 
 void sn2_draw_set_clip(bool on) {
     gClip = on;
@@ -262,8 +322,12 @@ bool sn2_draw_menu_active(void) {
 
 // ---- Singles - notes §9 -----------------------------------------------------------------------------------
 
+static const char * browser_start(void);
+static void banks_changed(int bank, int to);
+
 void sn2_draw_set_host(const tSn2PatchHost * host) {
     gHost = host;
+    sn2_presets_set_hooks(browser_start, banks_changed);
 }
 
 void sn2_draw_set_user(void * user) {
@@ -437,7 +501,7 @@ int sn2_draw_preset(void) {
 }
 
 static void load_preset(int number) {
-    if ((gHost != NULL) && (gUser != NULL) && (number >= 1) && (number <= SN2_PRESETS)) {
+    if ((gHost != NULL) && (gUser != NULL) && (number >= 1) && (number <= sn2_presets_count())) {
         (void)sn2_presets_refresh();
         gHost->load(gUser, sn2_presets_single(number), "", 0, number);
         gPreset       = number;
@@ -446,26 +510,26 @@ static void load_preset(int number) {
     }
 }
 
-static tBankBrowserItem gSlotItems[SN2_PRESETS];
+static tBankBrowserItem gSlotItems[SN2_MAX_PRESETS];
 static void fill_slot_items(void);
 
 // notes §11: Prev/Next step through the presets in the order the browser lists them under the Sort menu, and wrap;
 // from no preset, Next is the first and Prev the last
 static void step_patch(int direction) {
-    static uint32_t order[SN2_PRESETS];
+    static uint32_t order[SN2_MAX_PRESETS];
     int             at   = -1;
 
     fill_slot_items();
-    bank_browser_sorted_order(gSlotItems, SN2_PRESETS, NULL, 0, bank_browser_sort_mode(), order);
+    bank_browser_sorted_order(gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, bank_browser_sort_mode(), order);
 
-    for (int i = 0; (i < SN2_PRESETS) && (gPreset != 0); i++) {
+    for (int i = 0; (i < sn2_presets_count()) && (gPreset != 0); i++) {
         if ((int)order[i] == (gPreset - 1)) {
             at = i;
             break;
         }
     }
 
-    int             next = (at < 0) ? ((direction > 0) ? 0 : (SN2_PRESETS - 1)) : ((((at + direction) % SN2_PRESETS) + SN2_PRESETS) % SN2_PRESETS);
+    int             next = (at < 0) ? ((direction > 0) ? 0 : (sn2_presets_count() - 1)) : ((((at + direction) % sn2_presets_count()) + sn2_presets_count()) % sn2_presets_count());
 
     load_preset((int)order[next] + 1);
 }
@@ -496,7 +560,7 @@ void sn2_draw_store_preset(int number) {
 
     gStoreTo = (number > 0) ? number : gPreset;
 
-    if ((gStoreTo < 1) || (gStoreTo > SN2_PRESETS)) {
+    if ((gStoreTo < 1) || (gStoreTo > sn2_presets_count())) {
         return;
     }
     (void)sn2_presets_refresh();
@@ -505,12 +569,12 @@ void sn2_draw_store_preset(int number) {
     show_confirm("Store Preset", message, "Store", on_store_confirmed);
 }
 
-static char gSlotNames[SN2_PRESETS][SN2_SINGLE_NAME_LENGTH + 8];
+static char gSlotNames[SN2_MAX_PRESETS][SN2_SINGLE_NAME_LENGTH + 8];
 
 static void fill_slot_items(void) {
     (void)sn2_presets_refresh();
 
-    for (int n = 1; n <= SN2_PRESETS; n++) {
+    for (int n = 1; n <= sn2_presets_count(); n++) {
         snprintf(gSlotNames[n - 1], sizeof(gSlotNames[0]), "%s", sn2_presets_name(n));   // the browser shows the slot
         gSlotItems[n - 1] = (tBankBrowserItem){
             gSlotNames[n - 1], 0, (uint32_t)(((n - 1) / SN2_BANK_SIZE) + 1), (uint32_t)(((n - 1) % SN2_BANK_SIZE) + 1)
@@ -534,14 +598,33 @@ static void on_store_slot(bool confirmed, uint32_t bank1Indexed, uint32_t locati
     }
 }
 
+// "A001-W128, as banks A-W of 128."
+static const char * browser_message(void) {
+    static char message[80];
+    char        first[12], last[12], letters[8];
+
+    sn2_preset_label(1, first, sizeof(first));
+    sn2_preset_label(sn2_presets_count(), last, sizeof(last));
+    preset_banks_letters(sn2_presets_banks(), letters, sizeof(letters));
+    snprintf(message, sizeof(message), "%s-%s, as banks A-%s of 128.", first, last, letters);
+    return message;
+}
+
+// SynthLib's presetBanks moved or removed a bank (to 0), or stored a new set (-1): the preset this editor is on follows
+static void banks_changed(int bank, int to) {
+    if (bank > 0) {
+        gPreset = preset_banks_follow(gPreset, SN2_BANK_SIZE, bank, to);
+    }
+}
+
 void sn2_draw_load_preset_browser(void) {
     fill_slot_items();
-    open_bank_browser_lettered("Load Preset", "A000-L127, as banks A-L of 128.", "Load", gSlotItems, SN2_PRESETS, NULL, 0, 0, on_load_slot);
+    open_bank_browser_lettered("Load Preset", browser_message(), "Load", gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, 0, on_load_slot);
 }
 
 void sn2_draw_store_preset_browser(void) {
     fill_slot_items();
-    open_bank_browser_lettered("Store Preset", "The slot to store the sound as it is now into.", "Store...", gSlotItems, SN2_PRESETS, NULL, 0, 0,
+    open_bank_browser_lettered("Store Preset", "The slot to store the sound as it is now into.", "Store...", gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, 0,
                                on_store_slot);
 }
 
@@ -566,12 +649,24 @@ void sn2_draw_revert_preset(void) {
 
 // ---- import and export - notes §12 ------------------------------------------------------------------------
 
-static uint8_t gImport[SN2_PRESETS][SN2_SINGLE_LENGTH];
+static uint8_t gImport[SN2_MAX_PRESETS][SN2_SINGLE_LENGTH];
+static int     gImportCount = SN2_PRESETS;   // how many of gImport a confirm stores: Import fills the instrument's own banks
+
+// a read from the instrument replaces its own banks; any added after them stay
+static void keep_added_banks(void) {
+    (void)sn2_presets_refresh();
+
+    for (int n = SN2_PRESETS + 1; n <= sn2_presets_count(); n++) {
+        memcpy(gImport[n - 1], sn2_presets_single(n), SN2_SINGLE_LENGTH);
+    }
+
+    gImportCount = (sn2_presets_count() > SN2_PRESETS) ? sn2_presets_count() : SN2_PRESETS;
+}
 
 static void on_import_confirmed(bool confirmed) {
     char failed[1200];
 
-    if (confirmed && !sn2_presets_store_all((const uint8_t(*)[SN2_SINGLE_LENGTH]) gImport)) {
+    if (confirmed && !sn2_presets_store_all((const uint8_t(*)[SN2_SINGLE_LENGTH]) gImport, gImportCount)) {
         snprintf(failed, sizeof(failed), "Could not write %s", sn2_presets_path());
         show_alert("Import Presets", failed);
     }
@@ -672,17 +767,22 @@ void sn2_draw_read_tick(void) {
         show_alert("Read from Hardware", "Could not write what came back.");
         return;
     }
-    confirm_import(sn2_presets_read_file(path, gImport), "the instrument");
+    int           found = sn2_presets_read_file(path, gImport);
+
+    keep_added_banks();
+    confirm_import(found, "the instrument");
 }
 
 static void on_import_file_chosen(const char * path) {
     if ((path != NULL) && (path[0] != '\0')) {
+        gImportCount = SN2_PRESETS;
         confirm_import(sn2_presets_read_file(path, gImport), path);
     }
 }
 
 static void on_import_folder_chosen(const char * path) {
     if ((path != NULL) && (path[0] != '\0')) {
+        gImportCount = SN2_PRESETS;
         confirm_import(sn2_presets_read_folder(path, gImport), path);
     }
 }
@@ -905,6 +1005,38 @@ static int32_t step_of(const tSn2Control * c) {
     return (int32_t)((step < 0) ? 0 : ((step > c->steps) ? c->steps : step));
 }
 
+// notes §17: what SynthLib's envelope view reads the dials through
+static double env_value(uint32_t paramId, void * user) {
+    (void)user;
+    return (paramId < MAX_PARAMS) ? gValue[paramId] : 0.0;
+}
+
+static int32_t env_steps(uint32_t paramId, void * user) {
+    (void)user;
+    return (paramId < kSn2ParamCount) ? gSn2Params[paramId].stepCount : 127;
+}
+
+static const tEnvValues kEnvValues = {
+    env_value, sn2_env_view_seconds, sn2_env_view_level, env_steps, NULL
+};
+
+static const tPlacedSection * envelope_at(tCoord at, int * point) {
+    for (uint32_t s = 0; s < gPlacedSectionCount; s++) {
+        const tPlacedSection * ps = &gPlacedSections[s];
+
+        if (ps->section->envelope != NULL) {
+            int p = synthlib_envelope_hit(ps->envelope, ps->section->envelope, &kEnvValues, at);
+
+            if (p >= 0) {
+                *point = p;
+                return ps;
+            }
+        }
+    }
+
+    return NULL;
+}
+
 // notes §6: sections flow left to right and wrap onto a new row when the next would not fit
 static void layout(void) {
     gPlacedCount        = 0;
@@ -919,18 +1051,24 @@ static void layout(void) {
 
     for (uint32_t s = 0; (s < page->count) && (gPlacedSectionCount < MAX_PLACED); s++) {
         const tSn2Section * section = &page->sections[s];
-        double              w       = section->count * CONTROL_W;
+        uint32_t            columns = (section->envelope != NULL) ? ENV_COLUMNS : 0;
+        double              w       = (section->count + columns) * CONTROL_W;
 
         if ((x > MARGIN_X) && ((x + w) > (SN2_CANVAS_W - MARGIN_X))) {
             x  = MARGIN_X;
             y += ROW_H;
         }
         gPlacedSections[gPlacedSectionCount++] = (tPlacedSection){
-            section, x, y, w
+            section, x, y, w, {{
+                                   x, y + 22.0
+                               }, {
+                                   (columns * CONTROL_W) - 10.0, HEADING_TO_DIAL + DIAL_SIZE + 12.0 - 22.0
+                               }
+            }
         };
 
         for (uint32_t i = 0; (i < section->count) && (gPlacedCount < MAX_PLACED); i++) {
-            double cx = x + (i * CONTROL_W);
+            double cx = x + ((i + columns) * CONTROL_W);
 
             gPlaced[gPlacedCount++] = (tPlaced){
                 &section->controls[i], section,
@@ -944,7 +1082,7 @@ static void layout(void) {
             };
         }
 
-        x                                     += w + SECTION_GAP;
+        x += w + SECTION_GAP;
     }
 }
 
@@ -1025,6 +1163,7 @@ void sn2_draw_frame(int pixelWidth, int pixelHeight) {
                        gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
 
     draw_tabs();
+    draw_levels();
     layout();
     draw_patch_bar();
 
@@ -1035,6 +1174,17 @@ void sn2_draw_frame(int pixelWidth, int pixelHeight) {
         render_text(mainArea, (tRectangle){{ps->x, ps->y}, {0.0, 12.0}}, ps->section->title);
         set_rgb_colour((tRgb)RGB_GREY_5);
         render_line(mainArea, (tCoord){ps->x, ps->y + 15.0}, (tCoord){ps->x + ps->w - 6.0, ps->y + 15.0}, 1.0);
+
+        if (ps->section->envelope != NULL) {   // notes §17
+            int  hover = -1;
+            bool held  = (gEnvGrabbed != NULL) && (gEnvGrabbed->section == ps->section);
+
+            if (!held && (gEnvGrabbed == NULL) && (envelope_at(gMouse, &hover) != ps)) {
+                hover = -1;
+            }
+            synthlib_envelope_draw(ps->envelope, ps->section->envelope, &kEnvValues,
+                                   (tRgb){ps->section->colour[0], ps->section->colour[1], ps->section->colour[2]}, hover, held ? gEnvPoint : -1);
+        }
     }
 
     for (uint32_t i = 0; i < gPlacedCount; i++) {
@@ -1121,8 +1271,9 @@ static void open_value_menu(const tPlaced * pc) {
 
 // notes §2
 bool sn2_draw_press(double x, double y, tSn2Edit * edit, bool * grabbed) {
-    *grabbed      = false;
-    edit->paramId = UINT32_MAX;
+    *grabbed       = false;
+    edit->paramId  = UINT32_MAX;
+    edit->paramId2 = UINT32_MAX;
 
     // notes §5: the popups first, front to back - a dialogue or the file browser takes every press, a menu the
     // presses on it, the menu bar its own; a press anywhere else while a menu is open only closes it
@@ -1171,7 +1322,20 @@ bool sn2_draw_press(double x, double y, tSn2Edit * edit, bool * grabbed) {
     }
 
     layout();
-    const tPlaced * pc = hit(x, y);
+
+    int                    point = -1;
+    const tPlacedSection * env   = envelope_at((tCoord){x, y}, &point);
+
+    if (env != NULL) {   // notes §17: the point follows the pointer, which stays in view
+        gEnvGrabbed = env;
+        gEnvPoint   = point;
+        gEnvGrabAt  = (tCoord){
+            x, y
+        };
+        *grabbed    = true;
+        return true;
+    }
+    const tPlaced *        pc    = hit(x, y);
 
     if (pc == NULL) {
         return false;
@@ -1205,6 +1369,8 @@ bool sn2_draw_press(double x, double y, tSn2Edit * edit, bool * grabbed) {
 }
 
 bool sn2_draw_drag_by(double dx, double dy, tSn2Edit * edit) {
+    edit->paramId2            = UINT32_MAX;
+
     // up or right raises it, as the Controls menu chose
     double move = (sn2_dial_mode() == eDialModeHorizontal) ? dx : -dy;
 
@@ -1224,6 +1390,28 @@ bool sn2_draw_drag_by(double dx, double dy, tSn2Edit * edit) {
 
 // notes §4: Rotary - the pointer stays, and the dial takes its angle
 bool sn2_draw_drag_to(double x, double y, tSn2Edit * edit) {
+    edit->paramId2 = UINT32_MAX;
+
+    if (gEnvGrabbed != NULL) {   // notes §17
+        tEnvEdit edits[2];
+        int      n = synthlib_envelope_drag(gEnvGrabbed->envelope, gEnvGrabbed->section->envelope, &kEnvValues, gEnvPoint, gEnvGrabAt,
+                                            (tCoord){x, y}, shift_modifier_held(), edits);
+
+        if (n == 0) {
+            return false;
+        }
+        edit->paramId            = edits[0].paramId;
+        edit->normalized         = edits[0].normalized;
+        gValue[edits[0].paramId] = edits[0].normalized;
+
+        if (n > 1) {
+            edit->paramId2           = edits[1].paramId;
+            edit->normalized2        = edits[1].normalized;
+            gValue[edits[1].paramId] = edits[1].normalized;
+        }
+        return true;
+    }
+
     if ((gGrabbed == NULL) || (gGrabbed->steps <= 0)) {
         return false;
     }
@@ -1238,9 +1426,12 @@ bool sn2_draw_drag_to(double x, double y, tSn2Edit * edit) {
 
 // A release ends a drag, and is where a menu's choice is taken (the press opened it, the release on an item picks)
 void sn2_draw_release(double x, double y, tSn2Edit * edit) {
-    edit->paramId = UINT32_MAX;
-    gGrabbed      = NULL;
-    gMenuChoice   = -1;
+    edit->paramId  = UINT32_MAX;
+    edit->paramId2 = UINT32_MAX;
+    gEnvGrabbed    = NULL;
+    gEnvPoint      = -1;
+    gGrabbed       = NULL;
+    gMenuChoice    = -1;
 
     // notes §1 (SynthLib buttonPress.h): a button acts on the release that lands on it
     tCoord       at   = {x, y};
@@ -1324,4 +1515,9 @@ bool sn2_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat) {
         return synthlib_popups_dispatch_key(glfwKey, 0, action);
     }
     return (codepoint >= 0x20u) && (codepoint != 0x7Fu) && synthlib_popups_dispatch_char(codepoint);
+}
+
+// notes §17: an envelope's point keeps the pointer in view, whatever the dials do
+bool sn2_draw_keeps_pointer(void) {
+    return gEnvGrabbed != NULL;
 }

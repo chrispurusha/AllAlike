@@ -272,9 +272,9 @@ enum {
     kNl3ParamArpMask14,
     kNl3ParamArpMask15,
     kNl3ParamArpMask16,
-    kNl3ParamPressure, // channel pressure, the aftertouch morph's source (voices notes §25)
-    kNl3ParamHeadroom, // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
-    kNl3ParamTails,    // nl3Plugin notes §20: GLOBAL, the old sound plays out across a change of sound
+    kNl3ParamPressure,   // channel pressure, the aftertouch morph's source (voices notes §25)
+    kNl3ParamHeadroom,   // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
+    kNl3ParamTails,      // nl3Plugin notes §19: GLOBAL, the old sound plays out across a change of sound
     kNl3ParamAftertouch, // nl3Plugin notes §22: GLOBAL, Off ignores pressure
     kNl3ParamCount
 };
@@ -304,6 +304,10 @@ void nl3_sound_from_values(const double * values, tNl3Sound * sound);
 void nl3_arp_from_values(const double * values, tNl3ArpSettings * arp);
 // voices notes §25: the values with the four morph groups added for one voice; false when no morph is set
 bool nl3_morph_values(const double * values, float velocity, int note, double * out);
+
+// Draw notes §19: an envelope stage's time in seconds and its level, from its dial
+double nl3_env_view_seconds(uint32_t paramId, double normalized, void * user);
+double nl3_env_view_level(uint32_t paramId, double normalized, void * user);
 
 // A value in its unit, from every parameter's normalised value; false where its number says it best
 bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len);

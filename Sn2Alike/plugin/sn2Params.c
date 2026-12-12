@@ -429,18 +429,45 @@ static const tSn2Control kEffectsMain[]     = {
     {kSn2ParamEffectsOrder, "Order", eTiControlChoice,  18, 0.0, kOrders},
     {kSn2ParamEffectsDry,   "Dry",   eTiControlDial,   127, 0.0, NULL   },
 };
-#define COLOUR_CHORUS    {0.30, 0.70, 0.85}
-#define COLOUR_DELAY     {0.85, 0.65, 0.30}
-#define COLOUR_REVERB    {0.55, 0.45, 0.85}
-#define COLOUR_DRIVE     {0.90, 0.40, 0.30}
-#define COLOUR_EQ        {0.50, 0.75, 0.40}
+#define COLOUR_CHORUS      {0.30, 0.70, 0.85}
+#define COLOUR_DELAY       {0.85, 0.65, 0.30}
+#define COLOUR_REVERB      {0.55, 0.45, 0.85}
+#define COLOUR_DRIVE       {0.90, 0.40, 0.30}
+#define COLOUR_EQ          {0.50, 0.75, 0.40}
+// Draw notes §17: the envelopes as drawn - each stage's time, the level it goes to, and its curve
+#define ENV_MAX_SECONDS    (30.0)
+static const tEnvStage   kAmpEnvStages[]    = {
+    {kSn2ParamAmpAttack,  SYNTHLIB_ENV_NONE,   1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamAmpDecay,   kSn2ParamAmpSustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,   kSn2ParamAmpSustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamAmpRelease, SYNTHLIB_ENV_NONE,   0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+static const tEnvStage   kEnv2Stages[]      = {
+    {kSn2ParamEnv2Delay,   SYNTHLIB_ENV_NONE,    0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv2Attack,  SYNTHLIB_ENV_NONE,    1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv2Decay,   kSn2ParamEnv2Sustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,    kSn2ParamEnv2Sustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv2Release, SYNTHLIB_ENV_NONE,    0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+static const tEnvStage   kEnv3Stages[]      = {
+    {kSn2ParamEnv3Delay,   SYNTHLIB_ENV_NONE,    0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv3Attack,  SYNTHLIB_ENV_NONE,    1.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv3Decay,   kSn2ParamEnv3Sustain, 0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+    {SYNTHLIB_ENV_NONE,    kSn2ParamEnv3Sustain, 0.0, eEnvCurveLinear,  SYNTHLIB_ENV_NONE, eEnvCurveLinear },
+    {kSn2ParamEnv3Release, SYNTHLIB_ENV_NONE,    0.0, eEnvCurveFalling, SYNTHLIB_ENV_NONE, eEnvCurveFalling},
+};
+#define ENVELOPE(stages)    {stages, sizeof(stages) / sizeof(stages[0]), 0.0, ENV_MAX_SECONDS, SYNTHLIB_ENV_NONE}
+static const tEnvelope   kAmpEnvShape       = ENVELOPE(kAmpEnvStages);
+static const tEnvelope   kEnv2Shape         = ENVELOPE(kEnv2Stages);
+static const tEnvelope   kEnv3Shape         = ENVELOPE(kEnv3Stages);
+
 static const tSn2Section kEffectsPage[]     = {
-    {"CHORUS", COLOUR_CHORUS,      kChorus,      COUNT(kChorus)     },
-    {"DELAY",  COLOUR_DELAY,       kDelay,       COUNT(kDelay)      },
-    {"REVERB", COLOUR_REVERB,      kReverb,      COUNT(kReverb)     },
-    {"DRIVE",  COLOUR_DRIVE,       kDrive,       COUNT(kDrive)      },
-    {"EQ",     COLOUR_EQ,          kEq,          COUNT(kEq)         },
-    {"OUTPUT", RGB_SECTION_OUTPUT, kEffectsMain, COUNT(kEffectsMain)},
+    {"CHORUS", COLOUR_CHORUS,      kChorus,      COUNT(kChorus),      NULL},
+    {"DELAY",  COLOUR_DELAY,       kDelay,       COUNT(kDelay),       NULL},
+    {"REVERB", COLOUR_REVERB,      kReverb,      COUNT(kReverb),      NULL},
+    {"DRIVE",  COLOUR_DRIVE,       kDrive,       COUNT(kDrive),       NULL},
+    {"EQ",     COLOUR_EQ,          kEq,          COUNT(kEq),          NULL},
+    {"OUTPUT", RGB_SECTION_OUTPUT, kEffectsMain, COUNT(kEffectsMain), NULL},
 };
 static const char *const kFxBypass[]        = {"On", "Bypass"};
 static const tSn2Control kGlobalFx[]        = {
@@ -483,17 +510,22 @@ static const tSn2Control kSync3[]           = {
 #define COLOUR_OSC_2    {0.30, 0.70, 0.60}
 #define COLOUR_OSC_3    {0.85, 0.55, 0.30}
 static const tSn2Section kOscillatorsPage[] = {
-    {"OSC 1",      COLOUR_OSC_1,     kOsc1,  COUNT(kOsc1) },
-    {"MIXER",      COLOUR_MIXER,     kMixer, COUNT(kMixer)},
-    {"OSC 2",      COLOUR_OSC_2,     kOsc2,  COUNT(kOsc2) },
-    {"GLIDE",      RGB_SECTION_PLAY, kGlide, COUNT(kGlide)},
-    {"OSC 3",      COLOUR_OSC_3,     kOsc3,  COUNT(kOsc3) },
-    {"OSC 1 SYNC", COLOUR_OSC_1,     kSync1, COUNT(kSync1)},
-    {"OSC 2 SYNC", COLOUR_OSC_2,     kSync2, COUNT(kSync2)},
-    {"OSC 3 SYNC", COLOUR_OSC_3,     kSync3, COUNT(kSync3)},
+    {"OSC 1",      COLOUR_OSC_1,     kOsc1,  COUNT(kOsc1),  NULL},
+    {"MIXER",      COLOUR_MIXER,     kMixer, COUNT(kMixer), NULL},
+    {"OSC 2",      COLOUR_OSC_2,     kOsc2,  COUNT(kOsc2),  NULL},
+    {"GLIDE",      RGB_SECTION_PLAY, kGlide, COUNT(kGlide), NULL},
+    {"OSC 3",      COLOUR_OSC_3,     kOsc3,  COUNT(kOsc3),  NULL},
+    {"OSC 1 SYNC", COLOUR_OSC_1,     kSync1, COUNT(kSync1), NULL},
+    {"OSC 2 SYNC", COLOUR_OSC_2,     kSync2, COUNT(kSync2), NULL},
+    {"OSC 3 SYNC", COLOUR_OSC_3,     kSync3, COUNT(kSync3), NULL},
+};
+static const tSn2Control kFilterEnvs[]      = {   // also on ENV, beside each envelope (sn2Draw notes §17)
+    {kSn2ParamEnv2Cutoff, "Env 2", eTiControlDial, 127, -64.0, NULL},
+    {kSn2ParamEnv3Cutoff, "Env 3", eTiControlDial, 127, -64.0, NULL},
 };
 static const tSn2Section kFilterPage[]      = {
-    {"FILTER", {0.90, 0.55, 0.20}, kFilter, COUNT(kFilter)},
+    {"FILTER",        {0.90, 0.55, 0.20}, kFilter,     COUNT(kFilter),     NULL},
+    {"ENV TO CUTOFF", {0.90, 0.55, 0.20}, kFilterEnvs, COUNT(kFilterEnvs), NULL},
 };
 static const tSn2Control kEnv2[]            = {
     {kSn2ParamEnv2Attack,      "Attack",  eTiControlDial, 127,   0.0, NULL},
@@ -516,12 +548,12 @@ static const tSn2Control kEnv3[]            = {
     {kSn2ParamEnv3Cutoff,      "Cutoff",  eTiControlDial, 127, -64.0, NULL},
 };
 static const tSn2Section kAmpPage[]         = {
-    {"OUTPUT", RGB_SECTION_OUTPUT, kAmp, COUNT(kAmp)},
+    {"OUTPUT", RGB_SECTION_OUTPUT, kAmp, COUNT(kAmp), NULL},
 };
 static const tSn2Section kEnvelopesPage[]   = {
-    {"AMP ENV", {0.85, 0.75, 0.25}, kAmpEnv, COUNT(kAmpEnv)},
-    {"ENV 2",   {0.90, 0.55, 0.20}, kEnv2,   COUNT(kEnv2)  },
-    {"ENV 3",   {0.70, 0.45, 0.80}, kEnv3,   COUNT(kEnv3)  },
+    {"AMP ENV", {0.85, 0.75, 0.25}, kAmpEnv, COUNT(kAmpEnv), &kAmpEnvShape},
+    {"ENV 2",   {0.90, 0.55, 0.20}, kEnv2,   COUNT(kEnv2),   &kEnv2Shape  },
+    {"ENV 3",   {0.70, 0.45, 0.80}, kEnv3,   COUNT(kEnv3),   &kEnv3Shape  },
 };
 static const char *const kLfoShapes[]       = {"Square", "Saw", "Triangle", "S+H"};
 static const char *const kLfoRanges[]       = {"x1", "x10", "x100"};
@@ -540,8 +572,8 @@ static const char *const kLfoFades[]        = {"In", "Out"};
 static const tSn2Control kLfo1[]            = LFO_CONTROLS(1);
 static const tSn2Control kLfo2[]            = LFO_CONTROLS(2);
 static const tSn2Section kLfoPage[]         = {
-    {"LFO 1", {0.80, 0.55, 0.85}, kLfo1, COUNT(kLfo1)},
-    {"LFO 2", {0.55, 0.80, 0.85}, kLfo2, COUNT(kLfo2)},
+    {"LFO 1", {0.80, 0.55, 0.85}, kLfo1, COUNT(kLfo1), NULL},
+    {"LFO 2", {0.55, 0.80, 0.85}, kLfo2, COUNT(kLfo2), NULL},
 };
 static const tSn2Control kBendWheel[]       = {
     {kSn2ParamPitchBend, "Bend",  eTiControlDial, 16383, -8192.0, NULL},
@@ -574,11 +606,11 @@ static const tSn2Control kWheelFilter[]     = {
 #define COLOUR_WHEEL_LEVEL     {0.85, 0.55, 0.30}
 #define COLOUR_WHEEL_FILTER    {0.90, 0.55, 0.20}
 static const tSn2Section kWheelPage[]       = {
-    {"BEND / WHEEL", RGB_SECTION_CONTROL, kBendWheel,   COUNT(kBendWheel)  },
-    {"BEND RANGE",   COLOUR_BEND_RANGE,   kBendRange,   COUNT(kBendRange)  },
-    {"WHEEL PITCH",  COLOUR_WHEEL_PITCH,  kWheelPitch,  COUNT(kWheelPitch) },
-    {"WHEEL LEVEL",  COLOUR_WHEEL_LEVEL,  kWheelLevel,  COUNT(kWheelLevel) },
-    {"WHEEL FILTER", COLOUR_WHEEL_FILTER, kWheelFilter, COUNT(kWheelFilter)},
+    {"BEND / WHEEL", RGB_SECTION_CONTROL, kBendWheel,   COUNT(kBendWheel),   NULL},
+    {"BEND RANGE",   COLOUR_BEND_RANGE,   kBendRange,   COUNT(kBendRange),   NULL},
+    {"WHEEL PITCH",  COLOUR_WHEEL_PITCH,  kWheelPitch,  COUNT(kWheelPitch),  NULL},
+    {"WHEEL LEVEL",  COLOUR_WHEEL_LEVEL,  kWheelLevel,  COUNT(kWheelLevel),  NULL},
+    {"WHEEL FILTER", COLOUR_WHEEL_FILTER, kWheelFilter, COUNT(kWheelFilter), NULL},
 };
 static const tSn2Control kEnv2Level[]       = {
     {kSn2ParamOsc1Env2Level,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
@@ -613,10 +645,10 @@ static const tSn2Control kLfo2Level[]       = {
     {kSn2ParamNoiseLfo2Level,  "Noise", eTiControlDial, 127, -64.0, NULL},
 };
 static const tSn2Section kLevelsPage[]      = {
-    {"Env 2 TO LEVEL", {0.90, 0.55, 0.20}, kEnv2Level, COUNT(kEnv2Level)},
-    {"Env 3 TO LEVEL", {0.70, 0.45, 0.80}, kEnv3Level, COUNT(kEnv3Level)},
-    {"LFO 1 TO LEVEL", {0.30, 0.70, 0.60}, kLfo1Level, COUNT(kLfo1Level)},
-    {"LFO 2 TO LEVEL", {0.30, 0.55, 0.85}, kLfo2Level, COUNT(kLfo2Level)},
+    {"Env 2 TO LEVEL", {0.90, 0.55, 0.20}, kEnv2Level, COUNT(kEnv2Level), NULL},
+    {"Env 3 TO LEVEL", {0.70, 0.45, 0.80}, kEnv3Level, COUNT(kEnv3Level), NULL},
+    {"LFO 1 TO LEVEL", {0.30, 0.70, 0.60}, kLfo1Level, COUNT(kLfo1Level), NULL},
+    {"LFO 2 TO LEVEL", {0.30, 0.55, 0.85}, kLfo2Level, COUNT(kLfo2Level), NULL},
 };
 static const char *const kChannels[]        = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tSn2Control kHardware[]        = {
@@ -659,17 +691,17 @@ static const tSn2Control kArpRhythm[]       = {
     {kSn2ParamArpLatchType, "Type",     eTiControlChoice,  1, 0.0, kArpLatchTypes},
 };
 static const tSn2Section kArpPage[]         = {
-    {"ARPEGGIATOR", {0.55, 0.75, 0.40}, kArp,       COUNT(kArp)      },
-    {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm)},
+    {"ARPEGGIATOR", {0.55, 0.75, 0.40}, kArp,       COUNT(kArp),       NULL},
+    {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm), NULL},
 };
 #define COLOUR_EFFECTS    {0.65, 0.55, 0.85}
 static const tSn2Section kGlobalPage[]      = {
-    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices)  },
-    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware, COUNT(kHardware)},
-    {"PLAY",     RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay)    },
-    {"UNISON",   RGB_SECTION_PLAY,   kUnison,   COUNT(kUnison)  },
-    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx, COUNT(kGlobalFx)},
-    {"PAN",      RGB_SECTION_OUTPUT, kPan,      COUNT(kPan)     },
+    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices),   NULL},
+    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware, COUNT(kHardware), NULL},
+    {"PLAY",     RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     NULL},
+    {"UNISON",   RGB_SECTION_PLAY,   kUnison,   COUNT(kUnison),   NULL},
+    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx, COUNT(kGlobalFx), NULL},
+    {"PAN",      RGB_SECTION_OUTPUT, kPan,      COUNT(kPan),      NULL},
 };
 
 const tSn2Page           gSn2Pages[]        = {
@@ -891,6 +923,56 @@ static bool env_text(tSn2EnvLaw law, double dial, char * out, size_t len) {
         return ms_text(steps_ms((step >= 1.0) ? 1.0 : (log(0.5) / log(1.0 - step))), out, len);
     }
     return ms_text(steps_ms(fmax(1.0, ((law == eSn2EnvTime) ? 0.5 : 1.0) / step)), out, len);
+}
+
+// Draw notes §17: the times the unit text gives, a fall drawn to a sixteenth (four halves)
+double sn2_env_view_seconds(uint32_t paramId, double normalized, void * user) {
+    double     dial = round(normalized * 127.0);
+    tSn2EnvLaw law  = eSn2EnvDecay;
+    double     step;
+
+    (void)user;
+
+    switch (paramId) {
+        case kSn2ParamAmpAttack:
+        case kSn2ParamEnv2Attack:
+        case kSn2ParamEnv3Attack:
+            law = eSn2EnvAttack;
+            break;
+
+        case kSn2ParamEnv2Delay:
+        case kSn2ParamEnv3Delay:
+
+            if (dial <= 0.0) {
+                return 0.0;
+            }
+            law = eSn2EnvDelay;
+            break;
+
+        case kSn2ParamAmpRelease:
+            law = eSn2EnvRelease;
+            break;
+
+        default:
+            break;
+    }
+    step = sn2_fixed_env_step(law, dial, 0);
+
+    if (step <= 0.0) {
+        return ENV_MAX_SECONDS;
+    }
+
+    if ((law == eSn2EnvDecay) || (law == eSn2EnvRelease)) {
+        return 4.0 * steps_ms((step >= 1.0) ? 1.0 : (log(0.5) / log(1.0 - step))) / 1000.0;
+    }
+    return steps_ms(fmax(1.0, 1.0 / step)) / 1000.0;
+}
+
+double sn2_env_view_level(uint32_t paramId, double normalized, void * user) {
+    double level = round(normalized * 127.0) / 128.0;
+
+    (void)user;
+    return (paramId == kSn2ParamAmpSustain) ? (level * level) : level;   // as sn2_env_shape has it
 }
 
 bool sn2_param_units(uint32_t id, const double * values, char * out, size_t len) {

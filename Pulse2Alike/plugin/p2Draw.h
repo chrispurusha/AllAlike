@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "envelopeView.h"
+#include "synthlibTap.h"
 #define P2_CANVAS_W    (780.0)
 #define P2_CANVAS_H    (320.0)
 
@@ -45,6 +47,7 @@ typedef struct {
     double             colour[3];
     const tP2Control * controls;
     uint32_t           count;
+    const tEnvelope *  envelope;    // notes §19: drawn in columns at the section's start; NULL for none
 } tP2Section;
 
 typedef struct {
@@ -57,6 +60,8 @@ typedef struct {
 typedef struct {
     uint32_t paramId;
     double   normalized;
+    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
+    double   normalized2;
 } tP2Edit;
 
 void p2_draw_init(void);
@@ -72,8 +77,9 @@ bool p2_draw_menu_active(void);
 // nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
 bool p2_draw_press(double x, double y, tP2Edit * edit, bool * grabbed);
 bool p2_draw_drag_by(double dx, double dy, tP2Edit * edit);
-bool p2_draw_drag_to(double x, double y, tP2Edit * edit);   // Rotary: the pointer's own position
-void p2_draw_release(double x, double y, tP2Edit * edit);   // a menu choice is taken here
+bool p2_draw_drag_to(double x, double y, tP2Edit * edit); // Rotary: the pointer's own position
+void p2_draw_release(double x, double y, tP2Edit * edit);
+bool p2_draw_keeps_pointer(void);                         // notes §19: an envelope's point is held   // a menu choice is taken here
 bool p2_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
 void p2_draw_scroll(double dy);
 
@@ -97,8 +103,9 @@ typedef struct {
 void p2_draw_set_host(const tP2PatchHost * host); // static storage
 void p2_draw_set_user(void * user);
 void p2_draw_set_clip(bool on);
-void p2_draw_set_patch(const char * path);        // the file loaded now, for the label; no '/' = a title
-void p2_draw_set_preset(int number, bool edited); // notes §4: shown as P012, P012* once edited; 0 none
+void p2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
+void p2_draw_set_patch(const char * path);                                       // the file loaded now, for the label; no '/' = a title
+void p2_draw_set_preset(int number, bool edited);                                // notes §4: shown as P012, P012* once edited; 0 none
 
 void p2_draw_open_patch(void);
 void p2_draw_store_preset(int number);            // 0: back to the preset it came from; both confirm first

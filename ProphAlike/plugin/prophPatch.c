@@ -24,218 +24,126 @@
 #include <strings.h>
 
 #include "prophPatch.h"
+#include "presetBanks.h"
 
 #include <sys/stat.h>
 
 #define SOUNDS_FOLDER       "Library/Application Support/ProphAlike/Patches"    // under $HOME
-#define PRESETS_FOLDER      "Library/Application Support/ProphAlike"                               // beside prefs.txt
+#define PRESETS_FOLDER      "Library/Application Support/ProphAlike"            // beside prefs.txt
 #define PRESETS_FILE        "Presets.syx"
 
-// notes §1: where things sit in the two messages
-#define MAIN_LENGTH         (297)
-#define EXT_LENGTH          (99)
-#define EXT                 (MAIN_LENGTH)
-#define DEVICE_AT           (6)
-#define COMMAND_AT          (7)
-#define BANK_AT             (8)
-#define PROGRAM_AT          (9)
-#define FIELDS_AT           (10)
-#define NAME_AT             (FIELDS_AT)
-#define MAIN(field)     (FIELDS_AT + (field))
-#define EXTRA(field)    (EXT + FIELDS_AT + (field))
-#define FADE_AT             EXTRA(3)
-
-#define MAIN_DUMP           (0x02)
-#define EXT_DUMP            (0x1F)
-#define DEVICE              (0x01)
-#define OSC_SQUARE          (0)
-#define OSC_SAW             (1)
-#define OSC_DOUBLE_SAW      (4)
+// notes §1: a program is the instrument's current-program dump, 535 bytes packed seven to eight
+#define PROGRAM_BYTES       (535)
+#define PACKED_AT           (6)
+#define PACKED_BYTES        (PROPH_SINGLE_LENGTH - PACKED_AT - 1)
+#define PROGRAM_DUMP        (0x40)
+#define BANK_DUMP           (0x4C)
+#define NAME_AT             (0)
+#define OSC_SET_AT          (138)   // notes §3: the Standard oscillator's bytes are its only with OSC Sets 1-4
+#define STANDARD_SETS       (4)
+#define LARGEST_MESSAGE     (64 * 1024)
 
 #define MAX_FILE_BYTES      (16 * 1024 * 1024)
 #define MAX_FOLDER_FILES    (4096)
 
-static const uint8_t kHeader[6] = {0xF0, 0x00, 0x20, 0x29, 0x01, 0x24};
+static const uint8_t kHeader[6] = {0xF0, 0x42, 0x30, 0x41, PROGRAM_DUMP, 0x01};
 
-// notes §3: the bits of a byte a parameter takes; the rest of the byte is kept when it is written back
+// notes §3: where a parameter sits in the program, and the byte at its lowest step (negative: a signed byte)
 static const struct {
     uint32_t paramId;
     uint16_t at;
-    uint8_t  mask;
-    int8_t   stored;  // notes §7: the byte's value at parameter value 0
+    int16_t  low;
+    bool     standard;   // a Standard oscillator byte
 }                    kCarried[] = {
-    {kProphParamCutoff,           MAIN(211), 0x7F,   0},
-    {kProphParamResonance,        MAIN(221), 0x7F,   0},
-    {kProphParamFilterType,       MAIN(207), 0x7F,   3},
-    {kProphParamFilterSlope,      MAIN(208), 0x7F,   0},
-    {kProphParamOscSoften,        MAIN(35),  0x7F,   0},
-    {kProphParamOscLevel,         MAIN(124), 0x7F,   0},
-    {kProphParamVolume,           MAIN(236), 0x7F,   0},
-    {kProphParamOsc2Soften,       MAIN(69),  0x7F,   0},
-    {kProphParamOsc2Width,        MAIN(75),  0x7F,   0},
-    {kProphParamOsc2Level,        MAIN(130), 0x7F,   0},
-    {kProphParamOsc3Soften,       MAIN(103), 0x7F,   0},
-    {kProphParamOsc3Width,        MAIN(109), 0x7F,   0},
-    {kProphParamOsc3Level,        MAIN(136), 0x7F,   0},
-    {kProphParamOsc1Octave,       MAIN(23),  0x7F,  30},
-    {kProphParamOsc1Semitone,     MAIN(24),  0x7F,  45},
-    {kProphParamOsc1Fine,         MAIN(25),  0x7F,   0},
-    {kProphParamOsc2Octave,       MAIN(57),  0x7F,  35},
-    {kProphParamOsc2Semitone,     MAIN(58),  0x7F,  70},
-    {kProphParamOsc2Fine,         MAIN(59),  0x7F,   0},
-    {kProphParamOsc3Octave,       MAIN(91),  0x7F,  40},
-    {kProphParamOsc3Semitone,     MAIN(92),  0x7F,  95},
-    {kProphParamOsc3Fine,         MAIN(93),  0x7F,   0},
-    {kProphParamFilterTrack,      MAIN(220), 0x7F,   0},
-    {kProphParamFilterDrive,      MAIN(210), 0x7F,   0},
-    {kProphParamAmpVelocity,      MAIN(198), 0x7F,   0},
-    {kProphParamEnv2Attack,       MAIN(188), 0x7F,   0},
-    {kProphParamEnv2Decay,        MAIN(189), 0x7F,   0},
-    {kProphParamEnv2Sustain,      MAIN(190), 0x7F,   0},
-    {kProphParamEnv2Release,      MAIN(191), 0x7F,   0},
-    {kProphParamEnv2Velocity,     MAIN(192), 0x7F,   0},
-    {kProphParamEnv2Cutoff,       MAIN(214), 0x7F,   0},
-    {kProphParamEnv3Attack,       MAIN(182), 0x7F,   0},
-    {kProphParamEnv3Decay,        MAIN(183), 0x7F,   0},
-    {kProphParamEnv3Sustain,      MAIN(184), 0x7F,   0},
-    {kProphParamEnv3Release,      MAIN(185), 0x7F,   0},
-    {kProphParamEnv3Velocity,     MAIN(186), 0x7F,   0},
-    {kProphParamEnv3Cutoff,       MAIN(215), 0x7F,   0},
-    {kProphParamNoiseLevel,       MAIN(154), 0x7F,   0},
-    {kProphParamNoiseSoften,      MAIN(201), 0x7F,   0},
-    {kProphParamRing13,           MAIN(142), 0x7F,   0},
-    {kProphParamRing23,           MAIN(148), 0x7F,   0},
-    {kProphParamFilterQ,          MAIN(230), 0x7F,   0},
-    {kProphParamEffectsDry,       MAIN(260), 0x7F,   0},
-    {kProphParamChorusSend,       MAIN(270), 0x7F,   0},
-    {kProphParamChorusSpeed,      MAIN(272), 0x7F,   0},
-    {kProphParamChorusDepth,      MAIN(273), 0x7F,   0},
-    {kProphParamChorusFeedback,   MAIN(274), 0x7F,   0},
-    {kProphParamChorusType,       MAIN(275), 0x03,   0},
-    {kProphParamDelaySend,        MAIN(276), 0x7F,   0},
-    {kProphParamDelayTime,        MAIN(278), 0x7F,   0},
-    {kProphParamDelayFeedback,    MAIN(279), 0x7F,   0},
-    {kProphParamDelayDamp,        MAIN(280), 0x7F,   0},
-    {kProphParamDelayRatio,       MAIN(281), 0x7F,  96},
-    {kProphParamDelayWidth,       MAIN(282), 0x7F,   0},
-    {kProphParamDelaySync,        MAIN(283), 0x7F,   0},
-    {kProphParamGlideTime,        MAIN(231), 0x7F,   0},
-    {kProphParamGlideType,        MAIN(232), 0x7F,  42},
-    {kProphParamGlideStyle,       MAIN(233), 0x7F, 120},
-    {kProphParamGlideCurve,       MAIN(234), 0x7F, 122},
-    {kProphParamReverbSend,       MAIN(265), 0x7F,   0},
-    {kProphParamReverbDecay,      MAIN(267), 0x7F,   0},
-    {kProphParamReverbDamp,       MAIN(268), 0x7F,   0},
-    {kProphParamOscTrigger,       MAIN(237), 0x01,   0},
-    {kProphParamDistLevel,        MAIN(254), 0x7F,   0},
-    {kProphParamDistComp,         EXTRA(59), 0x7F,   0},
-    {kProphParamDistOutput,       EXTRA(58), 0x7F,   0},
-    {kProphParamEqBass,           MAIN(256), 0x7F,   0},
-    {kProphParamEqTreble,         MAIN(257), 0x7F,   0},
-    {kProphParamPulseWidth,       MAIN(41),  0x7F,   0},
-    {kProphParamAmpAttack,        MAIN(194), 0x7F,   0},
-    {kProphParamAmpDecay,         MAIN(195), 0x7F,   0},
-    {kProphParamAmpSustain,       MAIN(196), 0x7F,   0},
-    {kProphParamAmpRelease,       MAIN(197), 0x7F,   0},
-    {kProphParamAmpSustainTime,   EXTRA(16), 0x7F,   0},
-    {kProphParamEnv2SustainTime,  EXTRA(17), 0x7F,   0},
-    {kProphParamEnv3SustainTime,  EXTRA(18), 0x7F,   0},
-    {kProphParamAmpSustainRate,   EXTRA(19), 0x7F,   0},
-    {kProphParamEnv2SustainRate,  EXTRA(20), 0x7F,   0},
-    {kProphParamEnv3SustainRate,  EXTRA(21), 0x7F,   0},
-    {kProphParamOsc1BendRange,    MAIN(26),  0x7F,  52},
-    {kProphParamOsc2BendRange,    MAIN(60),  0x7F,  52},
-    {kProphParamOsc3BendRange,    MAIN(94),  0x7F,  52},
-    {kProphParamOsc1WheelPitch,   MAIN(28),  0x7F,   0},
-    {kProphParamOsc2WheelPitch,   MAIN(62),  0x7F,   0},
-    {kProphParamOsc3WheelPitch,   MAIN(96),  0x7F,   0},
-    {kProphParamOsc1WheelLevel,   MAIN(125), 0x7F,   0},
-    {kProphParamRing13WheelLevel, MAIN(143), 0x7F,   0},
-    {kProphParamRing23WheelLevel, MAIN(149), 0x7F,   0},
-    {kProphParamNoiseWheelLevel,  MAIN(155), 0x7F,   0},
-    {kProphParamOsc1Env2Level,    MAIN(126), 0x7F,   0},
-    {kProphParamOsc2Env2Level,    MAIN(132), 0x7F,   0},
-    {kProphParamOsc3Env2Level,    MAIN(138), 0x7F,   0},
-    {kProphParamRing13Env2Level,  MAIN(144), 0x7F,   0},
-    {kProphParamRing23Env2Level,  MAIN(150), 0x7F,   0},
-    {kProphParamNoiseEnv2Level,   MAIN(156), 0x7F,   0},
-    {kProphParamOsc1Env3Level,    MAIN(127), 0x7F,   0},
-    {kProphParamOsc2Env3Level,    MAIN(133), 0x7F,   0},
-    {kProphParamOsc3Env3Level,    MAIN(139), 0x7F,   0},
-    {kProphParamRing13Env3Level,  MAIN(145), 0x7F,   0},
-    {kProphParamRing23Env3Level,  MAIN(151), 0x7F,   0},
-    {kProphParamNoiseEnv3Level,   MAIN(157), 0x7F,   0},
-    {kProphParamOsc1Lfo1Level,    MAIN(128), 0x7F,   0},
-    {kProphParamOsc2Lfo1Level,    MAIN(134), 0x7F,   0},
-    {kProphParamOsc3Lfo1Level,    MAIN(140), 0x7F,   0},
-    {kProphParamRing13Lfo1Level,  MAIN(146), 0x7F,   0},
-    {kProphParamRing23Lfo1Level,  MAIN(152), 0x7F,   0},
-    {kProphParamNoiseLfo1Level,   MAIN(158), 0x7F,   0},
-    {kProphParamOsc1Lfo2Level,    MAIN(129), 0x7F,   0},
-    {kProphParamOsc2Lfo2Level,    MAIN(135), 0x7F,   0},
-    {kProphParamOsc3Lfo2Level,    MAIN(141), 0x7F,   0},
-    {kProphParamRing13Lfo2Level,  MAIN(147), 0x7F,   0},
-    {kProphParamRing23Lfo2Level,  MAIN(153), 0x7F,   0},
-    {kProphParamNoiseLfo2Level,   MAIN(159), 0x7F,   0},
-    {kProphParamOsc2WheelLevel,   MAIN(131), 0x7F,   0},
-    {kProphParamOsc3WheelLevel,   MAIN(137), 0x7F,   0},
-    {kProphParamWheelCutoff,      MAIN(212), 0x7F,   0},
-    {kProphParamWheelResonance,   MAIN(222), 0x7F,   0},
-    {kProphParamPan,              MAIN(261), 0x7F,   0},
-    {kProphParamPanSpeed,         MAIN(262), 0x7F,   0},
-    {kProphParamPanDepth,         MAIN(263), 0x7F,   0},
-    {kProphParamLfo1Shape,        MAIN(161), 0x7F,  16},
-    {kProphParamLfo1Speed,        MAIN(163), 0x7F,   0},
-    {kProphParamLfo1Range,        MAIN(180), 0x7F,  28},
-    {kProphParamLfo1Delay,        MAIN(160), 0x7F,   0},
-    {kProphParamLfo1Offset,       MAIN(162), 0x7F,   0},
-    {kProphParamLfo1Trigger,      MAIN(168), 0x7F,  24},
-    {kProphParamLfo1Cutoff,       MAIN(216), 0x7F,   0},
-    {kProphParamLfo2Shape,        MAIN(171), 0x7F,  20},
-    {kProphParamLfo2Speed,        MAIN(173), 0x7F,   0},
-    {kProphParamLfo2Range,        MAIN(181), 0x7F,  31},
-    {kProphParamLfo2Delay,        MAIN(170), 0x7F,   0},
-    {kProphParamLfo2Offset,       MAIN(172), 0x7F,   0},
-    {kProphParamLfo2Trigger,      MAIN(178), 0x7F,  26},
-    {kProphParamLfo2Cutoff,       MAIN(217), 0x7F,   0},
-    {kProphParamOsc1Lfo1Pitch,    MAIN(31),  0x7F,   0},
-    {kProphParamOsc1Lfo1Width,    MAIN(45),  0x7F,   0},
-    {kProphParamOsc1Lfo2Pitch,    MAIN(32),  0x7F,   0},
-    {kProphParamOsc1Lfo2Width,    MAIN(46),  0x7F,   0},
-    {kProphParamOsc2Lfo1Pitch,    MAIN(65),  0x7F,   0},
-    {kProphParamOsc2Lfo1Width,    MAIN(79),  0x7F,   0},
-    {kProphParamOsc2Lfo2Pitch,    MAIN(66),  0x7F,   0},
-    {kProphParamOsc2Lfo2Width,    MAIN(80),  0x7F,   0},
-    {kProphParamOsc3Lfo1Pitch,    MAIN(99),  0x7F,   0},
-    {kProphParamOsc3Lfo1Width,    MAIN(113), 0x7F,   0},
-    {kProphParamOsc3Lfo2Pitch,    MAIN(100), 0x7F,   0},
-    {kProphParamOsc3Lfo2Width,    MAIN(114), 0x7F,   0},
+    {kProphParamVolume,         432,   0, false},
+    {kProphParamOsc1Octave,     158,   0, false},
+    {kProphParamOsc1Semitone,   159, -12, false},
+    {kProphParamOsc1Fine,       160, -64, false},
+    {kProphParamStdWave,        172,   0, true },
+    {kProphParamStdEdge,        173,   0, true },
+    {kProphParamStdWaveLevel,   174,   0, true },
+    {kProphParamStdRampLevel,   175,   0, true },
+    {kProphParamStdWaveForm,    176, -99, true },
+    {kProphParamOsc1Mix,        285,   0, false},
+    {kProphParamFilterType,     316,   0, false},
+    {kProphParamFilterTrim,     317,   0, false},
+    {kProphParamCutoff,         318,   0, false},
+    {kProphParamResonance,      329,   0, false},
+    {kProphParamAmpStart,       366,   0, false},
+    {kProphParamAmpAttack,      367,   0, false},
+    {kProphParamAmpAttackLevel, 368,   0, false},
+    {kProphParamAmpDecay,       369,   0, false},
+    {kProphParamAmpBreak,       370,   0, false},
+    {kProphParamAmpSlope,       371,   0, false},
+    {kProphParamAmpSustain,     372,   0, false},
+    {kProphParamAmpRelease,     373,   0, false},
 };
 
-static bool is_message(const uint8_t * m, size_t len, size_t want, uint8_t command) {
-    return (len == want) && (memcmp(m, kHeader, sizeof(kHeader)) == 0) && (m[COMMAND_AT] == command) && (m[want - 1] == 0xF7);
+// notes §1: each group of up to seven bytes follows a byte holding their top bits
+static size_t unpack(const uint8_t * in, size_t n, uint8_t * out, size_t room) {
+    size_t made = 0;
+
+    for (size_t i = 0; i < n;) {
+        uint8_t high = in[i++];
+
+        for (int k = 0; (k < 7) && (i < n) && (made < room); k++) {
+            out[made++] = (uint8_t)((in[i++] & 0x7F) | (((high >> k) & 1) << 7));
+        }
+    }
+
+    return made;
 }
 
-static void fresh_header(uint8_t * m, size_t len, uint8_t command) {
-    memcpy(m, kHeader, sizeof(kHeader));
-    m[DEVICE_AT]  = DEVICE;
-    m[COMMAND_AT] = command;
-    m[len - 1]    = 0xF7;
+static void pack(const uint8_t * in, uint8_t * out) {
+    for (size_t g = 0, o = 0; g < PROGRAM_BYTES; g += 7) {
+        uint8_t * high = &out[o++];
+
+        *high = 0;
+
+        for (size_t k = 0; (k < 7) && (g + k < PROGRAM_BYTES); k++) {
+            *high   |= (uint8_t)(((in[g + k] >> 7) & 1) << k);
+            out[o++] = in[g + k] & 0x7F;
+        }
+    }
 }
 
-// notes §1: a main dump starts a program, and the extension with its address completes it
+static void program_of(const uint8_t single[PROPH_SINGLE_LENGTH], uint8_t program[PROGRAM_BYTES]) {
+    memset(program, 0, PROGRAM_BYTES);
+    (void)unpack(single + PACKED_AT, PACKED_BYTES, program, PROGRAM_BYTES);
+}
+
+static void single_of(const uint8_t program[PROGRAM_BYTES], uint8_t single[PROPH_SINGLE_LENGTH]) {
+    memcpy(single, kHeader, sizeof(kHeader));
+    pack(program, single + PACKED_AT);
+    single[PROPH_SINGLE_LENGTH - 1] = 0xF7;
+}
+
+static bool korg_message(const uint8_t * m, size_t len, uint8_t command) {
+    return (len > 6) && (m[1] == 0x42) && ((m[2] & 0xF0) == 0x30) && (m[3] == 0x41) && (m[4] == command) && (m[len - 1] == 0xF7);
+}
+
+// notes §2: a program dump is a Single; a bank dump is split into its programs
 static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[PROPH_SINGLE_LENGTH], int count, int capacity) {
-    if ((count < capacity) && is_message(m, len, MAIN_LENGTH, MAIN_DUMP)) {
-        uint8_t * out = singles[count++];
+    static uint8_t programs[LARGEST_MESSAGE];
 
-        memset(out, 0, PROPH_SINGLE_LENGTH);
-        memcpy(out, m, MAIN_LENGTH);
-        fresh_header(out + EXT, EXT_LENGTH, EXT_DUMP);
-        out[EXT + BANK_AT]    = m[BANK_AT];
-        out[EXT + PROGRAM_AT] = m[PROGRAM_AT];
-    } else if (  (count > 0) && is_message(m, len, EXT_LENGTH, EXT_DUMP)
-              && (singles[count - 1][BANK_AT] == m[BANK_AT]) && (singles[count - 1][PROGRAM_AT] == m[PROGRAM_AT])) {
-        memcpy(singles[count - 1] + EXT, m, EXT_LENGTH);
+    if ((count < capacity) && (len == PROPH_SINGLE_LENGTH) && korg_message(m, len, PROGRAM_DUMP)) {
+        memcpy(singles[count], m, PROPH_SINGLE_LENGTH);
+        singles[count][2] = 0x30;
+        return count + 1;
+    }
+
+    if (korg_message(m, len, BANK_DUMP)) {
+        for (size_t at = 6; at <= 7; at++) {   // notes §2: the bank's header is not confirmed; take the start that splits evenly
+            size_t made = unpack(m + at, len - at - 1, programs, sizeof(programs));
+
+            if ((made >= PROGRAM_BYTES) && ((made % PROGRAM_BYTES) == 0)) {
+                for (size_t p = 0; (p < made) && (count < capacity); p += PROGRAM_BYTES) {
+                    single_of(&programs[p], singles[count++]);
+                }
+
+                break;
+            }
+        }
     }
     return count;
 }
@@ -281,7 +189,7 @@ static bool vlq(const uint8_t * d, size_t n, size_t * i, uint32_t * value) {
 
 // notes §2: every SysEx event of every track; an F7 event continues the message before it
 static int from_mid(const uint8_t * d, size_t n, uint8_t(*singles)[PROPH_SINGLE_LENGTH], int capacity) {
-    static uint8_t pending[PROPH_SINGLE_LENGTH + 1];
+    static uint8_t pending[LARGEST_MESSAGE];
     int            count = 0;
     size_t         i     = 14;
 
@@ -381,40 +289,39 @@ int proph_patch_read_file(const char * path, uint8_t(*singles)[PROPH_SINGLE_LENG
 }
 
 // notes §8: audio inputs are not built, and play as a Saw
-static double shape_from_type(int type) {
-    return (type == OSC_SQUARE) ? 0.5 : ((type == OSC_DOUBLE_SAW) ? 1.0 : 0.0);
+static bool standard_on_osc1(const uint8_t program[PROGRAM_BYTES]) {
+    return program[OSC_SET_AT] < STANDARD_SETS;
+}
+
+static int32_t stored_byte(const uint8_t program[PROGRAM_BYTES], size_t k) {
+    return (kCarried[k].low < 0) ? (int32_t)(int8_t)program[kCarried[k].at] : (int32_t)program[kCarried[k].at];
 }
 
 void proph_patch_from_single(const uint8_t single[PROPH_SINGLE_LENGTH], double normalized[kProphParamCount]) {
+    uint8_t program[PROGRAM_BYTES];
+
+    program_of(single, program);
+
     for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {
         int32_t steps = gProphParams[kCarried[k].paramId].stepCount;
-        int32_t value = (single[kCarried[k].at] & kCarried[k].mask) - kCarried[k].stored;
+        int32_t value = stored_byte(program, k) - kCarried[k].low;
 
+        if (kCarried[k].standard && !standard_on_osc1(program)) {
+            continue;   // notes §3: another oscillator, not modelled yet; OSC 1 keeps its controls
+        }
         value                           = (value < 0) ? 0 : ((value > steps) ? steps : value);
         normalized[kCarried[k].paramId] = (double)value / steps;
     }
-
-    normalized[kProphParamPanEffects] = ((single[MAIN(275)] >> 4) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamLfo1Fade]   = ((single[FADE_AT] >> 3) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamLfo2Fade]   = ((single[FADE_AT] >> 4) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamFm13]       = ((single[FADE_AT] >> 0) & 1) ? 1.0 : 0.0;   // the FM switches share the byte
-    normalized[kProphParamFm23]       = ((single[FADE_AT] >> 1) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamFmNoise]    = ((single[FADE_AT] >> 2) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamOneShot]    = ((single[MAIN(237)] >> 2) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamOscsBypass] = ((single[FADE_AT] >> 5) & 1) ? 1.0 : 0.0;
-    normalized[kProphParamPolyMode]   = ((single[MAIN(238)] & 0x03) == 1) ? 1.0 : 0.0;    // above these bits, the Unison voices
-    normalized[kProphParamEnvTrigger] = ((single[MAIN(235)] <= 33) || (single[MAIN(235)] == 38)) ? 1.0 : 0.0;
-    normalized[kProphParamReverbType] = (double)((single[MAIN(269)] >> 3) & 0x0F) / 15.0; // shares its byte with Early Reflections
-    normalized[kProphParamOscShape]   = shape_from_type(single[MAIN(22)]);
-    normalized[kProphParamOsc2Shape]  = shape_from_type(single[MAIN(56)] - 10);
-    normalized[kProphParamOsc3Shape]  = shape_from_type(single[MAIN(90)] - 20);
 }
 
 void proph_patch_name(const uint8_t single[PROPH_SINGLE_LENGTH], char name[PROPH_SINGLE_NAME_LENGTH + 1]) {
-    int n = PROPH_SINGLE_NAME_LENGTH;
+    uint8_t program[PROGRAM_BYTES];
+    int     n = PROPH_SINGLE_NAME_LENGTH;
+
+    program_of(single, program);
 
     for (int i = 0; i < PROPH_SINGLE_NAME_LENGTH; i++) {
-        uint8_t c = single[NAME_AT + i];
+        uint8_t c = program[NAME_AT + i];
 
         name[i] = ((c >= 32) && (c < 127)) ? (char)c : ' ';
     }
@@ -426,69 +333,44 @@ void proph_patch_name(const uint8_t single[PROPH_SINGLE_LENGTH], char name[PROPH
 }
 
 void proph_patch_to_single(const double normalized[kProphParamCount], const uint8_t * base, const char * name, uint8_t out[PROPH_SINGLE_LENGTH]) {
-    size_t len                                 = (name != NULL) ? strlen(name) : 0;
-    double was[kProphParamCount];
-    char   wasName[PROPH_SINGLE_NAME_LENGTH + 1] = "";
+    uint8_t program[PROGRAM_BYTES];
+    double  was[kProphParamCount];
+    size_t  len = (name != NULL) ? strlen(name) : 0;
+
+    memset(program, 0, sizeof(program));
 
     if (base != NULL) {
+        program_of(base, program);
         proph_patch_from_single(base, was);
-        proph_patch_name(base, wasName);
     }
-
-    if (base != NULL) {
-        memcpy(out, base, PROPH_SINGLE_LENGTH);
-    } else {
-        memset(out, 0, PROPH_SINGLE_LENGTH);
-    }
-    fresh_header(out, MAIN_LENGTH, MAIN_DUMP);
-    fresh_header(out + EXT, EXT_LENGTH, EXT_DUMP);
 
     for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {
         int32_t steps = gProphParams[kCarried[k].paramId].stepCount;
         long    value = lround(fmin(1.0, fmax(0.0, normalized[kCarried[k].paramId])) * steps);
 
-        // notes §4: a byte is kept as it came unless its parameter changed - it may hold more than the panel shows
+        if (kCarried[k].standard && !standard_on_osc1(program)) {
+            continue;
+        }
+
+        // notes §4: a byte is kept as it came unless its parameter changed
         if ((base != NULL) && (value == lround(was[kCarried[k].paramId] * steps))) {
             continue;
         }
-        out[kCarried[k].at] = (uint8_t)((out[kCarried[k].at] & ~kCarried[k].mask) | ((uint8_t)(value + kCarried[k].stored) & kCarried[k].mask));
+        program[kCarried[k].at] = (uint8_t)(value + kCarried[k].low);
     }
 
-    long reverbType = lround(fmin(1.0, fmax(0.0, normalized[kProphParamReverbType])) * 15.0);
-
-    if ((base == NULL) || (reverbType != lround(was[kProphParamReverbType] * 15.0))) {
-        out[MAIN(269)] = (uint8_t)((out[MAIN(269)] & 0x07) | ((uint8_t)reverbType << 3));
-    }
-    out[MAIN(275)] = (uint8_t)((out[MAIN(275)] & ~0x10) | ((normalized[kProphParamPanEffects] > 0.5) ? 0x10 : 0));
-    out[MAIN(237)] = (uint8_t)((out[MAIN(237)] & ~0x04) | ((normalized[kProphParamOneShot] > 0.5) ? 0x04 : 0));
-    out[FADE_AT]   = (uint8_t)((out[FADE_AT] & ~0x3F) | ((normalized[kProphParamOscsBypass] > 0.5) ? 0x20 : 0) | ((normalized[kProphParamLfo1Fade] > 0.5) ? 0x08 : 0) | ((normalized[kProphParamLfo2Fade] > 0.5) ? 0x10 : 0)
-                               | ((normalized[kProphParamFm13] > 0.5) ? 0x01 : 0) | ((normalized[kProphParamFm23] > 0.5) ? 0x02 : 0) | ((normalized[kProphParamFmNoise] > 0.5) ? 0x04 : 0));
-
-    if ((base == NULL) || ((normalized[kProphParamPolyMode] > 0.5) != (was[kProphParamPolyMode] > 0.5))) {
-        out[MAIN(238)] = (uint8_t)(((base != NULL) ? (out[MAIN(238)] & 0x7C) : 0x40) | ((normalized[kProphParamPolyMode] > 0.5) ? 1 : 2));
-    }
-
-    if ((base == NULL) || ((normalized[kProphParamEnvTrigger] > 0.5) != (was[kProphParamEnvTrigger] > 0.5))) {
-        out[MAIN(235)] = (normalized[kProphParamEnvTrigger] > 0.5) ? 32 : 34;
-    }
-
-    for (size_t i = 0; (base == NULL || strcmp(wasName, (name != NULL) ? name : "") != 0) && (i < PROPH_SINGLE_NAME_LENGTH); i++) {
+    for (size_t i = 0; (name != NULL) && (i < PROPH_SINGLE_NAME_LENGTH); i++) {
         char c = (i < len) ? name[i] : ' ';
 
-        out[NAME_AT + i] = ((c >= 32) && (c < 127)) ? (uint8_t)c : ' ';
+        program[NAME_AT + i] = ((c >= 32) && (c < 127)) ? (uint8_t)c : ' ';
     }
 
-    proph_patch_address(out, 0);
+    single_of(program, out);
 }
 
 void proph_patch_address(uint8_t single[PROPH_SINGLE_LENGTH], int number) {
-    uint8_t bank    = (number > 0) ? (uint8_t)((number - 1) / PROPH_BANK_SIZE) : 0;
-    uint8_t program = (number > 0) ? (uint8_t)((number - 1) % PROPH_BANK_SIZE) : 0;
-
-    single[BANK_AT]          = bank;
-    single[PROGRAM_AT]       = program;
-    single[EXT + BANK_AT]    = bank;
-    single[EXT + PROGRAM_AT] = program;
+    (void)single;   // notes §1: a program dump carries no address
+    (void)number;
 }
 
 void proph_patch_init_single(uint8_t out[PROPH_SINGLE_LENGTH]) {
@@ -499,9 +381,6 @@ void proph_patch_init_single(uint8_t out[PROPH_SINGLE_LENGTH]) {
     }
 
     proph_patch_to_single(values, NULL, "Init", out);
-    out[MAIN(22)] = OSC_SAW;
-    out[MAIN(56)] = OSC_SAW + 10;
-    out[MAIN(90)] = OSC_SAW + 20;
 }
 
 bool proph_patch_save_file(const char * path, const uint8_t single[PROPH_SINGLE_LENGTH]) {
@@ -534,14 +413,6 @@ static int by_name(const void * a, const void * b) {
 
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
-static uint8_t gPresets[PROPH_PRESETS][PROPH_SINGLE_LENGTH];
-static char    gPresetNames[PROPH_PRESETS][PROPH_SINGLE_NAME_LENGTH + 1];
-static bool    gPresetsRead;
-static time_t  gPresetsModified;
-
-void proph_preset_label(int number, char * out, size_t len) {
-    snprintf(out, len, "%c%03d", 'A' + ((number - 1) / PROPH_BANK_SIZE), (number - 1) % PROPH_BANK_SIZE);   // the instrument counts from 000
-}
 
 #if defined (__linux__)
 #include "synthlibPluginFiles.h"
@@ -555,6 +426,7 @@ const char * proph_presets_path(void) {
     if (synthlib_plugin_user_bank((const void *)proph_presets_path, 4, "AllAlike Presets", "ProphAlike", path, sizeof(path))) {
         return path;
     }
+
     if (!synthlib_plugin_library_dir((const void *)proph_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
@@ -562,6 +434,7 @@ const char * proph_presets_path(void) {
     return path;
 }
 #else
+
 const char * proph_presets_path(void) {
     static char path[1024];
 
@@ -578,97 +451,6 @@ static void fill_and_address(uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]
         }
         proph_patch_address(singles[i], i + 1);
     }
-}
-
-static void read_presets(void) {
-    static uint8_t found[PROPH_PRESETS][PROPH_SINGLE_LENGTH];
-    int            count = proph_patch_read_file(proph_presets_path(), found, PROPH_PRESETS);
-
-    fill_and_address(found, count);
-    memcpy(gPresets, found, sizeof(gPresets));
-
-    for (int i = 0; i < PROPH_PRESETS; i++) {
-        proph_patch_name(gPresets[i], gPresetNames[i]);
-    }
-}
-
-static time_t presets_modified(void) {
-    struct stat st;
-
-    return (stat(proph_presets_path(), &st) == 0) ? st.st_mtime : 0;
-}
-
-bool proph_presets_refresh(void) {
-    time_t modified = presets_modified();
-
-    if (gPresetsRead && (modified == gPresetsModified)) {
-        return false;
-    }
-    gPresetsRead     = true;
-    gPresetsModified = modified;
-    read_presets();
-    return true;
-}
-
-const uint8_t * proph_presets_single(int number) {
-    return gPresets[((number >= 1) && (number <= PROPH_PRESETS)) ? (number - 1) : 0];
-}
-
-const char * proph_presets_name(int number) {
-    return ((number >= 1) && (number <= PROPH_PRESETS)) ? gPresetNames[number - 1] : "";
-}
-
-static bool write_all(const char * path, const uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(singles, PROPH_SINGLE_LENGTH, PROPH_PRESETS, f) == PROPH_PRESETS;
-    return (fclose(f) == 0) && ok;
-}
-
-static bool write_presets(void) {
-    char folder[1024];
-    bool ok;
-
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER);
-
-    for (char * p = folder + 1; *p != '\0'; p++) {
-        if (*p == '/') {
-            *p = '\0';
-            mkdir(folder, 0755);
-            *p = '/';
-        }
-    }
-
-    mkdir(folder, 0755);
-    ok               = write_all(proph_presets_path(), (const uint8_t(*)[PROPH_SINGLE_LENGTH]) gPresets);
-    gPresetsModified = presets_modified();
-
-    for (int i = 0; i < PROPH_PRESETS; i++) {
-        proph_patch_name(gPresets[i], gPresetNames[i]);
-    }
-
-    return ok;
-}
-
-bool proph_presets_store(int number, const uint8_t single[PROPH_SINGLE_LENGTH]) {
-    if ((number < 1) || (number > PROPH_PRESETS)) {
-        return false;
-    }
-    (void)proph_presets_refresh();   // another instance's store is kept
-    memcpy(gPresets[number - 1], single, PROPH_SINGLE_LENGTH);
-    proph_patch_address(gPresets[number - 1], number);
-    return write_presets();
-}
-
-bool proph_presets_store_all(const uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]) {
-    memcpy(gPresets, singles, sizeof(gPresets));
-    fill_and_address(gPresets, PROPH_PRESETS);
-    gPresetsRead = true;
-    return write_presets();
 }
 
 // notes §6: in file order from A000; what is left over is Init
@@ -711,7 +493,101 @@ int proph_presets_read_folder(const char * folder, uint8_t singles[PROPH_PRESETS
     return count;
 }
 
+// ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
+
+static const char * (*gStartFolder)(void);
+static void         (*gChanged)(int bank, int to);
+
+static const char * start_folder(void) {
+    return (gStartFolder != NULL) ? gStartFolder() : proph_patch_sounds_folder();
+}
+
+static void banks_changed(int bank, int to) {
+    if (gChanged != NULL) {
+        gChanged(bank, to);
+    }
+}
+
+static void init_single(uint8_t * out) {
+    proph_patch_init_single(out);
+}
+
+static void address_single(uint8_t * single, int number) {
+    proph_patch_address(single, number);
+}
+
+static void name_single(const uint8_t * single, char * out) {
+    proph_patch_name(single, out);
+}
+
+static int read_singles(const char * path, uint8_t * singles, int capacity) {
+    return proph_patch_read_file(path, (uint8_t(*)[PROPH_SINGLE_LENGTH]) singles, capacity);
+}
+
+tPresetBanks * proph_presets(void) {
+    static tPresetBanks * pb;
+
+    if (pb == NULL) {
+        pb = preset_banks_create(&(tPresetBanksDesc){
+            .title         = "ProphAlike",
+            .singleLength  = PROPH_SINGLE_LENGTH,
+            .nameLength    = PROPH_SINGLE_NAME_LENGTH,
+            .bankSize      = PROPH_BANK_SIZE,
+            .minBanks      = PROPH_FACTORY_BANKS,
+            .maxBanks      = PROPH_MAX_BANKS,
+            .numberedBanks = false,
+            .path          = proph_presets_path,
+            .initSingle    = init_single,
+            .address       = address_single,
+            .name          = name_single,
+            .readFile      = read_singles,
+            .startFolder   = start_folder,
+            .changed       = banks_changed,
+        });
+    }
+    return pb;
+}
+
+void proph_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
+    gStartFolder = startFolder;
+    gChanged     = changed;
+}
+
+void proph_preset_label(int number, char * out, size_t len) {
+    char letters[8];
+
+    preset_banks_letters(((number - 1) / PROPH_BANK_SIZE) + 1, letters, sizeof(letters));
+    snprintf(out, len, "%s%03d", letters, ((number - 1) % PROPH_BANK_SIZE));   // the instrument counts from 000
+}
+
+int proph_presets_banks(void) {
+    return preset_banks_banks(proph_presets());
+}
+
+int proph_presets_count(void) {
+    return preset_banks_count(proph_presets());
+}
+
+bool proph_presets_refresh(void) {
+    return preset_banks_refresh(proph_presets());
+}
+
+const uint8_t * proph_presets_single(int number) {
+    return preset_banks_single(proph_presets(), number);
+}
+
+const char * proph_presets_name(int number) {
+    return preset_banks_name(proph_presets(), number);
+}
+
+bool proph_presets_store(int number, const uint8_t single[PROPH_SINGLE_LENGTH]) {
+    return preset_banks_store(proph_presets(), number, single);
+}
+
+bool proph_presets_store_all(const uint8_t singles[][PROPH_SINGLE_LENGTH], int count) {
+    return preset_banks_store_all(proph_presets(), (const uint8_t *)singles, count);
+}
+
 bool proph_presets_write_file(const char * path) {
-    (void)proph_presets_refresh();
-    return write_all(path, (const uint8_t(*)[PROPH_SINGLE_LENGTH]) gPresets);
+    return preset_banks_write_file(proph_presets(), path);
 }

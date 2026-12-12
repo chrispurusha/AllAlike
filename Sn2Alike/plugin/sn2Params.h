@@ -314,4 +314,8 @@ void sn2_controls_sound(const double * values, double tempo, tSn2Sound * sound);
 // A value in its unit, from every parameter's normalised value; false where its number says it best
 bool sn2_param_units(uint32_t id, const double * values, char * out, size_t len);
 
+// Draw notes §17: an envelope stage's time in seconds and its level, from its dial
+double sn2_env_view_seconds(uint32_t paramId, double normalized, void * user);
+double sn2_env_view_level(uint32_t paramId, double normalized, void * user);
+
 #endif // __TI_PARAMS_H__

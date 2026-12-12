@@ -23,6 +23,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "envelopeView.h"
+#include "synthlibTap.h"
 #define SN2_CANVAS_W    (780.0)
 #define SN2_CANVAS_H    (560.0)   // four rows of controls under the tabs, as Nl3Alike
 
@@ -45,6 +47,7 @@ typedef struct {
     double              colour[3];
     const tSn2Control * controls;
     uint32_t            count;
+    const tEnvelope *   envelope;   // notes §17: drawn in columns at the section's start; NULL for none
 } tSn2Section;
 
 typedef struct {
@@ -57,6 +60,8 @@ typedef struct {
 typedef struct {
     uint32_t paramId;
     double   normalized;
+    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
+    double   normalized2;
 } tSn2Edit;
 
 void sn2_draw_init(void);
@@ -74,9 +79,10 @@ void sn2_draw_set_display(tSn2DialDisplay display);
 typedef bool (*tSn2UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
 void sn2_draw_set_units(tSn2UnitText units);
 void sn2_draw_set_clip(bool on);
-void sn2_draw_set_link_busy(bool busy); // Link on, the instrument another instance's
-void sn2_draw_read_hardware(void);      // Presets > Read from Hardware
-void sn2_draw_read_tick(void);          // from the panel's sync
+void sn2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §18: the meters and the oscilloscope
+void sn2_draw_set_link_busy(bool busy);                                           // Link on, the instrument another instance's
+void sn2_draw_read_hardware(void);                                                // Presets > Read from Hardware
+void sn2_draw_read_tick(void);                                                    // from the panel's sync
 void sn2_draw_set_mouse(double x, double y);
 void sn2_draw_frame(int pixelWidth, int pixelHeight);
 bool sn2_draw_menu_active(void);
@@ -85,8 +91,9 @@ bool sn2_draw_menu_active(void);
 // nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
 bool sn2_draw_press(double x, double y, tSn2Edit * edit, bool * grabbed);
 bool sn2_draw_drag_by(double dx, double dy, tSn2Edit * edit);
-bool sn2_draw_drag_to(double x, double y, tSn2Edit * edit);   // Rotary: the pointer's own position
-void sn2_draw_release(double x, double y, tSn2Edit * edit);   // a menu choice is taken here
+bool sn2_draw_drag_to(double x, double y, tSn2Edit * edit); // Rotary: the pointer's own position
+void sn2_draw_release(double x, double y, tSn2Edit * edit);
+bool sn2_draw_keeps_pointer(void);                          // notes §17: an envelope's point is held   // a menu choice is taken here
 bool sn2_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
 void sn2_draw_scroll(double dy);
 

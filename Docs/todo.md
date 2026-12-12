@@ -14,15 +14,24 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Browse folder: an index (path, modification time, names, categories) beside the presets, rescanned only when the folder changes
 - Store to next empty slot, beside Store Preset, so a kept sound never lands on an occupied one
 - Import no longer replaces the presets: becomes "Replace All Presets..." (confirmed, the presets file backed up first) once the browse folder exists
-- If import stays as an add: append from the first empty bank, a file per bank, skip singles identical apart from their address, report what was added - and the fixed preset counts (TiAlike 23 banks) would have to grow
+- Add Banks / Move / Remove Bank (owner 2026-12-11): BUILT 12-11 in TiAlike, Sn2Alike, Nl3Alike and ProphAlike through SynthLib's presetBanks (banks past the instrument's run on AA, AB ... or 9, 10 ..., up to 128); Pulse2Alike left as it is for now (owner 12-11: needs thought - P001-P500 has no banks). Still open: skip sounds identical apart from their address
 
 ## Controllers, every Alike
 
 - Performance controllers per frame (owner 11-16): BUILT 11-16 in Nl3Alike (wheel, bend, pressure), Sn2Alike (wheel, bend), TiAlike (bend through Sostenuto), UltraAlike (bend, wheel, pedal) - SynthLib synthlibCtlPoints.h; Pulse2Alike still takes a block's last value (its engines render a whole block each - the loop needs splitting at the points); each instrument's own smoothing measured only for the NL3 (8 steps over 6.5 ms)
 
+## The look (owner 2026-12-11), every Alike and G2Alike; drawn in SynthLib so all share it
+- Design for alternatives: a new kind of dial, button, meter etc. is added as another drawing beside the old (as Classic / Shaded Look are), never by replacing one
+- Buttons: slightly rounded corners, not so round that the text no longer fits; try them without the black rectangle round them
+- Buttons: a 3D look when up; while held down, look pressed (shadows; move the text if that helps)
+- Consistent lighting: one light source for dials, buttons, LEDs and meters; textured window backgrounds, maybe with a choice of colour schemes
+- Smoother animation between dial values where a dial has few discrete steps
+- Envelopes drawn wherever there are envelopes, curves included, with draggable points as shaded (3D) circles, dials kept beside them; Korg's envelopes have more stages. Start from G2Alike's EnvADSR drawing and improve on it; look in the reference repo for anything useful. Layouts may need to change, even a tab of their own for envelopes
+- Waves drawn for the oscillators, and LFO shapes, in the Alikes
+
 ## Panels, every Alike
-- A small live oscilloscope on each Alike (owner 2026-11-22): the output, steady on a rising zero crossing near the lowest sounding note's period; fed by a lock-free tap of the last few blocks, drawn only while the panel is visible. One shared piece for all
-- Level meters on each Alike (owner 2026-11-22), as G2Alike's if its meter can be shared: output first, then voices / filter / effects where a panel has the stages (Sn2Alike's todo has the list); peak with a hold, clip as now
+- A small live oscilloscope on each Alike (owner 2026-11-22; 12-11: single cycles, at the end of the chain but before delay and reverb, maybe G2Alike too, in the new look): the output, steady on a rising zero crossing near the lowest sounding note's period; fed by a lock-free tap of the last few blocks, drawn only while the panel is visible. One shared piece for all. BUILT 2026-12-12 on all five (SynthLib synthlibTap + meterView): the voices before the effects; G2Alike BUILT 12-12 too (top bar, the output, cycle found without a note)
+- Level meters on each Alike (owner 2026-11-22; 12-11: at key points, in the new look), as G2Alike's if its meter can be shared: output first, then voices / filter / effects where a panel has the stages (Sn2Alike's todo has the list); peak with a hold, clip as now. Output and voices BUILT 2026-12-12 on all five; next per-stage (filter, effects)
 - Dial values in their units wherever the law is known (owner 2026-11-22): volume in dB, times in ms and s, rates in Hz, cutoff in Hz, pitch in semitones and cents - on the panel and in the host's parameter text alike. Sn2Alike, Nl3Alike and TiAlike BUILT 11-22 (`*_param_units`, shown while dragging too); next Pulse2Alike and ModAlike (their todos ask for it). One place per plug-in (`param_text`), from the engine's own law, never a second copy of it
 - Dial text overlapping the next control's: BUILT 2026-11-22 in all eight panels - labels and values shrink to fit (`fitted_text`); seen on a first or a busy page of each, look again at extremes
 - HARDWARE: Channel is a list in Nl3Alike, Pulse2Alike and Sn2Alike, and Nl3Alike's Device is SysEx ID, a list (2026-11-22)
@@ -72,6 +81,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## New plug-ins
 
+- G2 player (CT 2026-12-12): a plug-in that plays G2 patches and performances without the modular editing - a panel like the Alikes' (patch browser, the eight morphs / variation, volume, Voices), on G2AlikeMaths' engine; light enough for the MPC and Force (do-mpc, no editor) and similar hosts. G2Alike's plug-in already plays the engine; what is new is the small panel, a preset list from patch folders, and the editor-less build
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
 - Next week (CT 2026-12-10): optimisations and architecture across the Alikes; hardware-patch mode (Pulse2Alike first: Link sending presets on host program change, editor-closed Link); GUI (filmstrip dials, ideas only from JUCE - AGPLv3); ProphAlike; UltraAlike filters; OneShot compressor/EQ
 - Hardware-patch plug-ins (CT 2026-12-10, idea): separate variants built from each Alike's sources (e.g. Pulse2Alike HW: same panel, parameters and presets, no engine; MIDI port per instance, sends the sound on load and program change; later the instrument's audio from an input, GenBridge-style), rather than a mode inside the instrument; instruments with no Alike (Minitaur, Z1) via SynthPatchLibEdit's layouts, once that code is in SynthLib

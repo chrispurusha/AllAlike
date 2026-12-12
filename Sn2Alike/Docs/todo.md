@@ -21,6 +21,7 @@ Against the instrument:
 - Attack 127 reads 19.1 s by the law against about 13 s measured once
 
 ## First
+- CPU on the MPC (owner 2026-12-11): Sn2Alike uses a lot of it there - profile and cut it
 - **Fixed-point option** - BUILT 2026-11-22; its words are the instrument's own (sn2Fixed notes §8). Still to do: aftertouch, VCO drift, Constant Gate (no program uses it; on the instrument it sounds from the moment it is loaded)
 - LFO settings by the instrument's names (owner 11-22): Freewheel/Keysync (done), delay sync, delay fade/gate, delay fade in/out, sync on/off - check each against the panel and program bytes (Delay Trigger bytes 169/179 are still unread)
 - Oscillator Sync, Sync Skew, Formant Width and Env 3 / wheel to Sync BUILT in FLOAT 2026-11-22 (sn2Osc notes §5-§7, checked against FIXED; the wheel checked against FIXED). Still: the restart's softening above 8 kHz (ours up to 1.8 dB bright); square above Sync 120 (1.7 dB low at 127); A007's release tail stops sooner than FIXED's
