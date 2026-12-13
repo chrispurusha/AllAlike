@@ -215,7 +215,10 @@ cords), its level and pan are the zone's as before, moved only by what Volume an
 bends it directly. A loose sample's dials hold no preset's values, so they are its own; an .exb's are moved from its
 first voice, as an E4B's. Checked: Saw Basses' first preset, Freq 70 and a FEnv+ -> FilFreq cord at 80, the spectral
 centroid falls 1433 -> 217 Hz over the note; with the cord at 0 it stays near 150 Hz. An .exb's filter envelope is
-read (SynthLib emuBank notes §5); its cords are not yet, so it needs one patched.
+read (SynthLib emuBank notes §5); its cords are not yet, so it needs one patched. Every modulation page acts on such a voice whatever its source holds -
+an envelope it lacks is an empty one for the ENV dials to fill (uaModDials notes §4). Checked on a loose saw: FEnv
+decay through FEnv+ -> FilFreq 80 at Freq 60 takes the centroid 4630 -> 300 Hz; LFO 1 at rate 40 through a cord to
+FilFreq swings it 160-1020 Hz.
 
 ## 27. Pitch followed while a note sounds
 Tune, Fine, Root Key (a loose sample's) and Non-Transpose are read again every block: a voice keeps the step and

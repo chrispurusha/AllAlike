@@ -22,3 +22,9 @@ stored (checked: renders identical with the dials applied and ignored).
 A zone holding no filter (a loose sample, SFZ, Emulator X) shows Type 4-Pole LP, Freq 255 and Q 0 - fully open - so
 the dials start where such a sample sounds unfiltered; `ua_mod_dials_filter_type` gives the type a Type dial names,
 0xFF for Other (uaBankVoice notes §26).
+
+Likewise a zone with no filter or auxiliary envelope of its own (a loose sample; an SFZ, whose envelopes are in seconds)
+shows each at rest - every rate and level 0 - and applying the dials gives it an empty one to fill, so the ENV page
+acts on any source (owner, 2026-12-13: every modulation dial should work whatever the source holds). An empty
+envelope's output is 0, as an absent one's was. LFOs, lags and cords never needed the source to hold them.
+

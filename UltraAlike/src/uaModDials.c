@@ -95,6 +95,10 @@ void ua_mod_dials_from_zone(const tEmuZone * zone, tUaModDials * out) {
     }
 
     for (int e = 0; e < UA_MOD_ENVS; e++) {
+        if (!env[e]->present || env[e]->seconds) {   // notes §4: none of its own (or an SFZ's, in seconds) - an empty one
+            continue;
+        }
+
         for (int s = 0; s < EMU_ENV_STAGES; s++) {
             out->envRate[e][s]  = clamp((int)lround(env[e]->time[s] * 254.0), 0, 127);
             out->envLevel[e][s] = clamp((int)lround(env[e]->level[s]), -100, 100);
@@ -127,6 +131,12 @@ void ua_mod_dials_apply(tEmuZone * zone, const tUaModDials * dials, const tUaMod
     zone->filter.q    = (uint8_t)clamp(zone->filter.q + dials->q - ref->q, 0, 127);
 
     for (int e = 0; e < UA_MOD_ENVS; e++) {
+        if (!env[e]->present || env[e]->seconds) {   // notes §4: an empty envelope for the dials to fill
+            *env[e] = (tEmuEnvelope){
+                .present = true
+            };
+        }
+
         for (int s = 0; s < EMU_ENV_STAGES; s++) {
             int rate = dials->envRate[e][s] - ref->envRate[e][s];
             int lvl  = dials->envLevel[e][s] - ref->envLevel[e][s];
