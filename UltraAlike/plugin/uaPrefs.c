@@ -19,30 +19,15 @@
 #include <stdlib.h>
 
 #include "prefs.h"
+#include "synthlibPanelUi.h"
 #include "uaPrefs.h"
 
-#define PREF_DIAL_MODE      "dialMode"
 #define PREF_AUDITION       "auditionOnBrowse"
 #define PREF_LAST_FOLDER    "lastFolder"
 #define DEFAULT_FOLDER      "/Users/Shared"
 
-static tDialMode gDialMode = eDialModeVertical;
-static bool      gAudition = true;
-static char      gLastFolder[2048];
-
-tDialMode ua_dial_mode(void) {
-    return gDialMode;
-}
-
-void ua_set_dial_mode(tDialMode mode) {
-    gDialMode = mode;
-    prefs_set_int(PREF_DIAL_MODE, (long)mode);
-}
-
-void ua_set_knob_style(tDialStyle style) {
-    set_dial_style(style);
-    prefs_set_int("knobStyle", (long)style);
-}
+static bool gAudition = true;
+static char gLastFolder[2048];
 
 bool ua_audition_on_browse(void) {
     return gAudition;
@@ -71,14 +56,9 @@ void ua_prefs_init(void) {
         return;
     }
     done      = true;
-    prefs_init("UltraAlike");
-    long         mode   = prefs_get_int(PREF_DIAL_MODE, (long)eDialModeVertical);
+    synthlib_panel_ui_prefs_init("UltraAlike");   // the prefs file, the dial mode and the look
     const char * folder = prefs_get_string(PREF_LAST_FOLDER, DEFAULT_FOLDER);
 
-    if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
-        gDialMode = (tDialMode)mode;
-    }
-    set_dial_style((prefs_get_int("knobStyle", (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
     gAudition = prefs_get_int(PREF_AUDITION, 1) != 0;
     snprintf(gLastFolder, sizeof(gLastFolder), "%s", (folder != NULL) ? folder : DEFAULT_FOLDER);
 }

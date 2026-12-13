@@ -369,41 +369,42 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
     }
 }
 
-#define DIAL(id, label)             {id, label, eOsControlDial, NULL}
-#define CHOICE(id, label, names)    {id, label, eOsControlChoice, names}
-#define TOGGLE(id, label)           {id, label, eOsControlToggle, kOffOn}
+// the steps come from the parameter table (synthlib_panel_ui_set_steps), the text from os_param_text
+#define DIAL(id, label)             {id, label, eSynthLibControlDial, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
+#define CHOICE(id, label, names)    {id, label, eSynthLibControlChoice, 0, 0.0, 1.0, NULL, names, {0, 0, 0}}
+#define TOGGLE(id, label)           {id, label, eSynthLibControlToggle, 0, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}}
 #define COUNT(a)                    (sizeof(a) / sizeof((a)[0]))
 
-static const tOsControl kPitch[]     = {
+static const tSynthLibControl kPitch[]        = {
     DIAL(kOsParamTune,   "Tune"), DIAL(kOsParamFine,    "Fine"), TOGGLE(kOsParamKeyTrack, "Keys"), DIAL(kOsParamRootKey, "Root"),
     DIAL(kOsParamLowKey, "Low"),  DIAL(kOsParamHighKey, "High"),
 };
-static const tOsControl kPlay[]      = {
+static const tSynthLibControl kPlay[]         = {
     CHOICE(kOsParamMode, "Mode", kModes), CHOICE(kOsParamVoices, "Voices", kVoices), TOGGLE(kOsParamReverse, "Reverse"),
 };
-static const tOsControl kTrim[]      = {
+static const tSynthLibControl kTrim[]         = {
     DIAL(kOsParamDelay, "Delay"), DIAL(kOsParamStart, "Start"), DIAL(kOsParamEnd, "End"), TOGGLE(kOsParamSnap, "Snap"),
 };
-static const tOsControl kOutput[]    = {
+static const tSynthLibControl kOutput[]       = {
     DIAL(kOsParamNormalise, "Normalise"), DIAL(kOsParamVelocity, "Velocity"), DIAL(kOsParamPan, "Pan"), DIAL(kOsParamVolume, "Volume"),   // the signal's order
 };
 
-static const tOsControl kEnvelope[]  = {
+static const tSynthLibControl kEnvelope[]     = {
     CHOICE(kOsParamEnvMode, "Type",   kEnvModes),           DIAL(kOsParamAttack, "Attack"),            DIAL(kOsParamHold, "Hold"),
     DIAL(kOsParamDecay,     "Decay"), DIAL(kOsParamSustain, "Sustain"),          DIAL(kOsParamRelease, "Release"),
 };
-static const tOsControl kCurves[]    = {
+static const tSynthLibControl kCurves[]       = {
     DIAL(kOsParamAttackCurve, "Attack"), DIAL(kOsParamDecayCurve, "Decay"), DIAL(kOsParamReleaseCurve, "Release"),
 };
-static const tOsControl kStretch[]   = {
+static const tSynthLibControl kStretch[]      = {
     DIAL(kOsParamStretch, "Stretch"), TOGGLE(kOsParamSync,        "Sync"), DIAL(kOsParamBaseTempo, "BPM"),
     DIAL(kOsParamProtect, "Protect"), TOGGLE(kOsParamProtectSnap, "Snap"),
 };
 
-static const tOsControl kFilter[]    = {
+static const tSynthLibControl kFilter[]       = {
     TOGGLE(kOsParamFilter, "On"), DIAL(kOsParamLowCut, "Low Cut"), DIAL(kOsParamHighCut, "High Cut"), CHOICE(kOsParamSlope, "Slope", kSlopes),
 };
-static const tOsControl kSaturate[]  = {
+static const tSynthLibControl kSaturate[]     = {
     TOGGLE(kOsParamSaturate, "On"),     CHOICE(kOsParamSatMode, "Mode", kSatModes),             DIAL(kOsParamSatGain, "Gain"),
     DIAL(kOsParamSatWarmth,  "Warmth"), DIAL(kOsParamSatHf,     "HF"),  DIAL(kOsParamSatOutput, "Output"),
 };
@@ -415,19 +416,16 @@ static const tOsControl kSaturate[]  = {
 #define COLOUR_STRETCH       {0.80, 0.55, 0.85}
 #define COLOUR_FILTER        {0.45, 0.80, 0.75}
 #define COLOUR_SATURATION    {0.90, 0.45, 0.40}
-static const tOsSection kMainPage[]  = {
-    {"PITCH",      COLOUR_PITCH,       kPitch,    COUNT(kPitch)   },
-    {"PLAY",       RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay)    },
-    {"TRIM",       COLOUR_TRIM,        kTrim,     COUNT(kTrim)    },
-    {"OUTPUT",     RGB_SECTION_OUTPUT, kOutput,   COUNT(kOutput)  },
-    {"ENVELOPE",   COLOUR_ENVELOPE,    kEnvelope, COUNT(kEnvelope)},
-    {"CURVE",      COLOUR_CURVE,       kCurves,   COUNT(kCurves)  },
-    {"STRETCH",    COLOUR_STRETCH,     kStretch,  COUNT(kStretch) },
-    {"FILTER",     COLOUR_FILTER,      kFilter,   COUNT(kFilter)  },
-    {"SATURATION", COLOUR_SATURATION,  kSaturate, COUNT(kSaturate)},
+const tSynthLibSection        gOsSections[]   = {
+    {"PITCH",      COLOUR_PITCH,       kPitch,    COUNT(kPitch),    false, {0, 0, 0}, NULL},
+    {"PLAY",       RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     false, {0, 0, 0}, NULL},
+    {"TRIM",       COLOUR_TRIM,        kTrim,     COUNT(kTrim),     false, {0, 0, 0}, NULL},
+    {"OUTPUT",     RGB_SECTION_OUTPUT, kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL},
+    {"ENVELOPE",   COLOUR_ENVELOPE,    kEnvelope, COUNT(kEnvelope), false, {0, 0, 0}, NULL},
+    {"CURVE",      COLOUR_CURVE,       kCurves,   COUNT(kCurves),   false, {0, 0, 0}, NULL},
+    {"STRETCH",    COLOUR_STRETCH,     kStretch,  COUNT(kStretch),  false, {0, 0, 0}, NULL},
+    {"FILTER",     COLOUR_FILTER,      kFilter,   COUNT(kFilter),   false, {0, 0, 0}, NULL},
+    {"SATURATION", COLOUR_SATURATION,  kSaturate, COUNT(kSaturate), false, {0, 0, 0}, NULL},
 };
 
-const tOsPage           gOsPages[]   = {
-    {"SAMPLE", kMainPage, COUNT(kMainPage)},
-};
-const uint32_t          gOsPageCount = COUNT(gOsPages);
+const uint32_t                gOsSectionCount = COUNT(gOsSections);

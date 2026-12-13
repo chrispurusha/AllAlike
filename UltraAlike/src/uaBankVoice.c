@@ -173,6 +173,10 @@ static void start_zones(tUaBankVoices * v, const tEmuPreset * preset, const tUaE
             .age     = v->started++,
         };
         ua_eos_env_start(&voice->env, was);
+
+        if (!play->loose && zone->filter.present) {   // notes §15
+            ua_filter_set(&voice->filter, zone->filter.type, zone->filter.freq / 255.0, zone->filter.q, v->hostRate);
+        }
     }
 }
 
@@ -317,6 +321,10 @@ void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left
                 float  l, r;
 
                 read_frame(voice, &l, &r);
+
+                if (voice->filter.stages > 0) {   // notes §15
+                    ua_filter_process(&voice->filter, &l, (right != NULL) ? &r : NULL);
+                }
                 left[at + i]    += l * f * gainL[i] * (float)voice->panL;
 
                 if (right != NULL) {

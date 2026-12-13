@@ -76,6 +76,16 @@ static const uint8_t gControllerUid[16] = {0x2B, 0xE4, 0x1E, 0xF9, 0xA5, 0x0F, 0
 #define TAIL_WAIT_MS           (100)     // notes §18: a load gives the audio thread this long to take the tail
 #define ENGINE_FRAMES          (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
+// notes §20a: the MPC build plays FLOAT only - FIXED costs five times as much
+static bool fixed_maths(double normalized) {
+#ifdef SYNTHLIB_NO_EDITOR
+    (void)normalized;
+    return false;
+#else
+    return normalized >= 0.5;
+#endif
+}
+
 typedef struct {
     uint32_t offset;
     uint8_t  note;
@@ -157,8 +167,8 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     snprintf(t->soundName, sizeof(t->soundName), "Init");
     sn2_voices_init(&t->voices);
     sn2_arp_reset(&t->arp);
-    sn2_voices_set_clean(&t->voices, t->values[kSn2ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
-    sn2_voices_set_fixed(&t->voices, t->values[kSn2ParamArithmetic] >= 0.5);  // sn2Twin notes §9
+    sn2_voices_set_clean(&t->voices, t->values[kSn2ParamAntiAlias] >= 0.5);        // voices notes §17: On unless the host says otherwise
+    sn2_voices_set_fixed(&t->voices, fixed_maths(t->values[kSn2ParamArithmetic])); // sn2Twin notes §9
     sn2_effects_reset(&t->effects);
     sn2_voices_init(&t->tailVoices);
     sn2_voices_set_fixed(&t->tailVoices, true);   // notes §18: its own twins, allocated here and not on the audio thread
@@ -409,7 +419,7 @@ static tSn2Sound make_sound(const tSn2Plugin * t) {
     if (t->values[kSn2ParamArpOn] >= 0.5) {
         sound.pedal = false;   // notes §19: with the arpeggiator on the pedal latches it, and holds no voice
     }
-    sound.fixedPoint = t->values[kSn2ParamArithmetic] >= 0.5;   // sn2Twin notes §9: the program's words for the host side
+    sound.fixedPoint = fixed_maths(t->values[kSn2ParamArithmetic]);   // sn2Twin notes §9: the program's words for the host side
 
     if (sound.fixedPoint) {
         uint8_t single[SN2_SINGLE_LENGTH];
@@ -677,9 +687,9 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kSn2ParamAntiAlias) {
-        sn2_voices_set_clean(&t->voices, normalized >= 0.5);   // voices notes §17
+        sn2_voices_set_clean(&t->voices, normalized >= 0.5);       // voices notes §17
     } else if (id == kSn2ParamArithmetic) {
-        sn2_voices_set_fixed(&t->voices, normalized >= 0.5);   // sn2Twin notes §9
+        sn2_voices_set_fixed(&t->voices, fixed_maths(normalized)); // sn2Twin notes §9
     } else if (id == kSn2ParamVoiceLimit) {
         sn2_voices_set_limit(&t->voices, voice_limit(t));
     }
@@ -739,7 +749,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     } else if (id == kSn2ParamFilterType) {
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
     } else if (id == kSn2ParamArithmetic) {
-        snprintf(out, len, "%s", (step > 0) ? "Fixed" : "Float");
+        snprintf(out, len, "%s", fixed_maths(step) ? "Fixed" : "Float");
     } else if (id == kSn2ParamChorusType) {
         static const char *const types[] = {"Quad Chorus", "Chorus/Flanger", "Phaser"};
 
@@ -1072,18 +1082,15 @@ static bool limit_display(uint32_t paramId, const double * values, int32_t * ste
 }
 
 static void sn2_panel_init(void) {
-    sn2_draw_init();
+    sn2_draw_init(gSn2Pages, gSn2PageCount, sn2_param_units, limit_display);
 
     for (uint32_t i = 0; i < kSn2ParamCount; i++) {
-        sn2_draw_set_default(gSn2Params[i].id, gSn2Params[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gSn2Params[i].id, gSn2Params[i].defaultNormalized);
     }
 
-    sn2_draw_set_unity(kSn2ParamFilterTrack, 127, 127);   // draw notes §15
+    synthlib_panel_ui_set_unity(kSn2ParamFilterTrack, 127, 127);   // draw notes §15
 
-    sn2_draw_set_pages(gSn2Pages, gSn2PageCount);
     sn2_draw_set_host(&gPatchHost);
-    sn2_draw_set_display(limit_display);
-    sn2_draw_set_units(sn2_param_units);
 }
 
 // notes: a plain-text channel, off until /tmp/sn2alike-backdoor exists
@@ -1146,101 +1153,23 @@ static void sn2_panel_sync(void * user) {
 
     take_start_preset((tSn2Plugin *)user);
 
-    for (uint32_t id = 0; id < kSn2ParamCount; id++) {
-        sn2_draw_set_value(id, synthlib_plugin_param_value(user, id));
-    }
-}
-
-static void sn2_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    sn2_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool sn2_panel_press(void * user, double x, double y) {
-    tSn2Edit edit;
-    bool     grabbed = false;
-
-    (void)sn2_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-    return grabbed;
-}
-
-static bool sn2_panel_keeps_pointer(void * user) {
-    (void)user;
-    return (sn2_dial_mode() == eDialModeRotary) || sn2_draw_keeps_pointer();
-}
-
-static void sn2_panel_drag_to(void * user, double x, double y) {
-    tSn2Edit edit;
-
-    if (sn2_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void sn2_panel_drag_by(void * user, double dx, double dy) {
-    tSn2Edit edit;
-
-    if (sn2_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void sn2_panel_release(void * user, double x, double y) {
-    tSn2Edit edit;
-
-    sn2_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static bool sn2_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return sn2_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void sn2_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    sn2_draw_scroll(dy);
+    synthlib_panel_ui_sync(user);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = SN2_CANVAS_W,
     .init         = sn2_panel_init,
     .sync         = sn2_panel_sync,
-    .frame        = sn2_panel_frame,
-    .press        = sn2_panel_press,
-    .dragBy       = sn2_panel_drag_by,
-    .keepsPointer = sn2_panel_keeps_pointer,
-    .dragTo       = sn2_panel_drag_to,
-    .release      = sn2_panel_release,
-    .scroll       = sn2_panel_scroll,
-    .key          = sn2_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = sn2_draw_set_mouse,
-    .menuActive   = sn2_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * sn2_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

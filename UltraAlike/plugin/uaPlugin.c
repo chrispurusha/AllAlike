@@ -355,9 +355,9 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
-    atomic_store(&t->tails, true);   // on by default
+    atomic_store(&t->tails, true); // on by default
     t->hostRate  = 48000.0;
-    t->hostTempo = 120.0;   // until the host says otherwise
+    t->hostTempo = 120.0;          // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
     cached       = ua_cache_init(&t->cache, (tUaCacheSource){cache_borrow, cache_give_back}, t);
 
@@ -1246,23 +1246,12 @@ static const tUaSampleHost gSampleHost = {
     .stepPreset   = host_step_preset,  .presetText      = host_preset_text,
 };
 
-// An edit from the panel is to the shown layer's copy of the parameter
-static void edited(void * user, const tUaEdit * edit) {
-    if (edit->paramId != UINT32_MAX) {
-        uint32_t layer = (edit->layer >= 0) ? (uint32_t)edit->layer : (uint32_t)ua_draw_layer();
-
-        synthlib_plugin_param_edited(user, global_id(layer, edit->paramId), edit->normalized);
-    }
-}
-
+// The editor is SynthLib's synthlibPanelUi with UltraAlike's part added (uaDraw.c); a dial's edit goes to the shown
+// layer's copy of its parameter, by the panel's parameter base
 static void ua_panel_init(void) {
-    ua_draw_init();
     ua_draw_set_pages(gUaPages, gUaPageCount);
+    ua_draw_init();
     ua_draw_set_host(&gSampleHost);
-
-    for (uint32_t id = 0; id < kUaParamCount; id++) {
-        ua_draw_set_steps(id, gUaParams[id].stepCount);
-    }
 }
 
 static void ua_panel_sync(void * user) {
@@ -1274,80 +1263,25 @@ static void ua_panel_sync(void * user) {
         free_acknowledged(t, &t->layer[layer]);
 
         for (uint32_t id = 0; id < kUaParamCount; id++) {
-            ua_draw_set_value(global_id(layer, id), synthlib_plugin_param_value(user, global_id(layer, id)));
+            synthlib_panel_ui_set_value(global_id(layer, id), synthlib_plugin_param_value(user, global_id(layer, id)));
         }
     }
-}
-
-static void ua_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    ua_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool ua_panel_press(void * user, double x, double y) {
-    tUaEdit edit    = {.paramId = UINT32_MAX, .layer = -1};
-    bool    grabbed = false;
-
-    (void)ua_draw_press(x, y, &edit, &grabbed);
-
-    edited(user, &edit);
-    return grabbed;
-}
-
-static bool ua_panel_keeps_pointer(void * user) {
-    (void)user;
-    return ua_dial_mode() == eDialModeRotary;
-}
-
-static void ua_panel_drag_to(void * user, double x, double y) {
-    tUaEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    if (ua_draw_drag_to(x, y, &edit)) {
-        edited(user, &edit);
-    }
-}
-
-static void ua_panel_drag_by(void * user, double dx, double dy) {
-    tUaEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    if (ua_draw_drag_by(dx, dy, &edit)) {
-        edited(user, &edit);
-    }
-}
-
-static void ua_panel_release(void * user, double x, double y) {
-    tUaEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    ua_draw_release(x, y, &edit);
-    edited(user, &edit);
-}
-
-static bool ua_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return ua_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void ua_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    ua_draw_scroll(dy);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = UA_CANVAS_W,
     .init         = ua_panel_init,
     .sync         = ua_panel_sync,
-    .frame        = ua_panel_frame,
-    .press        = ua_panel_press,
-    .dragBy       = ua_panel_drag_by,
-    .keepsPointer = ua_panel_keeps_pointer,
-    .dragTo       = ua_panel_drag_to,
-    .release      = ua_panel_release,
-    .scroll       = ua_panel_scroll,
-    .key          = ua_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = ua_draw_set_mouse,
-    .menuActive   = ua_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * ua_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

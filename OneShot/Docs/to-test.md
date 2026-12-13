@@ -49,3 +49,4 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): Off buttons dimmed in their section's colour, not grey; OUTPUT sage, PLAY rose; greyed controls still read as unavailable
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Tails (Controls > Tails): with it on, hold a long note and step to the next sample - the old note should release under the new one rather than fade at once; saved with the project (osPlugin notes §12)
+- Panel now SynthLib's synthlibPanelUi (2026-12-13): dials drag in each mode, double-click resets, lists and toggles, layer tabs, Mute/Clear, Prev/Next/Load/Play/Reset, arrows and Space, Controls menu (shared items and this product's); a greyed control does nothing; editor otherwise pixel-identical

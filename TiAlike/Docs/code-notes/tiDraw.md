@@ -1,5 +1,12 @@
 # tiDraw.c - the editor panel
 
+Since 2026-12-13 the page tabs, the sections of dials, list buttons and Off/On buttons, the envelope drawings, the
+value menus, double-click reset, Shift-drag, the Controls menu and the dial-mode and look prefs are SynthLib's
+table-driven panel, `synthlibPanelUi` (its notes: `SynthLib/Docs/code-notes/synthlibPanelUi.md`, §9-14). What stays
+in `tiDraw.c` is TiAlike's own part, given to the panel as hooks: the CLIP light, the meters and oscilloscope, the patch bar with its name field and presets, the transfers to and from the instrument, the wavetable names and the user table's name, the wavetable Prev/Next buttons, and Osc Volume's drive arc. The sections below that describe the dials,
+tabs, menus and envelopes now describe SynthLib's code; their numbers are kept because the code still points at some
+of them.
+
 ## 1. Where it comes from
 Pulse2Alike's panel (`p2Draw.c`): the page tabs, sections of dials and list buttons, the menu bar, SynthLib's
 popups, and since 2026-10-27 its patch bar, name field and presets. Not here: its hardware link, backup and

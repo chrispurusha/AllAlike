@@ -25,63 +25,11 @@
 #include "contextMenu.h"
 #include "alertDialog.h"
 
-#include "maDraw.h"
+#include "synthlibPanelUi.h"
 #include "maMenu.h"
-#include "maPrefs.h"
 
 #define ITEM           (tRgb)RGB_GREY_3
 #define END_OF_MENU    (tMenuItem){NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL}
-
-// ---- Controls ---------------------------------------------------------------------------------------------
-
-static void action_drag_rotary(int index) {
-    (void)index;
-    ma_set_dial_mode(eDialModeRotary);
-}
-
-static void action_drag_vertical(int index) {
-    (void)index;
-    ma_set_dial_mode(eDialModeVertical);
-}
-
-static void action_drag_horizontal(int index) {
-    (void)index;
-    ma_set_dial_mode(eDialModeHorizontal);
-}
-
-static void action_look_classic(int index) {
-    (void)index;
-    ma_set_knob_style(eDialStyleClassic);
-}
-
-static void action_look_shaded(int index) {
-    (void)index;
-    ma_set_knob_style(eDialStyleShaded);
-}
-
-// "* " marks the one in force, as the sibling editors' Controls menus do
-static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[6];
-    tDialMode        mode = ma_dial_mode();
-
-    items[0] = (tMenuItem){
-        (mode == eDialModeRotary) ? "* Rotary" : "Rotary", ITEM, action_drag_rotary, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        (mode == eDialModeVertical) ? "* Vertical" : "Vertical", ITEM, action_drag_vertical, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
 
 // ---- Help -------------------------------------------------------------------------------------------------
 
@@ -135,21 +83,8 @@ static void open_help_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-static const tMenuBarItem gMenuBar[] = {
-    {"Controls", open_controls_menu},
-    {"Help",     open_help_menu    },
-    {NULL,       NULL              },
+const tMenuBarItem gMaMenuBar[] = {
+    {"Controls", synthlib_panel_ui_open_controls_menu},
+    {"Help",     open_help_menu                      },
+    {NULL,       NULL                                },
 };
-
-const tMenuBarItem * ma_menu_bar(void) {
-    return gMenuBar;
-}
-
-tRectangle ma_menu_bar_rect(void) {
-    return (tRectangle){{
-                            0.0, 0.0
-                        }, {
-                            MA_CANVAS_W, MA_MENU_BAR_H
-                        }
-    };
-}

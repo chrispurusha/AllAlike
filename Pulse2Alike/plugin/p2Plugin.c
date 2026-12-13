@@ -2412,15 +2412,14 @@ static const tP2PatchHost gPatchHost = {
 };
 
 static void p2_panel_init(void) {
-    p2_draw_init();
+    p2_draw_init(gP2Pages, gP2PageCount, NULL, NULL);
 
     for (uint32_t i = 0; i < kP2ParamCount; i++) {
-        p2_draw_set_default(gP2Params[i].id, gP2Params[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gP2Params[i].id, gP2Params[i].defaultNormalized);
     }
 
-    p2_draw_set_unity(kP2ParamFilterKeytrack, 96, 127);   // draw notes §17
+    synthlib_panel_ui_set_unity(kP2ParamFilterKeytrack, 96, 127);   // draw notes §17
 
-    p2_draw_set_pages(gP2Pages, gP2PageCount);
     p2_draw_set_host(&gPatchHost);
 }
 
@@ -2993,101 +2992,23 @@ static void p2_panel_sync(void * user) {
     hardware_follow(p, user);
     p2_draw_set_link_busy(p->hwBusy);
 
-    for (uint32_t id = 0; id < kP2ParamCount; id++) {
-        p2_draw_set_value(id, synthlib_plugin_param_value(user, id));
-    }
-}
-
-static void p2_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    p2_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool p2_panel_press(void * user, double x, double y) {
-    tP2Edit edit;
-    bool    grabbed = false;
-
-    (void)p2_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-    return grabbed;
-}
-
-static bool p2_panel_keeps_pointer(void * user) {
-    (void)user;
-    return (p2_dial_mode() == eDialModeRotary) || p2_draw_keeps_pointer();
-}
-
-static void p2_panel_drag_to(void * user, double x, double y) {
-    tP2Edit edit;
-
-    if (p2_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void p2_panel_drag_by(void * user, double dx, double dy) {
-    tP2Edit edit;
-
-    if (p2_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void p2_panel_release(void * user, double x, double y) {
-    tP2Edit edit;
-
-    p2_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static bool p2_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return p2_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void p2_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    p2_draw_scroll(dy);
+    synthlib_panel_ui_sync(user);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = P2_CANVAS_W,
     .init         = p2_panel_init,
     .sync         = p2_panel_sync,
-    .frame        = p2_panel_frame,
-    .press        = p2_panel_press,
-    .dragBy       = p2_panel_drag_by,
-    .keepsPointer = p2_panel_keeps_pointer,
-    .dragTo       = p2_panel_drag_to,
-    .release      = p2_panel_release,
-    .scroll       = p2_panel_scroll,
-    .key          = p2_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = p2_draw_set_mouse,
-    .menuActive   = p2_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * p2_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

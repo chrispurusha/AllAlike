@@ -822,7 +822,7 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                 }
 
                 if (v->clean) {   // notes §17: the same law at four times the rate, then the low-pass back down
-                    double * h  = vc->cleanHist[o];
+                    double * h    = vc->cleanHist[o];
 
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
                         h[(vc->cleanAt + k) % SN2_CLEAN_TAPS] = osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o];
@@ -842,11 +842,17 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                         }
                     }
 
-                    double   y  = 0.0;
-                    uint32_t at = (vc->cleanAt + CLEAN_FACTOR) % SN2_CLEAN_TAPS;   // the oldest sample
+                    double   y    = 0.0;
+                    uint32_t at   = (vc->cleanAt + CLEAN_FACTOR) % SN2_CLEAN_TAPS; // the oldest sample
 
-                    for (int n = 0; n < SN2_CLEAN_TAPS; n++) {
-                        y += gCleanFir[n] * h[(at + n) % SN2_CLEAN_TAPS];
+                    uint32_t wrap = SN2_CLEAN_TAPS - at;                           // notes §17a: the ring in two straight runs, summed in the same order
+
+                    for (uint32_t n = 0; n < wrap; n++) {
+                        y += gCleanFir[n] * h[at + n];
+                    }
+
+                    for (uint32_t n = wrap; n < SN2_CLEAN_TAPS; n++) {
+                        y += gCleanFir[n] * h[n - wrap];
                     }
 
                     wave[o] = y;

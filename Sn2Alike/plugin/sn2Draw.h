@@ -25,77 +25,27 @@
 
 #include "envelopeView.h"
 #include "synthlibTap.h"
+#include "synthlibPanelUi.h"
+
+typedef tSynthLibControl   tSn2Control; // the tables are SynthLib's panel's
+typedef tSynthLibSection   tSn2Section;
+typedef tSynthLibPage      tSn2Page;
 #define SN2_CANVAS_W    (780.0)
 #define SN2_CANVAS_H    (560.0)   // four rows of controls under the tabs, as Nl3Alike
-
-typedef enum {
-    eTiControlDial = 0,
-    eTiControlChoice        // a button that opens a list of its values
-} tSn2ControlKind;
-
-typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tSn2ControlKind     kind;
-    int32_t             steps;   // plain range is 0..steps for a dial, entries - 1 for a choice
-    double              plainMin;
-    const char *const * names;   // a choice's entries
-} tSn2Control;
-
-typedef struct {
-    const char *        title;
-    double              colour[3];
-    const tSn2Control * controls;
-    uint32_t            count;
-    const tEnvelope *   envelope;   // notes §17: drawn in columns at the section's start; NULL for none
-} tSn2Section;
-
-typedef struct {
-    const char *        title;
-    const tSn2Section * sections;
-    uint32_t            count;
-} tSn2Page;
-
-// What a click or drag asked for: one parameter, its new normalized value.
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
-    double   normalized2;
-} tSn2Edit;
-
-void sn2_draw_init(void);
-void sn2_draw_set_pages(const tSn2Page * pages, uint32_t count);
-void sn2_draw_set_value(uint32_t paramId, double normalized);
-void sn2_draw_set_default(uint32_t paramId, double normalized);         // notes §13: a double-click goes back to it
-void sn2_draw_set_unity(uint32_t paramId, int32_t step, int32_t steps); // notes §15: a keyboard-tracking dial's 1:1
 
 // notes §8: a plug-in may show a dial at another position than its own value, and with its own text (a linked
 // control following the one it is linked to). values[] are every parameter as the panel holds them, normalized.
 // Returns false to draw the control as usual.
 typedef bool (*tSn2DialDisplay)(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len);
-void sn2_draw_set_display(tSn2DialDisplay display);
 // a dial's value in its unit
 typedef bool (*tSn2UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
-void sn2_draw_set_units(tSn2UnitText units);
+void sn2_draw_init(const tSn2Page * pages, uint32_t pageCount, tSn2UnitText units, tSn2DialDisplay display);
 void sn2_draw_set_clip(bool on);
 void sn2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §18: the meters and the oscilloscope
 void sn2_draw_set_link_busy(bool busy);                                           // Link on, the instrument another instance's
 void sn2_draw_read_hardware(void);                                                // Presets > Read from Hardware
 void sn2_draw_read_tick(void);                                                    // from the panel's sync
 void sn2_draw_set_mouse(double x, double y);
-void sn2_draw_frame(int pixelWidth, int pixelHeight);
-bool sn2_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool sn2_draw_press(double x, double y, tSn2Edit * edit, bool * grabbed);
-bool sn2_draw_drag_by(double dx, double dy, tSn2Edit * edit);
-bool sn2_draw_drag_to(double x, double y, tSn2Edit * edit); // Rotary: the pointer's own position
-void sn2_draw_release(double x, double y, tSn2Edit * edit);
-bool sn2_draw_keeps_pointer(void);                          // notes §17: an envelope's point is held   // a menu choice is taken here
-bool sn2_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void sn2_draw_scroll(double dy);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {

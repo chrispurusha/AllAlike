@@ -1,5 +1,13 @@
 # uaDraw.c
 
+Since 2026-12-13 the dials, list buttons, toggles, double-click reset, Shift-drag, value menus, the Controls menu's
+shared items and the dial-mode and look prefs are SynthLib's table-driven panel, `synthlibPanelUi` (its notes:
+`SynthLib/Docs/code-notes/synthlibPanelUi.md`). What stays here is UltraAlike's own part, given to it as hooks: the sample
+bar, the waveform, the layer tabs (not shown) and the page tabs, the oversampling button on the SATURATION heading, the
+greying and value text from the parameter table, and the keys. A tab shows its layer by moving the panel's parameter
+base to the layer's first id. The sections below that describe the dials (Double-click, Toggles, Shift) describe
+SynthLib's code now; the numbers are kept so older references still resolve.
+
 ## 1. The panel and its instance
 The panel is shared by every instance in the process (SynthLib's panel model); `ua_draw_set_user()` names the one
 being drawn on each sync, and the panel reaches its sample only through `tUaSampleHost`.

@@ -25,23 +25,13 @@
 
 #include "envelopeView.h"
 #include "synthlibTap.h"
+#include "synthlibPanelUi.h"
+
+typedef tSynthLibControl   tTiControl; // the tables are SynthLib's panel's
+typedef tSynthLibSection   tTiSection;
+typedef tSynthLibPage      tTiPage;
 #define TI_CANVAS_W    (810.0)   // notes §16: wide enough for each oscillator's table buttons beside its Wave
 #define TI_CANVAS_H    (440.0)
-
-typedef enum {
-    eTiControlDial = 0,
-    eTiControlChoice,       // a button that opens a list of its values
-    eTiControlTableStep     // notes §16: Prev above Next through the user wavetable's folder; paramId is the Wave
-} tTiControlKind;
-
-typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tTiControlKind      kind;
-    int32_t             steps;    // plain range is 0..steps for a dial, entries - 1 for a choice
-    double              plainMin;
-    const char *const * names;    // a choice's entries
-} tTiControl;
 
 typedef struct {
     uint32_t            paramId;
@@ -49,56 +39,16 @@ typedef struct {
     const char *const * tables;   // its list in place of the control's own, once the model reads a table
 } tTiTableNames;
 
-typedef struct {
-    const char *       title;
-    double             colour[3];
-    const tTiControl * controls;
-    uint32_t           count;
-    const tEnvelope *  envelope;    // notes §22: drawn in columns at the section's start; NULL for none
-} tTiSection;
-
-typedef struct {
-    const char *       title;
-    const tTiSection * sections;
-    uint32_t           count;
-} tTiPage;
-
-// What a click or drag asked for: one parameter, its new normalized value.
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
-    double   normalized2;
-} tTiEdit;
-
-void ti_draw_init(void);
-void ti_draw_set_pages(const tTiPage * pages, uint32_t count);
-void ti_draw_set_value(uint32_t paramId, double normalized);
-void ti_draw_set_default(uint32_t paramId, double normalized);   // notes §17: a double-click goes back to it
-
 // notes §8: a plug-in may show a dial at another position than its own value, and with its own text (a linked
 // control following the one it is linked to). values[] are every parameter as the panel holds them, normalized.
 // Returns false to draw the control as usual.
 typedef bool (*tTiDialDisplay)(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len);
-void ti_draw_set_display(tTiDialDisplay display);
 // a dial's value in its unit
 typedef bool (*tTiUnitText)(uint32_t paramId, const double * values, char * text, size_t len);
-void ti_draw_set_units(tTiUnitText units);
+void ti_draw_init(const tTiPage * pages, uint32_t pageCount, tTiUnitText units, tTiDialDisplay display);
 void ti_draw_set_clip(bool on);
 void ti_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output);   // notes §23: the meters and the oscilloscope
 void ti_draw_set_mouse(double x, double y);
-void ti_draw_frame(int pixelWidth, int pixelHeight);
-bool ti_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool ti_draw_press(double x, double y, tTiEdit * edit, bool * grabbed);
-bool ti_draw_drag_by(double dx, double dy, tTiEdit * edit);
-bool ti_draw_drag_to(double x, double y, tTiEdit * edit); // Rotary: the pointer's own position
-void ti_draw_release(double x, double y, tTiEdit * edit);
-bool ti_draw_keeps_pointer(void);                         // notes §22: an envelope's point is held   // a menu choice is taken here
-bool ti_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void ti_draw_scroll(double dy);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {

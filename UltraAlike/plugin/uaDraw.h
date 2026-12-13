@@ -24,42 +24,17 @@
 #include <stdint.h>
 
 #include "uaSample.h"
+#include "synthlibPanelUi.h"
 
 #define UA_CANVAS_W    (860.0)   // notes §8
 #define UA_CANVAS_H    (540.0)
 
-typedef enum {
-    eUaControlDial = 0,
-    eUaControlChoice,       // a button that opens a list of its values
-    eUaControlToggle        // notes §11: Off / On, flipped by a click
-} tUaControlKind;
-
+// notes §22: a page of sections, one tab each; SynthLib's panel lays out the shown one
 typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tUaControlKind      kind;
-    const char *const * names;   // a choice's entries
-} tUaControl;
-
-typedef struct {
-    const char *       title;
-    double             colour[3];
-    const tUaControl * controls;
-    uint32_t           count;
-} tUaSection;
-
-typedef struct {
-    const char *       title;
-    const tUaSection * sections;
-    uint32_t           count;
+    const char *             title;
+    const tSynthLibSection * sections;
+    uint32_t                 count;
 } tUaPage;
-
-// What a click or drag asked for: one parameter, its new normalized value.
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    int32_t  layer;        // notes §15: the layer it is for; -1 (set by the caller) the shown one
-} tUaEdit;
 
 // notes §1: what the panel asks of the plug-in instance it shows
 // notes §14: each for one layer, 0..UA_LAYERS-1
@@ -78,23 +53,10 @@ typedef struct {
     bool (*presetText)(void * user, int layer, char * out, size_t size);                       // the bank preset it plays, if it does
 } tUaSampleHost;
 
-void ua_draw_init(void);
+void ua_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with UltraAlike's part added
 void ua_draw_set_pages(const tUaPage * pages, uint32_t count);
-void ua_draw_set_steps(uint32_t paramId, int32_t steps);     // from the parameter table
-void ua_draw_set_value(uint32_t paramId, double normalized); // notes §14: a host id - layer x UA_LAYER_STRIDE + the parameter
-int ua_draw_layer(void);                                     // the tab shown
+int ua_draw_layer(void);                              // the tab shown
 void ua_draw_set_mouse(double x, double y);
-void ua_draw_frame(int pixelWidth, int pixelHeight);
-bool ua_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool ua_draw_press(double x, double y, tUaEdit * edit, bool * grabbed);
-bool ua_draw_drag_by(double dx, double dy, tUaEdit * edit);
-bool ua_draw_drag_to(double x, double y, tUaEdit * edit);   // Rotary: the pointer's own position
-void ua_draw_release(double x, double y, tUaEdit * edit);   // a menu choice is taken here
-bool ua_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void ua_draw_scroll(double dy);
 
 void ua_draw_set_host(const tUaSampleHost * host);    // static storage
 void ua_draw_set_user(void * user);

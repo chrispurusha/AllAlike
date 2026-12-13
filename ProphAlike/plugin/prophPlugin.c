@@ -935,17 +935,15 @@ static bool limit_display(uint32_t paramId, const double * values, int32_t * ste
 }
 
 static void proph_panel_init(void) {
-    proph_draw_init();
+    proph_draw_init(gProphPages, gProphPageCount, NULL, limit_display);
 
     for (uint32_t i = 0; i < kProphParamCount; i++) {
-        proph_draw_set_default(gProphParams[i].id, gProphParams[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gProphParams[i].id, gProphParams[i].defaultNormalized);
     }
 
-    proph_draw_set_unity(kProphParamFilterTrack, 127, 127);   // draw notes §15
+    synthlib_panel_ui_set_unity(kProphParamFilterTrack, 127, 127);   // draw notes §15
 
-    proph_draw_set_pages(gProphPages, gProphPageCount);
     proph_draw_set_host(&gPatchHost);
-    proph_draw_set_display(limit_display);
 }
 
 // notes: a plain-text channel, off until /tmp/prophalike-backdoor exists
@@ -1008,101 +1006,23 @@ static void proph_panel_sync(void * user) {
 
     take_start_preset((tProphPlugin *)user);
 
-    for (uint32_t id = 0; id < kProphParamCount; id++) {
-        proph_draw_set_value(id, synthlib_plugin_param_value(user, id));
-    }
-}
-
-static void proph_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    proph_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool proph_panel_press(void * user, double x, double y) {
-    tProphEdit edit;
-    bool       grabbed = false;
-
-    (void)proph_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-    return grabbed;
-}
-
-static bool proph_panel_keeps_pointer(void * user) {
-    (void)user;
-    return (proph_dial_mode() == eDialModeRotary) || proph_draw_keeps_pointer();
-}
-
-static void proph_panel_drag_to(void * user, double x, double y) {
-    tProphEdit edit;
-
-    if (proph_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void proph_panel_drag_by(void * user, double dx, double dy) {
-    tProphEdit edit;
-
-    if (proph_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void proph_panel_release(void * user, double x, double y) {
-    tProphEdit edit;
-
-    proph_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static bool proph_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return proph_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void proph_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    proph_draw_scroll(dy);
+    synthlib_panel_ui_sync(user);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = PROPH_CANVAS_W,
     .init         = proph_panel_init,
     .sync         = proph_panel_sync,
-    .frame        = proph_panel_frame,
-    .press        = proph_panel_press,
-    .dragBy       = proph_panel_drag_by,
-    .keepsPointer = proph_panel_keeps_pointer,
-    .dragTo       = proph_panel_drag_to,
-    .release      = proph_panel_release,
-    .scroll       = proph_panel_scroll,
-    .key          = proph_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = proph_draw_set_mouse,
-    .menuActive   = proph_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * proph_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

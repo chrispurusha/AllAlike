@@ -451,162 +451,162 @@ const char * const * p2_param_names(uint32_t id) {
 }
 
 static const tP2Control  kSection1[]        = {
-    {kP2ParamOsc1Shape,    "Shape",  eP2ControlChoice,   9,   0.0, kNamesOsc1Shape   },
-    {kP2ParamOsc1Width,    "Width",  eP2ControlDial,   127,   0.0, NULL              },
-    {kP2ParamOsc1Semitone, "Semi",   eP2ControlDial,    96, -48.0, NULL              },
-    {kP2ParamOsc1Detune,   "Detune", eP2ControlDial,   127, -64.0, NULL              },
-    {kP2ParamOsc1Keytrack, "Keytrk", eP2ControlChoice,   1,   0.0, kNamesOsc1Keytrack},
-    {kP2ParamOsc1Level,    "Level",  eP2ControlDial,   127,   0.0, NULL              },
+    {kP2ParamOsc1Shape,    "Shape",  eSynthLibControlChoice,   9,   0.0, 1.0, NULL, kNamesOsc1Shape,    {0, 0, 0}},
+    {kP2ParamOsc1Width,    "Width",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc1Semitone, "Semi",   eSynthLibControlDial,    96, -48.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc1Detune,   "Detune", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc1Keytrack, "Keytrk", eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kNamesOsc1Keytrack, {0, 0, 0}},
+    {kP2ParamOsc1Level,    "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,               {0, 0, 0}},
 };
 static const tP2Control  kSection2[]        = {
-    {kP2ParamOsc2Shape,    "Shape",  eP2ControlChoice,   4,   0.0, kNamesOsc2Shape   },
-    {kP2ParamOsc2Width,    "Width",  eP2ControlDial,   127,   0.0, NULL              },
-    {kP2ParamOsc2Semitone, "Semi",   eP2ControlDial,    96, -48.0, NULL              },
-    {kP2ParamOsc2Detune,   "Detune", eP2ControlDial,   127, -64.0, NULL              },
-    {kP2ParamOsc2Keytrack, "Keytrk", eP2ControlChoice,   1,   0.0, kNamesOsc2Keytrack},
-    {kP2ParamOsc2Level,    "Level",  eP2ControlDial,   127,   0.0, NULL              },
+    {kP2ParamOsc2Shape,    "Shape",  eSynthLibControlChoice,   4,   0.0, 1.0, NULL, kNamesOsc2Shape,    {0, 0, 0}},
+    {kP2ParamOsc2Width,    "Width",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc2Semitone, "Semi",   eSynthLibControlDial,    96, -48.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc2Detune,   "Detune", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,               {0, 0, 0}},
+    {kP2ParamOsc2Keytrack, "Keytrk", eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kNamesOsc2Keytrack, {0, 0, 0}},
+    {kP2ParamOsc2Level,    "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,               {0, 0, 0}},
 };
 static const tP2Control  kSection3[]        = {
-    {kP2ParamOsc3Shape,    "Shape",  eP2ControlChoice,   4,   0.0, kNamesOsc3Shape  },
-    {kP2ParamOsc3Routing,  "Route",  eP2ControlChoice,   3,   0.0, kNamesOsc3Routing},
-    {kP2ParamOsc3Semitone, "Semi",   eP2ControlDial,    96, -48.0, NULL             },
-    {kP2ParamOsc3Detune,   "Detune", eP2ControlDial,   127, -64.0, NULL             },
-    {kP2ParamOsc3Sync,     "Sync",   eP2ControlChoice,   1,   0.0, kNamesOsc3Sync   },
-    {kP2ParamOsc3Level,    "Level",  eP2ControlDial,   127,   0.0, NULL             },
+    {kP2ParamOsc3Shape,    "Shape",  eSynthLibControlChoice,   4,   0.0, 1.0, NULL, kNamesOsc3Shape,   {0, 0, 0}},
+    {kP2ParamOsc3Routing,  "Route",  eSynthLibControlChoice,   3,   0.0, 1.0, NULL, kNamesOsc3Routing, {0, 0, 0}},
+    {kP2ParamOsc3Semitone, "Semi",   eSynthLibControlDial,    96, -48.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamOsc3Detune,   "Detune", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamOsc3Sync,     "Sync",   eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kNamesOsc3Sync,    {0, 0, 0}},
+    {kP2ParamOsc3Level,    "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,              {0, 0, 0}},
 };
 static const tP2Control  kSection4[]        = {
-    {kP2ParamNoiseLevel,   "Noise",  eP2ControlDial, 127, 0.0, NULL},
-    {kP2ParamUnisonDetune, "Unison", eP2ControlDial, 127, 0.0, NULL},
+    {kP2ParamNoiseLevel,   "Noise",  eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamUnisonDetune, "Unison", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tP2Control  kSection5[]        = {
-    {kP2ParamGlideMode, "Mode", eP2ControlChoice,   4, 0.0, kNamesGlideMode},
-    {kP2ParamGlideRate, "Rate", eP2ControlDial,   127, 0.0, NULL           },
+    {kP2ParamGlideMode, "Mode", eSynthLibControlChoice,   4, 0.0, 1.0, NULL, kNamesGlideMode, {0, 0, 0}},
+    {kP2ParamGlideRate, "Rate", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,            {0, 0, 0}},
 };
 static const tP2Control  kSection6[]        = {
-    {kP2ParamFilterType, "Type",   eP2ControlChoice,   3, 0.0, kNamesFilterType},
-    {kP2ParamCutoff,     "Cutoff", eP2ControlDial,   127, 0.0, NULL            },
-    {kP2ParamResonance,  "Reso",   eP2ControlDial,   127, 0.0, NULL            },
+    {kP2ParamFilterType, "Type",   eSynthLibControlChoice,   3, 0.0, 1.0, NULL, kNamesFilterType, {0, 0, 0}},
+    {kP2ParamCutoff,     "Cutoff", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamResonance,  "Reso",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},
 };
 static const tP2Control  kSection7[]        = {
-    {kP2ParamFilterEnvAmount, "Env",    eP2ControlDial, 127, -64.0, NULL},
-    {kP2ParamFilterKeytrack,  "Keytrk", eP2ControlDial, 127, -64.0, NULL},
-    {kP2ParamFilterVelocity,  "Velo",   eP2ControlDial, 127, -64.0, NULL},
+    {kP2ParamFilterEnvAmount, "Env",    eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamFilterKeytrack,  "Keytrk", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamFilterVelocity,  "Velo",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tP2Control  kSection8[]        = {
-    {kP2ParamDrive,       "Drive",  eP2ControlDial,   127,   0.0, NULL            },
-    {kP2ParamDriveCurve,  "Curve",  eP2ControlChoice,   3,   0.0, kNamesDriveCurve},
-    {kP2ParamVolume,      "Volume", eP2ControlDial,   127,   0.0, NULL            },
-    {kP2ParamPan,         "Pan",    eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamAmpVelocity, "Velo",   eP2ControlDial,   127, -64.0, NULL            },
+    {kP2ParamDrive,       "Drive",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamDriveCurve,  "Curve",  eSynthLibControlChoice,   3,   0.0, 1.0, NULL, kNamesDriveCurve, {0, 0, 0}},
+    {kP2ParamVolume,      "Volume", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamPan,         "Pan",    eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamAmpVelocity, "Velo",   eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
 };
 static const tP2Control  kSection9[]        = {
-    {kP2ParamMaster, "Master", eP2ControlDial, 127, 0.0, NULL},
+    {kP2ParamMaster, "Master", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tP2Control  kSection10[]       = {
-    {kP2ParamEnvFAttack,      "Attack",  eP2ControlDial,   127,   0.0, NULL             },
-    {kP2ParamEnvFDecay,       "Decay",   eP2ControlDial,   127,   0.0, NULL             },
-    {kP2ParamEnvFSustain,     "Sustain", eP2ControlDial,   127,   0.0, NULL             },
-    {kP2ParamEnvFRelease,     "Release", eP2ControlDial,   127,   0.0, NULL             },
-    {kP2ParamFilterEnvAmount, "Amount",  eP2ControlDial,   127, -64.0, NULL             }, // also on FILTER: what it does, beside it (p2Draw notes §19)
-    {kP2ParamEnvFLoop,        "Loop",    eP2ControlChoice,   2,   0.0, kNamesEnvFLoop   },
-    {kP2ParamEnvFTrigger,     "Trigger", eP2ControlChoice,   4,   0.0, kNamesEnvFTrigger},
+    {kP2ParamEnvFAttack,      "Attack",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvFDecay,       "Decay",   eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvFSustain,     "Sustain", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvFRelease,     "Release", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamFilterEnvAmount, "Amount",  eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,              {0, 0, 0}}, // also on FILTER: what it does, beside it (p2Draw notes §19)
+    {kP2ParamEnvFLoop,        "Loop",    eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kNamesEnvFLoop,    {0, 0, 0}},
+    {kP2ParamEnvFTrigger,     "Trigger", eSynthLibControlChoice,   4,   0.0, 1.0, NULL, kNamesEnvFTrigger, {0, 0, 0}},
 };
 static const tP2Control  kSection11[]       = {
-    {kP2ParamEnvAAttack,  "Attack",  eP2ControlDial,   127, 0.0, NULL             },
-    {kP2ParamEnvADecay,   "Decay",   eP2ControlDial,   127, 0.0, NULL             },
-    {kP2ParamEnvASustain, "Sustain", eP2ControlDial,   127, 0.0, NULL             },
-    {kP2ParamEnvARelease, "Release", eP2ControlDial,   127, 0.0, NULL             },
-    {kP2ParamEnvALoop,    "Loop",    eP2ControlChoice,   2, 0.0, kNamesEnvALoop   },
-    {kP2ParamEnvATrigger, "Trigger", eP2ControlChoice,   4, 0.0, kNamesEnvATrigger},
+    {kP2ParamEnvAAttack,  "Attack",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvADecay,   "Decay",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvASustain, "Sustain", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvARelease, "Release", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kP2ParamEnvALoop,    "Loop",    eSynthLibControlChoice,   2, 0.0, 1.0, NULL, kNamesEnvALoop,    {0, 0, 0}},
+    {kP2ParamEnvATrigger, "Trigger", eSynthLibControlChoice,   4, 0.0, 1.0, NULL, kNamesEnvATrigger, {0, 0, 0}},
 };
 static const tP2Control  kSection12[]       = {
-    {kP2ParamLfo1Shape, "Shape", eP2ControlChoice,   9, 0.0, kNamesLfo1Shape},
-    {kP2ParamLfo1Speed, "Speed", eP2ControlDial,   127, 0.0, NULL           },
-    {kP2ParamLfo1Phase, "Phase", eP2ControlChoice,   5, 0.0, kNamesLfo1Phase},
+    {kP2ParamLfo1Shape, "Shape", eSynthLibControlChoice,   9, 0.0, 1.0, NULL, kNamesLfo1Shape, {0, 0, 0}},
+    {kP2ParamLfo1Speed, "Speed", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,            {0, 0, 0}},
+    {kP2ParamLfo1Phase, "Phase", eSynthLibControlChoice,   5, 0.0, 1.0, NULL, kNamesLfo1Phase, {0, 0, 0}},
 };
 static const tP2Control  kSection13[]       = {
-    {kP2ParamLfo2Speed, "Speed", eP2ControlDial,   127, 0.0, NULL           },
-    {kP2ParamLfo2Delay, "Delay", eP2ControlDial,   127, 0.0, NULL           },
-    {kP2ParamLfo2Phase, "Phase", eP2ControlChoice,   5, 0.0, kNamesLfo2Phase},
+    {kP2ParamLfo2Speed, "Speed", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,            {0, 0, 0}},
+    {kP2ParamLfo2Delay, "Delay", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,            {0, 0, 0}},
+    {kP2ParamLfo2Phase, "Phase", eSynthLibControlChoice,   5, 0.0, 1.0, NULL, kNamesLfo2Phase, {0, 0, 0}},
 };
 static const tP2Control  kSection14[]       = {
-    {kP2ParamMod1Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod1Source},
-    {kP2ParamMod1Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod1Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod1Target},
+    {kP2ParamMod1Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod1Source, {0, 0, 0}},
+    {kP2ParamMod1Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod1Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod1Target, {0, 0, 0}},
 };
 static const tP2Control  kSection15[]       = {
-    {kP2ParamMod2Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod2Source},
-    {kP2ParamMod2Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod2Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod2Target},
+    {kP2ParamMod2Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod2Source, {0, 0, 0}},
+    {kP2ParamMod2Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod2Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod2Target, {0, 0, 0}},
 };
 static const tP2Control  kSection16[]       = {
-    {kP2ParamMod3Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod3Source},
-    {kP2ParamMod3Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod3Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod3Target},
+    {kP2ParamMod3Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod3Source, {0, 0, 0}},
+    {kP2ParamMod3Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod3Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod3Target, {0, 0, 0}},
 };
 static const tP2Control  kSection17[]       = {
-    {kP2ParamMod4Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod4Source},
-    {kP2ParamMod4Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod4Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod4Target},
+    {kP2ParamMod4Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod4Source, {0, 0, 0}},
+    {kP2ParamMod4Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod4Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod4Target, {0, 0, 0}},
 };
 static const tP2Control  kSection18[]       = {
-    {kP2ParamMod5Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod5Source},
-    {kP2ParamMod5Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod5Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod5Target},
+    {kP2ParamMod5Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod5Source, {0, 0, 0}},
+    {kP2ParamMod5Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod5Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod5Target, {0, 0, 0}},
 };
 static const tP2Control  kSection19[]       = {
-    {kP2ParamMod6Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod6Source},
-    {kP2ParamMod6Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod6Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod6Target},
+    {kP2ParamMod6Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod6Source, {0, 0, 0}},
+    {kP2ParamMod6Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod6Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod6Target, {0, 0, 0}},
 };
 static const tP2Control  kSection20[]       = {
-    {kP2ParamMod7Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod7Source},
-    {kP2ParamMod7Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod7Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod7Target},
+    {kP2ParamMod7Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod7Source, {0, 0, 0}},
+    {kP2ParamMod7Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod7Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod7Target, {0, 0, 0}},
 };
 static const tP2Control  kSection21[]       = {
-    {kP2ParamMod8Source, "Source", eP2ControlChoice,  24,   0.0, kNamesMod8Source},
-    {kP2ParamMod8Amount, "Amount", eP2ControlDial,   127, -64.0, NULL            },
-    {kP2ParamMod8Target, "Target", eP2ControlChoice,  31,   0.0, kNamesMod8Target},
+    {kP2ParamMod8Source, "Source", eSynthLibControlChoice,  24,   0.0, 1.0, NULL, kNamesMod8Source, {0, 0, 0}},
+    {kP2ParamMod8Amount, "Amount", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamMod8Target, "Target", eSynthLibControlChoice,  31,   0.0, 1.0, NULL, kNamesMod8Target, {0, 0, 0}},
 };
 static const tP2Control  kSection22[]       = {
-    {kP2ParamArpActive,  "Arp",     eP2ControlChoice,  2, 0.0, kNamesArpActive},
-    {kP2ParamArpMode,    "Mode",    eP2ControlChoice,  6, 0.0, kNamesArpMode  },
-    {kP2ParamArpRange,   "Range",   eP2ControlDial,    9, 0.0, kNamesArpRange },
-    {kP2ParamArpClock,   "Clock",   eP2ControlChoice, 19, 0.0, kNamesArpClock },
-    {kP2ParamArpPattern, "Pattern", eP2ControlDial,   14, 0.0, NULL           },
+    {kP2ParamArpActive,  "Arp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesArpActive, {0, 0, 0}},
+    {kP2ParamArpMode,    "Mode",    eSynthLibControlChoice,  6, 0.0, 1.0, NULL, kNamesArpMode,   {0, 0, 0}},
+    {kP2ParamArpRange,   "Range",   eSynthLibControlDial,    9, 0.0, 1.0, NULL, kNamesArpRange,  {0, 0, 0}},
+    {kP2ParamArpClock,   "Clock",   eSynthLibControlChoice, 19, 0.0, 1.0, NULL, kNamesArpClock,  {0, 0, 0}},
+    {kP2ParamArpPattern, "Pattern", eSynthLibControlDial,   14, 0.0, 1.0, NULL, NULL,            {0, 0, 0}},
 };
 static const tP2Control  kSection23[]       = {
-    {kP2ParamArpStep,   "Step",   eP2ControlDial,    14,  0.0, kNamesArpStep  },
-    {kP2ParamArpSwing,  "Swing",  eP2ControlDial,   100, 14.0, kNamesArpSwing },
-    {kP2ParamArpDelay,  "Delay",  eP2ControlDial,   100, 14.0, kNamesArpDelay },
-    {kP2ParamArpLength, "Length", eP2ControlDial,    15,  0.0, kNamesArpLength},
-    {kP2ParamArpAccent, "Accent", eP2ControlChoice,  24,  0.0, kNamesArpAccent},
+    {kP2ParamArpStep,   "Step",   eSynthLibControlDial,    14,  0.0, 1.0, NULL, kNamesArpStep,   {0, 0, 0}},
+    {kP2ParamArpSwing,  "Swing",  eSynthLibControlDial,   100, 14.0, 1.0, NULL, kNamesArpSwing,  {0, 0, 0}},
+    {kP2ParamArpDelay,  "Delay",  eSynthLibControlDial,   100, 14.0, 1.0, NULL, kNamesArpDelay,  {0, 0, 0}},
+    {kP2ParamArpLength, "Length", eSynthLibControlDial,    15,  0.0, 1.0, NULL, kNamesArpLength, {0, 0, 0}},
+    {kP2ParamArpAccent, "Accent", eSynthLibControlChoice,  24,  0.0, 1.0, NULL, kNamesArpAccent, {0, 0, 0}},
 };
 static const tP2Control  kSection24[]       = {
-    {kP2ParamBendUp,     "Bend +", eP2ControlDial,  36,   0.0, NULL},
-    {kP2ParamBendDown,   "Bend -", eP2ControlDial,  36,   0.0, NULL},
-    {kP2ParamOsc1Fade,   "Fade 1", eP2ControlDial, 127,   0.0, NULL},
-    {kP2ParamOsc2Fade,   "Fade 2", eP2ControlDial, 127,   0.0, NULL},
-    {kP2ParamMasterTune, "Tune",   eP2ControlDial,  40, 420.0, NULL},
-    {kP2ParamTranspose,  "Transp", eP2ControlDial,  48, -24.0, NULL},
-    {kP2ParamControlX,   "Ctrl X", eP2ControlDial, 118,   1.0, NULL},
+    {kP2ParamBendUp,     "Bend +", eSynthLibControlDial,  36,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamBendDown,   "Bend -", eSynthLibControlDial,  36,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamOsc1Fade,   "Fade 1", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamOsc2Fade,   "Fade 2", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamMasterTune, "Tune",   eSynthLibControlDial,  40, 420.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamTranspose,  "Transp", eSynthLibControlDial,  48, -24.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kP2ParamControlX,   "Ctrl X", eSynthLibControlDial, 118,   1.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
-    {kP2ParamVoices,     "Voices",     eP2ControlDial,   31, 1.0, NULL            },
-    {kP2ParamSameNote,   "Same Note",  eP2ControlChoice,  1, 0.0, kNamesSameNote  },
-    {                 0, NULL,         eP2ControlGap,     0, 0.0, NULL            },  // Anti-alias's place: Oversample does its job
-    {kP2ParamHeadroom,   "Headroom",   eP2ControlChoice,  1, 0.0, kNamesHeadroom  },
-    {kP2ParamAftertouch, "Aftertouch", eP2ControlChoice,  1, 0.0, kNamesHiss      },
-    {kP2ParamOversample, "OvrSmp",     eP2ControlChoice,  2, 0.0, kNamesOversample},
-    {kP2ParamAnomalies,  "Anomalies",  eP2ControlChoice,  1, 0.0, kNamesAnomalies },
-    {kP2ParamHiss,       "Hiss",       eP2ControlChoice,  1, 0.0, kNamesHiss      },
-    {kP2ParamThump,      "Thump",      eP2ControlChoice,  1, 0.0, kNamesThump     },
+    {kP2ParamVoices,     "Voices",     eSynthLibControlDial,   31, 1.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kP2ParamSameNote,   "Same Note",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesSameNote,   {0, 0, 0}},
+    {                 0, NULL,         eSynthLibControlGap,     0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},  // Anti-alias's place: Oversample does its job
+    {kP2ParamHeadroom,   "Headroom",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
+    {kP2ParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kP2ParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
+    {kP2ParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
+    {kP2ParamHiss,       "Hiss",       eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kP2ParamThump,      "Thump",      eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},
 };
 static const char *const kNamesChannel[]    = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tP2Control  kHardware[]        = {
-    {kP2ParamHwLink,    "Link",    eP2ControlChoice,  1, 0.0, kNamesHwLink },
-    {kP2ParamHwChannel, "Channel", eP2ControlChoice, 15, 0.0, kNamesChannel},
+    {kP2ParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
+    {kP2ParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kNamesChannel, {0, 0, 0}},
 };
 // Draw notes §19: the envelopes as drawn - each stage's time, the level it goes to, and its curve
 #define ENV_MAX_SECONDS    (20.0)
@@ -639,47 +639,47 @@ double p2_env_view_level(uint32_t paramId, double normalized, void * user) {
 }
 
 static const tP2Section  kPage0Sections[]   = {
-    {"OSC 1", {0.30, 0.55, 0.85}, kSection1, COUNT(kSection1), NULL},
-    {"OSC 2", {0.30, 0.55, 0.85}, kSection2, COUNT(kSection2), NULL},
-    {"OSC 3", {0.30, 0.55, 0.85}, kSection3, COUNT(kSection3), NULL},
-    {"MIXER", {0.55, 0.55, 0.75}, kSection4, COUNT(kSection4), NULL},
-    {"GLIDE", {0.55, 0.55, 0.75}, kSection5, COUNT(kSection5), NULL},
+    {"OSC 1", {0.30, 0.55, 0.85}, kSection1, COUNT(kSection1), .envelope = NULL},
+    {"OSC 2", {0.30, 0.55, 0.85}, kSection2, COUNT(kSection2), .envelope = NULL},
+    {"OSC 3", {0.30, 0.55, 0.85}, kSection3, COUNT(kSection3), .envelope = NULL},
+    {"MIXER", {0.55, 0.55, 0.75}, kSection4, COUNT(kSection4), .envelope = NULL},
+    {"GLIDE", {0.55, 0.55, 0.75}, kSection5, COUNT(kSection5), .envelope = NULL},
 };
 static const tP2Section  kPage1Sections[]   = {
-    {"FILTER",     {0.90, 0.55, 0.20}, kSection6, COUNT(kSection6), NULL},
-    {"MODULATION", {0.90, 0.55, 0.20}, kSection7, COUNT(kSection7), NULL},
+    {"FILTER",     {0.90, 0.55, 0.20}, kSection6, COUNT(kSection6), .envelope = NULL},
+    {"MODULATION", {0.90, 0.55, 0.20}, kSection7, COUNT(kSection7), .envelope = NULL},
 };
 #define COLOUR_AMP    {0.85, 0.75, 0.25}
 static const tP2Section  kPage2Sections[]   = {
-    {"AMP",    COLOUR_AMP,         kSection8, COUNT(kSection8), NULL},
-    {"MASTER", RGB_SECTION_OUTPUT, kSection9, COUNT(kSection9), NULL},
+    {"AMP",    COLOUR_AMP,         kSection8, COUNT(kSection8), .envelope = NULL},
+    {"MASTER", RGB_SECTION_OUTPUT, kSection9, COUNT(kSection9), .envelope = NULL},
 };
 static const tP2Section  kPage3Sections[]   = {
-    {"FILTER ENV", {0.90, 0.55, 0.20}, kSection10, COUNT(kSection10), &kFilterEnvShape},
-    {"AMP ENV",    {0.85, 0.75, 0.25}, kSection11, COUNT(kSection11), &kAmpEnvShape   },
+    {"FILTER ENV", {0.90, 0.55, 0.20}, kSection10, COUNT(kSection10), .envelope = &kFilterEnvShape},
+    {"AMP ENV",    {0.85, 0.75, 0.25}, kSection11, COUNT(kSection11), .envelope = &kAmpEnvShape   },
 };
 static const tP2Section  kPage4Sections[]   = {
-    {"LFO 1", {0.40, 0.75, 0.45}, kSection12, COUNT(kSection12), NULL},
-    {"LFO 2", {0.40, 0.75, 0.45}, kSection13, COUNT(kSection13), NULL},
+    {"LFO 1", {0.40, 0.75, 0.45}, kSection12, COUNT(kSection12), .envelope = NULL},
+    {"LFO 2", {0.40, 0.75, 0.45}, kSection13, COUNT(kSection13), .envelope = NULL},
 };
 static const tP2Section  kPage5Sections[]   = {
-    {"MOD 1", {0.70, 0.45, 0.75}, kSection14, COUNT(kSection14), NULL},
-    {"MOD 2", {0.70, 0.45, 0.75}, kSection15, COUNT(kSection15), NULL},
-    {"MOD 3", {0.70, 0.45, 0.75}, kSection16, COUNT(kSection16), NULL},
-    {"MOD 4", {0.70, 0.45, 0.75}, kSection17, COUNT(kSection17), NULL},
-    {"MOD 5", {0.70, 0.45, 0.75}, kSection18, COUNT(kSection18), NULL},
-    {"MOD 6", {0.70, 0.45, 0.75}, kSection19, COUNT(kSection19), NULL},
-    {"MOD 7", {0.70, 0.45, 0.75}, kSection20, COUNT(kSection20), NULL},
-    {"MOD 8", {0.70, 0.45, 0.75}, kSection21, COUNT(kSection21), NULL},
+    {"MOD 1", {0.70, 0.45, 0.75}, kSection14, COUNT(kSection14), .envelope = NULL},
+    {"MOD 2", {0.70, 0.45, 0.75}, kSection15, COUNT(kSection15), .envelope = NULL},
+    {"MOD 3", {0.70, 0.45, 0.75}, kSection16, COUNT(kSection16), .envelope = NULL},
+    {"MOD 4", {0.70, 0.45, 0.75}, kSection17, COUNT(kSection17), .envelope = NULL},
+    {"MOD 5", {0.70, 0.45, 0.75}, kSection18, COUNT(kSection18), .envelope = NULL},
+    {"MOD 6", {0.70, 0.45, 0.75}, kSection19, COUNT(kSection19), .envelope = NULL},
+    {"MOD 7", {0.70, 0.45, 0.75}, kSection20, COUNT(kSection20), .envelope = NULL},
+    {"MOD 8", {0.70, 0.45, 0.75}, kSection21, COUNT(kSection21), .envelope = NULL},
 };
 static const tP2Section  kPage6Sections[]   = {
-    {"ARPEGGIATOR", RGB_SECTION_PLAY, kSection22, COUNT(kSection22), NULL},
-    {"TIMING",      RGB_SECTION_PLAY, kSection23, COUNT(kSection23), NULL},
+    {"ARPEGGIATOR", RGB_SECTION_PLAY, kSection22, COUNT(kSection22), .envelope = NULL},
+    {"TIMING",      RGB_SECTION_PLAY, kSection23, COUNT(kSection23), .envelope = NULL},
 };
 static const tP2Section  kPage7Sections[]   = {
-    {"PLUG-IN",     RGB_SECTION_PLUGIN,  kSection25, COUNT(kSection25), NULL},
-    {"HARDWARE",    RGB_SECTION_PLUGIN,  kHardware,  COUNT(kHardware),  NULL},
-    {"PERFORMANCE", RGB_SECTION_CONTROL, kSection24, COUNT(kSection24), NULL},
+    {"PLUG-IN",     RGB_SECTION_PLUGIN,  kSection25, COUNT(kSection25), .envelope = NULL},
+    {"HARDWARE",    RGB_SECTION_PLUGIN,  kHardware,  COUNT(kHardware),  .envelope = NULL},
+    {"PERFORMANCE", RGB_SECTION_CONTROL, kSection24, COUNT(kSection24), .envelope = NULL},
 };
 
 const tP2Page            gP2Pages[]         = {

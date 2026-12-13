@@ -32,6 +32,7 @@
 #include "sn2Draw.h"
 #include "sn2Hardware.h"
 #include "sn2Menu.h"
+#include "synthlibPanelUi.h"
 #include "sn2Patch.h"
 #include "sn2Prefs.h"
 
@@ -172,57 +173,6 @@ static void open_presets_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-// ---- Controls ---------------------------------------------------------------------------------------------
-
-static void action_drag_rotary(int index) {
-    (void)index;
-    sn2_set_dial_mode(eDialModeRotary);
-}
-
-static void action_drag_vertical(int index) {
-    (void)index;
-    sn2_set_dial_mode(eDialModeVertical);
-}
-
-static void action_drag_horizontal(int index) {
-    (void)index;
-    sn2_set_dial_mode(eDialModeHorizontal);
-}
-
-static void action_look_classic(int index) {
-    (void)index;
-    sn2_set_knob_style(eDialStyleClassic);
-}
-
-static void action_look_shaded(int index) {
-    (void)index;
-    sn2_set_knob_style(eDialStyleShaded);
-}
-
-// "* " marks the one in force, as the sibling editors' Controls menus do
-static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[6];
-    tDialMode        mode = sn2_dial_mode();
-
-    items[0] = (tMenuItem){
-        (mode == eDialModeRotary) ? "* Rotary" : "Rotary", ITEM, action_drag_rotary, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        (mode == eDialModeVertical) ? "* Vertical" : "Vertical", ITEM, action_drag_vertical, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_drag_horizontal, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
 // ---- Help -------------------------------------------------------------------------------------------------
 
 static void action_check_for_updates(int index) {
@@ -333,13 +283,13 @@ static void open_sort_menu(tCoord anchor) {
 }
 
 static const tMenuBarItem gMenuBar[] = {
-    {"File",     open_file_menu    },
-    {"Presets",  open_presets_menu },
-    {"Sort",     open_sort_menu    },
-    {"Controls", open_controls_menu},
-    {"MIDI",     open_midi_menu    },
-    {"Help",     open_help_menu    },
-    {NULL,       NULL              },
+    {"File",     open_file_menu                      },
+    {"Presets",  open_presets_menu                   },
+    {"Sort",     open_sort_menu                      },
+    {"Controls", synthlib_panel_ui_open_controls_menu},
+    {"MIDI",     open_midi_menu                      },
+    {"Help",     open_help_menu                      },
+    {NULL,       NULL                                },
 };
 
 const tMenuBarItem * sn2_menu_bar(void) {

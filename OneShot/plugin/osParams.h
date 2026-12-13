@@ -2,7 +2,7 @@
 #define __OS_PARAMS_H__
 
 #include "synthlibPlugin.h"
-#include "osDraw.h"
+#include "synthlibPanelUi.h"
 #include "osEnvelope.h"
 
 // notes §9: four layers, each with every parameter below; layer n's ids are n x OS_LAYER_STRIDE + the id here, so
@@ -57,9 +57,9 @@ enum {
     kOsParamCount
 };
 
-extern const tSynthLibParam gOsParams[kOsParamCount];
-extern const tOsPage        gOsPages[];
-extern const uint32_t       gOsPageCount;
+extern const tSynthLibParam   gOsParams[kOsParamCount];
+extern const tSynthLibSection gOsSections[];   // the panel's layout
+extern const uint32_t         gOsSectionCount;
 
 // The text a host and the panel show for a parameter's value
 void os_param_text(uint32_t id, double normalized, char * out, size_t len);

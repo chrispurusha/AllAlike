@@ -42,6 +42,12 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+## §17a The low-pass's sum (2026-12-13)
+The history is a ring of 48, summed from its oldest sample. Indexing every tap with `% 48` cost an integer divide a
+tap; the sum now reads the ring as two straight runs, the oldest to the end and then the start, in the same order, so
+the output is byte-identical (40 random settings as four-note chords, Anti-alias On and Off). About 14% faster with
+Anti-alias On.
+
 ## §18
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.

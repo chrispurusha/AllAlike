@@ -30,8 +30,9 @@
 #include "synthlibDefs.h"
 #include "synthlibLog.h"
 #include "synthlibPanelView.h"
-#include "maDraw.h"
-#include "maPrefs.h"
+#include "synthlibPanelUi.h"
+#include "synthlibUpdate.h"
+#include "maMenu.h"
 #include "g2alikemaths.h"
 
 #ifndef MA_VERSION_STRING
@@ -99,7 +100,7 @@ enum {
 #define DIAL(v)    ((double)(v) / 127.0)
 
 // Defaults are the modules' own
-static const tSynthLibParam gParams[kParamCount] = {
+static const tSynthLibParam   gParams[kParamCount] = {
     {kEffect,          "Effect",           "Effect",     eSynthLibUnitIndexed,    0.0,   2.0,         0.5,   2, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},   // the Chorus
     {kPhaserType,      "Phaser Type",      "Type",       eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
     {kPhaserRate,      "Phaser Rate",      "Rate",       eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),    127, SYNTHLIB_MIDI_NONE,                   0},
@@ -120,55 +121,55 @@ static const tSynthLibParam gParams[kParamCount] = {
     {kAntiAlias,       "Anti-alias",       "Anti-alias", eSynthLibUnitIndexed,    0.0,   1.0,         1.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
 };
 
-static const char *         kEffectName[eEffectCount] = {"Phaser", "Chorus", "Flanger"};
-static const char *         kPhaserTypeName[2]        = {"Type I", "Type II"};
-static const char *         kStereoName[eStereoCount] = {"Linked", "Wide", "Mid/Side"};
-static const char *         kChorusInputName[2]       = {"Stereo", "Mono"};
-static const char *         kEconomyName[2]           = {"96 kHz", "Host rate (no latency)"};
-static const char *         kFixedName[2]             = {"Floating point", "Fixed point"};
-static const char *         kStageName[2]             = {"Off", "On"};
-static const char *         kOffOnName[2]             = {"Off", "On"};
+static const char *           kEffectName[eEffectCount] = {"Phaser", "Chorus", "Flanger"};
+static const char *           kPhaserTypeName[2]        = {"Type I", "Type II"};
+static const char *           kStereoName[eStereoCount] = {"Linked", "Wide", "Mid/Side"};
+static const char *           kChorusInputName[2]       = {"Stereo", "Mono"};
+static const char *           kEconomyName[2]           = {"96 kHz", "Host rate (no latency)"};
+static const char *           kFixedName[2]             = {"Floating point", "Fixed point"};
+static const char *           kStageName[2]             = {"Off", "On"};
+static const char *           kOffOnName[2]             = {"Off", "On"};
 // the panel's buttons are narrow: short names there, the full ones in the host's parameter list
-static const char *         kEconomyShort[2]          = {"96 kHz", "Host rate"};
-static const char *         kFixedShort[2]            = {"Float", "Fixed"};
-static const char *         kStageShort[2]            = {"Off", "On"};
+static const char *           kEconomyShort[2]          = {"96 kHz", "Host rate"};
+static const char *           kFixedShort[2]            = {"Float", "Fixed"};
+static const char *           kStageShort[2]            = {"Off", "On"};
 
 // ---- The panel's layout - notes §15 ----------------------------------------------------------------------------
 
-#define DIAL_127(id, label)    {id, label, eMaControlDial, 127, 0.0, 1.0, "%.0f", NULL, 0, 0, 0}
+#define DIAL_127(id, label)    {id, label, eSynthLibControlDial, 127, 0.0, 1.0, "%.0f", NULL, {0, 0, 0}}
 
-static const tMaControl     kEffectControls[]         = {
-    {kEffect, "Effect", eMaControlChoice, 2, 0.0, 1.0, NULL, kEffectName, 0, 0, 0},
+static const tSynthLibControl kEffectControls[]         = {
+    {kEffect, "Effect", eSynthLibControlChoice, 2, 0.0, 1.0, NULL, kEffectName, {0, 0, 0}},
 };
-static const tMaControl     kPhaserControls[]         = {
-    {kPhaserType, "Type", eMaControlChoice, 1, 0.0, 1.0, NULL, kPhaserTypeName, 0, 0, 0},
+static const tSynthLibControl kPhaserControls[]         = {
+    {kPhaserType, "Type", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kPhaserTypeName, {0, 0, 0}},
     DIAL_127(kPhaserRate, "Rate"),
     DIAL_127(kPhaserFeedback, "Feedback"),
 };
-static const tMaControl     kChorusControls[]         = {
+static const tSynthLibControl kChorusControls[]         = {
     DIAL_127(kChorusDetune, "Detune"),
     DIAL_127(kChorusAmount, "Amount"),
-    {kChorusInput,          "Input",  eMaControlChoice,1, 0.0, 1.0, NULL, kChorusInputName, 0, 0, 0},
+    {kChorusInput,          "Input",  eSynthLibControlChoice,1, 0.0, 1.0, NULL, kChorusInputName, {0, 0, 0}},
 };
-static const tMaControl     kFlangerControls[]        = {
+static const tSynthLibControl kFlangerControls[]        = {
     DIAL_127(kFlangerRate,     "Rate"),
     DIAL_127(kFlangerRange,    "Range"),
     DIAL_127(kFlangerFeedback, "Feedback"),
 };
-static const tMaControl     kStereoControls[]         = {
-    {kStereo, "Mode",       eMaControlChoice,   2, 0.0, 1.0, NULL,       kStereoName, 0, 0, 0},
-    {kOffset, "LFO Offset", eMaControlDial,   180, 0.0, 1.0, "%.0f deg", NULL,        0, 0, 0},
+static const tSynthLibControl kStereoControls[]         = {
+    {kStereo, "Mode",       eSynthLibControlChoice,   2, 0.0, 1.0, NULL,       kStereoName, {0, 0, 0}},
+    {kOffset, "LFO Offset", eSynthLibControlDial,   180, 0.0, 1.0, "%.0f deg", NULL,        {0, 0, 0}},
 };
-static const tMaControl     kOutputControls[]         = {
-    {kMix,    "Mix",    eMaControlDial, 100,   0.0, 1.0, "%.0f%%",   NULL, 0, 0, 0},
-    {kOutput, "Output", eMaControlDial,  72, -24.0, 0.5, "%+.1f dB", NULL, 0, 0, 0},
+static const tSynthLibControl kOutputControls[]         = {
+    {kMix,    "Mix",    eSynthLibControlDial, 100,   0.0, 1.0, "%.0f%%",   NULL, {0, 0, 0}},
+    {kOutput, "Output", eSynthLibControlDial,  72, -24.0, 0.5, "%+.1f dB", NULL, {0, 0, 0}},
 };
 
-static const tMaControl     kEngineControls[]         = {
-    {kAntiAlias,   "Anti-alias", eMaControlChoice, 1, 0.0, 1.0, NULL, kOffOnName,    kEconomy, 1, 1},  // only at the host rate; ../Docs/panel-layout.md
-    {kFixedPoint,  "Maths",      eMaControlChoice, 1, 0.0, 1.0, NULL, kFixedShort,          0, 0, 0},
-    {kEconomy,     "Rate",       eMaControlChoice, 1, 0.0, 1.0, NULL, kEconomyShort,        0, 0, 0},
-    {kOutputStage, "Stage",      eMaControlChoice, 1, 0.0, 1.0, NULL, kStageShort,          0, 0, 0},
+static const tSynthLibControl kEngineControls[]         = {
+    {kAntiAlias,   "Anti-alias", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOnName,    {kEconomy, 1, 1}}, // only at the host rate; ../Docs/panel-layout.md
+    {kFixedPoint,  "Maths",      eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kFixedShort,   {       0, 0, 0}},
+    {kEconomy,     "Rate",       eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kEconomyShort, {       0, 0, 0}},
+    {kOutputStage, "Stage",      eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kStageShort,   {       0, 0, 0}},
 };
 
 #define COUNT(a)    ((uint32_t)(sizeof(a) / sizeof((a)[0])))
@@ -179,14 +180,14 @@ static const tMaControl     kEngineControls[]         = {
 #define COLOUR_CHORUS     {0.40, 0.70, 0.90}
 #define COLOUR_FLANGER    {0.60, 0.85, 0.40}
 #define COLOUR_STEREO     {0.75, 0.55, 0.90}
-static const tMaSection     kSections[]               = {
-    {"EFFECT",  COLOUR_EFFECT,      kEffectControls,  COUNT(kEffectControls),  false, -1},
-    {"PHASER",  COLOUR_PHASER,      kPhaserControls,  COUNT(kPhaserControls),  false,  0},
-    {"CHORUS",  COLOUR_CHORUS,      kChorusControls,  COUNT(kChorusControls),  false,  1},
-    {"FLANGER", COLOUR_FLANGER,     kFlangerControls, COUNT(kFlangerControls), false,  2},
-    {"STEREO",  COLOUR_STEREO,      kStereoControls,  COUNT(kStereoControls),  true,  -1},
-    {"OUTPUT",  RGB_SECTION_OUTPUT, kOutputControls,  COUNT(kOutputControls),  false, -1},
-    {"PLUG-IN", RGB_SECTION_PLUGIN, kEngineControls,  COUNT(kEngineControls),  false, -1},
+static const tSynthLibSection kSections[]               = {
+    {"EFFECT",  COLOUR_EFFECT,      kEffectControls,  COUNT(kEffectControls),  false, {      0,                0, 0}, NULL},
+    {"PHASER",  COLOUR_PHASER,      kPhaserControls,  COUNT(kPhaserControls),  false, {kEffect, eEffectCount - 1, 0}, NULL},
+    {"CHORUS",  COLOUR_CHORUS,      kChorusControls,  COUNT(kChorusControls),  false, {kEffect, eEffectCount - 1, 1}, NULL},
+    {"FLANGER", COLOUR_FLANGER,     kFlangerControls, COUNT(kFlangerControls), false, {kEffect, eEffectCount - 1, 2}, NULL},
+    {"STEREO",  COLOUR_STEREO,      kStereoControls,  COUNT(kStereoControls),  true,  {      0,                0, 0}, NULL},
+    {"OUTPUT",  RGB_SECTION_OUTPUT, kOutputControls,  COUNT(kOutputControls),  false, {      0,                0, 0}, NULL},
+    {"PLUG-IN", RGB_SECTION_PLUGIN, kEngineControls,  COUNT(kEngineControls),  false, {      0,                0, 0}, NULL},
 };
 
 // ---- The patch - notes §1 ------------------------------------------------------------------------------------
@@ -202,7 +203,7 @@ static const tMaSection     kSections[]               = {
 #define OUT_L           (0)
 #define OUT_R           (1)
 
-static const char *         kModuleType[eEffectCount] = {"Phaser", "StChorus", "Flanger"};
+static const char *           kModuleType[eEffectCount] = {"Phaser", "StChorus", "Flanger"};
 
 // Which module parameter each plug-in parameter is, in its effect's module(s)
 typedef struct {
@@ -211,7 +212,7 @@ typedef struct {
     int steps;    // 127 for a dial, n-1 for a list
 } tTarget;
 
-static const tTarget        kTarget[kParamCount]      = {
+static const tTarget          kTarget[kParamCount]      = {
     [kPhaserType]      = {eEffectPhaser,  0,   1},
     [kPhaserRate]      = {eEffectPhaser,  1, 127},
     [kPhaserFeedback]  = {eEffectPhaser,  2, 127},
@@ -470,7 +471,7 @@ static void * ma_create(const tSynthLibPluginDesc * desc) {
     if (m == NULL) {
         return NULL;
     }
-    ma_prefs_init();   // the dial mode, before the panel opens
+    synthlib_panel_ui_prefs_init("ModAlike");   // the dial mode, before the panel opens
 
     m->engine = g2am_create(&config);
 
@@ -705,96 +706,51 @@ static void ma_set_state(void * inst, const void * data, size_t len) {
 
 // ---- The editor - notes §15: Nl3Alike's panel view, with ModAlike's sections ----------------------------------
 
+#define MA_CANVAS_W    (780.0)
+#define MA_CANVAS_H    (320.0)   // the title and two rows of controls
+
+#if defined (_WIN32)
+#define FONT_PATH      alike_font_path()     // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#else
+#define FONT_PATH      "/System/Library/Fonts/Supplemental/Arial.ttf"
+#endif
+
+static void ma_update_tick(void) {
+    SYNTHLIB_UPDATE_TICK("ModAlike", "chrispurusha/AllAlike");
+}
+
+static const tSynthLibPanelUi    gPanelUi = {
+    .product      = "ModAlike",
+    .canvasWidth  = MA_CANVAS_W,
+    .sections     = kSections,
+    .sectionCount = COUNT(kSections),
+    .paramCount   = kParamCount,
+    .menuBar      = gMaMenuBar,
+    .tick         = ma_update_tick,
+};
+
 static void ma_panel_init(void) {
-    ma_draw_init();
+    synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
 
     for (uint32_t i = 0; i < kParamCount; i++) {
-        ma_draw_set_default(gParams[i].id, gParams[i].defaultNormalized);
-    }
-
-    ma_draw_set_sections(kSections, COUNT(kSections), kEffect, eEffectCount - 1);
-}
-
-static void ma_panel_sync(void * user) {
-    for (uint32_t id = 0; id < kParamCount; id++) {
-        ma_draw_set_value(id, synthlib_plugin_param_value(user, id));
+        synthlib_panel_ui_set_default(gParams[i].id, gParams[i].defaultNormalized);
     }
 }
 
-static void ma_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    ma_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool ma_panel_press(void * user, double x, double y) {
-    tMaEdit edit;
-    bool    grabbed = false;
-
-    (void)ma_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-    }
-    return grabbed;
-}
-
-static bool ma_panel_keeps_pointer(void * user) {
-    (void)user;
-    return ma_dial_mode() == eDialModeRotary;
-}
-
-static void ma_panel_drag_to(void * user, double x, double y) {
-    tMaEdit edit;
-
-    if (ma_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-    }
-}
-
-static void ma_panel_drag_by(void * user, double dx, double dy) {
-    tMaEdit edit;
-
-    if (ma_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-    }
-}
-
-static void ma_panel_release(void * user, double x, double y) {
-    tMaEdit edit;
-
-    ma_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-    }
-}
-
-static bool ma_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return ma_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void ma_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    ma_draw_scroll(dy);
-}
-
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel      gPanel   = {
     .canvasWidth  = MA_CANVAS_W,
     .init         = ma_panel_init,
-    .sync         = ma_panel_sync,
-    .frame        = ma_panel_frame,
-    .press        = ma_panel_press,
-    .dragBy       = ma_panel_drag_by,
-    .keepsPointer = ma_panel_keeps_pointer,
-    .dragTo       = ma_panel_drag_to,
-    .release      = ma_panel_release,
-    .scroll       = ma_panel_scroll,
-    .key          = ma_panel_key,
-    .pointer      = ma_draw_set_mouse,
-    .menuActive   = ma_draw_menu_active,
+    .sync         = synthlib_panel_ui_sync,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
+    .pointer      = synthlib_panel_ui_pointer,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * ma_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

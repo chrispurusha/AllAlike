@@ -105,9 +105,7 @@ G2AM_LIB="$G2AM/build-universal/libg2alikemaths.a"
 
 SOURCES=(
     "$HERE/plugin/maPlugin.c"
-    "$HERE/plugin/maDraw.c"
     "$HERE/plugin/maMenu.c"
-    "$HERE/plugin/maPrefs.c"
 )
 
 

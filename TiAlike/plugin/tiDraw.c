@@ -27,6 +27,7 @@
 #include <stdlib.h>
 
 #include "tiDraw.h"
+#include "synthlibPanelUi.h"
 #include "tiParams.h"
 #include "tiUserTable.h"
 
@@ -54,6 +55,8 @@
 #include "tiPatch.h"
 #include "tiPrefs.h"
 
+#define gValue                    synthlib_panel_ui_values() // the panel holds the host's values
+
 #define GL_SILENCE_DEPRECATION    1
 #include <GLFW/glfw3.h>           // the key constants SynthLib's popups speak
 
@@ -62,104 +65,32 @@
 #else
 #define FONT_PATH                 "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
-#define FONT_PRELOAD_SIZE         (16.0)
 
-#define DOUBLE_CLICK_S            (0.4)           // notes §17
-#define DRAG_FINE                 (0.25)          // notes §18
-#define DRAG_PIXELS               (200.0)         // a dial from end to end
-#define MAX_PARAMS                (kTiParamCount) // every parameter, however many there come to be
-#define MAX_PLACED                (64)
-#define MAX_PAGES                 (16)
 #define MARGIN_X                  (16.0)
 #define TITLE_Y                   (30.0)     // below the menu bar
 #define TAB_Y                     (58.0)
-#define TAB_H                     (14.0)
-#define TAB_GAP                   (6.0)
-#define TAB_PAD                   (4.0)      // either side of a tab's title
 #define PAGE_Y                    (90.0)
-#define ROW_H                     (112.0)
-#define SECTION_GAP               (16.0)
 #define CONTROL_W                 (58.0)
 #define OSC_DRIVE_FROM            (64)    // notes §20: Osc Volume's step where the drive begins
 #define DIAL_SIZE                 (40.0)
-#define LABEL_H                   (11.0)
-#define LABEL_CLEAR               (4.0)    // between one control's text and the next's
-#define LABEL_MIN_H               (7.0)
-#define HEADING_TO_DIAL           (34.0)
-#define ENV_COLUMNS               (3)      // notes §22: an envelope's drawing, in control columns
 #define BUTTON_H                  (12.0)
 #define PATCH_BAR_X               (300.0)
 #define PATCH_BUTTON_H            (14.0)
 #define PATCH_BUTTON_GAP          (6.0)
 #define NAME_FIELD_SIZING         "WWWWWWWWWW"   // TI_SINGLE_NAME_LENGTH of the widest capital
-#define MENU_BG                   {0.22, 0.22, 0.25}
-#define MENU_MAX                  (128)
-#define LONG_MENU                 (32)
-#define MENU_ROWS_LONG            (22)
 #define MODEL_STEPS               (7)
 #define FIRST_TABLE_MODEL         (2)
 #define TABLE_STEP_GAP            (6.0)   // notes §16: between Prev and Next
 #define TI_WAVETABLE_USER_STEP    (100)   // notes §16: the Wave entry that is the oscillator's user table
-#define MENU_CELL_W               (96.0)
-#define MENU_CELL_W_LONG          (118.0)
-#define MENU_ROWS_PER_COLUMN      (8)
-#define OPENING_RELEASE_SLOP      (4.0)   // notes §3: how far the pointer may move and still be the opening click
-
-typedef struct {
-    const tTiControl * control;
-    const tTiSection * section;
-    tRectangle         dial;          // the dial's square; a choice's button sits across its middle
-    double             x;             // the control's column
-    double             w;             // notes §21: its width, wider for a menu with long names
-} tPlaced;
-
-typedef struct {
-    const tTiSection * section;
-    double             x, y, w;
-    tRectangle         envelope;    // notes §22: its drawing, when the section has one
-} tPlacedSection;
-
-static const tTiPage *        gPages;
-static uint32_t               gPageCount;
-static uint32_t               gPage;
-static double                 gValue[MAX_PARAMS];   // normalized, as the host holds them
-static double                 gDefault[MAX_PARAMS]; // notes §17: what a double-click puts a dial back to
-static bool                   gHasDefault[MAX_PARAMS];
-static const void *           gLastPressed;         // notes §17: the dial pressed last, and when
-static double                 gLastPressAt;
-static bool                   gFontReady;
-static tCoord                 gMouse;
-
-static tPlaced                gPlaced[MAX_PLACED];
-static uint32_t               gPlacedCount;
-static tPlacedSection         gPlacedSections[MAX_PLACED];
-static const tPlacedSection * gEnvGrabbed;   // notes §22: the envelope whose point is being dragged, and which
-static int                    gEnvPoint   = -1;
-static tCoord                 gEnvGrabAt;
-static uint32_t               gPlacedSectionCount;
-static tRectangle             gTabs[MAX_PAGES];
-
-// the dial being dragged; its value runs unrounded while it moves
-static const tTiControl *     gGrabbed;
-static double                 gGrabValue;
-static tRectangle             gGrabDial;        // the grabbed dial's square, for a rotary drag
-
-// notes §7: the open value menu - which control it sets, and what was chosen
-static const tTiControl *     gMenuFor;
-static int                    gMenuChoice = -1;
-static tMenuItem              gMenuItems[MENU_MAX + 1];
-
-static bool                   gOpeningClick; // notes §3: the press that opened a menu, until its release
-static tCoord                 gOpeningAt;
 
 // notes §9: the patch bar
-static const tTiPatchHost *   gHost;
-static void *                 gUser;
-static char                   gPatchPath[1024];
-static int                    gPatchIndex;
-static int                    gPreset;
-static bool                   gPresetEdited;
-static tRectangle             gPrevRect, gNextRect, gLoadRect, gNameRect;
+static const tTiPatchHost * gHost;
+static void *               gUser;
+static char                 gPatchPath[1024];
+static int                  gPatchIndex;
+static int                  gPreset;
+static bool                 gPresetEdited;
+static tRectangle           gPrevRect, gNextRect, gLoadRect, gNameRect;
 
 // notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
 static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
@@ -167,48 +98,16 @@ static tRectangle draw_held_button(const tRectangle * rect, const char * text, t
 }
 
 // notes §9: the Singles of the file the sound came from, read again only when the file changes
-static uint8_t                gSingles[TI_MAX_SINGLES][TI_SINGLE_LENGTH];
-static int                    gSingleCount;
-static char                   gSinglesPath[1024];
+static uint8_t              gSingles[TI_MAX_SINGLES][TI_SINGLE_LENGTH];
+static int                  gSingleCount;
+static char                 gSinglesPath[1024];
 
 // notes §10: the sound's name, edited in place as Pulse2Alike's is
 static struct {
     bool     active;
     char     buffer[TI_SINGLE_NAME_LENGTH + 1];
     uint32_t cursor;
-}                             gNameEdit;
-
-static void menu_action(int index) {
-    gMenuChoice = index;
-}
-
-static void mouse_coord(tCoord * coord) {
-    if (coord != NULL) {
-        *coord = gMouse;
-    }
-}
-
-static bool pointer_captured(void) {
-    return gGrabbed != NULL;
-}
-
-void ti_draw_init(void) {
-    synthlib_host_init((tSynthLibHost){.mouseCoord = mouse_coord, .pointerCaptured = pointer_captured});
-    synthlib_popups_set_menu_bar(ti_menu_bar(), ti_menu_bar_rect);
-    gFontReady = preload_glyph_textures(FONT_PATH, FONT_PRELOAD_SIZE);
-}
-
-void ti_draw_set_pages(const tTiPage * pages, uint32_t count) {
-    gPages     = pages;
-    gPageCount = (count < MAX_PAGES) ? count : MAX_PAGES;
-
-    if (gPage >= gPageCount) {
-        gPage = 0;
-    }
-}
-
-static tTiDialDisplay       gDisplay;
-static tTiUnitText          gUnits;
+}                           gNameEdit;
 
 static bool                 gClip;
 
@@ -267,52 +166,6 @@ static void draw_levels(void) {
 
 void ti_draw_set_clip(bool on) {
     gClip = on;
-}
-
-void ti_draw_set_units(tTiUnitText units) {
-    gUnits = units;
-}
-
-void ti_draw_set_display(tTiDialDisplay display) {
-    gDisplay = display;
-}
-
-void ti_draw_set_value(uint32_t paramId, double normalized) {
-    if (paramId < MAX_PARAMS) {
-        gValue[paramId] = normalized;
-    }
-}
-
-// notes §17: a parameter's default, from the plug-in's table
-void ti_draw_set_default(uint32_t paramId, double normalized) {
-    if (paramId < MAX_PARAMS) {
-        gDefault[paramId]    = normalized;
-        gHasDefault[paramId] = true;
-    }
-}
-
-// notes §17: a second press on the same dial within DOUBLE_CLICK_S
-static bool double_clicked(const void * control) {
-    struct timespec now;
-
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    double          seconds = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
-    bool            again   = (control == gLastPressed) && ((seconds - gLastPressAt) < DOUBLE_CLICK_S);
-
-    gLastPressed = again ? NULL : control;
-    gLastPressAt = seconds;
-    return again;
-}
-
-void ti_draw_set_mouse(double x, double y) {
-    gMouse.x = x;
-    gMouse.y = y;
-    (void)handle_file_browser_mouse_move(gMouse);
-    (void)handle_bank_browser_mouse_move(gMouse);   // its scrollbar drags only while it hears the mouse move
-}
-
-bool ti_draw_menu_active(void) {
-    return gContextMenu.active || synthlib_popups_modal_active();
 }
 
 // ---- Singles - notes §9 -----------------------------------------------------------------------------------
@@ -1128,448 +981,147 @@ static void draw_patch_bar(void) {
     render_text(mainArea, (tRectangle){{x, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
 }
 
-// A button whose label is shrunk to fit it (a mod target's name is wider than its box)
-
 #define CLIP_COLOUR    {1.0, 0.15, 0.1}
 
-// ../Docs/panel-layout.md: a choice of two is a button that flips on the release, not a menu
-static bool is_toggle(const tTiControl * c) {
-    return (c->kind == eTiControlChoice) && (c->steps == 1) && (c->names != NULL);
-}
-
-// a name that says the thing is not happening
-static bool off_name(const char * name) {
-    return (strcasecmp(name, "OFF") == 0) || (strcasecmp(name, "REST") == 0) || (strcasecmp(name, "BYPASS") == 0);
-}
-
-// one that can be off is lit when it is not, its colour dimmed when it is; any other two keep their colour
-static bool is_off_on(const tTiControl * c) {
-    return is_toggle(c) && (off_name(c->names[0]) || off_name(c->names[1]));
-}
-
-static void fitted_button_text(tRectangle r, const char * text, tRgb colour, tRgb textColour) {
-    double h = r.size.h;
-
-    char   fitted[64];
-
-    while ((h > LABEL_MIN_H) && (get_text_width(text, h, eNoCache) > r.size.w)) {
-        h -= 0.5;
-    }
-    // notes §21: at the smallest size a name still too wide loses letters from its end, rather than leave the box
-    snprintf(fitted, sizeof(fitted), "%s", text);
-
-    for (size_t n = strlen(fitted); (n > 1) && (get_text_width(fitted, h, eNoCache) > r.size.w); n--) {
-        fitted[n - 1] = '\0';
-    }
-
-    text = fitted;
-    // where draw_button puts its own label: the box grows by its margin all round, the text starts a margin in
-    draw_button(mainArea, r, "", colour);
-    set_rgb_colour(textColour);
-    render_text(mainArea, (tRectangle){{r.coord.x + DRAW_BUTTON_MARGIN, r.coord.y + DRAW_BUTTON_MARGIN + ((r.size.h - h) / 2.0)}, {0.0, h}}, text);
-}
-
-static void fitted_button(tRectangle r, const char * text, tRgb colour) {
-    fitted_button_text(r, text, colour, (tRgb)RGB_BLACK);
-}
-
-static int32_t step_of(const tTiControl * c) {
-    long step = lround(gValue[c->paramId] * c->steps);
-
-    return (int32_t)((step < 0) ? 0 : ((step > c->steps) ? c->steps : step));
-}
-
-// notes §21: a menu button as wide as its longest name needs, from one column to two; worked out once per control
-static double control_w(const tTiControl * c) {
-    static double width[MAX_PARAMS];
-
-    if ((c->kind != eTiControlChoice) || is_toggle(c) || (c->names == NULL) || (c->paramId >= MAX_PARAMS)) {
-        return CONTROL_W;
-    }
-
-    if (width[c->paramId] <= 0.0) {
-        double need = 0.0;
-
-        for (int32_t i = 0; i <= c->steps; i++) {
-            if (c->names[i] != NULL) {
-                need = fmax(need, get_text_width(c->names[i], BUTTON_H, eNoCache));
-            }
-        }
-
-        width[c->paramId] = fmin(fmax(ceil(need + 6.0 + (2.0 * DRAW_BUTTON_MARGIN)), CONTROL_W), 2.0 * CONTROL_W);
-    }
-    return width[c->paramId];
-}
-
-// notes §22: what SynthLib's envelope view reads the dials through
-static double env_value(uint32_t paramId, void * user) {
-    (void)user;
-    return (paramId < MAX_PARAMS) ? gValue[paramId] : 0.0;
-}
-
-static int32_t env_steps(uint32_t paramId, void * user) {
-    (void)user;
-    return (paramId < kTiParamCount) ? gTiParams[paramId].stepCount : 127;
-}
-
-static const tEnvValues kEnvValues = {
-    env_value, ti_env_view_seconds, ti_env_view_level, env_steps, NULL
-};
-
-static const tPlacedSection * envelope_at(tCoord at, int * point) {
-    for (uint32_t s = 0; s < gPlacedSectionCount; s++) {
-        const tPlacedSection * ps = &gPlacedSections[s];
-
-        if (ps->section->envelope != NULL) {
-            int p = synthlib_envelope_hit(ps->envelope, ps->section->envelope, &kEnvValues, at);
-
-            if (p >= 0) {
-                *point = p;
-                return ps;
-            }
-        }
-    }
-
-    return NULL;
-}
-
-// notes §6: sections flow left to right and wrap onto a new row when the next would not fit
-static void layout(void) {
-    gPlacedCount        = 0;
-    gPlacedSectionCount = 0;
-
-    if ((gPages == NULL) || (gPage >= gPageCount)) {
-        return;
-    }
-    const tTiPage * page = &gPages[gPage];
-    double          x    = MARGIN_X;
-    double          y    = PAGE_Y;
-
-    for (uint32_t s = 0; (s < page->count) && (gPlacedSectionCount < MAX_PLACED); s++) {
-        const tTiSection * section = &page->sections[s];
-        uint32_t           columns = (section->envelope != NULL) ? ENV_COLUMNS : 0;
-        double             w       = columns * CONTROL_W;
-
-        for (uint32_t i = 0; i < section->count; i++) {
-            w += control_w(&section->controls[i]);
-        }
-
-        if ((x > MARGIN_X) && ((x + w) > (TI_CANVAS_W - MARGIN_X))) {
-            x  = MARGIN_X;
-            y += ROW_H;
-        }
-        gPlacedSections[gPlacedSectionCount++] = (tPlacedSection){
-            section, x, y, w, {{
-                                   x, y + 22.0
-                               }, {
-                                   (columns * CONTROL_W) - 10.0, HEADING_TO_DIAL + DIAL_SIZE + 12.0 - 22.0
-                               }
-            }
-        };
-
-        double             cx      = x + (columns * CONTROL_W);
-
-        for (uint32_t i = 0; (i < section->count) && (gPlacedCount < MAX_PLACED); i++) {
-            double cw = control_w(&section->controls[i]);
-
-            gPlaced[gPlacedCount++] = (tPlaced){
-                &section->controls[i], section,
-                {{
-                     cx + ((cw - DIAL_SIZE) / 2.0), y + HEADING_TO_DIAL
-                 }, {
-                     DIAL_SIZE, DIAL_SIZE
-                 }
-                },
-                cx, cw
-            };
-            cx                     += cw;
-        }
-
-        x += w + SECTION_GAP;
-    }
-}
-
-// notes §13
-static const char * const * names_of(const tTiControl * c) {
+// notes §13: a Wave dial's names are the wavetables while its oscillator reads tables
+static const char * const * table_names(uint32_t paramId) {
     for (size_t i = 0; i < sizeof(gTiTableNames) / sizeof(gTiTableNames[0]); i++) {
         const tTiTableNames * t = &gTiTableNames[i];
 
-        if ((t->paramId == c->paramId) && (lround(gValue[t->modelParam] * MODEL_STEPS) >= FIRST_TABLE_MODEL)) {
+        if ((t->paramId == paramId) && (lround(gValue[t->modelParam] * MODEL_STEPS) >= FIRST_TABLE_MODEL)) {
             return t->tables;
         }
     }
 
-    return c->names;
-}
-
-static void value_text(const tTiControl * c, char * out, size_t len) {
-    int32_t             step  = step_of(c);
-    const char *const * names = names_of(c);
-
-    // notes §16: the user table's own name in place of "User"
-    if ((names != c->names) && (step == TI_WAVETABLE_USER_STEP) && (gHost != NULL) && (gUser != NULL)) {
-        const char * name = gHost->tableName(gUser, (c->paramId == kTiParamOsc1Wave) ? 0 : 1);
-
-        if ((name != NULL) && (name[0] != '\0')) {
-            snprintf(out, len, "%s", name);
-            return;
-        }
-    }
-
-    if ((names != NULL) && (names[step] != NULL)) {
-        snprintf(out, len, "%s", names[step]);
-    } else {
-        snprintf(out, len, "%d", (int)lround(c->plainMin + step));
-    }
-}
-
-// Each title is measured at the height draw_button draws it (TAB_H), centred with TAB_PAD each side; if the tabs
-// would run past the panel, the padding shrinks so they fit (TiAlike has twelve)
-static void draw_tabs(void) {
-    double   x     = MARGIN_X;
-    double   textW[MAX_PAGES];
-    double   total = 0.0;
-    double   pad   = TAB_PAD;
-    uint32_t p     = 0;
-
-    for (p = 0; (p < gPageCount) && (p < MAX_PAGES); p++) {
-        textW[p] = get_text_width(gPages[p].title, TAB_H, eNoCache);
-        total   += textW[p] + (2.0 * DRAW_BUTTON_MARGIN) + ((p > 0) ? TAB_GAP : 0.0);
-    }
-
-    if ((p > 0) && ((total + (2.0 * pad * p)) > (TI_CANVAS_W - (2.0 * MARGIN_X)))) {
-        pad = fmax(0.0, ((TI_CANVAS_W - (2.0 * MARGIN_X)) - total) / (2.0 * p));
-    }
-
-    for (p = 0; (p < gPageCount) && (p < MAX_PAGES); p++) {
-        double w      = textW[p] + (2.0 * pad);
-        tRgb   colour = (p == gPage) ? (tRgb)RGB_GREEN_ON : (tRgb)RGB_GREY_7;
-
-        gTabs[p] = (tRectangle){{
-                                    x, TAB_Y
-                                }, {
-                                    w, TAB_H
-                                }
-        };
-        draw_held_button(&gTabs[p], "", colour);
-        set_rgb_colour(contrasting_text_colour(colour));
-        render_text(mainArea, (tRectangle){{x + DRAW_BUTTON_MARGIN + pad, TAB_Y + DRAW_BUTTON_MARGIN}, {0.0, TAB_H}}, gPages[p].title);
-        x       += w + TAB_GAP;
-    }
-}
-
-static void draw_table_steps(const tPlaced * pc, tRgb colour);
-
-// A label or a value, drawn smaller where it would run into the next control's
-static void fitted_text(double x, double y, const char * text) {
-    double h = LABEL_H;
-
-    while ((h > LABEL_MIN_H) && (get_text_width(text, h, eNoCache) > (CONTROL_W - LABEL_CLEAR))) {
-        h -= 0.5;
-    }
-    render_text(mainArea, (tRectangle){{x, y + (LABEL_H - h)}, {0.0, h}}, text);
-}
-
-void ti_draw_frame(int pixelWidth, int pixelHeight) {
-    char text[64];
-
-    if ((pixelWidth <= 0) || (pixelHeight <= 0)) {
-        return;
-    }
-    render_backend_set_surface(pixelWidth, pixelHeight);
-    set_render_width(pixelWidth);
-    set_render_height(pixelHeight);
-    gGlobalGuiScale = (double)pixelWidth / TI_CANVAS_W;
-    render_backend_clear((tRgb)RGB_BACKGROUND_GREY);
-
-    if (!gFontReady) {
-        render_backend_flush();
-        return;
-    }
-    set_rgb_colour((tRgb){0.95, 0.95, 0.97});
-    render_text(mainArea, (tRectangle){{MARGIN_X, TITLE_Y}, {0.0, 18.0}}, "TiAlike");
-    fitted_button_text((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP", gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
-                       gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-    draw_tabs();
-    draw_levels();
-    layout();
-    draw_patch_bar();
-
-    for (uint32_t s = 0; s < gPlacedSectionCount; s++) {
-        tPlacedSection * ps = &gPlacedSections[s];
-
-        set_rgb_colour((tRgb)RGB_WHITE);
-        render_text(mainArea, (tRectangle){{ps->x, ps->y}, {0.0, 12.0}}, ps->section->title);
-        set_rgb_colour((tRgb)RGB_GREY_5);
-        render_line(mainArea, (tCoord){ps->x, ps->y + 15.0}, (tCoord){ps->x + ps->w - 6.0, ps->y + 15.0}, 1.0);
-
-        if (ps->section->envelope != NULL) {   // notes §22
-            int  hover = -1;
-            bool held  = (gEnvGrabbed != NULL) && (gEnvGrabbed->section == ps->section);
-
-            if (!held && (gEnvGrabbed == NULL) && (envelope_at(gMouse, &hover) != ps)) {
-                hover = -1;
-            }
-            synthlib_envelope_draw(ps->envelope, ps->section->envelope, &kEnvValues,
-                                   (tRgb){ps->section->colour[0], ps->section->colour[1], ps->section->colour[2]}, hover, held ? gEnvPoint : -1);
-        }
-    }
-
-    for (uint32_t i = 0; i < gPlacedCount; i++) {
-        tPlaced *          pc     = &gPlaced[i];
-        const tTiControl * c      = pc->control;
-        tRgb               colour = {pc->section->colour[0], pc->section->colour[1], pc->section->colour[2]};
-
-        set_rgb_colour((tRgb)RGB_GREY_7);
-        fitted_text(pc->x, pc->dial.coord.y - 14.0, c->label);
-        int32_t            shown  = step_of(c);
-
-        value_text(c, text, sizeof(text));
-
-        if ((c->kind == eTiControlDial) && (gUnits != NULL)) {
-            (void)gUnits(c->paramId, gValue, text, sizeof(text));
-        }
-
-        // notes §8
-        if ((gDisplay != NULL) && gDisplay(c->paramId, gValue, &shown, text, sizeof(text))) {
-            shown = (shown < 0) ? 0 : ((shown > c->steps) ? c->steps : shown);
-        }
-
-        if (c->kind == eTiControlTableStep) {
-            draw_table_steps(pc, colour);
-        } else if (is_off_on(c)) {   // ../Docs/panel-layout.md: lit when on, its colour dimmed when off
-            bool on  = !off_name(c->names[(step_of(c) > 0) ? 1 : 0]);
-            tRgb lit = on ? colour : synthlib_button_off_colour(colour);
-
-            lit = synthlib_button_held(pc) ? synthlib_button_held_colour(lit) : lit;
-            fitted_button_text((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, lit, on ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-        } else if (c->kind == eTiControlChoice) {
-            fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {pc->w - 6.0, BUTTON_H}}, text, synthlib_button_held(pc) ? synthlib_button_held_colour(colour) : colour);
-        } else {
-            uint32_t range = (uint32_t)c->steps + 1u;
-
-            render_dial(mainArea, pc->dial, (uint32_t)shown, range, 0u, colour);
-
-            // notes §20: past 64 Osc Volume drives the filter's saturation - an arc from 64, the dial keeps its colour
-            if ((c->paramId == kTiParamOscVolume) && (shown > OSC_DRIVE_FROM)) {
-                double radius = pc->dial.size.w / 2.0;
-                tCoord centre = {pc->dial.coord.x + radius, pc->dial.coord.y + radius};
-                double at     = value_to_angle((uint32_t)shown, range);
-                double from   = value_to_angle(OSC_DRIVE_FROM, range);
-
-                set_rgb_colour(synthlib_button_off_colour(colour));
-                render_circle_part_angle(mainArea, centre, radius, fmin(from, at), fmax(from, at), 25);
-                set_rgb_colour((tRgb)RGB_BLACK);
-                render_radial_line(mainArea, centre, radius, at, 2.0);
-                render_circle_line(mainArea, centre, radius, 25, 1.0);
-            }
-            set_rgb_colour((tRgb)RGB_WHITE);
-            fitted_text(pc->x, pc->dial.coord.y + DIAL_SIZE + 6.0, text);
-        }
-    }
-
-    render_menu_bar(ti_menu_bar(), ti_menu_bar_rect());
-    draw_transfer_progress();
-    SYNTHLIB_UPDATE_TICK("TiAlike", "chrispurusha/AllAlike");
-    synthlib_popups_tick();
-    synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
-    render_backend_flush();
-}
-
-// notes §16: the table buttons, live only while the oscillator reads its user table
-static int table_osc(const tTiControl * c) {
-    return (c->paramId == kTiParamOsc1Wave) ? 0 : 1;
-}
-
-static bool table_steps_live(const tTiControl * c) {
-    uint32_t model = (table_osc(c) == 0) ? kTiParamOsc1Model : kTiParamOsc2Model;
-
-    return (lround(gValue[model] * MODEL_STEPS) >= FIRST_TABLE_MODEL) && (step_of(c) == TI_WAVETABLE_USER_STEP);
-}
-
-static tRectangle table_step_rect(const tPlaced * pc, int which) {
-    double top = pc->dial.coord.y + ((DIAL_SIZE - (2.0 * BUTTON_H) - TABLE_STEP_GAP) / 2.0);
-
-    return (tRectangle){{
-                            pc->x, top + (which * (BUTTON_H + TABLE_STEP_GAP))
-                        }, {
-                            CONTROL_W - 6.0, BUTTON_H
-                        }
-    };
-}
-
-// notes §16: each button's identity for SynthLib's press-and-release (buttonPress.h §1), per oscillator and direction
-static const char gTableStepKey[2][2];
-
-static void draw_table_steps(const tPlaced * pc, tRgb colour) {
-    bool         live    = table_steps_live(pc->control);
-    tRgb         tint    = live ? colour : (tRgb)RGB_PANEL_UNAVAILABLE;
-    const char * names[] = {"< Prev", "Next >"};
-
-    for (int which = 0; which < 2; which++) {
-        const void * key = &gTableStepKey[table_osc(pc->control)][which];
-
-        fitted_button(table_step_rect(pc, which), names[which], synthlib_button_held(key) ? synthlib_button_held_colour(tint) : tint);
-    }
-}
-
-static const tPlaced * hit(double x, double y) {
-    for (uint32_t i = 0; i < gPlacedCount; i++) {
-        tPlaced * pc = &gPlaced[i];
-
-        if ((x >= pc->x) && (x < pc->x + pc->w) && (y >= pc->dial.coord.y - 16.0) && (y < pc->dial.coord.y + DIAL_SIZE + 20.0)) {
-            return pc;
-        }
-    }
-
     return NULL;
 }
 
-static void open_value_menu(const tPlaced * pc) {
-    const tTiControl *  c         = pc->control;
-    const char *const * names     = names_of(c);
-    int                 count     = 0;
-
-    while ((count <= c->steps) && (count < MENU_MAX) && (names[count] != NULL)) {
-        count++;
-    }
-    int                 perColumn = (count > LONG_MENU) ? MENU_ROWS_LONG : MENU_ROWS_PER_COLUMN;
-    uint32_t            columns   = (uint32_t)((count + perColumn - 1) / perColumn);
-
-    for (int i = 0; i < count; i++) {
-        gMenuItems[i] = (tMenuItem){
-            .label = names[i], .colour = (tRgb)MENU_BG, .action = menu_action, .param = (uint32_t)i
-        };
-    }
-
-    gMenuItems[count] = (tMenuItem){
-        .label = NULL, .action = NULL
-    };
-    gMenuFor          = c;
-    gMenuChoice       = -1;
-    open_context_menu(below_rect(pc->dial), gMenuItems, columns, (count > LONG_MENU) ? MENU_CELL_W_LONG : MENU_CELL_W);
+static int wave_step(uint32_t paramId) {
+    return (int)lround(gValue[paramId] * gTiParams[paramId].stepCount);
 }
 
-// notes §2
-bool ti_draw_press(double x, double y, tTiEdit * edit, bool * grabbed) {
-    *grabbed       = false;
-    edit->paramId  = UINT32_MAX;
-    edit->paramId2 = UINT32_MAX;
+static const char * const * names(void * user, uint32_t paramId, const double * values) {
+    (void)user;
+    (void)values;
+    return table_names(paramId);
+}
 
-    // notes §5: the popups first, front to back - a dialogue or the file browser takes every press, a menu the
-    // presses on it, the menu bar its own; a press anywhere else while a menu is open only closes it
-    if (synthlib_popups_dispatch_click((tCoord){x, y}, mouseButtonLeftDown)) {
-        return true;
+// notes §16: the user table's own name in place of "User"
+static bool text(void * user, uint32_t paramId, const double * values, char * out, size_t len) {
+    const char *const * tables = table_names(paramId);
+    int                 step   = wave_step(paramId);
+
+    (void)values;
+
+    if (tables == NULL) {
+        return false;
     }
 
-    if (gContextMenu.active) {
-        close_context_menu();
-        gMenuFor = NULL;
-        return true;
+    if ((step == TI_WAVETABLE_USER_STEP) && (gHost != NULL) && (user != NULL)) {
+        const char * name = gHost->tableName(user, (paramId == kTiParamOsc1Wave) ? 0 : 1);
+
+        if ((name != NULL) && (name[0] != '\0')) {
+            snprintf(out, len, "%s", name);
+            return true;
+        }
     }
 
-    // notes §10: a press on the name edits it; anywhere else while editing keeps the edit, then acts as usual
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gNameRect))) {
+    if (tables[step] == NULL) {
+        return false;
+    }
+    snprintf(out, len, "%s", tables[step]);
+    return true;
+}
+
+// notes §16: the table buttons, Prev above Next, live only while the oscillator reads its user table
+static int table_osc(uint32_t paramId) {
+    return (paramId == kTiParamOsc1Wave) ? 0 : 1;
+}
+
+static bool table_steps_live(uint32_t paramId) {
+    uint32_t model = (table_osc(paramId) == 0) ? kTiParamOsc1Model : kTiParamOsc2Model;
+
+    return (lround(gValue[model] * MODEL_STEPS) >= FIRST_TABLE_MODEL) && (wave_step(paramId) == TI_WAVETABLE_USER_STEP);
+}
+
+static const char gTableStepKey[2][2];   // each button's identity for buttonPress.h, per oscillator and direction
+static tRectangle gTableStepRect[2][2];  // where each was last drawn
+
+static void draw_table_steps(void * user, const tTiControl * c, double x, double w, tRectangle dial, tRgb colour) {
+    bool         live     = table_steps_live(c->paramId);
+    tRgb         tint     = live ? colour : (tRgb)RGB_PANEL_UNAVAILABLE;
+    const char * labels[] = {"< Prev", "Next >"};
+    double       top      = dial.coord.y + ((DIAL_SIZE - (2.0 * BUTTON_H) - TABLE_STEP_GAP) / 2.0);
+
+    (void)user;
+    (void)w;
+
+    for (int which = 0; which < 2; which++) {
+        const void * key = &gTableStepKey[table_osc(c->paramId)][which];
+        tRectangle   r   = {{x, top + (which * (BUTTON_H + TABLE_STEP_GAP))}, {CONTROL_W - 6.0, BUTTON_H}};
+
+        gTableStepRect[table_osc(c->paramId)][which] = r;
+        synthlib_panel_ui_fitted_button(r, labels[which], synthlib_button_held(key) ? synthlib_button_held_colour(tint) : tint, (tRgb)RGB_BLACK);
+    }
+}
+
+// lit while held, steps on the release
+static bool press_table_steps(void * user, const tTiControl * c, double x, double w, tRectangle dial, tCoord at) {
+    int osc = table_osc(c->paramId);
+
+    (void)user;
+    (void)x;
+    (void)w;
+    (void)dial;
+
+    if (table_steps_live(c->paramId)) {
+        synthlib_button_press(&gTableStepKey[osc][(at.y < gTableStepRect[osc][1].coord.y) ? 0 : 1]);
+    }
+    return true;
+}
+
+// notes §20: past 64 Osc Volume drives the filter's saturation - an arc from 64, the dial keeps its colour
+static void draw_dial(void * user, uint32_t paramId, tRectangle dial, int32_t shown, uint32_t range, tRgb colour) {
+    (void)user;
+
+    if ((paramId != kTiParamOscVolume) || (shown <= OSC_DRIVE_FROM)) {
+        return;
+    }
+    double radius = dial.size.w / 2.0;
+    tCoord centre = {dial.coord.x + radius, dial.coord.y + radius};
+    double to     = value_to_angle((uint32_t)shown, range);
+    double from   = value_to_angle(OSC_DRIVE_FROM, range);
+
+    set_rgb_colour(synthlib_button_off_colour(colour));
+    render_circle_part_angle(mainArea, centre, radius, fmin(from, to), fmax(from, to), 25);
+    set_rgb_colour((tRgb)RGB_BLACK);
+    render_radial_line(mainArea, centre, radius, to, 2.0);
+    render_circle_line(mainArea, centre, radius, 25, 1.0);
+}
+
+// ---- SynthLib's panel ---------------------------------------------------------------------------------------
+// The sections, tabs, envelopes and value menus are SynthLib's synthlibPanelUi; what follows is TiAlike's own part
+
+void ti_draw_set_mouse(double x, double y) {
+    synthlib_panel_ui_pointer(x, y);
+    (void)handle_file_browser_mouse_move((tCoord){x, y});
+    (void)handle_bank_browser_mouse_move((tCoord){x, y});   // its scrollbar drags only while it hears the mouse move
+}
+
+static void draw_before(void * user) {
+    (void)user;
+    synthlib_panel_ui_fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP",
+                                    gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
+                                    gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
+    draw_levels();
+    draw_patch_bar();
+}
+
+// notes §10: a press on the name edits it; anywhere else while editing keeps the edit, then acts as usual
+static bool press(void * user, tCoord at) {
+    (void)user;
+
+    if (within_rectangle(at, draw_button_bounds(gNameRect))) {
         if (!gNameEdit.active) {
             name_edit_begin();
         }
@@ -1579,246 +1131,76 @@ bool ti_draw_press(double x, double y, tTiEdit * edit, bool * grabbed) {
     if (gNameEdit.active) {
         name_edit_commit();
     }
+    const tRectangle * buttons[] = {&gPrevRect, &gNextRect, &gLoadRect};
 
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gPrevRect))) {
-        synthlib_button_press(&gPrevRect);
-        return true;
-    }
-
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gNextRect))) {
-        synthlib_button_press(&gNextRect);
-        return true;
-    }
-
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gLoadRect))) {
-        synthlib_button_press(&gLoadRect);
-        return true;
-    }
-
-    for (uint32_t p = 0; p < gPageCount; p++) {
-        if (within_rectangle((tCoord){x, y}, draw_button_bounds(gTabs[p]))) {
-            synthlib_button_press(&gTabs[p]);
+    for (int i = 0; i < 3; i++) {
+        if (within_rectangle(at, draw_button_bounds(*buttons[i]))) {
+            synthlib_button_press(buttons[i]);
             return true;
         }
     }
 
-    layout();
-
-    int                    point = -1;
-    const tPlacedSection * env   = envelope_at((tCoord){x, y}, &point);
-
-    if (env != NULL) {   // notes §22: the point follows the pointer, which stays in view
-        gEnvGrabbed = env;
-        gEnvPoint   = point;
-        gEnvGrabAt  = (tCoord){
-            x, y
-        };
-        *grabbed    = true;
-        return true;
-    }
-    const tPlaced *        pc    = hit(x, y);
-
-    if (pc == NULL) {
-        return false;
-    }
-
-    if (pc->control->kind == eTiControlTableStep) {   // notes §16: lit while held, steps on the release
-        if (table_steps_live(pc->control)) {
-            synthlib_button_press(&gTableStepKey[table_osc(pc->control)][(y < table_step_rect(pc, 1).coord.y) ? 0 : 1]);
-        }
-        return true;
-    }
-
-    if (is_toggle(pc->control)) {   // flips on the release
-        synthlib_button_press(pc);
-        return true;
-    }
-
-    if (pc->control->kind == eTiControlChoice) {
-        open_value_menu(pc);
-        gOpeningClick = true;
-        gOpeningAt    = (tCoord){
-            x, y
-        };
-        return true;
-    }
-
-    if (double_clicked(pc->control) && gHasDefault[pc->control->paramId]) {   // notes §17
-        edit->paramId         = pc->control->paramId;
-        edit->normalized      = gDefault[pc->control->paramId];
-        gValue[edit->paramId] = edit->normalized;
-        return true;
-    }
-    gGrabbed   = pc->control;
-    gGrabValue = gValue[pc->control->paramId];
-    gGrabDial  = pc->dial;
-    *grabbed   = true;
-    return true;
+    return false;
 }
 
-bool ti_draw_drag_by(double dx, double dy, tTiEdit * edit) {
-    edit->paramId2            = UINT32_MAX;
+static bool release(void * user, const void * held, tCoord at) {
+    (void)user;
 
-    // up or right raises it, as the Controls menu chose
-    double move = (ti_dial_mode() == eDialModeHorizontal) ? dx : -dy;
-
-    if (shift_modifier_held()) {
-        move *= DRAG_FINE;   // notes §18: Shift for fine adjustment
+    if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
+        step_patch(-1);
+    } else if (synthlib_button_clicked(held, &gNextRect, draw_button_bounds(gNextRect), at)) {
+        step_patch(1);
+    } else if (synthlib_button_clicked(held, &gLoadRect, draw_button_bounds(gLoadRect), at)) {
+        ti_draw_load_preset_browser();
     }
 
-    if (gGrabbed == NULL) {
-        return false;
-    }
-    gGrabValue                = fmin(1.0, fmax(0.0, gGrabValue + (move / DRAG_PIXELS)));
-    edit->paramId             = gGrabbed->paramId;
-    edit->normalized          = gGrabValue;
-    gValue[gGrabbed->paramId] = gGrabValue;
-    return true;
-}
-
-// notes §4: Rotary - the pointer stays, and the dial takes its angle
-bool ti_draw_drag_to(double x, double y, tTiEdit * edit) {
-    edit->paramId2 = UINT32_MAX;
-
-    if (gEnvGrabbed != NULL) {   // notes §22
-        tEnvEdit edits[2];
-        int      n = synthlib_envelope_drag(gEnvGrabbed->envelope, gEnvGrabbed->section->envelope, &kEnvValues, gEnvPoint, gEnvGrabAt,
-                                            (tCoord){x, y}, shift_modifier_held(), edits);
-
-        if (n == 0) {
-            return false;
-        }
-        edit->paramId            = edits[0].paramId;
-        edit->normalized         = edits[0].normalized;
-        gValue[edits[0].paramId] = edits[0].normalized;
-
-        if (n > 1) {
-            edit->paramId2           = edits[1].paramId;
-            edit->normalized2        = edits[1].normalized;
-            gValue[edits[1].paramId] = edits[1].normalized;
-        }
-        return true;
-    }
-
-    if ((gGrabbed == NULL) || (gGrabbed->steps <= 0)) {
-        return false;
-    }
-    uint32_t range = (uint32_t)gGrabbed->steps + 1;
-
-    gGrabValue                = (double)angle_to_value(calculate_mouse_angle((tCoord){x, y}, gGrabDial), range) / (double)gGrabbed->steps;
-    edit->paramId             = gGrabbed->paramId;
-    edit->normalized          = gGrabValue;
-    gValue[gGrabbed->paramId] = gGrabValue;
-    return true;
-}
-
-// A release ends a drag, and is where a menu's choice is taken (the press opened it, the release on an item picks)
-void ti_draw_release(double x, double y, tTiEdit * edit) {
-    edit->paramId  = UINT32_MAX;
-    edit->paramId2 = UINT32_MAX;
-    gEnvGrabbed    = NULL;
-    gEnvPoint      = -1;
-    gGrabbed       = NULL;
-    gMenuChoice    = -1;
-
-    // notes §1 (SynthLib buttonPress.h): a button acts on the release that lands on it
-    tCoord       at   = {x, y};
-    const void * held = synthlib_button_release();
-
-    if (held != NULL) {
-        if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
-            step_patch(-1);
-        }
-
-        if (synthlib_button_clicked(held, &gNextRect, draw_button_bounds(gNextRect), at)) {
-            step_patch(1);
-        }
-
-        if (synthlib_button_clicked(held, &gLoadRect, draw_button_bounds(gLoadRect), at)) {
-            ti_draw_load_preset_browser();
-        }
-
-        for (uint32_t p = 0; p < gPageCount; p++) {
-            if (synthlib_button_clicked(held, &gTabs[p], draw_button_bounds(gTabs[p]), at)) {
-                gPage = p;
+    for (int osc = 0; osc < 2; osc++) {   // notes §16: a table's Prev or Next steps if the release lands on it
+        for (int which = 0; which < 2; which++) {
+            if (synthlib_button_clicked(held, &gTableStepKey[osc][which], draw_button_bounds(gTableStepRect[osc][which]), at)) {
+                ti_draw_step_table(osc, (which == 0) ? -1 : 1);
             }
         }
-
-        // notes §16: a table's Prev or Next steps if the release lands on it
-        for (uint32_t i = 0; i < gPlacedCount; i++) {
-            const tPlaced * pc = &gPlaced[i];
-
-            for (int which = 0; (which < 2) && (pc->control->kind == eTiControlTableStep); which++) {
-                tRectangle r = table_step_rect(pc, which);
-
-                if (synthlib_button_clicked(held, &gTableStepKey[table_osc(pc->control)][which], draw_button_bounds(r), at)) {
-                    ti_draw_step_table(table_osc(pc->control), (which == 0) ? -1 : 1);
-                }
-            }
-        }
-
-        // an Off/On button flips if the release lands on it
-        for (uint32_t i = 0; i < gPlacedCount; i++) {
-            const tPlaced * pc = &gPlaced[i];
-
-            if ((held == pc) && (hit(x, y) == pc)) {
-                edit->paramId                = pc->control->paramId;
-                edit->normalized             = (gValue[pc->control->paramId] >= 0.5) ? 0.0 : 1.0;
-                gValue[pc->control->paramId] = edit->normalized;
-            }
-        }
-
-        return;
     }
 
-    // notes §3: the release of the click that opened a menu is not a choice, even where the menu was moved up
-    // to fit and so opened under the pointer
-    if (gOpeningClick) {
-        gOpeningClick = false;
-
-        if (gContextMenu.active && (fabs(x - gOpeningAt.x) <= OPENING_RELEASE_SLOP) && (fabs(y - gOpeningAt.y) <= OPENING_RELEASE_SLOP)) {
-            return;
-        }
-    }
-
-    if (synthlib_popups_dispatch_click((tCoord){x, y}, mouseButtonLeftUp) && (gMenuChoice >= 0) && (gMenuFor != NULL)) {
-        edit->paramId             = gMenuFor->paramId;
-        edit->normalized          = (double)gMenuChoice / gMenuFor->steps;
-        gValue[gMenuFor->paramId] = edit->normalized;
-    }
-
-    if (!gContextMenu.active) {
-        gMenuFor = NULL;
-    }
+    return (held == &gPrevRect) || (held == &gNextRect) || (held == &gLoadRect) || ((held >= (const void *)gTableStepKey) && (held < (const void *)(gTableStepKey + 2)));
 }
 
-void ti_draw_scroll(double dy) {
-    // the browsers count rows, the wheel logical units
-    if (!synthlib_popups_dispatch_scroll(-dy / 20.0) && gContextMenu.active) {
-        context_menu_scroll(dy / 20.0);
-    }
+static bool key(void * user, int glfwKey, unsigned int codepoint) {
+    (void)user;
+    return gNameEdit.active && name_edit_key(glfwKey, codepoint);
 }
 
-bool ti_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat) {
-    int action = isRepeat ? GLFW_REPEAT : GLFW_PRESS;
-
-    if (gNameEdit.active && !synthlib_popups_modal_active()) {
-        return name_edit_key(glfwKey, codepoint);
-    }
-
-    if ((glfwKey == GLFW_KEY_ESCAPE) && gContextMenu.active && !synthlib_popups_modal_active()) {
-        close_context_menu();
-        gMenuFor = NULL;
-        return true;
-    }
-
-    if (glfwKey != GLFW_KEY_UNKNOWN) {
-        return synthlib_popups_dispatch_key(glfwKey, 0, action);
-    }
-    return (codepoint >= 0x20u) && (codepoint != 0x7Fu) && synthlib_popups_dispatch_char(codepoint);
+static void tick(void) {
+    draw_transfer_progress();
+    SYNTHLIB_UPDATE_TICK("TiAlike", "chrispurusha/AllAlike");
 }
 
-// notes §22: an envelope's point keeps the pointer in view, whatever the dials do
-bool ti_draw_keeps_pointer(void) {
-    return gEnvGrabbed != NULL;
+static tSynthLibPanelUi gPanelUi = {
+    .product     = "TiAlike",
+    .canvasWidth = TI_CANVAS_W,
+    .tabsTop     = TAB_Y,
+    .sectionsTop = PAGE_Y,
+    .paramCount  = kTiParamCount,
+    .fitChoices  = true,   // notes §21
+    .envSeconds  = ti_env_view_seconds,
+    .envLevel    = ti_env_view_level,
+    .tick        = tick,
+    .hooks       = {
+        .drawBefore  = draw_before,      .press                = press,             .release              = release,   .key   = key, .names = names, .text = text,
+        .drawControl = draw_table_steps, .pressControl         = press_table_steps, .drawDial             = draw_dial,
+    },
+};
+
+// The pages, and the hooks that turn a dial's value into its text, before the panel starts
+void ti_draw_init(const tTiPage * pages, uint32_t pageCount, tTiUnitText units, tTiDialDisplay display) {
+    gPanelUi.pages         = pages;
+    gPanelUi.pageCount     = pageCount;
+    gPanelUi.menuBar       = ti_menu_bar();
+    gPanelUi.hooks.units   = units;
+    gPanelUi.hooks.display = display;
+    synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
+
+    for (uint32_t i = 0; i < kTiParamCount; i++) {
+        synthlib_panel_ui_set_steps(i, gTiParams[i].stepCount);
+    }
 }

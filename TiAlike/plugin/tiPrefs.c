@@ -20,24 +20,10 @@
 #include <stdio.h>
 
 #include "prefs.h"
+#include "synthlibPanelUi.h"
 #include "tiPrefs.h"
 
-static tDialMode gDialMode = eDialModeVertical;
-static char      gHwPort[256];
-
-tDialMode ti_dial_mode(void) {
-    return gDialMode;
-}
-
-void ti_set_dial_mode(tDialMode mode) {
-    gDialMode = mode;
-    prefs_set_int(TI_PREF_DIAL_MODE, (long)mode);
-}
-
-void ti_set_knob_style(tDialStyle style) {
-    set_dial_style(style);
-    prefs_set_int("knobStyle", (long)style);
-}
+static char gHwPort[256];
 
 const char * ti_hw_port(void) {
     return gHwPort;
@@ -55,12 +41,6 @@ void ti_prefs_init(void) {
         return;
     }
     done = true;
-    prefs_init("TiAlike");
+    synthlib_panel_ui_prefs_init("TiAlike");   // the prefs file, the dial mode and the look
     snprintf(gHwPort, sizeof(gHwPort), "%s", prefs_get_string(TI_PREF_HW_PORT, ""));
-    long        mode = prefs_get_int(TI_PREF_DIAL_MODE, (long)eDialModeVertical);
-
-    if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
-        gDialMode = (tDialMode)mode;
-    }
-    set_dial_style((prefs_get_int("knobStyle", (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
 }

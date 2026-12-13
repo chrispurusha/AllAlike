@@ -188,6 +188,7 @@ const char * p2_presets_path(void) {
     if (synthlib_plugin_user_bank((const void *)p2_presets_path, 4, "AllAlike Presets", "Pulse2Alike", path, sizeof(path))) {
         return path;
     }
+
     if (!synthlib_plugin_library_dir((const void *)p2_presets_path, 2, dir, sizeof(dir))) {
         return "";
     }
@@ -195,6 +196,7 @@ const char * p2_presets_path(void) {
     return path;
 }
 #else
+
 const char * p2_presets_path(void) {
     static char path[1024];
 
@@ -272,9 +274,9 @@ static bool path_time(const char * path, struct timespec * t) {
     t->tv_sec  = st.st_mtime;
     t->tv_nsec = 0;
 #elif defined (__linux__)
-    *t = st.st_mtim;   // the MPC build
+    *t         = st.st_mtim; // the MPC build
 #else
-    *t = st.st_mtimespec;
+    *t         = st.st_mtimespec;
 #endif
     return true;
 }
@@ -638,20 +640,20 @@ int p2_presets_write_folder(const char * folder) {
 // in its range (a 7-bit number, drawn again until it fits); then one more draw decides a few tidy-ups
 #define P2_RANDOM_ROWS    (112)
 static const uint8_t kRandomRange[P2_RANDOM_ROWS][2] = {
-    {  0,   9}, {  0, 127}, { 16, 112}, {  0, 127}, {  0,   1}, {  0, 127}, {  0,   4}, {  0, 127},
-    { 16, 112}, {  0, 127}, {  0,   1}, {  0, 127}, {  0,   4}, {  0,   3}, { 16, 112}, {  0, 127},
-    {  0,   1}, {  0, 127}, {  0, 127}, {  0,   9}, {  0, 127}, {  0, 127}, {  0, 127}, {  0,   4},
-    {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0,   2}, {  0,   4}, {  0, 127}, {  0, 127},
-    {  0, 127}, {  0, 127}, {  0,   2}, {  0,   4}, {  0,   2}, {  0,   9}, {  0, 127}, {  0,  19},
-    {  0,  14}, {  0,   6}, {  0, 127}, {  0, 127}, {  0, 127}, {  0,   3}, {  0, 127}, {  0, 127},
-    {  0, 127}, {  0,   3}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0,  24}, {  0, 127},
-    {  0,  31}, {  0,  24}, {  0, 127}, {  0,  31}, {  0,  24}, {  0, 127}, {  0,  31}, {  0,  24},
-    {  0, 127}, {  0,  31}, {  0,  24}, {  0, 127}, {  0,  31}, {  0,  24}, {  0, 127}, {  0,  31},
-    {  0,  24}, {  0, 127}, {  0,  31}, {  0,  24}, {  0, 127}, {  0,  31}, {  0, 127}, {  0, 127},
-    {  0, 127}, {  0,   5}, {  0,   5}, {  0, 127}, {  0, 127}, {  0,  36}, {  0,  36}, {  0,  14},
-    { 14, 114}, { 14, 114}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127},
-    {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127}, {  0, 127},
-    {  0, 127}, {  0, 127}, {  0,  15}, {  0,  24}, {  0,  15}, {  0,   1}, {  0, 127}, {  0,   9},
+    { 0,   9}, { 0, 127}, {16, 112}, {0, 127}, {0,   1}, {0, 127}, { 0,   4}, {0, 127},
+    {16, 112}, { 0, 127}, { 0,   1}, {0, 127}, {0,   4}, {0,   3}, {16, 112}, {0, 127},
+    { 0,   1}, { 0, 127}, { 0, 127}, {0,   9}, {0, 127}, {0, 127}, { 0, 127}, {0,   4},
+    { 0, 127}, { 0, 127}, { 0, 127}, {0, 127}, {0,   2}, {0,   4}, { 0, 127}, {0, 127},
+    { 0, 127}, { 0, 127}, { 0,   2}, {0,   4}, {0,   2}, {0,   9}, { 0, 127}, {0,  19},
+    { 0,  14}, { 0,   6}, { 0, 127}, {0, 127}, {0, 127}, {0,   3}, { 0, 127}, {0, 127},
+    { 0, 127}, { 0,   3}, { 0, 127}, {0, 127}, {0, 127}, {0, 127}, { 0,  24}, {0, 127},
+    { 0,  31}, { 0,  24}, { 0, 127}, {0,  31}, {0,  24}, {0, 127}, { 0,  31}, {0,  24},
+    { 0, 127}, { 0,  31}, { 0,  24}, {0, 127}, {0,  31}, {0,  24}, { 0, 127}, {0,  31},
+    { 0,  24}, { 0, 127}, { 0,  31}, {0,  24}, {0, 127}, {0,  31}, { 0, 127}, {0, 127},
+    { 0, 127}, { 0,   5}, { 0,   5}, {0, 127}, {0, 127}, {0,  36}, { 0,  36}, {0,  14},
+    {14, 114}, {14, 114}, { 0, 127}, {0, 127}, {0, 127}, {0, 127}, { 0, 127}, {0, 127},
+    { 0, 127}, { 0, 127}, { 0, 127}, {0, 127}, {0, 127}, {0, 127}, { 0, 127}, {0, 127},
+    { 0, 127}, { 0, 127}, { 0,  15}, {0,  24}, {0,  15}, {0,   1}, { 0, 127}, {0,   9},
 };
 
 // The instrument's generator: seed x 1103515245 + 12345, the top half as a signed 16-bit number
@@ -668,11 +670,11 @@ void p2_random_sound(uint32_t * seed, uint8_t dump[P2_DUMP_LENGTH]) {
     int               sum     = 0;
 
     memset(dump, 0, P2_DUMP_LENGTH);
-    dump[0] = 0xF0;
-    dump[1] = 0x3E;
-    dump[2] = 0x16;
-    dump[4] = 0x10;
-    dump[5] = 0x7F;      // the edit buffer: a save never writes slot 500 by accident
+    dump[0]                  = 0xF0;
+    dump[1]                  = 0x3E;
+    dump[2]                  = 0x16;
+    dump[4]                  = 0x10;
+    dump[5]                  = 0x7F; // the edit buffer: a save never writes slot 500 by accident
     dump[P2_DUMP_LENGTH - 1] = 0xF7;
 
     for (b = 0; b < P2_RANDOM_ROWS; b++) {
@@ -683,14 +685,14 @@ void p2_random_sound(uint32_t * seed, uint8_t dump[P2_DUMP_LENGTH]) {
         s[b] = (uint8_t)r;
     }
 
-    s[112] = 1;
+    s[112]                   = 1;
     memcpy(s + P2_SOUND_NAME_OFFSET, kName, sizeof(kName) - 1);
-    r      = random_next(seed);
+    r                        = random_next(seed);
 
-    s[52] |= 0x40;       // Volume, Amp Velocity, Filter Keytrack, Filter Velocity: into their upper halves
-    s[53] |= 0x40;
-    s[46] |= 0x40;
-    s[47] |= 0x40;
+    s[52]                   |= 0x40; // Volume, Amp Velocity, Filter Keytrack, Filter Velocity: into their upper halves
+    s[53]                   |= 0x40;
+    s[46]                   |= 0x40;
+    s[47]                   |= 0x40;
 
     if (s[49] > 2) {
         s[49] = 0;       // Drive Curve FX: NONE
@@ -718,8 +720,8 @@ void p2_random_sound(uint32_t * seed, uint8_t dump[P2_DUMP_LENGTH]) {
     if (r & 0x10) {
         s[14] = 64;
     }
-    s[5]  |= 0x20;       // osc 1 Level 32 up, Drive 64 up
-    s[48] |= 0x40;
+    s[5]                    |= 0x20; // osc 1 Level 32 up, Drive 64 up
+    s[48]                   |= 0x40;
 
     if (s[36] != 0) {    // the arpeggiator on: Amp Attack under 64
         s[30] &= 0x3F;

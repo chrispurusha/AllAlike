@@ -4,9 +4,6 @@
 
 #include "menuBar.h"
 
-#define MA_MENU_BAR_H    (20.0)
-
-const tMenuBarItem * ma_menu_bar(void);
-tRectangle ma_menu_bar_rect(void);
+extern const tMenuBarItem gMaMenuBar[];   // Controls is SynthLib's (synthlibPanelUi.h), Help ModAlike's
 
 #endif // __MA_MENU_H__

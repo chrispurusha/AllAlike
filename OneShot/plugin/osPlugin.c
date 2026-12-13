@@ -28,6 +28,7 @@
 #include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "osCache.h"
+#include "synthlibPanelUi.h"
 #include "osDraw.h"
 #include "osFx.h"
 #include "osParams.h"
@@ -231,9 +232,9 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
-    atomic_store(&t->tails, true);   // on by default
+    atomic_store(&t->tails, true); // on by default
     t->hostRate  = 48000.0;
-    t->hostTempo = 120.0;   // until the host says otherwise
+    t->hostTempo = 120.0;          // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
     cached       = os_cache_init(&t->cache, (tOsCacheSource){cache_borrow, cache_give_back}, t);
 
@@ -760,23 +761,11 @@ static const tOsSampleHost gSampleHost = {
     .tails        = host_tails,        .setTails        = host_set_tails,
 };
 
-// An edit from the panel is to the shown layer's copy of the parameter
-static void edited(void * user, const tOsEdit * edit) {
-    if (edit->paramId != UINT32_MAX) {
-        uint32_t layer = (edit->layer >= 0) ? (uint32_t)edit->layer : (uint32_t)os_draw_layer();
-
-        synthlib_plugin_param_edited(user, global_id(layer, edit->paramId), edit->normalized);
-    }
-}
-
+// The editor is SynthLib's synthlibPanelUi with OneShot's part added (osDraw.c); a dial's edit goes to the shown
+// layer's copy of its parameter, by the panel's parameter base
 static void os_panel_init(void) {
     os_draw_init();
-    os_draw_set_pages(gOsPages, gOsPageCount);
     os_draw_set_host(&gSampleHost);
-
-    for (uint32_t id = 0; id < kOsParamCount; id++) {
-        os_draw_set_steps(id, gOsParams[id].stepCount);
-    }
 }
 
 static void os_panel_sync(void * user) {
@@ -788,80 +777,25 @@ static void os_panel_sync(void * user) {
         free_acknowledged(t, &t->layer[layer]);
 
         for (uint32_t id = 0; id < kOsParamCount; id++) {
-            os_draw_set_value(global_id(layer, id), synthlib_plugin_param_value(user, global_id(layer, id)));
+            synthlib_panel_ui_set_value(global_id(layer, id), synthlib_plugin_param_value(user, global_id(layer, id)));
         }
     }
-}
-
-static void os_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    os_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool os_panel_press(void * user, double x, double y) {
-    tOsEdit edit    = {.paramId = UINT32_MAX, .layer = -1};
-    bool    grabbed = false;
-
-    (void)os_draw_press(x, y, &edit, &grabbed);
-
-    edited(user, &edit);
-    return grabbed;
-}
-
-static bool os_panel_keeps_pointer(void * user) {
-    (void)user;
-    return os_dial_mode() == eDialModeRotary;
-}
-
-static void os_panel_drag_to(void * user, double x, double y) {
-    tOsEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    if (os_draw_drag_to(x, y, &edit)) {
-        edited(user, &edit);
-    }
-}
-
-static void os_panel_drag_by(void * user, double dx, double dy) {
-    tOsEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    if (os_draw_drag_by(dx, dy, &edit)) {
-        edited(user, &edit);
-    }
-}
-
-static void os_panel_release(void * user, double x, double y) {
-    tOsEdit edit = {.paramId = UINT32_MAX, .layer = -1};
-
-    os_draw_release(x, y, &edit);
-    edited(user, &edit);
-}
-
-static bool os_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return os_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void os_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    os_draw_scroll(dy);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = OS_CANVAS_W,
     .init         = os_panel_init,
     .sync         = os_panel_sync,
-    .frame        = os_panel_frame,
-    .press        = os_panel_press,
-    .dragBy       = os_panel_drag_by,
-    .keepsPointer = os_panel_keeps_pointer,
-    .dragTo       = os_panel_drag_to,
-    .release      = os_panel_release,
-    .scroll       = os_panel_scroll,
-    .key          = os_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = os_draw_set_mouse,
-    .menuActive   = os_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * os_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

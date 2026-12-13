@@ -24,64 +24,15 @@
 
 #include "envelopeView.h"
 #include "synthlibTap.h"
+#include "synthlibPanelUi.h"
+
+typedef tSynthLibControl   tP2Control; // the tables are SynthLib's panel's
+typedef tSynthLibSection   tP2Section;
+typedef tSynthLibPage      tP2Page;
 #define P2_CANVAS_W    (780.0)
 #define P2_CANVAS_H    (320.0)
 
-typedef enum {
-    eP2ControlDial = 0,
-    eP2ControlChoice,       // a button that steps through a list
-    eP2ControlGap           // an empty place, where the other Alikes have a control this one does not (../Docs/panel-layout.md)
-} tP2ControlKind;
-
-typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tP2ControlKind      kind;
-    int32_t             steps;   // plain range is 0..steps for a dial, entries - 1 for a choice
-    double              plainMin;
-    const char *const * names;   // a choice's entries
-} tP2Control;
-
-typedef struct {
-    const char *       title;
-    double             colour[3];
-    const tP2Control * controls;
-    uint32_t           count;
-    const tEnvelope *  envelope;    // notes §19: drawn in columns at the section's start; NULL for none
-} tP2Section;
-
-typedef struct {
-    const char *       title;
-    const tP2Section * sections;
-    uint32_t           count;
-} tP2Page;
-
-// What a click or drag asked for: one parameter, its new normalized value.
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    uint32_t paramId2;      // an envelope's point moves two; UINT32_MAX when not
-    double   normalized2;
-} tP2Edit;
-
-void p2_draw_init(void);
-void p2_draw_set_pages(const tP2Page * pages, uint32_t count);
-void p2_draw_set_value(uint32_t paramId, double normalized);
-void p2_draw_set_default(uint32_t paramId, double normalized);         // notes §14: a double-click goes back to it
-void p2_draw_set_unity(uint32_t paramId, int32_t step, int32_t steps); // notes §17: a keyboard-tracking dial's 1:1
 void p2_draw_set_mouse(double x, double y);
-void p2_draw_frame(int pixelWidth, int pixelHeight);
-bool p2_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool p2_draw_press(double x, double y, tP2Edit * edit, bool * grabbed);
-bool p2_draw_drag_by(double dx, double dy, tP2Edit * edit);
-bool p2_draw_drag_to(double x, double y, tP2Edit * edit); // Rotary: the pointer's own position
-void p2_draw_release(double x, double y, tP2Edit * edit);
-bool p2_draw_keeps_pointer(void);                         // notes §19: an envelope's point is held   // a menu choice is taken here
-bool p2_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void p2_draw_scroll(double dy);
 
 // notes §4: patches, and what the menus do with them (notes §5). The host does the work on the sound.
 typedef struct {
@@ -102,6 +53,9 @@ typedef struct {
 
 void p2_draw_set_host(const tP2PatchHost * host); // static storage
 void p2_draw_set_user(void * user);
+typedef bool (*tP2DialDisplay)(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len);
+typedef bool (*tP2UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
+void p2_draw_init(const tP2Page * pages, uint32_t pageCount, tP2UnitText units, tP2DialDisplay display);
 void p2_draw_set_clip(bool on);
 void p2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
 void p2_draw_set_patch(const char * path);                                       // the file loaded now, for the label; no '/' = a title

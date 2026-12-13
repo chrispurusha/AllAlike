@@ -28,39 +28,6 @@
 #define OS_CANVAS_W    (860.0)   // notes §8
 #define OS_CANVAS_H    (584.0)
 
-typedef enum {
-    eOsControlDial = 0,
-    eOsControlChoice,       // a button that opens a list of its values
-    eOsControlToggle        // notes §11: Off / On, flipped by a click
-} tOsControlKind;
-
-typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tOsControlKind      kind;
-    const char *const * names;   // a choice's entries
-} tOsControl;
-
-typedef struct {
-    const char *       title;
-    double             colour[3];
-    const tOsControl * controls;
-    uint32_t           count;
-} tOsSection;
-
-typedef struct {
-    const char *       title;
-    const tOsSection * sections;
-    uint32_t           count;
-} tOsPage;
-
-// What a click or drag asked for: one parameter, its new normalized value.
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    int32_t  layer;        // notes §15: the layer it is for; -1 (set by the caller) the shown one
-} tOsEdit;
-
 // notes §1: what the panel asks of the plug-in instance it shows
 // notes §14: each for one layer, 0..OS_LAYERS-1
 typedef struct {
@@ -76,23 +43,9 @@ typedef struct {
     void (*setTails)(void * user, bool on);
 } tOsSampleHost;
 
-void os_draw_init(void);
-void os_draw_set_pages(const tOsPage * pages, uint32_t count);
-void os_draw_set_steps(uint32_t paramId, int32_t steps);     // from the parameter table
-void os_draw_set_value(uint32_t paramId, double normalized); // notes §14: a host id - layer x OS_LAYER_STRIDE + the parameter
-int os_draw_layer(void);                                     // the tab shown
+void os_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with OneShot's part added
+int os_draw_layer(void);                              // the tab shown
 void os_draw_set_mouse(double x, double y);
-void os_draw_frame(int pixelWidth, int pixelHeight);
-bool os_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool os_draw_press(double x, double y, tOsEdit * edit, bool * grabbed);
-bool os_draw_drag_by(double dx, double dy, tOsEdit * edit);
-bool os_draw_drag_to(double x, double y, tOsEdit * edit);   // Rotary: the pointer's own position
-void os_draw_release(double x, double y, tOsEdit * edit);   // a menu choice is taken here
-bool os_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void os_draw_scroll(double dy);
 
 void os_draw_set_host(const tOsSampleHost * host);    // static storage
 void os_draw_set_user(void * user);

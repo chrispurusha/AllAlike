@@ -25,77 +25,27 @@
 
 #include "envelopeView.h"
 #include "synthlibTap.h"
+#include "synthlibPanelUi.h"
+
+typedef tSynthLibControl   tNl3Control; // the tables are SynthLib's panel's
+typedef tSynthLibSection   tNl3Section;
+typedef tSynthLibPage      tNl3Page;
 
 #define NL3_CANVAS_W    (780.0)
 #define NL3_CANVAS_H    (560.0)   // four rows of controls under the tabs
-
-typedef enum {
-    eTiControlDial = 0,
-    eTiControlChoice        // a button that opens a list of its values
-} tNl3ControlKind;
-
-typedef struct {
-    uint32_t            paramId;
-    const char *        label;
-    tNl3ControlKind     kind;
-    int32_t             steps;   // plain range is 0..steps for a dial, entries - 1 for a choice
-    double              plainMin;
-    const char *const * names;   // a choice's entries
-} tNl3Control;
-
-typedef struct {
-    const char *        title;
-    double              colour[3];
-    const tNl3Control * controls;
-    uint32_t            count;
-    const tEnvelope *   envelope;   // notes §19: drawn in columns at the section's start; NULL for none
-} tNl3Section;
-
-typedef struct {
-    const char *        title;
-    const tNl3Section * sections;
-    uint32_t            count;
-} tNl3Page;
-
-// What a click or drag asked for: a parameter and its new normalized value, and a second where an envelope's point
-// moves two (paramId2 UINT32_MAX when not)
-typedef struct {
-    uint32_t paramId;
-    double   normalized;
-    uint32_t paramId2;
-    double   normalized2;
-} tNl3Edit;
-
-void nl3_draw_init(void);
-void nl3_draw_set_pages(const tNl3Page * pages, uint32_t count);
-void nl3_draw_set_value(uint32_t paramId, double normalized);
-void nl3_draw_set_default(uint32_t paramId, double normalized);   // notes §17: a double-click goes back to it
 
 // notes §8: a plug-in may show a dial at another position than its own value, and with its own text (a linked
 // control following the one it is linked to). values[] are every parameter as the panel holds them, normalized.
 // Returns false to draw the control as usual.
 typedef bool (*tNl3DialDisplay)(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len);
-void nl3_draw_set_display(tNl3DialDisplay display);
 // a dial's value in its unit
 typedef bool (*tNl3UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
-void nl3_draw_set_units(tNl3UnitText units);
+void nl3_draw_init(const tNl3Page * pages, uint32_t pageCount, tNl3UnitText units, tNl3DialDisplay display);
 void nl3_draw_set_clip(bool on);
 void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
 void nl3_draw_read_hardware(void);                                                // Presets > Read from Hardware
 void nl3_draw_read_tick(void);                                                    // from the panel's sync
 void nl3_draw_set_mouse(double x, double y);
-void nl3_draw_frame(int pixelWidth, int pixelHeight);
-bool nl3_draw_menu_active(void);
-
-// A press: opens a list control's menu, takes a choice from an open one (edit->paramId is UINT32_MAX when
-// nothing was set), or grabs a dial (*grabbed, and the pointer is then held while dragBy moves it).
-bool nl3_draw_press(double x, double y, tNl3Edit * edit, bool * grabbed);
-bool nl3_draw_drag_by(double dx, double dy, tNl3Edit * edit);
-bool nl3_draw_drag_to(double x, double y, tNl3Edit * edit); // Rotary: the pointer's own position
-void nl3_draw_release(double x, double y, tNl3Edit * edit);
-bool nl3_draw_keeps_pointer(void);                          // notes §19: an envelope's point is held   // a menu choice is taken here
-bool nl3_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat);
-void nl3_draw_scroll(double dy);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {

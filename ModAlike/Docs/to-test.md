@@ -17,3 +17,4 @@ Built; tried in Ableton Live (owner, 2026-11-22), these not yet checked one by o
 - Shift-drag a dial: a quarter of the movement, in each dial mode but Rotary
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): the effects not chosen grey, not dimmed; Anti-alias and Stage flip buttons (Anti-alias grey at 96 kHz); PLUG-IN (was ENGINE) steel blue in the order Anti-alias, Maths, Rate, Stage; OUTPUT sage
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
+- Panel now SynthLib's synthlibPanelUi (2026-12-13): every dial drags (Vertical/Horizontal/Rotary, Shift fine), double-click resets, lists open and pick, Anti-alias/Stage flip, Controls menu sets the mode and look and they are kept on reload; looks pixel-identical to before
