@@ -126,3 +126,19 @@ does nothing in the current mode keeps the grey it had, now SynthLib's `RGB_PANE
 that: OUTPUT takes `RGB_SECTION_OUTPUT`, PLAY `RGB_SECTION_PLAY`, the plug-in settings (GLOBAL) `RGB_SECTION_PLUGIN`. An Off button is its section's colour dimmed
 (`synthlib_button_off_colour()`) with light text, where it was a light grey that read as unavailable. In a section
 table that mixes a shared colour with numbers, the numbers are named (`COLOUR_...`), so uncrustify aligns the table.
+
+## 23. The note played, on the waveform
+With a bank preset in the layer, the waveform area shows what the last note played: the line at the top names the
+preset, the key (E-mu's names, 60 is C3) and velocity, and how many zones sounded; below it a lane per zone, up to
+four, each the zone's whole sample - a column's min and max of left and right averaged, worked out once per sample -
+in its voice's colour, the loop tinted between two lines, and a label: voice, sample number, root key, key and
+velocity ranges. Until a note is played it shows C1 (key 36) at velocity 100. The audio thread records each note on
+a bank layer, and an audition, as one word; the panel reads it on each repaint, so the picture follows the playing.
+The zones are chosen by the same test the voices use (uaBankVoice §19). A pop-up for choosing the layers and zones
+to look at is to come.
+
+## 24. Zero lines and stereo
+Every waveform is drawn about its own zero line: a bank lane's sits in the middle of the lane under its label, where
+it used to share one line across the whole display and so sat below every lane's centre. A stereo sample is drawn as
+two strips, left over right, each with its own zero line - in a lane and in a loose sample's view - in place of the
+two channels averaged, which hid one-sided or out-of-phase material.

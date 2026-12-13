@@ -27,16 +27,19 @@
 // notes §1: a voice's filter - up to three two-pole stages, each the same
 typedef struct {
     int    stages;                                                   // 0: none (open, or a type not modelled yet)
-    double g, k;                                                     // notes §3: every stage's coefficients
-    double gain;                                                     // notes §4: the level the resonance takes off
-    double s1[2][UA_FILTER_MAX_STAGES], s2[2][UA_FILTER_MAX_STAGES]; // per channel, per stage
+    double a1, a2, g0;                                               // notes §3: every stage's coefficients
+    double gain;                                                     // notes §5: the level the resonance takes off
+    double step[4];                                                  // notes §6: a1, a2, g0 and gain moved each frame of a glide
+    int    glide;                                                    // frames of it left
+    double y1[2][UA_FILTER_MAX_STAGES], y2[2][UA_FILTER_MAX_STAGES]; // per channel, per stage
 } tUaFilter;
 
 bool ua_filter_modelled(uint8_t type);                                          // notes §1
 int ua_filter_stages(uint8_t type);                                             // notes §1: 0 when not a lowpass
-// notes §2: the stage's coefficients at a morph of 0..1 between the two frames, for a Q of 0..127
-void ua_filter_set(tUaFilter * f, uint8_t type, double morph, int q, double rate);
+// notes §2: the stages' coefficients at a frequency of 0..255 (fractional, for modulation) and a Q of 0..127
+void ua_filter_set(tUaFilter * f, uint8_t type, double freq, int q, double rate);
+void ua_filter_glide(tUaFilter * f, uint8_t type, double freq, int q, double rate, int frames); // notes §6: there over frames
 void ua_filter_reset(tUaFilter * f);
-void ua_filter_process(tUaFilter * f, float * l, float * r);                    // one frame, r may be NULL
+void ua_filter_process(tUaFilter * f, float * l, float * r);                                    // one frame, r may be NULL
 
 #endif // __UA_FILTER_H__

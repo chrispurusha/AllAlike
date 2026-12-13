@@ -26,28 +26,94 @@
 #include "uaEosEnv.h"
 #include "uaEnvelope.h"
 #include "uaFilter.h"
+#include "uaLfo.h"
+#include "uaModEnv.h"
 #include "uaVoice.h"
 
 #define UA_BANK_VOICES    (64)
 
+// notes §20: the cord destinations played, each a word
+enum {
+    UA_DEST_FINE,
+    UA_DEST_PITCH,
+    UA_DEST_CUTOFF,
+    UA_DEST_Q,
+    UA_DEST_VOLUME,
+    UA_DEST_PAN,
+    UA_DEST_ATTACK,
+    UA_DEST_DECAY,
+    UA_DEST_RELEASE,
+    UA_DEST_RATES,
+    UA_DEST_F_ATTACK,   // notes §22: the filter and auxiliary envelopes', in the same order
+    UA_DEST_F_DECAY,
+    UA_DEST_F_RELEASE,
+    UA_DEST_F_RATES,
+    UA_DEST_A_ATTACK,
+    UA_DEST_A_DECAY,
+    UA_DEST_A_RELEASE,
+    UA_DEST_A_RATES,
+    UA_DEST_LAG0,       // notes §23
+    UA_DEST_LAG1,
+    UA_DESTS
+};
+
 typedef struct {
-    const tEmuPreset * preset;     // what started it: kept in memory while it sounds
+    const tEmuPreset * preset;        // what started it: kept in memory while it sounds
     const tEmuSample * sample;
-    double             position;   // in the sample's frames
-    double             step;       // frames per output frame
-    double             cutoff;     // the interpolator's bandwidth for that step
-    int                emu;        // notes §4: the E-mu kernel (uaEmuInterp) read with Anti-alias Off, or -1
-    bool               looping;    // notes §2: has passed its loop's end at least once
-    double             level;      // velocity's part
-    double             panL, panR; // notes §12: the zone's pan and level, 1 and 1 in the centre at 0 dB
-    bool               oneShot;    // notes §12: a note off leaves it playing to its end
-    double             fade;       // 1 while sounding; falls to 0 when stolen
+    double             position;      // in the sample's frames
+    double             step;          // frames per output frame
+    double             cutoff;        // the interpolator's bandwidth for that step
+    int                emu;           // notes §4: the E-mu kernel (uaEmuInterp) read with Anti-alias Off, or -1
+    bool               looping;       // notes §2: has passed its loop's end at least once
+    double             level;         // velocity's part
+    double             panL, panR;    // notes §12: the zone's pan and level, 1 and 1 in the centre at 0 dB
+    bool               oneShot;       // notes §12: a note off leaves it playing to its end
+    double             fade;          // 1 while sounding; falls to 0 when stolen
     double             fadeStep;
-    tUaEosEnvelope     amp;        // notes §6: its amplifier envelope, the dials' edits included
+    tUaEosEnvelope     amp;           // notes §6: its amplifier envelope, the dials' edits included
     tUaEosEnvState     env;
-    tUaFilter          filter;     // notes §15: its voice's filter, from the bank
+    tUaFilter          filter;        // notes §15: its voice's filter, from the bank
+    tUaModEnvelope     filterEnv;     // notes §16: what moves its filter
+    tUaModEnvState     fenv;
+    tUaModEnvelope     filterEnvBase; // notes §22: the filter and auxiliary envelopes before the cords to their rates
+    tUaModEnvelope     auxEnv;        // notes §22: the auxiliary envelope, a cord source only
+    tUaModEnvelope     auxEnvBase;
+    tUaModEnvState     aenv;
+    int32_t            lagAcc[2];  // notes §23: the two lag processors
+    int16_t            lagOut[2];
+    uint8_t            lagShift[2];
+    bool               lagsSet;        // notes §23: a lag starts where its input stands at the first tick
+    tUaLfoState        lfo[2];
+    uint8_t            cords;          // notes §17, §20: how many of the bank's cords are played
+    const tEmuZone *   stored;         // notes §25: the zone as the bank holds it
+    tEmuZone           current;        // and as the modulation dials last made it
+    tUaModDials        applied;        // the dials it was made from
+    bool               filterGlides;   // uaFilter notes §6: false for the note's first setting
+    bool               plain;          // notes §26: no filter of its own (a loose sample, SFZ, Emulator X)
+    double             plainL, plainR; // the level and pan it was given, as the simpler path gives them
+    double             baseStep;       // notes §27: the step at the semitones it started at
+    double             semis, semisNow;
+    double             zoneTune;
+    int                zoneRoot;
+    bool               cordOn[EMU_CORDS];
+    uint8_t            cordSource[EMU_CORDS];
+    uint8_t            cordDest[EMU_CORDS];
+    int16_t            cordAmount[EMU_CORDS]; // notes §20: amount << 5, moved by the cords to it
+    int16_t            cordLast[EMU_CORDS];   // what each last added to its destination
+    int16_t            dest[UA_DESTS];        // notes §20: each played destination's word
+    tUaEosEnvelope     ampBase;               // notes §21: the amplifier envelope before the cords to its rates
+    bool               eos;                   // notes §20: pitch from its cords (the wheel among them), not the Bend dial
+    double             pitch;                 // notes §20: its cords' pitch, as a ratio
+    uint8_t            filterType;
+    uint8_t            velocity;              // 0-127, as struck
+    int                baseFreq, baseQ;       // the bank's
+    int                freq, q;               // what the filter is set to now
+    int                volumeWord;            // notes §18: the voice and zone volume and pan, before the cords
+    int                panWord;
+    double             targetL, targetR;      // where panL and panR are heading this tick
+    double             tickLeft;              // output frames to the next 10 ms tick
     uint8_t            note;
-    bool               pedalHeld;  // notes §9: its key is up, the sustain pedal holds it
+    bool               pedalHeld;             // notes §9: its key is up, the sustain pedal holds it
     bool               active;
     uint32_t           age;
 } tUaBankVoice;
@@ -58,7 +124,9 @@ typedef struct {
     uint32_t     started;
     double       outL, outR;
     bool         outSet;
-    float        keyVelocity[128];   // notes §13: what each key was struck with, for its release zones
+    uint32_t     seed;             // the LFOs' random numbers
+    uint64_t     clock;            // output frames since the start, for free-running LFOs
+    float        keyVelocity[128]; // notes §13: what each key was struck with, for its release zones
     bool         keyDown[128];
 } tUaBankVoices;
 
@@ -74,5 +142,7 @@ void ua_bank_voices_release_zones(tUaBankVoices * v, const tEmuPreset * preset, 
 void ua_bank_voices_pedal_up(tUaBankVoices * v);   // notes §9: releases what the pedal held
 void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left, float * right, uint32_t frames);
 bool ua_bank_voices_use_other_than(const tUaBankVoices * v, const tEmuPreset * preset);
+
+bool ua_bank_zone_sounds(const tEmuZone * zone, uint8_t note, int velocity, bool release);   // notes §19
 
 #endif // __UA_BANK_VOICE_H__

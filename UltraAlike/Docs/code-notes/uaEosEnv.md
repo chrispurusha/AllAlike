@@ -19,8 +19,13 @@ Straight in dB, at a speed that halves every ~12 rate steps from 30 up and rises
 scales with the range: twice the dB a second at depth 0.
 
 ## 4. Attack
-Close to straight in gain, on the same speed scale: silence to full in about 34 dB's worth of the decay speed at depth
-16, a fifth longer at depth 0. The curve's exact shape changes with the depth and is not modelled.
+Close to straight in gain. From rate 28 up it follows the decay speed's shape, silence to full in about 34 dB's worth
+of it at depth 16 (scaled by 2% to meet the measured rate 28), a fifth longer at depth 0. Below 28 the decay's shape
+is too fast - by about 20 ms at every rate from 4 to 24 - so the attack is the E5000's own times there, measured
+2026-12-13 on a steady 441 Hz tone as the rise from -20 to -1 dB (0.79 of the whole attack, straight in gain): rate 0
+3 ms, 4 43 ms, 8 60, 12 93, 16 103, 20 138, 24 179, 28 219, straight in log time between them. Check: rates 36, 44
+and 60 measured 0.287, 0.468, 1.185 s from -20 to -1 dB, and come out 0.29, 0.46, 1.17 here. The curve's exact
+shape changes with the depth and is not modelled.
 
 ## 5. A bank's rates
 An Emulator X bank stores each stage's rate as a fraction with 0.5 for rate 127 (SynthLib emuBank §7): the rate here

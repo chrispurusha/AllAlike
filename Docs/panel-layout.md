@@ -39,7 +39,7 @@ The last tab. Its sections, in this order:
    | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back |
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
    | Maths | FLOAT / FIXED | where the instrument's fixed-point arithmetic is built |
-   | Headroom | -6 DB / 0 DB | -6 DB, the default, 6 dB under the instrument's level; 0 DB at its level, to compare directly (2026-12-02) |
+   | Headroom | a dial: 0, -3, -6, -9, -12, -18, -24, -30 DB | -6 DB, the default; 0 DB at the instrument's level, to compare directly (a -6 / 0 DB switch 2026-12-02, a dial 2026-12-13) |
    | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
    | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |
    | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump (Pulse2Alike); Delay, Reverb (TiAlike) |

@@ -286,7 +286,7 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamNoiseHardLfo1,    "Noise LFO 1 Soften",      "LFO 1",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardLfo2,    "Noise LFO 2 Soften",      "LFO 2",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardWheel,   "Noise Wheel Soften",      "Wheel",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            7.0,                   2.0 / 7.0,                  7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpOn,            "Arp On",                  "Arp",      eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpBank,          "Arp Pattern Bank",        "Bank",     eSynthLibUnitIndexed,   0.0,            2.0,                    0.000000,                  2, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
@@ -368,14 +368,14 @@ static const char *const kPolyModes[]       = {"Poly", "Mono"};
 static const char *const kEnvTriggers[]     = {"Retrigger", "Legato"};
 static const char *const kAntiAlias[]       = {"OFF", "ON"};
 static const char *const kArithmetic[]      = {"FLOAT", "FIXED"};
-static const char *const kHeadroom[]        = {"-6 DB", "0 DB"};
+static const char *const kHeadroom[]        = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kSameNote[]        = {"STACK", "PIANO"};
 static const tSn2Control kVoices[]          = {
     {kSn2ParamVoiceLimit, "Voices",     eSynthLibControlDial,   SN2_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,        {0, 0, 0}},    // ../Docs/panel-layout.md
     {kSn2ParamSameNote,   "Same Note",  eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kSameNote,   {0, 0, 0}},
     {kSn2ParamAntiAlias,  "Anti-alias", eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
     {kSn2ParamArithmetic, "Maths",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
-    {kSn2ParamHeadroom,   "Headroom",   eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
+    {kSn2ParamHeadroom,   "Headroom",   eSynthLibControlDial,                    7, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
     {kSn2ParamTails,      "Tails",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
 };
 static const tSn2Control kPlay[]            = {

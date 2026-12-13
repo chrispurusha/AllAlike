@@ -78,7 +78,7 @@ static const char *const kNamesArpAccent[]        = {"OFF", "LFO1", "LFO1*MODW",
 static const char *const kNamesHiss[]             = {"OFF", "ON"};
 static const char *const kNamesHwLink[]           = {"OFF", "ON"};
 static const char *const kNamesThump[]            = {"OFF", "ON"};
-static const char *const kNamesHeadroom[]         = {"-6 DB", "0 DB"};
+static const char *const kNamesHeadroom[]         = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kNamesSameNote[]         = {"STACK", "PIANO"};
 
 const tSynthLibParam     gP2Params[kP2ParamCount] = {
@@ -208,7 +208,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamControlX,        "Control X",            "Ctrl X",     eSynthLibUnitGeneric,     1.0, 119.0, 0.025424, 118, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kP2ParamControlXIn,      "Control X Value",      "CtrlXIn",    eSynthLibUnitGeneric,     0.0, 127.0, 0.000000,   0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kP2ParamThump,           "Thump",                "Thump",      eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kP2ParamHeadroom,        "Headroom",             "Head",       eSynthLibUnitIndexed,     0.0,   1.0, 0.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamHeadroom,        "Headroom",             "Head",       eSynthLibUnitIndexed,     0.0,   7.0, 0.285714,   7, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamAftertouch,      "Aftertouch",           "Aftertouch", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
@@ -596,7 +596,7 @@ static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
     {kP2ParamVoices,     "Voices",     eSynthLibControlDial,   31, 1.0, 1.0, NULL, NULL,             {0, 0, 0}},
     {kP2ParamSameNote,   "Same Note",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesSameNote,   {0, 0, 0}},
     {                 0, NULL,         eSynthLibControlGap,     0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},  // Anti-alias's place: Oversample does its job
-    {kP2ParamHeadroom,   "Headroom",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
+    {kP2ParamHeadroom,   "Headroom",   eSynthLibControlDial,    7, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
     {kP2ParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
     {kP2ParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},

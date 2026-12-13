@@ -69,7 +69,9 @@ int main(int argc, char ** argv) {
     play.voiceLimit = UA_BANK_VOICES;
     play.velocity   = 0.0;
     play.depth      = 16;
-    play.eosEnv     = envs[0]; // the dials where the preset sets them: no edit (uaBankVoice notes §6)
+    play.eosEnv     = envs[0];                          // the dials where the preset sets them: no edit (uaBankVoice notes §6)
+    ua_mod_dials_from_zone(&preset.zone[0], &play.mod); // and the modulation dials (uaBankVoice notes §24)
+    play.mod.set    = true;
 
     int                   notes[16], vels[16], count = 0;
 

@@ -24,6 +24,7 @@
 #include <time.h>
 #include <string.h>
 
+#include "synthlibHeadroom.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
@@ -111,7 +112,6 @@ static const uint8_t gControllerUid[16] = {0xC4, 0x71, 0x0E, 0x9B, 0x52, 0xF3, 0
 #define EXT_IN_GAIN                (3.59)    // notes §65: the side-chain into osc 3's place, as EXT IN at INPUT GAIN 0, measured
 #define EXT_IN_POLE_HZ             (4800.0)  // notes §65: the EXT input rolls off, one pole, measured with noise
 #define OUTPUT_GAIN                (4.497)   // notes §19: the instrument's own level
-#define OUTPUT_HEADROOM            (0.5)     // notes §19: 6 dB under that at the output, so the loudest sounds stay under full scale
 #define FAULT_LEVEL                (16.0)    // notes §47: 24 dB over full scale, far past any sound
 
 // notes §13: the mod matrix's targets, in the instrument's list order
@@ -1693,8 +1693,8 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     double         fadeOut1  = (p->noteCount > 0) ? voice_fade_out(p, kP2ParamOsc1Fade) : 1.0;
     double         fadeOut2  = (p->noteCount > 0) ? voice_fade_out(p, kP2ParamOsc2Fade) : 1.0;
     bool           steps     = anomalies_on(p);
-    double         master    = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);                    // notes §19
-    double         headroom  = (plain_int(p, kP2ParamHeadroom) != 0) ? 1.0 : OUTPUT_HEADROOM; // notes §19: GLOBAL's Headroom
+    double         master    = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);             // notes §19
+    double         headroom  = synthlib_headroom_gain(plain_int(p, kP2ParamHeadroom)); // notes §19: GLOBAL's Headroom
     int            tick      = steps ? (int)lround(CONTROL_TICK_SECONDS * p->sampleRate) : 1;
     double         smooth    = 1.0 - exp(-1.0 / (CONTROL_SMOOTH_SECONDS * p->sampleRate));
 
@@ -2025,8 +2025,8 @@ static void bus_render(tP2Plugin * p, float ** out, uint32_t numOut, uint32_t at
     tP2Bus *      b        = p->busOwned;
     tP2DriveCurve curve    = shared_curve(p);
     double        base     = plain(p, kP2ParamDrive) + p->mod[eModDrive];
-    double        master   = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);                    // notes §19
-    double        headroom = (plain_int(p, kP2ParamHeadroom) != 0) ? 1.0 : OUTPUT_HEADROOM; // notes §19: GLOBAL's Headroom
+    double        master   = pow(plain(p, kP2ParamMaster) / 127.0, 2.0);             // notes §19
+    double        headroom = synthlib_headroom_gain(plain_int(p, kP2ParamHeadroom)); // notes §19: GLOBAL's Headroom
     uint32_t      os       = (uint32_t)p->oversample;
 
     for (uint32_t f = 0; f < frames; f++) {

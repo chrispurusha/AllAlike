@@ -4,9 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "synthlibHeadroom.h"
 #include "uaEnvelope.h"
 #include "synthlibDefs.h"
 #include "uaParams.h"
+#include "uaModDials.h"
+#include "uaEosEnv.h"
 
 #define LIST            SYNTHLIB_PARAM_LIST
 #define NONE            SYNTHLIB_MIDI_NONE
@@ -17,77 +20,173 @@
 
 // id, title, short title, unit, plain min, plain max, default (normalized), steps, MIDI, flags
 const tSynthLibParam gUaParams[kUaParamCount] = {
-    {kUaParamVolume,       "Volume",          "Volume",  GEN,                      -96.0,   10.0,   96.0 / 106.0,   106, NONE,                                                                  0},
-    {kUaParamPan,          "Pan",             "Pan",     GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
-    {kUaParamTune,         "Coarse",          "Coarse",  eSynthLibUnitSemitones,   -36.0,   36.0,            0.5,    72, NONE,                                                                  0},
-    {kUaParamFine,         "Fine",            "Fine",    GEN,                      -64.0,   64.0,            0.5,   128, NONE,                                                                  0},
-    {kUaParamVelocity,     "Velocity",        "Vel",     GEN,                        0.0,  127.0,  100.0 / 127.0,   127, NONE,                                                                  0},
-    {kUaParamKeyTrack,     "Non-Transpose",   "NonTr",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
-    {kUaParamRootKey,      "Root Key",        "Root",    GEN,                        0.0,  127.0,   60.0 / 127.0,   127, NONE,                                                                  0},
-    {kUaParamMode,         "Mode",            "Mode",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamVoices,       "Voices",          "Voices",  IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamVolume,        "Volume",                     "Volume",  GEN,                      -96.0,   10.0,   96.0 / 106.0,   106, NONE,                                                                  0},
+    {kUaParamPan,           "Pan",                        "Pan",     GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamTune,          "Coarse",                     "Coarse",  eSynthLibUnitSemitones,   -36.0,   36.0,            0.5,    72, NONE,                                                                  0},
+    {kUaParamFine,          "Fine",                       "Fine",    GEN,                      -64.0,   64.0,            0.5,   128, NONE,                                                                  0},
+    {kUaParamVelocity,      "Velocity",                   "Vel",     GEN,                        0.0,  127.0,  100.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamKeyTrack,      "Non-Transpose",              "NonTr",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamRootKey,       "Root Key",                   "Root",    GEN,                        0.0,  127.0,   60.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMode,          "Mode",                       "Mode",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamVoices,        "Voices",                     "Voices",  IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
     // notes §3: the envelope; its defaults leave a sample as it is
-    {kUaParamEnvMode,      "Envelope",        "Env",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamAttack,       "Attack",          "Attack",  GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamHold,         "Hold",            "Hold",    GEN,                        0.0,  127.0,            1.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamDecay,        "Decay",           "Decay",   GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSustain,      "Sustain",         "Sustain", GEN,                        0.0,  127.0,            1.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamRelease,      "Release",         "Release", GEN,                        0.0,  127.0,   35.0 / 127.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamAttackCurve,  "Attack Curve",    "A Curve", GEN,                     -100.0,  100.0,  100.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamDecayCurve,   "Decay Curve",     "D Curve", GEN,                     -100.0,  100.0,  150.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamReleaseCurve, "Release Curve",   "R Curve", GEN,                     -100.0,  100.0,  150.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamStart,        "Start",           "Start",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSnap,         "Snap to Zero",    "Snap",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamReverse,      "Reverse",         "Rev",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamEnvMode,       "Envelope",                   "Env",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamAttack,        "Attack",                     "Attack",  GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamHold,          "Hold",                       "Hold",    GEN,                        0.0,  127.0,            1.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamDecay,         "Decay",                      "Decay",   GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSustain,       "Sustain",                    "Sustain", GEN,                        0.0,  127.0,            1.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamRelease,       "Release",                    "Release", GEN,                        0.0,  127.0,   35.0 / 127.0,   127, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamAttackCurve,   "Attack Curve",               "A Curve", GEN,                     -100.0,  100.0,  100.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamDecayCurve,    "Decay Curve",                "D Curve", GEN,                     -100.0,  100.0,  150.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamReleaseCurve,  "Release Curve",              "R Curve", GEN,                     -100.0,  100.0,  150.0 / 200.0,   200, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamStart,         "Start",                      "Start",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSnap,          "Snap to Zero",               "Snap",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamReverse,       "Reverse",                    "Rev",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
     // notes §6: time-stretching
-    {kUaParamStretch,      "Stretch",         "Stretch", GEN,                     -200.0,  200.0,            0.5,   400, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSync,         "Tempo Sync",      "Sync",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamBaseTempo,    "Base Tempo",      "Base",    GEN,                       40.0,  240.0,            0.4,   400, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamProtect,      "Protect",         "Protect", GEN,                        0.0, 1000.0, 236.0 / 1000.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamEnd,          "End",             "End",     GEN,                        0.0,  100.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamDelay,        "Delay",           "Delay",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamProtectSnap,  "Protect Snap",    "PSnap",   IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamLowKey,       "Low Key",         "Low",     GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamHighKey,      "High Key",        "High",    GEN,                        0.0,  127.0,            1.0,   127, NONE,                                                                  0},
-    {kUaParamMute,         "Mute",            "Mute",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamStretch,       "Stretch",                    "Stretch", GEN,                     -200.0,  200.0,            0.5,   400, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSync,          "Tempo Sync",                 "Sync",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamBaseTempo,     "Base Tempo",                 "Base",    GEN,                       40.0,  240.0,            0.4,   400, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamProtect,       "Protect",                    "Protect", GEN,                        0.0, 1000.0, 236.0 / 1000.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamEnd,           "End",                        "End",     GEN,                        0.0,  100.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamDelay,         "Delay",                      "Delay",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamProtectSnap,   "Protect Snap",               "PSnap",   IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamLowKey,        "Low Key",                    "Low",     GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamHighKey,       "High Key",                   "High",    GEN,                        0.0,  127.0,            1.0,   127, NONE,                                                                  0},
+    {kUaParamMute,          "Mute",                       "Mute",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
     // notes §11: the layer's filter and saturation
-    {kUaParamFilter,       "Filter",          "Filter",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamLowCut,       "Low Cut",         "LoCut",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamHighCut,      "High Cut",        "HiCut",   GEN,                        0.0, 1000.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSlope,        "Filter Slope",    "Slope",   IDX,                        0.0,    2.0,            0.5,     2, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamSaturate,     "Saturation",      "Sat",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamSatMode,      "Sat Mode",        "Mode",    IDX,                        0.0,    2.0,            0.0,     2, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
-    {kUaParamSatGain,      "Sat Gain",        "Gain",    GEN,                        0.0,   30.0,            0.0,    60, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSatOutput,    "Sat Output",      "Output",  GEN,                      -30.0,    6.0,    60.0 / 72.0,    72, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSatWarmth,    "Sat Warmth",      "Warmth",  GEN,                      -12.0,   12.0,            0.5,    48, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
-    {kUaParamSatHf,        "Sat HF",          "HF",      GEN,                        0.0, 1000.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamFilter,        "Filter",                     "Filter",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamLowCut,        "Low Cut",                    "LoCut",   GEN,                        0.0, 1000.0,            0.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamHighCut,       "High Cut",                   "HiCut",   GEN,                        0.0, 1000.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSlope,         "Filter Slope",               "Slope",   IDX,                        0.0,    2.0,            0.5,     2, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamSaturate,      "Saturation",                 "Sat",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamSatMode,       "Sat Mode",                   "Mode",    IDX,                        0.0,    2.0,            0.0,     2, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamSatGain,       "Sat Gain",                   "Gain",    GEN,                        0.0,   30.0,            0.0,    60, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSatOutput,     "Sat Output",                 "Output",  GEN,                      -30.0,    6.0,    60.0 / 72.0,    72, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSatWarmth,     "Sat Warmth",                 "Warmth",  GEN,                      -12.0,   12.0,            0.5,    48, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
+    {kUaParamSatHf,         "Sat HF",                     "HF",      GEN,                        0.0, 1000.0,            1.0,  1000, NONE,                     SYNTHLIB_PARAM_HIDDEN                         },
     // notes §13: global
-    {kUaParamAntiAlias,    "Anti-alias",      "AA",      IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
-    {kUaParamPolarity,     "Polarity",        "Pol",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamAntiAlias,     "Anti-alias",                 "AA",      IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
+    {kUaParamPolarity,      "Polarity",                   "Pol",     IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
     // notes §14: the E5000's own controls
-    {kUaParamTranspose,    "Transpose",       "Transp",  eSynthLibUnitSemitones,   -24.0,   24.0,            0.5,    48, NONE,                                                                  0},
-    {kUaParamSolo,         "Solo",            "Solo",    IDX,                        0.0,    8.0,            0.0,     8, NONE,                     LIST                                          },
-    {kUaParamEnvDepth,     "Env Depth",       "Depth",   IDX,                        0.0,   16.0,            0.0,    16, NONE,                                                                  0},
-    {kUaParamAtk1Rate,     "Attack 1 Rate",   "Atk1",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamAtk2Rate,     "Attack 2 Rate",   "Atk2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamDcy1Rate,     "Decay 1 Rate",    "Dcy1",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamDcy2Rate,     "Decay 2 Rate",    "Dcy2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamRls1Rate,     "Release 1 Rate",  "Rls1",    IDX,                        0.0,  127.0,   30.0 / 127.0,   127, NONE,                                                                  0},
-    {kUaParamRls2Rate,     "Release 2 Rate",  "Rls2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
-    {kUaParamAtk1Level,    "Attack 1 Level",  "A1 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
-    {kUaParamAtk2Level,    "Attack 2 Level",  "A2 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
-    {kUaParamDcy1Level,    "Decay 1 Level",   "D1 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
-    {kUaParamDcy2Level,    "Decay 2 Level",   "D2 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
-    {kUaParamRls1Level,    "Release 1 Level", "R1 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
-    {kUaParamRls2Level,    "Release 2 Level", "R2 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
-    {kUaParamSustainPedal, "Sustain Pedal",   "Pedal",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kUaParamPitchBend,    "Pitch Bend",      "Bend",    GEN,                    -8192.0, 8191.0,            0.5, 16383, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kUaParamModWheel,     "Mod Wheel",       "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP },
-    {kUaParamBendRange,    "Bend Range",      "Bend",    eSynthLibUnitSemitones,     0.0,   12.0,     2.0 / 12.0,    12, NONE,                                                                  0},
-    {kUaParamVoiceLimit,   "Voice Limit",     "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
-    {kUaParamSteal,        "Steal",           "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
-    {kUaParamSameNote,     "Same Note",       "Same",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
-    {kUaParamHeadroom,     "Headroom",        "Head",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamTranspose,     "Transpose",                  "Transp",  eSynthLibUnitSemitones,   -24.0,   24.0,            0.5,    48, NONE,                                                                  0},
+    {kUaParamSolo,          "Solo",                       "Solo",    IDX,                        0.0,    8.0,            0.0,     8, NONE,                     LIST                                          },
+    {kUaParamEnvDepth,      "Env Depth",                  "Depth",   IDX,                        0.0,   16.0,            0.0,    16, NONE,                                                                  0},
+    {kUaParamAtk1Rate,      "Attack 1 Rate",              "Atk1",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAtk2Rate,      "Attack 2 Rate",              "Atk2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamDcy1Rate,      "Decay 1 Rate",               "Dcy1",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamDcy2Rate,      "Decay 2 Rate",               "Dcy2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamRls1Rate,      "Release 1 Rate",             "Rls1",    IDX,                        0.0,  127.0,   30.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamRls2Rate,      "Release 2 Rate",             "Rls2",    IDX,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAtk1Level,     "Attack 1 Level",             "A1 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
+    {kUaParamAtk2Level,     "Attack 2 Level",             "A2 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
+    {kUaParamDcy1Level,     "Decay 1 Level",              "D1 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
+    {kUaParamDcy2Level,     "Decay 2 Level",              "D2 Lvl",  IDX,                        0.0,  100.0,            1.0,   100, NONE,                                                                  0},
+    {kUaParamRls1Level,     "Release 1 Level",            "R1 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
+    {kUaParamRls2Level,     "Release 2 Level",            "R2 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
+    {kUaParamSustainPedal,  "Sustain Pedal",              "Pedal",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kUaParamPitchBend,     "Pitch Bend",                 "Bend",    GEN,                    -8192.0, 8191.0,            0.5, 16383, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kUaParamModWheel,      "Mod Wheel",                  "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP },
+    {kUaParamBendRange,     "Bend Range",                 "Bend",    eSynthLibUnitSemitones,     0.0,   12.0,     2.0 / 12.0,    12, NONE,                                                                  0},
+    {kUaParamVoiceLimit,    "Voice Limit",                "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
+    {kUaParamSteal,         "Steal",                      "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamSameNote,      "Same Note",                  "Same",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
+    {kUaParamHeadroom,      "Headroom",                   "Head",    IDX,                        0.0,    7.0,      2.0 / 7.0,     7, NONE,                                                                  0},
+    {kUaParamPressure,      "Channel Pressure",           "Press",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kUaParamPanBug,        "Pan Bug",                    "PanBug",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamFilterType,    "Filter Type",                "Filter",  IDX,                        0.0,    3.0,            0.0,     3, NONE,                     LIST                                          },
+    {kUaParamFilterFreq,    "Filter Frequency",           "Freq",    GEN,                        0.0,  255.0,            1.0,   255, NONE,                                                                  0},
+    {kUaParamFilterQ,       "Filter Q",                   "Q",       GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateAtk1,  "Filter Env Attack 1 Rate",   "Atk1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateAtk2,  "Filter Env Attack 2 Rate",   "Atk2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateDcy1,  "Filter Env Decay 1 Rate",    "Dcy1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateDcy2,  "Filter Env Decay 2 Rate",    "Dcy2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateRls1,  "Filter Env Release 1 Rate",  "Rls1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvRateRls2,  "Filter Env Release 2 Rate",  "Rls2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFEnvLevelAtk1, "Filter Env Attack 1 Level",  "Atk1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamFEnvLevelAtk2, "Filter Env Attack 2 Level",  "Atk2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamFEnvLevelDcy1, "Filter Env Decay 1 Level",   "Dcy1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamFEnvLevelDcy2, "Filter Env Decay 2 Level",   "Dcy2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamFEnvLevelRls1, "Filter Env Release 1 Level", "Rls1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamFEnvLevelRls2, "Filter Env Release 2 Level", "Rls2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvRateAtk1,  "Aux Env Attack 1 Rate",      "Atk1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvRateAtk2,  "Aux Env Attack 2 Rate",      "Atk2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvRateDcy1,  "Aux Env Decay 1 Rate",       "Dcy1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvRateDcy2,  "Aux Env Decay 2 Rate",       "Dcy2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvRateRls1,  "Aux Env Release 1 Rate",     "Rls1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvRateRls2,  "Aux Env Release 2 Rate",     "Rls2 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamAEnvLevelAtk1, "Aux Env Attack 1 Level",     "Atk1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvLevelAtk2, "Aux Env Attack 2 Level",     "Atk2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvLevelDcy1, "Aux Env Decay 1 Level",      "Dcy1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvLevelDcy2, "Aux Env Decay 2 Level",      "Dcy2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvLevelRls1, "Aux Env Release 1 Level",    "Rls1 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamAEnvLevelRls2, "Aux Env Release 2 Level",    "Rls2 L",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamLfo1Rate,      "LFO 1 Rate",                 "Rate",    GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamLfo1Shape,     "LFO 1 Shape",                "Shape",   IDX,                        0.0,   17.0,     1.0 / 17.0,    17, NONE,                     LIST                                          },
+    {kUaParamLfo1Delay,     "LFO 1 Delay",                "Delay",   GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamLfo1Variation, "LFO 1 Variation",            "Var",     GEN,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
+    {kUaParamLfo1Sync,      "LFO 1 Sync",                 "Sync",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamLfo2Rate,      "LFO 2 Rate",                 "Rate",    GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamLfo2Shape,     "LFO 2 Shape",                "Shape",   IDX,                        0.0,   17.0,     1.0 / 17.0,    17, NONE,                     LIST                                          },
+    {kUaParamLfo2Delay,     "LFO 2 Delay",                "Delay",   GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamLfo2Variation, "LFO 2 Variation",            "Var",     GEN,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
+    {kUaParamLfo2Sync,      "LFO 2 Sync",                 "Sync",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
+    {kUaParamLag0,          "Lag 0",                      "Lag 0",   GEN,                        0.0,   15.0,            0.0,    15, NONE,                                                                  0},
+    {kUaParamLag1,          "Lag 1",                      "Lag 1",   GEN,                        0.0,   15.0,            0.0,    15, NONE,                                                                  0},
+    {kUaParamCord00Source,  "Cord 00 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord00Dest,    "Cord 00 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord00Amount,  "Cord 00 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord01Source,  "Cord 01 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord01Dest,    "Cord 01 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord01Amount,  "Cord 01 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord02Source,  "Cord 02 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord02Dest,    "Cord 02 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord02Amount,  "Cord 02 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord03Source,  "Cord 03 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord03Dest,    "Cord 03 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord03Amount,  "Cord 03 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord04Source,  "Cord 04 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord04Dest,    "Cord 04 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord04Amount,  "Cord 04 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord05Source,  "Cord 05 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord05Dest,    "Cord 05 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord05Amount,  "Cord 05 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord06Source,  "Cord 06 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord06Dest,    "Cord 06 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord06Amount,  "Cord 06 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord07Source,  "Cord 07 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord07Dest,    "Cord 07 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord07Amount,  "Cord 07 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord08Source,  "Cord 08 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord08Dest,    "Cord 08 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord08Amount,  "Cord 08 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord09Source,  "Cord 09 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord09Dest,    "Cord 09 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord09Amount,  "Cord 09 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord10Source,  "Cord 10 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord10Dest,    "Cord 10 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord10Amount,  "Cord 10 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord11Source,  "Cord 11 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord11Dest,    "Cord 11 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord11Amount,  "Cord 11 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord12Source,  "Cord 12 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord12Dest,    "Cord 12 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord12Amount,  "Cord 12 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord13Source,  "Cord 13 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord13Dest,    "Cord 13 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord13Amount,  "Cord 13 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord14Source,  "Cord 14 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord14Dest,    "Cord 14 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord14Amount,  "Cord 14 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord15Source,  "Cord 15 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord15Dest,    "Cord 15 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord15Amount,  "Cord 15 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord16Source,  "Cord 16 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord16Dest,    "Cord 16 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord16Amount,  "Cord 16 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamCord17Source,  "Cord 17 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
+    {kUaParamCord17Dest,    "Cord 17 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord17Amount,  "Cord 17 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamModDialsSet,   "Mod Dials Set",              "ModSet",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
 };
 
 static const char *const kOffOn[]    = {"Off", "On"};
@@ -99,7 +198,6 @@ static const char *const kSatModes[] = {"Classic", "Drums", "Tape"};
 static const char *const kPolarity[] = {"Normal", "Inverted"};
 static const char *const kSteal[]    = {"Released", "Oldest"};
 static const char *const kSameNote[] = {"Stack", "Piano"};
-static const char *const kHeadroom[] = {"-6 dB", "0 dB"};
 static const char *const kSolo[]     = {"Off", "Multi Trig", "Melody Last", "Melody Low", "Melody High", "Synth Last", "Synth Low", "Synth High", "Fingered"};
 
 static long step_of(uint32_t id, double normalized) {
@@ -259,9 +357,57 @@ double ua_fine_semitones(double normalized) {
     return (double)(step_of(kUaParamFine, normalized) - 64) / 64.0;
 }
 
+// notes §18: an envelope stage as the drawing sizes it - an attack's whole time, a fall's 60 dB
+double ua_env_view_seconds(uint32_t id, double normalized) {
+    long rate   = step_of(id, normalized);
+    bool attack = (id == kUaParamAtk1Rate) || (id == kUaParamAtk2Rate) || (id == kUaParamFEnvRateAtk1) || (id == kUaParamFEnvRateAtk2)
+                  || (id == kUaParamAEnvRateAtk1) || (id == kUaParamAEnvRateAtk2);
+
+    return attack ? ua_eos_attack_time((int)rate, 16) : 60.0 / ua_eos_speed_db((int)rate, 16);
+}
+
+// notes §18: the modulation pages' values, as the E5000 shows them
+static const char * list_name(const char *const * names, int count, long step) {
+    return names[(step < 0) ? 0 : ((step >= count) ? count - 1 : step)];
+}
+
+static bool ua_mod_param_text(uint32_t id, long step, char * out, size_t len) {
+    bool level = ((id >= kUaParamFEnvLevelAtk1) && (id <= kUaParamFEnvLevelRls2)) || ((id >= kUaParamAEnvLevelAtk1) && (id <= kUaParamAEnvLevelRls2));
+
+    if (id == kUaParamFilterType) {
+        snprintf(out, len, "%s", list_name(gUaFilterTypeNames, UA_FILTER_TYPES, step));
+    } else if ((id == kUaParamLfo1Shape) || (id == kUaParamLfo2Shape)) {
+        snprintf(out, len, "%s", list_name(gUaLfoShapeNames, UA_LFO_SHAPES, step));
+    } else if ((id == kUaParamLfo1Sync) || (id == kUaParamLfo2Sync)) {
+        snprintf(out, len, "%s", list_name(gUaLfoSyncNames, 2, step));
+    } else if ((id >= kUaParamCord00Source) && (id <= kUaParamCord17Amount)) {
+        switch ((id - kUaParamCord00Source) % 3) {
+            case 0:  snprintf(out, len, "%s", list_name(gUaCordSourceNames, UA_CORD_SOURCES, step));
+                break;
+
+            case 1:  snprintf(out, len, "%s", list_name(gUaCordDestNames, UA_CORD_DESTS, step));
+                break;
+
+            default: snprintf(out, len, "%+ld%%", step - 100);
+                break;
+        }
+    } else if (level) {
+        snprintf(out, len, "%+ld%%", step - 100);
+    } else if ((id == kUaParamLfo1Variation) || (id == kUaParamLfo2Variation)) {
+        snprintf(out, len, "%ld%%", step);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
     static const char *const kNotes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     long                     step     = step_of(id, normalized);
+
+    if (ua_mod_param_text(id, step, out, len)) {
+        return;
+    }
 
     switch (id) {
         case kUaParamVolume:
@@ -364,6 +510,7 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
         case kUaParamFilter:
         case kUaParamSaturate:
         case kUaParamAntiAlias:
+        case kUaParamPanBug:
             snprintf(out, len, "%s", kOffOn[step > 0]);
             break;
 
@@ -380,7 +527,7 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
             break;
 
         case kUaParamHeadroom:
-            snprintf(out, len, "%s", kHeadroom[step > 0]);
+            snprintf(out, len, "%d dB", -synthlib_headroom_db(step));   // notes §19
             break;
 
         case kUaParamVoiceLimit:
@@ -452,48 +599,207 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
 #define TOGGLE(id, label)           {id, label, eSynthLibControlToggle, 0, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}}
 #define COUNT(a)                    (sizeof(a) / sizeof((a)[0]))
 
-static const tSynthLibControl kPitch[]      = {  // notes §14
+// notes §18: the envelopes drawn beside their rates - a stage's rate, then the level it goes to; the sustain held at Decay 2's
+static const tEnvStage        kAmpEnvStages[]    = {
+    {kUaParamAtk1Rate,  kUaParamAtk1Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAtk2Rate,  kUaParamAtk2Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamDcy1Rate,  kUaParamDcy1Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamDcy2Rate,  kUaParamDcy2Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {SYNTHLIB_ENV_NONE, kUaParamDcy2Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamRls1Rate,  kUaParamRls1Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamRls2Rate,  kUaParamRls2Level, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+};
+static const tEnvStage        kFilterEnvStages[] = {
+    {kUaParamFEnvRateAtk1, kUaParamFEnvLevelAtk1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamFEnvRateAtk2, kUaParamFEnvLevelAtk2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamFEnvRateDcy1, kUaParamFEnvLevelDcy1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamFEnvRateDcy2, kUaParamFEnvLevelDcy2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {SYNTHLIB_ENV_NONE,    kUaParamFEnvLevelDcy2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamFEnvRateRls1, kUaParamFEnvLevelRls1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamFEnvRateRls2, kUaParamFEnvLevelRls2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+};
+static const tEnvStage        kAuxEnvStages[]    = {
+    {kUaParamAEnvRateAtk1, kUaParamAEnvLevelAtk1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAEnvRateAtk2, kUaParamAEnvLevelAtk2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAEnvRateDcy1, kUaParamAEnvLevelDcy1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAEnvRateDcy2, kUaParamAEnvLevelDcy2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {SYNTHLIB_ENV_NONE,    kUaParamAEnvLevelDcy2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAEnvRateRls1, kUaParamAEnvLevelRls1, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+    {kUaParamAEnvRateRls2, kUaParamAEnvLevelRls2, 0.0, eEnvCurveLinear, SYNTHLIB_ENV_NONE, eEnvCurveLinear},
+};
+static const tEnvelope        kAmpEnvShape       = {kAmpEnvStages, COUNT(kAmpEnvStages), 0.0, UA_ENV_VIEW_SECONDS, SYNTHLIB_ENV_NONE};
+static const tEnvelope        kFilterEnvShape    = {kFilterEnvStages, COUNT(kFilterEnvStages), 0.5, UA_ENV_VIEW_SECONDS, SYNTHLIB_ENV_NONE}; // levels -100..100: 0 halfway
+static const tEnvelope        kAuxEnvShape       = {kAuxEnvStages, COUNT(kAuxEnvStages), 0.5, UA_ENV_VIEW_SECONDS, SYNTHLIB_ENV_NONE};
+static const tSynthLibControl kPitch[]           = { // notes §14
     DIAL(kUaParamTranspose, "Transp"), DIAL(kUaParamTune,   "Coarse"), DIAL(kUaParamFine,    "Fine"), TOGGLE(kUaParamKeyTrack, "NonTr"),
     DIAL(kUaParamRootKey,   "Root"),   DIAL(kUaParamLowKey, "Low"),    DIAL(kUaParamHighKey, "High"),
 };
-static const tSynthLibControl kPlay[]       = {
+static const tSynthLibControl kPlay[]            = {
     CHOICE(kUaParamSolo, "Solo", kSolo), DIAL(kUaParamBendRange, "Bend"),
 };
-static const tSynthLibControl kOutput[]     = {
+static const tSynthLibControl kOutput[]          = {
     DIAL(kUaParamVolume, "Volume"), DIAL(kUaParamPan, "Pan"), DIAL(kUaParamVelocity, "Velocity"),
 };
-static const tSynthLibControl kEnvRate[]    = {
+static const tSynthLibControl kEnvRate[]         = {
     DIAL(kUaParamAtk1Rate, "Atk1"), DIAL(kUaParamAtk2Rate, "Atk2"), DIAL(kUaParamDcy1Rate, "Dcy1"),
     DIAL(kUaParamDcy2Rate, "Dcy2"), DIAL(kUaParamRls1Rate, "Rls1"), DIAL(kUaParamRls2Rate, "Rls2"),
 };
-static const tSynthLibControl kEnvLevel[]   = {
+static const tSynthLibControl kEnvLevel[]        = {
     DIAL(kUaParamAtk1Level, "Atk1"), DIAL(kUaParamAtk2Level, "Atk2"), DIAL(kUaParamDcy1Level, "Dcy1"),
     DIAL(kUaParamDcy2Level, "Dcy2"), DIAL(kUaParamRls1Level, "Rls1"), DIAL(kUaParamRls2Level, "Rls2"),DIAL(kUaParamEnvDepth,  "Depth"),
 };
-static const tSynthLibControl kGlobal[]     = {  // notes §13
-    TOGGLE(kUaParamAntiAlias, "Anti-alias"), CHOICE(kUaParamHeadroom, "Headroom", kHeadroom), CHOICE(kUaParamPolarity, "Polarity",  kPolarity),
-    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,    "Steal",    kSteal),    CHOICE(kUaParamSameNote, "Same Note", kSameNote),
+static const tSynthLibControl kGlobal[]          = { // notes §13
+    TOGGLE(kUaParamAntiAlias, "Anti-alias"), DIAL(kUaParamHeadroom, "Headroom"), CHOICE(kUaParamPolarity, "Polarity",              kPolarity),
+    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,  "Steal",     kSteal),                 CHOICE(kUaParamSameNote, "Same Note",kSameNote),
+    TOGGLE(kUaParamPanBug,    "Pan Bug"),
 };
 #define COLOUR_PITCH    {0.90, 0.70, 0.30}
-static const tSynthLibSection kOscPage[]    = {   // notes §12: the pages in the Alikes' common order (uaDraw notes §22)
+static const tSynthLibSection kOscPage[]         = { // notes §12: the pages in the Alikes' common order (uaDraw notes §22)
     {"PITCH", COLOUR_PITCH,     kPitch, COUNT(kPitch), false, {0, 0, 0}, NULL},
     {"PLAY",  RGB_SECTION_PLAY, kPlay,  COUNT(kPlay),  false, {0, 0, 0}, NULL},
 };
 #define COLOUR_AMP_ENV_RATE     {0.55, 0.80, 0.40}
 #define COLOUR_AMP_ENV_LEVEL    {0.55, 0.80, 0.40}
-static const tSynthLibSection kAmpPage[]    = {
-    {"OUTPUT",        RGB_SECTION_OUTPUT,   kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL},
-    {"AMP ENV RATE",  COLOUR_AMP_ENV_RATE,  kEnvRate,  COUNT(kEnvRate),  false, {0, 0, 0}, NULL},
-    {"AMP ENV LEVEL", COLOUR_AMP_ENV_LEVEL, kEnvLevel, COUNT(kEnvLevel), false, {0, 0, 0}, NULL},
+static const tSynthLibSection kAmpPage[]         = {
+    {"OUTPUT",        RGB_SECTION_OUTPUT,   kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL         },
+    {"AMP ENV RATE",  COLOUR_AMP_ENV_RATE,  kEnvRate,  COUNT(kEnvRate),  false, {0, 0, 0}, &kAmpEnvShape},
+    {"AMP ENV LEVEL", COLOUR_AMP_ENV_LEVEL, kEnvLevel, COUNT(kEnvLevel), false, {0, 0, 0}, NULL         },
 };
-static const tSynthLibSection kGlobalPage[] = {
+// notes §18: a bank voice's modulation, on pages after the other Alikes' order
+static const tSynthLibControl kFilter[]          = {
+    CHOICE(kUaParamFilterType, "Type", gUaFilterTypeNames), DIAL(kUaParamFilterFreq, "Freq"), DIAL(kUaParamFilterQ, "Q"),
+};
+static const tSynthLibControl kFEnvRate[]        = {
+    DIAL(kUaParamFEnvRateAtk1, "Atk1"), DIAL(kUaParamFEnvRateAtk2, "Atk2"), DIAL(kUaParamFEnvRateDcy1, "Dcy1"), DIAL(kUaParamFEnvRateDcy2, "Dcy2"), DIAL(kUaParamFEnvRateRls1, "Rls1"), DIAL(kUaParamFEnvRateRls2, "Rls2"),
+};
+static const tSynthLibControl kFEnvLevel[]       = {
+    DIAL(kUaParamFEnvLevelAtk1, "Atk1"), DIAL(kUaParamFEnvLevelAtk2, "Atk2"), DIAL(kUaParamFEnvLevelDcy1, "Dcy1"), DIAL(kUaParamFEnvLevelDcy2, "Dcy2"), DIAL(kUaParamFEnvLevelRls1, "Rls1"), DIAL(kUaParamFEnvLevelRls2, "Rls2"),
+};
+static const tSynthLibControl kAEnvRate[]        = {
+    DIAL(kUaParamAEnvRateAtk1, "Atk1"), DIAL(kUaParamAEnvRateAtk2, "Atk2"), DIAL(kUaParamAEnvRateDcy1, "Dcy1"), DIAL(kUaParamAEnvRateDcy2, "Dcy2"), DIAL(kUaParamAEnvRateRls1, "Rls1"), DIAL(kUaParamAEnvRateRls2, "Rls2"),
+};
+static const tSynthLibControl kAEnvLevel[]       = {
+    DIAL(kUaParamAEnvLevelAtk1, "Atk1"), DIAL(kUaParamAEnvLevelAtk2, "Atk2"), DIAL(kUaParamAEnvLevelDcy1, "Dcy1"), DIAL(kUaParamAEnvLevelDcy2, "Dcy2"), DIAL(kUaParamAEnvLevelRls1, "Rls1"), DIAL(kUaParamAEnvLevelRls2, "Rls2"),
+};
+static const tSynthLibControl kLfo1[]            = {
+    DIAL(kUaParamLfo1Rate,      "Rate"), CHOICE(kUaParamLfo1Shape, "Shape", gUaLfoShapeNames), DIAL(kUaParamLfo1Delay, "Delay"),
+    DIAL(kUaParamLfo1Variation, "Var"),  CHOICE(kUaParamLfo1Sync,  "Sync",  gUaLfoSyncNames),
+};
+static const tSynthLibControl kLfo2[]            = {
+    DIAL(kUaParamLfo2Rate,      "Rate"), CHOICE(kUaParamLfo2Shape, "Shape", gUaLfoShapeNames), DIAL(kUaParamLfo2Delay, "Delay"),
+    DIAL(kUaParamLfo2Variation, "Var"),  CHOICE(kUaParamLfo2Sync,  "Sync",  gUaLfoSyncNames),
+};
+static const tSynthLibControl kLag[]             = {
+    DIAL(kUaParamLag0, "Lag 0"), DIAL(kUaParamLag1, "Lag 1"),
+};
+static const tSynthLibControl kCord00[]          = {
+    CHOICE(kUaParamCord00Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord00Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord00Amount, "Amount"),
+};
+static const tSynthLibControl kCord01[]          = {
+    CHOICE(kUaParamCord01Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord01Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord01Amount, "Amount"),
+};
+static const tSynthLibControl kCord02[]          = {
+    CHOICE(kUaParamCord02Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord02Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord02Amount, "Amount"),
+};
+static const tSynthLibControl kCord03[]          = {
+    CHOICE(kUaParamCord03Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord03Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord03Amount, "Amount"),
+};
+static const tSynthLibControl kCord04[]          = {
+    CHOICE(kUaParamCord04Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord04Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord04Amount, "Amount"),
+};
+static const tSynthLibControl kCord05[]          = {
+    CHOICE(kUaParamCord05Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord05Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord05Amount, "Amount"),
+};
+static const tSynthLibControl kCord06[]          = {
+    CHOICE(kUaParamCord06Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord06Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord06Amount, "Amount"),
+};
+static const tSynthLibControl kCord07[]          = {
+    CHOICE(kUaParamCord07Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord07Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord07Amount, "Amount"),
+};
+static const tSynthLibControl kCord08[]          = {
+    CHOICE(kUaParamCord08Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord08Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord08Amount, "Amount"),
+};
+static const tSynthLibControl kCord09[]          = {
+    CHOICE(kUaParamCord09Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord09Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord09Amount, "Amount"),
+};
+static const tSynthLibControl kCord10[]          = {
+    CHOICE(kUaParamCord10Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord10Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord10Amount, "Amount"),
+};
+static const tSynthLibControl kCord11[]          = {
+    CHOICE(kUaParamCord11Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord11Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord11Amount, "Amount"),
+};
+static const tSynthLibControl kCord12[]          = {
+    CHOICE(kUaParamCord12Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord12Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord12Amount, "Amount"),
+};
+static const tSynthLibControl kCord13[]          = {
+    CHOICE(kUaParamCord13Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord13Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord13Amount, "Amount"),
+};
+static const tSynthLibControl kCord14[]          = {
+    CHOICE(kUaParamCord14Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord14Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord14Amount, "Amount"),
+};
+static const tSynthLibControl kCord15[]          = {
+    CHOICE(kUaParamCord15Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord15Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord15Amount, "Amount"),
+};
+static const tSynthLibControl kCord16[]          = {
+    CHOICE(kUaParamCord16Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord16Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord16Amount, "Amount"),
+};
+static const tSynthLibControl kCord17[]          = {
+    CHOICE(kUaParamCord17Source, "Source", gUaCordSourceNames), CHOICE(kUaParamCord17Dest, "Dest", gUaCordDestNames), DIAL(kUaParamCord17Amount, "Amount"),
+};
+#define COLOUR_FILTER     {0.90, 0.55, 0.20}
+#define COLOUR_AUX_ENV    {0.70, 0.45, 0.80}
+#define COLOUR_LFO        {0.80, 0.55, 0.85}
+#define COLOUR_LAG        {0.55, 0.70, 0.90}
+#define COLOUR_CORD       {0.70, 0.45, 0.80}
+static const tSynthLibSection kFilterPage[]      = {
+    {"FILTER", COLOUR_FILTER, kFilter, COUNT(kFilter), false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kEnvPage[]         = {
+    {"FILTER ENV RATE",  COLOUR_FILTER,  kFEnvRate,  COUNT(kFEnvRate),  false, {0, 0, 0}, &kFilterEnvShape},
+    {"FILTER ENV LEVEL", COLOUR_FILTER,  kFEnvLevel, COUNT(kFEnvLevel), false, {0, 0, 0}, NULL            },
+    {"AUX ENV RATE",     COLOUR_AUX_ENV, kAEnvRate,  COUNT(kAEnvRate),  true,  {0, 0, 0}, &kAuxEnvShape   },
+    {"AUX ENV LEVEL",    COLOUR_AUX_ENV, kAEnvLevel, COUNT(kAEnvLevel), false, {0, 0, 0}, NULL            },
+};
+static const tSynthLibSection kLfoPage[]         = {
+    {"LFO 1", COLOUR_LFO, kLfo1, COUNT(kLfo1), false, {0, 0, 0}, NULL},
+    {"LFO 2", COLOUR_LFO, kLfo2, COUNT(kLfo2), false, {0, 0, 0}, NULL},
+    {"LAG",   COLOUR_LAG, kLag,  COUNT(kLag),  false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kCordPage1[]       = {
+    {"CORD 00", COLOUR_CORD, kCord00, COUNT(kCord00), false, {0, 0, 0}, NULL},
+    {"CORD 01", COLOUR_CORD, kCord01, COUNT(kCord01), false, {0, 0, 0}, NULL},
+    {"CORD 02", COLOUR_CORD, kCord02, COUNT(kCord02), false, {0, 0, 0}, NULL},
+    {"CORD 03", COLOUR_CORD, kCord03, COUNT(kCord03), false, {0, 0, 0}, NULL},
+    {"CORD 04", COLOUR_CORD, kCord04, COUNT(kCord04), false, {0, 0, 0}, NULL},
+    {"CORD 05", COLOUR_CORD, kCord05, COUNT(kCord05), false, {0, 0, 0}, NULL},
+    {"CORD 06", COLOUR_CORD, kCord06, COUNT(kCord06), false, {0, 0, 0}, NULL},
+    {"CORD 07", COLOUR_CORD, kCord07, COUNT(kCord07), false, {0, 0, 0}, NULL},
+    {"CORD 08", COLOUR_CORD, kCord08, COUNT(kCord08), false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kCordPage2[]       = {
+    {"CORD 09", COLOUR_CORD, kCord09, COUNT(kCord09), false, {0, 0, 0}, NULL},
+    {"CORD 10", COLOUR_CORD, kCord10, COUNT(kCord10), false, {0, 0, 0}, NULL},
+    {"CORD 11", COLOUR_CORD, kCord11, COUNT(kCord11), false, {0, 0, 0}, NULL},
+    {"CORD 12", COLOUR_CORD, kCord12, COUNT(kCord12), false, {0, 0, 0}, NULL},
+    {"CORD 13", COLOUR_CORD, kCord13, COUNT(kCord13), false, {0, 0, 0}, NULL},
+    {"CORD 14", COLOUR_CORD, kCord14, COUNT(kCord14), false, {0, 0, 0}, NULL},
+    {"CORD 15", COLOUR_CORD, kCord15, COUNT(kCord15), false, {0, 0, 0}, NULL},
+    {"CORD 16", COLOUR_CORD, kCord16, COUNT(kCord16), false, {0, 0, 0}, NULL},
+    {"CORD 17", COLOUR_CORD, kCord17, COUNT(kCord17), false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kGlobalPage[]      = {
     {"GLOBAL", RGB_SECTION_PLUGIN, kGlobal, COUNT(kGlobal), false, {0, 0, 0}, NULL},
 };
 
-const tUaPage                 gUaPages[]    = {
-    {"OSC",    kOscPage,    COUNT(kOscPage)   },
-    {"AMP",    kAmpPage,    COUNT(kAmpPage)   },
-    {"GLOBAL", kGlobalPage, COUNT(kGlobalPage)},
+const tUaPage                 gUaPages[]         = {
+    {"OSC",        kOscPage,    COUNT(kOscPage)   },
+    {"FILTER",     kFilterPage, COUNT(kFilterPage)},
+    {"AMP",        kAmpPage,    COUNT(kAmpPage)   },
+    {"ENV",        kEnvPage,    COUNT(kEnvPage)   },
+    {"LFO",        kLfoPage,    COUNT(kLfoPage)   },
+    {"CORDS 0-8",  kCordPage1,  COUNT(kCordPage1) },
+    {"CORDS 9-17", kCordPage2,  COUNT(kCordPage2) },
+    {"GLOBAL",     kGlobalPage, COUNT(kGlobalPage)},
 };
-const uint32_t                gUaPageCount  = COUNT(gUaPages);
+const uint32_t                gUaPageCount       = COUNT(gUaPages);
 

@@ -74,4 +74,21 @@ Hidden, not saved, driven by CC 64; 0-127 as the controller sends it.
 ## 16. Pitch bend, mod wheel, bend range
 Pitch Bend (the wheel, 14-bit) and Mod Wheel (CC 1) are hidden, not saved, and driven through the wrappers' controller
 mapping. Bend Range, 0-12 semitones, default 2, is on the panel under PLAY: on the E5000 a preset's PitWl -> Pitch
-modulation sets it. The mod wheel is kept for the modulation still to come and moves nothing yet.
+modulation sets it. Channel Pressure (appended, hidden, not saved) joins them. The wheels and pressure reach an EOS bank's sounds only through
+its patch cords (uaBankVoice notes §17, §20); there the pitch wheel goes through the bank's PitWl -> Pitch cord and Bend Range does not apply.
+
+## 17. Pan Bug
+On GLOBAL, Off by default, appended to the parameters: On plays an EOS bank's pan as EOS 4.70 does, hard left and
+right at half the pan range, and pan cords twice as wide; Off plays the full range (uaBankVoice notes §18). Only an
+EOS bank's voices are affected.
+
+## 18. The modulation pages
+FILTER, ENV, LFO and CORDS 0-8 / 9-17, after the other Alikes' order (2026-12-13): 93 parameters appended after Pan
+Bug, in blocks the plug-in steps through (rates then levels for each envelope; five a LFO; source, destination and
+amount a cord), and the hidden Mod Dials Set (uaPlugin §24). Values as the E5000 shows them: raw rates, levels and
+amounts in percent, E-mu's names in the lists (uaModDials §2). The AMP, filter and auxiliary envelopes are drawn
+beside their rates (SynthLib's envelope view): a stage's width is its attack's whole time or its fall's 60 dB, the
+sustain held at Decay 2's level; the modulation envelopes' levels run -100..100 with 0 halfway up.
+
+## 19. Headroom
+A dial of eight steps, 0 to -30 dB (uaPlugin §18), in place of the -6 / 0 dB switch.

@@ -24,6 +24,7 @@
 
 #include "uaEnvelope.h"
 #include "uaEosEnv.h"
+#include "uaModDials.h"
 #include "uaCache.h"
 #include "uaSample.h"
 
@@ -48,9 +49,10 @@ typedef struct {
     bool           protectSnap;  // notes §11: its end to the nearest zero crossing (its own switch, not Snap)
     double         end;          // notes §9: where a note stops, 0..1 of the length as played; 1 the whole
     double         delay;        // notes §10: seconds a note waits before it sounds
+    bool           panBug;       // uaBankVoice notes §18: pan as EOS 4.70, hard at half range
     bool           antiAlias;    // Off: a bank's notes read through the E-mu kernels (uaEmuInterp), aliasing as it does
     bool           invert;       // the output's polarity flipped, as the E5000's main outputs are
-    bool           fullLevel;    // the GLOBAL page's Headroom at 0 dB: no 6 dB taken off the output
+    double         outputGain;   // the GLOBAL page's Headroom: the output's gain, 1 at the instrument's level
     // the E5000's own controls (uaBankVoice), which a bank preset and a loose sample both play through
     tUaEosEnvelope eosEnv;       // the AMP ENVELOPE dials
     int            depth;        // its range: 96 - 3 x depth dB
@@ -59,10 +61,14 @@ typedef struct {
     bool           loose;        // a loose sample, played as a one-voice preset: its root is rootKey
     bool           pedal;        // the sustain pedal is down: a note off leaves its voices sounding
     double         bend;         // the pitch wheel as a ratio on every sounding voice's rate (uaBankVoice notes §10)
-    double         modWheel;     // 0..1, kept for the modulation to come
+    double         modWheel;     // 0..1
+    int            bendWord;     // uaBankVoice notes §17: the controllers as the cords read them
+    int            modWord;
+    int            pressureWord;
     int            voiceLimit;   // uaBankVoice notes §11: 1..UA_BANK_VOICES sounding at once
     bool           stealOldest;  // a voice taken at the limit: the oldest, not the quietest let go
     bool           piano;        // Same Note Piano: a key struck again fades its last voice
+    tUaModDials    mod;          // uaBankVoice notes §24: the modulation pages' dials
 } tUaPlay;
 
 typedef struct {

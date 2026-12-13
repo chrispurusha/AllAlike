@@ -65,10 +65,11 @@ or another reproduction of it hears ours 6.02 dB down whatever the Panorama, and
 compare. Master cannot make it up (127 is unity). Checked 2026-12-01 at Panorama 0, 64 and 127 with tirender against
 the reference: within 0.7 dB on the panned side, so the 6 dB in a host is this and nothing else.
 
-The GLOBAL page's Headroom switch (2026-12-02, owner) takes the 6 dB away: -6 dB, the default, is the above; 0 dB
-plays at the instrument's level, the same as `tools/tirender`, for a direct comparison in a host. An instance setting,
-held by the host and never part of a sound. At 0 dB the loudest sounds can pass a host's full scale; the voices' own
-limit is unchanged.
+The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
+in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level, 0 dB being `tools/tirender`'s (SynthLib
+synthlibHeadroom.h). It holds the step, so a project saved with the old switch reads it as 0 or -3 dB (owner: not
+worth keeping). An instance setting, held by the host and never part of a sound; at 0 dB the loudest sounds can pass
+a host's full scale. The voices' own limit is unchanged.
 
 ## 15. User wavetables
 Each instance owns two user tables, Osc 1's and Osc 2's (tiOsc notes §5a). The main thread builds one and swaps it in
@@ -101,7 +102,7 @@ Only a key actually sounding is taken, as G2Alike does: in Mono a key still held
 one being played.
 
 ## 18. The MPC build (2026-11-21)
-`do-mpc` builds TiAlike for the Akai MPC and Force through AllAlike's `tools/do-mpc` and SynthLib's VST2 wrapper
+AllAlike's `./do-mpc TiAlike` builds TiAlike for the Akai MPC and Force (its flags in that script's table) through SynthLib's VST2 wrapper
 (`synthlibPluginVst2.c`). Those
 machines show no plug-in window - their screen is laid out from JSON skins - and have no MIDI port to the instrument,
 so the build defines `SYNTHLIB_NO_EDITOR`, which leaves out everything from the panel's clip hold to
@@ -110,12 +111,12 @@ so the build defines `SYNTHLIB_NO_EDITOR`, which leaves out everything from the 
 The MPC build defaults to 8 voices (`TI_DEFAULT_VOICES`), not 16: the MPC Live and Force are 32-bit Cortex-A17s, and Akai's
 guide asks for a whole instrument under about 15% of one core. `do-mpc` ends by running the SDK's host simulator and
 validator on the result.
-`tools/mpc-install TiAlike <address or mounted drive>` (AllAlike) puts the build on the machine: over the network through the SDK's
+AllAlike's `./mpc-install <address or mounted drive> TiAlike` puts the build on the machine: over the network through the SDK's
 `mpc_remote.py` (developer mode on), or by copying onto a USB stick or SD card; either way it first lists what is already
 in `VST2 Plugins`.
 The MPC build packs no presets: every program is Init. A bank goes in the MPC's `AllAlike Presets/TiAlike.syx`
-(tiPatch notes §5a), put there by the user (AllAlike's `Docs/mpc.md`) or by `tools/mpc-install TiAlike <address> bank
-[file]`; SynthLib's wrapper lists it as the plug-in's programs, named through the Program parameter's text (§10). The
+(tiPatch notes §5a), put there by the user (AllAlike's `Docs/mpc.md`) or by `./mpc-install <address> bank
+TiAlike [file]`; SynthLib's wrapper lists it as the plug-in's programs, named through the Program parameter's text (§10). The
 owner's own banks go there for his comparisons and are never packed, committed or released (CT 2026-12-08).
 
 Since 2026-12-08 the MPC sees a spare parameter 0 that does nothing, ahead of the plug-in's own (SynthLib's

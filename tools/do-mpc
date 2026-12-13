@@ -1,9 +1,9 @@
 #!/bin/zsh
 #
 # do-mpc - builds an AllAlike plug-in for the Akai MPC and Force: a folder to copy into "VST2 Plugins" on the
-# machine's drive (tools/mpc-install does that).
+# machine's drive (../mpc-install does that).
 #
-#   tools/do-mpc <Product> [extra compiler flags]       normally run as <Product>/do-mpc, which adds its own flags
+#   tools/do-mpc <Product> [extra compiler flags]       normally run through ../do-mpc, whose table holds each product's flags
 #
 # Builds arm32 (MPC X/Live/Live II/One, Force) and arm64 (Live III, XL) through SynthLib's VST2 wrapper, plus a
 # native build the SDK's host simulator runs; then the simulator's tests and the SDK's validator.
@@ -19,7 +19,7 @@
 #
 # $MPC_CONTENT, a folder, is copied to the plug-in's Content/ - files for the machine, never committed.
 # NO PRESETS are packed: every program is Init. A bank of your own goes in the MPC's AllAlike Presets folder
-# (tools/mpc-install <Product> <address> bank [file]; Docs/mpc.md), which the plug-in reads first and an update
+# (./mpc-install <address> bank <Product> [file]; Docs/mpc.md), which the plug-in reads first and an update
 # never touches.
 #
 # Needs the MPC plug-in SDK ($MPC_SDK, default ../mpc-plugin-builder-sdk beside AllAlike) for its description of
@@ -112,7 +112,6 @@ cat > "$OUT/version.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <plugincontent version="1.0">
     <version>${VERSION%%-*}.0</version>
-    <uiversion>0.1.0.0</uiversion>
 </plugincontent>
 EOF
 

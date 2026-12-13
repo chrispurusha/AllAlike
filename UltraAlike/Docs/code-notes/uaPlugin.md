@@ -119,9 +119,11 @@ The output is half the engine's level, 6 dB down, as in every Alike (AllAlike fe
 a loud preset or a chord stays under full scale in the host. It is the last step, folded into Polarity's sign. The
 engine and its offline harnesses keep the instrument's own level for comparisons with the E5000.
 
-The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
-above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
-the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+The GLOBAL page's Headroom dial (2026-12-13, owner; was a -6 / 0 dB switch from 2026-12-02) sets that level in
+eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level. Its stored values are
+the step numbers, so a project saved with the old switch reads its 0 or 1 as 0 or -3 dB (owner: not worth keeping).
+An instance setting, held by the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full
+scale.
 
 ## 19. Bend, wheel and pedal at their own frame
 Each pitch-bend, mod-wheel and sustain-pedal value a block brings is played at its own frame (paramPoints, SynthLib
@@ -145,3 +147,10 @@ before reads it Off), as OneShot's. Off, a new sample or preset ends what the ol
 (§1). On, every note the old one is playing goes into its release instead (uaVoice notes §14, uaBankVoice notes §14)
 and plays out under the new one's notes. The voices hold their own sample or preset, and §1 keeps a replaced one in
 memory until no voice plays it.
+
+## 24. A preset's modulation on the dials
+Choosing a preset in the editor puts its first voice's modulation on the FILTER, ENV, LFO and CORDS dials through the
+host, as its envelope on the AMP ENVELOPE ones (§15), and then sets the hidden Mod Dials Set parameter: the voices use
+the dials only from then on (uaModDials §1). A restored project whose flag is clear - one saved before these dials,
+or before any preset was chosen - gets its preset's values put on them at once; one with it set keeps its edits.
+Without the flag a reopened project played with every dial at its default, which turned every cord Off.

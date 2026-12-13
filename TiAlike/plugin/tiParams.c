@@ -313,7 +313,7 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamB17ArpClock,                     "Arp Clock",               "Clock",             eSynthLibUnitIndexed,   0.0,          17.0,                                        0.235294,                17, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kTiParamAntiAlias,                       "Anti-alias",              "AA",                eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamSameNote,                        "Same Note",               "Same",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kTiParamHeadroom,                        "Headroom",                "Head",              eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamHeadroom,                        "Headroom",                "Head",              eSynthLibUnitIndexed,   0.0,           7.0,                                       2.0 / 7.0,                 7, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamTails,                           "Tails",                   "Tails",             eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamPressureMode,                    "Pressure",                "Pressure",          eSynthLibUnitIndexed,   0.0,           2.0,                                             0.0,                 2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamMpePressure + 0,                 "MPE Pressure 2",          "Press 2",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.0,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
@@ -357,7 +357,7 @@ static const char *const kRoutings[]                    = {"SER4", "SER6", "PAR4
 static const char *const kOffOn[]                       = {"OFF", "ON"};
 static const char *const kArithmetic[]                  = {"FLOAT", "FIXED"};
 static const char *const kSameNote[]                    = {"STACK", "PIANO"};
-static const char *const kHeadroom[]                    = {"-6 DB", "0 DB"};
+static const char *const kHeadroom[]                    = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kPressureModes[]               = {"CHANNEL", "POLY", "MPE"};
 static const char *const kModels[]                      = {"CLASSIC", "HYPER", "WAVE", "PWM", "GRAIN", "GRAIN+", "FORMANT", "FORM+"};
 static const char *const kUnison[]                      = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
@@ -558,7 +558,7 @@ static const tTiControl  kVoices[]                      = {
     {kTiParamSameNote,     "Same Note",  eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kSameNote,      {0, 0, 0}},
     {kTiParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamArithmetic,   "Maths",      eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kArithmetic,    {0, 0, 0}},
-    {kTiParamHeadroom,     "Headroom",   eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kHeadroom,      {0, 0, 0}},
+    {kTiParamHeadroom,     "Headroom",   eSynthLibControlDial,                   7, 0.0, 1.0, NULL, kHeadroom,      {0, 0, 0}},
     {kTiParamPressureMode, "Pressure",   eSynthLibControlChoice,                 2, 0.0, 1.0, NULL, kPressureModes, {0, 0, 0}},
     {kTiParamAftertouch,   "Aftertouch", eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamDelayOn,      "Delay",      eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},

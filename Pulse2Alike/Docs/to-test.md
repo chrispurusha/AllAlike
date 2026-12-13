@@ -74,9 +74,10 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - Same Note (11-17, p2Plugin notes §57 Voices): Voices 4, pedal down, one key struck over and over - Piano one voice, Stack each strike rings on
 - GLOBAL page (11-17, ../Docs/panel-layout.md): PLUG-IN (Voices, Same Note, an empty place for Anti-alias, OvrSmp, Anomalies, Hiss, Thump), HARDWARE (Link, Channel), PERFORMANCE - all fit, clicks land on the right control
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): no grey sections; OFF/ON settings are buttons that flip on release, dimmed when off; CLIP dimmed when off; no Link HW in the title row (11-17) - Link on the GLOBAL page only, amber BUSY while another instance has the instrument - all readable
-- MPC build (2026-11-21): `tools/mpc-install Pulse2Alike <address or drive>` from AllAlike, load it under External Plugins on the MPC Live or Force, play, save and reload a project
+- MPC build (2026-11-21): `./mpc-install <address or drive> Pulse2Alike` from AllAlike, load it under External Plugins on the MPC Live or Force, play, save and reload a project
 - HARDWARE Channel is a list, 1-16 (2026-11-22)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
 - GLOBAL Aftertouch Off (2026-12-08): on the MPC, a sound with pressure in it no longer changes when a pad is pressed; On behaves as before. Checked offline: with Off, pressure changes none of bank A
 - Panel now SynthLib's synthlibPanelUi (2026-12-13): page tabs, dials in each drag mode, double-click reset, Shift fine, lists and Off/On buttons, envelope points, the ARP page's steps (Event and Time menus, Glide toggle), the patch bar and name edit, Link's BUSY amber, Controls menu; editor otherwise pixel-identical
+- Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says

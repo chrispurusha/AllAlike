@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "synthlibHeadroom.h"
 #include "synthlibPlugin.h"
 #include "synthlibLog.h"
 #include "synthlibPanelView.h"
@@ -65,7 +66,6 @@ static const uint8_t gControllerUid[16] = {0x89, 0x27, 0xA3, 0xC2, 0x6D, 0x97, 0
 #define MAX_EVENTS            (256)
 #define MAX_RETIRED           (64)
 #define AUDITION_VELOCITY     (0.8f)
-#define OUTPUT_HEADROOM       (0.5f)  // notes §18: 6 dB under the instrument's level
 #define AUDITION_HOLD_S       (1.0)   // notes §12: a program's audition, held
 #define PATH_LENGTH           (2048)
 
@@ -100,6 +100,8 @@ typedef struct {
     uint32_t     generation;    // freed once the audio thread has acknowledged this generation
 } tRetired;
 
+#define STRUCK    (1u << 16)   // uaDraw notes §23: a note has been played
+
 // notes §6: one of the four layers - all a one-sample instance was, with its own sample, settings and voices
 typedef struct {
     tUaVoices      voices;
@@ -107,6 +109,7 @@ typedef struct {
 
     _Atomic(tUaSample *) sample;                 // the one notes play; swapped by the main thread
     _Atomic(tUaProgram *) program;               // notes §12: or a bank's preset; never both
+    _Atomic uint32_t   struck;                   // uaDraw notes §23: the last note on, note | velocity << 8 | STRUCK
     tUaBankVoices      bankVoices;
     bool               pedalWas;                 // audio thread: the sustain pedal was down last block
     const tUaProgram * playingProgram;           // audio thread: the program its bank voices were last given
@@ -492,6 +495,8 @@ static void restore_layer(tUaPlugin * t, int layer, const uint8_t * saved, uint3
     }
 }
 
+static void restored_mod_dials(tUaPlugin * t);
+
 static void ua_set_state(void * inst, const void * data, size_t len) {
     tUaPlugin *     t  = (tUaPlugin *)inst;
     const uint8_t * p  = (const uint8_t *)data;
@@ -516,6 +521,7 @@ static void ua_set_state(void * inst, const void * data, size_t len) {
             restore_layer(t, i, none, 0);
         }
     }
+    restored_mod_dials(t);
 }
 
 static void ua_prepare(void * inst, const tSynthLibSetup * setup) {
@@ -553,6 +559,43 @@ static long step(const tUaLayer * l, uint32_t id) {
     return lround(value(l, id) * gUaParams[id].stepCount);
 }
 
+// notes §24: the modulation pages' dials, in the parameters' block order
+static tUaModDials mod_dials(const tUaLayer * l) {
+    tUaModDials    d                    = {
+        .set        = step(l,      kUaParamModDialsSet) > 0,
+        .filterType = (int)step(l, kUaParamFilterType),     .freq= (int)step(l, kUaParamFilterFreq), .q = (int)step(l, kUaParamFilterQ),
+    };
+    const uint32_t envBase[UA_MOD_ENVS] = {kUaParamFEnvRateAtk1, kUaParamAEnvRateAtk1};
+
+    for (int e = 0; e < UA_MOD_ENVS; e++) {
+        for (int s = 0; s < EMU_ENV_STAGES; s++) {
+            d.envRate[e][s]  = (int)step(l, envBase[e] + (uint32_t)s);
+            d.envLevel[e][s] = (int)step(l, envBase[e] + EMU_ENV_STAGES + (uint32_t)s) - 100;
+        }
+    }
+
+    for (int k = 0; k < 2; k++) {
+        uint32_t base = (k == 0) ? kUaParamLfo1Rate : kUaParamLfo2Rate;
+
+        d.lfoRate[k]      = (int)step(l, base);
+        d.lfoShape[k]     = (int)step(l, base + 1);
+        d.lfoDelay[k]     = (int)step(l, base + 2);
+        d.lfoVariation[k] = (int)step(l, base + 3);
+        d.lfoSync[k]      = (int)step(l, base + 4);
+        d.lag[k]          = (int)step(l, kUaParamLag0 + (uint32_t)k);
+    }
+
+    for (int c = 0; c < EMU_CORDS; c++) {
+        uint32_t base = kUaParamCord00Source + (3 * (uint32_t)c);
+
+        d.cordSource[c] = (int)step(l, base);
+        d.cordDest[c]   = (int)step(l, base + 1);
+        d.cordAmount[c] = (int)step(l, base + 2) - 100;
+    }
+
+    return d;
+}
+
 static tUaPlay make_play(const tUaLayer * l) {
     double values[kUaParamCount];
 
@@ -561,6 +604,7 @@ static tUaPlay make_play(const tUaLayer * l) {
     }
 
     return (tUaPlay){
+        .mod          = mod_dials(l),
         .tune         = (double)(step(l, kUaParamTranspose) - 24) + (double)(step(l, kUaParamTune) - 36) + ua_fine_semitones(value(l, kUaParamFine)),
         .velocity     = value(l, kUaParamVelocity),
         .keyTrack     = step(l, kUaParamKeyTrack) > 0,
@@ -578,8 +622,9 @@ static tUaPlay make_play(const tUaLayer * l) {
         .end          = ua_end_fraction(value(l, kUaParamEnd)),
         .delay        = ua_delay_time(value(l, kUaParamDelay)),
         .antiAlias    = step(l, kUaParamAntiAlias) > 0,
+        .panBug       = step(l, kUaParamPanBug) > 0,
         .invert       = step(l, kUaParamPolarity) > 0,
-        .fullLevel    = step(l, kUaParamHeadroom) > 0,
+        .outputGain   = synthlib_headroom_gain(step(l, kUaParamHeadroom)),
         .voiceLimit   = 1 + (int)step(l, kUaParamVoiceLimit),
         .stealOldest  = step(l, kUaParamSteal) > 0,
         .piano        = step(l, kUaParamSameNote) > 0,
@@ -599,6 +644,9 @@ static tUaPlay make_play(const tUaLayer * l) {
         .pedal        = step(l, kUaParamSustainPedal) >= 64,
         .bend         = pow(2.0, ((value(l, kUaParamPitchBend) * 2.0) - 1.0) * (double)step(l, kUaParamBendRange) / 12.0),
         .modWheel     = value(l, kUaParamModWheel),
+        .bendWord     = ((int)lround(value(l, kUaParamPitchBend) * 16383.0) - 8192) >> 1,   // uaBankVoice notes §17
+        .modWord      = (int)lround(value(l, kUaParamModWheel) * 127.0) << 5,
+        .pressureWord = (int)lround(value(l, kUaParamPressure) * 127.0) << 5,
     };
 }
 
@@ -680,6 +728,7 @@ static void play(tUaPlugin * t, const tUaSample *const * sample, const tUaProgra
         } else if (muted(l) || !in_range(l, e->note)) {
             continue;
         } else if (program[i] != NULL) {   // notes §12, §16
+            atomic_store(&l->struck, e->note | ((uint32_t)lroundf(e->velocity * 127.0f) << 8) | STRUCK);
             ua_bank_voices_note_on(&l->bankVoices, &program[i]->zones, program[i]->env, &program[i]->envRef, &p[i], e->note, e->velocity);
         } else if (sample[i] != NULL) {
             ua_voices_note_on(&l->voices, sample[i], &p[i], e->note, e->velocity);
@@ -844,6 +893,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
         if (audition >= UA_LAYERS) {
             play(t, sample, program, p, &e);
         } else if ((program[shown] != NULL) && !muted(&t->layer[shown])) {
+            atomic_store(&t->layer[shown].struck, key | ((uint32_t)lroundf(AUDITION_VELOCITY * 127.0f) << 8) | STRUCK);
             ua_bank_voices_note_on(&t->layer[shown].bankVoices, &program[shown]->zones, program[shown]->env, &program[shown]->envRef, &p[shown], key, AUDITION_VELOCITY);
         } else if ((sample[shown] != NULL) && !muted(&t->layer[shown])) {
             ua_voices_note_on(&t->layer[shown].voices, sample[shown], &p[shown], key, AUDITION_VELOCITY);
@@ -926,8 +976,8 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
     if (done < frames) {
         render(t, p, fx, left + done, (right != NULL) ? right + done : NULL, frames - done);
     }
-    // notes §18: 6 dB of headroom as every Alike; notes §14: Polarity Inverted, as the E5000's main outputs
-    float headroom = p[0].fullLevel ? 1.0f : OUTPUT_HEADROOM;   // unless the GLOBAL page's Headroom says 0 dB
+    // notes §18: the Headroom dial's level; notes §14: Polarity Inverted, as the E5000's main outputs
+    float headroom = (float)p[0].outputGain;
     float outGain  = p[0].invert ? -headroom : headroom;
 
     for (uint32_t k = 0; k < frames; k++) {
@@ -968,7 +1018,7 @@ static void ua_param_points(void * inst, uint32_t globalId, const tSynthLibParam
         return;
     }
 
-    if ((id == kUaParamPitchBend) || (id == kUaParamModWheel) || (id == kUaParamSustainPedal)) {
+    if ((id == kUaParamPitchBend) || (id == kUaParamModWheel) || (id == kUaParamSustainPedal) || (id == kUaParamPressure)) {
         synthlib_ctl_points_add(&((tUaPlugin *)inst)->ctl, globalId, points, count);
     } else {
         ua_set_param(inst, globalId, points[count - 1].value);
@@ -996,6 +1046,64 @@ static bool ua_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
 
 // ---- the editor ---------------------------------------------------------------------------------------------
 
+static void push_step(void * user, int layer, uint32_t id, int step) {
+    synthlib_plugin_param_edited(user, global_id((uint32_t)layer, id), (double)step / (double)gUaParams[id].stepCount);
+}
+
+// notes §24: and its first voice's modulation on the modulation pages' dials
+static void push_mod_dials(void * user, int layer, const tUaProgram * program) {
+    tUaModDials d;
+
+    if (program->zones.zoneCount == 0) {
+        return;
+    }
+    ua_mod_dials_from_zone(&program->zones.zone[0], &d);
+    push_step(user, layer, kUaParamFilterType, d.filterType);
+    push_step(user, layer, kUaParamFilterFreq, d.freq);
+    push_step(user, layer, kUaParamFilterQ, d.q);
+
+    for (int e = 0; e < UA_MOD_ENVS; e++) {
+        uint32_t base = (e == 0) ? kUaParamFEnvRateAtk1 : kUaParamAEnvRateAtk1;
+
+        for (int s = 0; s < EMU_ENV_STAGES; s++) {
+            push_step(user, layer, base + (uint32_t)s, d.envRate[e][s]);
+            push_step(user, layer, base + EMU_ENV_STAGES + (uint32_t)s, d.envLevel[e][s] + 100);
+        }
+    }
+
+    for (int k = 0; k < 2; k++) {
+        uint32_t base = (k == 0) ? kUaParamLfo1Rate : kUaParamLfo2Rate;
+
+        push_step(user, layer, base, d.lfoRate[k]);
+        push_step(user, layer, base + 1, d.lfoShape[k]);
+        push_step(user, layer, base + 2, d.lfoDelay[k]);
+        push_step(user, layer, base + 3, d.lfoVariation[k]);
+        push_step(user, layer, base + 4, d.lfoSync[k]);
+        push_step(user, layer, kUaParamLag0 + (uint32_t)k, d.lag[k]);
+    }
+
+    for (int c = 0; c < EMU_CORDS; c++) {
+        uint32_t base = kUaParamCord00Source + (3 * (uint32_t)c);
+
+        push_step(user, layer, base, d.cordSource[c]);
+        push_step(user, layer, base + 1, d.cordDest[c]);
+        push_step(user, layer, base + 2, d.cordAmount[c] + 100);
+    }
+
+    push_step(user, layer, kUaParamModDialsSet, 1);   // last: the dials now hold the preset's values
+}
+
+// notes §24: a restored preset whose modulation dials were never set (a project from before them) gets them now
+static void restored_mod_dials(tUaPlugin * t) {
+    for (int i = 0; i < UA_LAYERS; i++) {
+        const tUaProgram * program = atomic_load(&t->layer[i].program);
+
+        if ((program != NULL) && !program->loose && (step(&t->layer[i], kUaParamModDialsSet) == 0)) {
+            push_mod_dials(t, i, program);
+        }
+    }
+}
+
 // notes §15: a preset chosen in the editor puts its first voice's envelope on the AMP ENVELOPE dials, through the host
 static void push_envelope_dials(void * user, int layer, const tUaProgram * program) {
     static const uint32_t kRate[UA_EOS_STAGES]  = {kUaParamAtk1Rate, kUaParamAtk2Rate, kUaParamDcy1Rate, kUaParamDcy2Rate, kUaParamRls1Rate, kUaParamRls2Rate};
@@ -1009,6 +1117,8 @@ static void push_envelope_dials(void * user, int layer, const tUaProgram * progr
         synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kRate[k]), program->envRef.rate[k] / 127.0);
         synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kLevel[k]), program->envRef.level[k] / 100.0);
     }
+
+    push_mod_dials(user, layer, program);
 }
 
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
@@ -1195,6 +1305,20 @@ static bool host_preset_text(void * user, int layer, char * out, size_t size) {
     return true;
 }
 
+static const tEmuPreset * host_bank_preset(void * user, int layer) {
+    const tUaProgram * program = atomic_load(&((tUaPlugin *)user)->layer[layer].program);
+
+    return ((program == NULL) || program->loose) ? NULL : &program->zones;
+}
+
+// uaDraw notes §23: C1 (E-mu's name for key 36) at velocity 100 until a note comes
+static void host_struck(void * user, int layer, uint8_t * note, uint8_t * velocity) {
+    uint32_t s = atomic_load(&((tUaPlugin *)user)->layer[layer].struck);
+
+    *note     = (s & STRUCK) ? (uint8_t)(s & 0x7F) : 36;
+    *velocity = (s & STRUCK) ? (uint8_t)((s >> 8) & 0x7F) : 100;
+}
+
 static const tUaSample * host_sample(void * user, int layer) {
     return atomic_load(&((tUaPlugin *)user)->layer[layer].sample);
 }
@@ -1244,6 +1368,7 @@ static const tUaSampleHost gSampleHost = {
     .oversampling = host_oversampling, .setOversampling = host_set_oversampling,
     .tails        = host_tails,        .setTails        = host_set_tails,
     .stepPreset   = host_step_preset,  .presetText      = host_preset_text,
+    .bankPreset   = host_bank_preset,  .struck          = host_struck,
 };
 
 // The editor is SynthLib's synthlibPanelUi with UltraAlike's part added (uaDraw.c); a dial's edit goes to the shown

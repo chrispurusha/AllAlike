@@ -1,0 +1,43 @@
+#!/bin/zsh
+# Build the plug-ins for the Akai MPC and Force (Docs/mpc.md). Each lands in <Product>/build/mpc/; ./mpc-install
+# puts them on the machine.
+#
+#   ./do-mpc                       every plug-in the MPC can run
+#   ./do-mpc TiAlike Nl3Alike      those
+#
+# tools/do-mpc builds one, from the product's do-plugin; the table below is the only place a product's MPC build
+# differs from its desktop one. A failed build does not stop the others; the summary names it and the script exits
+# non-zero. Not built for the MPC: ModAlike (G2AlikeMaths not yet built for ARM Linux), OneShot and UltraAlike
+# (Rubber Band is C++, and they play sample files).
+
+cd ${0:a:h}
+
+typeset -A FLAGS
+FLAGS=(
+    TiAlike     "-DTI_DEFAULT_VOICES=8"
+    Pulse2Alike "-DP2_NO_EDITOR -DP2_DEFAULT_OVERSAMPLE=0"
+    Sn2Alike    ""
+    Nl3Alike    ""
+    ProphAlike  ""
+)
+ALL=(TiAlike Pulse2Alike Sn2Alike Nl3Alike ProphAlike)
+PRODUCTS=(${@:-$ALL})
+FAILED=()
+
+for product in $PRODUCTS; do
+    print "\n=== $product ==="
+
+    if (( ! ${+FLAGS[$product]} )); then
+        print "error: $product does not build for the MPC (these do: ${ALL[*]})"
+        FAILED+=($product)
+    elif ! tools/do-mpc $product ${=FLAGS[$product]}; then
+        FAILED+=($product)
+    fi
+done
+
+print
+if (( ${#FAILED} > 0 )); then
+    print "FAILED: ${FAILED[*]}"
+    exit 1
+fi
+print "All built: ${PRODUCTS[*]} - ./mpc-install <address> to put them on the MPC"

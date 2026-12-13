@@ -1,5 +1,0 @@
-#!/bin/zsh
-# do-mpc - TiAlike for the Akai MPC and Force (plugin notes §18): ../tools/do-mpc with TiAlike's own settings,
-# 8 voices by default rather than 16. Every program is Init; your own bank goes in the MPC's AllAlike Presets
-# folder (../tools/mpc-install TiAlike <address> bank [file]; ../Docs/mpc.md).
-exec ${0:A:h}/../tools/do-mpc TiAlike -DTI_DEFAULT_VOICES=8 "$@"

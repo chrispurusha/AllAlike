@@ -207,7 +207,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamAmpAttackLevel,   "Amp EG Attack Level",     "A.Level",  eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpBreak,         "Amp EG Break Point",      "Break",    eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpSlope,         "Amp EG Slope Time",       "Slope",    eSynthLibUnitGeneric,   0.0,             99.0,                   50.0 / 99.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              7.0,                     2.0 / 7.0,                    7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamStdWave,          "OSC1 Wave",               "Wave",     eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamStdEdge,          "OSC1 Wave Edge",          "Edge",     eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -284,14 +284,14 @@ static const char *const   kPolyModes[]   = {"Poly", "Mono"};
 static const char *const   kEnvTriggers[] = {"Retrigger", "Legato"};
 static const char *const   kArithmetic[]  = {"FLOAT", "FIXED"};
 static const char *const   kAntiAlias[]   = {"OFF", "ON"};
-static const char *const   kHeadroom[]    = {"-6 DB", "0 DB"};
+static const char *const   kHeadroom[]    = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const   kSameNote[]    = {"STACK", "PIANO"};
 static const tProphControl kVoices[]      = {
     {kProphParamVoiceLimit, "Voices",     eSynthLibControlDial,   PROPH_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,        {0, 0, 0}},    // ../Docs/panel-layout.md
     {kProphParamSameNote,   "Same Note",  eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kSameNote,   {0, 0, 0}},
     {kProphParamAntiAlias,  "Anti-alias", eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
     {kProphParamArithmetic, "Maths",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
-    {kProphParamHeadroom,   "Headroom",   eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
+    {kProphParamHeadroom,   "Headroom",   eSynthLibControlDial,                      7, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
     {kProphParamTails,      "Tails",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
 };
 static const tProphControl kPlay[]        = {
