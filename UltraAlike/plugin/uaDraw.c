@@ -25,6 +25,7 @@
 #include <strings.h>
 
 #include "uaDraw.h"
+#include "uaBankVoice.h"
 
 #include "synthlibUpdate.h"
 #include "synthlibDefs.h"
@@ -510,37 +511,48 @@ static struct {
     uint32_t serial;
     int64_t  from, to;          // may start before the sample: a long Delay is drawn ahead of it (§13)
     bool     reverse;
-    float    lo[WAVE_COLUMNS], hi[WAVE_COLUMNS];
+    int      channels;
+    float    lo[2][WAVE_COLUMNS], hi[2][WAVE_COLUMNS];   // notes §24: a channel each; a mono sample's in [0]
 } gView;
 
 static void view_peaks(const tUaSample * s, int64_t from, int64_t to, bool reverse) {
     if ((gView.serial == s->serial) && (gView.from == from) && (gView.to == to) && (gView.reverse == reverse)) {
         return;
     }
-    gView.serial  = s->serial;
-    gView.from    = from;
-    gView.to      = to;
-    gView.reverse = reverse;
+    gView.serial   = s->serial;
+    gView.from     = from;
+    gView.to       = to;
+    gView.reverse  = reverse;
+    gView.channels = (s->channels == 2) ? 2 : 1;
 
-    for (int i = 0; i < WAVE_COLUMNS; i++) {
-        int64_t a = from + (((to - from) * i) / WAVE_COLUMNS);
-        int64_t b = from + (((to - from) * (i + 1)) / WAVE_COLUMNS);
-        float   lo = 0.0f, hi = 0.0f;
+    for (int c = 0; c < gView.channels; c++) {
+        for (int i = 0; i < WAVE_COLUMNS; i++) {
+            int64_t a = from + (((to - from) * i) / WAVE_COLUMNS);
+            int64_t b = from + (((to - from) * (i + 1)) / WAVE_COLUMNS);
+            float   lo = 0.0f, hi = 0.0f;
 
-        b           = (b <= a) ? a + 1 : b;
-        a           = (a < 0) ? 0 : a; // before the sample: nothing
+            b              = (b <= a) ? a + 1 : b;
+            a              = (a < 0) ? 0 : a; // before the sample: nothing
 
-        for (int64_t j = a; (j < b) && (j < (int64_t)s->frames); j++) {
-            uint32_t k = reverse ? (uint32_t)(s->frames - 1 - j) : (uint32_t)j;
-            float    v = 0.5f * (s->data[0][k] + s->data[1][k]);
+            for (int64_t j = a; (j < b) && (j < (int64_t)s->frames); j++) {
+                uint32_t k = reverse ? (uint32_t)(s->frames - 1 - j) : (uint32_t)j;
 
-            lo = fminf(lo, v);
-            hi = fmaxf(hi, v);
+                lo = fminf(lo, s->data[c][k]);
+                hi = fmaxf(hi, s->data[c][k]);
+            }
+
+            gView.lo[c][i] = lo;
+            gView.hi[c][i] = hi;
         }
-
-        gView.lo[i] = lo;
-        gView.hi[i] = hi;
     }
+}
+
+// notes §24: channel c of n in a band of the display - its zero line's height and its half-height
+static void strip(double top, double height, int c, int n, double * mid, double * half) {
+    double h = height / n;
+
+    *mid  = top + (h * (c + 0.5));
+    *half = (h / 2.0) - 2.0;
 }
 
 static void wave_marker(double x, tRgb colour, double width) {
@@ -548,9 +560,137 @@ static void wave_marker(double x, tRgb colour, double width) {
     render_line(mainArea, (tCoord){x, gWaveRect.coord.y + 2.0}, (tCoord){x, gWaveRect.coord.y + WAVE_H - 2.0}, width);
 }
 
+// notes §23: the zones the last note reached, a lane each - the bank's own samples, cached by the sample
+#define LANES_MAX       (4)
+#define LANE_TOP        (16.0) // under the line naming the preset and the note
+#define LANE_LABEL_H    (11.0) // a lane's own line, over its strips
+
+static struct {
+    const tEmuSample * sample;
+    const float *      data;
+    uint32_t           frames;
+    float              lo[2][WAVE_COLUMNS], hi[2][WAVE_COLUMNS];
+} gLane[LANES_MAX];
+
+static const float * lane_peaks(int lane, const tEmuSample * s, int channel, bool high) {
+    if ((gLane[lane].sample != s) || (gLane[lane].data != s->data[0]) || (gLane[lane].frames != s->frames)) {
+        gLane[lane].sample = s;
+        gLane[lane].data   = s->data[0];
+        gLane[lane].frames = s->frames;
+
+        for (int c = 0; c < 2; c++) {
+            const float * data = s->data[(s->channels == 2) ? c : 0];
+
+            for (int i = 0; i < WAVE_COLUMNS; i++) {
+                uint64_t a = ((uint64_t)s->frames * (uint64_t)i) / WAVE_COLUMNS;
+                uint64_t b = ((uint64_t)s->frames * (uint64_t)(i + 1)) / WAVE_COLUMNS;
+                float    lo = 0.0f, hi = 0.0f;
+
+                for (uint64_t j = a; (j < b) || (j == a); j++) {
+                    float v = (j < s->frames) ? data[j] : 0.0f;
+
+                    lo = fminf(lo, v);
+                    hi = fmaxf(hi, v);
+                }
+
+                gLane[lane].lo[c][i] = lo;
+                gLane[lane].hi[c][i] = hi;
+            }
+        }
+    }
+    return high ? gLane[lane].hi[channel] : gLane[lane].lo[channel];
+}
+
+// E-mu's key names: 60 is C3
+static void key_name(int key, char * out, size_t size) {
+    static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+    snprintf(out, size, "%s%d", kNames[((key % 12) + 12) % 12], (key / 12) - 2);
+}
+
+static void draw_struck_zones(const tEmuPreset * preset, const char * presetText) {
+    static const tRgb kVoice[] = {{0.45, 0.75, 0.95}, {0.95, 0.70, 0.35}, {0.55, 0.90, 0.55}, {0.90, 0.55, 0.85}};
+    uint8_t           note, velocity;
+    const tEmuZone *  hit[LANES_MAX];
+    int               hits = 0, more = 0;
+    char              text[700], key[8];
+
+    gHost->struck(gUser, gLayer, &note, &velocity);
+
+    for (uint32_t z = 0; z < preset->zoneCount; z++) {
+        if (ua_bank_zone_sounds(&preset->zone[z], note, velocity, false)) {
+            if (hits < LANES_MAX) {
+                hit[hits++] = &preset->zone[z];
+            } else {
+                more++;
+            }
+        }
+    }
+
+    key_name(note, key, sizeof(key));
+    snprintf(text, sizeof(text), "%s   -   %s vel %u: %d zone%s%s", presetText, key, velocity, hits + more, ((hits + more) == 1) ? "" : "s",
+             (more > 0) ? " (the first 4 shown)" : "");
+    fit_text(text, 11.0, gWaveRect.size.w - 12.0);
+    set_rgb_colour((tRgb){0.9, 0.9, 0.9});
+    render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, gWaveRect.coord.y + 3.0}, {0.0, 11.0}}, text);
+
+    double laneH = (WAVE_H - LANE_TOP - 2.0) / (double)((hits > 0) ? hits : 1);
+
+    for (int l = 0; l < hits; l++) {
+        const tEmuZone *   zone      = hit[l];
+        const tEmuSample * s         = zone->sample;
+        double             top       = gWaveRect.coord.y + LANE_TOP + (l * laneH);
+        double             perColumn = gWaveRect.size.w / WAVE_COLUMNS;
+        tRgb               colour    = kVoice[zone->voice % 4];
+
+        if ((s == NULL) || (s->frames == 0)) {
+            continue;
+        }
+
+        if (s->looped && (s->loopEnd > s->loopStart)) {   // the loop, tinted, between its two lines
+            double x0 = gWaveRect.coord.x + (gWaveRect.size.w * s->loopStart / s->frames);
+            double x1 = gWaveRect.coord.x + (gWaveRect.size.w * s->loopEnd / s->frames);
+
+            set_rgb_colour((tRgb){0.18, 0.18, 0.24});
+            (void)render_rectangle(mainArea, (tRectangle){{x0, top}, {x1 - x0, laneH - 1.0}});
+            set_rgb_colour((tRgb){0.5, 0.5, 0.7});
+            render_line(mainArea, (tCoord){x0, top}, (tCoord){x0, top + laneH - 1.0}, 1.0);
+            render_line(mainArea, (tCoord){x1, top}, (tCoord){x1, top + laneH - 1.0}, 1.0);
+        }
+        int                channels  = (s->channels == 2) ? 2 : 1;
+
+        for (int c = 0; c < channels; c++) {   // notes §24: under the lane's label, a strip and a zero line a channel
+            const float * lo = lane_peaks(l, s, c, false);
+            const float * hi = lane_peaks(l, s, c, true);
+            double        mid, half;
+
+            strip(top + LANE_LABEL_H, laneH - LANE_LABEL_H - 1.0, c, channels, &mid, &half);
+            set_rgb_colour((tRgb)RGB_GREY_5);
+            render_line(mainArea, (tCoord){gWaveRect.coord.x, mid}, (tCoord){gWaveRect.coord.x + gWaveRect.size.w, mid}, 1.0);
+            set_rgb_colour(colour);
+
+            for (int i = 0; i < WAVE_COLUMNS; i++) {
+                double x = gWaveRect.coord.x + ((i + 0.5) * perColumn);
+
+                render_line(mainArea, (tCoord){x, mid - (hi[i] * half)}, (tCoord){x, mid - (lo[i] * half) + 0.5}, perColumn);
+            }
+        }
+
+        char               lowKey[8], highKey[8], root[8];
+
+        key_name(zone->keyLow, lowKey, sizeof(lowKey));
+        key_name(zone->keyHigh, highKey, sizeof(highKey));
+        key_name(zone->rootNote, root, sizeof(root));
+        snprintf(text, sizeof(text), "Voice %u  SL%03u  root %s  keys %s-%s  vel %d-%d%s", zone->voice + 1, s->number, root, lowKey, highKey,
+                 zone->velLow, zone->velHigh, s->looped ? "  looped" : "");
+        set_rgb_colour((tRgb){0.8, 0.8, 0.8});
+        render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, top + 1.0}, {0.0, 9.0}}, text);
+    }
+}
+
 // notes §3, §12: what plays, from Start to End, with a sliver either side of what does not
 static void draw_waveform(void) {
-    const tUaSample * s    = have_host() ? gHost->sample(gUser, gLayer) : NULL;
+    const tUaSample * s   = have_host() ? gHost->sample(gUser, gLayer) : NULL;
     char              text[600];
 
     gWaveRect = (tRectangle){{
@@ -562,16 +702,21 @@ static void draw_waveform(void) {
     set_rgb_colour((tRgb){0.12, 0.12, 0.14});
     (void)render_rectangle(mainArea, gWaveRect);
 
-    double            mid  = gWaveRect.coord.y + (WAVE_H / 2.0);
-    double            half = (WAVE_H / 2.0) - 4.0;
+    double            mid = gWaveRect.coord.y + (WAVE_H / 2.0);
 
     if (s == NULL) {
-        const char * path = current_path();
+        const char *       path   = current_path();
 
+        const tEmuPreset * preset = (have_host() && (gHost->bankPreset != NULL)) ? gHost->bankPreset(gUser, gLayer) : NULL;
+
+        if ((preset != NULL) && (gHost->struck != NULL) && gHost->presetText(gUser, gLayer, text, sizeof(text))) {       // notes §23
+            draw_struck_zones(preset, text);
+            return;
+        }
         set_rgb_colour((tRgb)RGB_GREY_5);
         render_line(mainArea, (tCoord){gWaveRect.coord.x, mid}, (tCoord){gWaveRect.coord.x + gWaveRect.size.w, mid}, 1.0);
 
-        if (have_host() && (gHost->presetText != NULL) && gHost->presetText(gUser, gLayer, text, sizeof(text))) {   // notes §18
+        if (have_host() && (gHost->presetText != NULL) && gHost->presetText(gUser, gLayer, text, sizeof(text))) { // notes §18
             fit_text(text, 11.0, gWaveRect.size.w - 12.0);
             set_rgb_colour((tRgb){0.9, 0.9, 0.9});
             render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, mid - 6.0}, {0.0, 11.0}}, text);
@@ -629,8 +774,14 @@ static void draw_waveform(void) {
         set_rgb_colour((tRgb)OUTSIDE_COLOUR);
         (void)render_rectangle(mainArea, (tRectangle){{xEnd, gWaveRect.coord.y}, {gWaveRect.coord.x + gWaveRect.size.w - xEnd, WAVE_H}});
     }
-    set_rgb_colour((tRgb)RGB_GREY_5);
-    render_line(mainArea, (tCoord){gWaveRect.coord.x, mid}, (tCoord){gWaveRect.coord.x + gWaveRect.size.w, mid}, 1.0);
+
+    for (int c = 0; c < gView.channels; c++) {   // notes §24: a zero line a channel
+        double m, h;
+
+        strip(gWaveRect.coord.y, WAVE_H, c, gView.channels, &m, &h);
+        set_rgb_colour((tRgb)RGB_GREY_5);
+        render_line(mainArea, (tCoord){gWaveRect.coord.x, m}, (tCoord){gWaveRect.coord.x + gWaveRect.size.w, m}, 1.0);
+    }
 
     // notes §5: the envelope from Start, as a note held throughout, stopped at End; Gate's note off halfway between
     tUaEnvShape shape    = ua_env_shape(gValue);
@@ -665,16 +816,22 @@ static void draw_waveform(void) {
         level[i] = peak;
     }
 
-    for (int i = 0; i < WAVE_COLUMNS; i++) {
-        double x = gWaveRect.coord.x + ((i + 0.5) * gWaveRect.size.w / WAVE_COLUMNS);
-        double lo = fmax(-1.0, gView.lo[i]), hi = fmin(1.0, gView.hi[i]);
+    for (int c = 0; c < gView.channels; c++) {
+        double m, h;
 
-        set_rgb_colour((tRgb){0.28, 0.32, 0.38});
-        render_line(mainArea, (tCoord){x, mid - (hi * half)}, (tCoord){x, mid - (lo * half) + 0.5}, 1.0);
+        strip(gWaveRect.coord.y, WAVE_H, c, gView.channels, &m, &h);
 
-        if (level[i] > 0.0) {
-            set_rgb_colour((tRgb){0.40, 0.75, 0.95});
-            render_line(mainArea, (tCoord){x, mid - (hi * level[i] * half)}, (tCoord){x, mid - (lo * level[i] * half) + 0.5}, 1.0);
+        for (int i = 0; i < WAVE_COLUMNS; i++) {
+            double x = gWaveRect.coord.x + ((i + 0.5) * gWaveRect.size.w / WAVE_COLUMNS);
+            double lo = fmax(-1.0, gView.lo[c][i]), hi = fmin(1.0, gView.hi[c][i]);
+
+            set_rgb_colour((tRgb){0.28, 0.32, 0.38});
+            render_line(mainArea, (tCoord){x, m - (hi * h)}, (tCoord){x, m - (lo * h) + 0.5}, 1.0);
+
+            if (level[i] > 0.0) {
+                set_rgb_colour((tRgb){0.40, 0.75, 0.95});
+                render_line(mainArea, (tCoord){x, m - (hi * level[i] * h)}, (tCoord){x, m - (lo * level[i] * h) + 0.5}, 1.0);
+            }
         }
     }
 
@@ -947,6 +1104,11 @@ static void update_tick(void) {
     SYNTHLIB_UPDATE_TICK("UltraAlike", "chrispurusha/AllAlike");
 }
 
+static double env_seconds(uint32_t paramId, double normalized, void * user) {
+    (void)user;
+    return ua_env_view_seconds(paramId, normalized);
+}
+
 static const tSynthLibPanelUi gPanelUi = {
     .product            = "UltraAlike",
     .canvasWidth        = UA_CANVAS_W,
@@ -955,6 +1117,7 @@ static const tSynthLibPanelUi gPanelUi = {
     .dimmedRefusesEdits = true,        // notes §4: greyed does nothing in this mode
     .menuBar            = gUaMenuBar,
     .tick               = update_tick,
+    .envSeconds         = env_seconds,
     .hooks              = {
         .drawBefore = draw_before, .drawHeading     = draw_heading, .press = press, .release = release, .key = key,
         .lit        = lit,         .text            = value_text,

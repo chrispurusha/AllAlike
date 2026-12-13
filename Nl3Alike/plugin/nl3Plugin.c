@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "synthlibHeadroom.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
@@ -68,7 +69,6 @@ static const uint8_t gControllerUid[16] = {0xDB, 0xDA, 0x8B, 0x35, 0x1F, 0xAB, 0
 #define DEFAULT_TEMPO          (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S            (1.5)
 #define HOST_CEILING           (0.97675f)
-#define OUTPUT_HEADROOM        (0.5f)           // notes §16: 6 dB under the instrument's level, after its ceiling
 #define HOST_CHUNK             (256u)
 #define WHEEL_STEPS            (8)              // notes §18: a new wheel value is reached in 8 equal steps
 #define WHEEL_STEP_S           (20.0 / 22050.0) // about 0.9 ms apart (6.5 ms in all)
@@ -373,7 +373,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float headroom = (t->values[kNl3ParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;   // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kNl3ParamHeadroom]));   // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));

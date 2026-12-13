@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "synthlibHeadroom.h"
 #include "synthlibResample.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -69,7 +70,6 @@ static const uint8_t gControllerUid[16] = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0
 #define LINK_SOUND_SECONDS     (1.0)   // what a whole Single takes on this port
 #define MAX_MONO_FRAMES        (8192)
 #define HOST_CHUNK             (256u)
-#define OUTPUT_HEADROOM        (0.5f)    // notes §14: 6 dB under the instrument's level, after its limit - unless Headroom says 0 dB
 #define ENGINE_FRAMES          (1024u)   // HOST_CHUNK at any host rate the voices fall back from
 #define TAIL_FLOOR             (1.0e-5f) // notes §19: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)     // notes §19: that quiet for this long, delay gaps included
@@ -678,7 +678,7 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
         }
     }
     // after the ceiling: it turns the output down and never saves the sound from it
-    float headroom = (t->values[kTiParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;   // notes §14
+    float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kTiParamHeadroom]));   // notes §14
 
     for (uint32_t f = 0; f < frames; f++) {
         left[f]  *= headroom * (float)t->values[kTiParamMaster];

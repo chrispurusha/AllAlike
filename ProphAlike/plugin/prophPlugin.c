@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "synthlibHeadroom.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
@@ -68,7 +69,6 @@ static const uint8_t gControllerUid[16] = {0x1B, 0xA4, 0x4D, 0x94, 0xB8, 0x7D, 0
 #define DEFAULT_TEMPO            (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S              (1.5)
 #define HOST_CEILING             (0.97675f)
-#define OUTPUT_HEADROOM          (0.5f)    // notes §16: 6 dB under the instrument's level, after its ceiling
 #define HOST_CHUNK               (256u)
 #define TAIL_FLOOR               (1.0e-5f) // notes §18: -100 dB
 #define TAIL_HOLD_SECONDS        (3.0)     // notes §18: that quiet for this long, delay gaps included
@@ -317,7 +317,7 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float headroom = (t->values[kProphParamHeadroom] >= 0.5) ? 1.0f : OUTPUT_HEADROOM;    // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kProphParamHeadroom]));    // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));

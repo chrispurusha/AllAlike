@@ -158,9 +158,11 @@ sounds passed full scale (P024 at +2.9 dBFS, as the instrument did on the Firefa
 fault check and a voice's quiet test keep the old level - and tools/p2render doubles it back, so the comparisons are
 unchanged.
 
-The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
-above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
-the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
+in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib
+synthlibHeadroom.h). It holds the step, so a project saved with the old switch reads it as 0 or -3 dB (owner: not
+worth keeping). An instance setting, held by the host and never part of a sound; at 0 dB the loudest sounds can pass
+a host's full scale.
 
 ## 20. Program change
 Bank select (CC 32) and program change pick a sound as the instrument does, as measured: P(100 × (bank mod 5) +
@@ -700,7 +702,7 @@ Only a key actually sounding is taken, as G2Alike does: in Mono a key still held
 one being played.
 
 ## 69. The MPC build (2026-11-21)
-`do-mpc` builds Pulse2Alike for the Akai MPC and Force through `../tools/do-mpc` and SynthLib's VST2 wrapper,
+AllAlike's `./do-mpc Pulse2Alike` builds Pulse2Alike for the Akai MPC and Force (its flags in that script's table) through SynthLib's VST2 wrapper,
 with `P2_NO_EDITOR` (the offline renderer's switch: no panel, no instrument link, no preferences) and
 `p2HardwareWin.c`, the stand-in with no MIDI. Oversampling defaults to 1x there (`P2_DEFAULT_OVERSAMPLE`): the
 Live and Force are 32-bit Cortex-A17s, and the DCO at 2x was expected to cost far more than Akai's guide of about
@@ -711,7 +713,7 @@ Since 2026-12-08 the MPC sees a spare parameter 0 that does nothing, ahead of th
 synthlibPluginVst2.c notes §10): the MPC nudges parameter 0 on every prepare. The MPC's parameter indices are one
 more than the plug-in's own order.
 
-Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
+Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `./mpc-install <address> bank <Plug-in> [file]` puts one there), else `Content/presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
 
 ## 70. The plug-in's own engine sleeps (2026-12-08)
 The extra engines of Voices already stopped rendering after `POLY_QUIET_BLOCKS` silent blocks; the plug-in's own

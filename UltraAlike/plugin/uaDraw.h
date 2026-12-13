@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "uaSample.h"
+#include "emuBank.h"
 #include "synthlibPanelUi.h"
 
 #define UA_CANVAS_W    (860.0)   // notes §8
@@ -51,6 +52,8 @@ typedef struct {
     void (*setTails)(void * user, bool on);
     bool (*stepPreset)(void * user, int layer, int direction);                                 // notes §18: false unless it plays a bank
     bool (*presetText)(void * user, int layer, char * out, size_t size);                       // the bank preset it plays, if it does
+    const tEmuPreset * (*bankPreset)(void * user, int layer);                                  // notes §23: its zones, or NULL; main thread
+    void (*struck)(void * user, int layer, uint8_t * note, uint8_t * velocity);                // notes §23: the last note it played, C1 at 100 before any
 } tUaSampleHost;
 
 void ua_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with UltraAlike's part added

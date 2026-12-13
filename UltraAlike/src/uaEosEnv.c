@@ -64,8 +64,29 @@ double ua_eos_speed_db(int rate, int depth) {
     return speed16(rate) * SPAN_DB(depth) / SPAN_DB(16);
 }
 
+// notes §4: the fast attacks, measured - silence to full, in seconds, at depth 16
+static const double kFastRate[] = {0, 4, 8, 12, 16, 20, 24, 28};
+static const double kFastTime[] = {0.003, 0.0427, 0.0595, 0.0926, 0.1034, 0.1375, 0.1791, 0.219};
+#define FAST_KNOTS    (8)
+
+static double attack16(int rate) {
+    double top = kFastRate[FAST_KNOTS - 1];
+
+    if (rate >= top) {   // the decay speed's shape, joined to the last measured attack
+        return (ATTACK_DB / speed16(rate)) * kFastTime[FAST_KNOTS - 1] / (ATTACK_DB / speed16(top));
+    }
+    int    k   = 0;
+
+    while (rate > kFastRate[k + 1]) {
+        k++;
+    }
+    double f   = (rate - kFastRate[k]) / (kFastRate[k + 1] - kFastRate[k]);
+
+    return exp(log(kFastTime[k]) + (f * (log(kFastTime[k + 1]) - log(kFastTime[k]))));
+}
+
 double ua_eos_attack_time(int rate, int depth) {
-    return (ATTACK_DB / speed16(rate)) * (1.0 + (ATTACK_DEPTH_K * (16.0 - (double)depth) / 16.0));
+    return attack16(rate < 0 ? 0 : rate) * (1.0 + (ATTACK_DEPTH_K * (16.0 - (double)depth) / 16.0));
 }
 
 // notes §13: the rate whose attack takes closest to this long, at the measured depth

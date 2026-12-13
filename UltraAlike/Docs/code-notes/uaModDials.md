@@ -1,0 +1,24 @@
+# uaModDials - notes
+
+## 1. The dial set
+A bank voice's modulation as the FILTER, ENV, LFO and CORDS pages show it (2026-12-13): the filter's type, frequency
+and Q, the filter and auxiliary envelopes' six rates and levels, both LFOs (rate, shape, delay, variation, sync), the
+two lags, and the 18 cords' source, destination and amount. Lists are held as indices into the names (§2). `set` is
+false until a preset's values have been put on the dials (uaPlugin §24); until then the voices play the bank as
+stored, whatever the dials say.
+
+## 2. The lists
+E-mu's own numbers and names, for what UltraAlike plays: three lowpass filter types, the 16 LFO shapes and Random, the
+cord sources and destinations the voices model (uaBankVoice §17, §20). Each ends in Other, which is how a bank's value
+outside the list is shown; Other chosen on a dial leaves every voice its own.
+
+## 3. Applying the dials
+As the AMP ENVELOPE dials (uaBankVoice §6): the reference is the preset's first voice, and each voice gets every
+dial's movement from it - a number step for step, clamped to its range (a cord amount 1.27 bank units a percent), a
+list replaced by the dial's choice once it differs from the reference. An unmoved dial leaves every voice exactly as
+stored (checked: renders identical with the dials applied and ignored).
+
+## 4. A voice with no filter
+A zone holding no filter (a loose sample, SFZ, Emulator X) shows Type 4-Pole LP, Freq 255 and Q 0 - fully open - so
+the dials start where such a sample sounds unfiltered; `ua_mod_dials_filter_type` gives the type a Type dial names,
+0xFF for Other (uaBankVoice notes §26).

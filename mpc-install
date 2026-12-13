@@ -1,0 +1,106 @@
+#!/bin/zsh
+#
+# mpc-install - puts the AllAlike MPC builds (./do-mpc) on an Akai MPC or Force.
+#
+#   ./mpc-install 192.168.1.50                    install or replace every plug-in built, then offer a restart
+#   ./mpc-install 192.168.1.50 TiAlike Nl3Alike   those
+#   ./mpc-install /Volumes/STICK [Product...]     copy them onto a USB stick or SD card mounted on this Mac
+#   ./mpc-install 192.168.1.50 list               what is installed, on which drive (check first)
+#   ./mpc-install 192.168.1.50 info               the machine, its CPU and drives (also: drives, doctor, restart)
+#   ./mpc-install 192.168.1.50 remove TiAlike     take one off
+#   ./mpc-install 192.168.1.50 bank TiAlike [file]   a bank into AllAlike Presets/TiAlike.syx on the drive the
+#                                                 plug-in is on (default: this Mac's own presets file); the
+#                                                 plug-in reads it before its own Init. 'bank TiAlike none' removes it
+#
+# Over the network it uses the MPC SDK's tools/mpc_remote.py, which needs the MPC on the network with DEVELOPER
+# MODE on (Preferences > Info: tap the version 3 times, the serial number twice, the firmware version once - that
+# starts its SSH server) and External Plugin Support enabled. It writes only inside "VST2 Plugins" on the drive it
+# asks you to pick, and "AllAlike Presets" at the drive's top for a bank. $MPC_ADDRESS can stand in for the address;
+# $MPC_SDK points at the SDK.
+set -e
+ROOT=${0:A:h}
+SDK=${MPC_SDK:-$ROOT/../mpc-plugin-builder-sdk}
+SDK=${SDK:A}
+VENDOR="Chris Purusha"
+
+TARGET=${1:-$MPC_ADDRESS}
+(( $# > 0 )) && shift
+[[ -n $TARGET ]] || { sed -n '3,19p' $0 | sed 's/^# \{0,1\}//'; exit 2; }
+
+# the build folder of a product, or nothing
+folder() { local f=("$ROOT/$1/build/mpc/$VENDOR - VST - $1"); [[ -f $f/plugin.json ]] && print -r -- $f }
+
+# the products named, else every one built
+products() {
+    local list=("$@") p
+    if (( ${#list} == 0 )); then
+        for p in $ROOT/*/build/mpc; do
+            p=${${p:h:h}:t}
+            [[ -n $(folder $p) ]] && list+=($p)
+        done
+    fi
+    for p in $list; do
+        [[ -n $(folder $p) ]] || { echo "error: no MPC build of $p - run ./do-mpc $p first" >&2; return 1; }
+    done
+    (( ${#list} > 0 )) || { echo "error: nothing built - run ./do-mpc first" >&2; return 1; }
+    print -l $list
+}
+
+# A drive mounted on this Mac: list what is there, then copy beside it
+if [[ $TARGET == /* ]]; then
+    [[ -d $TARGET ]] || { echo "error: $TARGET is not mounted" >&2; exit 1; }
+    DEST="$TARGET/VST2 Plugins"
+    echo "==> already in $DEST:"
+    ls -1 "$DEST" 2>/dev/null | sed 's/^/    /' || echo "    (no VST2 Plugins folder yet)"
+    LIST=($(products "$@")) || exit 1
+    mkdir -p "$DEST"
+    for p in $LIST; do
+        F=$(folder $p)
+        rsync -a --delete --exclude .DS_Store "$F/" "$DEST/${F:t}/"
+        echo "==> copied ${F:t}"
+    done
+    echo "==> eject the drive, put it in the MPC and look under External Plugins"
+    exit 0
+fi
+
+[[ -f $SDK/tools/mpc_remote.py ]] || { echo "error: MPC SDK not found at $SDK (set MPC_SDK)" >&2; exit 1; }
+REMOTE=(python3 $SDK/tools/mpc_remote.py $TARGET)
+
+case ${1:-} in
+    list|info|drives|doctor|restart)
+        $REMOTE $1
+        ;;
+    remove)
+        shift
+        (( $# > 0 )) || { echo "error: remove which? (./mpc-install $TARGET remove TiAlike)" >&2; exit 2; }
+        for p in "$@"; do $REMOTE remove "$VENDOR - VST - $p"; done
+        ;;
+    bank)   # Docs/mpc.md: the user's bank, outside the plug-in's folder so an update keeps it
+        PRODUCT=$2
+        [[ -n $PRODUCT ]] || { echo "error: bank for which? (./mpc-install $TARGET bank TiAlike [file])" >&2; exit 2; }
+        FILE=${3:-$(print -l "$HOME/Library/Application Support/$PRODUCT"/[Pp]resets.syx(N) | head -1)}
+        [[ $FILE == none || -f $FILE ]] || { echo "error: no bank file (give one, or keep one at ~/Library/Application Support/$PRODUCT)" >&2; exit 1; }
+        SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 root@$TARGET)
+        DRIVE=$($SSH "for d in /media/*; do [ -d \"\$d/VST2 Plugins/$VENDOR - VST - $PRODUCT\" ] && echo \"\$d\" && break; done")
+        [[ -n $DRIVE ]] || { echo "error: $PRODUCT is not installed on $TARGET - install it first" >&2; exit 1; }
+        DIR="$DRIVE/AllAlike Presets"
+        $SSH "mkdir -p \"$DIR\" && find \"$DIR\" -maxdepth 1 -iname '$PRODUCT.syx' -exec rm -f {} +"   # one copy, whatever its case
+        if [[ $FILE == none ]]; then
+            echo "==> removed $PRODUCT's bank from $DIR: the plug-in plays Init"
+        else
+            scp -q -o BatchMode=yes "$FILE" "root@$TARGET:$DIR/$PRODUCT.syx"
+            $SSH sync
+            echo "==> ${FILE:t} is $DIR/$PRODUCT.syx - reload the plug-in on its track to see it"
+        fi
+        ;;
+    *)
+        LIST=($(products "$@")) || exit 1
+        $REMOTE list || true   # what is there already, and on which drive
+        for p in $LIST; do
+            echo "==> $p"
+            $REMOTE update "$(folder $p)"
+        done
+        echo "==> the MPC lists new plug-ins after it rescans; to restart its app now (unsaved work is lost):"
+        echo "    ./mpc-install $TARGET restart"
+        ;;
+esac

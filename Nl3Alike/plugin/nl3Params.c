@@ -276,7 +276,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamArpMask15,                        "Arpeggio Mask Step 15",                  "15",         eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamArpMask16,                        "Arpeggio Mask Step 16",                  "16",         eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",      eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
-    {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            7.0,                   2.0 / 7.0,                  7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamTails,                            "Tails",                                  "Tails",      eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamAftertouch,                       "Aftertouch",                             "Aftertouch", eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
@@ -521,7 +521,7 @@ const uint32_t           gNl3FieldCount      = sizeof(gNl3Fields) / sizeof(gNl3F
 // notes §4: the names of each switch's positions
 static const char *const kChoiceArithmetic[] = {"FLOAT", "FIXED"};
 static const char *const kChoiceAliasing[]   = {"OFF", "ON"};
-static const char *const kChoiceHeadroom[]   = {"-6 DB", "0 DB"};
+static const char *const kChoiceHeadroom[]   = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kChoiceSameNote[]   = {"STACK", "PIANO"};
 static const char *const kChoiceWave[]       = {"SAW", "PULSE", "TRI", "SINE", "NOISE", "DUAL SINE"};
 static const char *const kChoiceOffon[]      = {"OFF", "ON"};
@@ -1034,7 +1034,7 @@ static const tNl3Control kPlugin[]              = {
     {kNl3ParamSameNote,   "Same Note",  eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_SameNote,   {0, 0, 0}},
     {kNl3ParamAliasing,   "Anti-alias", eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_Aliasing,   {0, 0, 0}},
     {kNl3ParamArithmetic, "Maths",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_Arithmetic, {0, 0, 0}},
-    {kNl3ParamHeadroom,   "Headroom",   eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kChoiceHeadroom,        {0, 0, 0}},
+    {kNl3ParamHeadroom,   "Headroom",   eSynthLibControlDial,                    7, 0.0, 1.0, NULL, kChoiceHeadroom,        {0, 0, 0}},
     {kNl3ParamAftertouch, "Aftertouch", eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
     {kNl3ParamTails,      "Tails",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
 };

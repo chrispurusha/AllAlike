@@ -58,9 +58,11 @@ the loudest programs stay under a host's full scale. It is applied after the out
 clipping is unchanged and only what the host receives is lower; `tools/sn2render` renders the engine itself and so
 keeps the instrument's level for comparisons.
 
-The GLOBAL page's Headroom switch (2026-12-02, owner, in every Alike) takes the 6 dB away: -6 dB, the default, is the
-above; 0 dB plays at the instrument's level, for a direct comparison with it in a host. An instance setting, held by
-the host and never part of a sound; at 0 dB the loudest sounds can pass a host's full scale.
+The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
+in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib
+synthlibHeadroom.h). It holds the step, so a project saved with the old switch reads it as 0 or -3 dB (owner: not
+worth keeping). An instance setting, held by the host and never part of a sound; at 0 dB the loudest sounds can pass
+a host's full scale.
 
 ## 17. Wheel and bend at their own frame
 Each wheel and pitch-bend value a block brings is played at its own frame (paramPoints, SynthLib synthlibCtlPoints.h):
@@ -93,9 +95,9 @@ stops its notes at once.
 A change of sound - a program change, a preset, a file - empties the arpeggiator: its held and latched keys go, and it starts again only from new keys. Before this it kept its keys and went on stepping, now playing the new sound, while every other note had stopped (§15) or gone into the tail (§18). The tail is now taken at the very start of a block, before the arpeggiator plans that block's notes, so no step already planned lands in the new sound.
 ## 20. The MPC build (2026-12-08)
 
-`tools/do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
+AllAlike's `./do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
 
-Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
+Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `./mpc-install <address> bank <Plug-in> [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
 
 ## 20a. The MPC build plays FLOAT only (2026-12-13)
 Maths FIXED runs the voice in the instrument's own words and costs about five times FLOAT (about 1% of real time a

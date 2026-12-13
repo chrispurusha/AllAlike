@@ -321,8 +321,8 @@ static void action_help_global(int index) {
                "processing, most of all with a big HyperSaw.\n\n"
                "Maths - FLOAT, or FIXED for the instrument's own fixed-point arithmetic where it is built (the filter "
                "so far). The two differ only far below the signal.\n\n"
-               "Headroom - -6 dB (the default) plays 6 dB under the instrument's own level, so the loudest sounds stay "
-               "under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
+               "Headroom - how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB (the default) keeps the "
+               "loudest sounds under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
                "Delay and Reverb - switch those effects off for this instance, to use the host's instead.\n\n"
                "HARDWARE: Link - follows the sound on a connected Virus TI (see The Virus TI).\n\n"
                "PLAY, UNISON and CONTROL are the Single's own key mode, unison and controller settings.");

@@ -80,6 +80,146 @@ For Tails (uaPlugin notes §21): every sounding voice starts its release, a peda
 
 ## 15. The filter
 A voice from an EOS bank plays through its own filter (uaFilter), set at note-on from the bank's type, frequency and Q.
-A loose sample, an Emulator X bank and an SFZ instrument have none. The frequency does not move yet: the key, the
-velocity, the filter envelope and the cords come with the measurements on the E5000.
+A loose sample, an Emulator X bank and an SFZ instrument have none. Its patch cords to the cutoff and Q move it
+(§16, §17).
+
+## 16. The filter envelope on the cutoff
+A cord from FEnv+, FEnv~ or FEnv< (E-mu's sources 80-82) to FilFreq (destination 56) moves the cutoff, every 10 ms
+(uaModEnv notes §1). The cord's amount is a signed byte, -127..127 for -100..100 %, times 32. Each tick, every such
+cord adds (source x amount) >> 12, where the source is the envelope's output (uaModEnv notes §4). The cutoff is then
+((frequency << 4) + that sum) >> 4, held to 0-255, in the filter's own steps of 0-255. So 100 % of the envelope through
+a 100 % cord moves the cutoff 252 steps, and 50 % through 100 % moves it 127. Measured on the E5000 (2026-12-13): five
+held levels and amounts, positive and negative, on all three sources' laws, each landed on the predicted step.
+
+## 17. The cords to the filter
+Every cord to FilFreq (56) or FilRes (57) whose source is modelled is summed as in §16, each tick: the cords read
+their sources as they stood, then the filter envelope and both LFOs move, then the filter is set, only if its cutoff
+or Q changed. Q is ((Q << 5) + its sum) >> 5, held to 0-127. The sources, as words:
+
+| Source | Number | Word |
+|---|---|---|
+| Key+, Key~ | 8, 9 | key x 32; less 60 x 32 |
+| Vel+, Vel~, Vel< | 10, 11, 12 | velocity x 32; less 90 x 32; less 127 x 32 |
+| PitWl | 16 | (bend - 8192) / 2, -4096..4095 |
+| ModWl, Press | 17, 18 | the controller x 32 |
+| FEnv+, FEnv~, FEnv< | 80-82 | uaModEnv notes §4 |
+| Lfo1~, Lfo1+, Lfo2~, Lfo2+ | 96, 97, 104, 105 | uaLfo notes §4 |
+
+Measured on the E5000 (2026-12-13), each on its own through a 2-pole at Q 0: mod wheel and pressure at 127, the pitch
+wheel at both ends, Vel~ at 127 and Key~ at key 72 all landed on the predicted step, and the LFO matched its rate and
+phase (uaLfo notes). The wheels and pressure are read every tick, so they move a sounding note. A voice with no such
+cord does not tick at all. Cords to level and pan are §18, to pitch and to other cords' amounts §20, to the amplifier envelope's rates §21, the auxiliary envelope and the filter and auxiliary envelopes' rates §22, the lags §23.
+
+## 18. Level and pan of an EOS voice, and cords to them
+An EOS voice (one with a filter, §15) takes its level and pan from words on the same scale as the cords, so velocity
+and key reach it the way a bank sets them, through cords to AmpVol and AmpPan, and the Velocity dial does not apply.
+
+Level: the volume word is 4096 + 64 + 32 x (the voice's plus the zone's volume), plus the cords. Its top 8 bits are
+steps of 0.386 dB, clipped at 255, so the bank's volume is about 0.77 dB a unit with 4 steps of headroom: +6 sounds
+as 0, -12 as -7.6 (the E5000: -7.4), -24 as -16.9 (-16.3). With no cord velocity changes nothing (the E5000: 0 dB
+between 32 and 127).
+
+Velocity: the common Vel< cord (0 at 127) through it, measured at middle C on a full-open 2-pole:
+
+| Cord, velocity | E5000 | Here |
+|---|---|---|
+| 25%, 96 | -4.2 | -4.5 |
+| 25%, 64 | -10.2 | -10.7 |
+| 25%, 1 | -22.4 | -22.6 |
+| 100%, 96 | -21.7 | -22.3 |
+| 100%, 64 | -45.8 | -46.6 |
+
+Pan, and the Pan Bug switch (Global, uaParams §17): EOS 4.70 reaches hard left and right at pan +-32 rather than at
+the ends of its -64..+63 range, and swings a pan cord twice as far - a known bug of that version, which the owner's
+E5000 runs, and what was measured below. Pan Bug On plays it so; Off (the default) plays pan over its full range, as
+the banks were voiced on earlier versions: the position is the pan word's top bits one shift further down, and the
+centre is balanced. The pan word is 32 x (voice + zone pan), plus the cords; its top bits less 64 pick a position 0-127, and each
+channel loses a number of steps along a constant-power curve, 632 x log2(sin(pi x position / 254)) in 1/16 steps (the
+quieter side is off by a few steps below -40 dB). Those steps reach the outputs as dB through a curve measured at four
+positions: 5 steps 0.62 dB, 11 1.81, 20 3.44, 34 7.12, 55 14.6, then 0.4 dB a step; 200 or more is silence. Pan -8
+gives +1.63 / -3.68 dB, -16 +2.82 / -11.15, -32 and beyond +3.44 and nothing, all as measured. The centre is a step
+off the table's middle, so with Pan Bug On the left sits 0.26 dB under the right, as on the instrument; Off, both
+sides take the centre's value. Off, pan -32 gives +2.82 / -11.15 dB (what -16 gives with the bug) and -64 is hard.
+
+Cords to either are summed each 10 ms tick with the filter's (§17), and the two gains glide to the tick's value over
+the tick so a moving cord does not click. A note starts at its level.
+
+## 19. Which zones a note reaches
+`ua_bank_zone_sounds()` is the one test: a zone sounds when the note is in its key range, the velocity in its
+velocity range, and it is a release zone exactly when the note is a release. The voices start zones by it and the
+panel draws the struck note's zones by it (uaDraw §23), so the two cannot disagree.
+
+## 20. The cord pass, pitch, and cords to cords
+Every 10 ms each of the voice's cords, in the bank's order, works out source x amount >> 12 and adds to its
+destination only what that has changed since the last tick, as the E5000 does. A destination is a word: the filter's
+two, level, pan, pitch, fine pitch, the envelope rates - or another cord's amount (C00Amt...C17Amt), so a mod wheel can
+bring in a cord of no amount of its own, which is how most banks put vibrato on the wheel (ModWl -> C02Amt in 7,964
+of 18,939 voices surveyed). Because each cord adds its change, a cord that moves an earlier cord's amount is felt a tick
+later and a later one's the same tick, as on the instrument. A cord of no amount is kept for that reason.
+
+Pitch is in 1/64 semitone: the Pitch word over 2, plus the Fine word over 64, so a cord at 100% swings Pitch by 31.75
+semitones and Fine by 63/64 of one. Measured on the E5000 with DC (a constant 4096) at middle C: Pitch 25% +8.00
+semitones (8.00 here), -10% -3.255 (-3.25), Fine 100% +0.985 (0.984), -50% -0.501 (-0.50); and DC -> C05Amt at 25%
+with cord 5 DC -> Pitch at 0, +8.00. The pitch steps with the tick, and the resampler's band limit follows it.
+
+An EOS voice's pitch is its cords' alone: the pitch wheel reaches it through its PitWl -> Pitch cord, so the Bend
+Range dial does not apply to it (it still does to a sample, an SFZ or an Emulator X bank).
+
+## 21. Cords to the amplifier envelope's rates
+VEnvAtk moves both attack stages' rates, VEnvDcy both decays', VEnvRls both releases', VEnvRts all six: a stage's rate
+is its own less the words, in steps of 32, so a positive cord makes it faster, and clamped to 0..127 - worked out every
+tick, so a stage under way speeds up or slows as its cord moves. Measured on the E5000 with DC -> VEnvAtk at attack
+rate 60, as the rise from -20 to -1 dB on a steady tone: none 1.185 s, +25% 0.178 (an unmodulated rate 28: 0.173),
+-10% 2.45 (rate 73). The common use is Vel< -> VEnvAtk (654 voices): softer notes attack slower.
+
+## 22. The auxiliary envelope, and cords to the filter and auxiliary envelopes' rates
+The auxiliary envelope (AEnv) is a third envelope like the filter's (uaModEnv), moving every tick and released with
+the note, heard only through its cords: AEnv+, AEnv~ (less 2048) and AEnv< (less 4096), as FEnv's. Its common use is
+AEnv -> Pitch (383 voices surveyed), a pitch sweep at the start of a note. FEnvAtk/Dcy/Rls/Rts and AEnvAtk/Dcy/Rls/Rts
+move those envelopes' rates by the same law as the amplifier's (§21). Measured on the E5000: AEnv+ -> Pitch at 25%
+with the attack at rate 60 to 100% rises from 0 to +7.94 semitones as here, point for point.
+
+## 23. Lags
+Two lag processors smooth whatever the cords send to Lag0in and Lag1in: each tick the output moves 1/2^amount of the
+way to its input (the bank's lag amount, 0 none), and it starts at its input. Lag0in and Lag1in are also sources, the
+input before smoothing. Measured on the E5000 with the mod wheel stepped to full and back through Lag0 -> Pitch at 25%:
+at amount 6 the pitch rises +0.61, +1.16, +1.68, +2.15, +2.57 semitones in the first five 50 ms steps (+0.59, +1.14,
++1.66, +2.12, +2.56 here) and falls back the same way; amount 3 settles in about 0.15 s, as here. Few banks use them
+(one voice in the 33 surveyed).
+
+## 24. The modulation pages' dials
+A voice taking the E-mu path starts from a copy of its zone with the modulation pages' dials applied (uaModDials §3),
+relative to the preset's first voice, once the dials hold a preset's values; until then from the zone as stored. A
+dial moved while the voice sounds reaches it too (§25).
+Checked on OBe Lead: Freq down 60 moves the spectral centroid from 1645 to 709 Hz; the FEnv+ -> FilFreq cord at 0
+holds it near 160 Hz, where the stored +66% sweeps it from 910 to 420 Hz over the note.
+
+## 25. Dials followed while a note sounds
+Each block, a sounding E-mu voice whose dials have moved since it last looked makes its zone again from the stored one
+and takes up the difference without restarting anything (owner, 2026-12-13: turning the filter dials should move the
+filter): the filter's frequency, Q and type (set afresh at the next tick); each cord's amount by the change, and a cord
+given a new source or destination first withdrawing what it had added; both envelopes' rates and levels (a level
+reached at the next stage); each LFO's rate by the change and its shape; a lag's amount, its smoothing going on from
+its output. Every E-mu voice now ticks, cords or none, so a cord can be added to one that had none. Checked: OBe Lead
+held, Freq down 80 halfway, the spectral centroid falls from 593 Hz to 236 Hz at once (533 Hz unmoved); untouched
+dials render identically to before.
+
+## 26. A voice with no filter of its own
+A loose sample, an SFZ or an Emulator X voice holds no filter and no cords. Such a voice ("plain") now takes the same
+path as an E4B voice - envelopes, LFOs, lags, cords, the filter - so the modulation pages act on it (owner,
+2026-12-13: the filter did nothing on a simple patch, and an .exb's filter envelope did nothing even with a cord
+patched). Its filter starts fully open (4-pole, Freq 255, Q 0) for the dials to move, and runs only while something
+closes it, so an untouched voice sounds exactly as before (checked: renders identical for E4B, .exb and loose). What
+the simpler path gave it stays: its level follows the Velocity dial (an E4B voice's velocity comes through its
+cords), its level and pan are the zone's as before, moved only by what Volume and Pan cords add, and the pitch wheel
+bends it directly. A loose sample's dials hold no preset's values, so they are its own; an .exb's are moved from its
+first voice, as an E4B's. Checked: Saw Basses' first preset, Freq 70 and a FEnv+ -> FilFreq cord at 80, the spectral
+centroid falls 1433 -> 217 Hz over the note; with the cord at 0 it stays near 150 Hz. An .exb's filter envelope is
+read (SynthLib emuBank notes §5); its cords are not yet, so it needs one patched.
+
+## 27. Pitch followed while a note sounds
+Tune, Fine, Root Key (a loose sample's) and Non-Transpose are read again every block: a voice keeps the step and
+semitones it started at, and a change moves the step by the difference (owner, 2026-12-13: the oscillator controls
+should act on a sounding note). Volume and Pan already did. Start, End, Reverse, Snap, Delay and Velocity still act
+only at a note's start, being about how it starts.
 
