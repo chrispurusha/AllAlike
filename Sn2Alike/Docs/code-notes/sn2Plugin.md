@@ -97,6 +97,13 @@ A change of sound - a program change, a preset, a file - empties the arpeggiator
 
 Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `tools/mpc-install <Plug-in> <address> bank [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
 
+## 20a. The MPC build plays FLOAT only (2026-12-13)
+Maths FIXED runs the voice in the instrument's own words and costs about five times FLOAT (about 1% of real time a
+voice on an M4 against 0.2%), which on the MPC's processor would be close to a third of it a voice. The owner decided
+the MPC build has no need of it, so there `fixed_maths()` answers false whatever the parameter says: the voices never
+switch to FIXED, no program words are prepared, and the parameter reads Float. The parameter itself stays, so a
+program or state saved on the desktop loads unchanged, and plays FIXED again there.
+
 ## 21. The panel's taps (2026-12-12)
 
 The voices are tapped as they leave the voice render, mono, before the effects; the output as it leaves the plug-in.

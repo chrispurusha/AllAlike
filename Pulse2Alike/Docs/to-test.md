@@ -79,3 +79,4 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
 - GLOBAL Aftertouch Off (2026-12-08): on the MPC, a sound with pressure in it no longer changes when a pad is pressed; On behaves as before. Checked offline: with Off, pressure changes none of bank A
+- Panel now SynthLib's synthlibPanelUi (2026-12-13): page tabs, dials in each drag mode, double-click reset, Shift fine, lists and Off/On buttons, envelope points, the ARP page's steps (Event and Time menus, Glide toggle), the patch bar and name edit, Link's BUSY amber, Controls menu; editor otherwise pixel-identical

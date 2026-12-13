@@ -20,9 +20,6 @@
 
 #include "menuBar.h"
 
-#define OS_MENU_BAR_H    (20.0)
-
-const tMenuBarItem * os_menu_bar(void);
-tRectangle os_menu_bar_rect(void);
+extern const tMenuBarItem gOsMenuBar[];   // File and Help OneShot's; Controls SynthLib's with OneShot's items added
 
 #endif // __OS_MENU_H__

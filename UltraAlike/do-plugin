@@ -107,6 +107,7 @@ SOURCES=(
     "$HERE/src/uaResample.c"
     "$HERE/src/uaEmuInterp.c"
     "$HERE/src/uaEosEnv.c"
+    "$HERE/src/uaFilter.c"
     "$HERE/src/uaCache.c"
     "$HERE/src/uaFx.c"
     "$HERE/src/uaStretch.cpp"

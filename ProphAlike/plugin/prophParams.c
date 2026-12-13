@@ -225,60 +225,60 @@ static const char *const   kFilters[]     = {"THRU", "LPF", "HPF", "BPF", "BRF"}
 static const char *const   kSlopes[]      = {"12", "18", "24"};
 
 static const tProphControl kOsc1[]        = {
-    {kProphParamOscShape,     "Shape",  eTiControlChoice,   2,   0.0, kShapes},
-    {kProphParamOsc1Octave,   "Octave", eTiControlDial,     4,  -2.0, NULL   },
-    {kProphParamOsc1Semitone, "Semi",   eTiControlDial,    24, -12.0, NULL   },
-    {kProphParamOsc1Fine,     "Fine",   eTiControlDial,   127, -64.0, NULL   },
-    {kProphParamPulseWidth,   "Width",  eTiControlDial,   127,   0.0, NULL   },
-    {kProphParamOscSoften,    "Soften", eTiControlDial,   127,   0.0, NULL   },
-    {kProphParamOscLevel,     "Level",  eTiControlDial,   127,   0.0, NULL   },
+    {kProphParamOscShape,     "Shape",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kShapes, {0, 0, 0}},
+    {kProphParamOsc1Octave,   "Octave", eSynthLibControlDial,     4,  -2.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc1Semitone, "Semi",   eSynthLibControlDial,    24, -12.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc1Fine,     "Fine",   eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamPulseWidth,   "Width",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOscSoften,    "Soften", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOscLevel,     "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
 };
 static const tProphControl kOsc2[]        = {
-    {kProphParamOsc2Shape,    "Shape",  eTiControlChoice,   2,   0.0, kShapes},
-    {kProphParamOsc2Octave,   "Octave", eTiControlDial,     4,  -2.0, NULL   },
-    {kProphParamOsc2Semitone, "Semi",   eTiControlDial,    24, -12.0, NULL   },
-    {kProphParamOsc2Fine,     "Fine",   eTiControlDial,   127, -64.0, NULL   },
-    {kProphParamOsc2Width,    "Width",  eTiControlDial,   127,   0.0, NULL   },
-    {kProphParamOsc2Soften,   "Soften", eTiControlDial,   127,   0.0, NULL   },
-    {kProphParamOsc2Level,    "Level",  eTiControlDial,   127,   0.0, NULL   },
+    {kProphParamOsc2Shape,    "Shape",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kShapes, {0, 0, 0}},
+    {kProphParamOsc2Octave,   "Octave", eSynthLibControlDial,     4,  -2.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc2Semitone, "Semi",   eSynthLibControlDial,    24, -12.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc2Fine,     "Fine",   eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc2Width,    "Width",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc2Soften,   "Soften", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
+    {kProphParamOsc2Level,    "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,    {0, 0, 0}},
 };
 static const char *const   kFmOnOff[]     = {"OFF", "ON"};
 static const tProphControl kOsc3[]        = {
-    {kProphParamOsc3Shape,    "Shape",  eTiControlChoice,   2,   0.0, kShapes },
-    {kProphParamOsc3Octave,   "Octave", eTiControlDial,     4,  -2.0, NULL    },
-    {kProphParamOsc3Semitone, "Semi",   eTiControlDial,    24, -12.0, NULL    },
-    {kProphParamOsc3Fine,     "Fine",   eTiControlDial,   127, -64.0, NULL    },
-    {kProphParamOsc3Width,    "Width",  eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamOsc3Soften,   "Soften", eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamOsc3Level,    "Level",  eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamFm13,         "FM 1x3", eTiControlChoice,   1,   0.0, kFmOnOff},   // prophVoices notes §18: Osc 3 is what they modulate
-    {kProphParamFm23,         "FM 2x3", eTiControlChoice,   1,   0.0, kFmOnOff},
-    {kProphParamFmNoise,      "FM Nse", eTiControlChoice,   1,   0.0, kFmOnOff},
+    {kProphParamOsc3Shape,    "Shape",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kShapes,  {0, 0, 0}},
+    {kProphParamOsc3Octave,   "Octave", eSynthLibControlDial,     4,  -2.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOsc3Semitone, "Semi",   eSynthLibControlDial,    24, -12.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOsc3Fine,     "Fine",   eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOsc3Width,    "Width",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOsc3Soften,   "Soften", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOsc3Level,    "Level",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamFm13,         "FM 1x3", eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kFmOnOff, {0, 0, 0}},   // prophVoices notes §18: Osc 3 is what they modulate
+    {kProphParamFm23,         "FM 2x3", eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kFmOnOff, {0, 0, 0}},
+    {kProphParamFmNoise,      "FM Nse", eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kFmOnOff, {0, 0, 0}},
 };
 static const tProphControl kFilter[]      = {
-    {kProphParamFilterTrim,  "Trim",    eTiControlDial,    99, 0.0, NULL    },
-    {kProphParamCutoff,      "Cutoff",  eTiControlDial,   127, 0.0, NULL    },
-    {kProphParamResonance,   "Reso",    eTiControlDial,   127, 0.0, NULL    },
-    {kProphParamFilterType,  "Type",    eTiControlChoice,   4, 0.0, kFilters},
-    {kProphParamFilterSlope, "Slope",   eTiControlChoice,   2, 0.0, kSlopes },
-    {kProphParamFilterTrack, "Track",   eTiControlDial,   127, 0.0, NULL    },
-    {kProphParamFilterDrive, "Drive",   eTiControlDial,   127, 0.0, NULL    },
-    {kProphParamFilterQ,     "Q Norm",  eTiControlDial,   127, 0.0, NULL    },
-    {kProphParamOscsBypass,  "Osc Byp", eTiControlChoice,   1, 0.0, kFmOnOff},
+    {kProphParamFilterTrim,  "Trim",    eSynthLibControlDial,    99, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamCutoff,      "Cutoff",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamResonance,   "Reso",    eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamFilterType,  "Type",    eSynthLibControlChoice,   4, 0.0, 1.0, NULL, kFilters, {0, 0, 0}},
+    {kProphParamFilterSlope, "Slope",   eSynthLibControlChoice,   2, 0.0, 1.0, NULL, kSlopes,  {0, 0, 0}},
+    {kProphParamFilterTrack, "Track",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamFilterDrive, "Drive",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamFilterQ,     "Q Norm",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOscsBypass,  "Osc Byp", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kFmOnOff, {0, 0, 0}},
 };
 static const tProphControl kAmpEnv[]      = {
-    {kProphParamAmpAttack,      "Attack",  eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamAmpDecay,       "Decay",   eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamAmpSustain,     "Sustain", eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamAmpSustainTime, "Time",    eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamAmpSustainRate, "Rate",    eTiControlDial,   127, -64.0, NULL    },
-    {kProphParamAmpRelease,     "Release", eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamAmpVelocity,    "Vel",     eTiControlDial,   127,   0.0, NULL    },
-    {kProphParamOneShot,        "1 Shot",  eTiControlChoice,   1,   0.0, kFmOnOff},
+    {kProphParamAmpAttack,      "Attack",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpDecay,       "Decay",   eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpSustain,     "Sustain", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpSustainTime, "Time",    eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpSustainRate, "Rate",    eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpRelease,     "Release", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamAmpVelocity,    "Vel",     eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamOneShot,        "1 Shot",  eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kFmOnOff, {0, 0, 0}},
 };
 static const tProphControl kAmp[]         = {
-    {kProphParamVolume, "Prog Level", eTiControlDial, 127, 0.0, NULL},
-    {kProphParamMaster, "Master",     eTiControlDial, 127, 0.0, NULL},
+    {kProphParamVolume, "Prog Level", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamMaster, "Master",     eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const char *const   kPolyModes[]   = {"Poly", "Mono"};
 static const char *const   kEnvTriggers[] = {"Retrigger", "Legato"};
@@ -287,63 +287,63 @@ static const char *const   kAntiAlias[]   = {"OFF", "ON"};
 static const char *const   kHeadroom[]    = {"-6 DB", "0 DB"};
 static const char *const   kSameNote[]    = {"STACK", "PIANO"};
 static const tProphControl kVoices[]      = {
-    {kProphParamVoiceLimit, "Voices",     eTiControlDial,   PROPH_MAX_VOICES - 1, 1.0, NULL       },    // ../Docs/panel-layout.md
-    {kProphParamSameNote,   "Same Note",  eTiControlChoice,                    1, 0.0, kSameNote  },
-    {kProphParamAntiAlias,  "Anti-alias", eTiControlChoice,                    1, 0.0, kAntiAlias },
-    {kProphParamArithmetic, "Maths",      eTiControlChoice,                    1, 0.0, kArithmetic},
-    {kProphParamHeadroom,   "Headroom",   eTiControlChoice,                    1, 0.0, kHeadroom  },
-    {kProphParamTails,      "Tails",      eTiControlChoice,                    1, 0.0, kAntiAlias },
+    {kProphParamVoiceLimit, "Voices",     eSynthLibControlDial,   PROPH_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,        {0, 0, 0}},    // ../Docs/panel-layout.md
+    {kProphParamSameNote,   "Same Note",  eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kSameNote,   {0, 0, 0}},
+    {kProphParamAntiAlias,  "Anti-alias", eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
+    {kProphParamArithmetic, "Maths",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
+    {kProphParamHeadroom,   "Headroom",   eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
+    {kProphParamTails,      "Tails",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
 };
 static const tProphControl kPlay[]        = {
-    {kProphParamPolyMode,   "Mode",    eTiControlChoice, 1, 0.0, kPolyModes  },
-    {kProphParamEnvTrigger, "Trigger", eTiControlChoice, 1, 0.0, kEnvTriggers},
+    {kProphParamPolyMode,   "Mode",    eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kPolyModes,   {0, 0, 0}},
+    {kProphParamEnvTrigger, "Trigger", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kEnvTriggers, {0, 0, 0}},
 };
 static const tProphControl kMixer[]       = {
-    {kProphParamNoiseLevel,  "Noise",  eTiControlDial, 127, 0.0, NULL},
-    {kProphParamNoiseSoften, "Soften", eTiControlDial, 127, 0.0, NULL},
-    {kProphParamRing13,      "1x3",    eTiControlDial, 127, 0.0, NULL},
-    {kProphParamRing23,      "2x3",    eTiControlDial, 127, 0.0, NULL},
+    {kProphParamNoiseLevel,  "Noise",  eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseSoften, "Soften", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13,      "1x3",    eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23,      "2x3",    eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const char *const   kChorusTypes[] = {"QUAD", "CHORUS", "PHASER"};
 static const char *const   kOffOn[]       = {"OFF", "ON"};
 static const tProphControl kChorus[]      = {
-    {kProphParamChorusType,     "Type",  eTiControlChoice,   2,   0.0, kChorusTypes},
-    {kProphParamChorusSend,     "Send",  eTiControlDial,   127,   0.0, NULL        },
-    {kProphParamChorusSpeed,    "Speed", eTiControlDial,   127,   0.0, NULL        },
-    {kProphParamChorusDepth,    "Depth", eTiControlDial,   127,   0.0, NULL        },
-    {kProphParamChorusFeedback, "Fback", eTiControlDial,   127, -64.0, NULL        },
+    {kProphParamChorusType,     "Type",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kChorusTypes, {0, 0, 0}},
+    {kProphParamChorusSend,     "Send",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamChorusSpeed,    "Speed", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamChorusDepth,    "Depth", eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamChorusFeedback, "Fback", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,         {0, 0, 0}},
 };
 static const char *const   kDelayRatios[] = {"1:1", "1:.75", ".75:1", "1:.66", ".66:1", "1:.5", ".5:1", "1:.33", ".33:1", "1:.25", ".25:1", "1:OFF", "OFF:1"};
 static const char *const   kDelaySyncs[]  = {"OFF", "32 T", "32", "16 T", "16", "8 T", "16 .", "8", "4 T", "8 .", "4", "2 T", "4 .", "2", "1B T", "2 .", "1B", "2B T", "1B .", "2B", "4B T", "3B", "5B T", "4B", "3B .", "7B T", "5B", "8B T", "6B", "7B", "5B .", "8B", "6B .", "7B .", "8B ."};
 static const tProphControl kDelay[]       = {
-    {kProphParamDelaySync,     "Sync",  eTiControlChoice,  34, 0.0, kDelaySyncs },
-    {kProphParamDelayRatio,    "Ratio", eTiControlChoice,  12, 0.0, kDelayRatios},
-    {kProphParamDelaySend,     "Send",  eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamDelayTime,     "Time",  eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamDelayFeedback, "Fback", eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamDelayDamp,     "Damp",  eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamDelayWidth,    "Width", eTiControlDial,   127, 0.0, NULL        },
+    {kProphParamDelaySync,     "Sync",  eSynthLibControlChoice,  34, 0.0, 1.0, NULL, kDelaySyncs,  {0, 0, 0}},
+    {kProphParamDelayRatio,    "Ratio", eSynthLibControlChoice,  12, 0.0, 1.0, NULL, kDelayRatios, {0, 0, 0}},
+    {kProphParamDelaySend,     "Send",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamDelayTime,     "Time",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamDelayFeedback, "Fback", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamDelayDamp,     "Damp",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamDelayWidth,    "Width", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
 };
 static const char *const   kReverbTypes[] = {"GATE REV", "GATE RISE", "GATE GENT", "GATE FALL", "DRY CHMB", "ECHO CHMB", "SMALL RM", "BIG RM", "MEDIUM 1", "MEDIUM 2", "M PLATE 1", "M PLATE 2", "LARGE 1", "LARGE 2", "L PLATE 1", "L PLATE 2"};
 static const tProphControl kReverb[]      = {
-    {kProphParamReverbType,  "Type",  eTiControlChoice,  15, 0.0, kReverbTypes},
-    {kProphParamReverbSend,  "Send",  eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamReverbDecay, "Decay", eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamReverbDamp,  "Damp",  eTiControlDial,   127, 0.0, NULL        },
+    {kProphParamReverbType,  "Type",  eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kReverbTypes, {0, 0, 0}},
+    {kProphParamReverbSend,  "Send",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamReverbDecay, "Decay", eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamReverbDamp,  "Damp",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
 };
 static const char *const   kOrders[]      = {"D+R+C", "D>R>C", "D>C>R", "R>D>C", "R>C>D", "C>D>R", "C>R>D", "D+[R>C]", "D+[C>R]", "R+[D>C]", "R+[C>D]", "C+[D>R]", "C+[R>D]", "D>[R+C]", "R>[D+C]", "C>[D+R]", "[R+C]>D", "[D+C]>R", "[D+R]>C"};
 static const tProphControl kDrive[]       = {
-    {kProphParamDistLevel,  "Level",  eTiControlDial, 127, 0.0, NULL},
-    {kProphParamDistComp,   "Comp",   eTiControlDial, 127, 0.0, NULL},
-    {kProphParamDistOutput, "Output", eTiControlDial, 127, 0.0, NULL},
+    {kProphParamDistLevel,  "Level",  eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamDistComp,   "Comp",   eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamDistOutput, "Output", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kEq[]          = {
-    {kProphParamEqBass,   "Bass",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamEqTreble, "Treble", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamEqBass,   "Bass",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEqTreble, "Treble", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kEffectsMain[] = {
-    {kProphParamEffectsOrder, "Order", eTiControlChoice,  18, 0.0, kOrders},
-    {kProphParamEffectsDry,   "Dry",   eTiControlDial,   127, 0.0, NULL   },
+    {kProphParamEffectsOrder, "Order", eSynthLibControlChoice,  18, 0.0, 1.0, NULL, kOrders, {0, 0, 0}},
+    {kProphParamEffectsDry,   "Dry",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,    {0, 0, 0}},
 };
 #define COLOUR_CHORUS      {0.30, 0.70, 0.85}
 #define COLOUR_DELAY       {0.85, 0.65, 0.30}
@@ -395,221 +395,221 @@ double proph_env_view_level(uint32_t paramId, double normalized, void * user) {
 }
 
 static const tProphSection kEffectsPage[]                            = {
-    {"CHORUS", COLOUR_CHORUS,      kChorus,      COUNT(kChorus),      NULL},
-    {"DELAY",  COLOUR_DELAY,       kDelay,       COUNT(kDelay),       NULL},
-    {"REVERB", COLOUR_REVERB,      kReverb,      COUNT(kReverb),      NULL},
-    {"DRIVE",  COLOUR_DRIVE,       kDrive,       COUNT(kDrive),       NULL},
-    {"EQ",     COLOUR_EQ,          kEq,          COUNT(kEq),          NULL},
-    {"OUTPUT", RGB_SECTION_OUTPUT, kEffectsMain, COUNT(kEffectsMain), NULL},
+    {"CHORUS", COLOUR_CHORUS,      kChorus,      COUNT(kChorus),      .envelope = NULL},
+    {"DELAY",  COLOUR_DELAY,       kDelay,       COUNT(kDelay),       .envelope = NULL},
+    {"REVERB", COLOUR_REVERB,      kReverb,      COUNT(kReverb),      .envelope = NULL},
+    {"DRIVE",  COLOUR_DRIVE,       kDrive,       COUNT(kDrive),       .envelope = NULL},
+    {"EQ",     COLOUR_EQ,          kEq,          COUNT(kEq),          .envelope = NULL},
+    {"OUTPUT", RGB_SECTION_OUTPUT, kEffectsMain, COUNT(kEffectsMain), .envelope = NULL},
 };
 static const char *const   kFxBypass[]                               = {"On", "Bypass"};
 static const tProphControl kGlobalFx[]                               = {
-    {kProphParamEffectsBypass, "Effects", eTiControlChoice, 1, 0.0, kFxBypass},
-    {kProphParamDelayOn,       "Delay",   eTiControlChoice, 1, 0.0, kOffOn   },
-    {kProphParamReverbOn,      "Reverb",  eTiControlChoice, 1, 0.0, kOffOn   },
+    {kProphParamEffectsBypass, "Effects", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kFxBypass, {0, 0, 0}},
+    {kProphParamDelayOn,       "Delay",   eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kProphParamReverbOn,      "Reverb",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
 };
 static const char *const   kGlideStyles[]                            = {"PORTA", "GLISS"};
 static const char *const   kGlideCurves[]                            = {"LINEAR", "EXP"};
 static const char *const   kGlideTypes[]                             = {"NORMAL", "AUTO", "2 DOWN", "2 UP", "5 DOWN", "5 UP", "7 DOWN", "7 UP", "12 DOWN", "12 UP"};
 static const char *const   kTriggers[]                               = {"PERCUSS", "ENSEMBLE"};
 static const tProphControl kGlide[]                                  = {
-    {kProphParamGlideTime,  "Time",    eTiControlDial,   127, 0.0, NULL        },
-    {kProphParamGlideStyle, "Style",   eTiControlChoice,   1, 0.0, kGlideStyles},
-    {kProphParamGlideCurve, "Curve",   eTiControlChoice,   1, 0.0, kGlideCurves},
-    {kProphParamGlideType,  "Type",    eTiControlChoice,   9, 0.0, kGlideTypes },
-    {kProphParamOscTrigger, "Trigger", eTiControlChoice,   1, 0.0, kTriggers   },
+    {kProphParamGlideTime,  "Time",    eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kProphParamGlideStyle, "Style",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kGlideStyles, {0, 0, 0}},
+    {kProphParamGlideCurve, "Curve",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kGlideCurves, {0, 0, 0}},
+    {kProphParamGlideType,  "Type",    eSynthLibControlChoice,   9, 0.0, 1.0, NULL, kGlideTypes,  {0, 0, 0}},
+    {kProphParamOscTrigger, "Trigger", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kTriggers,    {0, 0, 0}},
 };
 #define COLOUR_OSC_1    {0.30, 0.55, 0.85}
 #define COLOUR_MIXER    {0.30, 0.62, 0.72}
 #define COLOUR_OSC_2    {0.30, 0.70, 0.60}
 #define COLOUR_OSC_3    {0.85, 0.55, 0.30}
 static const tProphSection kOscillatorsPage[]                        = {
-    {"OSC 1", COLOUR_OSC_1,     kOsc1,  COUNT(kOsc1),  NULL},
-    {"MIXER", COLOUR_MIXER,     kMixer, COUNT(kMixer), NULL},
-    {"OSC 2", COLOUR_OSC_2,     kOsc2,  COUNT(kOsc2),  NULL},
-    {"GLIDE", RGB_SECTION_PLAY, kGlide, COUNT(kGlide), NULL},
-    {"OSC 3", COLOUR_OSC_3,     kOsc3,  COUNT(kOsc3),  NULL},
+    {"OSC 1", COLOUR_OSC_1,     kOsc1,  COUNT(kOsc1),  .envelope = NULL},
+    {"MIXER", COLOUR_MIXER,     kMixer, COUNT(kMixer), .envelope = NULL},
+    {"OSC 2", COLOUR_OSC_2,     kOsc2,  COUNT(kOsc2),  .envelope = NULL},
+    {"GLIDE", RGB_SECTION_PLAY, kGlide, COUNT(kGlide), .envelope = NULL},
+    {"OSC 3", COLOUR_OSC_3,     kOsc3,  COUNT(kOsc3),  .envelope = NULL},
 };
 static const tProphSection kFilterPage[]                             = {
-    {"FILTER", {0.90, 0.55, 0.20}, kFilter, COUNT(kFilter), NULL},
+    {"FILTER", {0.90, 0.55, 0.20}, kFilter, COUNT(kFilter), .envelope = NULL},
 };
 static const tProphControl kEnv2[]                                   = {
-    {kProphParamEnv2Attack,      "Attack",  eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2Decay,       "Decay",   eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2Sustain,     "Sustain", eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2SustainTime, "Time",    eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2SustainRate, "Rate",    eTiControlDial, 127, -64.0, NULL},
-    {kProphParamEnv2Release,     "Release", eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2Velocity,    "Vel",     eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv2Cutoff,      "Cutoff",  eTiControlDial, 127, -64.0, NULL},
+    {kProphParamEnv2Attack,      "Attack",  eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2Decay,       "Decay",   eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2Sustain,     "Sustain", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2SustainTime, "Time",    eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2SustainRate, "Rate",    eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2Release,     "Release", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2Velocity,    "Vel",     eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv2Cutoff,      "Cutoff",  eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kEnv3[]                                   = {
-    {kProphParamEnv3Attack,      "Attack",  eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3Decay,       "Decay",   eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3Sustain,     "Sustain", eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3SustainTime, "Time",    eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3SustainRate, "Rate",    eTiControlDial, 127, -64.0, NULL},
-    {kProphParamEnv3Release,     "Release", eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3Velocity,    "Vel",     eTiControlDial, 127,   0.0, NULL},
-    {kProphParamEnv3Cutoff,      "Cutoff",  eTiControlDial, 127, -64.0, NULL},
+    {kProphParamEnv3Attack,      "Attack",  eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3Decay,       "Decay",   eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3Sustain,     "Sustain", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3SustainTime, "Time",    eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3SustainRate, "Rate",    eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3Release,     "Release", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3Velocity,    "Vel",     eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamEnv3Cutoff,      "Cutoff",  eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphSection kAmpPage[]                                = {
-    {"OUTPUT", RGB_SECTION_OUTPUT, kAmp, COUNT(kAmp), NULL},
+    {"OUTPUT", RGB_SECTION_OUTPUT, kAmp, COUNT(kAmp), .envelope = NULL},
 };
 static const tProphSection kEnvelopesPage[]                          = {
-    {"AMP ENV", {0.85, 0.75, 0.25}, kAmpEnv, COUNT(kAmpEnv), NULL},
-    {"ENV 2",   {0.90, 0.55, 0.20}, kEnv2,   COUNT(kEnv2),   NULL},
-    {"ENV 3",   {0.70, 0.45, 0.80}, kEnv3,   COUNT(kEnv3),   NULL},
+    {"AMP ENV", {0.85, 0.75, 0.25}, kAmpEnv, COUNT(kAmpEnv), .envelope = NULL},
+    {"ENV 2",   {0.90, 0.55, 0.20}, kEnv2,   COUNT(kEnv2),   .envelope = NULL},
+    {"ENV 3",   {0.70, 0.45, 0.80}, kEnv3,   COUNT(kEnv3),   .envelope = NULL},
 };
 static const char *const   kLfoShapes[]                              = {"Square", "Saw", "Triangle", "S+H"};
 static const char *const   kLfoRanges[]                              = {"x1", "x10", "x100"};
 static const char *const   kLfoTriggers[]                            = {"Free", "Key"};
 static const char *const   kLfoFades[]                               = {"In", "Out"};
-#define LFO_CONTROLS(n)    {                                                                \
-       {kProphParamLfo ## n ## Shape, "Shape", eTiControlChoice, 3, 0.0, kLfoShapes},       \
-       {kProphParamLfo ## n ## Speed, "Speed", eTiControlDial, 127, 0.0, NULL},             \
-       {kProphParamLfo ## n ## Range, "Range", eTiControlChoice, 2, 0.0, kLfoRanges},       \
-       {kProphParamLfo ## n ## Delay, "Delay", eTiControlDial, 127, 0.0, NULL},             \
-       {kProphParamLfo ## n ## Fade, "Fade", eTiControlChoice, 1, 0.0, kLfoFades},          \
-       {kProphParamLfo ## n ## Offset, "Offset", eTiControlDial, 127, 0.0, NULL},           \
-       {kProphParamLfo ## n ## Trigger, "Trigger", eTiControlChoice, 1, 0.0, kLfoTriggers}, \
-       {kProphParamLfo ## n ## Cutoff, "Cutoff", eTiControlDial, 127, -64.0, NULL},         \
+#define LFO_CONTROLS(n)    {                                                                                            \
+       {kProphParamLfo ## n ## Shape, "Shape", eSynthLibControlChoice, 3, 0.0, 1.0, NULL, kLfoShapes, {0, 0, 0}},       \
+       {kProphParamLfo ## n ## Speed, "Speed", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},             \
+       {kProphParamLfo ## n ## Range, "Range", eSynthLibControlChoice, 2, 0.0, 1.0, NULL, kLfoRanges, {0, 0, 0}},       \
+       {kProphParamLfo ## n ## Delay, "Delay", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},             \
+       {kProphParamLfo ## n ## Fade, "Fade", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kLfoFades, {0, 0, 0}},          \
+       {kProphParamLfo ## n ## Offset, "Offset", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},           \
+       {kProphParamLfo ## n ## Trigger, "Trigger", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kLfoTriggers, {0, 0, 0}}, \
+       {kProphParamLfo ## n ## Cutoff, "Cutoff", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},         \
 }
 static const tProphControl kLfo1[]                                   = LFO_CONTROLS(1);
 static const tProphControl kLfo2[]                                   = LFO_CONTROLS(2);
 static const tProphSection kLfoPage[]                                = {
-    {"LFO 1", {0.80, 0.55, 0.85}, kLfo1, COUNT(kLfo1), NULL},
-    {"LFO 2", {0.55, 0.80, 0.85}, kLfo2, COUNT(kLfo2), NULL},
+    {"LFO 1", {0.80, 0.55, 0.85}, kLfo1, COUNT(kLfo1), .envelope = NULL},
+    {"LFO 2", {0.55, 0.80, 0.85}, kLfo2, COUNT(kLfo2), .envelope = NULL},
 };
 static const tProphControl kBendWheel[]                              = {
-    {kProphParamPitchBend, "Bend",  eTiControlDial, 16383, -8192.0, NULL},
-    {kProphParamModWheel,  "Wheel", eTiControlDial,   127,     0.0, NULL},
+    {kProphParamPitchBend, "Bend",  eSynthLibControlDial, 16383, -8192.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamModWheel,  "Wheel", eSynthLibControlDial,   127,     0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kBendRange[]                              = {
-    {kProphParamOsc1BendRange, "Osc 1", eTiControlDial, 24, -12.0, NULL},
-    {kProphParamOsc2BendRange, "Osc 2", eTiControlDial, 24, -12.0, NULL},
-    {kProphParamOsc3BendRange, "Osc 3", eTiControlDial, 24, -12.0, NULL},
+    {kProphParamOsc1BendRange, "Osc 1", eSynthLibControlDial, 24, -12.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2BendRange, "Osc 2", eSynthLibControlDial, 24, -12.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3BendRange, "Osc 3", eSynthLibControlDial, 24, -12.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kWheelPitch[]                             = {
-    {kProphParamOsc1WheelPitch, "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2WheelPitch, "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3WheelPitch, "Osc 3", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1WheelPitch, "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2WheelPitch, "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3WheelPitch, "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kWheelLevel[]                             = {
-    {kProphParamOsc1WheelLevel,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2WheelLevel,   "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3WheelLevel,   "Osc 3", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing13WheelLevel, "1x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing23WheelLevel, "2x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamNoiseWheelLevel,  "Noise", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1WheelLevel,   "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2WheelLevel,   "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3WheelLevel,   "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13WheelLevel, "1x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23WheelLevel, "2x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseWheelLevel,  "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kWheelFilter[]                            = {
-    {kProphParamWheelCutoff,    "Cutoff", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamWheelResonance, "Res",    eTiControlDial, 127, -64.0, NULL},
+    {kProphParamWheelCutoff,    "Cutoff", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamWheelResonance, "Res",    eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 #define COLOUR_BEND_RANGE      {0.30, 0.55, 0.85}
 #define COLOUR_WHEEL_PITCH     {0.30, 0.70, 0.60}
 #define COLOUR_WHEEL_LEVEL     {0.85, 0.55, 0.30}
 #define COLOUR_WHEEL_FILTER    {0.90, 0.55, 0.20}
 static const tProphSection kWheelPage[]                              = {
-    {"BEND / WHEEL", RGB_SECTION_CONTROL, kBendWheel,   COUNT(kBendWheel),   NULL},
-    {"BEND RANGE",   COLOUR_BEND_RANGE,   kBendRange,   COUNT(kBendRange),   NULL},
-    {"WHEEL PITCH",  COLOUR_WHEEL_PITCH,  kWheelPitch,  COUNT(kWheelPitch),  NULL},
-    {"WHEEL LEVEL",  COLOUR_WHEEL_LEVEL,  kWheelLevel,  COUNT(kWheelLevel),  NULL},
-    {"WHEEL FILTER", COLOUR_WHEEL_FILTER, kWheelFilter, COUNT(kWheelFilter), NULL},
+    {"BEND / WHEEL", RGB_SECTION_CONTROL, kBendWheel,   COUNT(kBendWheel),   .envelope = NULL},
+    {"BEND RANGE",   COLOUR_BEND_RANGE,   kBendRange,   COUNT(kBendRange),   .envelope = NULL},
+    {"WHEEL PITCH",  COLOUR_WHEEL_PITCH,  kWheelPitch,  COUNT(kWheelPitch),  .envelope = NULL},
+    {"WHEEL LEVEL",  COLOUR_WHEEL_LEVEL,  kWheelLevel,  COUNT(kWheelLevel),  .envelope = NULL},
+    {"WHEEL FILTER", COLOUR_WHEEL_FILTER, kWheelFilter, COUNT(kWheelFilter), .envelope = NULL},
 };
 static const tProphControl kEnv2Level[]                              = {
-    {kProphParamOsc1Env2Level,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2Env2Level,   "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3Env2Level,   "Osc 3", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing13Env2Level, "1x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing23Env2Level, "2x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamNoiseEnv2Level,  "Noise", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1Env2Level,   "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2Env2Level,   "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3Env2Level,   "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13Env2Level, "1x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23Env2Level, "2x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseEnv2Level,  "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kEnv3Level[]                              = {
-    {kProphParamOsc1Env3Level,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2Env3Level,   "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3Env3Level,   "Osc 3", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing13Env3Level, "1x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing23Env3Level, "2x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamNoiseEnv3Level,  "Noise", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1Env3Level,   "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2Env3Level,   "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3Env3Level,   "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13Env3Level, "1x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23Env3Level, "2x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseEnv3Level,  "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kLfo1Level[]                              = {
-    {kProphParamOsc1Lfo1Level,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2Lfo1Level,   "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3Lfo1Level,   "Osc 3", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing13Lfo1Level, "1x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing23Lfo1Level, "2x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamNoiseLfo1Level,  "Noise", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1Lfo1Level,   "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2Lfo1Level,   "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3Lfo1Level,   "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13Lfo1Level, "1x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23Lfo1Level, "2x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseLfo1Level,  "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kLfo2Level[]                              = {
-    {kProphParamOsc1Lfo2Level,   "Osc 1", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc2Lfo2Level,   "Osc 2", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamOsc3Lfo2Level,   "Osc 3", eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing13Lfo2Level, "1x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamRing23Lfo2Level, "2x3",   eTiControlDial, 127, -64.0, NULL},
-    {kProphParamNoiseLfo2Level,  "Noise", eTiControlDial, 127, -64.0, NULL},
+    {kProphParamOsc1Lfo2Level,   "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc2Lfo2Level,   "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamOsc3Lfo2Level,   "Osc 3", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing13Lfo2Level, "1x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamRing23Lfo2Level, "2x3",   eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamNoiseLfo2Level,  "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphSection kLevelsPage[]                             = {
-    {"Env 2 TO LEVEL", {0.90, 0.55, 0.20}, kEnv2Level, COUNT(kEnv2Level), NULL},
-    {"Env 3 TO LEVEL", {0.70, 0.45, 0.80}, kEnv3Level, COUNT(kEnv3Level), NULL},
-    {"LFO 1 TO LEVEL", {0.30, 0.70, 0.60}, kLfo1Level, COUNT(kLfo1Level), NULL},
-    {"LFO 2 TO LEVEL", {0.30, 0.55, 0.85}, kLfo2Level, COUNT(kLfo2Level), NULL},
+    {"Env 2 TO LEVEL", {0.90, 0.55, 0.20}, kEnv2Level, COUNT(kEnv2Level), .envelope = NULL},
+    {"Env 3 TO LEVEL", {0.70, 0.45, 0.80}, kEnv3Level, COUNT(kEnv3Level), .envelope = NULL},
+    {"LFO 1 TO LEVEL", {0.30, 0.70, 0.60}, kLfo1Level, COUNT(kLfo1Level), .envelope = NULL},
+    {"LFO 2 TO LEVEL", {0.30, 0.55, 0.85}, kLfo2Level, COUNT(kLfo2Level), .envelope = NULL},
 };
 static const tProphControl kHardware[]                               = {
-    {kProphParamHwLink,    "Link",    eTiControlChoice,   1, 0.0, kOffOn},
-    {kProphParamHwChannel, "Channel", eTiControlDial,    15, 1.0, NULL  },
-    {kProphParamHwDevice,  "Device",  eTiControlDial,   127, 0.0, NULL  },
+    {kProphParamHwLink,    "Link",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kProphParamHwChannel, "Channel", eSynthLibControlDial,    15, 1.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kProphParamHwDevice,  "Device",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
 };
 static const tProphControl kPan[]                                    = {
-    {kProphParamPan,        "Pan",     eTiControlDial,   127, 0.0, NULL  },
-    {kProphParamPanSpeed,   "Speed",   eTiControlDial,   127, 0.0, NULL  },
-    {kProphParamPanDepth,   "Depth",   eTiControlDial,   127, 0.0, NULL  },
-    {kProphParamPanEffects, "Effects", eTiControlChoice,   1, 0.0, kOffOn},
+    {kProphParamPan,        "Pan",     eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kProphParamPanSpeed,   "Speed",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kProphParamPanDepth,   "Depth",   eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kProphParamPanEffects, "Effects", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
 };
 #define COLOUR_EFFECTS    {0.65, 0.55, 0.85}
 static const char *const   kOsc1Shapes[]                             = {"SAW", "PULSE"};
 static const tProphControl kProphOsc1[]                              = { // design: the Standard oscillator
-    {kProphParamOsc1Octave,   "Octave",   eTiControlDial,     4,  -2.0, NULL       },
-    {kProphParamOsc1Semitone, "Semi",     eTiControlDial,    24, -12.0, NULL       },
-    {kProphParamOsc1Fine,     "Fine",     eTiControlDial,   127, -64.0, NULL       },
-    {kProphParamStdWave,      "Wave",     eTiControlChoice,   1,   0.0, kOsc1Shapes},
-    {kProphParamStdWaveForm,  "Form",     eTiControlDial,   198, -99.0, NULL       },
-    {kProphParamStdEdge,      "Edge",     eTiControlDial,    99,   0.0, NULL       },
-    {kProphParamStdWaveLevel, "Wave Lvl", eTiControlDial,    99,   0.0, NULL       },
-    {kProphParamStdRampLevel, "Ramp Lvl", eTiControlDial,    99,   0.0, NULL       },
-    {kProphParamOsc1Mix,      "Mix",      eTiControlDial,    99,   0.0, NULL       },
+    {kProphParamOsc1Octave,   "Octave",   eSynthLibControlDial,     4,  -2.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamOsc1Semitone, "Semi",     eSynthLibControlDial,    24, -12.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamOsc1Fine,     "Fine",     eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamStdWave,      "Wave",     eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kOsc1Shapes, {0, 0, 0}},
+    {kProphParamStdWaveForm,  "Form",     eSynthLibControlDial,   198, -99.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamStdEdge,      "Edge",     eSynthLibControlDial,    99,   0.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamStdWaveLevel, "Wave Lvl", eSynthLibControlDial,    99,   0.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamStdRampLevel, "Ramp Lvl", eSynthLibControlDial,    99,   0.0, 1.0, NULL, NULL,        {0, 0, 0}},
+    {kProphParamOsc1Mix,      "Mix",      eSynthLibControlDial,    99,   0.0, 1.0, NULL, NULL,        {0, 0, 0}},
 };
 static const tProphControl kProphFilter1[]                           = {
-    {kProphParamFilterType, "Type",   eTiControlChoice,  4, 0.0, kFilters},
-    {kProphParamCutoff,     "Cutoff", eTiControlDial,   99, 0.0, NULL    },
-    {kProphParamResonance,  "Reso",   eTiControlDial,   99, 0.0, NULL    },
+    {kProphParamFilterType, "Type",   eSynthLibControlChoice,  4, 0.0, 1.0, NULL, kFilters, {0, 0, 0}},
+    {kProphParamCutoff,     "Cutoff", eSynthLibControlDial,   99, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
+    {kProphParamResonance,  "Reso",   eSynthLibControlDial,   99, 0.0, 1.0, NULL, NULL,     {0, 0, 0}},
 };
 static const tProphControl kProphAmpEg[]                             = {
-    {kProphParamAmpStart,       "Start",   eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpAttack,      "Attack",  eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpAttackLevel, "A.Level", eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpDecay,       "Decay",   eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpBreak,       "Break",   eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpSlope,       "Slope",   eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpSustain,     "Sustain", eTiControlDial, 99, 0.0, NULL},
-    {kProphParamAmpRelease,     "Release", eTiControlDial, 99, 0.0, NULL},
+    {kProphParamAmpStart,       "Start",   eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpAttack,      "Attack",  eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpAttackLevel, "A.Level", eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpDecay,       "Decay",   eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpBreak,       "Break",   eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpSlope,       "Slope",   eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpSustain,     "Sustain", eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphParamAmpRelease,     "Release", eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphSection kProphOscPage[]                           = {
-    {"OSC 1", COLOUR_OSC_1, kProphOsc1, COUNT(kProphOsc1), NULL},
+    {"OSC 1", COLOUR_OSC_1, kProphOsc1, COUNT(kProphOsc1), .envelope = NULL},
 };
 static const tProphSection kProphFilterPage[]                        = {
-    {"FILTER 1", {0.90, 0.55, 0.20}, kProphFilter1, COUNT(kProphFilter1), NULL},
+    {"FILTER 1", {0.90, 0.55, 0.20}, kProphFilter1, COUNT(kProphFilter1), .envelope = NULL},
 };
 static const tProphSection kProphAmpPage[]                           = {
-    {"AMP EG", {0.85, 0.75, 0.25}, kProphAmpEg, COUNT(kProphAmpEg), &kAmpEgShape},
+    {"AMP EG", {0.85, 0.75, 0.25}, kProphAmpEg, COUNT(kProphAmpEg), .envelope = &kAmpEgShape},
 };
 static const tProphSection kGlobalPage[]                             = {
-    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices),   NULL},
-    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware, COUNT(kHardware), NULL},
-    {"PLAY",     RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     NULL},
-    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx, COUNT(kGlobalFx), NULL},
-    {"PAN",      RGB_SECTION_OUTPUT, kPan,      COUNT(kPan),      NULL},
+    {"PLUG-IN",  RGB_SECTION_PLUGIN, kVoices,   COUNT(kVoices),   .envelope = NULL},
+    {"HARDWARE", RGB_SECTION_PLUGIN, kHardware, COUNT(kHardware), .envelope = NULL},
+    {"PLAY",     RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     .envelope = NULL},
+    {"EFFECTS",  COLOUR_EFFECTS,     kGlobalFx, COUNT(kGlobalFx), .envelope = NULL},
+    {"PAN",      RGB_SECTION_OUTPUT, kPan,      COUNT(kPan),      .envelope = NULL},
 };
 
 const tProphPage           gProphPages[]                             = {

@@ -82,7 +82,7 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamRls2Level,    "Release 2 Level", "R2 Lvl",  IDX,                        0.0,  100.0,            0.0,   100, NONE,                                                                  0},
     {kUaParamSustainPedal, "Sustain Pedal",   "Pedal",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kUaParamPitchBend,    "Pitch Bend",      "Bend",    GEN,                    -8192.0, 8191.0,            0.5, 16383, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kUaParamModWheel,     "Mod Wheel",       "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP},
+    {kUaParamModWheel,     "Mod Wheel",       "Mod",     GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP },
     {kUaParamBendRange,    "Bend Range",      "Bend",    eSynthLibUnitSemitones,     0.0,   12.0,     2.0 / 12.0,    12, NONE,                                                                  0},
     {kUaParamVoiceLimit,   "Voice Limit",     "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
     {kUaParamSteal,        "Steal",           "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
@@ -446,53 +446,54 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
     }
 }
 
-#define DIAL(id, label)             {id, label, eUaControlDial, NULL}
-#define CHOICE(id, label, names)    {id, label, eUaControlChoice, names}
-#define TOGGLE(id, label)           {id, label, eUaControlToggle, kOffOn}
+// the steps come from the parameter table (synthlib_panel_ui_set_steps), the text from ua_param_text
+#define DIAL(id, label)             {id, label, eSynthLibControlDial, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
+#define CHOICE(id, label, names)    {id, label, eSynthLibControlChoice, 0, 0.0, 1.0, NULL, names, {0, 0, 0}}
+#define TOGGLE(id, label)           {id, label, eSynthLibControlToggle, 0, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}}
 #define COUNT(a)                    (sizeof(a) / sizeof((a)[0]))
 
-static const tUaControl kPitch[]      = {  // notes §14
+static const tSynthLibControl kPitch[]      = {  // notes §14
     DIAL(kUaParamTranspose, "Transp"), DIAL(kUaParamTune,   "Coarse"), DIAL(kUaParamFine,    "Fine"), TOGGLE(kUaParamKeyTrack, "NonTr"),
     DIAL(kUaParamRootKey,   "Root"),   DIAL(kUaParamLowKey, "Low"),    DIAL(kUaParamHighKey, "High"),
 };
-static const tUaControl kPlay[]       = {
+static const tSynthLibControl kPlay[]       = {
     CHOICE(kUaParamSolo, "Solo", kSolo), DIAL(kUaParamBendRange, "Bend"),
 };
-static const tUaControl kOutput[]     = {
+static const tSynthLibControl kOutput[]     = {
     DIAL(kUaParamVolume, "Volume"), DIAL(kUaParamPan, "Pan"), DIAL(kUaParamVelocity, "Velocity"),
 };
-static const tUaControl kEnvRate[]    = {
+static const tSynthLibControl kEnvRate[]    = {
     DIAL(kUaParamAtk1Rate, "Atk1"), DIAL(kUaParamAtk2Rate, "Atk2"), DIAL(kUaParamDcy1Rate, "Dcy1"),
     DIAL(kUaParamDcy2Rate, "Dcy2"), DIAL(kUaParamRls1Rate, "Rls1"), DIAL(kUaParamRls2Rate, "Rls2"),
 };
-static const tUaControl kEnvLevel[]   = {
+static const tSynthLibControl kEnvLevel[]   = {
     DIAL(kUaParamAtk1Level, "Atk1"), DIAL(kUaParamAtk2Level, "Atk2"), DIAL(kUaParamDcy1Level, "Dcy1"),
     DIAL(kUaParamDcy2Level, "Dcy2"), DIAL(kUaParamRls1Level, "Rls1"), DIAL(kUaParamRls2Level, "Rls2"),DIAL(kUaParamEnvDepth,  "Depth"),
 };
-static const tUaControl kGlobal[]     = {  // notes §13
+static const tSynthLibControl kGlobal[]     = {  // notes §13
     TOGGLE(kUaParamAntiAlias, "Anti-alias"), CHOICE(kUaParamHeadroom, "Headroom", kHeadroom), CHOICE(kUaParamPolarity, "Polarity",  kPolarity),
     DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,    "Steal",    kSteal),    CHOICE(kUaParamSameNote, "Same Note", kSameNote),
 };
 #define COLOUR_PITCH    {0.90, 0.70, 0.30}
-static const tUaSection kOscPage[]    = {   // notes §12: the pages in the Alikes' common order (uaDraw notes §22)
-    {"PITCH", COLOUR_PITCH,     kPitch, COUNT(kPitch)},
-    {"PLAY",  RGB_SECTION_PLAY, kPlay,  COUNT(kPlay) },
+static const tSynthLibSection kOscPage[]    = {   // notes §12: the pages in the Alikes' common order (uaDraw notes §22)
+    {"PITCH", COLOUR_PITCH,     kPitch, COUNT(kPitch), false, {0, 0, 0}, NULL},
+    {"PLAY",  RGB_SECTION_PLAY, kPlay,  COUNT(kPlay),  false, {0, 0, 0}, NULL},
 };
 #define COLOUR_AMP_ENV_RATE     {0.55, 0.80, 0.40}
 #define COLOUR_AMP_ENV_LEVEL    {0.55, 0.80, 0.40}
-static const tUaSection kAmpPage[]    = {
-    {"OUTPUT",        RGB_SECTION_OUTPUT,   kOutput,   COUNT(kOutput)  },
-    {"AMP ENV RATE",  COLOUR_AMP_ENV_RATE,  kEnvRate,  COUNT(kEnvRate) },
-    {"AMP ENV LEVEL", COLOUR_AMP_ENV_LEVEL, kEnvLevel, COUNT(kEnvLevel)},
+static const tSynthLibSection kAmpPage[]    = {
+    {"OUTPUT",        RGB_SECTION_OUTPUT,   kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL},
+    {"AMP ENV RATE",  COLOUR_AMP_ENV_RATE,  kEnvRate,  COUNT(kEnvRate),  false, {0, 0, 0}, NULL},
+    {"AMP ENV LEVEL", COLOUR_AMP_ENV_LEVEL, kEnvLevel, COUNT(kEnvLevel), false, {0, 0, 0}, NULL},
 };
-static const tUaSection kGlobalPage[] = {
-    {"GLOBAL", RGB_SECTION_PLUGIN, kGlobal, COUNT(kGlobal)},
+static const tSynthLibSection kGlobalPage[] = {
+    {"GLOBAL", RGB_SECTION_PLUGIN, kGlobal, COUNT(kGlobal), false, {0, 0, 0}, NULL},
 };
 
-const tUaPage           gUaPages[]    = {
+const tUaPage                 gUaPages[]    = {
     {"OSC",    kOscPage,    COUNT(kOscPage)   },
     {"AMP",    kAmpPage,    COUNT(kAmpPage)   },
     {"GLOBAL", kGlobalPage, COUNT(kGlobalPage)},
 };
-const uint32_t          gUaPageCount  = COUNT(gUaPages);
+const uint32_t                gUaPageCount  = COUNT(gUaPages);
 

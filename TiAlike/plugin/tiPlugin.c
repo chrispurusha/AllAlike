@@ -1073,15 +1073,12 @@ static const tTiPatchHost gPatchHost = {
 };
 
 static void ti_panel_init(void) {
-    ti_draw_init();
+    ti_draw_init(gTiPages, gTiPageCount, ti_param_units, ti_dial_display);
 
     for (uint32_t i = 0; i < kTiParamCount; i++) {
-        ti_draw_set_default(gTiParams[i].id, gTiParams[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gTiParams[i].id, gTiParams[i].defaultNormalized);
     }
 
-    ti_draw_set_pages(gTiPages, gTiPageCount);
-    ti_draw_set_display(ti_dial_display);
-    ti_draw_set_units(ti_param_units);
     ti_draw_set_host(&gPatchHost);
 }
 
@@ -1179,104 +1176,26 @@ static void ti_panel_sync(void * user) {
 
     take_start_preset((tTiPlugin *)user);   // notes §11
 
-    for (uint32_t id = 0; id < kTiParamCount; id++) {
-        ti_draw_set_value(id, synthlib_plugin_param_value(user, id));
-    }
+    synthlib_panel_ui_sync(user);
 
     hardware_link(t, user);
     ti_draw_transfer_tick();
-}
-
-static void ti_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    ti_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool ti_panel_press(void * user, double x, double y) {
-    tTiEdit edit;
-    bool    grabbed = false;
-
-    (void)ti_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-    return grabbed;
-}
-
-static bool ti_panel_keeps_pointer(void * user) {
-    (void)user;
-    return (ti_dial_mode() == eDialModeRotary) || ti_draw_keeps_pointer();
-}
-
-static void ti_panel_drag_to(void * user, double x, double y) {
-    tTiEdit edit;
-
-    if (ti_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void ti_panel_drag_by(void * user, double dx, double dy) {
-    tTiEdit edit;
-
-    if (ti_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void ti_panel_release(void * user, double x, double y) {
-    tTiEdit edit;
-
-    ti_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static bool ti_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return ti_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void ti_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    ti_draw_scroll(dy);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = TI_CANVAS_W,
     .init         = ti_panel_init,
     .sync         = ti_panel_sync,
-    .frame        = ti_panel_frame,
-    .press        = ti_panel_press,
-    .dragBy       = ti_panel_drag_by,
-    .keepsPointer = ti_panel_keeps_pointer,
-    .dragTo       = ti_panel_drag_to,
-    .release      = ti_panel_release,
-    .scroll       = ti_panel_scroll,
-    .key          = ti_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = ti_draw_set_mouse,
-    .menuActive   = ti_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * ti_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

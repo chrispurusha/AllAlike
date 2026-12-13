@@ -19,23 +19,8 @@
 #include <stdbool.h>
 
 #include "prefs.h"
+#include "synthlibPanelUi.h"
 #include "p2Prefs.h"
-
-static tDialMode gDialMode = eDialModeVertical;
-
-tDialMode p2_dial_mode(void) {
-    return gDialMode;
-}
-
-void p2_set_dial_mode(tDialMode mode) {
-    gDialMode = mode;
-    prefs_set_int(P2_PREF_DIAL_MODE, (long)mode);
-}
-
-void p2_set_knob_style(tDialStyle style) {
-    set_dial_style(style);
-    prefs_set_int(P2_PREF_KNOB_STYLE, (long)style);
-}
 
 void p2_prefs_init(void) {
     static bool done = false;
@@ -44,11 +29,5 @@ void p2_prefs_init(void) {
         return;
     }
     done = true;
-    prefs_init("Pulse2Alike");
-    long        mode = prefs_get_int(P2_PREF_DIAL_MODE, (long)eDialModeVertical);
-
-    if ((mode == (long)eDialModeRotary) || (mode == (long)eDialModeVertical) || (mode == (long)eDialModeHorizontal)) {
-        gDialMode = (tDialMode)mode;
-    }
-    set_dial_style((prefs_get_int(P2_PREF_KNOB_STYLE, (long)eDialStyleShaded) == (long)eDialStyleClassic) ? eDialStyleClassic : eDialStyleShaded);
+    synthlib_panel_ui_prefs_init("Pulse2Alike");   // the prefs file, the dial mode and the look
 }

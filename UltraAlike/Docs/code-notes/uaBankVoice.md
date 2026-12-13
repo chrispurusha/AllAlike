@@ -77,3 +77,9 @@ pedal does not delay them: the hand leaves the skin when the key does.
 
 ## 14. Releasing every note
 For Tails (uaPlugin notes §21): every sounding voice starts its release, a pedal-held or one-shot zone too. Release zones are not triggered.
+
+## 15. The filter
+A voice from an EOS bank plays through its own filter (uaFilter), set at note-on from the bank's type, frequency and Q.
+A loose sample, an Emulator X bank and an SFZ instrument have none. The frequency does not move yet: the key, the
+velocity, the filter envelope and the cords come with the measurements on the E5000.
+

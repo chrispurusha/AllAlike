@@ -1,5 +1,14 @@
 # prophDraw.c notes
 
+Since 2026-12-13 the page tabs, the sections of dials, list buttons and Off/On buttons, the envelope drawings, the
+value menus, double-click reset, Shift-drag, the one-to-one gold, the Link button's amber, the Controls menu and the
+dial-mode and look prefs are SynthLib's table-driven panel, `synthlibPanelUi` (its notes:
+`SynthLib/Docs/code-notes/synthlibPanelUi.md`, §9-13 for the pages, envelopes, text hooks, gold and long lists).
+What stays in `prophDraw.c` is ProphAlike's own part, given to the panel as hooks: the CLIP light, the meters and
+oscilloscope, the patch bar with its name field and presets, the hardware read, and the Link button's reason. The
+sections below that describe the dials, tabs and envelopes now describe SynthLib's code; their numbers are kept
+because the code still points at some of them.
+
 This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
 
 ## §1

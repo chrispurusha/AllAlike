@@ -1087,16 +1087,13 @@ static bool limit_display(uint32_t paramId, const double * values, int32_t * ste
 }
 
 static void nl3_panel_init(void) {
-    nl3_draw_init();
+    nl3_draw_init(gNl3Pages, gNl3PageCount, nl3_param_units, limit_display);
 
     for (uint32_t i = 0; i < kNl3ParamCount; i++) {
-        nl3_draw_set_default(gNl3Params[i].id, gNl3Params[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gNl3Params[i].id, gNl3Params[i].defaultNormalized);
     }
 
-    nl3_draw_set_pages(gNl3Pages, gNl3PageCount);
     nl3_draw_set_host(&gPatchHost);
-    nl3_draw_set_display(limit_display);
-    nl3_draw_set_units(nl3_param_units);
 }
 
 // notes: a plain-text channel, off until /tmp/nl3alike-backdoor exists
@@ -1153,101 +1150,23 @@ static void nl3_panel_sync(void * user) {
 
     take_start_preset((tNl3Plugin *)user);
 
-    for (uint32_t id = 0; id < kNl3ParamCount; id++) {
-        nl3_draw_set_value(id, synthlib_plugin_param_value(user, id));
-    }
-}
-
-static void nl3_panel_frame(void * user, int pixelWidth, int pixelHeight) {
-    (void)user;
-    nl3_draw_frame(pixelWidth, pixelHeight);
-}
-
-static bool nl3_panel_press(void * user, double x, double y) {
-    tNl3Edit edit;
-    bool     grabbed = false;
-
-    (void)nl3_draw_press(x, y, &edit, &grabbed);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-    return grabbed;
-}
-
-static bool nl3_panel_keeps_pointer(void * user) {
-    (void)user;
-    return (nl3_dial_mode() == eDialModeRotary) || nl3_draw_keeps_pointer();
-}
-
-static void nl3_panel_drag_to(void * user, double x, double y) {
-    tNl3Edit edit;
-
-    if (nl3_draw_drag_to(x, y, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void nl3_panel_drag_by(void * user, double dx, double dy) {
-    tNl3Edit edit;
-
-    if (nl3_draw_drag_by(dx, dy, &edit)) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static void nl3_panel_release(void * user, double x, double y) {
-    tNl3Edit edit;
-
-    nl3_draw_release(x, y, &edit);
-
-    if (edit.paramId != UINT32_MAX) {
-        synthlib_plugin_param_edited(user, edit.paramId, edit.normalized);
-
-        if (edit.paramId2 != UINT32_MAX) {
-            synthlib_plugin_param_edited(user, edit.paramId2, edit.normalized2);
-        }
-    }
-}
-
-static bool nl3_panel_key(void * user, int glfwKey, unsigned int codepoint, bool isRepeat) {
-    (void)user;
-    return nl3_draw_key(glfwKey, codepoint, isRepeat);
-}
-
-static void nl3_panel_scroll(void * user, double x, double y, double dy) {
-    (void)user;
-    (void)x;
-    (void)y;
-    nl3_draw_scroll(dy);
+    synthlib_panel_ui_sync(user);
 }
 
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = NL3_CANVAS_W,
     .init         = nl3_panel_init,
     .sync         = nl3_panel_sync,
-    .frame        = nl3_panel_frame,
-    .press        = nl3_panel_press,
-    .dragBy       = nl3_panel_drag_by,
-    .keepsPointer = nl3_panel_keeps_pointer,
-    .dragTo       = nl3_panel_drag_to,
-    .release      = nl3_panel_release,
-    .scroll       = nl3_panel_scroll,
-    .key          = nl3_panel_key,
+    .frame        = synthlib_panel_ui_frame,
+    .press        = synthlib_panel_ui_press,
+    .dragBy       = synthlib_panel_ui_drag_by,
+    .keepsPointer = synthlib_panel_ui_keeps_pointer,
+    .dragTo       = synthlib_panel_ui_drag_to,
+    .release      = synthlib_panel_ui_release,
+    .scroll       = synthlib_panel_ui_scroll,
+    .key          = synthlib_panel_ui_key,
     .pointer      = nl3_draw_set_mouse,
-    .menuActive   = nl3_draw_menu_active,
+    .menuActive   = synthlib_panel_ui_menu_active,
 };
 
 static void * nl3_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

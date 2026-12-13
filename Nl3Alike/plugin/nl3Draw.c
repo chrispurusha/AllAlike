@@ -26,6 +26,7 @@
 #include <stdlib.h>
 
 #include "nl3Draw.h"
+#include "synthlibPanelUi.h"
 #include "nl3Hardware.h"
 #include "nl3Params.h"
 
@@ -52,122 +53,35 @@
 #include "nl3Patch.h"
 #include "nl3Prefs.h"
 
+#define gValue                    synthlib_panel_ui_values() // the panel holds the host's values
+
 #define GL_SILENCE_DEPRECATION    1
 #include <GLFW/glfw3.h>           // the key constants SynthLib's popups speak
 
 #if defined (_WIN32)
-#define FONT_PATH               alike_font_path()     // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#define FONT_PATH            alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #else
-#define FONT_PATH               "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH            "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
-#define FONT_PRELOAD_SIZE       (16.0)
 
-#define DOUBLE_CLICK_S          (0.4)            // notes §17
-#define DRAG_FINE               (0.25)           // notes §18
-#define DRAG_PIXELS             (200.0)          // a dial from end to end
-#define MAX_PARAMS              (kNl3ParamCount) // every parameter, however many there come to be
-#define MAX_PLACED              (64)
-#define MAX_PAGES               (16)
-#define MARGIN_X                (16.0)
-#define TITLE_Y                 (30.0)       // below the menu bar
-#define TAB_Y                   (58.0)
-#define TAB_H                   (14.0)
-#define TAB_GAP                 (6.0)
-#define TAB_PAD                 (4.0)        // either side of a tab's title
-#define PAGE_Y                  (90.0)
-#define ROW_H                   (112.0)
-#define SECTION_GAP             (16.0)
-#define CONTROL_W               (58.0)
-#define DIAL_SIZE               (40.0)
-#define LABEL_H                 (11.0)
-#define LABEL_CLEAR             (4.0)      // between one control's text and the next's
-#define LABEL_MIN_H             (7.0)
-#define HEADING_TO_DIAL         (34.0)
-#define BUTTON_H                (12.0)
-#define ENV_COLUMNS             (3)        // notes §19: an envelope's drawing, in control columns
-#define PATCH_BAR_X             (300.0)
-#define PATCH_BUTTON_H          (14.0)
-#define PATCH_BUTTON_GAP        (6.0)
-#define NAME_FIELD_SIZING       "WWWWWWWWWW"     // NL3_SINGLE_NAME_LENGTH of the widest capital
-#define PRESET_COUNT_TEXT       "1024"
-#define MENU_BG                 {0.22, 0.22, 0.25}
-#define MENU_MAX                (128)
-#define MENU_CELL_W             (96.0)
-#define MENU_LONG               (32)       // a list longer than this is numbers, in narrow cells
-#define MENU_NARROW_W           (40.0)
-#define MENU_LONG_COLUMNS       (16)
-#define MENU_ROWS_PER_COLUMN    (8)
-#define OPENING_RELEASE_SLOP    (4.0)     // notes §3: how far the pointer may move and still be the opening click
-
-typedef struct {
-    const tNl3Control * control;
-    const tNl3Section * section;
-    tRectangle          dial;         // the dial's square; a choice's button sits across its middle
-    double              x;            // the control's column
-} tPlaced;
-
-typedef struct {
-    const tNl3Section * section;
-    double              x, y, w;
-    tRectangle          envelope;   // notes §19: its drawing, when the section has one
-} tPlacedSection;
-
-// ../Docs/panel-layout.md: a choice of two is a button that flips on the release, not a menu
-static bool is_toggle(const tNl3Control * c) {
-    return (c->kind == eTiControlChoice) && (c->steps == 1) && (c->names != NULL);
-}
-
-// a name that says the thing is not happening
-static bool off_name(const char * name) {
-    return (strcasecmp(name, "OFF") == 0) || (strcasecmp(name, "REST") == 0) || (strcasecmp(name, "BYPASS") == 0);
-}
-
-// one that can be off is lit when it is not, its colour dimmed when it is; any other two keep their colour
-static bool is_off_on(const tNl3Control * c) {
-    return is_toggle(c) && (off_name(c->names[0]) || off_name(c->names[1]));
-}
-
-static const tNl3Page *       gPages;
-static uint32_t               gPageCount;
-static uint32_t               gPage;
-static double                 gValue[MAX_PARAMS];   // normalized, as the host holds them
-static double                 gDefault[MAX_PARAMS]; // notes §17: what a double-click puts a dial back to
-static bool                   gHasDefault[MAX_PARAMS];
-static const void *           gLastPressed;         // notes §17: the dial pressed last, and when
-static double                 gLastPressAt;
-static bool                   gFontReady;
-static tCoord                 gMouse;
-
-static tPlaced                gPlaced[MAX_PLACED];
-static uint32_t               gPlacedCount;
-static tPlacedSection         gPlacedSections[MAX_PLACED];
-static const tPlacedSection * gEnvGrabbed;   // notes §19: the envelope whose point is being dragged, and which
-static int                    gEnvPoint   = -1;
-static tCoord                 gEnvGrabAt;
-static uint32_t               gPlacedSectionCount;
-static tRectangle             gTabs[MAX_PAGES];
-
-// the dial being dragged; its value runs unrounded while it moves
-static const tNl3Control *    gGrabbed;
-static double                 gGrabValue;
-static tRectangle             gGrabDial;        // the grabbed dial's square, for a rotary drag
-
-// notes §7: the open value menu - which control it sets, and what was chosen
-static const tNl3Control *    gMenuFor;
-static int                    gMenuChoice = -1;
-static tMenuItem              gMenuItems[MENU_MAX + 1];
-
-static bool                   gOpeningClick; // notes §3: the press that opened a menu, until its release
-static tCoord                 gOpeningAt;
+#define MARGIN_X             (16.0)
+#define TITLE_Y              (30.0)          // below the menu bar
+#define TAB_Y                (58.0)
+#define PAGE_Y               (90.0)
+#define PATCH_BAR_X          (300.0)
+#define PATCH_BUTTON_H       (14.0)
+#define PATCH_BUTTON_GAP     (6.0)
+#define NAME_FIELD_SIZING    "WWWWWWWWWW"        // NL3_SINGLE_NAME_LENGTH of the widest capital
+#define PRESET_COUNT_TEXT    "1024"
 
 // notes §9: the patch bar
-static const tNl3PatchHost *  gHost;
-static void *                 gUser;
-static char                   gPatchPath[1024];
-static int                    gPatchIndex;
-static int                    gPreset;
-static bool                   gPresetEdited;
-static tRectangle             gPrevRect, gNextRect, gLoadRect, gNameRect;
+static const tNl3PatchHost * gHost;
+static void *                gUser;
+static char                  gPatchPath[1024];
+static int                   gPatchIndex;
+static int                   gPreset;
+static bool                  gPresetEdited;
+static tRectangle            gPrevRect, gNextRect, gLoadRect, gNameRect;
 
 // notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
 static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
@@ -175,55 +89,23 @@ static tRectangle draw_held_button(const tRectangle * rect, const char * text, t
 }
 
 // notes §9: the Singles of the file the sound came from, read again only when the file changes
-static uint8_t                gSingles[NL3_MAX_SINGLES][NL3_SINGLE_LENGTH];
-static int                    gSingleCount;
-static char                   gSinglesPath[1024];
+static uint8_t               gSingles[NL3_MAX_SINGLES][NL3_SINGLE_LENGTH];
+static int                   gSingleCount;
+static char                  gSinglesPath[1024];
 
 // notes §10: the sound's name, edited in place as Pulse2Alike's is
 static struct {
     bool     active;
     char     buffer[NL3_SINGLE_NAME_LENGTH + 1];
     uint32_t cursor;
-}                             gNameEdit;
+}                            gNameEdit;
 
-static void menu_action(int index) {
-    gMenuChoice = index;
-}
-
-static void mouse_coord(tCoord * coord) {
-    if (coord != NULL) {
-        *coord = gMouse;
-    }
-}
-
-static bool pointer_captured(void) {
-    return gGrabbed != NULL;
-}
-
-void nl3_draw_init(void) {
-    synthlib_host_init((tSynthLibHost){.mouseCoord = mouse_coord, .pointerCaptured = pointer_captured});
-    synthlib_popups_set_menu_bar(nl3_menu_bar(), nl3_menu_bar_rect);
-    gFontReady = preload_glyph_textures(FONT_PATH, FONT_PRELOAD_SIZE);
-}
-
-void nl3_draw_set_pages(const tNl3Page * pages, uint32_t count) {
-    gPages     = pages;
-    gPageCount = (count < MAX_PAGES) ? count : MAX_PAGES;
-
-    if (gPage >= gPageCount) {
-        gPage = 0;
-    }
-}
-
-static tNl3DialDisplay      gDisplay;
-static tNl3UnitText         gUnits;
-
-static bool                 gClip;
+static bool                  gClip;
 
 // notes §20: the voices before the effects, for the oscilloscope and a meter, and what leaves the plug-in
-static const tSynthLibTap * gTapVoices;
-static const tSynthLibTap * gTapOutput;
-static tSynthLibMeter       gMeterVoices, gMeterLeft, gMeterRight;
+static const tSynthLibTap *  gTapVoices;
+static const tSynthLibTap *  gTapOutput;
+static tSynthLibMeter        gMeterVoices, gMeterLeft, gMeterRight;
 
 void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output) {
     gTapVoices = voices;
@@ -275,52 +157,6 @@ static void draw_levels(void) {
 
 void nl3_draw_set_clip(bool on) {
     gClip = on;
-}
-
-void nl3_draw_set_units(tNl3UnitText units) {
-    gUnits = units;
-}
-
-void nl3_draw_set_display(tNl3DialDisplay display) {
-    gDisplay = display;
-}
-
-void nl3_draw_set_value(uint32_t paramId, double normalized) {
-    if (paramId < MAX_PARAMS) {
-        gValue[paramId] = normalized;
-    }
-}
-
-// notes §17: a parameter's default, from the plug-in's table
-void nl3_draw_set_default(uint32_t paramId, double normalized) {
-    if (paramId < MAX_PARAMS) {
-        gDefault[paramId]    = normalized;
-        gHasDefault[paramId] = true;
-    }
-}
-
-// notes §17: a second press on the same dial within DOUBLE_CLICK_S
-static bool double_clicked(const void * control) {
-    struct timespec now;
-
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    double          seconds = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
-    bool            again   = (control == gLastPressed) && ((seconds - gLastPressAt) < DOUBLE_CLICK_S);
-
-    gLastPressed = again ? NULL : control;
-    gLastPressAt = seconds;
-    return again;
-}
-
-void nl3_draw_set_mouse(double x, double y) {
-    gMouse.x = x;
-    gMouse.y = y;
-    (void)handle_file_browser_mouse_move(gMouse);
-    (void)handle_bank_browser_mouse_move(gMouse);   // its scrollbar drags only while it hears the mouse move
-}
-
-bool nl3_draw_menu_active(void) {
-    return gContextMenu.active || synthlib_popups_modal_active();
 }
 
 // ---- Singles - notes §9 -----------------------------------------------------------------------------------
@@ -981,310 +817,31 @@ static void draw_patch_bar(void) {
     render_text(mainArea, (tRectangle){{x, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
 }
 
-// A button whose label is shrunk to fit it (a mod target's name is wider than its box)
-#define CLIP_COLOUR         {1.0, 0.15, 0.1}
-#define LINK_WARN_COLOUR    {0.85, 0.6, 0.15}
+#define CLIP_COLOUR    {1.0, 0.15, 0.1}
 
-static void fitted_button(tRectangle r, const char * text, tRgb colour, tRgb textColour) {
-    double h = r.size.h;
+// ---- SynthLib's panel ---------------------------------------------------------------------------------------
+// The sections, tabs, envelopes and value menus are SynthLib's synthlibPanelUi; what follows is Nl3Alike's own part
 
-    while ((h > LABEL_MIN_H) && (get_text_width(text, h, eNoCache) > r.size.w)) {
-        h -= 0.5;
-    }
-    // where draw_button puts its own label: the box grows by its margin all round, the text starts a margin in
-    draw_button(mainArea, r, "", colour);
-    set_rgb_colour(textColour);
-    render_text(mainArea, (tRectangle){{r.coord.x + DRAW_BUTTON_MARGIN, r.coord.y + DRAW_BUTTON_MARGIN + ((r.size.h - h) / 2.0)}, {0.0, h}}, text);
+void nl3_draw_set_mouse(double x, double y) {
+    synthlib_panel_ui_pointer(x, y);
+    (void)handle_file_browser_mouse_move((tCoord){x, y});
+    (void)handle_bank_browser_mouse_move((tCoord){x, y});   // its scrollbar drags only while it hears the mouse move
 }
 
-static int32_t step_of(const tNl3Control * c) {
-    long step = lround(gValue[c->paramId] * c->steps);
-
-    return (int32_t)((step < 0) ? 0 : ((step > c->steps) ? c->steps : step));
-}
-
-// notes §19: what SynthLib's envelope view reads the dials through
-static double env_value(uint32_t paramId, void * user) {
+static void draw_before(void * user) {
     (void)user;
-    return (paramId < MAX_PARAMS) ? gValue[paramId] : 0.0;
-}
-
-static int32_t env_steps(uint32_t paramId, void * user) {
-    (void)user;
-    return (paramId < kNl3ParamCount) ? gNl3Params[paramId].stepCount : 127;
-}
-
-static const tEnvValues kEnvValues = {
-    env_value, nl3_env_view_seconds, nl3_env_view_level, env_steps, NULL
-};
-
-static const tPlacedSection * envelope_at(tCoord at, int * point) {
-    for (uint32_t s = 0; s < gPlacedSectionCount; s++) {
-        const tPlacedSection * ps = &gPlacedSections[s];
-
-        if (ps->section->envelope != NULL) {
-            int p = synthlib_envelope_hit(ps->envelope, ps->section->envelope, &kEnvValues, at);
-
-            if (p >= 0) {
-                *point = p;
-                return ps;
-            }
-        }
-    }
-
-    return NULL;
-}
-
-// notes §6: sections flow left to right and wrap onto a new row when the next would not fit
-static void layout(void) {
-    gPlacedCount        = 0;
-    gPlacedSectionCount = 0;
-
-    if ((gPages == NULL) || (gPage >= gPageCount)) {
-        return;
-    }
-    const tNl3Page * page = &gPages[gPage];
-    double           x    = MARGIN_X;
-    double           y    = PAGE_Y;
-
-    for (uint32_t s = 0; (s < page->count) && (gPlacedSectionCount < MAX_PLACED); s++) {
-        const tNl3Section * section = &page->sections[s];
-        uint32_t            columns = (section->envelope != NULL) ? ENV_COLUMNS : 0;
-        double              w       = (section->count + columns) * CONTROL_W;
-
-        if ((x > MARGIN_X) && ((x + w) > (NL3_CANVAS_W - MARGIN_X))) {
-            x  = MARGIN_X;
-            y += ROW_H;
-        }
-        gPlacedSections[gPlacedSectionCount++] = (tPlacedSection){
-            section, x, y, w, {{
-                                   x, y + 22.0
-                               }, {
-                                   (columns * CONTROL_W) - 10.0, HEADING_TO_DIAL + DIAL_SIZE + 12.0 - 22.0
-                               }
-            }
-        };
-
-        for (uint32_t i = 0; (i < section->count) && (gPlacedCount < MAX_PLACED); i++) {
-            double cx = x + ((i + columns) * CONTROL_W);
-
-            gPlaced[gPlacedCount++] = (tPlaced){
-                &section->controls[i], section,
-                {{
-                     cx + ((CONTROL_W - DIAL_SIZE) / 2.0), y + HEADING_TO_DIAL
-                 }, {
-                     DIAL_SIZE, DIAL_SIZE
-                 }
-                },
-                cx
-            };
-        }
-
-        x += w + SECTION_GAP;
-    }
-}
-
-static void value_text(const tNl3Control * c, char * out, size_t len) {
-    int32_t step = step_of(c);
-
-    if (c->names != NULL) {
-        snprintf(out, len, "%s", c->names[step]);
-    } else {
-        snprintf(out, len, "%d", (int)lround(c->plainMin + step));
-    }
-}
-
-// Each title is measured at the height draw_button draws it (TAB_H), centred with TAB_PAD each side; if the tabs
-// would run past the panel, the padding shrinks so they fit (TiAlike has twelve)
-static void draw_tabs(void) {
-    double   x     = MARGIN_X;
-    double   textW[MAX_PAGES];
-    double   total = 0.0;
-    double   pad   = TAB_PAD;
-    uint32_t p     = 0;
-
-    for (p = 0; (p < gPageCount) && (p < MAX_PAGES); p++) {
-        textW[p] = get_text_width(gPages[p].title, TAB_H, eNoCache);
-        total   += textW[p] + (2.0 * DRAW_BUTTON_MARGIN) + ((p > 0) ? TAB_GAP : 0.0);
-    }
-
-    if ((p > 0) && ((total + (2.0 * pad * p)) > (NL3_CANVAS_W - (2.0 * MARGIN_X)))) {
-        pad = fmax(0.0, ((NL3_CANVAS_W - (2.0 * MARGIN_X)) - total) / (2.0 * p));
-    }
-
-    for (p = 0; (p < gPageCount) && (p < MAX_PAGES); p++) {
-        double w      = textW[p] + (2.0 * pad);
-        tRgb   colour = (p == gPage) ? (tRgb)RGB_GREEN_ON : (tRgb)RGB_GREY_7;
-
-        gTabs[p] = (tRectangle){{
-                                    x, TAB_Y
-                                }, {
-                                    w, TAB_H
-                                }
-        };
-        draw_held_button(&gTabs[p], "", colour);
-        set_rgb_colour(contrasting_text_colour(colour));
-        render_text(mainArea, (tRectangle){{x + DRAW_BUTTON_MARGIN + pad, TAB_Y + DRAW_BUTTON_MARGIN}, {0.0, TAB_H}}, gPages[p].title);
-        x       += w + TAB_GAP;
-    }
-}
-
-// A label or a value, drawn smaller where it would run into the next control's
-static void fitted_text(double x, double y, const char * text) {
-    double h = LABEL_H;
-
-    while ((h > LABEL_MIN_H) && (get_text_width(text, h, eNoCache) > (CONTROL_W - LABEL_CLEAR))) {
-        h -= 0.5;
-    }
-    render_text(mainArea, (tRectangle){{x, y + (LABEL_H - h)}, {0.0, h}}, text);
-}
-
-void nl3_draw_frame(int pixelWidth, int pixelHeight) {
-    char text[64];
-
-    if ((pixelWidth <= 0) || (pixelHeight <= 0)) {
-        return;
-    }
-    render_backend_set_surface(pixelWidth, pixelHeight);
-    set_render_width(pixelWidth);
-    set_render_height(pixelHeight);
-    gGlobalGuiScale = (double)pixelWidth / NL3_CANVAS_W;
-    render_backend_clear((tRgb)RGB_BACKGROUND_GREY);
-
-    if (!gFontReady) {
-        render_backend_flush();
-        return;
-    }
-    set_rgb_colour((tRgb){0.95, 0.95, 0.97});
-    render_text(mainArea, (tRectangle){{MARGIN_X, TITLE_Y}, {0.0, 18.0}}, "Nl3Alike");
-    fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP", gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
-                  gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-
-    draw_tabs();
+    synthlib_panel_ui_fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP",
+                                    gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
+                                    gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
     draw_levels();
-    layout();
     draw_patch_bar();
-
-    for (uint32_t s = 0; s < gPlacedSectionCount; s++) {
-        tPlacedSection * ps = &gPlacedSections[s];
-
-        set_rgb_colour((tRgb)RGB_WHITE);
-        render_text(mainArea, (tRectangle){{ps->x, ps->y}, {0.0, 12.0}}, ps->section->title);
-        set_rgb_colour((tRgb)RGB_GREY_5);
-        render_line(mainArea, (tCoord){ps->x, ps->y + 15.0}, (tCoord){ps->x + ps->w - 6.0, ps->y + 15.0}, 1.0);
-
-        if (ps->section->envelope != NULL) {   // notes §19
-            int  hover = -1;
-            bool held  = (gEnvGrabbed != NULL) && (gEnvGrabbed->section == ps->section);
-
-            if (!held && (gEnvGrabbed == NULL) && (envelope_at(gMouse, &hover) != ps)) {
-                hover = -1;
-            }
-            synthlib_envelope_draw(ps->envelope, ps->section->envelope, &kEnvValues,
-                                   (tRgb){ps->section->colour[0], ps->section->colour[1], ps->section->colour[2]}, hover, held ? gEnvPoint : -1);
-        }
-    }
-
-    for (uint32_t i = 0; i < gPlacedCount; i++) {
-        tPlaced *           pc     = &gPlaced[i];
-        const tNl3Control * c      = pc->control;
-        tRgb                colour = {pc->section->colour[0], pc->section->colour[1], pc->section->colour[2]};
-
-        set_rgb_colour((tRgb)RGB_GREY_7);
-        fitted_text(pc->x, pc->dial.coord.y - 14.0, c->label);
-        int32_t             shown  = step_of(c);
-
-        value_text(c, text, sizeof(text));
-
-        if ((c->kind == eTiControlDial) && (gUnits != NULL)) {
-            (void)gUnits(c->paramId, gValue, text, sizeof(text));
-        }
-
-        // notes §8
-        if ((gDisplay != NULL) && gDisplay(c->paramId, gValue, &shown, text, sizeof(text))) {
-            shown = (shown < 0) ? 0 : ((shown > c->steps) ? c->steps : shown);
-        }
-
-        if (is_off_on(c)) {                                              // notes §16: lit in the section's colour when on
-            bool on  = !off_name(c->names[(shown > 0) ? 1 : 0]);
-            tRgb lit = on ? colour : synthlib_button_off_colour(colour); // notes §16
-
-            if (on && (c->paramId == kNl3ParamHwLink) && (nl3_hw_port()[0] == '\0')) {   // notes §16: Link on with no output
-                lit = (tRgb)LINK_WARN_COLOUR;
-                snprintf(text, sizeof(text), "%s", "NO PORT");
-            }
-            lit = synthlib_button_held(pc) ? synthlib_button_held_colour(lit) : lit;
-            fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, lit,
-                          on ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-        } else if (c->kind == eTiControlChoice) {
-            fitted_button((tRectangle){{pc->x, pc->dial.coord.y + ((DIAL_SIZE - BUTTON_H) / 2.0)}, {CONTROL_W - 6.0, BUTTON_H}}, text, synthlib_button_held(pc) ? synthlib_button_held_colour(colour) : colour, (tRgb)RGB_BLACK);
-        } else {
-            render_dial(mainArea, pc->dial, (uint32_t)shown, (uint32_t)c->steps + 1u, 0, colour);
-            set_rgb_colour((tRgb)RGB_WHITE);
-            fitted_text(pc->x, pc->dial.coord.y + DIAL_SIZE + 6.0, text);
-        }
-    }
-
-    render_menu_bar(nl3_menu_bar(), nl3_menu_bar_rect());
-    draw_read_progress();
-    SYNTHLIB_UPDATE_TICK("Nl3Alike", "chrispurusha/AllAlike");
-    synthlib_popups_tick();
-    synthlib_popups_render();  // menus, the file browser and dialogues, front-most last
-    render_backend_flush();
 }
 
-static const tPlaced * hit(double x, double y) {
-    for (uint32_t i = 0; i < gPlacedCount; i++) {
-        tPlaced * pc = &gPlaced[i];
+// notes §10: a press on the name edits it; anywhere else while editing keeps the edit, then acts as usual
+static bool press(void * user, tCoord at) {
+    (void)user;
 
-        if ((x >= pc->x) && (x < pc->x + CONTROL_W) && (y >= pc->dial.coord.y - 16.0) && (y < pc->dial.coord.y + DIAL_SIZE + 20.0)) {
-            return pc;
-        }
-    }
-
-    return NULL;
-}
-
-static void open_value_menu(const tPlaced * pc) {
-    const tNl3Control * c       = pc->control;
-    int                 count   = (c->steps + 1 < MENU_MAX) ? (c->steps + 1) : MENU_MAX;
-    bool                narrow  = count > MENU_LONG;
-    uint32_t            columns = narrow ? MENU_LONG_COLUMNS : (uint32_t)((count + MENU_ROWS_PER_COLUMN - 1) / MENU_ROWS_PER_COLUMN);
-
-    for (int i = 0; i < count; i++) {
-        gMenuItems[i] = (tMenuItem){
-            .label = c->names[i], .colour = (tRgb)MENU_BG, .action = menu_action, .param = (uint32_t)i
-        };
-    }
-
-    gMenuItems[count] = (tMenuItem){
-        .label = NULL, .action = NULL
-    };
-    gMenuFor          = c;
-    gMenuChoice       = -1;
-    open_context_menu(below_rect(pc->dial), gMenuItems, columns, narrow ? MENU_NARROW_W : MENU_CELL_W);
-}
-
-// notes §2
-bool nl3_draw_press(double x, double y, tNl3Edit * edit, bool * grabbed) {
-    *grabbed       = false;
-    edit->paramId  = UINT32_MAX;
-    edit->paramId2 = UINT32_MAX;
-
-    // notes §5: the popups first, front to back - a dialogue or the file browser takes every press, a menu the
-    // presses on it, the menu bar its own; a press anywhere else while a menu is open only closes it
-    if (synthlib_popups_dispatch_click((tCoord){x, y}, mouseButtonLeftDown)) {
-        return true;
-    }
-
-    if (gContextMenu.active) {
-        close_context_menu();
-        gMenuFor = NULL;
-        return true;
-    }
-
-    // notes §10: a press on the name edits it; anywhere else while editing keeps the edit, then acts as usual
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gNameRect))) {
+    if (within_rectangle(at, draw_button_bounds(gNameRect))) {
         if (!gNameEdit.active) {
             name_edit_begin();
         }
@@ -1294,227 +851,79 @@ bool nl3_draw_press(double x, double y, tNl3Edit * edit, bool * grabbed) {
     if (gNameEdit.active) {
         name_edit_commit();
     }
+    const tRectangle * buttons[] = {&gPrevRect, &gNextRect, &gLoadRect};
 
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gPrevRect))) {
-        synthlib_button_press(&gPrevRect);
-        return true;
-    }
-
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gNextRect))) {
-        synthlib_button_press(&gNextRect);
-        return true;
-    }
-
-    if (within_rectangle((tCoord){x, y}, draw_button_bounds(gLoadRect))) {
-        synthlib_button_press(&gLoadRect);
-        return true;
-    }
-
-    for (uint32_t p = 0; p < gPageCount; p++) {
-        if (within_rectangle((tCoord){x, y}, draw_button_bounds(gTabs[p]))) {
-            synthlib_button_press(&gTabs[p]);
+    for (int i = 0; i < 3; i++) {
+        if (within_rectangle(at, draw_button_bounds(*buttons[i]))) {
+            synthlib_button_press(buttons[i]);
             return true;
         }
     }
 
-    layout();
-    edit->paramId2 = UINT32_MAX;
-
-    int                    point = -1;
-    const tPlacedSection * env   = envelope_at((tCoord){x, y}, &point);
-
-    if (env != NULL) {   // notes §19: the point follows the pointer, which stays in view
-        gEnvGrabbed = env;
-        gEnvPoint   = point;
-        gEnvGrabAt  = (tCoord){
-            x, y
-        };
-        *grabbed    = true;
-        return true;
-    }
-    const tPlaced *        pc    = hit(x, y);
-
-    if (pc == NULL) {
-        return false;
-    }
-
-    if (is_toggle(pc->control)) {   // notes §16: flips on the release (nl3_draw_release)
-        synthlib_button_press(pc);
-        return true;
-    }
-
-    if (pc->control->kind == eTiControlChoice) {
-        open_value_menu(pc);
-        gOpeningClick = true;
-        gOpeningAt    = (tCoord){
-            x, y
-        };
-        return true;
-    }
-
-    if (double_clicked(pc->control) && gHasDefault[pc->control->paramId]) {   // notes §17
-        edit->paramId         = pc->control->paramId;
-        edit->normalized      = gDefault[pc->control->paramId];
-        gValue[edit->paramId] = edit->normalized;
-        return true;
-    }
-    gGrabbed   = pc->control;
-    gGrabValue = gValue[pc->control->paramId];
-    gGrabDial  = pc->dial;
-    *grabbed   = true;
-    return true;
+    return false;
 }
 
-bool nl3_draw_drag_by(double dx, double dy, tNl3Edit * edit) {
-    edit->paramId2            = UINT32_MAX;
+static bool release(void * user, const void * held, tCoord at) {
+    (void)user;
 
-    // up or right raises it, as the Controls menu chose
-    double move = (nl3_dial_mode() == eDialModeHorizontal) ? dx : -dy;
-
-    if (shift_modifier_held()) {
-        move *= DRAG_FINE;   // notes §18: Shift for fine adjustment
+    if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
+        step_patch(-1);
+    } else if (synthlib_button_clicked(held, &gNextRect, draw_button_bounds(gNextRect), at)) {
+        step_patch(1);
+    } else if (synthlib_button_clicked(held, &gLoadRect, draw_button_bounds(gLoadRect), at)) {
+        nl3_draw_load_preset_browser();
     }
-
-    if (gGrabbed == NULL) {
-        return false;
-    }
-    gGrabValue                = fmin(1.0, fmax(0.0, gGrabValue + (move / DRAG_PIXELS)));
-    edit->paramId             = gGrabbed->paramId;
-    edit->normalized          = gGrabValue;
-    gValue[gGrabbed->paramId] = gGrabValue;
-    return true;
+    return (held == &gPrevRect) || (held == &gNextRect) || (held == &gLoadRect);
 }
 
-// notes §4: Rotary - the pointer stays, and the dial takes its angle
-bool nl3_draw_drag_to(double x, double y, tNl3Edit * edit) {
-    edit->paramId2 = UINT32_MAX;
-
-    if (gEnvGrabbed != NULL) {   // notes §19
-        tEnvEdit edits[2];
-        int      n = synthlib_envelope_drag(gEnvGrabbed->envelope, gEnvGrabbed->section->envelope, &kEnvValues, gEnvPoint, gEnvGrabAt,
-                                            (tCoord){x, y}, shift_modifier_held(), edits);
-
-        if (n == 0) {
-            return false;
-        }
-        edit->paramId            = edits[0].paramId;
-        edit->normalized         = edits[0].normalized;
-        gValue[edits[0].paramId] = edits[0].normalized;
-
-        if (n > 1) {
-            edit->paramId2           = edits[1].paramId;
-            edit->normalized2        = edits[1].normalized;
-            gValue[edits[1].paramId] = edits[1].normalized;
-        }
-        return true;
-    }
-
-    if ((gGrabbed == NULL) || (gGrabbed->steps <= 0)) {
-        return false;
-    }
-    uint32_t range = (uint32_t)gGrabbed->steps + 1;
-
-    gGrabValue                = (double)angle_to_value(calculate_mouse_angle((tCoord){x, y}, gGrabDial), range) / (double)gGrabbed->steps;
-    edit->paramId             = gGrabbed->paramId;
-    edit->normalized          = gGrabValue;
-    gValue[gGrabbed->paramId] = gGrabValue;
-    return true;
+static bool key(void * user, int glfwKey, unsigned int codepoint) {
+    (void)user;
+    return gNameEdit.active && name_edit_key(glfwKey, codepoint);
 }
 
-// A release ends a drag, and is where a menu's choice is taken (the press opened it, the release on an item picks)
-void nl3_draw_release(double x, double y, tNl3Edit * edit) {
-    edit->paramId  = UINT32_MAX;
-    edit->paramId2 = UINT32_MAX;
-    gGrabbed       = NULL;
-    gEnvGrabbed    = NULL;
-    gEnvPoint      = -1;
-    gMenuChoice    = -1;
+// notes §16: Link on but not working - amber, saying why
+static const char * warning(void * user, uint32_t paramId) {
+    (void)user;
 
-    // notes §1 (SynthLib buttonPress.h): a button acts on the release that lands on it
-    tCoord       at   = {x, y};
-    const void * held = synthlib_button_release();
-
-    if (held != NULL) {
-        if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
-            step_patch(-1);
-        }
-
-        if (synthlib_button_clicked(held, &gNextRect, draw_button_bounds(gNextRect), at)) {
-            step_patch(1);
-        }
-
-        if (synthlib_button_clicked(held, &gLoadRect, draw_button_bounds(gLoadRect), at)) {
-            nl3_draw_load_preset_browser();
-        }
-
-        for (uint32_t p = 0; p < gPageCount; p++) {
-            if (synthlib_button_clicked(held, &gTabs[p], draw_button_bounds(gTabs[p]), at)) {
-                gPage = p;
-            }
-        }
-
-        // notes §16: an Off/On button flips if the release lands on it
-        for (uint32_t i = 0; i < gPlacedCount; i++) {
-            const tPlaced * pc = &gPlaced[i];
-
-            if ((held == pc) && (hit(x, y) == pc)) {
-                edit->paramId                = pc->control->paramId;
-                edit->normalized             = (gValue[pc->control->paramId] >= 0.5) ? 0.0 : 1.0;
-                gValue[pc->control->paramId] = edit->normalized;
-            }
-        }
-
-        return;
+    if (paramId != kNl3ParamHwLink) {
+        return NULL;
     }
 
-    // notes §3: the release of the click that opened a menu is not a choice, even where the menu was moved up
-    // to fit and so opened under the pointer
-    if (gOpeningClick) {
-        gOpeningClick = false;
-
-        if (gContextMenu.active && (fabs(x - gOpeningAt.x) <= OPENING_RELEASE_SLOP) && (fabs(y - gOpeningAt.y) <= OPENING_RELEASE_SLOP)) {
-            return;
-        }
+    if (nl3_hw_port()[0] == '\0') {
+        return "NO PORT";
     }
-
-    if (synthlib_popups_dispatch_click((tCoord){x, y}, mouseButtonLeftUp) && (gMenuChoice >= 0) && (gMenuFor != NULL)) {
-        edit->paramId             = gMenuFor->paramId;
-        edit->normalized          = (double)gMenuChoice / gMenuFor->steps;
-        gValue[gMenuFor->paramId] = edit->normalized;
-    }
-
-    if (!gContextMenu.active) {
-        gMenuFor = NULL;
-    }
+    return NULL;
 }
 
-void nl3_draw_scroll(double dy) {
-    // the browsers count rows, the wheel logical units
-    if (!synthlib_popups_dispatch_scroll(-dy / 20.0) && gContextMenu.active) {
-        context_menu_scroll(dy / 20.0);
-    }
+static void tick(void) {
+    draw_read_progress();
+    SYNTHLIB_UPDATE_TICK("Nl3Alike", "chrispurusha/AllAlike");
 }
 
-bool nl3_draw_key(int glfwKey, unsigned int codepoint, bool isRepeat) {
-    int action = isRepeat ? GLFW_REPEAT : GLFW_PRESS;
+static tSynthLibPanelUi gPanelUi = {
+    .product     = "Nl3Alike",
+    .canvasWidth = NL3_CANVAS_W,
+    .tabsTop     = TAB_Y,
+    .sectionsTop = PAGE_Y,
+    .paramCount  = kNl3ParamCount,
+    .envSeconds  = nl3_env_view_seconds,
+    .envLevel    = nl3_env_view_level,
+    .tick        = tick,
+    .hooks       = {
+        .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning,
+    },
+};
 
-    if (gNameEdit.active && !synthlib_popups_modal_active()) {
-        return name_edit_key(glfwKey, codepoint);
+// The pages, and the hooks that turn a dial's value into its text, before the panel starts
+void nl3_draw_init(const tNl3Page * pages, uint32_t pageCount, tNl3UnitText units, tNl3DialDisplay display) {
+    gPanelUi.pages         = pages;
+    gPanelUi.pageCount     = pageCount;
+    gPanelUi.menuBar       = nl3_menu_bar();
+    gPanelUi.hooks.units   = units;
+    gPanelUi.hooks.display = display;
+    synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
+
+    for (uint32_t i = 0; i < kNl3ParamCount; i++) {
+        synthlib_panel_ui_set_steps(i, gNl3Params[i].stepCount);
     }
-
-    if ((glfwKey == GLFW_KEY_ESCAPE) && gContextMenu.active && !synthlib_popups_modal_active()) {
-        close_context_menu();
-        gMenuFor = NULL;
-        return true;
-    }
-
-    if (glfwKey != GLFW_KEY_UNKNOWN) {
-        return synthlib_popups_dispatch_key(glfwKey, 0, action);
-    }
-    return (codepoint >= 0x20u) && (codepoint != 0x7Fu) && synthlib_popups_dispatch_char(codepoint);
-}
-
-// notes §19: an envelope's point keeps the pointer in view, whatever the dials do
-bool nl3_draw_keeps_pointer(void) {
-    return gEnvGrabbed != NULL;
 }

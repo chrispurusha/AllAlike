@@ -113,6 +113,12 @@ Off path, a lone saw: the harmonics identical, the energy between them down 7-22
 Soften 64, where the instrument aliases most (-47 to -56 dB), comes down to -63 to -73. It costs four oscillator
 steps and a 48-tap sum per oscillator a sample. Stored 0 = Off, 1 = On.
 
+## 17a. The low-pass's sum (2026-12-13)
+The history is a ring of 48, and the sum runs from its oldest sample. Indexing every tap with `% 48` cost an integer
+divide a tap; the sum now reads the ring as two straight runs, the oldest to the end and then the start, in the same
+order, so the output is byte-identical (42 presets as three-note chords, Anti-alias On and Off). About 15% off a busy
+preset with Anti-alias On on an M4.
+
 ## 18. FM
 The FM 1x3, FM 2x3 and FM Noise switches each turn a mixer slot into frequency modulation of Osc 3: Osc 1, Osc 2 or
 the noise modulates it, at the slot's own level (1x3, 2x3, Noise) as the depth, and that slot is then not heard as ring

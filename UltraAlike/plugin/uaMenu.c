@@ -26,6 +26,7 @@
 #include "contextMenu.h"
 #include "alertDialog.h"
 
+#include "synthlibPanelUi.h"
 #include "uaDraw.h"
 #include "uaMenu.h"
 #include "uaPrefs.h"
@@ -78,10 +79,6 @@ static void open_file_menu(tCoord anchor) {
 
 // ---- Controls ---------------------------------------------------------------------------------------------
 
-static void action_dial_mode(int index) {
-    ua_set_dial_mode((tDialMode)gContextMenu.items[index].param);
-}
-
 static void action_tails(int index) {
     (void)index;
     ua_draw_set_tails(!ua_draw_tails());
@@ -92,45 +89,17 @@ static void action_audition(int index) {
     ua_set_audition_on_browse(!ua_audition_on_browse());
 }
 
-static void action_look_classic(int index) {
-    (void)index;
-    ua_set_knob_style(eDialStyleClassic);
-}
-
-static void action_look_shaded(int index) {
-    (void)index;
-    ua_set_knob_style(eDialStyleShaded);
-}
-
-// "* " marks the one in force, as the sibling editors' Controls menus do
+// SynthLib's Controls menu, then UltraAlike's own; "* " marks the one in force
 static void open_controls_menu(tCoord anchor) {
-    static tMenuItem items[8];
-    tDialMode        mode = ua_dial_mode();
+    tMenuItem items[2];
 
     items[0] = (tMenuItem){
-        (mode == eDialModeRotary) ? "* Rotary" : "Rotary", ITEM, action_dial_mode, eDialModeRotary, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        (mode == eDialModeVertical) ? "* Vertical" : "Vertical", ITEM, action_dial_mode, eDialModeVertical, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        (mode == eDialModeHorizontal) ? "* Horizontal" : "Horizontal", ITEM, action_dial_mode, eDialModeHorizontal, NULL, 0, 0.0,
-        NULL
-    };
-    items[3] = (tMenuItem){
-        (dial_style() == eDialStyleClassic) ? "* Classic Look" : "Classic Look", ITEM, action_look_classic, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        (dial_style() == eDialStyleShaded) ? "* Shaded Look" : "Shaded Look", ITEM, action_look_shaded, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = (tMenuItem){
         ua_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
     };
-    items[6] = (tMenuItem){
+    items[1] = (tMenuItem){
         ua_draw_tails() ? "* Tails" : "Tails", ITEM, action_tails, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
+    synthlib_panel_ui_open_controls_menu_with(anchor, items, 2);
 }
 
 // ---- Help -------------------------------------------------------------------------------------------------
@@ -185,22 +154,9 @@ static void open_help_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-static const tMenuBarItem gMenuBar[] = {
+const tMenuBarItem gUaMenuBar[] = {
     {"File",     open_file_menu    },
     {"Controls", open_controls_menu},
     {"Help",     open_help_menu    },
     {NULL,       NULL              },
 };
-
-const tMenuBarItem * ua_menu_bar(void) {
-    return gMenuBar;
-}
-
-tRectangle ua_menu_bar_rect(void) {
-    return (tRectangle){{
-                            0.0, 0.0
-                        }, {
-                            UA_CANVAS_W, UA_MENU_BAR_H
-                        }
-    };
-}

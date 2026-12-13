@@ -25,6 +25,7 @@
 #include "emuBank.h"
 #include "uaEosEnv.h"
 #include "uaEnvelope.h"
+#include "uaFilter.h"
 #include "uaVoice.h"
 
 #define UA_BANK_VOICES    (64)
@@ -44,6 +45,7 @@ typedef struct {
     double             fadeStep;
     tUaEosEnvelope     amp;        // notes §6: its amplifier envelope, the dials' edits included
     tUaEosEnvState     env;
+    tUaFilter          filter;     // notes §15: its voice's filter, from the bank
     uint8_t            note;
     bool               pedalHeld;  // notes §9: its key is up, the sustain pedal holds it
     bool               active;

@@ -1,5 +1,14 @@
 # nl3Draw.c - the editor panel
 
+Since 2026-12-13 the page tabs, the sections of dials, list buttons and Off/On buttons, the envelope drawings, the
+value menus, double-click reset, Shift-drag, the one-to-one gold, the Link button's amber, the Controls menu and the
+dial-mode and look prefs are SynthLib's table-driven panel, `synthlibPanelUi` (its notes:
+`SynthLib/Docs/code-notes/synthlibPanelUi.md`, §9-13 for the pages, envelopes, text hooks, gold and long lists).
+What stays in `nl3Draw.c` is Nl3Alike's own part, given to the panel as hooks: the CLIP light, the meters and
+oscilloscope, the patch bar with its name field and presets, the hardware read, and the Link button's reason. The
+sections below that describe the dials, tabs and envelopes now describe SynthLib's code; their numbers are kept
+because the code still points at some of them.
+
 ## 1. Where it comes from
 Pulse2Alike's panel (`p2Draw.c`): the page tabs, sections of dials and list buttons, the menu bar, SynthLib's
 popups, and since 2026-10-27 its patch bar, name field and presets. Not here: its hardware link, backup and

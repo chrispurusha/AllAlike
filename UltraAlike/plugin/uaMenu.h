@@ -20,9 +20,6 @@
 
 #include "menuBar.h"
 
-#define UA_MENU_BAR_H    (20.0)
-
-const tMenuBarItem * ua_menu_bar(void);
-tRectangle ua_menu_bar_rect(void);
+extern const tMenuBarItem gUaMenuBar[];   // File and Help UltraAlike's; Controls SynthLib's with UltraAlike's items added
 
 #endif // __UA_MENU_H__

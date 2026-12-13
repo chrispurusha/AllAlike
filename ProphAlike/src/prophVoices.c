@@ -606,7 +606,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 bool                   fm3 = fm && (o == 2); // notes §18: Osc 3 is the one modulated
 
                 if (v->clean) {   // notes §17: the same law at four times the rate, then the low-pass back down
-                    double * h  = vc->cleanHist[o];
+                    double * h    = vc->cleanHist[o];
 
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
                         if (o == 0) {   // OSC 1, the Standard oscillator
@@ -626,11 +626,17 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                         vc->phase[o]                           += (vc->phase[o] < -1.0) ? 2.0 : 0.0; // a step through zero runs backwards
                     }
 
-                    double   y  = 0.0;
-                    uint32_t at = (vc->cleanAt + CLEAN_FACTOR) % PROPH_CLEAN_TAPS;   // the oldest sample
+                    double   y    = 0.0;
+                    uint32_t at   = (vc->cleanAt + CLEAN_FACTOR) % PROPH_CLEAN_TAPS; // the oldest sample
 
-                    for (int n = 0; n < PROPH_CLEAN_TAPS; n++) {
-                        y += gCleanFir[n] * h[(at + n) % PROPH_CLEAN_TAPS];
+                    uint32_t wrap = PROPH_CLEAN_TAPS - at;                           // notes §17a: the ring in two straight runs, summed in the same order
+
+                    for (uint32_t n = 0; n < wrap; n++) {
+                        y += gCleanFir[n] * h[at + n];
+                    }
+
+                    for (uint32_t n = wrap; n < PROPH_CLEAN_TAPS; n++) {
+                        y += gCleanFir[n] * h[n - wrap];
                     }
 
                     wave[o] = y;

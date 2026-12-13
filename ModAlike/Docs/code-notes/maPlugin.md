@@ -12,7 +12,7 @@
    which a host reports as a plug-in that would not load.
 7. **Dial text** is the wire value 0-127 for now.
 8. **State**: the wrapper saves the parameters; the plug-in's own block is a four-byte marker kept for later use.
-9. **The editor** is SynthLib's panel view drawing `maDraw.c` (§15).
+9. **The editor** is SynthLib's panel view drawing SynthLib's table-driven panel, `synthlibPanelUi` (§15).
 10. **Refusals** from the engine library while building are a fault in this file, never the user's: logged to
     `/tmp/modalike.log` (`touch /tmp/modalike-log`). The first build named the Chorus "Chorus" - its short name is
     StChorus - and the refusal went unseen until this was added.
@@ -30,9 +30,11 @@
     and the Phaser's sides came out a block apart (intermittently - two runs in six, once the Chorus became the
     default and the test's first change was a rebuild). So the request is repeated every 50 ms for 200 ms: one lands
     after both. Re-making a link that already holds changes nothing. Not for the Chorus.
-15. **The panel**: `kSections` lays it out - EFFECT, PHASER, CHORUS, FLANGER on the first row, STEREO and OUTPUT on
-    the second. A section's `onlyWhen` names its Effect entry, so the two effects not in use draw grey. The panel
-    reads every parameter from the host at each sync and edits through `synthlib_plugin_param_edited()`.
+15. **The panel** is SynthLib's `synthlibPanelUi` (its notes: `SynthLib/Docs/code-notes/synthlibPanelUi.md`) since
+    2026-12-13; it was this product's `maDraw.c`/`maPrefs.c`, the first Alike moved over. `kSections` lays it out -
+    EFFECT, PHASER, CHORUS, FLANGER on the first row, STEREO and OUTPUT on the second. A section's `lit` names its
+    Effect entry, so the two effects not in use draw grey. The panel reads every parameter from the host at each sync
+    and edits through `synthlib_plugin_param_edited()`. `maMenu.c` keeps only the Help menu; Controls is SynthLib's.
 16. **Engine Rate** calls `g2am_set_economy()`; the latency changes with it, and the host is told from the apply
     thread. The engine clears the patch's state on the switch, so the LFO link is asked for again on every poll for
     100 ms (MA_LINK_AFTER_RATE), past that reset.

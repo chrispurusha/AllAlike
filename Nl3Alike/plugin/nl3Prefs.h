@@ -19,18 +19,13 @@
 #ifndef __TI_PREFS_H__
 #define __TI_PREFS_H__
 
-#define NL3_PREF_DIAL_MODE    "dialMode"
-#define NL3_PREF_HW_PORT      "hardwarePort"
+#define NL3_PREF_HW_PORT    "hardwarePort"
 
 #include "synthlibTypes.h"
 #include "utilsGraphics.h"
 
-void nl3_prefs_init(void);    // once per process; restores the drag mode
+void nl3_prefs_init(void);    // once per process; SynthLib's panel restores the drag mode and look
 
-// the plug-in's own, since SynthLib's plug-in stubs keep no dial mode
-tDialMode nl3_dial_mode(void);
-void nl3_set_dial_mode(tDialMode mode);    // and saves it
-void nl3_set_knob_style(tDialStyle style);    // Classic or Shaded knobs, applied and saved
 
 // The MIDI output the instrument hangs from, by name; "" none. Machine-wide, not per project.
 const char * nl3_hw_port(void);

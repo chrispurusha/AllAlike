@@ -29,3 +29,5 @@ Built but not yet checked in a host or against the instrument. Confirmed: delete
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Tails (Controls > Tails): with it On, change sound mid-note with a long release - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
+- Panel now SynthLib's synthlibPanelUi (2026-12-13): dials drag in each mode, double-click resets, lists and toggles, layer and page tabs, Mute/Clear, Prev/Next/Load/Play/Reset, arrows and Space, Controls menu (shared items and this product's); a greyed control does nothing; editor otherwise pixel-identical
+- Modulated filters (2026-12-13): play the owner's list of modulated-filter presets on UltraAlike and the E5000 once the cutoff modulation is in

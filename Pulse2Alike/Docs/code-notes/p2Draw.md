@@ -1,5 +1,12 @@
 # p2Draw.c / p2Draw.h - notes
 
+Since 2026-12-13 the page tabs, the sections of dials, list buttons and Off/On buttons, the envelope drawings, the
+value menus, double-click reset, Shift-drag, the Controls menu and the dial-mode and look prefs are SynthLib's
+table-driven panel, `synthlibPanelUi` (its notes: `SynthLib/Docs/code-notes/synthlibPanelUi.md`, §9-14). What stays
+in `p2Draw.c` is Pulse2Alike's own part, given to the panel as hooks: the CLIP light after the title, the meters and oscilloscope, the patch bar (lined up with the AMP tab), the backup progress, the arpeggiator's step grid and its menus, and the Link button's BUSY. The sections below that describe the dials,
+tabs, menus and envelopes now describe SynthLib's code; their numbers are kept because the code still points at some
+of them.
+
 The editor panel, drawn through SynthLib's renderer with SynthPatchLibEdit's look: dark grey, section headings with a
 rule, `render_dial()` for continuous controls, and `draw_button()` for lists, which step on each click. It is
 hosted by SynthLib's `synthlibPanelView`, as MidiSyncTool's and GenBridge's panels are.
