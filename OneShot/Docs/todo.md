@@ -3,6 +3,7 @@
 One line per item.
 
 ## Next
+- Kick body generator (owner 2026-12-14, next session): a per-layer Source, Sample or Kick body - a synthesised body with its own dials (start and end pitch, pitch decay, attack/hold/decay, curve, drive), under a sample layer kept to its click (short Decay, Low Cut); a preset can then carry the body as dials, not a recording. Fit it against recorded bodies with known settings
 - Same Note: Stack / Piano (CT 2026-11-17, for the sustain pedal; as UltraAlike's, same name and help text): with Voices Poly, Piano cuts a note's own last hit when the same note comes again, other notes still overlap; default Stack (today's Poly)
 - Wave display: a view-only zoom on its own button - the display scaled to fill the view whatever Normalise is, the sound unchanged (Normalise itself BUILT 11-16 and the display follows it, osSample notes §7)
 - Level meter in the space right of Trim and Curve: peak hold as well as the running level
