@@ -1,7 +1,7 @@
 # Feature status
 
 Where each plug-in stands: what is **missing**, what is **built but needs more work**, and what is **built but not
-yet checked** in a host or against the instrument. Updated 2026-11-22. This overview covers all eight plug-ins; detailed
+yet checked** in a host or against the instrument. Updated 2026-12-14. This overview covers all eight plug-ins; detailed
 per-product status is summarized below and the working lists remain in each product's `Docs/`.
 
 This is a summary for planning. The working lists stay in each plug-in's `Docs/todo.md` (one line per item) and
@@ -14,12 +14,24 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | TiAlike | Ready for beta (owner, 2026-11-14): voice nearly complete, effects partly | One Single per instance, a voice limit, no Multi |
 | Sn2Alike | Nearly ready for beta (owner, 2026-11-14) | One program per instance (to confirm), no performances yet |
 | Nl3Alike | Beta (owner, 2026-11-22): most of it plays; LFO clock, Mono and two waves, Transpose and a few switches do nothing yet | One Program per instance |
-| UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; no filters or modulation | One preset or loose sample per instance |
+| UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; lowpass filters, envelopes, LFOs and most cords since 2026-12-13 | One preset or loose sample per instance |
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Early: Filter 1 exact; the oscillators and the rest placeholders | Instrument placeholder |
 
 ## Across all of them
+
+Built across them this week (2026-12-14):
+
+- **Asleep when silent**: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop the engine 3 s after the output falls below
+  -100 dB with no voice or tail left (TiAlike: nor its arpeggiator running), and a fresh instance starts asleep; Pulse2Alike
+  and OneShot already cost about 1 us a block silent. On the MPC Live, Sn2Alike's idle fell from 25% to 10% (the
+  rest is the host's). Each product's `code-notes/<product>Plugin.md` has the details.
+- **Cheaper held notes, sound unchanged**: Sn2Alike keeps each oscillator's stretch while its inputs hold (-16%),
+  Pulse2Alike its filter coefficients (-16%); both bit-identical.
+- **MPC builds** of all seven instruments (`./do-mpc`, `./mpc-install`; `Docs/mpc.md`), with MPC-only defaults:
+  Anti-alias Off (Sn2Alike, Nl3Alike, ProphAlike), Headroom 0 dB, Same Note Piano, a shorter resampler. OneShot and
+  UltraAlike choose their sample or bank there from a program list read from the drive.
 
 Missing everywhere, or built in one and wanted in the others:
 
@@ -227,6 +239,12 @@ Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a reproduction in
 - **Polarity**: the E5000's main outputs are inverted (its sub outputs are not); Normal (default, corrected) or Inverted.
 - **Sustain pedal** (CC 64), **pitch bend** (bends sounding notes; Bend range 0-12, default 2) and **mod wheel** (received, drives nothing yet).
 - A loose WAV plays as a one-voice preset through the same voice.
+- **Filter and modulation** (2026-12-13): 2-, 4- and 6-pole lowpasses with the filter envelope, LFOs, key,
+  velocity, wheels and pressure on cutoff and Q; velocity, key and DC to level and pan (with a Pan Bug switch for
+  EOS 4.70); cords to pitch, fine pitch, other cords' amounts and the amp envelope's rates; the auxiliary envelope,
+  envelope-rate cords and lags. An Emulator X bank's filter and fine tuning are read (2026-12-14).
+- **MPC build** (2026-12-14): a hidden Bank parameter, the MPC's program list, lists `AllAlike Samples/UltraAlike`
+  on the drive; a shorter resampling kernel there (one pad voice about 60% cheaper).
 - **Voices** (2026-11-16): Voice Limit (1-64, the E5000's 64 by default), Steal (Released - the quietest voice whose key is up - or Oldest) and Same Note (Piano by default, fading the key's last voice - the better choice with a sustain pedal; or Stack, as the E5000: a repeated key adds a voice, measured) on GLOBAL; voices decayed under -100 dB are let go. Which voice the E5000 itself steals is still to measure.
 
 **Needs more work**
@@ -236,7 +254,7 @@ Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a reproduction in
 - The waveform's envelope overlay still draws from the old dials.
 
 **Missing**
-- Filter (Z-plane) and auxiliary envelopes; LFOs; the modulation (E-mu's patch cords) as the other Alikes' modulation matrix; key and velocity crossfades; drawing a bank's waves, key ranges and velocity layers.
+- The other Z-plane filter types; AmpXfd and the other cord sources (VEnv, noise, MIDI A-L, clocks, function generators); the general cords as the other Alikes' modulation matrix; an Emulator X bank's LFOs, cords, level and pan; key and velocity crossfades; drawing a bank's key ranges and velocity layers; on the MPC, a bank's presets past its first.
 
 **Built, not yet checked in a host**: all of the above (checked with engine harnesses and the plug-in opened in a test host). `UltraAlike/Docs/to-test.md` lists what to try.
 
@@ -248,7 +266,8 @@ Not a hardware reproduction; it shares SynthLib and the panel's look.
 **Built:** WAV/AIFF loading; Prev/Next through the sample's folder with play-on-load; a band-limited windowed-sinc
 interpolator (images and aliases near -88 dB); AHR or ADSR envelope with curves (Attack fine in its first 5 ms);
 Start with snapping to zero crossings; tune, key tracking, velocity, pan and volume (smoothed); One Shot / Gate,
-Poly / Mono; Reset. **Missing**: a category browser (Snare, Closed HH...) with search; OGG; keeping the sample
+Poly / Mono; Reset; a hidden Sample parameter, the host's program list, stepping through the sample's folder (on the
+MPC, `AllAlike Samples/OneShot` on the drive; 2026-12-14). **Missing**: a category browser (Snare, Closed HH...) with search; OGG; keeping the sample
 inside the project. **Built, not yet checked**: everything in a real host - see `OneShot/Docs/to-test.md`.
 
 ## ModAlike
