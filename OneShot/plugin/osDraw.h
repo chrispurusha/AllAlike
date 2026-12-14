@@ -41,6 +41,8 @@ typedef struct {
     void (*setOversampling)(void * user, bool on);
     bool (*tails)(void * user);                                                                // osPlugin notes §12: the whole instance's
     void (*setTails)(void * user, bool on);
+    bool (*savePreset)(void * user, const char * path, char * error, size_t errorLength);      // osPreset notes
+    bool (*loadPreset)(void * user, const char * path, char * error, size_t errorLength);      // every layer; false only when unreadable
 } tOsSampleHost;
 
 void os_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with OneShot's part added
@@ -54,6 +56,8 @@ void os_draw_open_sample(void);                       // the file browser
 void os_draw_step_sample(int direction);              // notes §2: the previous or next sample in its folder
 void os_draw_audition(bool stack);                    // the tab's layer alone, or the stack
 void os_draw_reset_controls(void);                    // after a confirm
+void os_draw_save_preset(void);                       // the file browser; the whole instance
+void os_draw_load_preset(void);
 bool os_draw_oversampling(void);                      // notes §16: Controls > Oversample Saturation 2x
 void os_draw_set_oversampling(bool on);
 bool os_draw_tails(void);                             // osPlugin notes §12: Controls > Tails

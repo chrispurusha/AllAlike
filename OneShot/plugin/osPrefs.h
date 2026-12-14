@@ -32,4 +32,7 @@ void os_set_audition_on_browse(bool on);
 const char * os_last_folder(void);   // where the file browser opens with no sample loaded
 void os_set_last_folder(const char * path);
 
+const char * os_preset_folder(void);   // where Save and Load Preset open; the sample folder until one is used
+void os_set_preset_folder(const char * path);
+
 #endif // __OS_PREFS_H__

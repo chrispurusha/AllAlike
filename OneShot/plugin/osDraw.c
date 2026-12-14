@@ -25,6 +25,7 @@
 #include <strings.h>
 
 #include "osDraw.h"
+#include "osPreset.h"
 
 #include "synthlibUpdate.h"
 #include "synthlibDefs.h"
@@ -188,6 +189,70 @@ void os_draw_reset_controls(void) {
 
     snprintf(message, sizeof(message), "Set every dial and switch of layer %d to its default? Its sample stays loaded.", gLayer + 1);
     show_confirm("Reset Controls", message, "Reset", on_reset_confirmed);
+}
+
+static const char * preset_start(void) {
+    return os_preset_folder();
+}
+
+static void remember_preset_folder(const char * path) {
+    char   folder[2048];
+
+    snprintf(folder, sizeof(folder), "%s", path);
+    char * slash = last_separator(folder);
+
+    if (slash != NULL) {
+        *slash = '\0';
+        os_set_preset_folder(folder);
+    }
+}
+
+static void on_preset_saving(const char * path) {
+    static char message[2400];
+    char        named[2048];
+    char        error[512] = "";
+
+    if ((path == NULL) || (path[0] == '\0') || !have_host()) {
+        return;
+    }
+    size_t      n          = strlen(path);
+    size_t      e          = strlen(OS_PRESET_EXTENSION);
+
+    snprintf(named, sizeof(named), "%s%s", path, ((n > e) && (strcasecmp(path + n - e, OS_PRESET_EXTENSION) == 0)) ? "" : OS_PRESET_EXTENSION);
+    remember_preset_folder(named);
+
+    if (!gHost->savePreset(gUser, named, error, sizeof(error))) {
+        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(named) ? last_separator(named) + 1 : named, error);
+        show_alert("Save Preset", message);
+    }
+}
+
+static void on_preset_chosen(const char * path) {
+    static char message[2400];
+    char        error[1024] = "";
+
+    if ((path == NULL) || (path[0] == '\0') || !have_host()) {
+        return;
+    }
+    remember_preset_folder(path);
+    bool        loaded      = gHost->loadPreset(gUser, path, error, sizeof(error));
+
+    if (!loaded || (error[0] != '\0')) {   // read, but a sample it names is missing: say which
+        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(path) ? last_separator(path) + 1 : path, error);
+        show_alert("Load Preset", message);
+    }
+}
+
+void os_draw_save_preset(void) {
+    set_file_browser_start_directory_provider(preset_start);
+    set_file_browser_directory_changed_callback(NULL);
+    open_file_browser_write(on_preset_saving, "Preset" OS_PRESET_EXTENSION);
+}
+
+void os_draw_load_preset(void) {
+    set_file_browser_start_directory_provider(preset_start);
+    set_file_browser_directory_changed_callback(NULL);
+    open_file_browser_read(on_preset_chosen);
 }
 
 void os_draw_audition(bool stack) {

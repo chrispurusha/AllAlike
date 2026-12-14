@@ -55,8 +55,18 @@ static void action_reset(int index) {
     os_draw_reset_controls();
 }
 
+static void action_save_preset(int index) {
+    (void)index;
+    os_draw_save_preset();
+}
+
+static void action_load_preset(int index) {
+    (void)index;
+    os_draw_load_preset();
+}
+
 static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[6];
+    static tMenuItem items[8];
 
     items[0] = (tMenuItem){
         "Load Sample...", ITEM, action_load, 0, NULL, 0, 0.0, NULL
@@ -73,7 +83,13 @@ static void open_file_menu(tCoord anchor) {
     items[4] = (tMenuItem){
         "Reset Controls...", ITEM, action_reset, 0, NULL, 0, 0.0, NULL
     };
-    items[5] = END_OF_MENU;
+    items[5] = (tMenuItem){
+        "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
+    };
+    items[6] = (tMenuItem){
+        "Save Preset...", ITEM, action_save_preset, 0, NULL, 0, 0.0, NULL
+    };
+    items[7] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
