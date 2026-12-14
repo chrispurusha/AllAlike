@@ -21,7 +21,9 @@
 
 #include <stdint.h>
 
+#ifndef UA_RESAMPLE_HALF   // notes §6: the MPC build has 8 (AllAlike do-mpc)
 #define UA_RESAMPLE_HALF    (32)    // taps each side at full bandwidth
+#endif
 
 void ua_resample_init(void);    // builds the kernel table; call before the first read (main thread)
 
