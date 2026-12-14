@@ -26,14 +26,18 @@
 #include "nl3Voices.h"
 #include "synthlibDefs.h"
 
-#define LIST    SYNTHLIB_PARAM_LIST
+#ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
+#define ALIKE_ANTIALIAS_DEFAULT    (1.0)
+#endif
+
+#define LIST                       SYNTHLIB_PARAM_LIST
 
 // notes §1: the panel's 0..127 is each dial's plain range, as on the instrument; morph offsets -128..127
 const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamVoiceLimit,                       "Voices",                                 "Voices",     eSynthLibUnitGeneric,    1.0, NL3_MAX_VOICES, 23.0 / (NL3_MAX_VOICES - 1), NL3_MAX_VOICES - 1, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamMaster,                           "Master Volume",                          "Master",     eSynthLibUnitGeneric,    0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamArithmetic,                       "Arithmetic",                             "Maths",      eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamAliasing,                         "Anti-alias",                             "AA",         eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamAliasing,                         "Anti-alias",                             "AA",         eSynthLibUnitIndexed,    0.0,            1.0, ALIKE_ANTIALIAS_DEFAULT,                      1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamSameNote,                         "Same Note",                              "Same",       eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamProgram,                          "Program",                                "Program",    eSynthLibUnitGeneric,    0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kNl3ParamBank,                             "Bank Select",                            "Bank",       eSynthLibUnitGeneric,    0.0,          127.0,                         0.0,                127,                       32, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },

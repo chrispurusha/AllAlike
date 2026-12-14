@@ -16,23 +16,32 @@
  */
 // Notes: Docs/code-notes/osPlugin.md - "// notes §k" refers there.
 
+#include <dirent.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#ifdef SYNTHLIB_NO_EDITOR
+#include <unistd.h>   // access()
+#endif
 
 #include "synthlibPlugin.h"
+#include "synthlibPluginFiles.h"
 #include "synthlibLog.h"
-#include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "osCache.h"
+#ifndef SYNTHLIB_NO_EDITOR   // notes §14: the MPC build has no editor
+#include "synthlibPanelView.h"
 #include "synthlibPanelUi.h"
 #include "osDraw.h"
+#include "osPrefs.h"
+#endif
 #include "osFx.h"
 #include "osParams.h"
-#include "osPrefs.h"
 #include "osSample.h"
 #include "osVoice.h"
 
@@ -52,15 +61,20 @@ static const uint8_t gControllerUid[16] = {0x9E, 0xD2, 0xE2, 0x78, 0xA1, 0xAD, 0
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
-#define OS_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
-#define OS_AU_SUBTYPE         FOUR_CC('O', 'n', 'S', 'h')
-#define OS_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
-#define OS_AU_BUNDLE_ID       "com.chrispurusha.oneshot.au"
+#define OS_AU_TYPE             FOUR_CC('a', 'u', 'm', 'u')
+#define OS_AU_SUBTYPE          FOUR_CC('O', 'n', 'S', 'h')
+#define OS_AU_MANUFACTURER     FOUR_CC('C', 'P', 'u', 'r')
+#define OS_AU_BUNDLE_ID        "com.chrispurusha.oneshot.au"
 
-#define MAX_EVENTS            (256)
-#define MAX_RETIRED           (64)
-#define AUDITION_VELOCITY     (0.8f)
-#define PATH_LENGTH           (2048)
+#define MAX_EVENTS             (256)
+#define MAX_RETIRED            (64)
+#define AUDITION_VELOCITY      (0.8f)
+#define PATH_LENGTH            (2048)
+#define SAMPLE_PARAM           (OS_LAYERS * OS_LAYER_STRIDE)  // notes §13: the Sample list, outside every layer
+#define SAMPLE_LIST_MAX        (128)
+#define NO_SAMPLE              (-1)
+#define LIST_RESCAN_SECONDS    (2)
+#define LOADER_POLL_NS         (20000000L)
 
 typedef struct {
     uint32_t offset;
@@ -96,23 +110,35 @@ typedef struct {
 #define NO_AUDITION    (-1)
 
 typedef struct {
-    tOsLayer     layer[OS_LAYERS];
-    double       hostRate;
-    double       hostTempo;                      // audio thread: the host's, kept when it stops sending one
-    tOsEvent     events[MAX_EVENTS];
-    uint32_t     eventCount;
-    _Atomic int  audition;                       // notes §6: a layer, + OS_LAYERS for the stack; NO_AUDITION
+    tOsLayer        layer[OS_LAYERS];
+    double          hostRate;
+    double          hostTempo;                   // audio thread: the host's, kept when it stops sending one
+    tOsEvent        events[MAX_EVENTS];
+    uint32_t        eventCount;
+    _Atomic int     audition;                    // notes §6: a layer, + OS_LAYERS for the stack; NO_AUDITION
 
-    tOsCache     cache;                          // notes §4: resampled copies for every layer, built by its one thread
+    tOsCache        cache;                       // notes §4: resampled copies for every layer, built by its one thread
     _Atomic(const tOsSample *) borrowed;         // the sample the cache's thread is reading; never freed under it
-    _Atomic bool oversample;                     // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
-    bool         oversampling;                   // audio thread: what it last ran with
-    _Atomic bool tails;                          // notes §12: a new sample lets the old one's notes release
+    _Atomic bool    oversample;                  // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
+    bool            oversampling;                // audio thread: what it last ran with
+    _Atomic bool    tails;                       // notes §12: a new sample lets the old one's notes release
+
+    pthread_mutex_t loadLock;                    // notes §13: the host's thread and the loader both load
+    pthread_mutex_t listLock;
+    char            listFolder[PATH_LENGTH];     // what the Sample list lists, and when it last looked
+    time_t          listedAt;
+    char *          list[SAMPLE_LIST_MAX];       // relative to listFolder, sorted
+    int             listCount;
+    _Atomic double  sampleValue;                 // the Sample parameter, normalized
+    _Atomic int     wantSample;                  // the audio thread asks, the loader loads; NO_SAMPLE
+    _Atomic bool    loaderRun;
+    pthread_t       loader;
+    bool            loaderStarted;
 } tOsPlugin;
 
 // ---- parameters: every layer's - notes §6 ------------------------------------------------------------------
 
-static tSynthLibParam gAllParams[OS_LAYERS * kOsParamCount];
+static tSynthLibParam gAllParams[(OS_LAYERS * kOsParamCount) + 1];   // + the Sample list, last
 static char           gTitles[OS_LAYERS * kOsParamCount][2][48];
 static pthread_once_t gParamsOnce = PTHREAD_ONCE_INIT;
 
@@ -131,6 +157,19 @@ static void build_params(void) {
             p->shortTitle = gTitles[at][1];
         }
     }
+
+    gAllParams[OS_LAYERS * kOsParamCount] = (tSynthLibParam){
+        .id                = SAMPLE_PARAM,
+        .title             = "Sample",
+        .shortTitle        = "Sample",
+        .unit              = eSynthLibUnitGeneric,
+        .plainMin          = 0.0,
+        .plainMax          = SAMPLE_LIST_MAX - 1,
+        .defaultNormalized = 0.0,
+        .stepCount         = SAMPLE_LIST_MAX - 1,
+        .midiControl       = SYNTHLIB_MIDI_NONE,
+        .flags             = SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE,
+    };
 }
 
 // A host id's layer and parameter; false for an id that is neither
@@ -180,7 +219,7 @@ static void install_sample(tOsPlugin * t, tOsLayer * l, tOsSample * sample) {
     }
 }
 
-static bool load_sample(tOsPlugin * t, int layer, const char * path, char * error, size_t errorLength) {
+static bool load_sample_locked(tOsPlugin * t, int layer, const char * path, char * error, size_t errorLength) {
     char        unused[512];
     tOsLayer *  l      = &t->layer[layer];
     tOsSample * sample = os_sample_load(path, (error != NULL) ? error : unused, (error != NULL) ? errorLength : sizeof(unused));
@@ -193,6 +232,155 @@ static bool load_sample(tOsPlugin * t, int layer, const char * path, char * erro
     install_sample(t, l, sample);
     synthlib_log_line("layer %d: loaded %s: %u frames, %u ch, %.0f Hz", layer + 1, path, sample->frames, sample->channels, sample->rate);
     return true;
+}
+
+// notes §13: from the host's thread or the loader's, one at a time
+static bool load_sample(tOsPlugin * t, int layer, const char * path, char * error, size_t errorLength) {
+    pthread_mutex_lock(&t->loadLock);
+    bool loaded = load_sample_locked(t, layer, path, error, errorLength);
+
+    pthread_mutex_unlock(&t->loadLock);
+    return loaded;
+}
+
+// ---- the Sample list - notes §13 ----------------------------------------------------------------------------
+
+static int compare_names(const void * a, const void * b) {
+    return strcasecmp(*(char *const *)a, *(char *const *)b);
+}
+
+// The folder the list lists: on the MPC always the drive's own, on the desktop the first layer's sample's
+static bool list_root(tOsPlugin * t, char * out, size_t len) {
+#ifdef SYNTHLIB_NO_EDITOR
+    char dir[PATH_LENGTH];
+
+    (void)t;
+
+    if (!synthlib_plugin_library_dir((const void *)list_root, 4, dir, sizeof(dir))) {
+        return false;
+    }
+    snprintf(out, len, "%s/AllAlike Samples", dir);
+    (void)mkdir(out, 0755);
+    snprintf(out, len, "%s/AllAlike Samples/OneShot", dir);
+
+    if ((mkdir(out, 0755) == 0) || (access(out, F_OK) == 0)) {
+        char   readMe[PATH_LENGTH + 32];
+        FILE * f;
+
+        snprintf(readMe, sizeof(readMe), "%s/Read Me.txt", out);
+
+        if ((access(readMe, F_OK) != 0) && ((f = fopen(readMe, "w")) != NULL)) {
+            fputs("WAV and AIFF files put here, or in a folder here, are OneShot's programs, in name order - the first 128.\n", f);
+            fclose(f);
+        }
+    }
+    return true;
+#else
+    char         path[PATH_LENGTH];
+    const char * slash;
+
+    pthread_mutex_lock(&t->loadLock);
+    snprintf(path, sizeof(path), "%s", t->layer[0].path);
+    pthread_mutex_unlock(&t->loadLock);
+    slash = strrchr(path, '/');
+
+    if (slash == NULL) {
+        return false;
+    }
+    snprintf(out, len, "%.*s", (int)(slash - path), path);
+    return true;
+#endif
+}
+
+static void list_add(tOsPlugin * t, const char * sub, const char * name) {
+    char entry[PATH_LENGTH];
+
+    if ((t->listCount >= SAMPLE_LIST_MAX) || (name[0] == '.') || !os_sample_is_audio_file(name)) {
+        return;
+    }
+    snprintf(entry, sizeof(entry), "%s%s%s", sub, (sub[0] != '\0') ? "/" : "", name);
+    t->list[t->listCount] = strdup(entry);
+    t->listCount         += (t->list[t->listCount] != NULL) ? 1 : 0;
+}
+
+// Its audio files and those one folder down. Under listLock
+static void list_refresh(tOsPlugin * t) {
+    char            root[PATH_LENGTH];
+    DIR *           dir;
+    struct dirent * e;
+
+    if (!list_root(t, root, sizeof(root))) {
+        root[0] = '\0';
+    }
+
+    if ((strcmp(root, t->listFolder) == 0) && ((time(NULL) - t->listedAt) < LIST_RESCAN_SECONDS)) {
+        return;
+    }
+
+    for (int i = 0; i < t->listCount; i++) {
+        free(t->list[i]);
+    }
+
+    t->listCount = 0;
+    t->listedAt  = time(NULL);
+    snprintf(t->listFolder, sizeof(t->listFolder), "%s", root);
+
+    if ((root[0] == '\0') || ((dir = opendir(root)) == NULL)) {
+        return;
+    }
+
+    while ((e = readdir(dir)) != NULL) {
+        char        sub[PATH_LENGTH + 256];
+        struct stat st;
+        DIR *       inner;
+
+        if (e->d_name[0] == '.') {
+            continue;
+        }
+        snprintf(sub, sizeof(sub), "%s/%s", root, e->d_name);
+
+        if ((stat(sub, &st) == 0) && S_ISDIR(st.st_mode) && ((inner = opendir(sub)) != NULL)) {
+            struct dirent * f;
+
+            while ((f = readdir(inner)) != NULL) {
+                list_add(t, e->d_name, f->d_name);
+            }
+            closedir(inner);
+        } else {
+            list_add(t, "", e->d_name);
+        }
+    }
+    closedir(dir);
+    qsort(t->list, (size_t)t->listCount, sizeof(t->list[0]), compare_names);
+}
+
+// The loader: a Sample the audio thread asked for, read here, never there
+static void * loader_main(void * arg) {
+    tOsPlugin *           t    = (tOsPlugin *)arg;
+    const struct timespec tick = {0, LOADER_POLL_NS};
+
+    while (atomic_load(&t->loaderRun)) {
+        int  want = atomic_exchange(&t->wantSample, NO_SAMPLE);
+        char path[PATH_LENGTH * 2];
+
+        path[0] = '\0';
+
+        if (want != NO_SAMPLE) {
+            pthread_mutex_lock(&t->listLock);
+            list_refresh(t);
+
+            if (want < t->listCount) {
+                snprintf(path, sizeof(path), "%s/%s", t->listFolder, t->list[want]);
+            }
+            pthread_mutex_unlock(&t->listLock);
+        }
+
+        if ((path[0] != '\0') && (strcmp(path, t->layer[0].path) != 0)) {
+            (void)load_sample(t, 0, path, NULL, 0);
+        }
+        nanosleep(&tick, NULL);
+    }
+    return NULL;
 }
 
 // notes §4: the cache's thread reads only a layer's current sample, and marks it first so it cannot be freed meanwhile
@@ -233,10 +421,13 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
         return NULL;
     }
     atomic_store(&t->tails, true); // on by default
-    t->hostRate  = 48000.0;
-    t->hostTempo = 120.0;          // until the host says otherwise
+    t->hostRate      = 48000.0;
+    t->hostTempo     = 120.0;      // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
-    cached       = os_cache_init(&t->cache, (tOsCacheSource){cache_borrow, cache_give_back}, t);
+    atomic_store(&t->wantSample, NO_SAMPLE);
+    pthread_mutex_init(&t->loadLock, NULL);
+    pthread_mutex_init(&t->listLock, NULL);
+    cached           = os_cache_init(&t->cache, (tOsCacheSource){cache_borrow, cache_give_back}, t);
 
     for (int i = 0; i < OS_LAYERS; i++) {
         tOsLayer * l = &t->layer[i];
@@ -252,13 +443,27 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
         }
     }
 
+#ifndef SYNTHLIB_NO_EDITOR
     os_prefs_init();
+#endif
+    atomic_store(&t->loaderRun, true);
+    t->loaderStarted = (pthread_create(&t->loader, NULL, loader_main, t) == 0);
     synthlib_log_line("created - OneShot %s", OS_VERSION_STRING);
     return t;
 }
 
 static void os_destroy(void * inst) {
     tOsPlugin * t = (tOsPlugin *)inst;
+
+    atomic_store(&t->loaderRun, false);
+
+    if (t->loaderStarted) {
+        pthread_join(t->loader, NULL);
+    }
+
+    for (int i = 0; i < t->listCount; i++) {
+        free(t->list[i]);
+    }
 
     for (int i = 0; i < OS_LAYERS; i++) {
         os_voices_stop(&t->layer[i].voices);
@@ -276,6 +481,8 @@ static void os_destroy(void * inst) {
         os_sample_free(atomic_load(&l->sample));
     }
 
+    pthread_mutex_destroy(&t->loadLock);
+    pthread_mutex_destroy(&t->listLock);
     free(t);
 }
 
@@ -345,11 +552,13 @@ static void restore_layer(tOsPlugin * t, int layer, const uint8_t * saved) {
     if (strcmp(path, l->path) == 0) {
         return;
     }
+    pthread_mutex_lock(&t->loadLock);
 
-    if ((path[0] == '\0') || !load_sample(t, layer, path, NULL, 0)) {
+    if ((path[0] == '\0') || !load_sample_locked(t, layer, path, NULL, 0)) {
         snprintf(l->path, sizeof(l->path), "%s", path);   // shown as Missing; the project still names it
         install_sample(t, l, NULL);
     }
+    pthread_mutex_unlock(&t->loadLock);
 }
 
 static void os_set_state(void * inst, const void * data, size_t len) {
@@ -679,16 +888,23 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
 }
 
 static void os_set_param(void * inst, uint32_t globalId, double normalized) {
-    uint32_t layer, id;
+    uint32_t    layer, id;
+    tOsPlugin * t = (tOsPlugin *)inst;
 
     if (split_id(globalId, &layer, &id)) {
-        atomic_store(&((tOsPlugin *)inst)->layer[layer].values[id], normalized);
+        atomic_store(&t->layer[layer].values[id], normalized);
+    } else if (globalId == SAMPLE_PARAM) {   // notes §13: the loader reads it
+        atomic_store(&t->sampleValue, normalized);
+        atomic_store(&t->wantSample, (int)lround(normalized * (SAMPLE_LIST_MAX - 1)));
     }
 }
 
 static double os_get_param(void * inst, uint32_t globalId) {
     uint32_t layer, id;
 
+    if (globalId == SAMPLE_PARAM) {
+        return atomic_load(&((tOsPlugin *)inst)->sampleValue);
+    }
     return split_id(globalId, &layer, &id) ? value(&((tOsPlugin *)inst)->layer[layer], id) : 0.0;
 }
 
@@ -696,7 +912,17 @@ static bool os_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
     uint32_t layer, id;
 
     (void)desc;
-    (void)inst;
+
+    if ((globalId == SAMPLE_PARAM) && (inst != NULL)) {   // notes §13: the file's name, which the MPC's program list shows
+        tOsPlugin * t    = (tOsPlugin *)inst;
+        int         want = (int)lround(normalized * (SAMPLE_LIST_MAX - 1));
+
+        pthread_mutex_lock(&t->listLock);
+        list_refresh(t);
+        snprintf(out, len, "%s", (want < t->listCount) ? t->list[want] : "-");
+        pthread_mutex_unlock(&t->listLock);
+        return true;
+    }
 
     if (!split_id(globalId, &layer, &id)) {
         return false;
@@ -706,6 +932,8 @@ static bool os_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
 }
 
 // ---- the editor ---------------------------------------------------------------------------------------------
+
+#ifndef SYNTHLIB_NO_EDITOR
 
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
     return load_sample((tOsPlugin *)user, layer, path, error, errorLength);
@@ -734,8 +962,10 @@ static void host_reset(void * user, int layer) {
 static void host_clear(void * user, int layer) {
     tOsPlugin * t = (tOsPlugin *)user;
 
+    pthread_mutex_lock(&t->loadLock);
     t->layer[layer].path[0] = '\0';
     install_sample(t, &t->layer[layer], NULL);
+    pthread_mutex_unlock(&t->loadLock);
     synthlib_log_line("layer %d: cleared", layer + 1);
 }
 
@@ -803,6 +1033,8 @@ static void * os_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 
+#endif // SYNTHLIB_NO_EDITOR
+
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
 static const tSynthLibPluginDesc gDescriptor = {
@@ -815,7 +1047,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Sampler",
     .outputs            = gOutputs,
-    .numOutputs         =                         1,
+    .numOutputs         =                               1,
     .wantsMidiIn        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
@@ -827,12 +1059,14 @@ static const tSynthLibPluginDesc gDescriptor = {
     .auBundleId         = OS_AU_BUNDLE_ID,
 
     .params             = gAllParams,
-    .numParams          = OS_LAYERS * kOsParamCount,
+    .numParams          = (OS_LAYERS * kOsParamCount) + 1,
 
+#ifndef SYNTHLIB_NO_EDITOR
     .editorDefaultWidth = OS_CANVAS_W,
     .editorMinWidth     = OS_CANVAS_W * 0.75,
     .editorMaxWidth     = OS_CANVAS_W * 2.0,
     .editorAspect       = OS_CANVAS_W / OS_CANVAS_H,
+#endif
 
     .cb                 = {
         .create         = os_create,
@@ -848,7 +1082,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .getState       = os_get_state,
         .setState       = os_set_state,
         .latencySamples = os_latency,
+#ifndef SYNTHLIB_NO_EDITOR
         .createView     = os_create_view,
+#endif
     }
 };
 

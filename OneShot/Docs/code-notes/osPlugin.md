@@ -85,3 +85,25 @@ with a short fade (§1). On, every note the old sample is playing goes into its 
 (osVoice notes §14), and plays out under the new sample's notes. Each voice already holds its own sample and
 resampled copy, and §1 keeps a replaced sample in memory until no voice plays it, so the old sample is freed once
 its last release ends. A note's release follows the layer's settings as they now are.
+
+## 13. The Sample list (2026-12-14)
+One parameter outside the four layers (id OS_LAYERS x OS_LAYER_STRIDE, last in the table): the plug-in's program
+change, hidden and not saved - the layers' paths in the state are what a project keeps. Its 128 entries are the audio
+files of one folder and of the folders directly inside it ("Kicks/Kick.aif"), sorted ignoring case, skipping names
+that start with a dot (a Mac-written drive's `._` files). Its text is the file's name, which is what the MPC's program
+list shows; an entry with no file reads "-".
+
+The folder: on the MPC (the editor-less build) always `AllAlike Samples/OneShot` at the top of the plug-in's drive,
+made with a read-me the first time; on the desktop, the folder of layer 1's sample, so a host's program change steps
+through it as Prev/Next do. The list is read again when that folder changes, or when it is two seconds old and asked
+for again, so files copied in turn up without a reload.
+
+A program change reaches `setParam` on the audio thread, which only records the index. A loader thread, polling
+every 20 ms, reads the file into layer 1 through `load_sample()`. Loading takes `loadLock`, so the loader, a state
+restore and the editor's Load, Prev/Next and Clear never install a sample at once (§1's retired list has one writer at
+a time); the list has its own lock, never held with it. Choosing the sample already loaded does nothing.
+
+## 14. The MPC build (2026-12-14)
+AllAlike's `./do-mpc OneShot`: no editor (`SYNTHLIB_NO_EDITOR` leaves out the panel, menus and preferences), and
+Rubber Band from its single-file source with its own FFT, compiled by `tools/do-mpc` as C++ beside the C, with zig's
+C++ runtime linked in. Samples go on with `./mpc-install <address> samples <folder>` (Docs/mpc.md).

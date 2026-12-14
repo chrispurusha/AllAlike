@@ -24,7 +24,11 @@
 #include "synthlibDefs.h"
 #include "sn2Voices.h"
 
-#define LIST    SYNTHLIB_PARAM_LIST
+#ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
+#define ALIKE_ANTIALIAS_DEFAULT    (1.0)
+#endif
+
+#define LIST                       SYNTHLIB_PARAM_LIST
 
 // notes §1: the panel's 0..127 is each dial's plain range, as on the instrument
 const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
@@ -168,7 +172,7 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamPanSpeed,         "Pan Speed",               "Speed",    eSynthLibUnitGeneric,   0.0,          127.0,                34.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamPanDepth,         "Pan Depth",               "Depth",    eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamPanEffects,       "Pan Effects",             "Effects",  eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kSn2ParamAntiAlias,        "Anti-alias",              "AA",       eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamAntiAlias,        "Anti-alias",              "AA",       eSynthLibUnitIndexed,   0.0,            1.0, ALIKE_ANTIALIAS_DEFAULT,                      1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamSameNote,         "Same Note",               "Same",     eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamFm13,             "FM 1x3",                  "FM 1x3",   eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamFm23,             "FM 2x3",                  "FM 2x3",   eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },

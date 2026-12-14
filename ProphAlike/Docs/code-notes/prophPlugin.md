@@ -74,3 +74,9 @@ AllAlike's `./do-mpc ProphAlike` builds the plug-in for the Akai MPC and Force w
 ## §20 The panel's taps (2026-12-12)
 
 As Sn2Alike's: the voices before the effects, and the output, with every note through `note_heard()`.
+
+## §21 Asleep while nothing sounds (2026-12-14)
+
+As Sn2Alike's sn2Plugin notes §22: no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s),
+and `render_host()` writes silence and runs nothing else - before this an idle ProphAlike cost half what a held note
+did. A plug-in that has played nothing starts asleep; the first note wakes it in the same block.

@@ -111,6 +111,8 @@ void p2_filter_init(tP2Filter * f, double sampleRate) {
     f->shelfB1    = (1.0 - (1.0 / z)) * p / a;
     f->shelfA1    = (1.0 - (1.0 / p)) * p / a;
     f->top2G      = tpt_gain(TOP2_HZ, sampleRate, 0.49);
+    f->gFrom      = NAN;   // notes §14: nothing kept yet
+    f->kFrom      = NAN;
     p2_filter_set(f, 127.0, 0.0, eP2FilterLp24);
 }
 
@@ -120,8 +122,15 @@ void p2_filter_reset(tP2Filter * f) {
 }
 
 void p2_filter_set(tP2Filter * f, double cutoff, double resonance, tP2FilterMode mode) {
-    f->G = tpt_gain(POLE_OVER_OSCILLATION * p2_filter_oscillation_hz(cutoff), f->sampleRate, STAGE_POLE_LIMIT);         // notes §9
-    f->k = p2_filter_feedback(resonance);
+    if (cutoff != f->gFrom) {                                                                                           // notes §14: worked out again only when it has moved
+        f->G     = tpt_gain(POLE_OVER_OSCILLATION * p2_filter_oscillation_hz(cutoff), f->sampleRate, STAGE_POLE_LIMIT); // notes §9
+        f->gFrom = cutoff;
+    }
+
+    if (resonance != f->kFrom) {
+        f->k     = p2_filter_feedback(resonance);
+        f->kFrom = resonance;
+    }
     memcpy(f->mix, kMix[((int)mode >= 0) && (mode < eP2FilterCount) ? mode : eP2FilterLp24], sizeof(f->mix));
 }
 

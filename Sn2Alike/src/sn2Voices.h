@@ -36,9 +36,17 @@
 #define SN2_MAX_VOICES      (32)
 #define SN2_VOLUME_UNITY    (83.2) // voices notes §14: the Volume that plays at unity
 
+// notes §26: an oscillator's stretch, kept with what it was worked out from
+typedef struct {
+    bool   valid;
+    int    shape;
+    double increment, soften, value;
+} tSn2StretchMemo;
+
 // notes §6: how the two filters are put together
 typedef struct {
     bool             active;
+    tSn2StretchMemo  stretchMemo[SN2_OSCS][2];            // notes §26: free running, and synced
 
     double           cleanHist[SN2_OSCS][SN2_CLEAN_TAPS]; // notes §17: each oscillator at four times the rate
     uint32_t         cleanAt;

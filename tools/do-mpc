@@ -52,20 +52,47 @@ SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c
           $SL/audio/synthlibResample.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
+# A product's own C++ (OneShot's osStretch.cpp) is compiled apart, with Rubber Band's single-file build when it uses
+# it, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
+CXX_SOURCES=(${(M)SOURCES:#*.cpp})
+SOURCES=(${SOURCES:#*.cpp})
+if (( ${#CXX_SOURCES} > 0 )) && grep -qs "rubberband/" $CXX_SOURCES; then
+    CXX_SOURCES+=($SL/ThirdParty/rubberband/single/RubberBandSingle.cpp)
+fi
+# CHEAPER THAN THE DESKTOP, for the machine's time (2026-12-14): SynthLib's resampler uses a filter half as long and
+# copies straight through when the engine runs at the MPC's own rate (SynthLib synthlibResample notes §2). Which
+# products default Anti-alias to Off is ../do-mpc's table: it saves time in some and costs it in TiAlike.
+MPC_CHEAPER=(-DSYNTHLIB_RESAMPLE_HALF_WIDTH=24u -DSYNTHLIB_RESAMPLE_EQUAL_PASSES=1)
 SLUG=${(L)PLUGIN_NAME}
 VERSION=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
 
-FLAGS=(-std=gnu11 -O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
-       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $DEFS $EXTRA
-       -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include -I$SDK/framework)
+FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
+       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
+       -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include -I$SL/ThirdParty/rubberband
+       -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
 
 BUILD=$DIR/build/mpc
 rm -rf $BUILD
-mkdir -p $BUILD/native $BUILD/VST
+mkdir -p $BUILD/native $BUILD/VST $BUILD/obj
+
+# cxx_objects <tag> <compiler...>: the C++ sources compiled, their objects printed
+cxx_objects() {
+    local tag=$1 src o
+    shift
+    for src in $CXX_SOURCES; do
+        o=$BUILD/obj/$tag-${${src:t}%.*}.o
+        "$@" -std=gnu++17 ${FLAGS:#-shared} $( [[ $src == $SL/ThirdParty/* ]] && print -- -w ) -c $src -o $o >&2 || return 1
+        print -r -- $o
+    done
+}
+CXX_LINK=()
+(( ${#CXX_SOURCES} > 0 )) && CXX_LINK=(-lc++)
 
 echo "==> $PLUGIN_NAME $VERSION: native (for host_sim)"
-clang $FLAGS -dynamiclib -o $BUILD/native/$SLUG.dylib $SOURCES
+NATIVE_CXX=($(cxx_objects native clang++))
+clang -std=gnu11 $FLAGS -dynamiclib -o $BUILD/native/$SLUG.dylib $SOURCES $NATIVE_CXX $CXX_LINK \
+    $( (( ${#CXX_SOURCES} > 0 )) && print -- -framework Accelerate )   # Rubber Band on a Mac takes Apple's FFT
 
 # Name, vendor and id as the binary reports them, which plugin.json and the folder name must match
 H=$SDK/.sdk-tools/host_sim
@@ -80,9 +107,14 @@ INPUTS=$(read_field numInputs)
 OUTPUTS=$(read_field numOutputs)
 
 echo "==> arm32"
-$ZIG cc -target arm-linux-gnueabihf.2.31 -mcpu=cortex_a17 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $LINUX
+ARM32=(-target arm-linux-gnueabihf.2.31 -mcpu=cortex_a17)
+ARM32_CXX=($(cxx_objects arm32 $ZIG c++ $ARM32))
+$ZIG cc $ARM32 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $ARM32_CXX $CXX_LINK $LINUX
 echo "==> arm64"
-$ZIG cc -target aarch64-linux-gnu.2.31 -mcpu=cortex_a55 $FLAGS -o $BUILD/VST/$SLUG-arm64.so $SOURCES $LINUX
+ARM64=(-target aarch64-linux-gnu.2.31 -mcpu=cortex_a55)
+ARM64_CXX=($(cxx_objects arm64 $ZIG c++ $ARM64))
+$ZIG cc $ARM64 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm64.so $SOURCES $ARM64_CXX $CXX_LINK $LINUX
+rm -rf $BUILD/obj
 
 OUT="$BUILD/$VENDOR - VST - $NAME"
 mkdir -p "$OUT"

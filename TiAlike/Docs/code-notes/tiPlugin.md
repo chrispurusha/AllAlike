@@ -154,3 +154,11 @@ through a callback the plug-in sets, so the voices know nothing of SynthLib's ta
 the plug-in. A tail copied from the voices drops the callback - the panel shows the new sound. The panel draws the
 oscilloscope and one meter from the first, the left and right meters from the second. Every note on and off goes
 through `note_heard()`, so the scope knows the lowest key held.
+
+## 22. Asleep while nothing sounds (2026-12-14)
+As Sn2Alike's sn2Plugin notes §22: with no voice sounding, the arpeggiator off and holding no notes, no tail, and the
+output below TAIL_FLOOR for SLEEP_SECONDS (3 s), `render_host()` writes silence and runs nothing else. The
+arpeggiator is the difference: here it runs inside the voices' render, so while it is switched on the plug-in never
+sleeps, or a latched pattern would stop. A plug-in that has played nothing starts asleep; a note wakes it in the same
+block, since notes reach the voices before `render_host()`. Free-running phases stand still while asleep. A sound changed while asleep takes no tail: the old one has nothing left
+to play out, and the program the plug-in loads as it starts would otherwise have kept it awake for the tail's 3 s.
