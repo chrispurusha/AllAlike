@@ -29,13 +29,21 @@
 #include "synthlibHeadroom.h"
 #include "synthlibPlugin.h"
 #include "synthlibLog.h"
+#ifndef SYNTHLIB_NO_EDITOR   // notes §25: the MPC build has no editor
 #include "synthlibPanelView.h"
+#else
+#include <time.h>
+#include <unistd.h>          // access()
+#include "synthlibPluginFiles.h"
+#endif
 #include "synthlibTypes.h"
 #include "uaCache.h"
 #include "uaDraw.h"
 #include "uaFx.h"
 #include "uaParams.h"
+#ifndef SYNTHLIB_NO_EDITOR
 #include "uaPrefs.h"
+#endif
 #include "uaSample.h"
 #include "uaVoice.h"
 #include "uaBankVoice.h"
@@ -58,16 +66,26 @@ static const uint8_t gControllerUid[16] = {0x89, 0x27, 0xA3, 0xC2, 0x6D, 0x97, 0
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
-#define UA_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
-#define UA_AU_SUBTYPE         FOUR_CC('U', 'l', 't', 'r')
-#define UA_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
-#define UA_AU_BUNDLE_ID       "com.chrispurusha.ultraalike.au"
+#define UA_AU_TYPE             FOUR_CC('a', 'u', 'm', 'u')
+#define UA_AU_SUBTYPE          FOUR_CC('U', 'l', 't', 'r')
+#define UA_AU_MANUFACTURER     FOUR_CC('C', 'P', 'u', 'r')
+#define UA_AU_BUNDLE_ID        "com.chrispurusha.ultraalike.au"
 
-#define MAX_EVENTS            (256)
-#define MAX_RETIRED           (64)
-#define AUDITION_VELOCITY     (0.8f)
-#define AUDITION_HOLD_S       (1.0)   // notes §12: a program's audition, held
-#define PATH_LENGTH           (2048)
+#define MAX_EVENTS             (256)
+#define MAX_RETIRED            (64)
+#define AUDITION_VELOCITY      (0.8f)
+#define AUDITION_HOLD_S        (1.0)  // notes §12: a program's audition, held
+#define PATH_LENGTH            (2048)
+#ifdef SYNTHLIB_NO_EDITOR
+#define BANK_PARAM             (UA_LAYERS * UA_LAYER_STRIDE) // notes §25: the Bank list, outside every layer
+#define BANK_LIST_MAX          (128)
+#define NO_BANK                (-1)
+#define LIST_RESCAN_SECONDS    (2)
+#define LOADER_POLL_NS         (20000000L)
+#define PARAMS_TOTAL           ((UA_LAYERS * kUaParamCount) + 1)
+#else
+#define PARAMS_TOTAL           (UA_LAYERS * kUaParamCount)
+#endif
 
 typedef struct {
     uint32_t offset;
@@ -143,11 +161,25 @@ typedef struct {
     bool               oversampling;     // audio thread: what it last ran with
     _Atomic bool       tails;            // notes §21: a new sample or preset lets the old one's notes release
     tSynthLibCtlPoints ctl;              // notes §19: this block's bend, wheel and pedal, each at its frame
+    pthread_mutex_t    loadLock;         // notes §25: a restored state and the MPC's loader both load
+#ifdef SYNTHLIB_NO_EDITOR
+    pthread_mutex_t    listLock;
+    char               listFolder[PATH_LENGTH];   // what the Bank list lists, and when it last looked
+    time_t             listedAt;
+    char *             list[BANK_LIST_MAX];       // relative to listFolder, sorted
+    int                listCount;
+    _Atomic double     bankValue;                 // the Bank parameter, normalized
+    _Atomic int        wantBank;                  // the host asks, the loader loads; NO_BANK
+    _Atomic bool       wantFirst;                 // notes §25: the Bank's own value, until a host sets one or a state brings one
+    _Atomic bool       loaderRun;
+    pthread_t          loader;
+    bool               loaderStarted;
+#endif
 } tUaPlugin;
 
 // ---- parameters: every layer's - notes §6 ------------------------------------------------------------------
 
-static tSynthLibParam gAllParams[UA_LAYERS * kUaParamCount];
+static tSynthLibParam gAllParams[PARAMS_TOTAL];   // on the MPC + the Bank list, last
 static char           gTitles[UA_LAYERS * kUaParamCount][2][48];
 static pthread_once_t gParamsOnce = PTHREAD_ONCE_INIT;
 
@@ -166,6 +198,21 @@ static void build_params(void) {
             p->shortTitle = gTitles[at][1];
         }
     }
+
+#ifdef SYNTHLIB_NO_EDITOR
+    gAllParams[UA_LAYERS * kUaParamCount] = (tSynthLibParam){
+        .id                = BANK_PARAM,
+        .title             = "Bank",
+        .shortTitle        = "Bank",
+        .unit              = eSynthLibUnitGeneric,
+        .plainMin          = 0.0,
+        .plainMax          = BANK_LIST_MAX - 1,
+        .defaultNormalized = 0.0,
+        .stepCount         = BANK_LIST_MAX - 1,
+        .midiControl       = SYNTHLIB_MIDI_NONE,
+        .flags             = SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE,
+    };
+#endif
 }
 
 // A host id's layer and parameter; false for an id that is neither
@@ -349,6 +396,11 @@ static void cache_give_back(void * user, const tUaSample * sample) {
 
 // ---- lifetime -----------------------------------------------------------------------------------------------
 
+#ifdef SYNTHLIB_NO_EDITOR
+static void * loader_main(void * arg);
+static void list_refresh(tUaPlugin * t);
+#endif
+
 static void * ua_create(const tSynthLibPluginDesc * desc) {
     tUaPlugin * t = (tUaPlugin *)calloc(1, sizeof(tUaPlugin));
     bool        cached;
@@ -362,6 +414,7 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
     t->hostRate  = 48000.0;
     t->hostTempo = 120.0;          // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
+    pthread_mutex_init(&t->loadLock, NULL);
     cached       = ua_cache_init(&t->cache, (tUaCacheSource){cache_borrow, cache_give_back}, t);
 
     for (int i = 0; i < UA_LAYERS; i++) {
@@ -379,13 +432,34 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
         }
     }
 
+#ifndef SYNTHLIB_NO_EDITOR
     ua_prefs_init();
+#else
+    atomic_store(&t->wantBank, NO_BANK);
+    atomic_store(&t->wantFirst, true);
+    pthread_mutex_init(&t->listLock, NULL);
+    atomic_store(&t->loaderRun, true);
+    t->loaderStarted = (pthread_create(&t->loader, NULL, loader_main, t) == 0);
+#endif
     synthlib_log_line("created - UltraAlike %s", UA_VERSION_STRING);
     return t;
 }
 
 static void ua_destroy(void * inst) {
     tUaPlugin * t = (tUaPlugin *)inst;
+
+#ifdef SYNTHLIB_NO_EDITOR
+    atomic_store(&t->loaderRun, false);
+
+    if (t->loaderStarted) {
+        pthread_join(t->loader, NULL);
+    }
+
+    for (int i = 0; i < t->listCount; i++) {
+        free(t->list[i]);
+    }
+    pthread_mutex_destroy(&t->listLock);
+#endif
 
     for (int i = 0; i < UA_LAYERS; i++) {
         ua_voices_stop(&t->layer[i].voices);
@@ -488,11 +562,13 @@ static void restore_layer(tUaPlugin * t, int layer, const uint8_t * saved, uint3
     if ((strcmp(path, l->path) == 0) && ((program == NULL) || (program->preset == preset))) {
         return;
     }
+    pthread_mutex_lock(&t->loadLock);   // notes §25
 
     if ((path[0] == '\0') || !load_sample(t, layer, path, preset, NULL, 0)) {
         snprintf(l->path, sizeof(l->path), "%s", path);   // shown as Missing; the project still names it
         install_sample(t, l, NULL);
     }
+    pthread_mutex_unlock(&t->loadLock);
 }
 
 static void restored_mod_dials(tUaPlugin * t);
@@ -1008,6 +1084,12 @@ static void ua_set_param(void * inst, uint32_t globalId, double normalized) {
     if (split_id(globalId, &layer, &id)) {
         atomic_store(&((tUaPlugin *)inst)->layer[layer].values[id], normalized);
     }
+#ifdef SYNTHLIB_NO_EDITOR
+    else if (globalId == BANK_PARAM) {   // notes §25: the loader reads it
+        atomic_store(&((tUaPlugin *)inst)->bankValue, normalized);
+        atomic_store(&((tUaPlugin *)inst)->wantBank, (int)lround(normalized * (BANK_LIST_MAX - 1)));
+    }
+#endif
 }
 
 // notes §19: every value a block brings, at its frame - bend, wheel and pedal kept for the block, the rest at once
@@ -1015,6 +1097,9 @@ static void ua_param_points(void * inst, uint32_t globalId, const tSynthLibParam
     uint32_t layer, id;
 
     if ((count == 0u) || !split_id(globalId, &layer, &id)) {
+        if (count > 0u) {
+            ua_set_param(inst, globalId, points[count - 1].value);   // the Bank list, on the MPC
+        }
         return;
     }
 
@@ -1028,6 +1113,12 @@ static void ua_param_points(void * inst, uint32_t globalId, const tSynthLibParam
 static double ua_get_param(void * inst, uint32_t globalId) {
     uint32_t layer, id;
 
+#ifdef SYNTHLIB_NO_EDITOR
+    if (globalId == BANK_PARAM) {
+        return atomic_load(&((tUaPlugin *)inst)->bankValue);
+    }
+#endif
+
     return split_id(globalId, &layer, &id) ? value(&((tUaPlugin *)inst)->layer[layer], id) : 0.0;
 }
 
@@ -1036,6 +1127,19 @@ static bool ua_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
 
     (void)desc;
     (void)inst;
+
+#ifdef SYNTHLIB_NO_EDITOR
+    if ((globalId == BANK_PARAM) && (inst != NULL)) {   // notes §25: the file's name, which the MPC's program list shows
+        tUaPlugin * t    = (tUaPlugin *)inst;
+        int         want = (int)lround(normalized * (BANK_LIST_MAX - 1));
+
+        pthread_mutex_lock(&t->listLock);
+        list_refresh(t);
+        snprintf(out, len, "%s", (want < t->listCount) ? t->list[want] : "-");
+        pthread_mutex_unlock(&t->listLock);
+        return true;
+    }
+#endif
 
     if (!split_id(globalId, &layer, &id)) {
         return false;
@@ -1120,6 +1224,153 @@ static void push_envelope_dials(void * user, int layer, const tUaProgram * progr
 
     push_mod_dials(user, layer, program);
 }
+
+#ifdef SYNTHLIB_NO_EDITOR
+// ---- the Bank list - notes §25 ------------------------------------------------------------------------------
+
+static int compare_names(const void * a, const void * b) {
+    return strcasecmp(*(char *const *)a, *(char *const *)b);
+}
+
+// The drive's own folder for UltraAlike's banks, made with a note saying what goes in it
+static bool list_root(char * out, size_t len) {
+    char dir[PATH_LENGTH];
+
+    if (!synthlib_plugin_library_dir((const void *)list_root, 4, dir, sizeof(dir))) {
+        return false;
+    }
+    snprintf(out, len, "%s/AllAlike Samples", dir);
+    (void)mkdir(out, 0755);
+    snprintf(out, len, "%s/AllAlike Samples/UltraAlike", dir);
+
+    if ((mkdir(out, 0755) == 0) || (access(out, F_OK) == 0)) {
+        char   readMe[PATH_LENGTH + 32];
+        FILE * f;
+
+        snprintf(readMe, sizeof(readMe), "%s/Read Me.txt", out);
+
+        if ((access(readMe, F_OK) != 0) && ((f = fopen(readMe, "w")) != NULL)) {
+            fputs("SFZ, E4B and EXB banks, WAV and AIFF files put here, or in a folder here, are UltraAlike's programs, in name order - the first 128.\n", f);
+            fclose(f);
+        }
+    }
+    return true;
+}
+
+static void list_add(tUaPlugin * t, const char * sub, const char * name) {
+    char entry[PATH_LENGTH];
+
+    if ((t->listCount >= BANK_LIST_MAX) || (name[0] == '.') || (!emu_bank_is_bank_file(name) && !ua_sample_is_audio_file(name))) {
+        return;
+    }
+    snprintf(entry, sizeof(entry), "%s%s%s", sub, (sub[0] != '\0') ? "/" : "", name);
+    t->list[t->listCount] = strdup(entry);
+    t->listCount         += (t->list[t->listCount] != NULL) ? 1 : 0;
+}
+
+// Its banks and audio files and those one folder down - an SFZ's own sample folders hold no banks, so are passed
+// over by extension. Under listLock
+static void list_refresh(tUaPlugin * t) {
+    char            root[PATH_LENGTH];
+    DIR *           dir;
+    struct dirent * e;
+
+    if (!list_root(root, sizeof(root))) {
+        root[0] = '\0';
+    }
+
+    if ((strcmp(root, t->listFolder) == 0) && ((time(NULL) - t->listedAt) < LIST_RESCAN_SECONDS)) {
+        return;
+    }
+
+    for (int i = 0; i < t->listCount; i++) {
+        free(t->list[i]);
+    }
+
+    t->listCount = 0;
+    t->listedAt  = time(NULL);
+    snprintf(t->listFolder, sizeof(t->listFolder), "%s", root);
+
+    if ((root[0] == '\0') || ((dir = opendir(root)) == NULL)) {
+        return;
+    }
+
+    while ((e = readdir(dir)) != NULL) {
+        char        sub[PATH_LENGTH + 256];
+        struct stat st;
+        DIR *       inner;
+
+        if (e->d_name[0] == '.') {
+            continue;
+        }
+        snprintf(sub, sizeof(sub), "%s/%s", root, e->d_name);
+
+        if ((stat(sub, &st) == 0) && S_ISDIR(st.st_mode) && ((inner = opendir(sub)) != NULL)) {
+            struct dirent * f;
+
+            while ((f = readdir(inner)) != NULL) {
+                list_add(t, e->d_name, f->d_name);
+            }
+            closedir(inner);
+        } else {
+            list_add(t, "", e->d_name);
+        }
+    }
+    closedir(dir);
+    qsort(t->list, (size_t)t->listCount, sizeof(t->list[0]), compare_names);
+}
+
+// Entry `want` of the list, loaded under loadLock - only into an empty layer when `ifEmpty`, so a sample a saved state
+// brings is never replaced (notes §25) - and a bank's envelope put on the dials, as the editor's load does
+static void load_entry(tUaPlugin * t, int want, bool ifEmpty) {
+    char path[PATH_LENGTH * 2];
+    bool loaded = false;
+
+    path[0] = '\0';
+    pthread_mutex_lock(&t->loadLock);
+
+    if (!ifEmpty || (t->layer[0].path[0] == '\0')) {
+        pthread_mutex_lock(&t->listLock);
+        list_refresh(t);
+
+        if ((want >= 0) && (want < t->listCount)) {
+            snprintf(path, sizeof(path), "%s/%s", t->listFolder, t->list[want]);
+        }
+        pthread_mutex_unlock(&t->listLock);
+
+        if ((path[0] != '\0') && (strcmp(path, t->layer[0].path) != 0)) {
+            loaded = load_sample(t, 0, path, 0, NULL, 0);
+        }
+    }
+    pthread_mutex_unlock(&t->loadLock);
+
+    if (loaded) {
+        push_envelope_dials(t, 0, atomic_load(&t->layer[0].program));
+    }
+}
+
+// The loader: a Bank the host asked for, read here, never on the host's thread
+static void * loader_main(void * arg) {
+    tUaPlugin *           t    = (tUaPlugin *)arg;
+    const struct timespec tick = {0, LOADER_POLL_NS};
+
+    while (atomic_load(&t->loaderRun)) {
+        int want = atomic_exchange(&t->wantBank, NO_BANK);
+
+        if (atomic_exchange(&t->wantFirst, false) && (want == NO_BANK)) {
+            load_entry(t, (int)lround(atomic_load(&t->bankValue) * (BANK_LIST_MAX - 1)), true);
+        }
+
+        if (want != NO_BANK) {
+            load_entry(t, want, false);
+        }
+        nanosleep(&tick, NULL);
+    }
+    return NULL;
+}
+#endif // SYNTHLIB_NO_EDITOR
+
+#ifndef SYNTHLIB_NO_EDITOR
 
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
     bool ok = load_sample((tUaPlugin *)user, layer, path, 0, error, errorLength);
@@ -1414,6 +1665,8 @@ static void * ua_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 
+#endif // SYNTHLIB_NO_EDITOR
+
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
 static const tSynthLibPluginDesc gDescriptor = {
@@ -1438,12 +1691,14 @@ static const tSynthLibPluginDesc gDescriptor = {
     .auBundleId         = UA_AU_BUNDLE_ID,
 
     .params             = gAllParams,
-    .numParams          = UA_LAYERS * kUaParamCount,
+    .numParams          = PARAMS_TOTAL,
 
+#ifndef SYNTHLIB_NO_EDITOR
     .editorDefaultWidth = UA_CANVAS_W,
     .editorMinWidth     = UA_CANVAS_W * 0.75,
     .editorMaxWidth     = UA_CANVAS_W * 2.0,
     .editorAspect       = UA_CANVAS_W / UA_CANVAS_H,
+#endif
 
     .cb                 = {
         .create         = ua_create,
@@ -1460,7 +1715,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .getState       = ua_get_state,
         .setState       = ua_set_state,
         .latencySamples = ua_latency,
+#ifndef SYNTHLIB_NO_EDITOR
         .createView     = ua_create_view,
+#endif
     }
 };
 

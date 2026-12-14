@@ -52,6 +52,7 @@ SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c
           $SL/audio/synthlibResample.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
+grep -qs '"emuBank.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/src/emuBank.c)   # UltraAlike's banks and SFZ
 # A product's own C++ (OneShot's osStretch.cpp) is compiled apart, with Rubber Band's single-file build when it uses
 # it, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
 CXX_SOURCES=(${(M)SOURCES:#*.cpp})

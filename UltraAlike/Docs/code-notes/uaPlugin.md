@@ -154,3 +154,14 @@ host, as its envelope on the AMP ENVELOPE ones (§15), and then sets the hidden 
 the dials only from then on (uaModDials §1). A restored project whose flag is clear - one saved before these dials,
 or before any preset was chosen - gets its preset's values put on them at once; one with it set keeps its edits.
 Without the flag a reopened project played with every dial at its default, which turned every cord Off.
+
+## 25. The MPC build: the Bank list (2026-12-14)
+The MPC build has no editor, so a bank is chosen by a hidden Bank parameter flagged as the host's program list, as
+OneShot's Sample list (osPlugin notes §13, §15). It lists, in name order and the first 128, the SFZ, E4B and EXB banks,
+WAV and AIFF files in `AllAlike Samples/UltraAlike` at the top of the drive the plug-in is on, and in the folders one
+level down - so a bank's own sample folder, a level further, is not listed. Its text is the file's name, which the
+MPC's program list shows. A loader thread loads the one asked for, at its first preset, and puts a bank's envelope on
+the dials as the editor's load does; a new instance loads the first entry if nothing has given it a sample. A state
+restored and the loader both load under `loadLock`, so a saved project's bank is never replaced by the first entry.
+A bank's further presets are not reachable yet. Measured on the Mac (2026-12-14): the example banks take one to five
+seconds to load, so a note played straight after loading one is silent.
