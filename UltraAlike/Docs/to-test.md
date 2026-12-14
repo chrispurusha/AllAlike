@@ -37,3 +37,4 @@ Built but not yet checked in a host or against the instrument. Confirmed: delete
 - UltraAlike waveform (2026-12-13): a bank lane and a loose sample centred on their zero lines; a stereo sample as two strips
 - UltraAlike Headroom dial (2026-12-13): 0 to -30 dB in eight steps on GLOBAL
 - [ ] UltraAlike on the MPC (2026-12-14): the Bank list shows the three example banks; each plays (Drums on the GM drum keys, Keys, Pads looping); a saved project reopens on its own bank; how long a bank takes to load there
+- [ ] UltraAlike on the MPC (2026-12-14): the shorter resampling kernel (uaResample notes §6) - one pad voice's CPU against the 15% before, and no dulling heard

@@ -31,3 +31,11 @@ The weights depend only on the position, so `ua_resample_read2` works them out o
 channels. They are found by walking the table a tap's distance at a time; at full bandwidth each tap lands the same
 fraction between two table points, a whole tap (512 points) apart. Same output to float rounding; 1.4-1.8x faster
 than reading each channel on its own (2026-11-11). Most notes no longer come here at all: uaCache.
+
+## 6. A shorter kernel on the MPC (2026-12-14)
+`UA_RESAMPLE_HALF` can be set at build time; the MPC build (AllAlike `do-mpc`) has 8 in place of 32, a quarter of
+the taps and of the weights. Any note not on an exact sample step reads through the kernel - a bank's `tune`
+correction is enough - and the owner saw one voice of the example pad take 15% of the MPC Live. Measured on the Mac
+through the MPC build (2026-12-14): one pad note 11.5 to 5.0 us a block, a four-note chord 41.9 to 14.7; the output
+differs from the full kernel's by -97 dB. Its response, at 44.1 kHz: 2.1 dB down at 20 kHz (0 at 32), images that
+would fold below 14 kHz -87 dB (-100 at 32), but those folding to 18-20 kHz only -26 dB. Desktop builds keep 32.
