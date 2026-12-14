@@ -107,3 +107,11 @@ a time); the list has its own lock, never held with it. Choosing the sample alre
 AllAlike's `./do-mpc OneShot`: no editor (`SYNTHLIB_NO_EDITOR` leaves out the panel, menus and preferences), and
 Rubber Band from its single-file source with its own FFT, compiled by `tools/do-mpc` as C++ beside the C, with zig's
 C++ runtime linked in. Samples go on with `./mpc-install <address> samples <folder>` (Docs/mpc.md).
+
+## 15. The first sample, before a host sets Sample (2026-12-14)
+The Sample parameter starts at the first file in the list and shows its name, but a sample was loaded only when a host
+set the parameter - and the MPC does not set a parameter to the value it already has, so a new instance stayed silent
+until the owner stepped to the next sample and back. The loader's first pass now loads the sample the parameter shows,
+once, if the first layer has none. It checks and loads under `loadLock`, the lock a restored state loads under too, so
+a sample a saved project brings is never replaced; a state restored afterwards replaces the first sample as it would any other. On the desktop
+the list is the first layer's own folder, empty while it has no sample, so nothing changes there.

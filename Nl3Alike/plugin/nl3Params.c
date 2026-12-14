@@ -26,8 +26,15 @@
 #include "nl3Voices.h"
 #include "synthlibDefs.h"
 
+#ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
+#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#endif
+
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
 #define ALIKE_ANTIALIAS_DEFAULT    (1.0)
+#endif
+#ifndef ALIKE_SAME_NOTE_DEFAULT    // the MPC build: Piano (AllAlike do-mpc)
+#define ALIKE_SAME_NOTE_DEFAULT    (0.0)
 #endif
 
 #define LIST                       SYNTHLIB_PARAM_LIST
@@ -38,7 +45,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamMaster,                           "Master Volume",                          "Master",     eSynthLibUnitGeneric,    0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamArithmetic,                       "Arithmetic",                             "Maths",      eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamAliasing,                         "Anti-alias",                             "AA",         eSynthLibUnitIndexed,    0.0,            1.0, ALIKE_ANTIALIAS_DEFAULT,                      1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamSameNote,                         "Same Note",                              "Same",       eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamSameNote,                         "Same Note",                              "Same",       eSynthLibUnitIndexed,    0.0,            1.0, ALIKE_SAME_NOTE_DEFAULT,                      1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamProgram,                          "Program",                                "Program",    eSynthLibUnitGeneric,    0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kNl3ParamBank,                             "Bank Select",                            "Bank",       eSynthLibUnitGeneric,    0.0,          127.0,                         0.0,                127,                       32, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kNl3ParamPitchBend,                        "Pitch Bend",                             "Bend",       eSynthLibUnitGeneric,    0.0,            1.0,                         0.5,                  0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
@@ -280,7 +287,7 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamArpMask15,                        "Arpeggio Mask Step 15",                  "15",         eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamArpMask16,                        "Arpeggio Mask Step 16",                  "16",         eSynthLibUnitIndexed,    0.0,            1.0,                    1.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamPressure,                         "Channel Pressure",                       "Press",      eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  0, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
-    {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            7.0,                   2.0 / 7.0,                  7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            7.0, ALIKE_HEADROOM_DEFAULT,                       7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamTails,                            "Tails",                                  "Tails",      eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamAftertouch,                       "Aftertouch",                             "Aftertouch", eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };

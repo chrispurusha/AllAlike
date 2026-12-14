@@ -22,6 +22,10 @@
 #include "synthlibDefs.h"
 #include "prophVoices.h"
 
+#ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
+#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#endif
+
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
 #define ALIKE_ANTIALIAS_DEFAULT    (1.0)
 #endif
@@ -211,7 +215,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamAmpAttackLevel,   "Amp EG Attack Level",     "A.Level",  eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpBreak,         "Amp EG Break Point",      "Break",    eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamAmpSlope,         "Amp EG Slope Time",       "Slope",    eSynthLibUnitGeneric,   0.0,             99.0,                   50.0 / 99.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              7.0,                     2.0 / 7.0,                    7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,              7.0, ALIKE_HEADROOM_DEFAULT,                           7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamStdWave,          "OSC1 Wave",               "Wave",     eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamStdEdge,          "OSC1 Wave Edge",          "Edge",     eSynthLibUnitGeneric,   0.0,             99.0,                           1.0,                   99, SYNTHLIB_MIDI_NONE,                                                                             0},

@@ -24,6 +24,10 @@
 #include "synthlibDefs.h"
 #include "sn2Voices.h"
 
+#ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
+#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#endif
+
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
 #define ALIKE_ANTIALIAS_DEFAULT    (1.0)
 #endif
@@ -290,7 +294,7 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamNoiseHardLfo1,    "Noise LFO 1 Soften",      "LFO 1",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardLfo2,    "Noise LFO 2 Soften",      "LFO 2",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseHardWheel,   "Noise Wheel Soften",      "Wheel",    eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            7.0,                   2.0 / 7.0,                  7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamHeadroom,         "Headroom",                "Head",     eSynthLibUnitIndexed,   0.0,            7.0, ALIKE_HEADROOM_DEFAULT,                       7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamTails,            "Tails",                   "Tails",    eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpOn,            "Arp On",                  "Arp",      eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpBank,          "Arp Pattern Bank",        "Bank",     eSynthLibUnitIndexed,   0.0,            2.0,                    0.000000,                  2, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
