@@ -35,6 +35,14 @@ first 128, counting files in folders directly inside it too, which show as `Fold
 Copy files in the way the presets above go, or from a Mac with `./mpc-install <address> samples <folder>`; the list
 picks up new files within a few seconds. Updating OneShot never touches the folder.
 
+## UltraAlike's banks: AllAlike Samples/UltraAlike
+
+UltraAlike's preset list is the same idea in `AllAlike Samples/UltraAlike`: SFZ, E4B and EXB banks and WAV or AIFF
+files, in name order, the first 128, counting those in folders directly inside it. Keep a bank's samples one folder
+further down (`Drums/Example Drum Kit.sfz` beside `Drums/Samples/`), so they stay out of the list. Choosing one loads
+it at its first preset, which takes a few seconds for a large bank. Copy them with
+`./mpc-install <address> samples <folder> UltraAlike`.
+
 ## Settings worth knowing
 
 - **Aftertouch** (TiAlike, Pulse2Alike, Nl3Alike; on the plug-in's parameter list): Off stops the pads' pressure moving a sound. The MPC's pads send pressure as soon as they are touched, so a sound with pressure in it can jump straight there.

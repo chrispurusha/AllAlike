@@ -19,6 +19,12 @@
 #define IDX             eSynthLibUnitIndexed
 
 // id, title, short title, unit, plain min, plain max, default (normalized), steps, MIDI, flags
+// the MPC build's Headroom is 0 dB (AllAlike do-mpc)
+#ifndef ALIKE_HEADROOM_DEFAULT
+#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#endif
+#define HEAD_DEF                  ALIKE_HEADROOM_DEFAULT
+
 const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamVolume,        "Volume",                     "Volume",  GEN,                      -96.0,   10.0,   96.0 / 106.0,   106, NONE,                                                                  0},
     {kUaParamPan,           "Pan",                        "Pan",     GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
@@ -90,7 +96,7 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamVoiceLimit,    "Voice Limit",                "Voices",  IDX,                        1.0,   64.0,            1.0,    63, NONE,                                                                  0},
     {kUaParamSteal,         "Steal",                      "Steal",   IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
     {kUaParamSameNote,      "Same Note",                  "Same",    IDX,                        0.0,    1.0,            1.0,     1, NONE,                     LIST                                          },
-    {kUaParamHeadroom,      "Headroom",                   "Head",    IDX,                        0.0,    7.0,      2.0 / 7.0,     7, NONE,                                                                  0},
+    {kUaParamHeadroom,      "Headroom",                   "Head",    IDX,                        0.0,    7.0, HEAD_DEF,           7, NONE,                                                                  0},
     {kUaParamPressure,      "Channel Pressure",           "Press",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kUaParamPanBug,        "Pan Bug",                    "PanBug",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
     {kUaParamFilterType,    "Filter Type",                "Filter",  IDX,                        0.0,    3.0,            0.0,     3, NONE,                     LIST                                          },

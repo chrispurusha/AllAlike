@@ -20,8 +20,9 @@ FLAGS=(
     Nl3Alike    "-DALIKE_ANTIALIAS_DEFAULT=0.0 -DALIKE_SAME_NOTE_DEFAULT=1.0 -DALIKE_HEADROOM_DEFAULT=0.0"
     ProphAlike  "-DALIKE_ANTIALIAS_DEFAULT=0.0 -DALIKE_HEADROOM_DEFAULT=0.0"
     OneShot     ""
+    UltraAlike  "-DALIKE_HEADROOM_DEFAULT=0.0"
 )
-ALL=(TiAlike Pulse2Alike Sn2Alike Nl3Alike ProphAlike OneShot)
+ALL=(TiAlike Pulse2Alike Sn2Alike Nl3Alike ProphAlike OneShot UltraAlike)
 PRODUCTS=(${@:-$ALL})
 FAILED=()
 
