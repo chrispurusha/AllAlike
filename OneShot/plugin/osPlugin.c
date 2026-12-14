@@ -39,6 +39,7 @@
 #include "synthlibPanelUi.h"
 #include "osDraw.h"
 #include "osPrefs.h"
+#include "osPreset.h"
 #endif
 #include "osFx.h"
 #include "osParams.h"
@@ -362,20 +363,21 @@ static void load_first(tOsPlugin * t) {
     int  want = (int)lround(atomic_load(&t->sampleValue) * (SAMPLE_LIST_MAX - 1));
 
     path[0] = '\0';
+    pthread_mutex_lock(&t->listLock);   // not under loadLock: on the desktop list_root() takes it (notes §15)
+    list_refresh(t);
+
+    if (want < t->listCount) {
+        snprintf(path, sizeof(path), "%s/%s", t->listFolder, t->list[want]);
+    }
+    pthread_mutex_unlock(&t->listLock);
+
+    if (path[0] == '\0') {
+        return;
+    }
     pthread_mutex_lock(&t->loadLock);
 
-    if (t->layer[0].path[0] == '\0') {
-        pthread_mutex_lock(&t->listLock);
-        list_refresh(t);
-
-        if (want < t->listCount) {
-            snprintf(path, sizeof(path), "%s/%s", t->listFolder, t->list[want]);
-        }
-        pthread_mutex_unlock(&t->listLock);
-
-        if (path[0] != '\0') {
-            (void)load_sample_locked(t, 0, path, NULL, 0);
-        }
+    if (t->layer[0].path[0] == '\0') {   // checked again here, so a state restored meanwhile is kept
+        (void)load_sample_locked(t, 0, path, NULL, 0);
     }
     pthread_mutex_unlock(&t->loadLock);
 }
@@ -1016,10 +1018,90 @@ static void host_set_tails(void * user, bool on) {
     atomic_store(&((tOsPlugin *)user)->tails, on);
 }
 
+// osPreset notes: the whole instance, as the panel shows it
+static bool host_save_preset(void * user, const char * path, char * error, size_t errorLength) {
+    tOsPlugin *  t      = (tOsPlugin *)user;
+    tOsPreset *  preset = calloc(1, sizeof(tOsPreset));
+
+    if (preset == NULL) {
+        return false;
+    }
+    const char * base   = strrchr(path, '/');
+
+    snprintf(preset->name, sizeof(preset->name), "%s", (base != NULL) ? base + 1 : path);
+    char *       dot    = strrchr(preset->name, '.');
+
+    if (dot != NULL) {
+        *dot = '\0';
+    }
+
+    for (uint32_t layer = 0; layer < OS_LAYERS; layer++) {
+        snprintf(preset->sample[layer], OS_PRESET_PATH, "%s", t->layer[layer].path);
+
+        for (uint32_t id = 0; id < kOsParamCount; id++) {
+            preset->value[layer][id] = synthlib_plugin_param_value(user, global_id(layer, id));
+        }
+    }
+
+    preset->oversample = atomic_load(&t->oversample);
+    preset->tails      = atomic_load(&t->tails);
+    bool         ok     = os_preset_write(path, preset, error, errorLength);
+
+    free(preset);
+    return ok;
+}
+
+// Every layer, its controls through the host as edits (as Reset); a sample that will not load is kept as Missing
+static bool host_load_preset(void * user, const char * path, char * error, size_t errorLength) {
+    tOsPlugin * t      = (tOsPlugin *)user;
+    tOsPreset * preset = calloc(1, sizeof(tOsPreset));
+
+    if ((preset == NULL) || !os_preset_read(path, preset, error, errorLength)) {
+        free(preset);
+        return false;
+    }
+    error[0] = '\0';
+
+    for (uint32_t layer = 0; layer < OS_LAYERS; layer++) {
+        const char * sample   = preset->sample[layer];
+        char         why[256] = "";
+
+        if (sample[0] == '\0') {
+            host_clear(user, (int)layer);
+        } else if (!load_sample(t, (int)layer, sample, why, sizeof(why))) {
+            pthread_mutex_lock(&t->loadLock);
+            snprintf(t->layer[layer].path, sizeof(t->layer[layer].path), "%s", sample);
+            install_sample(t, &t->layer[layer], NULL);
+            pthread_mutex_unlock(&t->loadLock);
+            size_t used = strlen(error);
+
+            snprintf(error + used, errorLength - used, "%sLayer %u: %s", (used > 0) ? "\n" : "", layer + 1,
+                     (strrchr(sample, '/') != NULL) ? strrchr(sample, '/') + 1 : sample);
+        }
+
+        for (uint32_t id = 0; id < kOsParamCount; id++) {
+            synthlib_plugin_param_edited(user, global_id(layer, id), preset->value[layer][id]);
+        }
+    }
+
+    set_oversampling(t, preset->oversample);
+    atomic_store(&t->tails, preset->tails);
+
+    if (error[0] != '\0') {
+        size_t used = strlen(error);
+
+        snprintf(error + used, errorLength - used, "\n\ncould not be read; the preset's other settings are in.");
+    }
+    synthlib_log_line("preset: %s", preset->name);
+    free(preset);
+    return true;
+}
+
 static const tOsSampleHost gSampleHost = {
     .load         = host_load,         .sample          = host_sample,           .path = host_path, .audition = host_audition, .reset = host_reset, .clear = host_clear,
     .oversampling = host_oversampling, .setOversampling = host_set_oversampling,
     .tails        = host_tails,        .setTails        = host_set_tails,
+    .savePreset   = host_save_preset,  .loadPreset      = host_load_preset,
 };
 
 // The editor is SynthLib's synthlibPanelUi with OneShot's part added (osDraw.c); a dial's edit goes to the shown

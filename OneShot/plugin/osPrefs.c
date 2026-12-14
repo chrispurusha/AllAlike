@@ -22,12 +22,14 @@
 #include "synthlibPanelUi.h"
 #include "osPrefs.h"
 
-#define PREF_AUDITION       "auditionOnBrowse"
-#define PREF_LAST_FOLDER    "lastFolder"
-#define DEFAULT_FOLDER      "/Users/Shared"
+#define PREF_AUDITION         "auditionOnBrowse"
+#define PREF_LAST_FOLDER      "lastFolder"
+#define PREF_PRESET_FOLDER    "presetFolder"
+#define DEFAULT_FOLDER        "/Users/Shared"
 
 static bool gAudition = true;
 static char gLastFolder[2048];
+static char gPresetFolder[2048];
 
 bool os_audition_on_browse(void) {
     return gAudition;
@@ -49,16 +51,30 @@ void os_set_last_folder(const char * path) {
     }
 }
 
+const char * os_preset_folder(void) {
+    return (gPresetFolder[0] != '\0') ? gPresetFolder : gLastFolder;
+}
+
+void os_set_preset_folder(const char * path) {
+    if ((path != NULL) && (path[0] != '\0')) {
+        snprintf(gPresetFolder, sizeof(gPresetFolder), "%s", path);
+        prefs_set_string(PREF_PRESET_FOLDER, gPresetFolder);
+    }
+}
+
 void os_prefs_init(void) {
-    static bool  done   = false;
+    static bool  done    = false;
 
     if (done) {
         return;
     }
     done      = true;
     synthlib_panel_ui_prefs_init("OneShot");   // the prefs file, the dial mode and the look
-    const char * folder = prefs_get_string(PREF_LAST_FOLDER, DEFAULT_FOLDER);
+    const char * folder  = prefs_get_string(PREF_LAST_FOLDER, DEFAULT_FOLDER);
 
     gAudition = prefs_get_int(PREF_AUDITION, 1) != 0;
     snprintf(gLastFolder, sizeof(gLastFolder), "%s", (folder != NULL) ? folder : DEFAULT_FOLDER);
+    const char * presets = prefs_get_string(PREF_PRESET_FOLDER, "");
+
+    snprintf(gPresetFolder, sizeof(gPresetFolder), "%s", (presets != NULL) ? presets : "");
 }

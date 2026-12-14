@@ -111,6 +111,7 @@ SOURCES=(
     "$HERE/plugin/osDraw.c"
     "$HERE/plugin/osMenu.c"
     "$HERE/plugin/osPrefs.c"
+    "$HERE/plugin/osPreset.c"
     "$HERE/plugin/osPlugin.c"
 )
 

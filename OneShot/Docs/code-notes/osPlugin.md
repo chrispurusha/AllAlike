@@ -115,3 +115,6 @@ until the owner stepped to the next sample and back. The loader's first pass now
 once, if the first layer has none. It checks and loads under `loadLock`, the lock a restored state loads under too, so
 a sample a saved project brings is never replaced; a state restored afterwards replaces the first sample as it would any other. On the desktop
 the list is the first layer's own folder, empty while it has no sample, so nothing changes there.
+The list is read before `loadLock` is taken, not under it: on the desktop `list_root()` takes `loadLock` itself to
+read the first layer's path, and the first version, holding it across the list, deadlocked the loader thread - a host
+then hung restoring or removing the plug-in (found by `auval`, 2026-12-14, before any release).
