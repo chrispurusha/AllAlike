@@ -23,9 +23,14 @@
 #include "p2Env.h"
 #include "synthlibDefs.h"
 
+#ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
+#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#endif
+#define HEAD_DEF                  ALIKE_HEADROOM_DEFAULT
+
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
 
-static const char *const kNamesOsc1Shape[]        = {"PWM", "SAW", "TRI", "APW", "UNISON-M", "UNISON-P", "UNIAPW-M", "UNIAPW-P", "PARA-8", "PARA-4"};
+static const char *const kNamesOsc1Shape[] = {"PWM", "SAW", "TRI", "APW", "UNISON-M", "UNISON-P", "UNIAPW-M", "UNIAPW-P", "PARA-8", "PARA-4"};
 static const char *const kNamesOsc2Shape[]        = {"PWM", "SAW", "TRI", "X3-PWM", "X1-PWM"};
 static const char *const kNamesFilterType[]       = {"LP24", "LP12", "BP12", "HP12"};
 static const char *const kNamesOsc1Keytrack[]     = {"OFF", "ON"};
@@ -208,7 +213,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamControlX,        "Control X",            "Ctrl X",     eSynthLibUnitGeneric,     1.0, 119.0, 0.025424, 118, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kP2ParamControlXIn,      "Control X Value",      "CtrlXIn",    eSynthLibUnitGeneric,     0.0, 127.0, 0.000000,   0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kP2ParamThump,           "Thump",                "Thump",      eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kP2ParamHeadroom,        "Headroom",             "Head",       eSynthLibUnitIndexed,     0.0,   7.0, 0.285714,   7, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamHeadroom,        "Headroom",             "Head",       eSynthLibUnitIndexed,     0.0,   7.0, HEAD_DEF,   7, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamAftertouch,      "Aftertouch",           "Aftertouch", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 

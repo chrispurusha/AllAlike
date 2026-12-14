@@ -75,3 +75,4 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says
 - Asleep when silent (2026-12-14): as Sn2Alike's, and never while the arpeggiator is on - check a latched arp keeps playing, the first note after a pause is whole, and a program change while silent takes no tail
 - MPC build (2026-12-14): resampler filter half length; Anti-alias stays On there (Off costs more in TiAlike)
+- [ ] TiAlike on the MPC: Same Note defaults to Piano (2026-12-14) - a pad struck again reuses its own voice; check repeated pads and note repeat no longer eat voices

@@ -39,6 +39,11 @@ picks up new files within a few seconds. Updating OneShot never touches the fold
 
 - **Aftertouch** (TiAlike, Pulse2Alike, Nl3Alike; on the plug-in's parameter list): Off stops the pads' pressure moving a sound. The MPC's pads send pressure as soon as they are touched, so a sound with pressure in it can jump straight there.
 - **Voices**: fewer voices is less work for the MPC's processor. A sound with unison uses several voices for each note.
+- **Headroom** (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike): 0 dB by default on the MPC (2026-12-14), where
+  the desktop default is -6 dB. A project saved before keeps the setting it was saved with.
+- **Same Note** (Nl3Alike, TiAlike): Piano by default on the MPC (2026-12-14), where the desktop default is Stack: a key struck
+  again takes its own sounding voice back rather than another, so repeated pads and note repeat do not use up the
+  voices. A project saved before keeps the setting it was saved with.
 - **Anti-alias** (Sn2Alike, Nl3Alike, ProphAlike): Off by default on the MPC, about half the work for each note. The
   oscillators then alias as the instruments' own do. Turn it on for a sound that needs it. TiAlike keeps it On, where
   Off is the more work.

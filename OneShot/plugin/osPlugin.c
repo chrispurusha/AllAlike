@@ -131,6 +131,7 @@ typedef struct {
     int             listCount;
     _Atomic double  sampleValue;                 // the Sample parameter, normalized
     _Atomic int     wantSample;                  // the audio thread asks, the loader loads; NO_SAMPLE
+    _Atomic bool    wantFirst;                   // notes §15: the Sample's own value, until a host sets one or a state brings one
     _Atomic bool    loaderRun;
     pthread_t       loader;
     bool            loaderStarted;
@@ -354,6 +355,31 @@ static void list_refresh(tOsPlugin * t) {
     qsort(t->list, (size_t)t->listCount, sizeof(t->list[0]), compare_names);
 }
 
+// notes §15: the sample the Sample parameter shows, loaded if the first layer still has none - checked and loaded under one lock,
+// so a sample a saved state brings is never replaced
+static void load_first(tOsPlugin * t) {
+    char path[PATH_LENGTH * 2];
+    int  want = (int)lround(atomic_load(&t->sampleValue) * (SAMPLE_LIST_MAX - 1));
+
+    path[0] = '\0';
+    pthread_mutex_lock(&t->loadLock);
+
+    if (t->layer[0].path[0] == '\0') {
+        pthread_mutex_lock(&t->listLock);
+        list_refresh(t);
+
+        if (want < t->listCount) {
+            snprintf(path, sizeof(path), "%s/%s", t->listFolder, t->list[want]);
+        }
+        pthread_mutex_unlock(&t->listLock);
+
+        if (path[0] != '\0') {
+            (void)load_sample_locked(t, 0, path, NULL, 0);
+        }
+    }
+    pthread_mutex_unlock(&t->loadLock);
+}
+
 // The loader: a Sample the audio thread asked for, read here, never there
 static void * loader_main(void * arg) {
     tOsPlugin *           t    = (tOsPlugin *)arg;
@@ -364,6 +390,10 @@ static void * loader_main(void * arg) {
         char path[PATH_LENGTH * 2];
 
         path[0] = '\0';
+
+        if (atomic_exchange(&t->wantFirst, false) && (want == NO_SAMPLE)) {
+            load_first(t);
+        }
 
         if (want != NO_SAMPLE) {
             pthread_mutex_lock(&t->listLock);
@@ -425,6 +455,7 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
     t->hostTempo     = 120.0;      // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
     atomic_store(&t->wantSample, NO_SAMPLE);
+    atomic_store(&t->wantFirst, true);
     pthread_mutex_init(&t->loadLock, NULL);
     pthread_mutex_init(&t->listLock, NULL);
     cached           = os_cache_init(&t->cache, (tOsCacheSource){cache_borrow, cache_give_back}, t);

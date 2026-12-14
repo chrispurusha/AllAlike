@@ -73,3 +73,4 @@ Finished work not yet checked against the instrument or in a host.
 - Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says
 - Asleep when silent (2026-12-14): 3 s after the last sound the engine stops (MPC idle Sn2Alike 25% -> 10%, owner); check the first note after a pause plays at once and whole, a long delay/reverb tail is not cut, and a fresh instance plays its first note
 - MPC build (2026-12-14): Anti-alias defaults Off and the resampler filter is half length (equal rates pass straight through); check the sound on the MPC is acceptable and turning Anti-alias On there still works
+- [ ] Nl3Alike on the MPC: Same Note defaults to Piano (2026-12-14) - a pad struck again reuses its own voice; check repeated pads and note repeat no longer eat voices
