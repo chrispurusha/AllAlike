@@ -112,3 +112,15 @@ The voices are tapped as they leave the voice render, mono, before the effects; 
 The panel draws the oscilloscope and one meter from the first, the left and right meters from the second (SynthLib
 synthlibTap.c and meterView.c notes). Every note on and off goes through `note_heard()`, so the scope knows the
 lowest key held.
+
+## 22. Asleep while nothing sounds (2026-12-14)
+
+With no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s, as long as the tail is held,
+so a delay's gaps between echoes do not end it), `render_host()` writes silence and runs nothing else: not the voices,
+the effects, the resamplers or the taps. Before this the plug-in cost about as much doing nothing as half a voice,
+which on the MPC was 25% of the machine with no note held. A plug-in that has played nothing starts asleep. Notes and
+the arpeggiator are handled outside `render_host()`, so the first note wakes it in the same block.
+
+While asleep the free-running LFOs, the chorus LFO and the resampler's sub-sample phase stand still, so a note after a
+pause meets them at a different phase than it would have. That phase was never something a player could choose - it
+depended on how long they waited - and a build that never sleeps renders bit-identically to the one before.

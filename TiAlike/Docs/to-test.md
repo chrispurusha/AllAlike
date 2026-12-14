@@ -73,3 +73,5 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - GLOBAL Aftertouch Off (2026-12-08): on the MPC, a sound with pressure in it no longer changes when a pad is pressed; On behaves as before. Checked offline: with Off, pressure changes none of bank A
 - Panel now SynthLib's synthlibPanelUi (2026-12-13): page tabs, dials in each drag mode, double-click reset, Shift fine, lists (Wave listing the wavetables when a table model is chosen, the user table's own name), wider list buttons, the wavetable Prev/Next, Osc Volume's drive arc past 64, envelope points, the patch bar and name edit, Controls menu; editor otherwise pixel-identical
 - Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says
+- Asleep when silent (2026-12-14): as Sn2Alike's, and never while the arpeggiator is on - check a latched arp keeps playing, the first note after a pause is whole, and a program change while silent takes no tail
+- MPC build (2026-12-14): resampler filter half length; Anti-alias stays On there (Off costs more in TiAlike)

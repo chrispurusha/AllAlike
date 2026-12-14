@@ -11,6 +11,11 @@
 #   ./mpc-install 192.168.1.50 bank TiAlike [file]   a bank into AllAlike Presets/TiAlike.syx on the drive the
 #                                                 plug-in is on (default: this Mac's own presets file); the
 #                                                 plug-in reads it before its own Init. 'bank TiAlike none' removes it
+#   ./mpc-install 192.168.1.50 samples <folder>   a folder's audio files (and its folders') into AllAlike Samples/OneShot
+#                                                 on OneShot's drive: OneShot's programs, in name order, the first 128
+#
+# $MPC_DRIVE (a number, name or mount point, as 'list' shows them) picks the drive to install to on a machine with
+# several, rather than being asked.
 #
 # Over the network it uses the MPC SDK's tools/mpc_remote.py, which needs the MPC on the network with DEVELOPER
 # MODE on (Preferences > Info: tap the version 3 times, the serial number twice, the firmware version once - that
@@ -65,6 +70,7 @@ fi
 
 [[ -f $SDK/tools/mpc_remote.py ]] || { echo "error: MPC SDK not found at $SDK (set MPC_SDK)" >&2; exit 1; }
 REMOTE=(python3 $SDK/tools/mpc_remote.py $TARGET)
+DRIVE_ARG=(${MPC_DRIVE:+--drive} ${MPC_DRIVE:+$MPC_DRIVE})
 
 case ${1:-} in
     list|info|drives|doctor|restart)
@@ -93,12 +99,24 @@ case ${1:-} in
             echo "==> ${FILE:t} is $DIR/$PRODUCT.syx - reload the plug-in on its track to see it"
         fi
         ;;
+    samples)   # OneShot's programs (OneShot's osPlugin notes §13), outside the plug-in's folder so an update keeps them
+        SRC=${2:-}
+        [[ -d $SRC ]] || { echo "error: samples from which folder? (./mpc-install $TARGET samples ~/Samples/Kit)" >&2; exit 2; }
+        SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 root@$TARGET)
+        DRIVE=$($SSH "for d in /media/*; do [ -d \"\$d/VST2 Plugins/$VENDOR - VST - OneShot\" ] && echo \"\$d\" && break; done")
+        [[ -n $DRIVE ]] || { echo "error: OneShot is not installed on $TARGET - install it first" >&2; exit 1; }
+        DIR="$DRIVE/AllAlike Samples/OneShot"
+        $SSH "mkdir -p \"$DIR\""
+        # COPYFILE_DISABLE: no ._ files beside each one; ustar: what BusyBox's tar reads
+        COPYFILE_DISABLE=1 tar -C "$SRC" --format ustar --exclude .DS_Store -cf - . | $SSH "tar -C \"$DIR\" -xf - && sync"
+        echo "==> ${SRC:t} copied into $DIR - OneShot's Sample list looks again within a few seconds"
+        ;;
     *)
         LIST=($(products "$@")) || exit 1
-        $REMOTE list || true   # what is there already, and on which drive
+        $REMOTE list $DRIVE_ARG || true   # what is there already, and on which drive
         for p in $LIST; do
             echo "==> $p"
-            $REMOTE update "$(folder $p)"
+            $REMOTE update $DRIVE_ARG "$(folder $p)"
         done
         echo "==> the MPC lists new plug-ins after it rescans; to restart its app now (unsaved work is lost):"
         echo "    ./mpc-install $TARGET restart"

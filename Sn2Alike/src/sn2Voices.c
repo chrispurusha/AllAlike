@@ -636,10 +636,20 @@ static double osc_sample(const double * edge, tSn2OscShape shape, double phase, 
     return (ratio > 0.0) ? sn2_osc_sample_synced(edge, shape, phase, ratio, stretch, width) : sn2_osc_sample(edge, shape, phase, stretch, width);
 }
 
+// notes §26: the same answer as sn2_osc_stretch(), worked out again only when what it is worked out from has moved
+static double stretch_of(tSn2StretchMemo * m, tSn2OscShape shape, double increment, double soften) {
+    if (!m->valid || (m->shape != (int)shape) || (m->increment != increment) || (m->soften != soften)) {
+        *m = (tSn2StretchMemo){
+            true, (int)shape, increment, soften, sn2_osc_stretch(shape, increment, soften)
+        };
+    }
+    return m->value;
+}
+
 // sn2Osc notes §5, §6: the slave's ratio and its edge, with Skew from where the oscillator is in its cycle
-static double sync_now(const tSn2OscSound * os, double soften, double sync, double phase, double increment, double * stretch) {
+static double sync_now(tSn2StretchMemo * m, const tSn2OscSound * os, double soften, double sync, double phase, double increment, double * stretch) {
     sync     = fmax(0.0, sync - (24.0 * os->skew * phase));
-    *stretch = sn2_osc_stretch(os->shape, increment * pow(2.0, sync / 24.0), soften);   // past the cap too
+    *stretch = stretch_of(m, os->shape, increment * pow(2.0, sync / 24.0), soften);   // past the cap too
     return sn2_sync_ratio(sync);
 }
 
@@ -784,8 +794,8 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
             }
 
             soften[o]   = fmin(127.0, fmax(0.0, soften[o]));
-            stretch[o]  = sn2_osc_stretch(os->shape, vc->increment[o], soften[o]);
-            ratio[o]    = on ? sync_now(os, soften[o], syncAt[o], vc->phase[o], vc->increment[o], &stretch[o]) : 0.0;
+            stretch[o]  = stretch_of(&vc->stretchMemo[o][0], os->shape, vc->increment[o], soften[o]);
+            ratio[o]    = on ? sync_now(&vc->stretchMemo[o][1], os, soften[o], syncAt[o], vc->phase[o], vc->increment[o], &stretch[o]) : 0.0;
             oscLevel[o] = slot[o];
         }
 
@@ -818,7 +828,7 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                 bool                 fm3 = fm && (o == 2);   // notes §18: Osc 3 is the one modulated
 
                 if ((os->skew != 0.0) && ((f & 3) == 0)) {   // sn2Osc notes §6: as often as the instrument's slow words
-                    ratio[o] = sync_now(os, soften[o], syncAt[o], vc->phase[o], vc->increment[o], &stretch[o]);
+                    ratio[o] = sync_now(&vc->stretchMemo[o][1], os, soften[o], syncAt[o], vc->phase[o], vc->increment[o], &stretch[o]);
                 }
 
                 if (v->clean) {   // notes §17: the same law at four times the rate, then the low-pass back down

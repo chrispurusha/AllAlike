@@ -38,6 +38,7 @@ typedef struct {
     double mix[6];          // input, loop input, stages 1-4
     double shelfB0, shelfB1, shelfA1;
     double top2G;
+    double gFrom, kFrom;    // notes §14: the cutoff and resonance G and k were worked out from
 
     // state
     double stage[4];

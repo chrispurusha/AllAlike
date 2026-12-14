@@ -178,3 +178,11 @@ glided); its rate was checked on the instrument in both curves.
 For Tails (sn2Plugin notes §18): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
 still down, a mono voice's held notes - so the old sound plays out and starts nothing new.
 sn2_voices_copy copies the whole engine into another but keeps the copy's own fixed-point twins, filled from the source's, so the two never share memory.
+
+## 26. The stretch, kept (2026-12-14)
+Each voice keeps, for each oscillator, the last stretch `sn2_osc_stretch()` gave and what it was given (shape,
+increment, Soften) - one for the free-running oscillator, one for its synced edge. While those are unchanged, which
+they are through a held note without vibrato, glide or a moving Soften, the kept value is used and the `log2` and
+`exp2` are not run again; Skew moves the synced one every few samples and so works it out as before. The answer is
+the same number either way: all 1536 presets of the owner's bank rendered bit-identical before and after, and a held
+voice took about 16% less time.

@@ -1,0 +1,29 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/Users/chris/Documents/GitHub/AllAlike/Sn2Alike/tools/sn2render'
+relocations:
+  - { offset: 0x2A321, size: 0x8, addend: 0x0, symName: _preset_banks_sound_size, symObjAddr: 0x0, symBinAddr: 0x10001908C, symSize: 0x8 }
+  - { offset: 0x2A36B, size: 0x8, addend: 0x0, symName: _preset_banks_sound_size, symObjAddr: 0x0, symBinAddr: 0x10001908C, symSize: 0x8 }
+  - { offset: 0x2A74F, size: 0x8, addend: 0x0, symName: _preset_banks_slot, symObjAddr: 0x8, symBinAddr: 0x100019094, symSize: 0x10 }
+  - { offset: 0x2A798, size: 0x8, addend: 0x0, symName: _preset_banks_create, symObjAddr: 0x18, symBinAddr: 0x1000190A4, symSize: 0xE8 }
+  - { offset: 0x2A8C0, size: 0x8, addend: 0x0, symName: _preset_banks_desc, symObjAddr: 0x100, symBinAddr: 0x10001918C, symSize: 0x4 }
+  - { offset: 0x2A8E9, size: 0x8, addend: 0x0, symName: _preset_banks_banks, symObjAddr: 0x104, symBinAddr: 0x100019190, symSize: 0x8 }
+  - { offset: 0x2A913, size: 0x8, addend: 0x0, symName: _preset_banks_count, symObjAddr: 0x10C, symBinAddr: 0x100019198, symSize: 0x10 }
+  - { offset: 0x2A930, size: 0x8, addend: 0x0, symName: _preset_banks_capacity, symObjAddr: 0x11C, symBinAddr: 0x1000191A8, symSize: 0x10 }
+  - { offset: 0x2A94D, size: 0x8, addend: 0x0, symName: _preset_banks_banks_for, symObjAddr: 0x12C, symBinAddr: 0x1000191B8, symSize: 0x30 }
+  - { offset: 0x2ACE6, size: 0x8, addend: 0x0, symName: _preset_banks_refresh, symObjAddr: 0x15C, symBinAddr: 0x1000191E8, symSize: 0x190 }
+  - { offset: 0x2AFC8, size: 0x8, addend: 0x0, symName: _preset_banks_single, symObjAddr: 0x2EC, symBinAddr: 0x100019378, symSize: 0x34 }
+  - { offset: 0x2B066, size: 0x8, addend: 0x0, symName: _preset_banks_name, symObjAddr: 0x320, symBinAddr: 0x1000193AC, symSize: 0x3C }
+  - { offset: 0x2B0BC, size: 0x8, addend: 0x0, symName: _preset_banks_store, symObjAddr: 0x35C, symBinAddr: 0x1000193E8, symSize: 0x90 }
+  - { offset: 0x2B1EB, size: 0x8, addend: 0x0, symName: _write_presets, symObjAddr: 0x3EC, symBinAddr: 0x100019478, symSize: 0x180 }
+  - { offset: 0x2B72C, size: 0x8, addend: 0x0, symName: _preset_banks_store_all, symObjAddr: 0x56C, symBinAddr: 0x1000195F8, symSize: 0x104 }
+  - { offset: 0x2B910, size: 0x8, addend: 0x0, symName: _preset_banks_write_file, symObjAddr: 0x670, symBinAddr: 0x1000196FC, symSize: 0x7C }
+  - { offset: 0x2BA1A, size: 0x8, addend: 0x0, symName: _preset_banks_move, symObjAddr: 0x6EC, symBinAddr: 0x100019778, symSize: 0x194 }
+  - { offset: 0x2BC0A, size: 0x8, addend: 0x0, symName: _preset_banks_remove, symObjAddr: 0x880, symBinAddr: 0x10001990C, symSize: 0x114 }
+  - { offset: 0x2BDB2, size: 0x8, addend: 0x0, symName: _preset_banks_read, symObjAddr: 0x994, symBinAddr: 0x100019A20, symSize: 0xF0 }
+  - { offset: 0x2BEC3, size: 0x8, addend: 0x0, symName: _read_folder, symObjAddr: 0xA84, symBinAddr: 0x100019B10, symSize: 0x200 }
+  - { offset: 0x2C374, size: 0x8, addend: 0x0, symName: _preset_banks_letters, symObjAddr: 0xC84, symBinAddr: 0x100019D10, symSize: 0x244 }
+  - { offset: 0x2C463, size: 0x8, addend: 0x0, symName: _preset_banks_bank_label, symObjAddr: 0xEC8, symBinAddr: 0x100019F54, symSize: 0x270 }
+  - { offset: 0x2C534, size: 0x8, addend: 0x0, symName: _preset_banks_follow, symObjAddr: 0x1138, symBinAddr: 0x10001A1C4, symSize: 0x70 }
+  - { offset: 0x2C5B0, size: 0x8, addend: 0x0, symName: _by_name, symObjAddr: 0x11A8, symBinAddr: 0x10001A234, symSize: 0xC }
+...

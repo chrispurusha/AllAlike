@@ -74,6 +74,7 @@ static const uint8_t gControllerUid[16] = {0xDB, 0xDA, 0x8B, 0x35, 0x1F, 0xAB, 0
 #define WHEEL_STEP_S           (20.0 / 22050.0) // about 0.9 ms apart (6.5 ms in all)
 #define TAIL_FLOOR             (1.0e-5f)        // notes §20: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)            // notes §20: that quiet for this long
+#define SLEEP_SECONDS          (3.0)            // notes §24: silent this long with no voice sounding, the engine is not run
 #define TAIL_WAIT_MS           (100)            // notes §20: a load gives the audio thread this long to take the tail
 #define ENGINE_FRAMES          (4096u)          // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
@@ -133,8 +134,9 @@ typedef struct {
     tNl3Sound          tailSound, lastSound;
     double             tailGain, lastGain;
     bool               tailOn, haveLast;
-    uint32_t           tailQuiet;                     // engine frames below TAIL_FLOOR
-    _Atomic bool       tailWanted;                    // a load from the main thread waits for the audio thread to take the tail
+    uint32_t           tailQuiet;     // engine frames below TAIL_FLOOR
+    uint32_t           outQuiet;      // notes §24: host frames the output has been silent
+    _Atomic bool       tailWanted;    // a load from the main thread waits for the audio thread to take the tail
     float              tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
 } tNl3Plugin;
 
@@ -277,6 +279,28 @@ static void tail_render(tNl3Plugin * t, uint32_t need) {
 }
 
 // notes §12: voices at their own rate, converted to the host's
+// notes §24: nothing sounding, no tail, and the output silent long enough for any echo to have died
+static bool asleep(const tNl3Plugin * t) {
+    for (size_t i = 0; i < (sizeof(t->voices.voice) / sizeof(t->voices.voice[0])); i++) {
+        if (t->voices.voice[i].active) {
+            return false;
+        }
+    }
+
+    return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+}
+
+// notes §24
+static void count_quiet(tNl3Plugin * t, const float * l, const float * r, uint32_t frames) {
+    float peak = 0.0f;
+
+    for (uint32_t i = 0; i < frames; i++) {
+        peak = fmaxf(peak, fmaxf(fabsf(l[i]), (r != NULL) ? fabsf(r[i]) : 0.0f));
+    }
+
+    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
+}
+
 static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     if (atomic_exchange(&t->tailWanted, false)) {
         tail_take(t);
@@ -292,7 +316,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
     const tNl3Sound * given = sound;
 
     while (frames > 0) {
-        uint32_t  chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
+        uint32_t chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
         // notes §18: the wheel steps to a new value - the chunk ends at the next step
         if (t->values[kNl3ParamModWheel] != t->wheelTo) {
@@ -310,6 +334,19 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
 
         if (t->wheelStep < WHEEL_STEPS) {
             chunk = (uint32_t)fmin((double)chunk, fmax(1.0, ceil(t->wheelLeft)));
+        }
+
+        if (asleep(t)) {   // notes §24
+            memset(outL, 0, chunk * sizeof(float));
+
+            if (outR != NULL) {
+                memset(outR, 0, chunk * sizeof(float));
+            }
+            t->wheelLeft -= chunk;
+            outL         += chunk;
+            outR          = (outR != NULL) ? (outR + chunk) : NULL;
+            frames       -= chunk;
+            continue;
         }
         double    heard[kNl3ParamCount];
         tNl3Sound stepped;
@@ -384,6 +421,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         }
 
         synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
+        count_quiet(t, outL, outR, chunk);
         outL   += chunk;
         outR    = (outR != NULL) ? (outR + chunk) : NULL;
         frames -= chunk;
@@ -398,6 +436,7 @@ static void nl3_prepare(void * inst, const tSynthLibSetup * setup) {
     tNl3Plugin * t = (tNl3Plugin *)inst;
 
     t->hostRate = setup->sampleRate;
+    t->outQuiet = (uint32_t)(SLEEP_SECONDS * t->hostRate);   // notes §24: a plug-in that has played nothing starts asleep
     synthlib_resample_init(&t->resampler, NL3_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, NL3_ENGINE_HZ, t->hostRate);
     synthlib_tap_init(&t->tapOutput, t->hostRate);

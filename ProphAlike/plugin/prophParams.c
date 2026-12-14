@@ -22,7 +22,11 @@
 #include "synthlibDefs.h"
 #include "prophVoices.h"
 
-#define LIST    SYNTHLIB_PARAM_LIST
+#ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
+#define ALIKE_ANTIALIAS_DEFAULT    (1.0)
+#endif
+
+#define LIST                       SYNTHLIB_PARAM_LIST
 
 // notes §1: the panel's 0..127 is each dial's plain range, as on the instrument
 const tSynthLibParam       gProphParams[kProphParamCount] = {
@@ -163,7 +167,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamPanSpeed,         "Pan Speed",               "Speed",    eSynthLibUnitGeneric,   0.0,            127.0,                  34.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPanDepth,         "Pan Depth",               "Depth",    eSynthLibUnitGeneric,   0.0,            127.0,                           0.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPanEffects,       "Pan Effects",             "Effects",  eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kProphParamAntiAlias,        "Anti-alias",              "AA",       eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamAntiAlias,        "Anti-alias",              "AA",       eSynthLibUnitIndexed,   0.0,              1.0, ALIKE_ANTIALIAS_DEFAULT,                          1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamSameNote,         "Same Note",               "Same",     eSynthLibUnitIndexed,   0.0,              1.0,                           1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamFm13,             "FM 1x3",                  "FM 1x3",   eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamFm23,             "FM 2x3",                  "FM 2x3",   eSynthLibUnitIndexed,   0.0,              1.0,                           0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },

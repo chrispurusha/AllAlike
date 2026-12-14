@@ -127,3 +127,10 @@ The voices are tapped as they leave the voice render (at the engine's rate, befo
 and the output as it leaves the plug-in. The panel draws the oscilloscope and one meter from the first, the left and
 right meters from the second (SynthLib synthlibTap.c and meterView.c notes). Every note on and off goes through
 `note_heard()`, so the scope knows the lowest key held.
+
+## 24. Asleep while nothing sounds (2026-12-14)
+
+As Sn2Alike's sn2Plugin notes §22: no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s),
+and `render_host()` writes silence and runs nothing else. The mod wheel's stepping still counts the time down. Idle
+cost on the MPC was 14% with no note held. A note after a pause finds free-running phases where they stopped rather
+than where they would have run to; a build that never sleeps renders bit-identically to the one before.

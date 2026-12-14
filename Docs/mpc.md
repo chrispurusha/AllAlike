@@ -27,7 +27,20 @@ A plug-in comes with Init in every program. To play your own bank instead:
 
 Remove the file to go back to Init. Updating a plug-in never touches `AllAlike Presets`. Sounds you edit and save on the MPC itself are the MPC's own presets, saved from the plug-in's screen as usual; they do not change the bank file.
 
+## OneShot's samples: AllAlike Samples
+
+OneShot plays the WAV and AIFF files in a folder called `AllAlike Samples/OneShot` at the top of the drive it is
+installed on, made (with a read-me) the first time it loads. Its preset list is those files, in name order - the
+first 128, counting files in folders directly inside it too, which show as `Folder/File.wav`. Choosing one loads it.
+Copy files in the way the presets above go, or from a Mac with `./mpc-install <address> samples <folder>`; the list
+picks up new files within a few seconds. Updating OneShot never touches the folder.
+
 ## Settings worth knowing
 
 - **Aftertouch** (TiAlike, Pulse2Alike, Nl3Alike; on the plug-in's parameter list): Off stops the pads' pressure moving a sound. The MPC's pads send pressure as soon as they are touched, so a sound with pressure in it can jump straight there.
 - **Voices**: fewer voices is less work for the MPC's processor. A sound with unison uses several voices for each note.
+- **Anti-alias** (Sn2Alike, Nl3Alike, ProphAlike): Off by default on the MPC, about half the work for each note. The
+  oscillators then alias as the instruments' own do. Turn it on for a sound that needs it. TiAlike keeps it On, where
+  Off is the more work.
+- The MPC builds also convert to the MPC's rate with a shorter filter than the desktop's (flat to 17 kHz, -2 dB at
+  18 kHz), and Nl3Alike, which runs at the MPC's own 44.1 kHz, skips the conversion altogether.

@@ -1,0 +1,1 @@
+WAV and AIFF files put here, or in a folder here, are OneShot's programs, in name order - the first 128.

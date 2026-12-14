@@ -124,3 +124,11 @@ clipped at the rig's floor (-40), rms over cutoffs 0/8/16/24/32/48: 2.9 3.0 4.9 
   18-30 dB under its open level, the same at cutoffs 0, 10 and 20 - a path the cutoff does not touch. No mix of the
   filter reproduces it (October's, the 12-07 one and this one all 10-40 dB dark there), and the saw takes show no
   such floor, so it is the noise's own route, not the filter's.
+
+## 14. G and k kept while cutoff and resonance hold (2026-12-14)
+`p2_filter_set()` runs every sample, and working out G (a `tan()` and a `pow()`) and k each time was the largest
+single cost of a held note. Each is now worked out again only when the cutoff or resonance it came from has changed;
+`gFrom`/`kFrom` start as NaN, which equals nothing, so the first set always works them out. The values are the same
+numbers either way: the MPC build's float output over a held note and its release was bit-identical, and a held note
+took about 16% less time (15.2 to 12.8 us a block, Mac). A cutoff moved by an envelope or LFO every sample gains
+nothing.

@@ -39,6 +39,7 @@
 #include "tiPrefs.h"
 #include "tiOsc.h"
 #include "tiUserTable.h"
+#include "tiArp.h"
 #include "tiVoices.h"
 #include "synthlibTap.h"
 #include "synthlibCtlPoints.h"
@@ -73,6 +74,7 @@ static const uint8_t gControllerUid[16] = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0
 #define ENGINE_FRAMES          (1024u)   // HOST_CHUNK at any host rate the voices fall back from
 #define TAIL_FLOOR             (1.0e-5f) // notes §19: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)     // notes §19: that quiet for this long, delay gaps included
+#define SLEEP_SECONDS          (3.0)     // notes §22: silent this long with nothing to play, the engine is not run
 
 #define RETIRED_TABLES         (16)
 
@@ -124,6 +126,7 @@ typedef struct {
     tTiSound               tailSound;
     bool                   tailOn;
     uint32_t               tailQuiet;             // frames below TAIL_FLOOR
+    uint32_t               outQuiet;              // notes §22: host frames the output has been silent
     _Atomic bool           tailWanted;            // set by a load with Tails on, before any value changes
     float                  tailL[MAX_MONO_FRAMES], tailR[MAX_MONO_FRAMES];
     // notes §15: the user wavetables, Wave 100 on Osc 1 and Osc 2 - swapped in by the main thread, read by the audio
@@ -361,6 +364,7 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
     double      engine = ti_voices_engine_rate(setup->sampleRate); // notes §13
 
     t->hostRate   = setup->sampleRate;
+    t->outQuiet   = (uint32_t)(SLEEP_SECONDS * t->hostRate);   // notes §22: a plug-in that has played nothing starts asleep
     t->resampling = (engine != setup->sampleRate);
     ti_voices_set_rate(&t->voices, engine);
     synthlib_tap_init(&t->tapVoices, engine);
@@ -543,10 +547,45 @@ static void render_tail(tTiPlugin * t, float * left, float * right, uint32_t fra
     t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * rate));
 }
 
+// notes §22: no voice sounding, no arpeggiator, no tail, and the output silent long enough for any echo to have died
+static bool asleep(const tTiPlugin * t) {
+    int mode = ti_arp_mode(t->voices.sound.a, t->voices.sound.b);
+
+    if (((mode >= 1) && (mode <= 6)) || (t->voices.arp.soundingCount > 0) || t->tailOn) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+        if (t->voices.voice[i].active) {
+            return false;
+        }
+    }
+
+    return t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate);
+}
+
+// notes §22
+static void count_quiet(tTiPlugin * t, const float * left, const float * right, uint32_t frames) {
+    float peak = 0.0f;
+
+    for (uint32_t i = 0; i < frames; i++) {
+        peak = fmaxf(peak, fmaxf(fabsf(left[i]), fabsf(right[i])));
+    }
+
+    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
+}
+
 static void render_host(tTiPlugin * t, float * left, float * right, uint32_t frames) {
+    if (asleep(t)) {   // notes §22
+        memset(left, 0, (size_t)frames * sizeof(float));
+        memset(right, 0, (size_t)frames * sizeof(float));
+        return;
+    }
+
     if (!t->resampling) {
         ti_voices_render(&t->voices, &t->sound, left, right, frames);
         render_tail(t, left, right, frames, t->hostRate);
+        count_quiet(t, left, right, frames);
         return;
     }
 
@@ -561,6 +600,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         render_tail(t, t->engineL, t->engineR, need, t->voices.rate);
         synthlib_resample_process(&t->resampler, t->engineL, left, chunk);
         synthlib_resample_process(&t->resamplerR, t->engineR, right, chunk);
+        count_quiet(t, left, right, chunk);
         left   += chunk;
         right  += chunk;
         frames -= chunk;
@@ -578,7 +618,8 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     take_start_preset(t);
     take_program_change(t);
 
-    if (atomic_exchange(&t->tailWanted, false)) { // notes §19: before the new sound reaches the voices
+    // notes §19: before the new sound reaches the voices; §22: asleep, the old sound has nothing left to play out
+    if (atomic_exchange(&t->tailWanted, false) && !asleep(t)) {
         memcpy(&t->tail, &t->voices, sizeof(t->tail));
         t->tail.dryTap = NULL;                    // notes §21: the panel shows the new sound
         t->tailSound   = t->sound;
