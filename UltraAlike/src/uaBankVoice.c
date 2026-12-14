@@ -331,6 +331,17 @@ static void lag_tick(tUaBankVoice * voice) {
 
 // notes §17, §20: one 10 ms tick - each cord in turn adds what it has changed by to its destination, then the envelope
 // and LFOs move and the filter, level, pan, pitch and envelope rates follow their words
+// notes §26: a voice the bank gives no cords (an Emulator X voice) plays as a sample, its velocity from the dial
+static bool has_cords(const tEmuZone * zone) {
+    for (int c = 0; c < EMU_CORDS; c++) {
+        if ((zone->cord[c].source != 0u) || (zone->cord[c].destination != 0u)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // notes §26: a voice without a filter of its own runs none while it is fully open
 static uint8_t filter_type(const tUaBankVoice * voice, int freq, int q) {
     return (voice->plain && (freq >= 255) && (q == 0)) ? 0xFF : voice->filterType;
@@ -401,7 +412,7 @@ static tEmuZone dialled_zone(const tUaBankVoice * voice, const tUaPlay * play) {
     tEmuZone    edited = *voice->stored;
     tUaModDials ref;
 
-    if (voice->plain) {   // notes §26: no filter of its own - one fully open, for the dials to move
+    if (voice->plain && !voice->stored->filter.present) {   // notes §26: no filter of its own - one fully open, for the dials to move
         edited.filter = (tEmuFilter){
             .present = true, .type = 0x00, .freq = 255, .q = 0
         };
@@ -472,7 +483,7 @@ static void follow_dials(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay 
 
 static void start_filter(tUaBankVoices * v, tUaBankVoice * voice, const tEmuZone * stored, const tUaPlay * play) {
     voice->stored        = stored;
-    voice->plain         = play->loose || !stored->filter.present;
+    voice->plain         = play->loose || !stored->filter.present || !has_cords(stored);
     voice->plainL        = voice->panL;   // notes §26: the level and pan the voice was given
     voice->plainR        = voice->panR;
     voice->current       = dialled_zone(voice, play);
