@@ -41,13 +41,14 @@ static const double   kLift[11]        = {1.0000, 1.1530, 1.3249, 1.5113, 1.7047
 static const uint32_t kGainTarget[11]  = {0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7C7EF8FC, 0x39BA7374, 0x07D60FAC};
 static const uint32_t kDampTarget[11]  = {0x80010004, 0x988D311C, 0xAE7E5CFE, 0xC1D283A6, 0xD28AA516, 0xE000C002, 0xEC22D846, 0xF504EA0A, 0xFB48F692, 0xFEF1FDE4, 0xFFF0FFE2};
 
-#define NOTCH_LOW       ((int32_t)0x80000001)   // notes §4: the low-pass taken from the notch at -1
-#define GAIN_K1         ((int32_t)0x008FFFFF)   // notes §7: the input gain's glide
-#define GAIN_K2         ((int32_t)0x7F700000)
-#define DAMP_K1         ((int32_t)0x00FFFFFF)   // the damping's
-#define DAMP_K2         ((int32_t)0x7F000000)
-#define STEP_SAMPLES    (128)                   // notes §2: a cutoff change glides over this many samples
-#define Q31             (2147483648.0)
+#define CUTOFF_CEILING    (9067.0)              // notes §11: the highest target modulation reaches
+#define NOTCH_LOW         ((int32_t)0x80000001) // notes §4: the low-pass taken from the notch at -1
+#define GAIN_K1           ((int32_t)0x008FFFFF) // notes §7: the input gain's glide
+#define GAIN_K2           ((int32_t)0x7F700000)
+#define DAMP_K1           ((int32_t)0x00FFFFFF) // the damping's
+#define DAMP_K2           ((int32_t)0x7F000000)
+#define STEP_SAMPLES      (128)                 // notes §2: a cutoff change glides over this many samples
+#define Q31               (2147483648.0)
 
 // ---- the instrument's arithmetic - notes §8 ---------------------------------------------------------------------
 
@@ -107,10 +108,12 @@ static int32_t trimmed_gain(int32_t gain, double trim) {
     return (x >= 32767) ? 0x7FFFFFFF : (int32_t)(x * 0x10002);
 }
 
-void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double resonance, double trim) {
-    double  c    = fmin(99.0, fmax(0.0, cutoff));
-    int     i    = (int)floor(c);
-    double  base = (i >= 99) ? kCutoffBase[99] : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)));  // notes §5
+void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
+    double  c    = cutoff + steps;                                                                                                                                            // notes §11: modulation moves the Cutoff step, through the same table
+    int     i    = (int)floor(fmin(99.0, fmax(0.0, c)));
+    double  base = (c <= 0.0) ? 0.0 : ((c >= 99.0) ? (kCutoffBase[99] * pow(2.0, (c - 99.0) / 12.0)) : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)))); // notes §5
+
+    base          = fmin(CUTOFF_CEILING, floor(base));
     double  r    = fmin(99.0, fmax(0.0, resonance));
     int32_t t    = (int32_t)fmin(32767.0, lround(base * table11(kLift, r)));
 

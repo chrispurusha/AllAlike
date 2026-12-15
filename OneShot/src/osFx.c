@@ -100,6 +100,66 @@ static double oversampled(tOsFxState * s, int c, tOsSatMode mode, double x) {
     return y + (0.5 * ring(s->odd[c], n, 12));
 }
 
+// ---- minimum-phase 2x oversampling - notes §7 ---------------------------------------------------------------
+
+#define AP_TBW    (0.04)   // the transition band, in cycles per sample at the doubled rate: flat to 20 kHz at 48 kHz
+
+static double         gAllpass[OS_FX_ALLPASS];
+static pthread_once_t gAllpassOnce = PTHREAD_ONCE_INIT;
+
+// notes §7: an elliptic half-band as two all-pass branches, its coefficients in closed form
+static double theta_sum(double q, double c, double order, bool numerator) {
+    double acc = 0.0, term, sign = numerator ? 1.0 : -1.0;
+
+    for (int i = numerator ? 0 : 1; i < 64; i++, sign = -sign) {
+        term = numerator ? pow(q, i * (i + 1)) * sin((2 * i + 1) * c * M_PI / order) : pow(q, i * i) * cos(2 * i * c * M_PI / order);
+        acc += sign * term;
+
+        if (fabs(term) < 1e-100) {
+            break;
+        }
+    }
+
+    return acc;
+}
+
+static void build_allpass(void) {
+    double order = (2 * OS_FX_ALLPASS) + 1;
+    double k     = pow(tan((1.0 - (2.0 * AP_TBW)) * M_PI / 4.0), 2.0);
+    double kk    = pow(1.0 - (k * k), 0.25);
+    double e = 0.5 * (1.0 - kk) / (1.0 + kk), e4 = pow(e, 4.0);
+    double q     = e * (1.0 + (e4 * (2.0 + (e4 * (15.0 + (150.0 * e4))))));
+
+    for (int i = 0; i < OS_FX_ALLPASS; i++) {
+        double ww = theta_sum(q, i + 1, order, true) * pow(q, 0.25) / (theta_sum(q, i + 1, order, false) + 0.5);
+        double w2 = ww * ww;
+        double x  = sqrt((1.0 - (w2 * k)) * (1.0 - (w2 / k))) / (1.0 + w2);
+
+        gAllpass[i] = (1.0 - x) / (1.0 + x);
+    }
+}
+
+// one branch: every other section, each y = a (x - y1) + x1 at the base rate
+static double branch(double(*ap)[2], int first, double x) {
+    for (int i = first; i < OS_FX_ALLPASS; i += 2) {
+        double y = (gAllpass[i] * (x - ap[i][1])) + ap[i][0];
+
+        ap[i][0] = x;
+        ap[i][1] = y;
+        x        = y;
+    }
+
+    return x;
+}
+
+// One base-rate sample through the curve at twice the rate, minimum phase: a few frames late in the bass, none reported
+static double oversampled_minimum(tOsFxState * s, int c, tOsSatMode mode, double x) {
+    double early = adaa(mode, branch(s->apUp[c], 0, x), &s->last[c]);
+    double late  = adaa(mode, branch(s->apUp[c], 1, x), &s->last[c]);
+
+    return 0.5 * (branch(s->apDown[c], 0, late) + branch(s->apDown[c], 1, early));
+}
+
 // The same lateness, for a layer not saturating while oversampling is on
 static double delayed(tOsFxState * s, int c, double x) {
     double y = s->delay[c][s->delayAt];
@@ -204,6 +264,7 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
     double dcR      = 1.0 - (2.0 * M_PI * DC_HZ / rate);
 
     pthread_once(&gHalfOnce, build_half);
+    pthread_once(&gAllpassOnce, build_allpass);
 
     if (!s->started) {
         s->lowHz   = fx->lowHz;
@@ -267,7 +328,14 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                         s->shelf[c] += (x - s->shelf[c]) * shelfK;   // notes §3: Warmth - the lows up or down
                         x           += (s->warmth - 1.0) * s->shelf[c];
                     }
-                    x  = fx->oversample ? oversampled(s, c, fx->mode, x * s->gain) : adaa(fx->mode, x * s->gain, &s->last[c]);
+
+                    if (!fx->oversample) {
+                        x = adaa(fx->mode, x * s->gain, &s->last[c]);
+                    } else if (fx->minimumPhase) {
+                        x = oversampled_minimum(s, c, fx->mode, x * s->gain);
+                    } else {
+                        x = oversampled(s, c, fx->mode, x * s->gain);
+                    }
 
                     if (fx->mode == eOsSatTape) {
                         double y = x - s->dc[c][0] + (dcR * s->dc[c][1]);   // the lean's offset taken out
@@ -278,7 +346,7 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                         x           = lp;
                     }
                     x *= s->output;
-                } else if (fx->oversample) {
+                } else if (fx->oversample && !fx->minimumPhase) {
                     x = delayed(s, c, x);
                 }
                 io[at + i] = (float)x;

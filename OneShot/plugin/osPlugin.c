@@ -41,7 +41,10 @@
 #include "osPrefs.h"
 #include "osPreset.h"
 #endif
+#include "osBody.h"
 #include "osFx.h"
+#include "osMaster.h"
+#include "meterView.h"   // the levels' type; the MPC build draws none
 #include "osParams.h"
 #include "osSample.h"
 #include "osVoice.h"
@@ -62,20 +65,22 @@ static const uint8_t gControllerUid[16] = {0x9E, 0xD2, 0xE2, 0x78, 0xA1, 0xAD, 0
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
-#define OS_AU_TYPE             FOUR_CC('a', 'u', 'm', 'u')
-#define OS_AU_SUBTYPE          FOUR_CC('O', 'n', 'S', 'h')
-#define OS_AU_MANUFACTURER     FOUR_CC('C', 'P', 'u', 'r')
-#define OS_AU_BUNDLE_ID        "com.chrispurusha.oneshot.au"
+#define OS_AU_TYPE              FOUR_CC('a', 'u', 'm', 'u')
+#define OS_AU_SUBTYPE           FOUR_CC('O', 'n', 'S', 'h')
+#define OS_AU_MANUFACTURER      FOUR_CC('C', 'P', 'u', 'r')
+#define OS_AU_BUNDLE_ID         "com.chrispurusha.oneshot.au"
 
-#define MAX_EVENTS             (256)
-#define MAX_RETIRED            (64)
-#define AUDITION_VELOCITY      (0.8f)
-#define PATH_LENGTH            (2048)
-#define SAMPLE_PARAM           (OS_LAYERS * OS_LAYER_STRIDE)  // notes §13: the Sample list, outside every layer
-#define SAMPLE_LIST_MAX        (128)
-#define NO_SAMPLE              (-1)
-#define LIST_RESCAN_SECONDS    (2)
-#define LOADER_POLL_NS         (20000000L)
+#define MAX_EVENTS              (256)
+#define MAX_RETIRED             (64)
+#define AUDITION_VELOCITY       (0.8f)
+#define PATH_LENGTH             (2048)
+#define SAMPLE_PARAM            (OS_LAYERS * OS_LAYER_STRIDE) // notes §13: the Sample list, outside every layer
+#define SAMPLE_LIST_MAX         (128)
+#define NO_SAMPLE               (-1)
+#define LIST_RESCAN_SECONDS     (2)
+#define LOADER_POLL_NS          (20000000L)
+#define CLIP_HOLD_S             (1.5)
+#define AUDITION_WAIT_PASSES    (8)  // notes §21: passes of the loader a preset's edits are given to arrive
 
 typedef struct {
     uint32_t offset;
@@ -106,41 +111,69 @@ typedef struct {
     tOsFxState        fx;                        // notes §9: the layer's filter and saturation, after its voices
     tOsCacheRequest   prefetched;                // audio thread: the last root pitch asked for
     double            prefetchedSetting[3];      // and the Stretch, Sync and Base it was asked at
+
+    // notes §16: the loader's - the body it last installed and what it was made from
+    const tOsSample * bodyInstalled;
+    double            bodyValues[kOsParamCount];
+    double            bodyMadeAt[3];             // rate, Anti-alias, Precision
+    uint32_t          bodyWave;                  // the serial of the wave it was made with, 0 for none
+    _Atomic bool      making;                    // notes §23: a Body or Drum sample is being made, for the panel
+
+    // notes §19: the Drive wave - under waveLock
+    char              wavePath[PATH_LENGTH];
+    tOsSample *       wave;
 } tOsLayer;
 
 #define NO_AUDITION    (-1)
 
 typedef struct {
-    tOsLayer        layer[OS_LAYERS];
-    double          hostRate;
-    double          hostTempo;                   // audio thread: the host's, kept when it stops sending one
-    tOsEvent        events[MAX_EVENTS];
-    uint32_t        eventCount;
-    _Atomic int     audition;                    // notes §6: a layer, + OS_LAYERS for the stack; NO_AUDITION
+    tOsLayer         layer[OS_LAYERS];
+    double           hostRate;
+    double           hostTempo;                  // audio thread: the host's, kept when it stops sending one
+    tOsEvent         events[MAX_EVENTS];
+    uint32_t         eventCount;
+    _Atomic int      audition;                   // notes §6: a layer, + OS_LAYERS for the stack; NO_AUDITION
+    _Atomic int      auditionWhenMade;           // notes §21: the same, played once the made layers are made
+    _Atomic uint32_t makes;                      // made samples installed, so the loader can tell a quiet pass
 
-    tOsCache        cache;                       // notes §4: resampled copies for every layer, built by its one thread
+    tOsCache         cache;                      // notes §4: resampled copies for every layer, built by its one thread
     _Atomic(const tOsSample *) borrowed;         // the sample the cache's thread is reading; never freed under it
-    _Atomic bool    oversample;                  // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
-    bool            oversampling;                // audio thread: what it last ran with
-    _Atomic bool    tails;                       // notes §12: a new sample lets the old one's notes release
+    _Atomic bool     oversample;                 // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
+    bool             oversampling;               // audio thread: what it last ran with
+    _Atomic bool     minimumPhase;               // notes §18: the oversampling's filters, minimum phase: no latency
+    bool             ranMinimumPhase;            // audio thread: what it last ran with
+    _Atomic bool     tails;                      // notes §12: a new sample lets the old one's notes release
+    _Atomic int      tab;                        // osDraw notes §28: the editor's tab, saved with the project
+    char             presetPath[PATH_LENGTH];    // osDraw notes §22: the preset last loaded or saved, under loadLock; saved
+    tSynthLibLevels  levels;                     // notes §22: what leaves the plug-in, for the panel's scope and meters
+    _Atomic bool     clipped;                    // the audio thread saw full scale; the panel holds the lamp
+    double           clipUntil;
 
-    pthread_mutex_t loadLock;                    // notes §13: the host's thread and the loader both load
-    pthread_mutex_t listLock;
-    char            listFolder[PATH_LENGTH];     // what the Sample list lists, and when it last looked
-    time_t          listedAt;
-    char *          list[SAMPLE_LIST_MAX];       // relative to listFolder, sorted
-    int             listCount;
-    _Atomic double  sampleValue;                 // the Sample parameter, normalized
-    _Atomic int     wantSample;                  // the audio thread asks, the loader loads; NO_SAMPLE
-    _Atomic bool    wantFirst;                   // notes §15: the Sample's own value, until a host sets one or a state brings one
-    _Atomic bool    loaderRun;
-    pthread_t       loader;
-    bool            loaderStarted;
+    pthread_mutex_t  loadLock;                   // notes §13: the host's thread and the loader both load
+    pthread_mutex_t  listLock;
+    char             listFolder[PATH_LENGTH];    // what the Sample list lists, and when it last looked
+    time_t           listedAt;
+    char *           list[SAMPLE_LIST_MAX];      // relative to listFolder, sorted
+    int              listCount;
+    _Atomic double   sampleValue;                // the Sample parameter, normalized
+    _Atomic int      wantSample;                 // the audio thread asks, the loader loads; NO_SAMPLE
+    _Atomic bool     wantFirst;                  // notes §15: the Sample's own value, until a host sets one or a state brings one
+    _Atomic bool     loaderRun;
+    pthread_t        loader;
+    bool             loaderStarted;
+
+    _Atomic double   global[kOsGlobalCount];     // notes §17: the Global tab, normalized
+    tOsMasterState   master;                     // audio thread
+    tOsFxState       masterFx;                   // notes §17: the Global saturation
+    bool             masterOversampling;         // audio thread: what it last ran with
+    _Atomic double   bodyRate;                   // the host's rate, for the loader
+    pthread_mutex_t  waveLock;                   // notes §19: a wave is not swapped while a body is made from it
 } tOsPlugin;
 
 // ---- parameters: every layer's - notes §6 ------------------------------------------------------------------
 
-static tSynthLibParam gAllParams[(OS_LAYERS * kOsParamCount) + 1];   // + the Sample list, last
+#define GLOBALS_AT    ((OS_LAYERS * kOsParamCount) + 1)
+static tSynthLibParam gAllParams[GLOBALS_AT + kOsGlobalCount];   // + the Sample list, then the Global tab's
 static char           gTitles[OS_LAYERS * kOsParamCount][2][48];
 static pthread_once_t gParamsOnce = PTHREAD_ONCE_INIT;
 
@@ -172,6 +205,16 @@ static void build_params(void) {
         .midiControl       = SYNTHLIB_MIDI_NONE,
         .flags             = SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE,
     };
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        gAllParams[GLOBALS_AT + i] = gOsGlobals[i];
+    }
+}
+
+// notes §17: a Global tab's id, and which of them
+static bool global_index(uint32_t globalId, uint32_t * index) {
+    *index = globalId - OS_GLOBAL_BASE;
+    return (globalId >= OS_GLOBAL_BASE) && (*index < kOsGlobalCount);
 }
 
 // A host id's layer and parameter; false for an id that is neither
@@ -382,10 +425,176 @@ static void load_first(tOsPlugin * t) {
     pthread_mutex_unlock(&t->loadLock);
 }
 
+// notes §19: a layer's Drive wave - read here, swapped under waveLock; an empty path takes it away
+static bool load_wave(tOsPlugin * t, int layer, const char * path, char * error, size_t errorLength) {
+    tOsLayer *  l    = &t->layer[layer];
+    tOsSample * wave = NULL;
+
+    if ((path != NULL) && (path[0] != '\0')) {
+        wave = os_sample_load(path, error, errorLength);
+
+        if (wave == NULL) {
+            return false;
+        }
+    }
+    pthread_mutex_lock(&t->waveLock);
+    tOsSample * old  = l->wave;
+
+    l->wave = wave;
+    snprintf(l->wavePath, sizeof(l->wavePath), "%s", (wave != NULL) ? path : "");
+    pthread_mutex_unlock(&t->waveLock);
+    os_sample_free(old);
+    return true;
+}
+
+// notes §16: the made sample in place of whatever the layer plays, unless something was loaded meanwhile
+static void install_made(tOsPlugin * t, tOsLayer * l, const tOsSample * now, tOsSample * sample, const double values[kOsParamCount],
+                         const double madeAt[3], uint32_t waveSerial) {
+    pthread_mutex_lock(&t->loadLock);
+
+    if (atomic_load(&l->sample) == now) {
+        install_sample(t, l, sample);
+        atomic_fetch_add(&t->makes, 1u);
+        l->bodyInstalled = sample;
+        memcpy(l->bodyValues, values, sizeof(double) * kOsParamCount);
+        memcpy(l->bodyMadeAt, madeAt, sizeof(double) * 3);
+        l->bodyWave      = waveSerial;
+    } else {
+        os_sample_free(sample);
+    }
+    pthread_mutex_unlock(&t->loadLock);
+}
+
+// osParams notes §17: a Drum layer's sample, rendered from its circuit at the host's rate
+static void update_drum(tOsPlugin * t, int layer, const double values[kOsParamCount], const double madeAt[3], const tOsSample * now) {
+    tOsLayer *  l      = &t->layer[layer];
+    tOsDrum     drum;
+
+    os_drum_settings(values, &drum);
+    uint32_t    frames = os_drum_frames(&drum, madeAt[0]);
+    float *     data   = (float *)calloc(frames, sizeof(float));
+
+    if (data == NULL) {
+        return;
+    }
+    uint32_t    used   = os_drum_render(&drum, madeAt[0], data, frames);
+    float       level  = (float)os_drum_level(values[kOsParamDrumLevel]);
+
+    if (used == 0) {   // a model not built yet: a moment of silence, so the layer is still a Drum one
+        used = 1;
+    }
+
+    for (uint32_t i = 0; i < used; i++) {
+        data[i] *= level;
+    }
+
+    tOsSample * sample = os_sample_adopt(data, used, madeAt[0]);
+
+    if (sample == NULL) {
+        return;
+    }
+    sample->body = true;
+    snprintf(sample->path, sizeof(sample->path), "Drum");
+    install_made(t, l, now, sample, values, madeAt, 0);
+}
+
+// notes §16: a Body layer's sample, made again when anything it is made from changes - on the loader's thread
+static void update_body(tOsPlugin * t, int layer) {
+    tOsLayer *        l          = &t->layer[layer];
+    double            values[kOsParamCount];
+    double            madeAt[3]  = {
+        atomic_load(&t->bodyRate), lround(atomic_load(&t->global[kOsGlobalAntiAlias])), lround(atomic_load(&t->global[kOsGlobalPrecision]))
+    };
+
+    for (uint32_t id = 0; id < kOsParamCount; id++) {
+        values[id] = atomic_load(&l->values[id]);
+    }
+
+    pthread_mutex_lock(&t->loadLock);
+    const tOsSample * now        = atomic_load(&l->sample);
+
+    if (!os_is_made(values)) {
+        if ((now != NULL) && now->body) {   // back to the file it had
+            if ((l->path[0] == '\0') || !load_sample_locked(t, layer, l->path, NULL, 0)) {
+                install_sample(t, l, NULL);
+            }
+        }
+        l->bodyInstalled = NULL;
+        pthread_mutex_unlock(&t->loadLock);
+        return;
+    }
+    bool              same       = (now != NULL) && (now == l->bodyInstalled) && (values[kOsParamSource] == l->bodyValues[kOsParamSource]);
+
+    if (os_is_drum(values)) {   // osParams notes §17
+        bool fresh = same && os_drum_same(values, l->bodyValues) && (madeAt[0] == l->bodyMadeAt[0]);
+
+        pthread_mutex_unlock(&t->loadLock);
+
+        if (!fresh) {
+            atomic_store(&l->making, true);
+            update_drum(t, layer, values, madeAt, now);
+            atomic_store(&l->making, false);
+        }
+        return;
+    }
+    bool              fresh      = same && os_body_same(values, l->bodyValues) && (memcmp(madeAt, l->bodyMadeAt, sizeof(madeAt)) == 0);
+
+    pthread_mutex_unlock(&t->loadLock);
+    pthread_mutex_lock(&t->waveLock);   // notes §19: held while the body is made from the wave
+    uint32_t          waveSerial = (l->wave != NULL) ? l->wave->serial : 0;
+
+    if (fresh && (waveSerial == l->bodyWave)) {
+        pthread_mutex_unlock(&t->waveLock);
+        return;
+    }
+    tOsBody           body;
+
+    atomic_store(&l->making, true);   // notes §23; every return below clears it
+    os_body_settings(values, &body);
+
+    if (l->wave != NULL) {
+        body.wave       = l->wave->data[0];
+        body.waveFrames = l->wave->frames;
+    }
+
+    if (madeAt[2] < 0.5) {   // notes §17: Precision 32-bit
+        os_body_round(&body);
+        body.floatMath = true;
+    }
+    uint32_t          frames     = os_body_frames(&body, madeAt[0]);
+    float *           data       = (float *)calloc(frames, sizeof(float));
+
+    if (data == NULL) {
+        pthread_mutex_unlock(&t->waveLock);
+        atomic_store(&l->making, false);
+        return;
+    }
+
+    if ((madeAt[1] < 0.5) || !os_body_render_clean(&body, madeAt[0], data, frames)) {
+        os_body_render(&body, madeAt[0], data, frames);
+    }
+    pthread_mutex_unlock(&t->waveLock);
+    float             level      = (float)os_body_level(values[kOsParamBodyLevel]); // notes §16: before the layer's stages and the Global tab's
+
+    for (uint32_t i = 0; i < frames; i++) {
+        data[i] *= level;
+    }
+
+    tOsSample *       sample     = os_sample_adopt(data, frames, madeAt[0]);
+
+    if (sample != NULL) {
+        sample->body = true;
+        snprintf(sample->path, sizeof(sample->path), "Body");
+        install_made(t, l, now, sample, values, madeAt, waveSerial);
+    }
+    atomic_store(&l->making, false);
+}
+
 // The loader: a Sample the audio thread asked for, read here, never there
 static void * loader_main(void * arg) {
-    tOsPlugin *           t    = (tOsPlugin *)arg;
-    const struct timespec tick = {0, LOADER_POLL_NS};
+    tOsPlugin *           t      = (tOsPlugin *)arg;
+    const struct timespec tick   = {0, LOADER_POLL_NS};
+    int                   waited = 0;
 
     while (atomic_load(&t->loaderRun)) {
         int  want = atomic_exchange(&t->wantSample, NO_SAMPLE);
@@ -409,6 +618,21 @@ static void * loader_main(void * arg) {
 
         if ((path[0] != '\0') && (strcmp(path, t->layer[0].path) != 0)) {
             (void)load_sample(t, 0, path, NULL, 0);
+        }
+        uint32_t makes = atomic_load(&t->makes);
+
+        for (int i = 0; i < OS_LAYERS; i++) {
+            update_body(t, i);
+        }
+
+        // notes §21: a preset's audition waits for its edits to arrive and its made layers to be made
+        if (atomic_load(&t->auditionWhenMade) != NO_AUDITION) {
+            if (waited < AUDITION_WAIT_PASSES) {
+                waited++;
+            } else if (atomic_load(&t->makes) == makes) {
+                atomic_store(&t->audition, atomic_exchange(&t->auditionWhenMade, NO_AUDITION));
+                waited = 0;
+            }
         }
         nanosleep(&tick, NULL);
     }
@@ -454,11 +678,22 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
     }
     atomic_store(&t->tails, true); // on by default
     t->hostRate      = 48000.0;
+    synthlib_tap_init(&t->levels.tap, t->hostRate);
     t->hostTempo     = 120.0;      // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
+    atomic_store(&t->auditionWhenMade, NO_AUDITION);
     atomic_store(&t->wantSample, NO_SAMPLE);
     atomic_store(&t->wantFirst, true);
+    atomic_store(&t->bodyRate, 48000.0);
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        atomic_store(&t->global[i], gOsGlobals[i].defaultNormalized);
+    }
+
+    os_master_reset(&t->master);
+    os_fx_reset(&t->masterFx);
     pthread_mutex_init(&t->loadLock, NULL);
+    pthread_mutex_init(&t->waveLock, NULL);
     pthread_mutex_init(&t->listLock, NULL);
     cached           = os_cache_init(&t->cache, (tOsCacheSource){cache_borrow, cache_give_back}, t);
 
@@ -512,9 +747,11 @@ static void os_destroy(void * inst) {
         }
 
         os_sample_free(atomic_load(&l->sample));
+        os_sample_free(l->wave);
     }
 
     pthread_mutex_destroy(&t->loadLock);
+    pthread_mutex_destroy(&t->waveLock);
     pthread_mutex_destroy(&t->listLock);
     free(t);
 }
@@ -523,6 +760,10 @@ static void os_destroy(void * inst) {
 // The audio thread notices the change at its next block and tells the host (os_process)
 static void set_oversampling(tOsPlugin * t, bool on) {
     atomic_store(&t->oversample, on);
+}
+
+static void set_minimum_phase(tOsPlugin * t, bool on) {
+    atomic_store(&t->minimumPhase, on);
 }
 
 // notes §10: oversampling is in force - and every layer late - only while some layer with a sample is saturating
@@ -540,26 +781,38 @@ static bool oversampling_in_force(tOsPlugin * t) {
     return false;
 }
 
+// notes §17: the Global saturation oversamples too, after the layers - its latency adds to theirs
+static bool master_oversampling(tOsPlugin * t) {
+    return atomic_load(&t->oversample) && (lround(atomic_load(&t->global[kOsGlobalSaturate])) > 0);
+}
+
 static uint32_t os_latency(void * inst) {
-    return oversampling_in_force((tOsPlugin *)inst) ? OS_FX_LATENCY : 0;
+    if (atomic_load(&((tOsPlugin *)inst)->minimumPhase)) {   // notes §18
+        return 0;
+    }
+    return (oversampling_in_force((tOsPlugin *)inst) ? OS_FX_LATENCY : 0) + (master_oversampling((tOsPlugin *)inst) ? OS_FX_LATENCY : 0);
 }
 
 // notes §2: the plug-in's own state - OSS3 the four layers' paths and the instance's flags, OSS2 the paths alone, OSS1
 // (a one-sample project) the first's
-#define STATE_MAGIC        "OSS3"
-#define STATE_LENGTH       (4 + (OS_LAYERS * PATH_LENGTH) + 4)
-#define STATE2_MAGIC       "OSS2"
-#define STATE2_LENGTH      (4 + (OS_LAYERS * PATH_LENGTH))
-#define FLAG_OVERSAMPLE    (1u)
-#define FLAG_TAILS         (2u)
-#define STATE1_MAGIC       "OSS1"
-#define STATE1_LENGTH      (4 + PATH_LENGTH)
+#define STATE_MAGIC           "OSS4"                       // notes §19: OSS3 and the four layers' wave paths
+#define STATE_LENGTH          (STATE3_LENGTH + (OS_LAYERS * PATH_LENGTH))
+#define STATE_SAVED_LENGTH    (STATE_LENGTH + PATH_LENGTH) // notes §25: the preset's path after it, under the same magic
+#define STATE3_MAGIC          "OSS3"
+#define STATE3_LENGTH         (4 + (OS_LAYERS * PATH_LENGTH) + 4)
+#define STATE2_MAGIC          "OSS2"
+#define STATE2_LENGTH         (4 + (OS_LAYERS * PATH_LENGTH))
+#define FLAG_OVERSAMPLE       (1u)
+#define FLAG_TAILS            (2u)
+#define FLAG_MINIMUM_PHASE    (4u) // notes §18
+#define STATE1_MAGIC          "OSS1"
+#define STATE1_LENGTH         (4 + PATH_LENGTH)
 
 static size_t os_get_state(void * inst, void * out, size_t len) {
     tOsPlugin * t     = (tOsPlugin *)inst;
 
-    if ((out == NULL) || (len < STATE_LENGTH)) {
-        return STATE_LENGTH;
+    if ((out == NULL) || (len < STATE_SAVED_LENGTH)) {
+        return STATE_SAVED_LENGTH;
     }
     memcpy(out, STATE_MAGIC, 4);
 
@@ -567,12 +820,24 @@ static size_t os_get_state(void * inst, void * out, size_t len) {
         memcpy((uint8_t *)out + 4 + (i * PATH_LENGTH), t->layer[i].path, PATH_LENGTH);
     }
 
-    uint32_t    flags = (atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u) | (atomic_load(&t->tails) ? FLAG_TAILS : 0u);
+    uint32_t    flags = (atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u) | (atomic_load(&t->tails) ? FLAG_TAILS : 0u)
+                        | (atomic_load(&t->minimumPhase) ? FLAG_MINIMUM_PHASE : 0u);
     uint8_t *   f     = (uint8_t *)out + STATE2_LENGTH;
 
     f[0] = (uint8_t)flags;
-    f[1] = f[2] = f[3] = 0;
-    return STATE_LENGTH;
+    f[1] = (uint8_t)atomic_load(&t->tab);   // osDraw notes §28; older projects hold 0, layer 1
+    f[2] = f[3] = 0;
+    pthread_mutex_lock(&t->waveLock);
+
+    for (int i = 0; i < OS_LAYERS; i++) {
+        memcpy((uint8_t *)out + STATE3_LENGTH + (i * PATH_LENGTH), t->layer[i].wavePath, PATH_LENGTH);
+    }
+
+    pthread_mutex_unlock(&t->waveLock);
+    pthread_mutex_lock(&t->loadLock);
+    memcpy((uint8_t *)out + STATE_LENGTH, t->presetPath, PATH_LENGTH);
+    pthread_mutex_unlock(&t->loadLock);
+    return STATE_SAVED_LENGTH;
 }
 
 static void restore_layer(tOsPlugin * t, int layer, const uint8_t * saved) {
@@ -599,7 +864,8 @@ static void os_set_state(void * inst, const void * data, size_t len) {
     const uint8_t * p  = (const uint8_t *)data;
     static uint8_t  none[PATH_LENGTH];
 
-    bool            v3 = (data != NULL) && (len >= STATE_LENGTH) && (memcmp(data, STATE_MAGIC, 4) == 0);
+    bool            v4 = (data != NULL) && (len >= STATE_LENGTH) && (memcmp(data, STATE_MAGIC, 4) == 0);
+    bool            v3 = v4 || ((data != NULL) && (len >= STATE3_LENGTH) && (memcmp(data, STATE3_MAGIC, 4) == 0));
 
     if (v3 || ((data != NULL) && (len >= STATE2_LENGTH) && (memcmp(data, STATE2_MAGIC, 4) == 0))) {
         for (int i = 0; i < OS_LAYERS; i++) {
@@ -607,7 +873,28 @@ static void os_set_state(void * inst, const void * data, size_t len) {
         }
 
         set_oversampling(t, v3 && ((p[STATE2_LENGTH] & FLAG_OVERSAMPLE) != 0));
-        atomic_store(&t->tails, !v3 || ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));   // older states: the default, on
+        set_minimum_phase(t, v3 && ((p[STATE2_LENGTH] & FLAG_MINIMUM_PHASE) != 0)); // older states: linear, as made
+        atomic_store(&t->tails, !v3 || ((p[STATE2_LENGTH] & FLAG_TAILS) != 0));     // older states: the default, on
+        atomic_store(&t->tab, (v3 && (p[STATE2_LENGTH + 1] <= OS_LAYERS)) ? p[STATE2_LENGTH + 1] : 0);
+        pthread_mutex_lock(&t->loadLock);                                           // notes §25: a project from before it names no preset
+
+        if (v4 && (len >= STATE_SAVED_LENGTH)) {
+            memcpy(t->presetPath, p + STATE_LENGTH, PATH_LENGTH);
+            t->presetPath[PATH_LENGTH - 1] = '\0';
+        } else {
+            t->presetPath[0] = '\0';
+        }
+        pthread_mutex_unlock(&t->loadLock);
+
+        for (int i = 0; i < OS_LAYERS; i++) {   // notes §19
+            char wave[PATH_LENGTH] = "";
+
+            if (v4) {
+                memcpy(wave, p + STATE3_LENGTH + (i * PATH_LENGTH), PATH_LENGTH);
+                wave[PATH_LENGTH - 1] = '\0';
+            }
+            (void)load_wave(t, i, wave, NULL, 0);   // a wave that cannot be read is dropped: Wave then mixes in a sine
+        }
     } else if ((data != NULL) && (len >= STATE1_LENGTH) && (memcmp(data, STATE1_MAGIC, 4) == 0)) {
         restore_layer(t, 0, p + 4);
 
@@ -621,6 +908,8 @@ static void os_prepare(void * inst, const tSynthLibSetup * setup) {
     tOsPlugin * t = (tOsPlugin *)inst;
 
     t->hostRate = setup->sampleRate;
+    synthlib_tap_init(&t->levels.tap, setup->sampleRate);
+    atomic_store(&t->bodyRate, setup->sampleRate);   // notes §16: bodies are made at the host's rate
 
     for (int i = 0; i < OS_LAYERS; i++) {
         t->layer[i].voices.hostRate = setup->sampleRate;
@@ -638,6 +927,9 @@ static void os_set_active(void * inst, bool active) {
         os_voices_stop(&t->layer[i].voices);
         os_fx_reset(&t->layer[i].fx);
     }
+
+    os_master_reset(&t->master);
+    os_fx_reset(&t->masterFx);
 }
 
 // ---- playing ------------------------------------------------------------------------------------------------
@@ -742,6 +1034,10 @@ static void os_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
 
 // notes §6: a note to every layer whose keys it falls in; a note off to all of them
 static void play(tOsPlugin * t, const tOsSample *const * sample, const tOsPlay * p, const tOsEvent * e) {
+    if (e->on) {
+        os_master_trigger(&t->master);   // notes §17: Punch starts with each note
+    }
+
     for (int i = 0; i < OS_LAYERS; i++) {
         if (!e->on) {
             os_voices_note_off(&t->layer[i].voices, &p[i], e->note);
@@ -800,6 +1096,28 @@ static void render(tOsPlugin * t, const tOsPlay * p, const tOsFx * fx, float * l
     }
 }
 
+// notes §17: the Global tab on the sum of every layer
+static void global_stage(tOsPlugin * t, const tOsMaster * master, bool neutral, const tOsFx * sat, double level, float * left, float * right,
+                         uint32_t frames) {
+    if (!neutral) {
+        os_master_process(&t->master, master, t->hostRate, left, right, frames);
+    }
+
+    if (sat->saturate || sat->oversample) {
+        os_fx_process(&t->masterFx, sat, t->hostRate, left, right, frames);
+    }
+
+    if (level != 1.0) {
+        for (uint32_t i = 0; i < frames; i++) {
+            left[i] *= (float)level;
+
+            if (right != NULL) {
+                right[i] *= (float)level;
+            }
+        }
+    }
+}
+
 static void os_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tOsPlugin *       t            = (tOsPlugin *)inst;
@@ -817,29 +1135,39 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
     // notes §10: a change of lateness starts every layer's effects afresh, and the host is told (it reads the
     // figure again on the main thread; the message is posted, so nothing re-enters the plug-in from here)
     bool              oversampling = oversampling_in_force(t);
+    bool              masterOver   = master_oversampling(t);
+    bool              minimum      = atomic_load(&t->minimumPhase);
 
-    if (oversampling != t->oversampling) {
+    if ((oversampling != t->oversampling) || (masterOver != t->masterOversampling) || (minimum != t->ranMinimumPhase)) {
         for (int i = 0; i < OS_LAYERS; i++) {
             os_fx_reset(&t->layer[i].fx);
         }
 
-        t->oversampling = oversampling;
+        os_fx_reset(&t->masterFx);
+        t->oversampling       = oversampling;
+        t->masterOversampling = masterOver;
+        t->ranMinimumPhase    = minimum;
         synthlib_plugin_latency_changed(t);
     }
 
     for (int i = 0; i < OS_LAYERS; i++) {
-        tOsLayer * l = &t->layer[i];
+        tOsLayer * l        = &t->layer[i];
 
-        generation[i]    = atomic_load(&l->generation);
-        sample[i]        = atomic_load(&l->sample);
-        p[i]             = make_play(l);
-        fx[i]            = make_fx(l);
-        fx[i].oversample = oversampling;
+        generation[i]      = atomic_load(&l->generation);
+        sample[i]          = atomic_load(&l->sample);
+        p[i]               = make_play(l);
+        fx[i]              = make_fx(l);
+        fx[i].oversample   = oversampling;
+        fx[i].minimumPhase = minimum;
         apply_stretch(l, t->hostTempo, &p[i]);
 
         // notes §1: a new sample ends what the old one was playing, with a short fade - with Tails, its notes
         // release instead (notes §12)
-        if (sample[i] != l->playing) {
+        bool       rebodied = (sample[i] != NULL) && (l->playing != NULL) && sample[i]->body && l->playing->body;
+
+        if ((sample[i] != l->playing) && rebodied) {   // notes §16: a body made again: the next note takes it
+            l->playing = sample[i];
+        } else if (sample[i] != l->playing) {
             if (atomic_load(&t->tails)) {
                 os_voices_release_all(&l->voices);
             } else {
@@ -868,6 +1196,7 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
         if (audition >= OS_LAYERS) {
             play(t, sample, p, &e);
         } else if ((sample[shown] != NULL) && !muted(&t->layer[shown])) {
+            os_master_trigger(&t->master);
             os_voices_note_on(&t->layer[shown].voices, sample[shown], &p[shown], key, AUDITION_VELOCITY);
         }
     }
@@ -880,9 +1209,32 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
         t->eventCount = 0;
         return;
     }
-    float *  left  = out[0];
-    float *  right = (numOut > 1) ? out[1] : NULL;
-    uint32_t done  = 0;
+    float *   left    = out[0];
+    float *   right   = (numOut > 1) ? out[1] : NULL;
+    uint32_t  done    = 0;
+    double    global[kOsGlobalCount];
+    tOsMaster master;
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        global[i] = atomic_load(&t->global[i]);
+    }
+
+    os_master_settings(global, &master);
+    // notes §17: Punch, Clip, Shelf and EQ; then the saturation; then Level
+    double    level   = master.level;
+    tOsFx     sat     = {
+        .saturate     = lround(global[kOsGlobalSaturate]) > 0,
+        .mode         = (tOsSatMode)lround(global[kOsGlobalSatMode] * 2.0),
+        .gainDb       = os_param_db(kOsParamSatGain,                       global[kOsGlobalSatGain]),
+        .outputDb     = os_param_db(kOsParamSatOutput,                     global[kOsGlobalSatOutput]),
+        .warmthDb     = os_param_db(kOsParamSatWarmth,                     global[kOsGlobalSatWarmth]),
+        .hfHz         = os_hf_hz(global[kOsGlobalSatHf]),
+        .oversample   = masterOver,
+        .minimumPhase = minimum,
+    };
+
+    master.level = 1.0;
+    bool      neutral = os_master_is_neutral(&master);
 
     memset(left, 0, (size_t)frames * sizeof(float));
 
@@ -896,6 +1248,8 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
 
         if (at > done) {
             render(t, p, fx, left + done, (right != NULL) ? right + done : NULL, at - done);
+
+            global_stage(t, &master, neutral, &sat, level, left + done, (right != NULL) ? right + done : NULL, at - done);
             done = at;
         }
         play(t, sample, p, &t->events[i]);
@@ -905,6 +1259,16 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     if (done < frames) {
         render(t, p, fx, left + done, (right != NULL) ? right + done : NULL, frames - done);
+
+        global_stage(t, &master, neutral, &sat, level, left + done, (right != NULL) ? right + done : NULL, frames - done);
+    }
+    synthlib_tap_write(&t->levels.tap, left, right, frames);   // notes §22
+
+    for (uint32_t i = 0; i < frames; i++) {
+        if ((fabsf(left[i]) >= 1.0f) || ((right != NULL) && (fabsf(right[i]) >= 1.0f))) {
+            atomic_store(&t->clipped, true);
+            break;
+        }
     }
 
     for (uint32_t ch = 2; ch < numOut; ch++) {
@@ -924,7 +1288,9 @@ static void os_set_param(void * inst, uint32_t globalId, double normalized) {
     uint32_t    layer, id;
     tOsPlugin * t = (tOsPlugin *)inst;
 
-    if (split_id(globalId, &layer, &id)) {
+    if (global_index(globalId, &id)) {   // before split_id: the Global tab's ids are inside layer 1's stride
+        atomic_store(&t->global[id], normalized);
+    } else if (split_id(globalId, &layer, &id)) {
         atomic_store(&t->layer[layer].values[id], normalized);
     } else if (globalId == SAMPLE_PARAM) {   // notes §13: the loader reads it
         atomic_store(&t->sampleValue, normalized);
@@ -937,6 +1303,10 @@ static double os_get_param(void * inst, uint32_t globalId) {
 
     if (globalId == SAMPLE_PARAM) {
         return atomic_load(&((tOsPlugin *)inst)->sampleValue);
+    }
+
+    if (global_index(globalId, &id)) {
+        return atomic_load(&((tOsPlugin *)inst)->global[id]);
     }
     return split_id(globalId, &layer, &id) ? value(&((tOsPlugin *)inst)->layer[layer], id) : 0.0;
 }
@@ -957,6 +1327,11 @@ static bool os_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
         return true;
     }
 
+    if (global_index(globalId, &id)) {
+        os_global_text(id, normalized, out, len);
+        return true;
+    }
+
     if (!split_id(globalId, &layer, &id)) {
         return false;
     }
@@ -968,8 +1343,21 @@ static bool os_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
 
 #ifndef SYNTHLIB_NO_EDITOR
 
+// notes §16: a sample loaded into a Body layer makes it a Sample layer again
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
-    return load_sample((tOsPlugin *)user, layer, path, error, errorLength);
+    tOsPlugin * t      = (tOsPlugin *)user;
+    bool        body   = lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0;
+
+    if (body) {
+        atomic_store(&t->layer[layer].values[kOsParamSource], 0.0);   // at once, so the loader leaves the file in
+    }
+    bool        loaded = load_sample(t, layer, path, error, errorLength);
+
+    if (body) {
+        synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kOsParamSource), loaded ? 0.0 : 1.0);
+        atomic_store(&t->layer[layer].values[kOsParamSource], loaded ? 0.0 : 1.0);
+    }
+    return loaded;
 }
 
 static const tOsSample * host_sample(void * user, int layer) {
@@ -978,6 +1366,19 @@ static const tOsSample * host_sample(void * user, int layer) {
 
 static const char * host_path(void * user, int layer) {
     return ((tOsPlugin *)user)->layer[layer].path;
+}
+
+// notes §19: main thread; the path is only written there too
+static const char * host_wave_path(void * user, int layer) {
+    return ((tOsPlugin *)user)->layer[layer].wavePath;
+}
+
+static bool host_load_wave(void * user, int layer, const char * path, char * error, size_t errorLength) {
+    return load_wave((tOsPlugin *)user, layer, path, error, errorLength);
+}
+
+static void host_audition_when_made(void * user, int layer) {
+    atomic_store(&((tOsPlugin *)user)->auditionWhenMade, layer + OS_LAYERS);
 }
 
 static void host_audition(void * user, int layer, bool stack) {
@@ -991,10 +1392,37 @@ static void host_reset(void * user, int layer) {
     }
 }
 
+static void host_clear(void * user, int layer);
+
+// notes §24: the whole instance as a new one starts - every layer empty with its controls at their defaults,
+// no Drive wave, the Global tab and the menu's switches at theirs; through the host, so it sees each change
+static void host_init(void * user) {
+    tOsPlugin * t = (tOsPlugin *)user;
+
+    for (int layer = 0; layer < OS_LAYERS; layer++) {
+        host_clear(user, layer);
+        host_reset(user, layer);
+        (void)load_wave(t, layer, "", NULL, 0);
+    }
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        synthlib_plugin_param_edited(user, OS_GLOBAL_BASE + i, gOsGlobals[i].defaultNormalized);
+    }
+
+    set_oversampling(t, false);
+    set_minimum_phase(t, false);
+    atomic_store(&t->tails, true);
+    synthlib_log_line("init");
+}
+
 // notes §8: the layer back to empty - its sample retired like a replaced one, its settings left alone
 static void host_clear(void * user, int layer) {
     tOsPlugin * t = (tOsPlugin *)user;
 
+    if (lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0) {   // notes §16: an empty layer is a Sample one
+        atomic_store(&t->layer[layer].values[kOsParamSource], 0.0);
+        synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kOsParamSource), 0.0);
+    }
     pthread_mutex_lock(&t->loadLock);
     t->layer[layer].path[0] = '\0';
     install_sample(t, &t->layer[layer], NULL);
@@ -1004,6 +1432,14 @@ static void host_clear(void * user, int layer) {
 
 static bool host_oversampling(void * user) {
     return atomic_load(&((tOsPlugin *)user)->oversample);
+}
+
+static bool host_minimum_phase(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->minimumPhase);
+}
+
+static void host_set_minimum_phase(void * user, bool on) {
+    set_minimum_phase((tOsPlugin *)user, on);
 }
 
 static void host_set_oversampling(void * user, bool on) {
@@ -1016,6 +1452,34 @@ static bool host_tails(void * user) {
 
 static void host_set_tails(void * user, bool on) {
     atomic_store(&((tOsPlugin *)user)->tails, on);
+}
+
+static bool host_making(void * user, int layer) {
+    return atomic_load(&((tOsPlugin *)user)->layer[layer].making);
+}
+
+static void host_preset_path(void * user, char * out, size_t len) {
+    tOsPlugin * t = (tOsPlugin *)user;
+
+    pthread_mutex_lock(&t->loadLock);
+    snprintf(out, len, "%s", t->presetPath);
+    pthread_mutex_unlock(&t->loadLock);
+}
+
+static void host_set_preset_path(void * user, const char * path) {
+    tOsPlugin * t = (tOsPlugin *)user;
+
+    pthread_mutex_lock(&t->loadLock);
+    snprintf(t->presetPath, sizeof(t->presetPath), "%s", path);
+    pthread_mutex_unlock(&t->loadLock);
+}
+
+static int host_tab(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->tab);
+}
+
+static void host_set_tab(void * user, int tab) {
+    atomic_store(&((tOsPlugin *)user)->tab, tab);
 }
 
 // osPreset notes: the whole instance, as the panel shows it
@@ -1037,15 +1501,23 @@ static bool host_save_preset(void * user, const char * path, char * error, size_
 
     for (uint32_t layer = 0; layer < OS_LAYERS; layer++) {
         snprintf(preset->sample[layer], OS_PRESET_PATH, "%s", t->layer[layer].path);
+        pthread_mutex_lock(&t->waveLock);
+        snprintf(preset->wave[layer], OS_PRESET_PATH, "%s", t->layer[layer].wavePath);
+        pthread_mutex_unlock(&t->waveLock);
 
         for (uint32_t id = 0; id < kOsParamCount; id++) {
             preset->value[layer][id] = synthlib_plugin_param_value(user, global_id(layer, id));
         }
     }
 
-    preset->oversample = atomic_load(&t->oversample);
-    preset->tails      = atomic_load(&t->tails);
-    bool         ok     = os_preset_write(path, preset, error, errorLength);
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        preset->global[i] = synthlib_plugin_param_value(user, OS_GLOBAL_BASE + i);
+    }
+
+    preset->oversample   = atomic_load(&t->oversample);
+    preset->minimumPhase = atomic_load(&t->minimumPhase);
+    preset->tails        = atomic_load(&t->tails);
+    bool ok = os_preset_write(path, preset, error, errorLength);
 
     free(preset);
     return ok;
@@ -1066,7 +1538,19 @@ static bool host_load_preset(void * user, const char * path, char * error, size_
         const char * sample   = preset->sample[layer];
         char         why[256] = "";
 
-        if (sample[0] == '\0') {
+        if (!load_wave(t, (int)layer, preset->wave[layer], why, sizeof(why))) {   // notes §19
+            snprintf(error + strlen(error), errorLength - strlen(error), "%sLayer %u's wave: %s", (error[0] != '\0') ? "\n" : "", layer + 1, why);
+            (void)load_wave(t, (int)layer, "", NULL, 0);
+            why[0] = '\0';
+        }
+        bool         body     = lround(preset->value[layer][kOsParamSource] * gOsParams[kOsParamSource].stepCount) > 0;
+
+        if (body) {   // notes §16: a Body or Drum layer is made from the controls; the file is kept for Source back to Sample
+            atomic_store(&t->layer[layer].values[kOsParamSource], preset->value[layer][kOsParamSource]);
+            pthread_mutex_lock(&t->loadLock);
+            snprintf(t->layer[layer].path, sizeof(t->layer[layer].path), "%s", sample);
+            pthread_mutex_unlock(&t->loadLock);
+        } else if (sample[0] == '\0') {
             host_clear(user, (int)layer);
         } else if (!load_sample(t, (int)layer, sample, why, sizeof(why))) {
             pthread_mutex_lock(&t->loadLock);
@@ -1084,7 +1568,12 @@ static bool host_load_preset(void * user, const char * path, char * error, size_
         }
     }
 
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        synthlib_plugin_param_edited(user, OS_GLOBAL_BASE + i, preset->global[i]);
+    }
+
     set_oversampling(t, preset->oversample);
+    set_minimum_phase(t, preset->minimumPhase);
     atomic_store(&t->tails, preset->tails);
 
     if (error[0] != '\0') {
@@ -1098,10 +1587,14 @@ static bool host_load_preset(void * user, const char * path, char * error, size_
 }
 
 static const tOsSampleHost gSampleHost = {
-    .load         = host_load,         .sample          = host_sample,           .path = host_path, .audition = host_audition, .reset = host_reset, .clear = host_clear,
-    .oversampling = host_oversampling, .setOversampling = host_set_oversampling,
-    .tails        = host_tails,        .setTails        = host_set_tails,
-    .savePreset   = host_save_preset,  .loadPreset      = host_load_preset,
+    .load         = host_load,          .sample          = host_sample,            .path   = host_path,    .audition = host_audition, .auditionWhenMade = host_audition_when_made, .reset = host_reset, .clear = host_clear, .init = host_init,
+    .oversampling = host_oversampling,  .setOversampling = host_set_oversampling,
+    .minimumPhase = host_minimum_phase, .setMinimumPhase = host_set_minimum_phase,
+    .wavePath     = host_wave_path,     .loadWave        = host_load_wave,
+    .tails        = host_tails,         .setTails        = host_set_tails,
+    .presetPath   = host_preset_path,   .setPresetPath   = host_set_preset_path,
+    .making       = host_making,        .tab             = host_tab,               .setTab = host_set_tab,
+    .savePreset   = host_save_preset,   .loadPreset      = host_load_preset,
 };
 
 // The editor is SynthLib's synthlibPanelUi with OneShot's part added (osDraw.c); a dial's edit goes to the shown
@@ -1112,9 +1605,18 @@ static void os_panel_init(void) {
 }
 
 static void os_panel_sync(void * user) {
-    tOsPlugin * t = (tOsPlugin *)user;
+    tOsPlugin *     t       = (tOsPlugin *)user;
 
     os_draw_set_user(user);
+    struct timespec now;
+
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    double          seconds = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
+
+    if (atomic_exchange(&t->clipped, false)) {   // notes §22: the lamp held a moment, as the other Alikes'
+        t->clipUntil = seconds + CLIP_HOLD_S;
+    }
+    os_draw_set_levels(&t->levels, seconds < t->clipUntil);
 
     for (uint32_t layer = 0; layer < OS_LAYERS; layer++) {
         free_acknowledged(t, &t->layer[layer]);
@@ -1122,6 +1624,10 @@ static void os_panel_sync(void * user) {
         for (uint32_t id = 0; id < kOsParamCount; id++) {
             synthlib_panel_ui_set_value(global_id(layer, id), synthlib_plugin_param_value(user, global_id(layer, id)));
         }
+    }
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        synthlib_panel_ui_set_value(OS_GLOBAL_BASE + i, synthlib_plugin_param_value(user, OS_GLOBAL_BASE + i));
     }
 }
 
@@ -1160,7 +1666,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Sampler",
     .outputs            = gOutputs,
-    .numOutputs         =                               1,
+    .numOutputs         =                           1,
     .wantsMidiIn        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
@@ -1172,7 +1678,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .auBundleId         = OS_AU_BUNDLE_ID,
 
     .params             = gAllParams,
-    .numParams          = (OS_LAYERS * kOsParamCount) + 1,
+    .numParams          = GLOBALS_AT + kOsGlobalCount,
 
 #ifndef SYNTHLIB_NO_EDITOR
     .editorDefaultWidth = OS_CANVAS_W,

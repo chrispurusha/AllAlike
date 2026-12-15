@@ -54,3 +54,20 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - [ ] OneShot on the MPC: a new instance plays the first sample in the list straight away (osPlugin notes §15), and a saved project still opens on its own sample
 - [ ] OneShot on the desktop (2026-12-14): a project with OneShot reopens without hanging, and removing OneShot from a track does not hang the host (osPlugin notes §15 - a deadlock found by auval and fixed before release)
 - [ ] Presets (2026-12-14, osPreset notes): File > Save Preset... then Load Preset... in a fresh instance - every layer's sample and controls come back, Oversample and Tails too; the host's undo steps back through the loaded controls; a preset whose sample was moved loads its other layers and names the missing one; a hand-edited .oneshot with only a few lines loads the rest at defaults
+- Body layer (BUILT 2026-12-15, osParams notes §12): Source to Body plays a kick body; turning a body dial while a pattern plays is heard from the next hit, no click; the tab reads Body and the page swaps
+- Global tab: Punch, Clip, Shelf, EQ and Level on every layer together; Anti-alias and Precision re-make a Body layer's body
+- A preset with a Body layer and Global settings saves and loads back the same (Save, Load, compare); a Body layer with no sample loads
+- Preset < and > step through the presets in the folder, wrapping; the name shows beside them
+- Load... into a Body layer makes it a Sample layer; Clear too
+- Global saturation: after the EQ, before Level, by ear; with 2x Oversample on, the latency the host shows adds the Global saturation's 23 frames to the layers'
+- Sample / Body button under each tab; tabs, Global, Mute, Clear and 2x Oversample in the shaded face
+- Drive Mode Wave (BUILT 2026-12-15, osBody notes §12): Wave... on a Body layer's WAVE heading picks a single-cycle file and the next hit uses it; the name shows; a preset and a saved project bring it back; no wave mixes a sine
+- Precision 32-bit sweeps the Classic body in float (osBody notes §13): it should sound the same as 64-bit
+- 2x Oversample Linear / Min Phase: the host's latency 0 with Min Phase (Live's plug-in delay readout), 23 frames with Linear while a layer saturates; by ear the same
+- Drum source (BUILT 2026-12-15, osParams notes §17): Source's list on each tab picks Drum; the 808 kick plays at its own pitch on any key with Key Track off; Accent, Tune, Tone, Decay and Level remake it; a Body save still opens as Body
+- Drum Sweep and Sweep Time (BUILT 2026-12-15, osDrum notes §6): the default 808 kick should drop like the original's in its first 100 ms; Sweep 0 a steady pitch
+- Preset Load... button beside < Preset / Preset >; with Play on Load on, stepping or loading a preset plays its stack once (Drum/Body layers wait to be made) (12-15)
+- Drum page: Model, Tune, Sweep, Time, then Accent, Decay, Tone, Level together in orange; the 808 kick's attack click, Decay curve and Tune by capacitors - listen against the reference (12-15)
+- New panel layout (12-15): presets, Play, Auto-play, scope and meters on the top row; the shown layer's sample row under the tabs (only Reset on Drum/Body); four rows of sections on every page; CLIP lamp; scope and meters while playing, in a host
+- File > Init Preset... (12-15): every layer empty, controls and Global at defaults, preset named Init; File menu now Init / Load / Save Preset / Load Sample only
+- Drum/Body "Rendering..." indicator while the sample is made (12-15), e.g. dragging Decay on a Drum layer

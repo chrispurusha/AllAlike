@@ -29,3 +29,7 @@ A sample's peak (the largest value in either channel) is measured as it loads. N
 in dB, of the gain that brings the peak to full scale: 100% puts the peak at 0 dBFS, and the dial cannot go past it,
 so the sample is never pushed over full scale by it. A sample already at full scale gets nothing. It multiplies
 Volume's gain.
+
+## 8. A sample made, not read
+`os_sample_adopt()` makes a mono sample of rendered frames: a Body layer's body (osPlugin §16). It gets a serial
+like a loaded sample, so the resampled-copy cache (osCache) treats it as a new sample whenever it is made again.

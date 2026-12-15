@@ -46,6 +46,23 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+## §9 Every program field (2026-12-15)
+
+Beyond the hand-written `kCarried` list, `gProphFields` (generated, prophParams §19) says where each program
+parameter sits: its byte, its bit field (lowest bit and width; 8 for a whole byte), and `low`, the stored value of
+the control's first step - the control's step is the stored value minus `low`. A field whose `low` is below zero is
+two's complement in its width (`low` -99 for -99..+99). The selectors hold mod source numbers: every Mod.EG selector
+(EG1..EG4, P.EG, A.EG) is stored 1-6, so its `low` is 1, and every Mod.LFO selector (LFO1..LFO4) 7-10, so its `low`
+is 7. Until 2026-12-15 those two had the sign reversed (-1, -7), which loaded every program's EG choice two steps
+too far and every LFO choice as LFO4. Loading clamps to the control's range; saving writes only fields that changed against the base program, as §4.
+
+## §10 Oscillator-model fields follow the OSC Set (2026-12-15)
+
+The two slots' bytes are shared by every model: what byte 172 means depends on the model in slot 1. A field with
+a slot is read and written only while the program's OSC Set (byte 138) puts its model in that slot, and on save
+the program-wide fields - the OSC Set among them - go first so the models' fields are judged by the new Set.
+A model's parameters that are not the program's keep what they had.
+
 ## 6a. Banks past the instrument's (2026-12-11)
 The presets are the instrument's banks (A-L) and then as many more as have been added, up to 128 - one for each Bank
 Select value. After L come M ... Z, then AA, AB and on. The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the

@@ -38,3 +38,5 @@ Built but not yet checked in a host or against the instrument. Confirmed: delete
 - UltraAlike Headroom dial (2026-12-13): 0 to -30 dB in eight steps on GLOBAL
 - [ ] UltraAlike on the MPC (2026-12-14): the Bank list shows the three example banks; each plays (Drums on the GM drum keys, Keys, Pads looping); a saved project reopens on its own bank; how long a bank takes to load there
 - [ ] UltraAlike on the MPC (2026-12-14): the shorter resampling kernel (uaResample notes §6) - one pad voice's CPU against the 15% before, and no dulling heard
+- .exb banks with unpadded odd chunks (SynthLib emuBank §12, 2026-12-15): load Mo'Phatt in a host, Prev/Next through its 512 presets, play a kit (kit:Lesster) and a bts: preset
+- Emulator X banks' own filters, cords and knobs (SynthLib emuBank §13, uaBankVoice §28, 2026-12-15): Mo'Phatt (bts:, kit:, pad: presets) and an OMI UOS bank - filters open as a Proteus would play them, velocity through the bank's own cord; a converted bank's cutoff moved slightly (2-pole table)

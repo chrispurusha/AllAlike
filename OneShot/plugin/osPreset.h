@@ -30,8 +30,11 @@
 typedef struct {
     char   name[128];
     char   sample[OS_LAYERS][OS_PRESET_PATH];   // absolute; empty = the layer has none
+    char   wave[OS_LAYERS][OS_PRESET_PATH];     // notes §5: a Body layer's Drive wave, absolute; empty = none
     double value[OS_LAYERS][kOsParamCount];     // normalized
+    double global[kOsGlobalCount];              // notes §3: the Global tab, normalized
     bool   oversample;
+    bool   minimumPhase;                        // notes §4
     bool   tails;
 } tOsPreset;
 

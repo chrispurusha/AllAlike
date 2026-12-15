@@ -322,6 +322,27 @@ tOsSample * os_sample_load(const char * path, char * error, size_t errorLength) 
     return s;
 }
 
+tOsSample * os_sample_adopt(float * data, uint32_t frames, double rate) {
+    tOsSample * s = (tOsSample *)calloc(1, sizeof(tOsSample));
+
+    if (s == NULL) {
+        free(data);
+        return NULL;
+    }
+    s->serial   = atomic_fetch_add(&gSerial, 1) + 1;
+    s->frames   = frames;
+    s->channels = 1;
+    s->rate     = rate;
+    s->data[0]  = data;
+    s->data[1]  = data;
+
+    for (uint32_t i = 0; i < frames; i++) {
+        s->peak = fmaxf(s->peak, fabsf(data[i]));
+    }
+
+    return s;
+}
+
 void os_sample_free(tOsSample * sample) {
     if (sample != NULL) {
         if (sample->data[1] != sample->data[0]) {

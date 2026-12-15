@@ -34,12 +34,15 @@ typedef struct {
     float *  data[2];                // data[1] == data[0] for mono
     float    peak;                   // notes §7: the largest sample, either channel - what Normalise works from
     char     path[2048];
+    bool     body;                   // osPlugin notes §16: rendered from a layer's body controls, not read from a file
 } tOsSample;
 
 // notes §1: WAV (PCM 8/16/24/32, float 32/64, extensible) and AIFF/AIFC (PCM, sowt, fl32/fl64).
 // NULL on failure, with why in error.
 tOsSample * os_sample_load(const char * path, char * error, size_t errorLength);
 void os_sample_free(tOsSample * sample);
+// notes §8: a mono sample that takes over data (malloc'd); NULL, with data freed, when out of memory
+tOsSample * os_sample_adopt(float * data, uint32_t frames, double rate);
 
 // notes §7: Normalise's gain - amount 0..1 of the gain that brings the peak to full scale, never past it
 static inline double os_normalise_gain(const tOsSample * s, double amount) {

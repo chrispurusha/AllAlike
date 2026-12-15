@@ -332,8 +332,10 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
     while (frames > 0) {
         uint32_t chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
-        if (asleep(t)) {   // notes §22
+        if (asleep(t)) {                                          // notes §22
             memset(outL, 0, chunk * sizeof(float));
+            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §22: the scope empties rather than holding its last trace
+            synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
 
             if (outR != NULL) {
                 memset(outR, 0, chunk * sizeof(float));

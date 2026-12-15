@@ -15,10 +15,20 @@ The VST3 half needs the VST3 SDK at `~/Documents/vst3sdk` (or `$VST3_SDK`); `./d
 Run `./do-uncrustify` after editing.
 
 ## The panel
-- **Load...** opens SynthLib's file browser. WAV (PCM 8/16/24/32, float) and AIFF/AIFC.
-- **< Prev / Next >** (and the arrow keys) step through the other samples in the same folder, wrapping; each plays
-  as it loads (Controls > Play on Load). **Play**, a click on the waveform or Space plays it again. **Reset** returns every control
-  to its default, keeping the sample.
+- Top row: **CLIP** lights when the output reaches full scale. **< Preset / Preset >** step through the `.oneshot` presets
+  in the folder of the last one loaded or saved, **Load Preset...** opens one; its name follows. **Play** (or Space)
+  plays every layer; **Auto-play** (also Controls > Play on Load) plays each sample or preset as you step to it. At the
+  right, an oscilloscope and the output's left and right meters.
+- Under the layer tabs, the shown layer's row: **< Sample / Sample >** (and the arrow keys) step through the other
+  samples in the same folder, wrapping; **Load Sample...** opens SynthLib's file browser (WAV PCM 8/16/24/32, float, and
+  AIFF/AIFC); **Reset** returns every control to its default, keeping the sample. A click on the waveform plays the layer.
+  A Drum or Body layer has no sample, so only Reset shows.
+- Under each layer's tab: **Source** - Sample (the layer plays a sample), Drum (an analogue drum voice simulated part by part: the 808 kick so far: Model, Freq, Sweep and Time, then the original's own Accent, Decay, Tone and Level) or Body (a kick body synthesised from its own controls) - then **Mute**, **Clear**.
+- Body: Sweep (Start, End, Sweep, Curve, Shape Classic/Hard, Chirp, Deep), Wave (Phase, Low Cut, Drive Mode, Drive), Body
+  (Attack, Hold, Decay), Fade (Cut, Time, Width under a click layer; Level). Made again on the loader thread when a control
+  changes, so a hit costs what a sample costs; a change is heard from the next note.
+- **Global** tab: Punch, Clip, High Shelf, EQ Gain and Freq, Level on all layers together; Anti-alias (On: bodies made at 4x)
+  and Precision (32-bit rounds body settings to 32-bit floats, 64-bit keeps doubles).
 - Pitch: Tune (±24 st), Fine (±50 ct), Keys (play at the note's pitch from Root), Root (C3 = 60).
 - Play: Mode (One Shot ignores the note off, Gate releases at it), Voices (Mono, the default, cuts the last hit; Poly overlaps), Reverse
   (backwards; Start and End count in the order it plays).
@@ -38,8 +48,9 @@ Run `./do-uncrustify` after editing.
 - Filter (per layer): Low Cut and High Cut, 20 Hz-20 kHz; Slope Soft (Low Cut 12 dB/octave with a gentle knee, High
   Cut 6 dB/octave), 12 or 24 dB/octave.
 - Saturation (per layer): Classic (soft), Drums (hard clip) or Tape (with Warmth and HF), Gain and Output.
-  The 2x Oversample button on its heading (or Controls > Oversample Saturation 2x) makes it cleaner at the cost of 0.5 ms latency on the whole instance, which the
-  host compensates.
+  The 2x Oversample button on its heading (or Controls > Oversample Saturation 2x) makes it cleaner. Beside it, Linear
+  (linear-phase filters: 0.5 ms latency on the whole instance, which the host compensates) or Min Phase (no latency; a
+  few samples of phase shift, mostly in the highs). Controls > Minimum Phase Oversampling does the same.
 - Double-click any dial to put it back to its default.
 - Envelope (Shift-drag any dial for fine steps; Attack has 1000, 195 of them in its first 5 ms): AHR (Attack, Hold, then Release to silence - the usual one-shot drum envelope) or AHDSR, with a curve on
   Attack, Decay and Release (-100..+100; Decay and Release default to +50). Hold at its top is Inf: the whole sample

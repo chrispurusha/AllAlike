@@ -579,6 +579,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
     if (asleep(t)) {   // notes §22
         memset(left, 0, (size_t)frames * sizeof(float));
         memset(right, 0, (size_t)frames * sizeof(float));
+        synthlib_tap_write(&t->tapVoices, left, NULL, frames);   // notes §22: the scope empties rather than holding its last trace
         return;
     }
 

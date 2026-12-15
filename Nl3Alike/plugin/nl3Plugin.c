@@ -336,8 +336,10 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
             chunk = (uint32_t)fmin((double)chunk, fmax(1.0, ceil(t->wheelLeft)));
         }
 
-        if (asleep(t)) {   // notes §24
+        if (asleep(t)) {                                          // notes §24
             memset(outL, 0, chunk * sizeof(float));
+            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §24: the scope empties rather than holding its last trace
+            synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
 
             if (outR != NULL) {
                 memset(outR, 0, chunk * sizeof(float));

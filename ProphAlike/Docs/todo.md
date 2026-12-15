@@ -1,7 +1,15 @@
 # ProphAlike todo
 
+- Program A000 first (owner 2026-12-15): built so far OSC 1, OSC 2 (MOD), the sub and the mixer's Output1, matching the reference with the rest switched off. EG 1-4 and LFO 1-4 with OSC pitch modulation built 2026-12-15. Filter 1's modulation built 2026-12-15, and Filter 2, the routing and Amp 1/2 the same day. Wah, Chorus and Delay built 2026-12-15, the 2-band EQ and output pan the same day. OSC 1's Wave Form LFO built the same day. A000 is complete as far as the reference can tell: it routes the Pitch EG nowhere, and its wave shapers change it less than two identical notes differ. Next: A001
+- A001 Airworks: the Reed oscillator built 2026-12-15 (pitch, envelope and level within a few dB of the reference; harmonics 2-4 6-12 dB low, right channel 8 dB low). Next: OSC 1's CLIP wave shaper, the mixer noise (Out1/Out2 by EG4), then A/B again
+- Reed: Smooth Bending not built; whether bend moves the taps (they hold the note-on pitch); Pressure EG = P.EG needs the Pitch EG as a source
+- Brass Noise Level sits at byte 193 in the page table: check it against a readback, as the Reed's 192 was wrong (190)
+- Then the ranked list from the Bank A 0-23 A/B (2026-12-15), re-rendered with the controllers parked at zero (below): the mixer's noise and feedback bus; EG/LFO/mod routings in general; Filter 2; the effects; Brass, Reed and Pluck; pan modulation and the output level
+- EG/LFO details not built: EG time key tracking; Filter 1 resonance modulation; resonance modulation for Filter 2; the mixer's Output2 modulation and its Noise and Feedback; the Amp EG's key tracking of times; the instrument starts a voice ~38 ms after the note-on (not reproduced); LFO Mode BOTH, delay and fade (assumed laws), offset, frequency key track/CC#1/mod, amplitude mod; the RANDOM waves; Growl/vibrato/Exp waves are measured tables, not exact; aftertouch into the voices; Pitch EG (source 5)
+- Reference renders must set the controllers first: the reference's wheel (CC#1) rests at the centre, which put A000's OSC 1 a tritone flat and moved every CC-modulated level. Recheck laws fitted from renders that did not (the VPM key track, MOD's Sync fade)
+- Compare factory programs that use each oscillator model (Std, Comb, VPM, MOD, Brass, Reed, Pluck) against the reference's renders of the same programs (CT 2026-12-15)
+- VPM Modulator Level Mod.EG Int.KTrk (vpmOsc notes §4)
 - Decode the stages after Filter 1 (filter notes §9: FILTER_OUT stands for them); then compare loudness with the reference
-- The other mixer inputs (OSC 2, sub, noise, feedback) at the instrument's level words, once their oscillators are modelled
 - Read a bank dump (4C) once one is to hand; confirm its header (patch notes §2)
 
 - Amp EG times and segment curves (approximate now: envelope notes §10)
@@ -14,3 +22,12 @@
 - Replace inherited program handling with a Prophecy-appropriate state and patch workflow
 - Rebuild the remaining panel pages around the Prophecy signal structure (OSC, FILTER, AMP EG and GLOBAL are up)
 - Read the reference's own words before fitting: find the oscillator's clock, phase and stream words in the firmware probe, fold the stream on the master's logged phase, and compare sample by sample with a fixed start phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)
+- Effects not built: Distortion, Reverb (Delay/Reverb Select REVERB plays dry), the Effect Balance and Chorus Depth modulation; a tail across a program change plays dry
+- The older effects section (Chorus Send, Delay, Reverb, Distortion Level, EQ Bass/Treble, Pan) no longer reaches the sound: remove its parameters, or map them onto the program's
+- Check the stored offsets of the remaining source selectors (Pressure LFO, Pressure EG): Chorus LFO Select held 7-10, like Mod.LFO
+- A000 has some sub-50 Hz/DC content the instrument lacks (0 Hz frame peaks); find which stage makes it
+- A000's pan swings about 4 dB wider than the reference's at Intensity +78 (+50 and +99 agree): check the intensity law and LFO2's range
+- Pan 0 sounds right, as in the reference, and its chorus sides follow it: confirm the sides on an instrument
+- Wave shapers not built (DSP2's program 00-30, the shaper tables): A000 does not need them; the first program that does should drive it
+- Pitch EG not built as a mod source (A000 does not use it)
+- Program parameter numbers for the reference: plain params are the dump index - 147; OSC-specific ones 1<<12 | id, and the Standard OSC's Wave Form LFO/mod are ids 393-396
