@@ -47,3 +47,54 @@ Low <= note <= High; High below Low takes no notes.
 Filter On, Low Cut and High Cut (20 Hz x 1000^v - three decades in 1000 steps, about 0.7% each; defaults 20 Hz and
 20 kHz), Slope Soft / 12 dB / 24 dB (default 12 dB; osFx §5). Saturation On, Mode (Classic, Drums, Tape), Gain 0 to +30 dB and Output -30 to +6 dB in
 half-dB steps, Warmth -12 to +12 dB and HF 1 to 20 kHz (Tape only, greyed otherwise). All appended, all per layer.
+
+## 12. Source and the body (2026-12-15)
+Source (Sample | Body) is a button on the layer's tab, beside Mute and Clear (osDraw §23), so it is in the same place on every page. A Body layer synthesises its sound from its own controls
+(osBody.md) instead of a file. Its page replaces Trim and Stretch with SWEEP (Start 20 Hz-16 kHz, End 10-200 Hz, Sweep
+1-200 ms, Curve 0.01-1, Shape Classic/Hard, Chirp, Deep), WAVE (Phase, Low Cut Off/25/30/40 Hz, Drive Mode, Drive),
+BODY (Attack, Hold, Decay) and FADE (Cut, Time, Width, Level), in signal order. The layer's Pitch, Envelope, Filter,
+Saturation and Output follow as for a sample. Chirp is lit only for Hard, and Fade Time and Width only with a Cut.
+Body Level is 0 = silence, then -60 to +6 dB. It is applied to the rendered body, before the layer's stages and the
+Global tab's Clip, as a body's level must be for the clip to act on it.
+
+## 13. The Global tab
+Ids from `OS_GLOBAL_BASE` (200). That is inside layer 0's stride but beyond kOsParamCount, so no layer id collides,
+and a host sees them after the Sample list. They are Punch, Clip, High Shelf, EQ Gain, EQ Freq and Level (osMaster.md),
+then Anti-alias (Off/On, default On; osBody §11) and Precision (32-bit/64-bit, default 64-bit; osBody §10). Like
+every Alike, Anti-alias Off gives the instrument's aliasing.
+
+## 14. Continuous dials
+The body's and Global's dials have 100000 steps, so a value a script or converter writes is kept to within 1e-5,
+and their laws read the normalized value unquantised (`os_param_plain()`, `os_param_normalized()` and the Global
+pair). Frequencies, Sweep, Decay and Curve are exponential, and the rest are linear.
+
+## 15. Global saturation
+On, Mode, Gain, Warmth, HF and Output: the layer's saturation (osFx §3) with the same ranges, laws and text
+(`os_global_layer_id()`), on the sum of every layer. It sits on the Global tab between TONE and OUTPUT, where it acts:
+after the shelf and EQ, so they shape what drives it, and before Level. It is off by default, so a preset without it
+sounds as before.
+
+## 16. Drive Mode Wave
+The sixth Drive Mode mixes in one cycle of the layer's wave file (osBody §12), chosen with Wave... on the WAVE heading.
+The list grew from five to six steps, so a Drive Mode saved before this reads one step off from Hum upwards. That was
+accepted on 2026-12-15: the body was a day old and nothing had been saved with it outside testing.
+
+## 17. Drum
+Source's third choice. Its list is Sample, Drum, Body in step order: Body stays at the top, where every save
+made when the list was Sample and Body has it (a normalized 1.0), so those still open as Body; only the new
+choice takes the middle.
+
+A Drum layer's controls are appended after the body's, so no saved id moves: Model, Tune (the Hz it settles at, osDrum notes §4),
+Tone, Decay and Accent (the pots, 0-100%), and Level, before the layer's own stages like
+the body's. Model lists the 808 kick and the 909 kick; the 909 kick is not built yet, its controls are greyed
+and it renders a moment of silence. The page is the Sample page's PLAY, a DRUM section, then the shared
+Pitch, Envelope, Filter, Saturation and Output - nothing of Trim or Stretch, since the sample is made.
+Sweep and Sweep Time (osDrum notes §6), added after them, set the falling pitch; their defaults are the drum's.
+On the Drum page the DRUM section holds Model and the dials the reproduction adds - Freq (the Tune parameter,
+named so beside Pitch's Tune), Sweep and Time - and a section of its own, ORIGINAL 808 (or 909, after the model),
+in orange, the dials the original drum had: Accent, Decay, Tone, Level (CT 2026-12-15). Accent defaults to 100%, the hardest strike, which is what the click was matched at.
+
+## 18. Readouts
+Velocity is how far note velocity reaches the level, shown as a percentage; the body's Drive as a percentage of
+its 0-6 range; its Curve as the power of the sweep (1 is a straight line). A readout that rounds to zero drops
+its minus sign, so a level of -0.01 dB reads 0.0 dB, not -0.0.

@@ -112,3 +112,77 @@ does nothing in the current mode keeps the grey it had, now SynthLib's `RGB_PANE
 that: OUTPUT takes `RGB_SECTION_OUTPUT`, PLAY `RGB_SECTION_PLAY`. An Off button is its section's colour dimmed
 (`synthlib_button_off_colour()`) with light text, where it was a light grey that read as unavailable. In a section
 table that mixes a shared colour with numbers, the numbers are named (`COLOUR_...`), so uncrustify aligns the table.
+
+## 21. The Global tab (2026-12-15)
+A fifth tab, after the four layers'. Its page is osParams §13's sections, with the panel's base at 0 because their ids
+are absolute. The sample bar keeps only Play, and the waveform area says what the tab does. A layer's tab reads
+"Body" when its Source is Body, and the panel swaps to the Body page (osParams §12) when Source changes, checked on
+each draw.
+
+## 22. Preset Prev / Next / Load
+At the right of the sample bar: "< Preset" and "Preset >" (named so, beside the sample's own Prev and Next) step through the `.oneshot` files in the folder of the preset last loaded
+or saved, sorted as the sample list is and wrapping at either end, followed by that preset's name. With no preset
+yet they open the browser. The path is the instance's, saved with the project (osPlugin notes §25); the panel
+keeps a copy for the instance it shows and hands every change back. "Load..." beside them opens the browser on presets, as File > Load Preset... does
+(CT 2026-12-15); the group sits 26 px further left for it, and the sample's and the preset's names are trimmed to fit.
+
+## 23. Source on the tab
+Under each layer's tab are three buttons: Source, Mute and Clear. Source reads Sample, Drum or Body, and is lit
+green for a made one (Drum or Body). A click shows that layer and opens the list of the three; with three
+choices it is a list, not a flip. Clear on a Drum or Body layer makes it an empty Sample layer.
+
+## 24. One button face
+The layer tabs, Global, Source, Mute, Clear and 2x Oversample are drawn with SynthLib's own button
+(`synthlib_panel_ui_fitted_button()`), so they take the panel's style: shaded when the dials are, flat otherwise.
+They look and light like the panel's own toggles. Each fills the rectangle it is hit-tested on.
+
+## 25. Linear / Min Phase
+With 2x Oversample on, a button beside it on the SATURATION heading reads Linear or Min Phase and flips on a click.
+Controls > Minimum Phase Oversampling does the same. The note after it gives the latency the host is told: 0.5 ms for
+Linear while something saturates, none for Min Phase.
+
+## 26. Wave...
+On a Body layer's WAVE heading: Wave... opens the file browser for the layer's Drive wave (osPlugin §19), and the
+file's name follows it. With no wave, Drive Mode Wave mixes in a sine. The button is only there while the WAVE
+heading is drawn.
+
+## 27. What the browser lists
+Each button that opens the file browser sets its filter (SynthLib fileBrowser §7) first. Load... and Wave... list
+only audio files OneShot can read (`os_sample_is_audio_file()`, the same test as the Sample list). Load Preset and
+Save Preset list only `.oneshot` files. Folders always show.
+
+## 28. The tab is the instance's
+The tab shown - a layer or Global - belongs to the instance and is saved with the project, in a byte of the
+state's flags word that older versions wrote as 0, so an older project opens on layer 1 as it did. The
+editor's own variables are shared by every instance in the process, so they only show the tab: picking a tab
+stores it in the instance, and whenever the editor opens or is handed another instance it shows that
+instance's tab. `os_draw_init` runs before any instance is named, so it shows and never stores - storing
+there would write into whichever instance the editor last served, which may be gone (CT 2026-12-15).
+
+## 29. The bars and the levels (CT 2026-12-15)
+The top row holds what belongs to the whole instance: the CLIP lamp beside the title (lit for 1.5 s after the
+output reaches full scale), the preset's "< Preset", "Preset >" and "Load Preset...", its name, Play (the stack)
+and Auto-play, then the oscilloscope and the output's left and right meters at the top right, as the other
+Alikes have them (SynthLib's `synthlib_levels_draw`). Auto-play is Play on Load (Controls menu), lit when on:
+a sample or preset stepped to or loaded plays once. Under the layer tabs is the shown layer's own row, at the
+same x and widths as the preset row so like buttons line up: "< Sample", "Sample >", "Load Sample...", Reset and
+the sample's name, labelled with the layer - a Drum or Body layer has no sample, so only Reset shows; on the Global tab it says what Global acts on instead.
+A Source button carries a small down arrow: it opens a list.
+
+Every page is laid out in four rows: the page's own sections in the top two, then Pitch with the amp envelope
+(and Curve on the Sample page), then Filter, Saturation and Output - so the shared controls are always in the
+same place, and Output is last. The canvas grew one row (584 to 718) so the Body page fits.
+
+## 30. Rendering
+A Drum or Body layer's sound is made on the loader's thread and kept as a sample in memory, which is what notes
+play. While it is being made - after a change to any control it is made from - the layer's row says "rendering to
+a sample in memory..." in amber and "Rendering..." shows over the waveform; once installed the row says it is
+made from its controls, as a sample in memory (CT 2026-12-15). The plug-in's `making` flag is set around the
+render (osPlugin notes §23).
+
+## 31. Init Preset
+File > Init Preset... asks, then sets the whole instance as a new one starts (osPlugin notes §24) and shows layer 1.
+The preset name becomes "Init", in the folder of the last preset, so < Preset and Preset > still step from there.
+The File menu holds only what reads or writes a file, and Init: Init Preset, Load / Save Preset, Load Sample.
+Previous / Next in Folder, Play and Reset Controls left it - the panel's buttons, the arrow keys and Space do
+those (CT 2026-12-15).

@@ -118,3 +118,56 @@ the list is the first layer's own folder, empty while it has no sample, so nothi
 The list is read before `loadLock` is taken, not under it: on the desktop `list_root()` takes `loadLock` itself to
 read the first layer's path, and the first version, holding it across the list, deadlocked the loader thread - a host
 then hung restoring or removing the plug-in (found by `auval`, 2026-12-14, before any release).
+
+## 16. Body layers (2026-12-15)
+The loader thread (every 20 ms) renders a Body layer's body whenever its controls, the host's rate, Anti-alias or
+Precision change, or when the installed sample is not the body it made. It scales the body by Body Level and installs
+it like a sample. The audio thread notices a body replacing a body and does not release or fade the playing notes:
+they finish on the old one and the next hit takes the new one, so turning a dial never glitches. When Source goes back
+to Sample, the layer's file is read again. A sample loaded into a Body layer, or Clear, makes it a Sample layer.
+
+## 17. The Global stage
+`global[]` holds the Global tab's normalized values. `global_stage()` runs on the sum of all layers after each segment
+between events: osMaster's Punch, Clip, Shelf and EQ (skipped when neutral), then the Global saturation through its
+own osFx state (`masterFx`), then Level. Punch is triggered by every note-on and audition. With 2x Oversample on, the
+Global saturation oversamples too and adds its own OS_FX_LATENCY to the layers' (`os_latency()`).
+
+## 18. Oversampling phase
+`minimumPhase` is the instance's choice of filter for the 2x oversampling (osFx §6, §7). It is saved as flag 4 in the
+state and as `oversample phase` in a preset. A state from before the flag loads as Linear. With Minimum, `os_latency()`
+reports 0 for the layers and for the Global saturation, and a layer that is not saturating is not delayed. Changing
+the phase resets every osFx state and tells the host the new latency, as a change of Oversample does.
+
+## 19. A layer's Drive wave
+`wavePath` and `wave` hold the single cycle a Body layer's Drive Mode Wave mixes in (osBody §12). `load_wave()` reads
+the file on the calling thread and swaps it under `waveLock`. `update_body()` holds that lock while it makes the body
+from the wave, so a wave is never freed mid-render, and it makes the body again when the wave's serial changes. The
+project state is OSS4: OSS3 and the four wave paths. OSS3 and older load with no waves. Presets carry it as
+`layer N wave` (osPreset §5). A wave that can't be read is dropped, and the load reports it.
+
+## 20. A Drum layer's sample
+Made on the loader's thread like a Body's (§16), from osDrum at the host's rate, and remade when any Drum
+control, the Source or the rate changes - not Anti-alias or Precision, which the circuit does not use: it
+always runs oversampled. A render takes about half a second of one core for a second of sound, so a dial
+dragged on a Drum layer is heard a moment after it stops.
+
+## 21. Auditioning a preset
+With Play on Load on, a preset loaded from the panel (Load..., < Preset, Preset >) plays its stack once, like
+a sample stepped to. It cannot play at once: the preset's controls reach the layers through the host a block
+later, and a Body or Drum layer is then made on the loader's thread. So the request waits on the loader: a
+few passes for the edits to arrive, then the first pass in which nothing new was made.
+
+## 23. Making, for the panel
+`making` is set on a layer for as long as the loader is rendering its Body or Drum sample, and cleared on every
+way out, so the panel can say a new sample is on its way (osDraw notes §30). A note played meanwhile plays the
+previous sample.
+
+## 24. Init
+Every layer is cleared and its controls set to their defaults, its Drive wave dropped; the Global tab's controls
+go to their defaults, Oversample and Minimum Phase off and Tails on, as `os_create` leaves them. The controls go
+through the host as edits, as Reset's do, so a host records them.
+
+## 25. The preset's path in the state
+The preset last loaded or saved belongs to the instance and is saved with the project, so a reopened project shows
+its name and < Preset / Preset > step through its folder. It follows the OSS4 layout under the same magic: a build
+from before it reads the blob and ignores the tail, and a project from before it is shorter and names no preset.

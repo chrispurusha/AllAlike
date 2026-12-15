@@ -107,7 +107,8 @@ typedef struct {
     uint8_t            filterType;
     uint8_t            velocity;              // 0-127, as struck
     int                baseFreq, baseQ;       // the bank's
-    int                freq, q;               // what the filter is set to now
+    double             freq;                  // what the filter is set to now: notes §29, in 1/16 steps
+    int                q;
     int                volumeWord;            // notes §18: the voice and zone volume and pan, before the cords
     int                panWord;
     double             targetL, targetR;      // where panL and panR are heading this tick

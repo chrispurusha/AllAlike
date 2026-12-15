@@ -214,14 +214,57 @@ enum {
     kProphParamStdWaveLevel,
     kProphParamStdRampLevel,
     kProphParamStdWaveForm,
-    kProphParamOsc1Mix,    // the mixer's OSC 1 level into the filter
-    kProphParamFilterTrim, // Filter 1 Input Trim
+    kProphParamOsc1Mix,      // the mixer's OSC 1 level into the filter
+    kProphParamFilterTrim,   // Filter 1 Input Trim
+    kProphParamFirstProgram, // notes §19: the Prophecy's program parameters ProphAlike had not yet, after every earlier id
+    kProphParamFirstProgramPlaceholder = kProphParamFirstProgram - 1,
+#include "prophProgramIds.inc"
     kProphParamCount
 };
 
-extern const tSynthLibParam gProphParams[kProphParamCount];
-extern const tProphPage     gProphPages[];
-extern const uint32_t       gProphPageCount;
+// notes §20: the oscillator models an OSC Set puts in its two slots
+typedef enum {
+    kProphModelAny = 0,
+    kProphModelStd,
+    kProphModelComb,
+    kProphModelVpm,
+    kProphModelMod,
+    kProphModelBrass,
+    kProphModelReed,
+    kProphModelPluck
+} tProphModel;
+
+// prophPatch notes §9: where a parameter sits in a program
+typedef struct {
+    uint32_t paramId;
+    uint16_t at;      // byte
+    uint8_t  shift;   // bit field: lowest bit and width (8 for the whole byte)
+    uint8_t  width;
+    int16_t  low;     // the value stored as 0 is this (negative: a signed field)
+    uint8_t  slot;    // 0 every program; 1 or 2 only while the OSC Set puts model in that slot
+    uint8_t  model;   // tProphModel
+} tProphField;
+
+typedef struct {
+    const tProphSection * section;
+    uint8_t               slot;
+    uint8_t               model;
+} tProphModelSection;
+
+extern const tSynthLibParam     gProphParams[kProphParamCount];
+extern const tProphField        gProphFields[];
+extern const uint32_t           gProphFieldCount;
+extern const tProphModelSection gProphModelSections[];
+extern const uint32_t           gProphModelSectionCount;
+
+// notes §20: the model an OSC Set (0-11) puts in slot 1 or 2, kProphModelAny for none
+tProphModel proph_osc_set_model(int oscSet, int slot);
+
+// notes §19: the host's text for one of the Prophecy's program parameters; false for any other
+bool proph_program_text(uint32_t paramId, double normalized, char * out, size_t len);
+
+extern const tProphPage         gProphPages[];
+extern const uint32_t           gProphPageCount;
 
 // The effects as the engine takes them, from normalised parameters
 tProphEffectsSound proph_effects_sound(const double * values, double tempo);

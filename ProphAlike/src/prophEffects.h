@@ -69,6 +69,7 @@ typedef struct {
 
 void proph_effects_reset(tProphEffects * e);
 // The voices with every effect out; only the output ceiling is left
+void proph_effects_clamp(tProphEffects * e, float * left, float * right, uint32_t frames);
 void proph_effects_bypass(tProphEffects * e, const float * in, float * left, float * right, uint32_t frames);
 // A block of the voices' mono mix to stereo, all at the engine's rate
 void proph_effects_process(tProphEffects * e, const tProphEffectsSound * s, const float * in, float * left, float * right, uint32_t frames);

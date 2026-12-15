@@ -96,6 +96,7 @@ FREETYPE_LIB="$SL/build/libfreetype.a"
 SOURCES=(
     "$HERE/src/prophOsc.c"
     "$HERE/src/prophStdOsc.c"
+    "$HERE/src/prophCombOsc.c" "$HERE/src/prophReedOsc.c" "$HERE/src/prophVpmOsc.c" "$HERE/src/prophModOsc.c" "$HERE/src/prophSubOsc.c" "$HERE/src/prophModulators.c" "$HERE/src/prophFx.c"
     "$HERE/src/prophEdge.c"
     "$HERE/src/prophEffects.c"
     "$HERE/src/prophEnvelope.c"

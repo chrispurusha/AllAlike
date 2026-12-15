@@ -46,10 +46,12 @@ typedef struct {
     double     warmthDb;        // Tape: the lows, up or down
     double     hfHz;            // Tape: its low-pass
     bool       oversample;      // notes §6: the curve at twice the rate - and every layer OS_FX_LATENCY late
+    bool       minimumPhase;    // notes §7: oversampling through all-pass half-bands instead: no latency to report
 } tOsFx;
 
 #define OS_FX_LATENCY    (23)   // notes §6: frames, with oversampling on, saturating or not
 #define OS_FX_HALF       (24)   // the half-band filter's taps a phase
+#define OS_FX_ALLPASS    (8)    // notes §7: the minimum-phase half-band's all-pass sections, both branches
 
 // A 2-pole state-variable filter's two integrators
 typedef struct {
@@ -71,6 +73,8 @@ typedef struct {
     double delay[2][OS_FX_LATENCY];
     int    at;                      // where the newest of each ring is
     int    delayAt;
+    // notes §7: minimum phase - each all-pass section's last input and output, up and down
+    double apUp[2][OS_FX_ALLPASS][2], apDown[2][OS_FX_ALLPASS][2];
 } tOsFxState;
 
 void os_fx_reset(tOsFxState * s);

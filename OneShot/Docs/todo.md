@@ -3,7 +3,6 @@
 One line per item.
 
 ## Next
-- Kick body generator (owner 2026-12-14, next session): a per-layer Source, Sample or Kick body - a synthesised body with its own dials (start and end pitch, pitch decay, attack/hold/decay, curve, drive), under a sample layer kept to its click (short Decay, Low Cut); a preset can then carry the body as dials, not a recording. Rendered to a sample when a dial changes, not synthesised every hit (owner 2026-12-14): built on a worker thread like the re-pitched copy (osCache), so a hit costs what a sample does and a dial turned while notes play takes effect from the next hit. Fit it against recorded bodies with known settings
 - Same Note: Stack / Piano (CT 2026-11-17, for the sustain pedal; as UltraAlike's, same name and help text): with Voices Poly, Piano cuts a note's own last hit when the same note comes again, other notes still overlap; default Stack (today's Poly)
 - Wave display: a view-only zoom on its own button - the display scaled to fill the view whatever Normalise is, the sound unchanged (Normalise itself BUILT 11-16 and the display follows it, osSample notes §7)
 - Level meter in the space right of Trim and Curve: peak hold as well as the running level
@@ -11,6 +10,11 @@ One line per item.
 - Category browser: Prev/Next within a category (Snare, Closed HH, Open HH...), search, library filter, favourites - from an index of sample folders built from file and folder names, read by the plug-in (a plain file it does not write)
 - OGG Vorbis (159 files in Lilac Glare alone): a decoder, e.g. stb_vorbis (public domain)
 - Option to keep the sample inside the project (portable, larger)
+- Drum Source (CT 2026-12-15; the 808 kick BUILT 12-15, osDrum.c): the 909 kick next, then snare, toms, rim, clap, cowbell, hats and cymbal where the original made them in circuits. A voice that differs hit to hit (noise, free-running oscillators, the 909 kick's small variance) is synthesised live on every hit by default; a deterministic one (the 808 kick) may use the cached render
+- Hz and time dials: a host's own readout maps them in a straight line while the panel uses the dial's law, so automation shows other numbers (Drum Tune reads 51.9 Hz in the host for 49.4 Hz)
+- Drum part tolerance (CT 2026-12-15): Unit (a number seeding each part's deviation, saved with the preset, so a unit is repeatable) and Tolerance (0 = the schematic's nominal values, up to the originals' 5% resistors and 20% capacitors); optionally a small drift per hit
+- Program change (CT 2026-12-15): Bank (CC 0) and Program parameters as Nl3Alike's, the Program list showing preset names; a plain map file in the preset folder (bank.program = preset path), and with none, banks are the preset folders and programs their presets by name; a Programs page to assign the current preset to a number and to freeze the by-name numbering; a program change loads on the loader thread and swaps with a fade, the old sound playing until the new one is ready
+- Dynamic mode for synthesised sources (Body, drum models) (CT 2026-12-15): each hit synthesised live, so dials and automation change a sounding hit and can follow velocity or modulation - beside today's mode, which renders the sound once to a sample to save CPU (osPlugin notes §16)
 - Waveform view: a dB scale, so a short hit's tail shows
 
 ## Later

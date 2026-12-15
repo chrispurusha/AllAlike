@@ -44,11 +44,41 @@ the measurements on the hardware. Keep measurement findings in this document or 
 - **OSC 1, the Standard oscillator** (`code-notes/prophStdOsc.md`, 2026-12-12): saw, double saw, pulse, ramp and the
   high-note sine, from the instrument's own arithmetic in fixed point (word for word) and floating point. Wave, Edge,
   Wave Level, Ramp Level and Wave Form set their words by the instrument's laws, checked at every step.
+- **The Reed oscillator, OSC 1** (`code-notes/prophReedOsc.md`, 2026-12-15): a waveguide reed - breath pressure and noise, a state-variable filter on the pressure difference, a two-region reed, one delay line read at two fractional taps into a scattering junction and a low-passed bell reflection. The fixed point follows the instrument's own program word for word; the 13 instrument types carry the instrument's own words.
+- **The Comb Filter oscillator, OSC 1 and OSC 2** (`code-notes/prophCombOsc.md`, 2026-12-15): two combs in series
+  with allpass interpolation, the loop low-pass and the noise, in the instrument's fixed point (word for word) and
+  floating point. Every Comb control sets its words by the instrument's laws, Feedback's EG and source modulation
+  included (the sources the engine does not have yet give nothing).
+- **The VPM oscillator, OSC 1 and OSC 2** (`code-notes/prophVpmOsc.md`, 2026-12-15): phase modulation of a
+  windowed, shaped carrier table, in the instrument's fixed point (word for word) and floating point; every control
+  by the instrument's laws, its modulation included (Modulator Level's EG keyboard tracking not yet).
+- **The MOD oscillator, OSC 2** (`code-notes/prophModOsc.md`, 2026-12-15): Ring, Cross and Sync in the instrument's
+  fixed point (word for word) and floating point. F.B. is the voice's last filtered sample until the mixer's
+  feedback bus exists.
+- **The sub oscillator and the mixer's Output1** (`code-notes/prophSubOsc.md`, voices notes §21, 2026-12-15): the sub
+  word for word; OSC 2's program level and tuning; the level after Filter 1 calibrated to the instrument's. Program
+  A000 with the stages still missing switched off matches the instrument within about 1 dB on every harmonic.
+- **EG 1-4 and LFO 1-4** (`code-notes/prophModulators.md`, voices notes §22, 2026-12-15): the instrument's time,
+  rate and pitch-intensity tables, the EG's curve and the LFO waves; routed to OSC 1 and OSC 2 pitch and to every
+  oscillator model's mod-source selectors.
+- **Filter 1's modulation** (voices notes §23, filter notes §11, 2026-12-15): EG, LFO and source modulation and key
+  tracking in Cutoff steps, the EGs' velocity controls of level and time. A000 with Filter 2 and the effects still
+  switched off matches the instrument's spectrum through the note.
+- **Filter 2, the routing and Amp 1/2** (voices notes §24, 2026-12-15): the three routings as the instrument's
+  source selects, square-law amps with key tracking, Mod.EG and Mod.Source, and an A.EG on the same law as EG 1-4.
+- **Wah, Chorus and Delay** (`src/prophFx.c`, fx notes, 2026-12-15): the program's own effects from the
+  instrument's effects program - the wah's recursion exact, the delay and chorus read from its words and delay
+  memory. They always run; the older effects section is out of the path. One voice by default, as the instrument.
+- **2-band EQ and output pan** (fx notes §6-7, 2026-12-15): two peaking bands after the delay, and an equal-power pan
+  with its modulation, from the instrument's words; the stereo sides follow the reference.
+- **The whole program on the panel** (`code-notes/prophParams.md` §19, §20, 2026-12-15): all 594 program parameters on
+  16 pages, loaded and saved; the OSC 1 and OSC 2 pages show the models the OSC Set chooses; what the engine does not
+  play yet is drawn dimmed.
 - **Programs from SysEx** (`code-notes/prophPatch.md`): the instrument's current-program dumps load, carrying what the
   engine models.
 
 ### Placeholder
-- The other oscillator models: a program with one on OSC 1 keeps OSC 1's controls; OSC 2 and the sub oscillator are the skeleton's.
+- The other oscillator models (Brass, Reed, Pluck): a program with one on OSC 1 keeps OSC 1's controls; OSC 2 and the sub oscillator are the skeleton's.
 - The amp EG: the Prophecy's eight controls with straight segments and approximate times.
 - The stages after Filter 1 (amplifier, output); the mixer and Filter 1's input are the instrument's (filter notes §9, §10).
 - Cutoff between Cutoff steps (modulation): linear interpolation of the 100-step table.

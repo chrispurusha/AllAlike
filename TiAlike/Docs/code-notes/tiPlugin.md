@@ -162,3 +162,5 @@ arpeggiator is the difference: here it runs inside the voices' render, so while 
 sleeps, or a latched pattern would stop. A plug-in that has played nothing starts asleep; a note wakes it in the same
 block, since notes reach the voices before `render_host()`. Free-running phases stand still while asleep. A sound changed while asleep takes no tail: the old one has nothing left
 to play out, and the program the plug-in loads as it starts would otherwise have kept it awake for the tail's 3 s.
+
+Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).

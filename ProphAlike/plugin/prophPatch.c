@@ -59,6 +59,9 @@ static const struct {
     {kProphParamOsc1Octave,     158,   0, false},
     {kProphParamOsc1Semitone,   159, -12, false},
     {kProphParamOsc1Fine,       160, -64, false},
+    {kProphParamOsc2Octave,     206,   0, false},
+    {kProphParamOsc2Semitone,   207, -12, false},
+    {kProphParamOsc2Fine,       208, -64, false},
     {kProphParamStdWave,        172,   0, true },
     {kProphParamStdEdge,        173,   0, true },
     {kProphParamStdWaveLevel,   174,   0, true },
@@ -297,6 +300,28 @@ static int32_t stored_byte(const uint8_t program[PROGRAM_BYTES], size_t k) {
     return (kCarried[k].low < 0) ? (int32_t)(int8_t)program[kCarried[k].at] : (int32_t)program[kCarried[k].at];
 }
 
+// notes §9: a field's value, plain, from its bits (a signed field when its lowest value is below zero)
+static int32_t field_value(const uint8_t program[PROGRAM_BYTES], const tProphField * f) {
+    uint32_t mask = (1u << f->width) - 1u;
+    int32_t  raw  = (int32_t)((program[f->at] >> f->shift) & mask);
+
+    if ((f->low < 0) && (raw & (int32_t)(1u << (f->width - 1)))) {
+        raw -= (int32_t)(1u << f->width);
+    }
+    return raw;
+}
+
+static void set_field(uint8_t program[PROGRAM_BYTES], const tProphField * f, int32_t value) {
+    uint32_t mask = ((1u << f->width) - 1u) << f->shift;
+
+    program[f->at] = (uint8_t)((program[f->at] & ~mask) | (((uint32_t)value << f->shift) & mask));
+}
+
+// notes §10: a model's field is the program's only while its OSC Set puts that model in that slot
+static bool field_here(const uint8_t program[PROGRAM_BYTES], const tProphField * f) {
+    return (f->slot == 0) || (proph_osc_set_model(program[OSC_SET_AT], f->slot) == f->model);
+}
+
 void proph_patch_from_single(const uint8_t single[PROPH_SINGLE_LENGTH], double normalized[kProphParamCount]) {
     uint8_t program[PROGRAM_BYTES];
 
@@ -311,6 +336,19 @@ void proph_patch_from_single(const uint8_t single[PROPH_SINGLE_LENGTH], double n
         }
         value                           = (value < 0) ? 0 : ((value > steps) ? steps : value);
         normalized[kCarried[k].paramId] = (double)value / steps;
+    }
+
+    for (uint32_t k = 0; k < gProphFieldCount; k++) {
+        const tProphField * f     = &gProphFields[k];
+        int32_t             steps = gProphParams[f->paramId].stepCount;
+        int32_t             value;
+
+        if (!field_here(program, f)) {
+            continue;   // another model's: its parameters keep what they had
+        }
+        value                  = field_value(program, f) - f->low;
+        value                  = (value < 0) ? 0 : ((value > steps) ? steps : value);
+        normalized[f->paramId] = (double)value / steps;
     }
 }
 
@@ -339,9 +377,30 @@ void proph_patch_to_single(const double normalized[kProphParamCount], const uint
 
     memset(program, 0, sizeof(program));
 
+    for (uint32_t id = 0; id < kProphParamCount; id++) {
+        was[id] = -1.0;   // a field the base did not hold is always written
+    }
+
     if (base != NULL) {
         program_of(base, program);
         proph_patch_from_single(base, was);
+    }
+
+    for (int pass = 0; pass < 2; pass++) {   // every program's fields first: the OSC Set decides the models'
+        for (uint32_t k = 0; k < gProphFieldCount; k++) {
+            const tProphField * f     = &gProphFields[k];
+            int32_t             steps = gProphParams[f->paramId].stepCount;
+            long                value = lround(fmin(1.0, fmax(0.0, normalized[f->paramId])) * steps);
+
+            if (((f->slot == 0) != (pass == 0)) || !field_here(program, f)) {
+                continue;
+            }
+
+            if ((base != NULL) && (value == lround(was[f->paramId] * steps))) {
+                continue;   // notes §4
+            }
+            set_field(program, f, (int32_t)value + f->low);
+        }
     }
 
     for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {

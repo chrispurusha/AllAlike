@@ -124,3 +124,5 @@ the arpeggiator are handled outside `render_host()`, so the first note wakes it 
 While asleep the free-running LFOs, the chorus LFO and the resampler's sub-sample phase stand still, so a note after a
 pause meets them at a different phase than it would have. That phase was never something a player could choose - it
 depended on how long they waited - and a build that never sleeps renders bit-identically to the one before.
+
+Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).

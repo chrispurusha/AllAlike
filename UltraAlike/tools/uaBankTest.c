@@ -101,13 +101,7 @@ int main(int argc, char ** argv) {
                 continue;
             }
             const tEmuSample * s    = v.voice[k].sample;
-            const tEmuZone *   zone = NULL;
-
-            for (uint32_t z = 0; z < preset.zoneCount; z++) {
-                if ((preset.zone[z].sample == s) && (notes[n] >= preset.zone[z].keyLow) && (notes[n] <= preset.zone[z].keyHigh)) {
-                    zone = &preset.zone[z];
-                }
-            }
+            const tEmuZone *   zone = v.voice[k].stored;   // layered voices may share a sample under different roots
 
             double             want = (zone != NULL) ? (s->rate / RATE) * pow(2.0, ((notes[n] - zone->rootNote) + zone->tune) / 12.0) : 0.0;
 

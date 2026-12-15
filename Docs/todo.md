@@ -91,6 +91,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## New plug-ins
 
+- VoyAlike (CT 2026-12-15): a reproduction inspired by the Moog Voyager, as a SynthLib plug-in (VST3 + AU) from the shared skeleton - the owner has the instrument (SynthPatchLibEdit already edits it: its dump map and layout are the parameter list to start from); measured from captures, as an analogue instrument has no firmware sound to read
 - G2 player (CT 2026-12-12): a plug-in that plays G2 patches and performances without the modular editing - a panel like the Alikes' (patch browser, the eight morphs / variation, volume, Voices), on G2AlikeMaths' engine; light enough for the MPC and Force (do-mpc, no editor) and similar hosts. G2Alike's plug-in already plays the engine; what is new is the small panel, a preset list from patch folders, and the editor-less build
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
 - Next week (CT 2026-12-10): optimisations and architecture across the Alikes; hardware-patch mode (Pulse2Alike first: Link sending presets on host program change, editor-closed Link); GUI (filmstrip dials, ideas only from JUCE - AGPLv3); ProphAlike; UltraAlike filters; OneShot compressor/EQ

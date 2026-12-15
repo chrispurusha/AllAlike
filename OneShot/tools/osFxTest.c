@@ -204,6 +204,80 @@ int main(void) {
         free(x);
     }
 
+    // 4. minimum phase (notes §7): a layer not saturating is not delayed at all; the aliases fall as far; a tone keeps its level
+    {
+        tOsFx      fx    = {.saturate = false, .oversample = true, .minimumPhase = true};
+        tOsFxState s;
+        float      x[480], ref[480];
+        double     worst = 0;
+
+        os_fx_reset(&s);
+
+        for (int i = 0; i < 480; i++) {
+            ref[i] = x[i] = (float)sin(2.0 * M_PI * 1000.0 * i / RATE);
+        }
+
+        os_fx_process(&s, &fx, RATE, x, NULL, 480);
+
+        for (int i = 0; i < 480; i++) {
+            worst = fmax(worst, fabs(x[i] - ref[i]));
+        }
+
+        printf("%s  minimum phase, plain: output is the input, no delay, largest difference %.1e\n", (worst == 0.0) ? "ok  " : "FAIL", worst);
+        failures += (worst == 0.0) ? 0 : 1;
+    }
+
+    {
+        tOsFx      fx = {.saturate = true, .mode = eOsSatDrums, .gainDb = 0, .outputDb = 0, .hfHz = 22000, .oversample = true, .minimumPhase = true};
+        tOsFxState s;
+        uint32_t   n  = 48000;
+        float *    x  = malloc(n * sizeof(float));
+
+        os_fx_reset(&s);
+
+        for (uint32_t i = 0; i < n; i++) {
+            x[i] = (float)(0.3 * sin(2.0 * M_PI * 1000.0 * i / RATE));
+        }
+
+        os_fx_process(&s, &fx, RATE, x, NULL, n);
+        double     db = level(x + 8000, 32000, 1000) - (20.0 * log10(0.3));
+        bool       ok = fabs(db) < 0.01;
+
+        printf("%s  minimum phase, through the curve below the clip: 1 kHz at %+.4f dB\n", ok ? "ok  " : "FAIL", db);
+        failures += ok ? 0 : 1;
+        free(x);
+    }
+
+    for (int mode = 0; mode < 3; mode++) {
+        tOsFx      fx    = {
+            .saturate     = true, .mode = (tOsSatMode)mode, .gainDb = 18.0, .outputDb = 0, .warmthDb = 0, .hfHz = 22000, .oversample = true,
+            .minimumPhase = true
+        };
+        tOsFxState s;
+        uint32_t   n     = 48000;
+        float *    x     = malloc(n * sizeof(float));
+        double     worst = -300;
+
+        os_fx_reset(&s);
+
+        for (uint32_t i = 0; i < n; i++) {
+            x[i] = (float)(0.5 * sin(2.0 * M_PI * 5000.0 * i / RATE));
+        }
+
+        os_fx_process(&s, &fx, RATE, x, NULL, n);
+
+        for (int a = 3000; a < 20000; a += 5000) {
+            worst = fmax(worst, level(x + 8000, 32000, a));
+        }
+
+        bool       ok    = worst < -70.0;
+
+        printf("%s  %-7s +18 dB on 5 kHz, minimum phase: worst alias below 20 kHz %.1f dB; at 23 kHz %.1f\n",
+               ok ? "ok  " : "FAIL", names[mode], worst, level(x + 8000, 32000, 23000));
+        failures += ok ? 0 : 1;
+        free(x);
+    }
+
     printf(failures ? "\n%d FAILED\n" : "\nall passed\n", failures);
     return failures ? 1 : 0;
 }

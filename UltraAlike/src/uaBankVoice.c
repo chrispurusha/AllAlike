@@ -189,9 +189,26 @@ static void eos_gains(int volumeWord, int panWord, bool panBug, double * left, d
     *right = (belowR >= 200) ? 0.0 : pow(10.0, (volume + pan_db(belowR) - centre) / 20.0);
 }
 
+// notes §28: MIDI A..P's number in the preset's list, or -1
+static int midi_knob(uint8_t source) {
+    if ((source == 20) || (source == 21)) {
+        return source - 20;                                   // A, B
+    }
+    return ((source >= 32) && (source <= 37)) ? (source - 30)           // C..H
+           : (((source >= 40) && (source <= 47)) ? (source - 32) : -1); // I..P
+}
+
 // notes §17: a cord source's value now, 0 for one not modelled
 static int cord_source(const tUaBankVoice * voice, const tUaPlay * play, uint8_t source) {
     int key = voice->note << 5, vel = voice->velocity << 5, env = ua_mod_env_output(&voice->fenv), aux = ua_mod_env_output(&voice->aenv);
+
+    int knob = midi_knob(source);
+
+    if (knob >= 0) {   // notes §28: the preset's initial MIDI A..P, unipolar as Vel+
+        int value = (voice->preset != NULL) ? voice->preset->controller[knob] : -1;
+
+        return (value > 0) ? (value << 5) : 0;
+    }
 
     switch (source) {
         case 8:   return key;                       // Key+
@@ -343,7 +360,7 @@ static bool has_cords(const tEmuZone * zone) {
 }
 
 // notes §26: a voice without a filter of its own runs none while it is fully open
-static uint8_t filter_type(const tUaBankVoice * voice, int freq, int q) {
+static uint8_t filter_type(const tUaBankVoice * voice, double freq, int q) {
     return (voice->plain && (freq >= 255) && (q == 0)) ? 0xFF : voice->filterType;
 }
 
@@ -387,7 +404,7 @@ static void filter_tick(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay *
     ua_lfo_tick(&voice->lfo[0], &v->seed);
     ua_lfo_tick(&voice->lfo[1], &v->seed);
     lag_tick(voice);
-    int    freq  = clamp_int(((voice->baseFreq << 4) + voice->dest[UA_DEST_CUTOFF]) >> 4, 0, 255);
+    double freq  = clamp_int((voice->baseFreq << 4) + voice->dest[UA_DEST_CUTOFF], 0, 255 << 4) / 16.0;   // notes §29: not truncated to whole steps
     int    q     = clamp_int(((voice->baseQ << 5) + voice->dest[UA_DEST_Q]) >> 5, 0, 127);
 
     if ((freq != voice->freq) || (q != voice->q)) {

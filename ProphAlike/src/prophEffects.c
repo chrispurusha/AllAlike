@@ -66,6 +66,15 @@ void proph_effects_bypass(tProphEffects * e, const float * in, float * left, flo
     }
 }
 
+// the program's effects ran instead: only the ceiling
+void proph_effects_clamp(tProphEffects * e, float * left, float * right, uint32_t frames) {
+    for (uint32_t f = 0; f < frames; f++) {
+        e->clipped = e->clipped || (fabs((double)left[f]) > OUTPUT_CEILING) || (fabs((double)right[f]) > OUTPUT_CEILING);
+        left[f]    = (float)fmin(OUTPUT_CEILING, fmax(-OUTPUT_CEILING, (double)left[f]));
+        right[f]   = (float)fmin(OUTPUT_CEILING, fmax(-OUTPUT_CEILING, (double)right[f]));
+    }
+}
+
 void proph_effects_reset(tProphEffects * e) {
     memset(e, 0, sizeof(*e));
 
@@ -99,7 +108,7 @@ static double read_tap(const tProphEffects * e, double samples) {
 }
 
 // notes §5: seconds to fall 60 dB at Decay 20, 50, 86 and 127, by type
-static const double kReverbT60[16][4]               = {
+static const double kReverbT60[16][4]                 = {
     {0.250, 0.313, 0.466,  0.561},
     {0.250, 0.313, 0.466,  0.561},
     {0.250, 0.313, 0.466,  0.561},
@@ -118,8 +127,8 @@ static const double kReverbT60[16][4]               = {
     {1.586, 2.278, 4.055, 14.354},
 };
 // notes §5: milliseconds to the fullest point, by type
-static const double kReverbPeakMs[16]               = {270.0, 131.0, 131.0, 131.0, 108.0, 130.0, 162.0, 184.0, 120.0, 238.0, 100.0, 190.0, 149.0, 285.0, 94.0, 228.0};
-static const double kReverbLevel[16]                = {3.262, 3.262, 3.262, 3.262, 2.336, 2.140, 1.814, 1.554, 1.546, 1.411, 1.558, 1.185, 1.457, 0.978, 1.362, 1.000};
+static const double kReverbPeakMs[16]                 = {270.0, 131.0, 131.0, 131.0, 108.0, 130.0, 162.0, 184.0, 120.0, 238.0, 100.0, 190.0, 149.0, 285.0, 94.0, 228.0};
+static const double kReverbLevel[16]                  = {3.262, 3.262, 3.262, 3.262, 2.336, 2.140, 1.814, 1.554, 1.546, 1.411, 1.558, 1.185, 1.457, 0.978, 1.362, 1.000};
 static const int    kReverbLength[PROPH_REVERB_LINES] = {1423, 1667, 1871, 2083, 2339, 2579, 2851, 3137};
 static const double kReverbTap[PROPH_REVERB_LINES]    = {0.20, 0.45, 0.70, 0.95, 0.30, 0.55, 0.80, 1.05};
 static const double kReverbLeft[PROPH_REVERB_LINES]   = {1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0};
@@ -301,7 +310,7 @@ void proph_effects_process(tProphEffects * e, const tProphEffectsSound * s, cons
     double              highLoss             = (60.0 * REVERB_MEAN_S / t60) * ((1.0 / (1.0 - (0.67 * pow(s->reverbDamp / 127.0, 0.8)))) - 1.0);
     double              rpass                = reverb_pass(highLoss);
     double              gains[PROPH_REVERB_LINES];
-    tProphEffectsSound    fixedType            = *s;
+    tProphEffectsSound  fixedType            = *s;
 
     fixedType.reverbType = kind;
 

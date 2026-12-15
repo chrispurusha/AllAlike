@@ -890,6 +890,112 @@ static void tick(void) {
     SYNTHLIB_UPDATE_TICK("ProphAlike", "chrispurusha/AllAlike");
 }
 
+// prophParams notes §20: an oscillator model's sections only while the OSC Set puts that model in their slot
+static bool shown(void * user, const tSynthLibSection * section, const double * values) {
+    int oscSet = (int)lround(values[kProphPOSCSet] * gProphParams[kProphPOSCSet].stepCount);
+
+    (void)user;
+
+    for (uint32_t i = 0; i < gProphModelSectionCount; i++) {
+        if (gProphModelSections[i].section == section) {
+            return proph_osc_set_model(oscSet, gProphModelSections[i].slot) == gProphModelSections[i].model;
+        }
+    }
+
+    return true;
+}
+
+// prophParams notes §19: a Prophecy parameter the engine does not play yet is drawn dimmed; it still edits, loads and saves
+static bool lit(void * user, uint32_t paramId, const double * values) {
+    static const uint32_t kPlayed[] = {   // the controls the engine plays; the rest are drawn dim
+        kProphPOsc1ReedOSCInstrumentType,                   kProphPOsc1ReedOSCPressureEG,                      kProphPOsc1ReedOSCPressureEGIntensity,             kProphPOsc1ReedOSCPressureEGIntModSource,           kProphPOsc1ReedOSCPressureEGIntModIntensity, kProphPOsc1ReedOSCPressureLFO, kProphPOsc1ReedOSCPressureLFOIntensity, kProphPOsc1ReedOSCPressureModSource, kProphPOsc1ReedOSCPressureModIntensity, kProphPOsc1ReedOSCReedModSource, kProphPOsc1ReedOSCReedModIntensity, kProphPOsc1ReedOSCNoiseLevel,
+        kProphPOSCSet,                                      kProphPOsc1CombFilterOSCNoiseLevel,                kProphPOsc1CombFilterOSCInputWaveForm,             kProphPOsc1CombFilterOSCInputWaveLevel,
+        kProphPOsc1CombFilterOSCInputGain,                  kProphPOsc1CombFilterOSCCombFilterFeedback,        kProphPOsc1CombFilterOSCLoopLPFFrequency,
+        kProphPOsc1CombFilterOSCFeedbackModEG,              kProphPOsc1CombFilterOSCFeedbackModEGIntensity,    kProphPOsc1CombFilterOSCFeedbackModSource,
+        kProphPOsc1CombFilterOSCFeedbackModIntensity,       kProphPOsc2CombFilterOSCNoiseLevel,                kProphPOsc2CombFilterOSCInputWaveForm,
+        kProphPOsc2CombFilterOSCInputWaveLevel,             kProphPOsc2CombFilterOSCInputGain,                 kProphPOsc2CombFilterOSCCombFilterFeedback,
+        kProphPOsc2CombFilterOSCLoopLPFFrequency,           kProphPOsc2CombFilterOSCFeedbackModEG,             kProphPOsc2CombFilterOSCFeedbackModEGIntensity,
+        kProphPOsc2CombFilterOSCFeedbackModSource,          kProphPOsc2CombFilterOSCFeedbackModIntensity,      kProphPOsc1VPMOSCCarrierWave,
+        kProphPOsc1VPMOSCCarrierLevel,                      kProphPOsc1VPMOSCCarrierLevelModEG,                kProphPOsc1VPMOSCCarrierLevelModEGIntensity,
+        kProphPOsc1VPMOSCCarrierLevelModSource,             kProphPOsc1VPMOSCCarrierLevelModIntensity,         kProphPOsc1VPMOSCCarrierTableShape,
+        kProphPOsc1VPMOSCCarrierTableShapeModLFO,           kProphPOsc1VPMOSCCarrierTableShapeModLFOIntensity,
+        kProphPOsc1VPMOSCCarrierTableShapeModSource,        kProphPOsc1VPMOSCCarrierTableShapeModIntensity,    kProphPOsc1VPMOSCCarrierFeedbackGain,
+        kProphPOsc1VPMOSCModulatorFrequencySemiTone,        kProphPOsc1VPMOSCModulatorFrequencyFineTune,
+        kProphPOsc1VPMOSCModulatorPitchKeyboardTrack,       kProphPOsc1VPMOSCModulatorPitchModSource,          kProphPOsc1VPMOSCModulatorPitchModIntensity,
+        kProphPOsc1VPMOSCModulatorWave,                     kProphPOsc1VPMOSCModulatorLevel,                   kProphPOsc1VPMOSCModulatorLevelModEG,
+        kProphPOsc1VPMOSCModulatorLevelModEGInt,            kProphPOsc1VPMOSCModulatorLevelModSource,          kProphPOsc1VPMOSCModulatorLevelModIntensity,
+        kProphPOsc2VPMOSCCarrierWave,                       kProphPOsc2VPMOSCCarrierLevel,                     kProphPOsc2VPMOSCCarrierLevelModEG,
+        kProphPOsc2VPMOSCCarrierLevelModEGIntensity,        kProphPOsc2VPMOSCCarrierLevelModSource,            kProphPOsc2VPMOSCCarrierLevelModIntensity,
+        kProphPOsc2VPMOSCCarrierTableShape,                 kProphPOsc2VPMOSCCarrierTableShapeModLFO,          kProphPOsc2VPMOSCCarrierTableShapeModLFOIntensity,
+        kProphPOsc2VPMOSCCarrierTableShapeModSource,        kProphPOsc2VPMOSCCarrierTableShapeModIntensity,    kProphPOsc2VPMOSCCarrierFeedbackGain,
+        kProphPOsc2VPMOSCModulatorFrequencySemiTone,        kProphPOsc2VPMOSCModulatorFrequencyFineTune,
+        kProphPOsc2VPMOSCModulatorPitchKeyboardTrack,       kProphPOsc2VPMOSCModulatorPitchModSource,          kProphPOsc2VPMOSCModulatorPitchModIntensity,
+        kProphPOsc2VPMOSCModulatorWave,                     kProphPOsc2VPMOSCModulatorLevel,                   kProphPOsc2VPMOSCModulatorLevelModEG,
+        kProphPOsc2VPMOSCModulatorLevelModEGInt,            kProphPOsc2VPMOSCModulatorLevelModSource,          kProphPOsc2VPMOSCModulatorLevelModIntensity,
+        kProphPOsc2ModOSCModulationType,                    kProphPOsc2ModOSCInputSelect,                      kProphPOsc2ModOSCRingCarrierSelect,                kProphPOsc2ModOSCCrossCarrierSelect,
+        kProphPOsc2ModOSCCrossModulationDepth,              kProphPOsc2ModOSCCrossModDepthModEG,               kProphPOsc2ModOSCCrossModDepthModEGIntensity,
+        kProphPOsc2ModOSCCrossModDepthModSource,            kProphPOsc2ModOSCCrossModDepthModIntensity,        kProphPOsc2ModOSCSyncSlaveWaveSelect,              kProphPOsc2ModOSCSyncModulatorShape,
+        kProphPSubOSCPitchSource,                           kProphPSubOSCRelativeSemiTone,                     kProphPSubOSCRelativeFineTune,                     kProphPSubOSCWaveForm,
+        kProphPOSC2MixerOutput1Level,                       kProphPSubOSCMixerOutput1Level,
+        kProphPFilter1CutoffFrequencyKBDTRKLowKey,          kProphPFilter1CutoffFrequencyKBDTRKHighKey,        kProphPFilter1CutoffFrequencyKBDTRKLowerIntensity, kProphPFilter1CutoffFrequencyKBDTRKHigherIntensity,
+        kProphPFilter1CutoffFrequencyModEG,                 kProphPFilter1CutoffFrequencyModEGInt,             kProphPFilter1CutoffFrequencyModLFO,               kProphPFilter1CutoffFrequencyModLFOInt,
+        kProphPFilter1CutoffFrequencyModSource,             kProphPFilter1CutoffFrequencyModIntensity,         kProphPEG1VelocityControlLevel,                    kProphPEG2VelocityControlLevel,
+        kProphPEG3VelocityControlLevel,                     kProphPEG4VelocityControlLevel,
+        kProphPEG1VelocityControlAttackTime,                kProphPEG1VelocityControlDecayTime,                kProphPEG1VelocityControlSlopeTime,                kProphPEG1VelocityControlReleaseTime,
+        kProphPEG2VelocityControlAttackTime,                kProphPEG2VelocityControlDecayTime,                kProphPEG2VelocityControlSlopeTime,                kProphPEG2VelocityControlReleaseTime,
+        kProphPEG3VelocityControlAttackTime,                kProphPEG3VelocityControlDecayTime,                kProphPEG3VelocityControlSlopeTime,                kProphPEG3VelocityControlReleaseTime,
+        kProphPEG4VelocityControlAttackTime,                kProphPEG4VelocityControlDecayTime,                kProphPEG4VelocityControlSlopeTime,                kProphPEG4VelocityControlReleaseTime,
+        kProphPFilterRouting,                               kProphPFilter2FilterType,                          kProphPFilter2InputTrim,                           kProphPFilter2CutoffFrequency,
+        kProphPFilter2Resonance,                            kProphPFilter2CutoffFrequencyKBDTRKLowKey,         kProphPFilter2CutoffFrequencyKBDTRKHighKey,        kProphPFilter2CutoffFrequencyKBDTRKLowerIntensity,
+        kProphPFilter2CutoffFrequencyKBDTRKHigherIntensity, kProphPFilter2CutoffFrequencyModEG,                kProphPFilter2CutoffFrequencyModEGInt,             kProphPFilter2CutoffFrequencyModLFO,
+        kProphPFilter2CutoffFrequencyModLFOInt,             kProphPFilter2CutoffFrequencyModSource,            kProphPFilter2CutoffFrequencyModIntensity,         kProphPOSC1MixerOutput2Level,
+        kProphPOSC2MixerOutput2Level,                       kProphPSubOSCMixerOutput2Level,                    kProphPAmp1Amplitude,                              kProphPAmp1AmplitudeKBDTRKLowKey,
+        kProphPAmp1AmplitudeKBDTRKHighKey,                  kProphPAmp1AmplitudeKBDTRKLowerIntensity,          kProphPAmp1AmplitudeKBDTRKHigherIntensity,         kProphPAmp1AmplitudeModEG,
+        kProphPAmp1AmplitudeModEGIntensity,                 kProphPAmp1AmplitudeModSource,                     kProphPAmp1AmplitudeModIntensity,                  kProphPAmp2Amplitude,
+        kProphPAmp2AmplitudeKBDTRKLowKey,                   kProphPAmp2AmplitudeKBDTRKHighKey,                 kProphPAmp2AmplitudeKBDTRKLowerIntensity,          kProphPAmp2AmplitudeKBDTRKHigherIntensity,
+        kProphPAmp2AmplitudeModEG,                          kProphPAmp2AmplitudeModEGIntensity,                kProphPAmp2AmplitudeModSource,                     kProphPAmp2AmplitudeModIntensity,
+        kProphPAmpEGVelocityControlLevel,                   kProphPAmpEGVelocityControlAttackTime,             kProphPAmpEGVelocityControlDecayTime,              kProphPAmpEGVelocityControlSlopeTime,
+        kProphPAmpEGVelocityControlReleaseTime,
+        kProphP2BandPEQHighFreq,                            kProphP2BandPEQHighQ,                              kProphP2BandPEQHighGain,                           kProphP2BandPEQLowFreq,
+        kProphP2BandPEQLowQ,                                kProphP2BandPEQLowGain,                            kProphPOutputPanpot,                               kProphPOutputPanpotModSource,                       kProphPOutputPanpotModIntensity,
+        kProphPWahResonance,                                kProphPWahLowFrequency,                            kProphPWahHighFrequency,                           kProphPWahSweepSource,
+        kProphPWahSweepDirection,                           kProphPWahLevel,                                   kProphPWahEffectBalance,                           kProphPDelayReverbSelect,
+        kProphPChorusFlangerDelayTime,                      kProphPChorusFlangerFeedback,                      kProphPChorusFlangerLFOSelect,                     kProphPChorusFlangerDepth,
+        kProphPChorusFlangerEffectBalance,                  kProphPDelayTime,                                  kProphPDelayFeedback,                              kProphPDelayHighDump,
+        kProphPDelayEffectBalance,
+        kProphPEG1StartLevel,                               kProphPEG1AttackTime,                              kProphPEG1AttackLevel,                             kProphPEG1DecayTime,
+        kProphPEG1BreakPoint,                               kProphPEG1SlopeTime,                               kProphPEG1SustainLevel,                            kProphPEG1ReleaseTime,
+        kProphPEG1ReleaseLevel,                             kProphPEG2StartLevel,                              kProphPEG2AttackTime,                              kProphPEG2AttackLevel,
+        kProphPEG2DecayTime,                                kProphPEG2BreakPoint,                              kProphPEG2SlopeTime,                               kProphPEG2SustainLevel,
+        kProphPEG2ReleaseTime,                              kProphPEG2ReleaseLevel,                            kProphPEG3StartLevel,                              kProphPEG3AttackTime,
+        kProphPEG3AttackLevel,                              kProphPEG3DecayTime,                               kProphPEG3BreakPoint,                              kProphPEG3SlopeTime,
+        kProphPEG3SustainLevel,                             kProphPEG3ReleaseTime,                             kProphPEG3ReleaseLevel,                            kProphPEG4StartLevel,
+        kProphPEG4AttackTime,                               kProphPEG4AttackLevel,                             kProphPEG4DecayTime,                               kProphPEG4BreakPoint,
+        kProphPEG4SlopeTime,                                kProphPEG4SustainLevel,                            kProphPEG4ReleaseTime,                             kProphPEG4ReleaseLevel,
+        kProphPLFO1WaveForm,                                kProphPLFO1KeySyncSW,                              kProphPLFO1Mode,                                   kProphPLFO1Frequency,
+        kProphPLFO1Offset,                                  kProphPLFO1Delay,                                  kProphPLFO1FadeIn,                                 kProphPLFO2WaveForm,
+        kProphPLFO2KeySyncSW,                               kProphPLFO2Mode,                                   kProphPLFO2Frequency,                              kProphPLFO2Offset,
+        kProphPLFO2Delay,                                   kProphPLFO2FadeIn,                                 kProphPLFO3WaveForm,                               kProphPLFO3KeySyncSW,
+        kProphPLFO3Mode,                                    kProphPLFO3Frequency,                              kProphPLFO3Offset,                                 kProphPLFO3Delay,
+        kProphPLFO3FadeIn,                                  kProphPLFO4WaveForm,                               kProphPLFO4KeySyncSW,                              kProphPLFO4Mode,
+        kProphPLFO4Frequency,                               kProphPLFO4Offset,                                 kProphPLFO4Delay,                                  kProphPLFO4FadeIn,
+        kProphPOSC1PitchModLFO,                             kProphPOSC1PitchModLFOIntensity,                   kProphPOSC1PitchModLFOIntCCn1Control,              kProphPOSC1PitchModSrource,
+        kProphPOSC1PitchModIntensity,                       kProphPOSC2PitchModLFO,                            kProphPOSC2PitchModLFOIntensity,                   kProphPOSC2PitchModLFOIntCCn1Control,
+        kProphPOSC2PitchModSrource,                         kProphPOSC2PitchModIntensity,
+    };
+
+    (void)user;
+    (void)values;
+
+    for (size_t i = 0; i < sizeof(kPlayed) / sizeof(kPlayed[0]); i++) {
+        if (paramId == kPlayed[i]) {
+            return true;
+        }
+    }
+
+    return paramId < kProphParamFirstProgram;
+}
+
 static tSynthLibPanelUi gPanelUi = {
     .product     = "ProphAlike",
     .canvasWidth = PROPH_CANVAS_W,
@@ -900,7 +1006,7 @@ static tSynthLibPanelUi gPanelUi = {
     .envLevel    = proph_env_view_level,
     .tick        = tick,
     .hooks       = {
-        .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning,
+        .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning, .shown = shown, .lit = lit,
     },
 };
 

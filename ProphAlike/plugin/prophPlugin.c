@@ -35,6 +35,7 @@
 #include "prophDraw.h"
 #include "prophParams.h"
 #include "prophPatch.h"
+#include "prophFx.h"
 #include "prophPrefs.h"
 #include "prophHardware.h"
 #include "synthlibCtlPoints.h"
@@ -91,6 +92,7 @@ typedef struct {
     tSynthLibResampler resampler;  // notes §12
     tSynthLibResampler resamplerR;
     tProphEffects      effects;
+    tProphFx           fx;   // the program's own effects
     double             hostRate;
     double             tempo;
     float              engine[ENGINE_FRAMES];
@@ -157,6 +159,7 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     proph_voices_set_clean(&t->voices, t->values[kProphParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
     proph_voices_set_fixed(&t->voices, t->values[kProphParamArithmetic] >= 0.5);
     proph_effects_reset(&t->effects);
+    proph_fx_reset(&t->fx);
     proph_voices_init(&t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
@@ -255,11 +258,7 @@ static void tail_render(tProphPlugin * t, uint32_t need) {
     memset(t->tailEngine, 0, (size_t)need * sizeof(float));
     proph_voices_render(&t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
 
-    if (t->values[kProphParamEffectsBypass] > 0.5) {
-        proph_effects_bypass(&t->tailEffects, t->tailEngine, t->tailL, t->tailR, need);
-    } else {
-        proph_effects_process(&t->tailEffects, &t->tailFx, t->tailEngine, t->tailL, t->tailR, need);
-    }
+    proph_effects_bypass(&t->tailEffects, t->tailEngine, t->tailL, t->tailR, need);   // fx notes §4: a tail plays dry
 
     for (uint32_t k = 0; k < need; k++) {
         t->engineL[k] += t->tailL[k];
@@ -294,6 +293,8 @@ static void count_quiet(tProphPlugin * t, const float * l, const float * r, uint
     t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
 }
 
+static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound);
+
 static void render_host(tProphPlugin * t, const tProphSound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tProphEffectsSound effects = proph_effects_sound(t->values, t->tempo);
 
@@ -311,10 +312,12 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
     }
 
     while (frames > 0) {
-        uint32_t chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
+        uint32_t      chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
-        if (asleep(t)) {   // notes §21
+        if (asleep(t)) {                                          // notes §21
             memset(outL, 0, chunk * sizeof(float));
+            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §21: the scope empties rather than holding its last trace
+            synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
 
             if (outR != NULL) {
                 memset(outR, 0, chunk * sizeof(float));
@@ -324,17 +327,16 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             frames -= chunk;
             continue;
         }
-        uint32_t need  = synthlib_resample_needed(&t->resampler, chunk);
+        uint32_t      need  = synthlib_resample_needed(&t->resampler, chunk);
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
         proph_voices_render(&t->voices, sound, t->engine, need, gain);
-        synthlib_tap_write(&t->tapVoices, t->engine, NULL, need);   // notes §20
+        synthlib_tap_write(&t->tapVoices, t->engine, NULL, need); // notes §20
 
-        if (t->values[kProphParamEffectsBypass] > 0.5) {
-            proph_effects_bypass(&t->effects, t->engine, t->engineL, t->engineR, need);
-        } else {
-            proph_effects_process(&t->effects, &effects, t->engine, t->engineL, t->engineR, need);
-        }
+        tProphFxSound fx    = fx_sound(t, sound);                 // fx notes §4: the program's own effects, always
+
+        proph_fx_process(&t->fx, &fx, t->engine, t->engineL, t->engineR, need);
+        proph_effects_clamp(&t->effects, t->engineL, t->engineR, need);
 
         if (t->tailOn) {
             tail_render(t, need);
@@ -348,12 +350,12 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             }
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
-        float discard[HOST_CHUNK];
+        float         discard[HOST_CHUNK];
 
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kProphParamHeadroom]));    // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float         headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kProphParamHeadroom])); // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
@@ -397,50 +399,263 @@ static void proph_set_active(void * inst, bool active) {
 
 static void proph_set_param(void * inst, uint32_t id, double normalized);
 
+// combOsc notes §9: the Comb's controls for OSC n
+#define COMB_SOUND(v, n)    {                                                                            \
+       .inputForm        = (int)lround((v)[kProphPOsc ## n ## CombFilterOSCInputWaveForm] * 2.0),        \
+       .noiseLevel       = (v)[kProphPOsc ## n ## CombFilterOSCNoiseLevel] * 99.0,                       \
+       .inputLevel       = (v)[kProphPOsc ## n ## CombFilterOSCInputWaveLevel] * 99.0,                   \
+       .inputGain        = (v)[kProphPOsc ## n ## CombFilterOSCInputGain] * 99.0,                        \
+       .feedback         = (v)[kProphPOsc ## n ## CombFilterOSCCombFilterFeedback] * 99.0,               \
+       .loopLpf          = (v)[kProphPOsc ## n ## CombFilterOSCLoopLPFFrequency] * 99.0,                 \
+       .feedbackEg       = (int)lround((v)[kProphPOsc ## n ## CombFilterOSCFeedbackModEG] * 5.0),        \
+       .feedbackEgAmount = ((v)[kProphPOsc ## n ## CombFilterOSCFeedbackModEGIntensity] * 198.0) - 99.0, \
+       .feedbackSource   = (int)lround((v)[kProphPOsc ## n ## CombFilterOSCFeedbackModSource] * 111.0),  \
+       .feedbackAmount   = ((v)[kProphPOsc ## n ## CombFilterOSCFeedbackModIntensity] * 198.0) - 99.0,   \
+}
+
+static double plain(const tProphPlugin * t, int id) {   // a parameter in its panel units
+    return gProphParams[id].plainMin + (t->values[id] * (gProphParams[id].plainMax - gProphParams[id].plainMin));
+}
+
+static int chosen(const tProphPlugin * t, int id) {
+    return (int)lround(plain(t, id));
+}
+
+// fx notes: the program's effects, from its own parameters
+static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound) {
+    return (tProphFxSound){
+        .eqHighFreq     = plain(t, kProphP2BandPEQHighFreq),
+        .eqHighQ        = plain(t, kProphP2BandPEQHighQ),
+        .eqHighGain     = plain(t, kProphP2BandPEQHighGain),
+        .eqLowFreq      = plain(t, kProphP2BandPEQLowFreq),
+        .eqLowQ         = plain(t, kProphP2BandPEQLowQ),
+        .eqLowGain      = plain(t, kProphP2BandPEQLowGain),
+        .pan            = plain(t, kProphPOutputPanpot),
+        .panMod         = (plain(t, kProphPOutputPanpotModIntensity) / 99.0) * proph_voices_mod_source(&t->voices, sound, chosen(t, kProphPOutputPanpotModSource)),
+        .wahLow         = plain(t, kProphPWahLowFrequency),
+        .wahHigh        = plain(t, kProphPWahHighFrequency),
+        .wahResonance   = plain(t, kProphPWahResonance),
+        .wahLevel       = plain(t, kProphPWahLevel),
+        .wahBalance     = plain(t, kProphPWahEffectBalance),
+        .wahDown        = chosen(t, kProphPWahSweepDirection) != 0,
+        .wahSweep       = proph_voices_mod_source(&t->voices, sound, chosen(t, kProphPWahSweepSource)),
+        .delayOn        = chosen(t, kProphPDelayReverbSelect) == 0,
+        .delayTime      = plain(t, kProphPDelayTime),
+        .delayFeedback  = plain(t, kProphPDelayFeedback),
+        .delayDamp      = plain(t, kProphPDelayHighDump),
+        .delayBalance   = plain(t, kProphPDelayEffectBalance),
+        .chorusTime     = plain(t, kProphPChorusFlangerDelayTime),
+        .chorusDepth    = plain(t, kProphPChorusFlangerDepth),
+        .chorusFeedback = plain(t, kProphPChorusFlangerFeedback),
+        .chorusBalance  = plain(t, kProphPChorusFlangerEffectBalance),
+        .chorusLfo      = proph_voices_mod_lfo(&t->voices, (uint32_t)chosen(t, kProphPChorusFlangerLFOSelect)),
+    };
+}
+
+// modulators notes: EG n and LFO n; voices notes §22: OSC n's pitch modulation
+#define EG_SOUND(t, n)     {                                                                                                              \
+       .start         = plain(t, kProphPEG ## n ## StartLevel) / 99.0, .attackLevel = plain(t, kProphPEG ## n ## AttackLevel) / 99.0,     \
+       .breakPoint    = plain(t, kProphPEG ## n ## BreakPoint) / 99.0, .sustain = plain(t, kProphPEG ## n ## SustainLevel) / 99.0,        \
+       .releaseLevel  = plain(t, kProphPEG ## n ## ReleaseLevel) / 99.0,                                                                  \
+       .attack        = (uint32_t)chosen(t, kProphPEG ## n ## AttackTime), .decay = (uint32_t)chosen(t, kProphPEG ## n ## DecayTime),     \
+       .slope         = (uint32_t)chosen(t, kProphPEG ## n ## SlopeTime), .release = (uint32_t)chosen(t, kProphPEG ## n ## ReleaseTime),  \
+       .velocityLevel = plain(t, kProphPEG ## n ## VelocityControlLevel),                                                                 \
+       .velocityTime  = {plain(t, kProphPEG ## n ## VelocityControlAttackTime), plain(t, kProphPEG ## n ## VelocityControlDecayTime),     \
+                         plain(t,  kProphPEG ## n ## VelocityControlSlopeTime),  plain(t, kProphPEG ## n ## VelocityControlReleaseTime)}, \
+}
+#define LFO_SOUND(t, n)    {                                                                                                   \
+       .wave   = (uint32_t)chosen(t, kProphPLFO ## n ## WaveForm), .keySync = chosen(t, kProphPLFO ## n ## KeySyncSW) != 0,    \
+       .mode   = (uint32_t)chosen(t, kProphPLFO ## n ## Mode), .frequency = (uint32_t)chosen(t, kProphPLFO ## n ## Frequency), \
+       .offset = plain(t, kProphPLFO ## n ## Offset) / 99.0, .delay = (uint32_t)chosen(t, kProphPLFO ## n ## Delay),           \
+       .fade   = chosen(t, kProphPLFO ## n ## FadeIn),                                                                         \
+}
+#define PITCH_MOD(t, n)    {                                                                                                             \
+       .lfo    = (uint32_t)chosen(t, kProphPOSC ## n ## PitchModLFO), .lfoIntensity = plain(t, kProphPOSC ## n ## PitchModLFOIntensity), \
+       .lfoCc1 = plain(t, kProphPOSC ## n ## PitchModLFOIntCCn1Control),                                                                 \
+       .source = (uint32_t)chosen(t, kProphPOSC ## n ## PitchModSrource), .intensity = plain(t, kProphPOSC ## n ## PitchModIntensity),   \
+}
+
+// vpmOsc notes §4: the VPM's controls for OSC n; a selector becomes its mod source number
+#define VPM_SOUND(t, n)    {                                                                     \
+       .carrierWave       = chosen(t, kProphPOsc ## n ## VPMOSCCarrierWave),                     \
+       .carrierLevel      = plain(t, kProphPOsc ## n ## VPMOSCCarrierLevel),                     \
+       .carrierEg         = chosen(t, kProphPOsc ## n ## VPMOSCCarrierLevelModEG) + 1,           \
+       .carrierEgAmount   = plain(t, kProphPOsc ## n ## VPMOSCCarrierLevelModEGIntensity),       \
+       .carrierSource     = chosen(t, kProphPOsc ## n ## VPMOSCCarrierLevelModSource),           \
+       .carrierAmount     = plain(t, kProphPOsc ## n ## VPMOSCCarrierLevelModIntensity),         \
+       .tableShape        = plain(t, kProphPOsc ## n ## VPMOSCCarrierTableShape),                \
+       .shapeLfo          = chosen(t, kProphPOsc ## n ## VPMOSCCarrierTableShapeModLFO) + 7,     \
+       .shapeLfoAmount    = plain(t, kProphPOsc ## n ## VPMOSCCarrierTableShapeModLFOIntensity), \
+       .shapeSource       = chosen(t, kProphPOsc ## n ## VPMOSCCarrierTableShapeModSource),      \
+       .shapeAmount       = plain(t, kProphPOsc ## n ## VPMOSCCarrierTableShapeModIntensity),    \
+       .feedback          = plain(t, kProphPOsc ## n ## VPMOSCCarrierFeedbackGain),              \
+       .semitone          = plain(t, kProphPOsc ## n ## VPMOSCModulatorFrequencySemiTone),       \
+       .fine              = plain(t, kProphPOsc ## n ## VPMOSCModulatorFrequencyFineTune),       \
+       .keyTrack          = plain(t, kProphPOsc ## n ## VPMOSCModulatorPitchKeyboardTrack),      \
+       .pitchSource       = chosen(t, kProphPOsc ## n ## VPMOSCModulatorPitchModSource),         \
+       .pitchAmount       = plain(t, kProphPOsc ## n ## VPMOSCModulatorPitchModIntensity),       \
+       .modulatorWave     = chosen(t, kProphPOsc ## n ## VPMOSCModulatorWave),                   \
+       .modulatorLevel    = plain(t, kProphPOsc ## n ## VPMOSCModulatorLevel),                   \
+       .modulatorEg       = chosen(t, kProphPOsc ## n ## VPMOSCModulatorLevelModEG) + 1,         \
+       .modulatorEgAmount = plain(t, kProphPOsc ## n ## VPMOSCModulatorLevelModEGInt),           \
+       .modulatorSource   = chosen(t, kProphPOsc ## n ## VPMOSCModulatorLevelModSource),         \
+       .modulatorAmount   = plain(t, kProphPOsc ## n ## VPMOSCModulatorLevelModIntensity),       \
+}
+
+// modOsc notes §4: MOD's controls (OSC 2 only); its EG selector becomes a mod source number
+static tProphModOscSound mod_sound(const tProphPlugin * t) {
+    tProphModOscSound s = {
+        .type          = chosen(t, kProphPOsc2ModOSCModulationType),
+        .input         = chosen(t, kProphPOsc2ModOSCInputSelect),
+        .ringCarrier   = chosen(t, kProphPOsc2ModOSCRingCarrierSelect),
+        .crossCarrier  = chosen(t, kProphPOsc2ModOSCCrossCarrierSelect),
+        .depth         = plain(t,  kProphPOsc2ModOSCCrossModulationDepth),
+        .depthEg       = chosen(t, kProphPOsc2ModOSCCrossModDepthModEG) + 1,
+        .depthEgAmount = plain(t,  kProphPOsc2ModOSCCrossModDepthModEGIntensity),
+        .depthSource   = chosen(t, kProphPOsc2ModOSCCrossModDepthModSource),
+        .depthAmount   = plain(t,  kProphPOsc2ModOSCCrossModDepthModIntensity),
+        .slaveWave     = chosen(t, kProphPOsc2ModOSCSyncSlaveWaveSelect),
+        .syncShape     = plain(t,  kProphPOsc2ModOSCSyncModulatorShape),
+    };
+
+    return s;
+}
+
+static int osc_set(const tProphPlugin * t) {
+    return (int)lround(t->values[kProphPOSCSet] * gProphParams[kProphPOSCSet].stepCount);
+}
+
+// reedOsc notes §3: the Reed's controls
+static tProphReedOscSound reed_sound(const tProphPlugin * t) {
+    return (tProphReedOscSound){
+        .instrumentType      = (int)lround(plain(t, kProphPOsc1ReedOSCInstrumentType)),
+        .pressureEg          = chosen(t, kProphPOsc1ReedOSCPressureEG),
+        .pressureEgAmount    = plain(t, kProphPOsc1ReedOSCPressureEGIntensity),
+        .pressureEgModSource = chosen(t, kProphPOsc1ReedOSCPressureEGIntModSource),
+        .pressureEgModAmount = plain(t, kProphPOsc1ReedOSCPressureEGIntModIntensity),
+        .pressureLfo         = (int)lround(plain(t, kProphPOsc1ReedOSCPressureLFO)),
+        .pressureLfoAmount   = plain(t, kProphPOsc1ReedOSCPressureLFOIntensity),
+        .pressureSource      = chosen(t, kProphPOsc1ReedOSCPressureModSource),
+        .pressureAmount      = plain(t, kProphPOsc1ReedOSCPressureModIntensity),
+        .reedSource          = chosen(t, kProphPOsc1ReedOSCReedModSource),
+        .reedAmount          = plain(t, kProphPOsc1ReedOSCReedModIntensity),
+        .noiseLevel          = plain(t, kProphPOsc1ReedOSCNoiseLevel),
+    };
+}
+
 static tProphSound make_sound(const tProphPlugin * t) {
     tProphSound sound = (tProphSound){
-        .std            = {
+        .std              = {
             .pulse     = t->values[kProphParamStdWave] >= 0.5,
             .edge      = t->values[kProphParamStdEdge] * 99.0,
             .waveLevel = t->values[kProphParamStdWaveLevel] * 99.0,
             .rampLevel = t->values[kProphParamStdRampLevel] * 99.0,
             .waveForm  = (t->values[kProphParamStdWaveForm] * 198.0) - 99.0,
         },
-        .osc1Mix        = t->values[kProphParamOsc1Mix] * 99.0,
-        .filterTrim     = t->values[kProphParamFilterTrim] * 99.0,
-        .osc            = {
+        .comb             = {COMB_SOUND(t->values, 1), COMB_SOUND(t->values, 2)},
+        .mod              = mod_sound(t),
+        .sub              = {
+            .source   = chosen(t, kProphPSubOSCPitchSource),
+            .semitone = plain(t,  kProphPSubOSCRelativeSemiTone),
+            .fine     = plain(t,  kProphPSubOSCRelativeFineTune),
+            .wave     = chosen(t, kProphPSubOSCWaveForm),
+        },
+        .osc2Out1         = plain(t, kProphPOSC2MixerOutput1Level),
+        .subOut1          = plain(t, kProphPSubOSCMixerOutput1Level),
+        .eg               = {EG_SOUND(t, 1), EG_SOUND(t, 2), EG_SOUND(t, 3), EG_SOUND(t, 4)},
+        .modLfo           = {LFO_SOUND(t, 1), LFO_SOUND(t, 2), LFO_SOUND(t, 3), LFO_SOUND(t, 4)},
+        .pitchMod         = {PITCH_MOD(t, 1), PITCH_MOD(t, 2)},
+        .formMod          = {
+            .lfo    = (uint32_t)chosen(t, kProphPOsc1StdOSCWaveFormModLFO),    .lfoIntensity = plain(t, kProphPOsc1StdOSCWaveFormModLFOIntensity),
+            .source = (uint32_t)chosen(t, kProphPOsc1StdOSCWaveFormModSource), .intensity    = plain(t, kProphPOsc1StdOSCWaveFormModIntensity),
+        },
+        .filter1Mod       = {
+            .eg             = (uint32_t)chosen(t, kProphPFilter1CutoffFrequencyModEG),                .egIntensity     = plain(t,            kProphPFilter1CutoffFrequencyModEGInt),
+            .lfo            = (uint32_t)chosen(t, kProphPFilter1CutoffFrequencyModLFO),               .lfoIntensity    = plain(t,            kProphPFilter1CutoffFrequencyModLFOInt),
+            .source         = (uint32_t)chosen(t, kProphPFilter1CutoffFrequencyModSource),            .intensity       = plain(t,            kProphPFilter1CutoffFrequencyModIntensity),
+            .lowKey         = (uint32_t)chosen(t, kProphPFilter1CutoffFrequencyKBDTRKLowKey),         .highKey         = (uint32_t)chosen(t, kProphPFilter1CutoffFrequencyKBDTRKHighKey),
+            .lowerIntensity = plain(t,            kProphPFilter1CutoffFrequencyKBDTRKLowerIntensity), .higherIntensity = plain(t,            kProphPFilter1CutoffFrequencyKBDTRKHigherIntensity),
+        },
+        .filter2Mod       = {
+            .eg             = (uint32_t)chosen(t, kProphPFilter2CutoffFrequencyModEG),                .egIntensity     = plain(t,            kProphPFilter2CutoffFrequencyModEGInt),
+            .lfo            = (uint32_t)chosen(t, kProphPFilter2CutoffFrequencyModLFO),               .lfoIntensity    = plain(t,            kProphPFilter2CutoffFrequencyModLFOInt),
+            .source         = (uint32_t)chosen(t, kProphPFilter2CutoffFrequencyModSource),            .intensity       = plain(t,            kProphPFilter2CutoffFrequencyModIntensity),
+            .lowKey         = (uint32_t)chosen(t, kProphPFilter2CutoffFrequencyKBDTRKLowKey),         .highKey         = (uint32_t)chosen(t, kProphPFilter2CutoffFrequencyKBDTRKHighKey),
+            .lowerIntensity = plain(t,            kProphPFilter2CutoffFrequencyKBDTRKLowerIntensity), .higherIntensity = plain(t,            kProphPFilter2CutoffFrequencyKBDTRKHigherIntensity),
+        },
+        .routing          = (uint32_t)chosen(t, kProphPFilterRouting),
+        .filter2Type      = (uint32_t)chosen(t, kProphPFilter2FilterType),
+        .filter2Trim      = plain(t, kProphPFilter2InputTrim),
+        .filter2Cutoff    = plain(t, kProphPFilter2CutoffFrequency),
+        .filter2Resonance = plain(t, kProphPFilter2Resonance),
+        .osc1Out2         = plain(t, kProphPOSC1MixerOutput2Level),
+        .osc2Out2         = plain(t, kProphPOSC2MixerOutput2Level),
+        .subOut2          = plain(t, kProphPSubOSCMixerOutput2Level),
+        .amp              = {{
+                                 .amplitude      = plain(t, kProphPAmp1Amplitude),
+                                 .lowKey         = (uint32_t)chosen(t, kProphPAmp1AmplitudeKBDTRKLowKey), .highKey = (uint32_t)chosen(t, kProphPAmp1AmplitudeKBDTRKHighKey),
+                                 .lowerIntensity = plain(t, kProphPAmp1AmplitudeKBDTRKLowerIntensity), .higherIntensity = plain(t, kProphPAmp1AmplitudeKBDTRKHigherIntensity),
+                                 .eg             = (uint32_t)chosen(t, kProphPAmp1AmplitudeModEG), .egIntensity = plain(t, kProphPAmp1AmplitudeModEGIntensity),
+                                 .source         = (uint32_t)chosen(t, kProphPAmp1AmplitudeModSource), .intensity = plain(t, kProphPAmp1AmplitudeModIntensity),
+                             },           {
+                                 .amplitude      = plain(t, kProphPAmp2Amplitude),
+                                 .lowKey         = (uint32_t)chosen(t, kProphPAmp2AmplitudeKBDTRKLowKey), .highKey = (uint32_t)chosen(t, kProphPAmp2AmplitudeKBDTRKHighKey),
+                                 .lowerIntensity = plain(t, kProphPAmp2AmplitudeKBDTRKLowerIntensity), .higherIntensity = plain(t, kProphPAmp2AmplitudeKBDTRKHigherIntensity),
+                                 .eg             = (uint32_t)chosen(t, kProphPAmp2AmplitudeModEG), .egIntensity = plain(t, kProphPAmp2AmplitudeModEGIntensity),
+                                 .source         = (uint32_t)chosen(t, kProphPAmp2AmplitudeModSource), .intensity = plain(t, kProphPAmp2AmplitudeModIntensity),
+                             }},
+        .ampEg            = { // the Amp EG's own settings are the skeleton's parameters
+            .start         = t->values[kProphParamAmpStart],                           .attackLevel = t->values[kProphParamAmpAttackLevel],
+            .breakPoint    = t->values[kProphParamAmpBreak],                           .sustain     = t->values[kProphParamAmpSustain],                         .releaseLevel= 0.0,
+            .attack        = (uint32_t)lround(t->values[kProphParamAmpAttack] * 99.0), .decay       = (uint32_t)lround(t->values[kProphParamAmpDecay] * 99.0),
+            .slope         = (uint32_t)lround(t->values[kProphParamAmpSlope] * 99.0),  .release     = (uint32_t)lround(t->values[kProphParamAmpRelease] * 99.0),
+            .velocityLevel = plain(t,                                                  kProphPAmpEGVelocityControlLevel),
+            .velocityTime  = {
+                plain(t, kProphPAmpEGVelocityControlAttackTime), plain(t, kProphPAmpEGVelocityControlDecayTime),
+                plain(t, kProphPAmpEGVelocityControlSlopeTime),  plain(t, kProphPAmpEGVelocityControlReleaseTime)
+            },
+        },
+        .modOn            = proph_osc_set_model(osc_set(t), 2) == kProphModelMod,
+        .vpm              = {VPM_SOUND(t, 1), VPM_SOUND(t, 2)},
+        .vpmOn            = {proph_osc_set_model(osc_set(t), 1) == kProphModelVpm, proph_osc_set_model(osc_set(t), 2) == kProphModelVpm},
+        .combOn           = {proph_osc_set_model(osc_set(t), 1) == kProphModelComb, proph_osc_set_model(osc_set(t), 2) == kProphModelComb},
+        .reed             = reed_sound(t),
+        .reedOn           = proph_osc_set_model(osc_set(t), 1) == kProphModelReed,
+        .osc1Mix          = t->values[kProphParamOsc1Mix] * 99.0,
+        .filterTrim       = t->values[kProphParamFilterTrim] * 99.0,
+        .osc              = {
             OSC_SOUND(t->values, kProphParamOscShape,  kProphParamPulseWidth, kProphParamOscSoften,  kProphParamOscLevel,  kProphParamOsc1Octave, kProphParamOsc1Semitone, kProphParamOsc1Fine),
             OSC_SOUND(t->values, kProphParamOsc2Shape, kProphParamOsc2Width,  kProphParamOsc2Soften, kProphParamOsc2Level, kProphParamOsc2Octave, kProphParamOsc2Semitone, kProphParamOsc2Fine),
             OSC_SOUND(t->values, kProphParamOsc3Shape, kProphParamOsc3Width,  kProphParamOsc3Soften, kProphParamOsc3Level, kProphParamOsc3Octave, kProphParamOsc3Semitone, kProphParamOsc3Fine),
         },
-        .cutoff         = t->values[kProphParamCutoff] * 99.0,
-        .resonance      = t->values[kProphParamResonance] * 99.0,
-        .tracking       = t->values[kProphParamFilterTrack],
-        .overdrive      = t->values[kProphParamFilterDrive] * 127.0,
-        .normalise      = t->values[kProphParamFilterQ] * 127.0,
-        .oscsFree       = t->values[kProphParamOscTrigger] > 0.5,
-        .glideTime      = t->values[kProphParamGlideTime] * 127.0,
-        .glideStyle     = (int)lround(t->values[kProphParamGlideStyle]),
-        .glideCurve     = (int)lround(t->values[kProphParamGlideCurve]),
-        .glideType      = (int)lround(t->values[kProphParamGlideType] * 9.0),
-        .ampVelocity    = t->values[kProphParamAmpVelocity] * 127.0,
-        .filterType     = (uint32_t)lround(t->values[kProphParamFilterType] * 4.0),
-        .filterSlope    = (uint32_t)lround(t->values[kProphParamFilterSlope] * 2.0),
-        .ampAttack      = t->values[kProphParamAmpAttack] * 99.0,
-        .ampDecay       = t->values[kProphParamAmpDecay] * 99.0,
-        .ampSustain     = t->values[kProphParamAmpSustain] * 99.0,
-        .ampRelease     = t->values[kProphParamAmpRelease] * 99.0,
-        .ampStart       = t->values[kProphParamAmpStart] * 99.0,
-        .ampAttackLevel = t->values[kProphParamAmpAttackLevel] * 99.0,
-        .ampBreak       = t->values[kProphParamAmpBreak] * 99.0,
-        .ampSlope       = t->values[kProphParamAmpSlope] * 99.0,
-        .ampSustainTime = t->values[kProphParamAmpSustainTime] * 127.0,
-        .ampSustainRate = t->values[kProphParamAmpSustainRate] * 127.0,
-        .noiseLevel     = t->values[kProphParamNoiseLevel] * 127.0 / 128.0,
-        .noiseSoften    = t->values[kProphParamNoiseSoften] * 127.0,
-        .ring13         = t->values[kProphParamRing13] * 127.0 / 128.0,
-        .ring23         = t->values[kProphParamRing23] * 127.0 / 128.0,
-        .env            = {MOD_ENV_SOUND(t->values, kProphParamEnv2Attack, kProphParamEnv2Decay, kProphParamEnv2Sustain, kProphParamEnv2Release, kProphParamEnv2Velocity, kProphParamEnv2Cutoff, kProphParamEnv2SustainTime, kProphParamEnv2SustainRate), MOD_ENV_SOUND(t->values, kProphParamEnv3Attack, kProphParamEnv3Decay, kProphParamEnv3Sustain, kProphParamEnv3Release, kProphParamEnv3Velocity, kProphParamEnv3Cutoff, kProphParamEnv3SustainTime, kProphParamEnv3SustainRate)},
+        .cutoff           = t->values[kProphParamCutoff] * 99.0,
+        .resonance        = t->values[kProphParamResonance] * 99.0,
+        .tracking         = t->values[kProphParamFilterTrack],
+        .overdrive        = t->values[kProphParamFilterDrive] * 127.0,
+        .normalise        = t->values[kProphParamFilterQ] * 127.0,
+        .oscsFree         = t->values[kProphParamOscTrigger] > 0.5,
+        .glideTime        = t->values[kProphParamGlideTime] * 127.0,
+        .glideStyle       = (int)lround(t->values[kProphParamGlideStyle]),
+        .glideCurve       = (int)lround(t->values[kProphParamGlideCurve]),
+        .glideType        = (int)lround(t->values[kProphParamGlideType] * 9.0),
+        .ampVelocity      = t->values[kProphParamAmpVelocity] * 127.0,
+        .filterType       = (uint32_t)lround(t->values[kProphParamFilterType] * 4.0),
+        .filterSlope      = (uint32_t)lround(t->values[kProphParamFilterSlope] * 2.0),
+        .ampAttack        = t->values[kProphParamAmpAttack] * 99.0,
+        .ampDecay         = t->values[kProphParamAmpDecay] * 99.0,
+        .ampSustain       = t->values[kProphParamAmpSustain] * 99.0,
+        .ampRelease       = t->values[kProphParamAmpRelease] * 99.0,
+        .ampStart         = t->values[kProphParamAmpStart] * 99.0,
+        .ampAttackLevel   = t->values[kProphParamAmpAttackLevel] * 99.0,
+        .ampBreak         = t->values[kProphParamAmpBreak] * 99.0,
+        .ampSlope         = t->values[kProphParamAmpSlope] * 99.0,
+        .ampSustainTime   = t->values[kProphParamAmpSustainTime] * 127.0,
+        .ampSustainRate   = t->values[kProphParamAmpSustainRate] * 127.0,
+        .noiseLevel       = t->values[kProphParamNoiseLevel] * 127.0 / 128.0,
+        .noiseSoften      = t->values[kProphParamNoiseSoften] * 127.0,
+        .ring13           = t->values[kProphParamRing13] * 127.0 / 128.0,
+        .ring23           = t->values[kProphParamRing23] * 127.0 / 128.0,
+        .env              = {MOD_ENV_SOUND(t->values, kProphParamEnv2Attack, kProphParamEnv2Decay, kProphParamEnv2Sustain, kProphParamEnv2Release, kProphParamEnv2Velocity, kProphParamEnv2Cutoff, kProphParamEnv2SustainTime, kProphParamEnv2SustainRate), MOD_ENV_SOUND(t->values, kProphParamEnv3Attack, kProphParamEnv3Decay, kProphParamEnv3Sustain, kProphParamEnv3Release, kProphParamEnv3Velocity, kProphParamEnv3Cutoff, kProphParamEnv3SustainTime, kProphParamEnv3SustainRate)},
     };
 
     proph_controls_sound(t->values, &sound);
@@ -666,6 +881,10 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
         return false;
     }
     long                     step      = lround(value * gProphParams[id].stepCount);
+
+    if ((id >= kProphParamFirstProgram) && proph_program_text(id, value, out, len)) {
+        return true;
+    }
 
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
         int bank = (int)lround(((tProphPlugin *)inst)->values[kProphParamBank] * 127.0) % proph_presets_banks();

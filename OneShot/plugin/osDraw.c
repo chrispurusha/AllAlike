@@ -41,6 +41,7 @@
 #include "menuBar.h"
 #include "synthlibPopups.h"
 #include "synthlibPanelUi.h"
+#include "meterView.h"
 
 #include "osEnvelope.h"
 #include "osMenu.h"
@@ -59,16 +60,29 @@
 
 #define MARGIN_X               (16.0)
 #define TITLE_Y                (30.0)        // below the menu bar
-#define BAR_X                  (130.0)
+#define BAR_X                  (146.0)
 #define BAR_BUTTON_H           (14.0)
-#define TAB_Y                  (54.0)        // notes §14: the layer tabs, between the sample bar and the waveform
+#define BAR_GAP                (6.0)
+#define STEP_W                 (64.0)        // notes §29: < and > of a preset or a sample, Load, Play / Reset, Auto-play
+#define LOAD_W                 (100.0)
+#define PLAY_W                 (44.0)
+#define AUTO_W                 (64.0)
+#define LEVELS_W               (102.0)       // notes §29: as the other Alikes'
+#define LEVELS_H               (32.0)
+#define LEVELS_Y               (23.0)
+#define LEVELS_X               (OS_CANVAS_W - MARGIN_X - LEVELS_W)
+#define SCOPE_COLOUR           {0.40, 0.95, 0.60}
+#define CLIP_COLOUR            {1.0, 0.15, 0.1}
+#define AUTO_COLOUR            {0.95, 0.75, 0.25}
+#define TAB_Y                  (60.0)        // notes §14: the layer tabs, under the levels
 #define TAB_H                  (18.0)
 #define TAB_GAP                (6.0)
 #define MUTE_Y                 (TAB_Y + TAB_H + 3.0)      // notes §15: a Mute under each tab
 #define MUTE_H                 (13.0)
-#define WAVE_Y                 (98.0)
+#define SAMPLE_Y               (MUTE_Y + MUTE_H + 6.0)    // notes §29: the shown layer's sample row
+#define WAVE_Y                 (SAMPLE_Y + BAR_BUTTON_H + 8.0)
 #define WAVE_H                 (130.0)
-#define PAGE_Y                 (248.0)
+#define PAGE_Y                 (WAVE_Y + WAVE_H + 20.0)
 #define CONTROL_W              (50.0)      // twelve controls across the first row
 #define MAX_FOLDER_FILES       (4096)
 #define START_COLOUR           {0.95, 0.80, 0.25}
@@ -76,24 +90,37 @@
 #define OUTSIDE_COLOUR         {0.07, 0.07, 0.08}    // notes §12: the parts of the view that do not play
 #define TAB_COLOUR_TEXT_OFF    {0.40, 0.40, 0.42}
 #define MUTE_ON_COLOUR         {0.95, 0.55, 0.25}
+#define BODY_ON_COLOUR         {0.55, 0.80, 0.40}   // notes §23: the Body page's colour
 #define TAB_COLOUR             {0.22, 0.22, 0.25}
 #define TAB_SHOWN_COLOUR       {0.30, 0.42, 0.55}
-#define DELAY_COLOUR           {0.20, 0.18, 0.09}    // notes §13: the wait between the note on and Start
+#define DELAY_COLOUR           {0.20, 0.18, 0.09}                // notes §13: the wait between the note on and Start
 #define WAVE_COLUMNS           (512)
-#define VIEW_MARGIN            (0.06)                // notes §12: the sliver shown either side of Start..End
-#define NOTE_OFF_AT            (0.5)                 // notes §5: Gate's drawing releases halfway along
-#define ENV_SUBSTEPS           (32)                  // envelope steps per waveform column, so a short attack shows
+#define VIEW_MARGIN            (0.06)                            // notes §12: the sliver shown either side of Start..End
+#define NOTE_OFF_AT            (0.5)                             // notes §5: Gate's drawing releases halfway along
+#define ENV_SUBSTEPS           (32)                              // envelope steps per waveform column, so a short attack shows
+#define GLOBAL_TAB_W           (64.0)                            // notes §21: the Global tab, after the layers'
+#define MAX_PRESETS            (4096)
 
-static int                   gLayer;
-static tRectangle            gTabRect[OS_LAYERS];
-static tRectangle            gMuteRect[OS_LAYERS];
-static tRectangle            gClearRect[OS_LAYERS];
-static tRectangle            gOversampleRect; // notes §16
-static int                   gClearing;       // the layer a Clear is being confirmed for
+static int                      gLayer;
+static tRectangle               gTabRect[OS_LAYERS];
+static tRectangle               gMuteRect[OS_LAYERS];
+static tRectangle               gClearRect[OS_LAYERS];
+static tRectangle               gSourceRect[OS_LAYERS]; // osParams notes §12: Sample / Drum / Body
+static int                      gSourceLayer;           // the layer whose Source list is open
+static tRectangle               gOversampleRect;        // notes §16
+static tRectangle               gPhaseRect;             // notes §25
+static tRectangle               gWaveFileRect;          // notes §26
+static int                      gClearing;              // the layer a Clear is being confirmed for
+static bool                     gRecallTab;             // notes §28: the next instance named recalls its tab
+static bool                     gGlobal;                // notes §21: the Global tab is shown
+static tRectangle               gGlobalRect;
+static tRectangle               gPresetPrevRect, gPresetNextRect, gPresetLoadRect;
+static char                     gPresetPath[2048]; // notes §22: the shown instance's preset last loaded or saved - a copy of its own
+static const tSynthLibSection * gShownSections;
 
-static const tOsSampleHost * gHost;
-static void *                gUser;
-static tRectangle            gPrevRect, gNextRect, gLoadRect, gPlayRect, gResetRect, gWaveRect;
+static const tOsSampleHost *    gHost;
+static void *                   gUser;
+static tRectangle               gPrevRect, gNextRect, gLoadRect, gPlayRect, gAutoRect, gResetRect, gWaveRect;
 
 // notes §14: the panel holds every layer's parameters by host id; a layer's are a stride apart
 static const double * layer_values(int layer) {
@@ -107,18 +134,63 @@ static tRgb held_colour(const void * id, tRgb colour) {
     return synthlib_button_held(id) ? synthlib_button_held_colour(colour) : colour;
 }
 
+// notes §24: a button in SynthLib's own face (shaded or flat, as the panel's), filling `outer`; its label at
+// the size the button's height calls for, a little in from the left
+static void face(const void * id, tRectangle outer, const char * text, tRgb colour, tRgb textColour) {
+    tRectangle inner = {
+        {outer.coord.x + DRAW_BUTTON_MARGIN, outer.coord.y + DRAW_BUTTON_MARGIN}, {outer.size.w - (2.0 * DRAW_BUTTON_MARGIN), outer.size.h - (2.0 * DRAW_BUTTON_MARGIN)}
+    };
+    double     h     = (outer.size.h >= TAB_H) ? 11.0 : 9.0;
+
+    draw_button(mainArea, inner, "", held_colour(id, colour));
+    set_rgb_colour(textColour);
+    render_text(mainArea, (tRectangle){{inner.coord.x + DRAW_BUTTON_MARGIN + 2.0, inner.coord.y + DRAW_BUTTON_MARGIN + ((inner.size.h - h) / 2.0)}, {0.0, h}}, text);
+}
+
 // notes §2: the folder of the sample shown, listed again only when the folder changes
-static char                  gFolder[2048];
-static char *                gFolderFiles[MAX_FOLDER_FILES];
-static int                   gFolderCount;
+static char   gFolder[2048];
+static char * gFolderFiles[MAX_FOLDER_FILES];
+static int    gFolderCount;
 
 int os_draw_layer(void) {
     return gLayer;
 }
 
+// osParams notes §12, notes §21: the page for what is shown - a Sample layer's, a Body layer's, or the Global tab's
+static void show_sections(void) {
+    const double *           v     = layer_values(gLayer);
+    const tSynthLibSection * want  = gGlobal ? gOsGlobalSections : (os_is_body(v) ? gOsBodySections : (os_is_drum(v) ? gOsDrumSections : gOsSections));
+    uint32_t                 count = gGlobal ? gOsGlobalSectionCount
+                                     : ((want == gOsBodySections) ? gOsBodySectionCount : ((want == gOsDrumSections) ? gOsDrumSectionCount : gOsSectionCount));
+
+    if (want != gShownSections) {
+        gShownSections = want;
+        synthlib_panel_ui_set_sections(want, count);
+    }
+}
+
+// notes §28: show a tab; select_ also stores it in the instance, so a reopened editor or project recalls it
+static void show_tab(int tab) {
+    gGlobal = (tab >= OS_LAYERS);
+    gLayer  = gGlobal ? gLayer : tab;
+    synthlib_panel_ui_set_param_base(gGlobal ? 0 : ((uint32_t)gLayer * OS_LAYER_STRIDE));   // Global's controls name their own ids
+    show_sections();
+}
+
+static void select_tab(int tab) {
+    show_tab(tab);
+
+    if ((gHost != NULL) && (gUser != NULL) && (gHost->setTab != NULL)) {
+        gHost->setTab(gUser, tab);
+    }
+}
+
 static void select_layer(int layer) {
-    gLayer = layer;
-    synthlib_panel_ui_set_param_base((uint32_t)layer * OS_LAYER_STRIDE);
+    select_tab(layer);
+}
+
+static void select_global(void) {
+    select_tab(OS_LAYERS);
 }
 
 void os_draw_set_mouse(double x, double y) {
@@ -130,8 +202,26 @@ void os_draw_set_host(const tOsSampleHost * host) {
     gHost = host;
 }
 
+// notes §22: the instance keeps the path, so a project and every instance show their own
+static void store_preset_path(void) {
+    if ((gHost != NULL) && (gUser != NULL) && (gHost->setPresetPath != NULL)) {
+        gHost->setPresetPath(gUser, gPresetPath);
+    }
+}
+
 void os_draw_set_user(void * user) {
-    gUser = user;
+    if ((user != gUser) || gRecallTab) {   // notes §28: an editor opening, or another instance's, shows its own tab
+        gUser          = user;
+        gRecallTab     = false;
+        gPresetPath[0] = '\0';
+
+        if ((gHost != NULL) && (gUser != NULL) && (gHost->presetPath != NULL)) {
+            gHost->presetPath(gUser, gPresetPath, sizeof(gPresetPath));
+        }
+        int tab = ((gHost != NULL) && (gUser != NULL) && (gHost->tab != NULL)) ? gHost->tab(gUser) : 0;
+
+        show_tab(((tab >= 0) && (tab <= OS_LAYERS)) ? tab : 0);
+    }
 }
 
 // The last / or \ in a path - a Windows path may have either (osDraw notes §17)
@@ -162,6 +252,16 @@ bool os_draw_oversampling(void) {
     return have_host() && gHost->oversampling(gUser);
 }
 
+bool os_draw_minimum_phase(void) {
+    return have_host() && gHost->minimumPhase(gUser);
+}
+
+void os_draw_set_minimum_phase(bool on) {
+    if (have_host()) {
+        gHost->setMinimumPhase(gUser, on);
+    }
+}
+
 void os_draw_set_oversampling(bool on) {
     if (have_host()) {
         gHost->setOversampling(gUser, on);
@@ -178,10 +278,34 @@ void os_draw_set_tails(bool on) {
     }
 }
 
+// notes §23: a Source picked from its list
+static void on_source_chosen(void * user, int index) {
+    synthlib_panel_ui_edit(user, ((uint32_t)gSourceLayer * OS_LAYER_STRIDE) + kOsParamSource, (double)index / gOsParams[kOsParamSource].stepCount);
+    select_layer(gSourceLayer);
+}
+
 static void on_clear_confirmed(bool confirmed) {
     if (confirmed && have_host()) {
         gHost->clear(gUser, gClearing);
     }
+}
+
+// notes §31: the whole instance as new, after asking
+static void on_init_confirmed(bool confirmed) {
+    if (confirmed && have_host() && (gHost->init != NULL)) {
+        gHost->init(gUser);
+        char * slash = last_separator(gPresetPath);   // named Init, in the same folder, so < Preset / Preset > still step from there
+
+        if (slash != NULL) {
+            snprintf(slash + 1, sizeof(gPresetPath) - (size_t)(slash + 1 - gPresetPath), "Init");
+            store_preset_path();
+        }
+        select_layer(0);
+    }
+}
+
+void os_draw_init_preset(void) {
+    show_confirm("Init Preset", "Empty every layer and set every control, the Global tab's too, to its default?", "Init", on_init_confirmed);
 }
 
 void os_draw_reset_controls(void) {
@@ -207,6 +331,59 @@ static void remember_preset_folder(const char * path) {
     }
 }
 
+static int compare_names(const void * a, const void * b);
+
+// notes §22: the previous or next preset in the folder of the one last loaded, wrapping; the browser when there is none
+static void on_preset_chosen(const char * path);
+
+void os_draw_step_preset(int direction) {
+    static char *   names[MAX_PRESETS];
+    int             count = 0, at = -1;
+    char            folder[2048];
+    const char *    slash = last_separator(gPresetPath);
+
+    if (slash == NULL) {
+        os_draw_load_preset();
+        return;
+    }
+    snprintf(folder, sizeof(folder), "%.*s", (int)(slash - gPresetPath), gPresetPath);
+    DIR *           dir   = opendir(folder);
+
+    if (dir == NULL) {
+        os_draw_load_preset();
+        return;
+    }
+    struct dirent * e;
+    size_t          ext   = strlen(OS_PRESET_EXTENSION);
+
+    while (((e = readdir(dir)) != NULL) && (count < MAX_PRESETS)) {
+        size_t n = strlen(e->d_name);
+
+        if ((e->d_name[0] != '.') && (n > ext) && (strcasecmp(e->d_name + n - ext, OS_PRESET_EXTENSION) == 0)) {
+            names[count] = strdup(e->d_name);
+            count       += (names[count] != NULL) ? 1 : 0;
+        }
+    }
+    closedir(dir);
+    qsort(names, (size_t)count, sizeof(names[0]), compare_names);
+
+    for (int i = 0; i < count; i++) {
+        at = (strcmp(names[i], slash + 1) == 0) ? i : at;
+    }
+
+    if (count > 0) {
+        char path[4200];
+
+        at = (at < 0) ? ((direction > 0) ? 0 : count - 1) : ((((at + direction) % count) + count) % count);
+        snprintf(path, sizeof(path), "%s/%s", folder, names[at]);
+        on_preset_chosen(path);
+    }
+
+    for (int i = 0; i < count; i++) {
+        free(names[i]);
+    }
+}
+
 static void on_preset_saving(const char * path) {
     static char message[2400];
     char        named[2048];
@@ -220,6 +397,8 @@ static void on_preset_saving(const char * path) {
 
     snprintf(named, sizeof(named), "%s%s", path, ((n > e) && (strcasecmp(path + n - e, OS_PRESET_EXTENSION) == 0)) ? "" : OS_PRESET_EXTENSION);
     remember_preset_folder(named);
+    snprintf(gPresetPath, sizeof(gPresetPath), "%s", named);
+    store_preset_path();
 
     if (!gHost->savePreset(gUser, named, error, sizeof(error))) {
         snprintf(message, sizeof(message), "%s\n\n%s", last_separator(named) ? last_separator(named) + 1 : named, error);
@@ -237,19 +416,37 @@ static void on_preset_chosen(const char * path) {
     remember_preset_folder(path);
     bool        loaded      = gHost->loadPreset(gUser, path, error, sizeof(error));
 
+    if (loaded) {
+        snprintf(gPresetPath, sizeof(gPresetPath), "%s", path);
+        store_preset_path();
+
+        if (os_audition_on_browse() && (gHost->auditionWhenMade != NULL)) {   // osPlugin notes §21
+            gHost->auditionWhenMade(gUser, gLayer);
+        }
+    }
+
     if (!loaded || (error[0] != '\0')) {   // read, but a sample it names is missing: say which
         snprintf(message, sizeof(message), "%s\n\n%s", last_separator(path) ? last_separator(path) + 1 : path, error);
         show_alert("Load Preset", message);
     }
 }
 
+// notes §27: the browser lists only what the button can open
+static bool preset_file(const char * name) {
+    size_t n = strlen(name), e = strlen(OS_PRESET_EXTENSION);
+
+    return (n > e) && (strcasecmp(name + n - e, OS_PRESET_EXTENSION) == 0);
+}
+
 void os_draw_save_preset(void) {
+    set_file_browser_filter(preset_file);
     set_file_browser_start_directory_provider(preset_start);
     set_file_browser_directory_changed_callback(NULL);
     open_file_browser_write(on_preset_saving, "Preset" OS_PRESET_EXTENSION);
 }
 
 void os_draw_load_preset(void) {
+    set_file_browser_filter(preset_file);
     set_file_browser_start_directory_provider(preset_start);
     set_file_browser_directory_changed_callback(NULL);
     open_file_browser_read(on_preset_chosen);
@@ -307,6 +504,7 @@ static void on_folder_changed(const char * path) {
 }
 
 void os_draw_open_sample(void) {
+    set_file_browser_filter(os_sample_is_audio_file);   // notes §27
     set_file_browser_start_directory_provider(browser_start);
     set_file_browser_directory_changed_callback(on_folder_changed);
     open_file_browser_read(on_file_chosen);
@@ -402,12 +600,21 @@ static void fit_text(char * text, double height, double width) {
 
 // notes §14: one tab a layer - its number, its sample, and its keys when not the whole keyboard; the shown one lit
 static void draw_tabs(void) {
-    double width = (OS_CANVAS_W - (2.0 * MARGIN_X) - ((OS_LAYERS - 1) * TAB_GAP)) / OS_LAYERS;
+    double width = (OS_CANVAS_W - (2.0 * MARGIN_X) - GLOBAL_TAB_W - (OS_LAYERS * TAB_GAP)) / OS_LAYERS;
+
+    // notes §21: the Global tab
+    gGlobalRect = (tRectangle){{
+                                   OS_CANVAS_W - MARGIN_X - GLOBAL_TAB_W, TAB_Y
+                               }, {
+                                   GLOBAL_TAB_W, TAB_H
+                               }
+    };
+    face(&gGlobalRect, gGlobalRect, "Global", gGlobal ? (tRgb)TAB_SHOWN_COLOUR : (tRgb)TAB_COLOUR, gGlobal ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_7);
 
     for (int i = 0; i < OS_LAYERS; i++) {
-        const char * path = have_host() ? gHost->path(gUser, i) : "";
-        const char * base = last_separator(path);
-        bool         full = (lround(layer_values(i)[kOsParamLowKey] * 127.0) == 0) && (lround(layer_values(i)[kOsParamHighKey] * 127.0) == 127);
+        const char * path   = have_host() ? gHost->path(gUser, i) : "";
+        const char * base   = last_separator(path);
+        bool         full   = (lround(layer_values(i)[kOsParamLowKey] * 127.0) == 0) && (lround(layer_values(i)[kOsParamHighKey] * 127.0) == 127);
         char         keys[32] = "", low[8], high[8], text[600];
 
         gTabRect[i] = (tRectangle){{
@@ -416,98 +623,161 @@ static void draw_tabs(void) {
                                        width, TAB_H
                                    }
         };
-        set_rgb_colour(held_colour(&gTabRect[i], (i == gLayer) ? (tRgb)TAB_SHOWN_COLOUR : (tRgb)TAB_COLOUR));
-        (void)render_rectangle(mainArea, gTabRect[i]);
+        bool         body   = os_is_made(layer_values(i));   // osParams notes §17: Body or Drum
+        const char * source = gOsSources[lround(layer_values(i)[kOsParamSource] * gOsParams[kOsParamSource].stepCount)];
+        bool         shown  = (i == gLayer) && !gGlobal;
 
         if (!full) {
             os_param_text(kOsParamLowKey, layer_values(i)[kOsParamLowKey], low, sizeof(low));
             os_param_text(kOsParamHighKey, layer_values(i)[kOsParamHighKey], high, sizeof(high));
             snprintf(keys, sizeof(keys), "  %s-%s", low, high);
         }
-        snprintf(text, sizeof(text), "%d  %s", i + 1, ((base != NULL) && (base[1] != '\0')) ? base + 1 : "empty");
+        bool         filled = body || ((base != NULL) && (base[1] != '\0'));
+
+        snprintf(text, sizeof(text), "%d  %s", i + 1, body ? source : (filled ? base + 1 : "empty"));
         fit_text(text, 11.0, width - 10.0 - get_text_width(keys, 11.0, eNoCache));
         strcat(text, keys);
-        set_rgb_colour(((base != NULL) && (base[1] != '\0')) ? ((i == gLayer) ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_7) : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{gTabRect[i].coord.x + 5.0, TAB_Y + 3.0}, {0.0, 11.0}}, text);
+        face(&gTabRect[i], gTabRect[i], text, shown ? (tRgb)TAB_SHOWN_COLOUR : (tRgb)TAB_COLOUR,
+             filled ? (shown ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_7) : (tRgb)RGB_GREY_5);
 
         // notes §15: its Mute, lit when muted
-        bool   muted = layer_values(i)[kOsParamMute] > 0.5;
+        bool         muted  = layer_values(i)[kOsParamMute] > 0.5;
 
-        double half  = (width - TAB_GAP) / 2.0;
-        bool   empty = (base == NULL) || (base[1] == '\0');
+        double       third  = (width - (2.0 * TAB_GAP)) / 3.0;
+        bool         empty  = !filled;
 
-        gMuteRect[i]  = (tRectangle){{
-                                         gTabRect[i].coord.x, MUTE_Y
-                                     }, {
-                                         half, MUTE_H
-                                     }
+        // notes §23: Source, Mute, Clear
+        gSourceRect[i] = (tRectangle){{
+                                          gTabRect[i].coord.x, MUTE_Y
+                                      }, {
+                                          third, MUTE_H
+                                      }
         };
-        gClearRect[i] = (tRectangle){{
-                                         gTabRect[i].coord.x + half + TAB_GAP, MUTE_Y
-                                     }, {
-                                         half, MUTE_H
-                                     }
+        gMuteRect[i]   = (tRectangle){{
+                                          gTabRect[i].coord.x + third + TAB_GAP, MUTE_Y
+                                      }, {
+                                          third, MUTE_H
+                                      }
         };
-        set_rgb_colour(held_colour(&gClearRect[i], (tRgb)TAB_COLOUR));
-        (void)render_rectangle(mainArea, gClearRect[i]);
-        set_rgb_colour(empty ? (tRgb)TAB_COLOUR_TEXT_OFF : (tRgb)RGB_GREY_7);
-        render_text(mainArea, (tRectangle){{gClearRect[i].coord.x + 5.0, MUTE_Y + 2.0}, {0.0, 9.0}}, "Clear");
-        set_rgb_colour(held_colour(&gMuteRect[i], muted ? (tRgb)MUTE_ON_COLOUR : (tRgb)TAB_COLOUR));
-        (void)render_rectangle(mainArea, gMuteRect[i]);
-        set_rgb_colour(muted ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{gMuteRect[i].coord.x + 5.0, MUTE_Y + 2.0}, {0.0, 9.0}}, muted ? "Muted" : "Mute");
+        gClearRect[i]  = (tRectangle){{
+                                          gTabRect[i].coord.x + (2.0 * (third + TAB_GAP)), MUTE_Y
+                                      }, {
+                                          third, MUTE_H
+                                      }
+        };
+        face(&gSourceRect[i], gSourceRect[i], source, body ? (tRgb)BODY_ON_COLOUR : (tRgb)TAB_COLOUR,
+             body ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_7);
+        // notes §29: a small arrow says the button opens a list
+        tRectangle r   = gSourceRect[i];
+        tCoord     tip = {r.coord.x + r.size.w - 9.0, r.coord.y + 4.0};
+
+        set_rgb_colour(body ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_7);
+        render_triangle(mainArea, (tTriangle){tip, {6.0, 0.0}, {3.0, 5.0}});
+        face(&gMuteRect[i], gMuteRect[i], muted ? "Muted" : "Mute", muted ? (tRgb)MUTE_ON_COLOUR : (tRgb)TAB_COLOUR,
+             muted ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_5);
+        face(&gClearRect[i], gClearRect[i], "Clear", (tRgb)TAB_COLOUR, empty ? (tRgb)TAB_COLOUR_TEXT_OFF : (tRgb)RGB_GREY_7);
     }
 }
 
+static tRectangle bar_rect(double x, double y, double w) {
+    return (tRectangle){{
+                            x, y
+                        }, {
+                            w, BAR_BUTTON_H
+                        }
+    };
+}
+
+// notes §29: the top row - the preset's Prev / Next / Load and name, Play and Auto-play, the levels
+static void draw_preset_bar(void) {
+    char         preset[600];
+    const char * presetBase = last_separator(gPresetPath);
+
+    gPresetPrevRect = bar_rect(BAR_X, TITLE_Y + 2.0, STEP_W);
+    gPresetNextRect = bar_rect(BAR_X + STEP_W + BAR_GAP, TITLE_Y + 2.0, STEP_W);
+    gPresetLoadRect = bar_rect(BAR_X + (2.0 * (STEP_W + BAR_GAP)), TITLE_Y + 2.0, LOAD_W);
+    gPlayRect       = bar_rect(LEVELS_X - BAR_GAP - AUTO_W - BAR_GAP - PLAY_W, TITLE_Y + 2.0, PLAY_W);
+    gAutoRect       = bar_rect(LEVELS_X - BAR_GAP - AUTO_W, TITLE_Y + 2.0, AUTO_W);
+    draw_button(mainArea, gPresetPrevRect, "< Preset", held_colour(&gPresetPrevRect, (tRgb)RGB_GREY_7));
+    draw_button(mainArea, gPresetNextRect, "Preset >", held_colour(&gPresetNextRect, (tRgb)RGB_GREY_7));
+    draw_button(mainArea, gPresetLoadRect, "Load Preset...", held_colour(&gPresetLoadRect, (tRgb)RGB_GREY_7));
+    draw_button(mainArea, gPlayRect, "Play", held_colour(&gPlayRect, (tRgb)RGB_GREEN_ON));
+    synthlib_panel_ui_fitted_button(gAutoRect, "Auto-play", held_colour(&gAutoRect, os_audition_on_browse() ? (tRgb)AUTO_COLOUR : synthlib_button_off_colour((tRgb)AUTO_COLOUR)),
+                                    os_audition_on_browse() ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
+
+    snprintf(preset, sizeof(preset), "%s", (presetBase != NULL) ? presetBase + 1 : "No preset");
+    char *       dot        = strrchr(preset, '.');
+
+    if ((dot != NULL) && (strcasecmp(dot, OS_PRESET_EXTENSION) == 0)) {
+        *dot = '\0';
+    }
+    double       presetX    = gPresetLoadRect.coord.x + draw_button_bounds(gPresetLoadRect).size.w + 8.0;
+
+    fit_text(preset, 11.0, gPlayRect.coord.x - 10.0 - presetX);
+    set_rgb_colour((presetBase != NULL) ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_5);
+    render_text(mainArea, (tRectangle){{presetX, TITLE_Y + 4.0}, {0.0, 11.0}}, preset);
+}
+
+// notes §29: the shown layer's row, under the tabs - its sample's Prev / Next / Load, Reset and name
 static void draw_sample_bar(void) {
     char         label[600];
     char         place[32] = "";
     const char * path      = current_path();
     const char * base      = last_separator(path);
     int          at        = place_in_folder();
-    double       x;
+    double       x         = BAR_X + (2.0 * (STEP_W + BAR_GAP)) + LOAD_W + BAR_GAP;
 
-    gPrevRect  = (tRectangle){{
-                                  BAR_X, TITLE_Y + 2.0
-                              }, {
-                                  52.0, BAR_BUTTON_H
-                              }
-    };
-    gNextRect  = (tRectangle){{
-                                  BAR_X + 58.0, TITLE_Y + 2.0
-                              }, {
-                                  52.0, BAR_BUTTON_H
-                              }
-    };
-    gLoadRect  = (tRectangle){{
-                                  BAR_X + 116.0, TITLE_Y + 2.0
-                              }, {
-                                  56.0, BAR_BUTTON_H
-                              }
-    };
-    gPlayRect  = (tRectangle){{
-                                  BAR_X + 178.0, TITLE_Y + 2.0
-                              }, {
-                                  40.0, BAR_BUTTON_H
-                              }
-    };
-    gResetRect = (tRectangle){{
-                                  BAR_X + 224.0, TITLE_Y + 2.0
-                              }, {
-                                  44.0, BAR_BUTTON_H
-                              }
-    };
-    draw_button(mainArea, gPrevRect, "< Prev", held_colour(&gPrevRect, (tRgb)RGB_GREY_7));
-    draw_button(mainArea, gNextRect, "Next >", held_colour(&gNextRect, (tRgb)RGB_GREY_7));
-    draw_button(mainArea, gLoadRect, "Load...", held_colour(&gLoadRect, (tRgb)RGB_GREY_7));
-    draw_button(mainArea, gPlayRect, "Play", held_colour(&gPlayRect, (tRgb)RGB_GREEN_ON));
+    set_rgb_colour((tRgb)RGB_GREY_7);
+
+    if (gGlobal) {   // notes §21: the sample's buttons act on a layer; the Global tab shows none of them
+        gPrevRect = gNextRect = gLoadRect = gResetRect = (tRectangle){{
+                                                                          0.0, 0.0
+                                                                      }, {
+                                                                          0.0, 0.0
+                                                                      }
+        };
+        render_text(mainArea, (tRectangle){{MARGIN_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "Global");
+        set_rgb_colour((tRgb)RGB_GREY_5);
+        render_text(mainArea, (tRectangle){{BAR_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "On the sum of every layer, after them");
+        return;
+    }
+    snprintf(label, sizeof(label), "Layer %d", gLayer + 1);
+    render_text(mainArea, (tRectangle){{MARGIN_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
+    gResetRect = bar_rect(os_is_made(gValue) ? BAR_X : x, SAMPLE_Y, PLAY_W);   // notes §29: first on a made layer's row
     draw_button(mainArea, gResetRect, "Reset", held_colour(&gResetRect, (tRgb)RGB_GREY_7));
 
-    x          = gResetRect.coord.x + draw_button_bounds(gResetRect).size.w + 10.0;
+    if (os_is_made(gValue)) {   // notes §29: a made layer has no sample to step or load
+        gPrevRect = gNextRect = gLoadRect = (tRectangle){{
+                                                             0.0, 0.0
+                                                         }, {
+                                                             0.0, 0.0
+                                                         }
+        };
+    } else {
+        gPrevRect = bar_rect(BAR_X, SAMPLE_Y, STEP_W);
+        gNextRect = bar_rect(BAR_X + STEP_W + BAR_GAP, SAMPLE_Y, STEP_W);
+        gLoadRect = bar_rect(BAR_X + (2.0 * (STEP_W + BAR_GAP)), SAMPLE_Y, LOAD_W);
+        draw_button(mainArea, gPrevRect, "< Sample", held_colour(&gPrevRect, (tRgb)RGB_GREY_7));
+        draw_button(mainArea, gNextRect, "Sample >", held_colour(&gNextRect, (tRgb)RGB_GREY_7));
+        draw_button(mainArea, gLoadRect, "Load Sample...", held_colour(&gLoadRect, (tRgb)RGB_GREY_7));
+    }
+    x          = gResetRect.coord.x + draw_button_bounds(gResetRect).size.w + 8.0;
+    double room = OS_CANVAS_W - MARGIN_X - x;
+
+    if (os_is_made(gValue)) {                                                                 // osParams notes §12, §17
+        bool making = have_host() && (gHost->making != NULL) && gHost->making(gUser, gLayer); // notes §30
+
+        set_rgb_colour(making ? (tRgb)AUTO_COLOUR : (tRgb)RGB_GREY_7);
+        snprintf(label, sizeof(label), making ? "%s - rendering to a sample in memory..." : "%s - made from its controls, as a sample in memory",
+                 os_is_body(gValue) ? "Body" : "Drum");
+        fit_text(label, 11.0, room);
+        render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
+        return;
+    }
 
     if ((base == NULL) || (base[1] == '\0')) {
         set_rgb_colour((tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{x, TITLE_Y + 4.0}, {0.0, 11.0}}, "No sample - Load... one");
+        render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "No sample - Load Sample... one");
         return;
     }
 
@@ -515,10 +785,29 @@ static void draw_sample_bar(void) {
         snprintf(place, sizeof(place), "  %d/%d", at + 1, gFolderCount);
     }
     snprintf(label, sizeof(label), "%s", base + 1);
-    fit_text(label, 11.0, OS_CANVAS_W - MARGIN_X - x - get_text_width(place, 11.0, eNoCache));
+    fit_text(label, 11.0, room - get_text_width(place, 11.0, eNoCache));
     strcat(label, place);
     set_rgb_colour((tRgb)RGB_WHITE);
-    render_text(mainArea, (tRectangle){{x, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
+    render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
+}
+
+// notes §29: the CLIP lamp beside the title, and the oscilloscope and meters of what leaves the plug-in
+static bool              gClip;
+static tSynthLibLevels * gLevels;
+
+void os_draw_set_levels(tSynthLibLevels * levels, bool clip) {
+    gLevels = levels;
+    gClip   = clip;
+}
+
+static void draw_levels(void) {
+    synthlib_panel_ui_fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP",
+                                    gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
+                                    gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
+
+    if (gLevels != NULL) {
+        synthlib_levels_draw((tRectangle){{LEVELS_X, LEVELS_Y}, {LEVELS_W, LEVELS_H}}, gLevels, (tRgb)SCOPE_COLOUR);
+    }
 }
 
 // notes §12: the peaks of the frames [from, to) as played, a column each - worked out again only when the view moves
@@ -566,9 +855,27 @@ static void wave_marker(double x, tRgb colour, double width) {
 
 // notes §3, §12: what plays, from Start to End, with a sliver either side of what does not
 static void draw_waveform(void) {
-    const tOsSample * s        = have_host() ? gHost->sample(gUser, gLayer) : NULL;
+    const tOsSample * s = have_host() ? gHost->sample(gUser, gLayer) : NULL;
     char              text[600];
 
+    if (gGlobal) {   // notes §21
+        gWaveRect = (tRectangle){{
+                                     MARGIN_X, WAVE_Y
+                                 }, {
+                                     OS_CANVAS_W - (2.0 * MARGIN_X), WAVE_H
+                                 }
+        };
+        set_rgb_colour((tRgb){0.12, 0.12, 0.14});
+        (void)render_rectangle(mainArea, gWaveRect);
+        set_rgb_colour((tRgb)RGB_GREY_7);
+        render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 10.0, gWaveRect.coord.y + 12.0}, {0.0, 12.0}},
+                    "Global: on every layer together, after each layer's own controls.");
+        render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 10.0, gWaveRect.coord.y + 32.0}, {0.0, 11.0}},
+                    "Punch shapes the first 18 ms of each note; Clip limits the sum; then the shelf and EQ, then Level.");
+        render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 10.0, gWaveRect.coord.y + 50.0}, {0.0, 11.0}},
+                    "Anti-alias makes each body at 4x and filters it down; Precision 32-bit rounds its settings to 32-bit floats, 64-bit keeps them whole.");
+        return;
+    }
     gWaveRect = (tRectangle){{
                                  MARGIN_X, WAVE_Y
                              }, {
@@ -578,8 +885,8 @@ static void draw_waveform(void) {
     set_rgb_colour((tRgb){0.12, 0.12, 0.14});
     (void)render_rectangle(mainArea, gWaveRect);
 
-    double            mid      = gWaveRect.coord.y + (WAVE_H / 2.0);
-    double            half     = (WAVE_H / 2.0) - 4.0;
+    double   mid      = gWaveRect.coord.y + (WAVE_H / 2.0);
+    double   half     = (WAVE_H / 2.0) - 4.0;
 
     if (s == NULL) {
         const char * path = current_path();
@@ -596,32 +903,32 @@ static void draw_waveform(void) {
         return;
     }
     // notes §6: Start and End snapped as the voice snaps them, in frames as played
-    bool              reverse  = gValue[kOsParamReverse] > 0.5;
-    tOsPlay           play     = {
+    bool     reverse  = gValue[kOsParamReverse] > 0.5;
+    tOsPlay  play     = {
         .start = os_start_time(gValue[kOsParamStart]), .end     = os_end_fraction(gValue[kOsParamEnd]),
         .snap  = gValue[kOsParamSnap] > 0.5,           .reverse = reverse
     };
-    uint32_t          start    = os_voices_start_frame(s, &play);
-    uint32_t          end      = os_voices_end_frame(s, &play);
-    bool              silent   = (end <= start);
-    uint32_t          span     = silent ? s->frames : (end - start);
-    int64_t           margin   = (int64_t)(span * VIEW_MARGIN);
+    uint32_t start    = os_voices_start_frame(s, &play);
+    uint32_t end      = os_voices_end_frame(s, &play);
+    bool     silent   = (end <= start);
+    uint32_t span     = silent ? s->frames : (end - start);
+    int64_t  margin   = (int64_t)(span * VIEW_MARGIN);
     // notes §13: the Delay in the sample's frames - real time, so shorter by the Stretch multiple (Sync not counted)
-    double            wait     = os_delay_time(gValue[kOsParamDelay]) * s->rate / os_stretch_multiple(gValue[kOsParamStretch]);
-    int64_t           noteOn   = (int64_t)start - (int64_t)llround(wait);
-    int64_t           from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
-    int64_t           to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
-    bool              delayed  = !silent && (wait > 0.0);
+    double   wait     = os_delay_time(gValue[kOsParamDelay]) * s->rate / os_stretch_multiple(gValue[kOsParamStretch]);
+    int64_t  noteOn   = (int64_t)start - (int64_t)llround(wait);
+    int64_t  from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
+    int64_t  to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
+    bool     delayed  = !silent && (wait > 0.0);
 
     if (delayed && (noteOn - (margin / 2) < from)) {
         from = noteOn - (margin / 2);   // the note-on line in view, with a little before it
     }
     to = (to <= from) ? from + 1 : to;
     view_peaks(s, from, to, reverse);
-    double            perFrame = gWaveRect.size.w / (double)(to - from);
-    double            xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
-    double            xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
-    double            xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
+    double   perFrame = gWaveRect.size.w / (double)(to - from);
+    double   xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
+    double   xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
+    double   xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
 
     // the parts that do not play, darker; the Delay's wait between the note on and Start, tinted (§13)
     set_rgb_colour((tRgb)OUTSIDE_COLOUR);
@@ -764,14 +1071,65 @@ static void draw_waveform(void) {
 
 static void draw_before(void * user) {
     (void)user;
-    draw_sample_bar();
+    show_sections();                                                            // a layer's Source may have changed
+    snprintf(gOsDrumOriginalTitle, sizeof(gOsDrumOriginalTitle), "ORIGINAL %s", // osParams notes §17
+             (lround(gValue[kOsParamDrumModel] * gOsParams[kOsParamDrumModel].stepCount) > 0) ? "909" : "808");
+    gWaveFileRect = (tRectangle){{
+                                     0.0, 0.0
+                                 }, {
+                                     0.0, 0.0
+                                 }
+    };                                                      // drawn again only where the WAVE heading is
+    draw_preset_bar();
+    draw_levels();
     draw_tabs();
+    draw_sample_bar();
     draw_waveform();
+
+    if (!gGlobal && have_host() && (gHost->making != NULL) && gHost->making(gUser, gLayer)) {   // notes §30
+        const char * text = "Rendering...";
+        double       w    = get_text_width(text, 12.0, eNoCache);
+
+        set_rgb_colour((tRgb)AUTO_COLOUR);
+        render_text(mainArea, (tRectangle){{(OS_CANVAS_W - w) / 2.0, WAVE_Y + (WAVE_H / 2.0) - 20.0}, {0.0, 12.0}}, text);
+    }
+}
+
+// notes §26: a Body layer's Drive wave, chosen in the file browser
+static void on_wave_chosen(const char * path) {
+    char error[512] = "";
+
+    if ((path != NULL) && (path[0] != '\0') && have_host() && !gHost->loadWave(gUser, gLayer, path, error, sizeof(error))) {
+        show_alert("Wave", error);
+    }
+}
+
+static void draw_wave_heading(const tSynthLibSection * section, double x, double y) {
+    const char * path = have_host() ? gHost->wavePath(gUser, gLayer) : "";
+    const char * base = last_separator(path);
+    char         name[600];
+
+    gWaveFileRect = (tRectangle){{
+                                     x + get_text_width(section->title, 12.0, eNoCache) + 10.0, y - 1.0
+                                 }, {
+                                     48.0, 13.0
+                                 }
+    };
+    face(&gWaveFileRect, gWaveFileRect, "Wave...", (tRgb)TAB_COLOUR, (tRgb)RGB_GREY_7);
+    snprintf(name, sizeof(name), "%s", (base != NULL) ? base + 1 : ((path[0] != '\0') ? path : "no wave: Wave mixes a sine"));
+    fit_text(name, 9.0, 150.0);
+    set_rgb_colour((path[0] != '\0') ? (tRgb)RGB_GREY_7 : (tRgb)RGB_GREY_5);
+    render_text(mainArea, (tRectangle){{gWaveFileRect.coord.x + gWaveFileRect.size.w + 6.0, y + 1.0}, {0.0, 9.0}}, name);
 }
 
 // notes §16: oversampling - the instance's, so a button on the heading rather than a control of the layer
 static void draw_heading(void * user, const tSynthLibSection * section, double x, double y) {
     (void)user;
+
+    if ((strcmp(section->title, "WAVE") == 0) && !gGlobal) {
+        draw_wave_heading(section, x, y);
+        return;
+    }
 
     if (strcmp(section->title, "SATURATION") != 0) {
         return;
@@ -784,32 +1142,56 @@ static void draw_heading(void * user, const tSynthLibSection * section, double x
                                        86.0, 13.0
                                    }
     };
-    set_rgb_colour(held_colour(&gOversampleRect, on ? (tRgb){section->colour[0], section->colour[1], section->colour[2]}
-                                                                                                                         : (tRgb)TAB_COLOUR));
-    (void)render_rectangle(mainArea, gOversampleRect);
-    set_rgb_colour(on ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_7);
-    render_text(mainArea, (tRectangle){{gOversampleRect.coord.x + 5.0, gOversampleRect.coord.y + 2.0}, {0.0, 9.0}}, "2x Oversample");
+    face(&gOversampleRect, gOversampleRect, "2x Oversample", on ? (tRgb){section->colour[0], section->colour[1], section->colour[2]}
+                                                                                                                                     : (tRgb)TAB_COLOUR,
+         on ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_7);
+
+    gPhaseRect      = (tRectangle){{
+                                       0.0, 0.0
+                                   }, {
+                                       0.0, 0.0
+                                   }
+    };
 
     if (on) {
+        bool minimum    = os_draw_minimum_phase();
         bool saturating = false;   // as the plug-in decides it: some layer with a sample saturating
 
         for (int i = 0; i < OS_LAYERS; i++) {
             saturating |= (layer_values(i)[kOsParamSaturate] > 0.5) && have_host() && (gHost->sample(gUser, i) != NULL);
         }
 
+        // notes §25: Linear or Min Phase, flipped by a click
+        gPhaseRect = (tRectangle){{
+                                      gOversampleRect.coord.x + gOversampleRect.size.w + 6.0, y - 1.0
+                                  }, {
+                                      62.0, 13.0
+                                  }
+        };
+        face(&gPhaseRect, gPhaseRect, minimum ? "Min Phase" : "Linear", (tRgb){section->colour[0], section->colour[1], section->colour[2]},
+             (tRgb)RGB_BLACK);
         set_rgb_colour((tRgb)RGB_GREY_7);
-        render_text(mainArea, (tRectangle){{gOversampleRect.coord.x + gOversampleRect.size.w + 8.0, y + 1.0}, {0.0, 9.0}},
-                    saturating ? "0.5 ms latency" : "no latency - nothing saturating");
+        render_text(mainArea, (tRectangle){{gPhaseRect.coord.x + gPhaseRect.size.w + 8.0, y + 1.0}, {0.0, 9.0}},
+                    minimum ? "no latency" : (saturating ? "0.5 ms latency" : "no latency - nothing saturating"));
     }
 }
 
 static bool lit(void * user, uint32_t paramId, const double * values) {
     (void)user;
-    return os_param_active(paramId, values);
+
+    if ((paramId >= OS_GLOBAL_BASE) && (paramId < OS_GLOBAL_BASE + kOsGlobalCount)) {   // notes §21
+        return os_global_active(paramId - OS_GLOBAL_BASE, values + OS_GLOBAL_BASE);
+    }
+    return (paramId >= kOsParamCount) || os_param_active(paramId, values);
 }
 
 static bool value_text(void * user, uint32_t paramId, const double * values, char * out, size_t len) {
     (void)user;
+
+    if ((paramId >= OS_GLOBAL_BASE) && (paramId < OS_GLOBAL_BASE + kOsGlobalCount)) {   // notes §21
+        os_global_text(paramId - OS_GLOBAL_BASE, values[paramId], out, len);
+        return true;
+    }
     os_param_text(paramId, values[paramId], out, len);
 
     if ((paramId == kOsParamEnd) && have_host() && (gHost->sample(gUser, gLayer) != NULL)) {
@@ -847,9 +1229,39 @@ static bool press(void * user, tCoord at) {
         return true;
     }
 
+    if (within_rectangle(at, draw_button_bounds(gPresetPrevRect))) {
+        synthlib_button_press(&gPresetPrevRect);
+        return true;
+    }
+
+    if (within_rectangle(at, draw_button_bounds(gPresetLoadRect))) {
+        synthlib_button_press(&gPresetLoadRect);
+        return true;
+    }
+
+    if (within_rectangle(at, draw_button_bounds(gPresetNextRect))) {
+        synthlib_button_press(&gPresetNextRect);
+        return true;
+    }
+
+    if (within_rectangle(at, gGlobalRect)) {
+        synthlib_button_press(&gGlobalRect);
+        return true;
+    }
+
     // notes §16: the oversampling button, for the whole instance
     if (within_rectangle(at, gOversampleRect)) {
         synthlib_button_press(&gOversampleRect);
+        return true;
+    }
+
+    if (within_rectangle(at, gPhaseRect)) {
+        synthlib_button_press(&gPhaseRect);
+        return true;
+    }
+
+    if (within_rectangle(at, gWaveFileRect)) {
+        synthlib_button_press(&gWaveFileRect);
         return true;
     }
 
@@ -861,6 +1273,11 @@ static bool press(void * user, tCoord at) {
 
         if (within_rectangle(at, gClearRect[i])) {
             synthlib_button_press(&gClearRect[i]);
+            return true;
+        }
+
+        if (within_rectangle(at, gSourceRect[i])) {
+            synthlib_button_press(&gSourceRect[i]);
             return true;
         }
 
@@ -877,7 +1294,12 @@ static bool press(void * user, tCoord at) {
         return true;
     }
 
-    if (within_rectangle(at, gWaveRect)) {
+    if (within_rectangle(at, gAutoRect)) {   // notes §29: Play on Load, as the Controls menu's
+        synthlib_button_press(&gAutoRect);
+        return true;
+    }
+
+    if (within_rectangle(at, gWaveRect) && !gGlobal) {
         os_draw_audition(false);
         return true;
     }
@@ -887,7 +1309,20 @@ static bool press(void * user, tCoord at) {
 // A button of OneShot's own acts on the release that lands on it; true when the held one is OneShot's
 static bool release(void * user, const void * held, tCoord at) {
     bool ours = (held == &gPrevRect) || (held == &gNextRect) || (held == &gLoadRect) || (held == &gResetRect)
-                || (held == &gOversampleRect) || (held == &gPlayRect);
+                || (held == &gOversampleRect) || (held == &gPhaseRect) || (held == &gWaveFileRect) || (held == &gPlayRect) || (held == &gAutoRect) || (held == &gPresetPrevRect) || (held == &gPresetNextRect) || (held == &gPresetLoadRect)
+                || (held == &gGlobalRect);
+
+    if (synthlib_button_clicked(held, &gPresetPrevRect, draw_button_bounds(gPresetPrevRect), at)) {
+        os_draw_step_preset(-1);
+    } else if (synthlib_button_clicked(held, &gPresetNextRect, draw_button_bounds(gPresetNextRect), at)) {
+        os_draw_step_preset(1);
+    } else if (synthlib_button_clicked(held, &gPresetLoadRect, draw_button_bounds(gPresetLoadRect), at)) {
+        os_draw_load_preset();
+    } else if (synthlib_button_clicked(held, &gGlobalRect, gGlobalRect, at)) {
+        select_global();
+    } else if (synthlib_button_clicked(held, &gAutoRect, gAutoRect, at)) {
+        os_set_audition_on_browse(!os_audition_on_browse());
+    }
 
     if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
         os_draw_step_sample(-1);
@@ -899,10 +1334,24 @@ static bool release(void * user, const void * held, tCoord at) {
         os_draw_reset_controls();
     } else if (synthlib_button_clicked(held, &gOversampleRect, gOversampleRect, at)) {
         os_draw_set_oversampling(!os_draw_oversampling());
+    } else if (synthlib_button_clicked(held, &gPhaseRect, gPhaseRect, at)) {
+        os_draw_set_minimum_phase(!os_draw_minimum_phase());
+    } else if (synthlib_button_clicked(held, &gWaveFileRect, gWaveFileRect, at)) {
+        set_file_browser_filter(os_sample_is_audio_file);
+        set_file_browser_start_directory_provider(browser_start);
+        set_file_browser_directory_changed_callback(NULL);
+        open_file_browser_read(on_wave_chosen);
     }
 
     for (int i = 0; i < OS_LAYERS; i++) {
-        ours |= (held == &gMuteRect[i]) || (held == &gClearRect[i]) || (held == &gTabRect[i]);
+        ours |= (held == &gMuteRect[i]) || (held == &gClearRect[i]) || (held == &gTabRect[i]) || (held == &gSourceRect[i]);
+
+        // notes §23: Source opens its own layer's list - Sample, Drum or Body - and shows that layer
+        if (synthlib_button_clicked(held, &gSourceRect[i], gSourceRect[i], at)) {
+            gSourceLayer = i;
+            select_layer(i);
+            synthlib_panel_ui_open_menu(gSourceRect[i], gOsSources, 3, 1, 0.0, on_source_chosen, at);
+        }
 
         // notes §15: a Mute flips its own layer's, whichever is shown
         if (synthlib_button_clicked(held, &gMuteRect[i], gMuteRect[i], at)) {
@@ -913,7 +1362,7 @@ static bool release(void * user, const void * held, tCoord at) {
         if (synthlib_button_clicked(held, &gClearRect[i], gClearRect[i], at)) {
             const char * path = have_host() ? gHost->path(gUser, i) : "";
 
-            if (path[0] != '\0') {
+            if ((path[0] != '\0') || os_is_made(layer_values(i))) {
                 static char message[160];
 
                 gClearing = i;
@@ -975,13 +1424,20 @@ void os_draw_init(void) {
     static tSynthLibPanelUi ui;
 
     ui              = gPanelUi;
-    ui.sectionCount = gOsSectionCount;   // not a constant expression in another file
+    ui.sectionCount = gOsSectionCount; // not a constant expression in another file
     synthlib_panel_ui_init(&ui, FONT_PATH);
+    gShownSections  = ui.sections;     // a reopened editor starts on these, whatever the last one showed
+    gRecallTab      = true;
 
     for (uint32_t id = 0; id < kOsParamCount; id++) {
         synthlib_panel_ui_set_steps(id, gOsParams[id].stepCount);
         synthlib_panel_ui_set_default(id, gOsParams[id].defaultNormalized);   // notes §10: a double-click resets
     }
 
-    select_layer(gLayer);
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        synthlib_panel_ui_set_steps(OS_GLOBAL_BASE + i, gOsGlobals[i].stepCount);
+        synthlib_panel_ui_set_default(OS_GLOBAL_BASE + i, gOsGlobals[i].defaultNormalized);
+    }
+
+    show_tab(gGlobal ? OS_LAYERS : gLayer);   // shown only: the instance is not named yet (notes §28)
 }

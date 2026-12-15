@@ -44,3 +44,24 @@ Measured on a 5 kHz sine at +18 dB, worst alias below 20 kHz: Classic -35.1 dB -
 -35.4 -> -122.5. What is left is at 23 kHz (the 25 kHz harmonic, at the half-band's corner): -28.6 / -25.9 / -41.1 dB,
 above hearing. Cost per stereo layer: Tape 0.3% of a core, 0.7% oversampled; a 24 dB filter 0.1%.
 Through the VST3: a note's sound starts at frame 389 without, 412 with it - 23 later - saturating or not.
+
+## 7. Minimum-phase oversampling (2026-12-15)
+The other choice of filters for §6 (`minimumPhase`): an elliptic half-band built as two branches of four first-order
+all-pass sections, `y = a (x - y1) + x1` at the base rate. Its 8 coefficients come from the closed-form elliptic design
+with a transition band of 0.04 cycles per doubled-rate sample: flat to 20 kHz at 48 kHz, -99 dB from 28 kHz. Going up,
+the two branches give the two doubled-rate phases. Going down, each branch takes the opposite phase and the two are
+averaged.
+
+The delay depends on frequency: about 3.6 frames up and down in the bass, 3.8 at 5 kHz and 6 at 15 kHz. A layer
+that is not saturating is not delayed at all, and the plug-in reports no latency. A saturating layer is therefore a
+few frames behind an unsaturated one, mostly in the highs.
+
+Measured by `tools/osFxTest.c`, worst alias below 20 kHz at +18 dB on 5 kHz:
+
+| | Classic | Drums | Tape |
+|---|---|---|---|
+| Linear phase (§6) | -129.0 dB | -82.7 dB | -122.5 dB |
+| Minimum phase | -119.6 dB | -78.3 dB | -119.9 dB |
+
+At 23 kHz minimum phase is cleaner: -52 to -67 dB, against -26 to -41. A 1 kHz tone through the curve below the clip
+keeps its level to 0.005 dB.

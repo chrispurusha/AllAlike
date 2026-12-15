@@ -41,20 +41,6 @@ static void action_load(int index) {
     os_draw_open_sample();
 }
 
-static void action_step(int index) {
-    os_draw_step_sample((gContextMenu.items[index].param != 0) ? 1 : -1);
-}
-
-static void action_play(int index) {
-    (void)index;
-    os_draw_audition(true);
-}
-
-static void action_reset(int index) {
-    (void)index;
-    os_draw_reset_controls();
-}
-
 static void action_save_preset(int index) {
     (void)index;
     os_draw_save_preset();
@@ -65,31 +51,28 @@ static void action_load_preset(int index) {
     os_draw_load_preset();
 }
 
+static void action_init(int index) {
+    (void)index;
+    os_draw_init_preset();
+}
+
+// osDraw notes §31: only what reads or writes a file, and Init; Prev / Next, Play and Reset are the panel's buttons
 static void open_file_menu(tCoord anchor) {
     static tMenuItem items[8];
 
     items[0] = (tMenuItem){
-        "Load Sample...", ITEM, action_load, 0, NULL, 0, 0.0, NULL
+        "Init Preset...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Previous in Folder", ITEM, action_step, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Next in Folder", ITEM, action_step, 1, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "Play", ITEM, action_play, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        "Reset Controls...", ITEM, action_reset, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = (tMenuItem){
         "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
     };
-    items[6] = (tMenuItem){
+    items[2] = (tMenuItem){
         "Save Preset...", ITEM, action_save_preset, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = END_OF_MENU;
+    items[3] = (tMenuItem){
+        "Load Sample...", ITEM, action_load, 0, NULL, 0, 0.0, NULL
+    };
+    items[4] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -98,6 +81,11 @@ static void open_file_menu(tCoord anchor) {
 static void action_oversample(int index) {
     (void)index;
     os_draw_set_oversampling(!os_draw_oversampling());
+}
+
+static void action_minimum_phase(int index) {
+    (void)index;
+    os_draw_set_minimum_phase(!os_draw_minimum_phase());
 }
 
 static void action_tails(int index) {
@@ -112,7 +100,7 @@ static void action_audition(int index) {
 
 // SynthLib's Controls menu, then OneShot's own; "* " marks the one in force
 static void open_controls_menu(tCoord anchor) {
-    tMenuItem items[3];
+    tMenuItem items[4];
 
     items[0] = (tMenuItem){
         os_audition_on_browse() ? "* Play on Load" : "Play on Load", ITEM, action_audition, 0, NULL, 0, 0.0, NULL
@@ -121,9 +109,12 @@ static void open_controls_menu(tCoord anchor) {
         os_draw_oversampling() ? "* Oversample Saturation 2x" : "Oversample Saturation 2x", ITEM, action_oversample, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
+        os_draw_minimum_phase() ? "* Minimum Phase Oversampling" : "Minimum Phase Oversampling", ITEM, action_minimum_phase, 0, NULL, 0, 0.0, NULL
+    };
+    items[3] = (tMenuItem){
         os_draw_tails() ? "* Tails" : "Tails", ITEM, action_tails, 0, NULL, 0, 0.0, NULL
     };
-    synthlib_panel_ui_open_controls_menu_with(anchor, items, 3);
+    synthlib_panel_ui_open_controls_menu_with(anchor, items, 4);
 }
 
 // ---- Help -------------------------------------------------------------------------------------------------
@@ -143,13 +134,19 @@ static void action_panel_help(int index) {
     (void)index;
     show_alert("The Panel",
                "Up to four samples, one a layer on the tabs, held in memory. Each layer has its own controls and a key range "
-               "(Low to High); a note plays every layer it falls in, all in step; Mute under a tab silences that layer, Clear empties it. Play sounds the stack at the shown layer's root "
+               "(Low to High); a note plays every layer it falls in, all in step; under each tab, Sample / Body switches the layer between a sample and a synthesised kick body, Mute silences it, Clear empties it. Play sounds the stack at the shown layer's root "
                "key; a click on the waveform plays that layer alone.\n\n"
-               "Load... opens a WAV or AIFF file. < Prev and Next > step through the other samples in its folder, "
+               "Load... opens a WAV or AIFF file. < Sample and Sample > step through the other samples in its folder, "
                "as do the arrow keys; each one plays as it loads (Controls > Play on Load). Play, a click on the "
                "waveform or Space plays it again. File > Save Preset... keeps the whole instance - every layer's sample "
                "and controls - as a .oneshot file; Load Preset... brings one back. Samples beside or below a preset are "
-               "named relative to it, so a folder of presets and their samples can be moved whole.\n\n"
+               "named relative to it, so a folder of presets and their samples can be moved whole. < Preset and Preset > step through "
+               "the presets in the folder of the last one loaded or saved.\n\n"
+               "Body: the layer plays a kick body made from its controls - Sweep (Start falling to End over Sweep, its Curve; "
+               "Hard a steeper chirped sweep; Deep a further drop), Wave (Phase, Low Cut, Drive and its Mode), Body (Attack, Hold, "
+               "Decay) and Fade (a dip under a click layer: Cut, Time, Width; Level). It is made again when a control changes and "
+               "plays from the next note. Global: Punch, Clip, a high shelf, an EQ bell and Level on every layer together; "
+               "Anti-alias makes bodies at 4x and filters them, Precision 32-bit rounds their settings to 32-bit floats, 64-bit keeps them whole.\n\n"
                "Mode: One Shot ignores the note off; Gate starts the Release at it. Voices: Poly lets hits "
                "overlap, Mono cuts the last one off. Keys On plays it at the pitch of the note, from the Root key.\n\n"
                "Trim: Delay holds a note back before it sounds. Start and End (the yellow lines) are where in the sample it "
@@ -163,7 +160,7 @@ static void action_panel_help(int index) {
                "to Sustain; its Release needs Gate mode. In Gate mode a note off always starts the Release. The curves bend each "
                "stage: + drops fast then tails off, - the reverse. The green line on the waveform is the envelope.\n\n"
                "Filter: Low Cut and High Cut; Slope Soft (a gentle 12 dB Low Cut, a 6 dB High Cut), 12 or 24 dB an octave. Saturation: Classic (soft), Drums (hard) or Tape (Warmth "
-               "shapes the lows, HF the highs), with Gain in and Output after. Both are per layer. 2x Oversample (on the SATURATION heading, or in Controls) is cleaner, for 0.5 ms of latency the host makes up.\n\n"
+               "shapes the lows, HF the highs), with Gain in and Output after. Both are per layer. 2x Oversample (on the SATURATION heading, or in Controls) is cleaner: Linear for 0.5 ms of latency the host makes up, Min Phase for none (a few samples of phase shift in the highs).\n\n"
                "Dials: drag to turn, Shift-drag for fine steps (Attack has 1000, a fifth of them in its first 5 ms); "
                "double-click one to put it back to its default. Controls: Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "The project keeps the sample's path, not the sample: a moved file shows as Missing.\n\n"

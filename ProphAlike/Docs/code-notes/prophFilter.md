@@ -54,9 +54,19 @@ The filter's program forms each filter's input from the mixer's levels (2026-12-
 - So a Standard oscillator at Mixer Level 99 reaches the filter at one eighth of its own word. `FILTER_IN` is the
   quarter every level shares and `DSP_INPUT_HALF` the half OSC 1 is taken in at; the other oscillators are not the
   instrument's yet and keep their balance against OSC 1.
-- `FILTER_OUT` (4) stands for the stages after the filter, not decoded yet, so the plug-in is as loud as before.
+- `FILTER_OUT` stands for the stages after the filter, not decoded yet. Since 2026-12-15 it is 0.585, calibrated so
+  that program A000 with Filter 1 at THRU plays at the instrument's own level (at velocity 100). It was 4, which kept
+  the plug-in's old loudness but ran the voice 16.7 dB hot, so loud programs clipped at the host ceiling - heard as a
+  filter that distorted where the instrument's stays linear.
 
 ## §10. Input Trim
 Input Trim (0..99) scales the resonance's input gain (§6): the gain's 16-bit part g, and `x = floor(v·32767/99)`
 (50 exactly 16384), give `ceil(x·g / 2^31)`, written back as `·0x10002` (32767 as full scale). Checked against every
 logged word at resonance 90 and the end points at resonance 0 (2026-12-12).
+
+## §11. Modulation
+Modulation moves the Cutoff step, not the frequency: the cutoff target is the same table (§5) read at Cutoff plus
+the modulation in steps - so at and below step 0 the target is 0, and in the table's upper part a step is about a
+semitone. Past step 99 it carries on a semitone a step, and the target never exceeds 0x236B (9067) before the
+resonance's lift. Checked against the instrument's words for key tracking (exact) and for EG, LFO and source
+modulation of program A000.

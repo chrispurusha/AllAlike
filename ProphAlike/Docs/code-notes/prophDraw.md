@@ -88,3 +88,9 @@ At the top right, beside the patch name: a one-cycle oscilloscope of the voices 
 same, then the output's left and right meters (where the voices and output are one tap, as in Pulse2Alike, the
 voices meter is left out and the rest move right). Drawn every frame from the plug-in's taps, which the panel sync
 hands over; nothing is drawn until it has. The drawing is SynthLib's meterView.c; its notes give the law.
+
+## §19 An 860 x 560 canvas (2026-12-15)
+
+Fourteen controls a row, as OneShot and UltraAlike, and four rows under the tabs, as Nl3Alike and Sn2Alike: the
+Prophecy's sections are long (a Pluck oscillator has 27 parameters), and narrower rows split them into short
+pieces that read as separate sections.

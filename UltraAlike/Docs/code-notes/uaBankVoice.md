@@ -228,3 +228,16 @@ semitones it started at, and a change moves the step by the difference (owner, 2
 should act on a sounding note). Volume and Pan already did. Start, End, Reverse, Snap, Delay and Velocity still act
 only at a note's start, being about how it starts.
 
+
+## 28. MIDI A..P
+The sources MIDI A and B (20, 21), C..H (32..37) and I..L (40..43) - and M..P assumed to follow at 44..47 - give
+the preset's initial controller value (SynthLib emuBank §13), unipolar as Vel+; a preset that sets none gives 0.
+Emulator X's own banks route the front-panel knobs this way and many open their filter only through MIDI A's
+initial 127 (Mo'Phatt). Live MIDI controllers do not reach them yet.
+
+## 29. The cutoff between whole steps
+The cords and envelopes move the cutoff in 1/16 of a frequency step; the filter takes that sum as it is rather than
+truncated to a whole step (owner, 2026-12-15: sweeps stepped). Near the top a whole step is a semitone or more
+(249 to 250 at Q 0 is four), so a filter envelope or LFO opening the filter there moved in audible stairs, each glided
+over 10 ms (uaFilter §6). `ua_filter_set` interpolates its frames and offsets at a fractional frequency. Q still
+moves in the E5000's steps of eight (uaFilter §2).

@@ -35,6 +35,10 @@ void os_preset_defaults(tOsPreset * preset) {
             preset->value[layer][id] = gOsParams[id].defaultNormalized;
         }
     }
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        preset->global[i] = gOsGlobals[i].defaultNormalized;
+    }
 }
 
 static char * trimmed(char * s) {
@@ -107,17 +111,25 @@ bool os_preset_read(const char * path, tOsPreset * preset, char * error, size_t 
             snprintf(preset->name, sizeof(preset->name), "%s", value);
         } else if (strcmp(key, "oversample") == 0) {
             preset->oversample = is_on(value);
+        } else if (strcmp(key, "oversample phase") == 0) {   // notes §4
+            preset->minimumPhase = (strcasecmp(value, "Minimum") == 0);
         } else if (strcmp(key, "tails") == 0) {
             preset->tails = is_on(value);
-        } else if (  (sscanf(key, "layer %d %31s", &layer, word) == 2) && (strcmp(word, "sample") == 0)
+        } else if (  (sscanf(key, "layer %d %31s", &layer, word) == 2) && ((strcmp(word, "sample") == 0) || (strcmp(word, "wave") == 0))
                   && (layer >= 1) && (layer <= OS_LAYERS)) {
+            char * into = (strcmp(word, "wave") == 0) ? preset->wave[layer - 1] : preset->sample[layer - 1];   // notes §5
+
             if (value[0] == '\0') {
-                preset->sample[layer - 1][0] = '\0';
+                into[0] = '\0';
             } else if (value[0] == '/') {
-                snprintf(preset->sample[layer - 1], OS_PRESET_PATH, "%s", value);
+                snprintf(into, OS_PRESET_PATH, "%s", value);
             } else {
-                snprintf(preset->sample[layer - 1], OS_PRESET_PATH, "%s/%s", folder, value);
+                snprintf(into, OS_PRESET_PATH, "%s/%s", folder, value);
             }
+        } else if ((sscanf(key, "global %u", &id) == 1) && (id < kOsGlobalCount)) {   // notes §3
+            double v = strtod(value, NULL);
+
+            preset->global[id] = (v < 0.0) ? 0.0 : ((v > 1.0) ? 1.0 : v);
         } else if (  (sscanf(key, "layer %d %u", &layer, &id) == 2) && (layer >= 1) && (layer <= OS_LAYERS)
                   && (id < kOsParamCount)) {    // an id this build does not know is skipped
             double v = strtod(value, NULL);
@@ -151,11 +163,24 @@ bool os_preset_write(const char * path, const tOsPreset * preset, char * error, 
     fprintf(f, MAGIC " %d\n", FORMAT);
     fprintf(f, "name = %s\n", preset->name);
     fprintf(f, "oversample = %s\n", preset->oversample ? "On" : "Off");
+    fprintf(f, "oversample phase = %s\n", preset->minimumPhase ? "Minimum" : "Linear");
     fprintf(f, "tails = %s\n", preset->tails ? "On" : "Off");
+    fprintf(f, "\n# global\n");
+
+    for (uint32_t i = 0; i < kOsGlobalCount; i++) {
+        char text[64];
+
+        os_global_text(i, preset->global[i], text, sizeof(text));
+        fprintf(f, "global %u = %.17g   # %s: %s\n", i, preset->global[i], gOsGlobals[i].title, text);
+    }
 
     for (int layer = 0; layer < OS_LAYERS; layer++) {
         fprintf(f, "\n# layer %d\n", layer + 1);
         fprintf(f, "layer %d sample = %s\n", layer + 1, relative(preset->sample[layer], folder));
+
+        if (preset->wave[layer][0] != '\0') {
+            fprintf(f, "layer %d wave = %s\n", layer + 1, relative(preset->wave[layer], folder));
+        }
 
         for (uint32_t id = 0; id < kOsParamCount; id++) {
             char text[64];
