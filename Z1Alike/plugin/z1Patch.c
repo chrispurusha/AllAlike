@@ -28,28 +28,33 @@
 
 #include <sys/stat.h>
 
-#define SOUNDS_FOLDER       "Library/Application Support/Z1Alike/Patches"    // under $HOME
-#define PRESETS_FOLDER      "Library/Application Support/Z1Alike"            // beside prefs.txt
-#define PRESETS_FILE        "Presets.syx"
+#define SOUNDS_FOLDER        "Library/Application Support/Z1Alike/Patches"   // under $HOME
+#define PRESETS_FOLDER       "Library/Application Support/Z1Alike"           // beside prefs.txt
+#define PRESETS_FILE         "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 576 bytes packed seven to eight
-#define PROGRAM_BYTES       (576)
-#define PACKED_AT           (6)
-#define PACKED_BYTES        (Z1_SINGLE_LENGTH - PACKED_AT - 1)
-#define PROGRAM_DUMP        (0x40)
-#define BANK_DUMP           (0x4C)
-#define MODEL_ID            (0x46)
-#define NAME_AT             (0)
-#define OSC1_TYPE_AT        (154)   // notes §10: each oscillator's type, then its block
-#define OSC_BLOCK           (52)
-#define MIXER_OSC_AT        (280)   // notes §10: OSC 1's two mixer outputs, then OSC 2's
-#define MIXER_OSC_BYTES     (6)
-#define RING_TYPE           (4)
-#define SUB_AT              (258)   // notes §12: the sub oscillator's own octave, semitone and fine tune
-#define LARGEST_MESSAGE     (256 * 1024)
+#define PROGRAM_BYTES        (576)
+#define PACKED_AT            (6)
+#define PACKED_BYTES         (Z1_SINGLE_LENGTH - PACKED_AT - 1)
+#define PROGRAM_DUMP         (0x40)
+#define BANK_DUMP            (0x4C)
+#define MODEL_ID             (0x46)
+#define NAME_AT              (0)
+#define OSC1_TYPE_AT         (154)  // notes §10: each oscillator's type, then its block
+#define OSC_BLOCK            (52)
+#define MIXER_OSC_AT         (280)  // notes §10: OSC 1's two mixer outputs, then OSC 2's
+#define MIXER_OSC_BYTES      (6)
+#define RING_TYPE            (4)
+#define FILTER1_ROUTES_AT    (321)  // notes §16: Mod1 source and intensity, then Mod2's
+#define FILTER2_ROUTES_AT    (348)
+#define Z1_SOURCE_LFO1       (6)    // the Z1's modulation sources: Off, EG1-4, Amp EG, then LFO1-4
+#define Z1_SOURCE_LFO4       (9)
+#define VOICE_ASSIGN_AT      (18)   // notes §15: bits 3-4, 0 Mono-Multi, 1 Mono-Single, 2 Poly
+#define SUB_AT               (258)  // notes §12: the sub oscillator's own octave, semitone and fine tune
+#define LARGEST_MESSAGE      (256 * 1024)
 
-#define MAX_FILE_BYTES      (16 * 1024 * 1024)
-#define MAX_FOLDER_FILES    (4096)
+#define MAX_FILE_BYTES       (16 * 1024 * 1024)
+#define MAX_FOLDER_FILES     (4096)
 
 static const uint8_t kHeader[6] = {0xF0, 0x42, 0x30, MODEL_ID, PROGRAM_DUMP, 0x01};
 
@@ -413,6 +418,39 @@ static int32_t raw_of(const tZ1ProgramField * f, double plain) {
     return (int32_t)lround((plain - f->offset) / f->scale);
 }
 
+// notes §16: a cutoff's two Z1 routes, an LFO among them into the filter's LFO slot
+static void cutoff_routes(const uint8_t program[PROGRAM_BYTES], double normalized[kZ1ParamCount], int at, uint32_t sourceId,
+                          uint32_t intensityId, uint32_t lfoId, uint32_t lfoIntensityId) {
+    int                     s1 = program[at], s2 = program[at + 2];
+    bool                    lfo1 = (s1 >= Z1_SOURCE_LFO1) && (s1 <= Z1_SOURCE_LFO4), lfo2 = (s2 >= Z1_SOURCE_LFO1) && (s2 <= Z1_SOURCE_LFO4);
+    int                     lfoRoute, other;
+    const tZ1ProgramField * sourceField = NULL;
+    double                  plain;
+
+    if (lfo2) {
+        lfoRoute = at + 2;
+        other    = at;
+    } else if (lfo1) {
+        lfoRoute = at;
+        other    = at + 2;
+    } else {
+        return;
+    }
+    normalized[lfoId]          = to_normalized(lfoId, program[lfoRoute] - Z1_SOURCE_LFO1);
+    normalized[lfoIntensityId] = to_normalized(lfoIntensityId, (int8_t)program[lfoRoute + 1]);
+
+    for (size_t k = 0; k < FIELD_COUNT; k++) {
+        if (kZ1ProgramFields[k].paramId == sourceId) {
+            sourceField = &kZ1ProgramFields[k];
+        }
+    }
+
+    if ((sourceField != NULL) && plain_of(sourceField, program[other], &plain)) {
+        normalized[sourceId]    = to_normalized(sourceId, plain);
+        normalized[intensityId] = to_normalized(intensityId, (int8_t)program[other + 1]);
+    }
+}
+
 void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normalized[kZ1ParamCount]) {
     uint8_t program[PROGRAM_BYTES];
 
@@ -434,7 +472,7 @@ void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normali
     int     m1, m2;
 
     effective_models(program, &m1, &m2);
-    normalized[kZ1POSCSet]                 = to_normalized(kZ1POSCSet, set_of(m1, m2));
+    normalized[kZ1POSCSet]                          = to_normalized(kZ1POSCSet, set_of(m1, m2));
 
     if (m2 == kZ1ModelMod) {   // notes §10: Ring, Cross and Sync are the Mod oscillator's three types
         normalized[kZ1POsc2ModOSCModulationType] = to_normalized(kZ1POsc2ModOSCModulationType, program[OSC1_TYPE_AT + OSC_BLOCK] - RING_TYPE);
@@ -448,11 +486,24 @@ void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normali
         normalized[kZ1ParamStdWaveForm]  = 0.5;
     }
     // notes §12: the sub oscillator's pitch, against OSC 1's
-    int     sub = (12 * ((int)program[SUB_AT] - (int)program[OSC1_TYPE_AT + 1])) + ((int8_t)program[SUB_AT + 1] - (int8_t)program[OSC1_TYPE_AT + 2]);
+    int     sub    = (12 * ((int)program[SUB_AT] - (int)program[OSC1_TYPE_AT + 1])) + ((int8_t)program[SUB_AT + 1] - (int8_t)program[OSC1_TYPE_AT + 2]);
 
-    normalized[kZ1PSubOSCPitchSource]      = 0.0;
-    normalized[kZ1PSubOSCRelativeSemiTone] = to_normalized(kZ1PSubOSCRelativeSemiTone, sub);
-    normalized[kZ1PSubOSCRelativeFineTune] = to_normalized(kZ1PSubOSCRelativeFineTune, (int8_t)program[SUB_AT + 2] - (int8_t)program[OSC1_TYPE_AT + 3]);
+    normalized[kZ1PSubOSCPitchSource]               = 0.0;
+    normalized[kZ1PSubOSCRelativeSemiTone]          = to_normalized(kZ1PSubOSCRelativeSemiTone, sub);
+    normalized[kZ1PSubOSCRelativeFineTune]          = to_normalized(kZ1PSubOSCRelativeFineTune, (int8_t)program[SUB_AT + 2] - (int8_t)program[OSC1_TYPE_AT + 3]);
+    normalized[kZ1ParamAmpStart]                    = 0.0; // notes §13: the Z1's amp EG has no Start Level; it starts from zero
+    normalized[kZ1POsc1PluckOSCAttackNoiseFilterFc] = 1.0; // notes §14: the Z1's pluck noise is not filtered
+    cutoff_routes(program, normalized, FILTER1_ROUTES_AT, kZ1PFilter1CutoffFrequencyModSource, kZ1PFilter1CutoffFrequencyModIntensity,
+                  kZ1PFilter1CutoffFrequencyModLFO, kZ1PFilter1CutoffFrequencyModLFOInt);
+    cutoff_routes(program, normalized, FILTER2_ROUTES_AT, kZ1PFilter2CutoffFrequencyModSource, kZ1PFilter2CutoffFrequencyModIntensity,
+                  kZ1PFilter2CutoffFrequencyModLFO, kZ1PFilter2CutoffFrequencyModLFOInt);
+    int     assign = (program[VOICE_ASSIGN_AT] >> 3) & 3;  // notes §15
+
+    normalized[kZ1ParamPolyMode]                    = (assign < 2) ? 1.0 : 0.0;
+
+    if (assign < 2) {
+        normalized[kZ1PTriggerModeRetriggerVelocityControl] = to_normalized(kZ1PTriggerModeRetriggerVelocityControl, assign);
+    }
 }
 
 void z1_patch_name(const uint8_t single[Z1_SINGLE_LENGTH], char name[Z1_SINGLE_NAME_LENGTH + 1]) {

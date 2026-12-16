@@ -101,8 +101,8 @@ void nl3_steps_build(tNl3Steps * s) {
     corner_build(s->corner);
 
     for (int i = 0; i < NL3_STEP_POINTS; i++) {
-        s->stepWord[i]   = nl3_word(s->step[i]);
-        s->cornerWord[i] = nl3_word(s->corner[i]);
+        s->stepWord[i]   = synthlib_word(s->step[i]);
+        s->cornerWord[i] = synthlib_word(s->corner[i]);
     }
 
     s->cornerWord[0] = CORNER_AT_ZERO;
@@ -161,35 +161,35 @@ double nl3_triangle(const tNl3Steps * s, double phase, double increment) {
     int    i      = (int)place;
     double corner = s->corner[i] + ((place - i) * (s->corner[i + 1] - s->corner[i]));
 
-    return (0.5 * (raw - ((valley ? -corner : corner) * increment))) + (increment * increment * nl3_word_value(TRIANGLE_LIFT));
+    return (0.5 * (raw - ((valley ? -corner : corner) * increment))) + (increment * increment * synthlib_word_value(TRIANGLE_LIFT));
 }
 
-tNl3Word nl3_triangle_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment) {
-    int64_t other  = nl3_phase_advance(phase, 0x800000);
-    int64_t raw    = llabs((int64_t)phase) - llabs(other);
+tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment) {
+    int64_t      other  = nl3_phase_advance(phase, 0x800000);
+    int64_t      raw    = llabs((int64_t)phase) - llabs(other);
 
     if (increment <= 0) {
-        return (tNl3Word)(raw / 2);
+        return (tSynthLibWord)(raw / 2);
     }
-    int     shift  = 0;
+    int          shift  = 0;
 
     while ((increment << shift) < 0x400000) {
         shift++;
     }
-    int64_t scale  = (INT64_C(0x200000) << 9) / ((int64_t)increment << shift);   // notes §6, as the saw's
-    bool    valley = llabs((int64_t)phase) < llabs(other);
-    int64_t near   = valley ? llabs((int64_t)phase) : llabs(other);
+    int64_t      scale  = (INT64_C(0x200000) << 9) / ((int64_t)increment << shift); // notes §6, as the saw's
+    bool         valley = llabs((int64_t)phase) < llabs(other);
+    int64_t      near   = valley ? llabs((int64_t)phase) : llabs(other);
     // notes §9: on the valley's side the index is formed negative, so the shift rounds it up
-    int64_t index  = valley ? -((-2 * near * scale) >> (24 - shift)) : ((2 * near * scale) >> (24 - shift));
+    int64_t      index  = valley ? -((-2 * near * scale) >> (24 - shift)) : ((2 * near * scale) >> (24 - shift));
 
     index = (index > INDEX_LAST) ? INDEX_LAST : index;
-    int64_t corner = (valley && (index > 0)) ? -s->cornerWord[index] : s->cornerWord[index];
-    tNl3Acc acc    = (raw * (INT64_C(1) << 24)) - nl3_mul((tNl3Word)corner, increment);
+    int64_t      corner = (valley && (index > 0)) ? -s->cornerWord[index] : s->cornerWord[index];
+    tSynthLibAcc acc    = (raw * (INT64_C(1) << 24)) - synthlib_mul((tSynthLibWord)corner, increment);
 
     acc >>= 1;
-    acc  += nl3_mul((tNl3Word)(nl3_mul(increment, increment) >> 24), TRIANGLE_LIFT);
+    acc  += synthlib_mul((tSynthLibWord)(synthlib_mul(increment, increment) >> 24), TRIANGLE_LIFT);
 
-    return nl3_move(acc);
+    return synthlib_move(acc);
 }
 
 #define SINE_C1    (0x648035)    // notes §10: u, u^3, u^5
@@ -201,34 +201,34 @@ double nl3_sine(double phase) {
     double u  = (2.0 * fabs(phase)) - 1.0;
     double u2 = u * u;
 
-    return u * (nl3_word_value(SINE_C1) + (0.5 * u2 * (nl3_word_value(SINE_C3) + (u2 * nl3_word_value(SINE_C5)))));
+    return u * (synthlib_word_value(SINE_C1) + (0.5 * u2 * (synthlib_word_value(SINE_C3) + (u2 * synthlib_word_value(SINE_C5)))));
 }
 
-tNl3Word nl3_sine_fixed(tNl3Word phase) {
-    tNl3Word u  = nl3_move(nl3_acc(phase < 0 ? -phase : phase) * 2 - NL3_ACC_ONE);
-    tNl3Word u2 = nl3_move(nl3_mul(u, u));
-    tNl3Word u3 = nl3_move(nl3_mul(u2, u));
-    tNl3Word u5 = nl3_move(nl3_mul(u2, u3));
-    tNl3Acc  b  = nl3_mul(u, SINE_C1) * 2;
+tSynthLibWord nl3_sine_fixed(tSynthLibWord phase) {
+    tSynthLibWord u  = synthlib_move(synthlib_acc(phase < 0 ? -phase : phase) * 2 - SYNTHLIB_ACC_ONE);
+    tSynthLibWord u2 = synthlib_move(synthlib_mul(u, u));
+    tSynthLibWord u3 = synthlib_move(synthlib_mul(u2, u));
+    tSynthLibWord u5 = synthlib_move(synthlib_mul(u2, u3));
+    tSynthLibAcc  b  = synthlib_mul(u, SINE_C1) * 2;
 
-    b += nl3_mul(u3, SINE_C3);
-    b  = nl3_round(b + nl3_mul(u5, SINE_C5));
+    b += synthlib_mul(u3, SINE_C3);
+    b  = synthlib_round(b + synthlib_mul(u5, SINE_C5));
 
-    return nl3_move(b >> 1);
+    return synthlib_move(b >> 1);
 }
 
 #define SINE_FEEDBACK    (0x5851EC)  // notes §12: 0.69
 
 // notes §12: the Sine's Shape, its phase moved on by 0.69 x Shape x (the last sample - this one)
-tNl3Word nl3_sine_feedback_fixed(tNl3Word phase, tNl3Word shape, tNl3Word last, tNl3Word out) {
-    tNl3Word k = nl3_move(nl3_mul(SINE_FEEDBACK, shape));
-    tNl3Acc  a = nl3_acc(phase) + nl3_mul(k, nl3_move(nl3_acc(last) - nl3_acc(out)));
+tSynthLibWord nl3_sine_feedback_fixed(tSynthLibWord phase, tSynthLibWord shape, tSynthLibWord last, tSynthLibWord out) {
+    tSynthLibWord k = synthlib_move(synthlib_mul(SINE_FEEDBACK, shape));
+    tSynthLibAcc  a = synthlib_acc(phase) + synthlib_mul(k, synthlib_move(synthlib_acc(last) - synthlib_acc(out)));
 
-    return nl3_phase_advance(0, (tNl3Word)((a >> 24) & 0xFFFFFF));
+    return nl3_phase_advance(0, (tSynthLibWord)((a >> 24) & 0xFFFFFF));
 }
 
 double nl3_sine_feedback(double phase, double shape, double last, double out) {
-    phase += nl3_word_value(SINE_FEEDBACK) * shape * (last - out);
+    phase += synthlib_word_value(SINE_FEEDBACK) * shape * (last - out);
     return phase - ((phase >= 1.0) ? 2.0 : ((phase < -1.0) ? -2.0 : 0.0));
 }
 
@@ -240,27 +240,27 @@ double nl3_sine_feedback(double phase, double shape, double last, double out) {
 
 // notes §8a: held below Nyquist as the word is - beyond it the phase would outrun its wrap
 double nl3_pitch_increment(double note) {
-    return fmin(nl3_word_value(NL3_WORD_MAX), nl3_word_value(TUNE_WORD) * pow(2.0, ((note - PITCH_E) / 12.0) - PITCH_SHIFT - 2.0));
+    return fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), synthlib_word_value(TUNE_WORD) * pow(2.0, ((note - PITCH_E) / 12.0) - PITCH_SHIFT - 2.0));
 }
 
-tNl3Word nl3_pitch_increment_fixed(double note) {
-    double  octave   = floor((note - PITCH_E) / 12.0);
-    double  semis    = note - PITCH_E - (12.0 * octave);
-    int64_t mantissa = (int64_t)floor(MANTISSA_ONE * pow(2.0, semis / 12.0)) << MANTISSA_SHIFT;
-    int     shift    = PITCH_SHIFT - (int)octave;
-    tNl3Acc product  = nl3_mul((tNl3Word)mantissa, TUNE_WORD);
+tSynthLibWord nl3_pitch_increment_fixed(double note) {
+    double       octave   = floor((note - PITCH_E) / 12.0);
+    double       semis    = note - PITCH_E - (12.0 * octave);
+    int64_t      mantissa = (int64_t)floor(MANTISSA_ONE * pow(2.0, semis / 12.0)) << MANTISSA_SHIFT;
+    int          shift    = PITCH_SHIFT - (int)octave;
+    tSynthLibAcc product  = synthlib_mul((tSynthLibWord)mantissa, TUNE_WORD);
 
-    product = (shift >= 0) ? (product >> shift) : nl3_asl(product, -shift);
+    product = (shift >= 0) ? (product >> shift) : synthlib_asl(product, -shift);
 
-    return nl3_word_limit(product >> 24);
+    return synthlib_word_limit(product >> 24);
 }
 
-tNl3Word nl3_phase_advance(tNl3Word phase, tNl3Word increment) {
-    return (tNl3Word)((((uint32_t)phase + (uint32_t)increment) & 0xFFFFFFu) ^ 0x800000u) - 0x800000;
+tSynthLibWord nl3_phase_advance(tSynthLibWord phase, tSynthLibWord increment) {
+    return (tSynthLibWord)((((uint32_t)phase + (uint32_t)increment) & 0xFFFFFFu) ^ 0x800000u) - 0x800000;
 }
 
 // notes §6: what is left of the jump at a signed distance `from`, through the increment's reciprocal to nine bits
-static int64_t step_word_at(const tNl3Steps * s, tNl3Word from, tNl3Word increment) {
+static int64_t step_word_at(const tNl3Steps * s, tSynthLibWord from, tSynthLibWord increment) {
     int     shift = 0;
 
     while ((increment << shift) < 0x400000) {
@@ -275,29 +275,29 @@ static int64_t step_word_at(const tNl3Steps * s, tNl3Word from, tNl3Word increme
     return (index >= 0) ? s->stepWord[index] : -s->stepWord[-index];
 }
 
-tNl3Word nl3_saw_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment) {
+tSynthLibWord nl3_saw_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment) {
     if (increment <= 0) {
         return phase / 2;
     }
-    int64_t step = step_word_at(s, nl3_phase_advance(phase, 0x800000), increment);
-    tNl3Acc acc  = ((((tNl3Acc)phase + step) * (INT64_C(1) << 24)) >> 1) - ((tNl3Acc)increment * (INT64_C(1) << 16));
+    int64_t      step = step_word_at(s, nl3_phase_advance(phase, 0x800000), increment);
+    tSynthLibAcc acc  = ((((tSynthLibAcc)phase + step) * (INT64_C(1) << 24)) >> 1) - ((tSynthLibAcc)increment * (INT64_C(1) << 16));
 
-    return nl3_move(acc);
+    return synthlib_move(acc);
 }
 
 // notes §11: the phase less a second phase offset by the width; one jump band-limited, the one nearer
-tNl3Word nl3_pulse_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment, tNl3Word width) {
-    tNl3Word second = nl3_phase_advance(phase, (tNl3Word)(width + 0x800000));
-    int64_t  step   = 0;
+tSynthLibWord nl3_pulse_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment, tSynthLibWord width) {
+    tSynthLibWord second = nl3_phase_advance(phase, (tSynthLibWord)(width + 0x800000));
+    int64_t       step   = 0;
 
     if (increment > 0) {
-        bool     nearSecond = llabs((int64_t)phase) <= llabs((int64_t)second);
-        tNl3Word nearest    = nearSecond ? second : phase;
-        tNl3Word from       = nl3_phase_advance(nearSecond ? -nearest : nearest, 0x800000);
+        bool          nearSecond = llabs((int64_t)phase) <= llabs((int64_t)second);
+        tSynthLibWord nearest    = nearSecond ? second : phase;
+        tSynthLibWord from       = nl3_phase_advance(nearSecond ? -nearest : nearest, 0x800000);
 
         step = step_word_at(s, from, increment);
     }
-    return nl3_move((((tNl3Acc)phase - second + step) * (INT64_C(1) << 24)) >> 1);
+    return synthlib_move((((tSynthLibAcc)phase - second + step) * (INT64_C(1) << 24)) >> 1);
 }
 
 // notes §11: the same in floating point; Anti-alias On band-limits both jumps, every one within reach
@@ -323,10 +323,10 @@ double nl3_pulse(const tNl3Steps * s, double phase, double increment, double wid
 }
 
 // notes §11: the Shape dial as the width word
-tNl3Word nl3_pulse_width_word(double shape) {
+tSynthLibWord nl3_pulse_width_word(double shape) {
     long v = lround(fmin(127.0, fmax(0.0, shape)));
 
-    return (v >= 127) ? NL3_WORD_MAX : (tNl3Word)(v << 16);
+    return (v >= 127) ? SYNTHLIB_WORD_MAX : (tSynthLibWord)(v << 16);
 }
 
 #define EDGE_LAST        (1007.0)    // notes §1

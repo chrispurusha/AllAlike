@@ -22,6 +22,9 @@
 #define TI_FILTER_POINTS    (32)
 #define TI_FILTER_ROWS      (9)
 
+// tiFilter notes §9: a voice's level on the instrument's full scale, 1 / (4 x root 2)
+#define TI_FIXED_UNIT       (0.1767767)
+
 #include <stdbool.h>
 #include <stdint.h>
 

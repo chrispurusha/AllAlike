@@ -22,7 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "nl3Fixed.h"
+#include "synthlibFixed.h"
 
 #define NL3_EDGE_POINTS        (1024)
 
@@ -43,11 +43,11 @@ typedef enum {
 
 // notes §5, §7: what is left of a band-limited jump of 2, by distance from it
 typedef struct {
-    double   step[NL3_STEP_POINTS + 1];
-    double   clean[NL3_CLEAN_POINTS + 1];
-    tNl3Word stepWord[NL3_STEP_POINTS];
-    double   corner[NL3_STEP_POINTS + 1];      // notes §9: what is left of a band-limited corner, per unit of increment
-    tNl3Word cornerWord[NL3_STEP_POINTS];
+    double        step[NL3_STEP_POINTS + 1];
+    double        clean[NL3_CLEAN_POINTS + 1];
+    tSynthLibWord stepWord[NL3_STEP_POINTS];
+    double        corner[NL3_STEP_POINTS + 1]; // notes §9: what is left of a band-limited corner, per unit of increment
+    tSynthLibWord cornerWord[NL3_STEP_POINTS];
 } tNl3Steps;
 
 void nl3_steps_build(tNl3Steps * s);
@@ -55,24 +55,24 @@ void nl3_steps_build(tNl3Steps * s);
 // notes §5: the saw at a phase already advanced by increment (cycles of -1..1 a sample)
 double nl3_saw(const tNl3Steps * s, double phase, double increment, bool clean);
 // notes §6
-tNl3Word nl3_saw_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment);
+tSynthLibWord nl3_saw_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment);
 // notes §11: the pulse; width 0 (50%) to 1.0 (almost nothing), as the Shape dial's word
-tNl3Word nl3_pulse_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment, tNl3Word width);
+tSynthLibWord nl3_pulse_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment, tSynthLibWord width);
 double nl3_pulse(const tNl3Steps * s, double phase, double increment, double width, bool clean);
-tNl3Word nl3_pulse_width_word(double shape);
+tSynthLibWord nl3_pulse_width_word(double shape);
 // notes §9: the triangle, likewise
 double nl3_triangle(const tNl3Steps * s, double phase, double increment);
-tNl3Word nl3_triangle_fixed(const tNl3Steps * s, tNl3Word phase, tNl3Word increment);
+tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment);
 // notes §10: the sine, from the phase alone
 double nl3_sine(double phase);
-tNl3Word nl3_sine_fixed(tNl3Word phase);
-tNl3Word nl3_sine_feedback_fixed(tNl3Word phase, tNl3Word shape, tNl3Word last, tNl3Word out);
+tSynthLibWord nl3_sine_fixed(tSynthLibWord phase);
+tSynthLibWord nl3_sine_feedback_fixed(tSynthLibWord phase, tSynthLibWord shape, tSynthLibWord last, tSynthLibWord out);
 double nl3_sine_feedback(double phase, double shape, double last, double out);
 // notes §8: a pitch (MIDI notes, fractions allowed) as the increment, in both arithmetics
 double nl3_pitch_increment(double note);
-tNl3Word nl3_pitch_increment_fixed(double note);
+tSynthLibWord nl3_pitch_increment_fixed(double note);
 // a phase word advanced, wrapping as the instrument's does
-tNl3Word nl3_phase_advance(tNl3Word phase, tNl3Word increment);
+tSynthLibWord nl3_phase_advance(tSynthLibWord phase, tSynthLibWord increment);
 
 // notes §4: fills NL3_EDGE_POINTS values
 void nl3_edge_build(double * edge);

@@ -20,7 +20,7 @@
 #include <string.h>
 
 #include "tiFilter.h"
-#include "tiFixed.h"
+#include "synthlibFixed.h"
 
 #define POINT_1KHZ          (17)        // notes §1: third-octave centres, 1 kHz at point 17
 #define TOP_POINT_HZ        (22968.75)
@@ -54,14 +54,14 @@ void ti_filter_tables(tTiFilterTables * t, double rate) {
         double w  = 2.0 * M_PI * hz / DESIGN_RATE;
 
         t->cosine[p]     = cos(w);
-        t->wordCosine[p] = ti_word(t->cosine[p]);
+        t->wordCosine[p] = synthlib_word(t->cosine[p]);
 
         for (int r = 0; r < TI_FILTER_ROWS; r++) {
             double q     = pow(10.0, kRowQdB[r] / 20.0);
             double alpha = sin(w) / (2.0 * q);
 
             t->halfR2[r][p]     = 0.5 * (1.0 - alpha) / (1.0 + alpha);
-            t->wordHalfR2[r][p] = ti_word(t->halfR2[r][p]);
+            t->wordHalfR2[r][p] = synthlib_word(t->halfR2[r][p]);
         }
     }
 }
@@ -116,7 +116,7 @@ static int64_t lerp_word(int32_t a, int32_t b, int64_t half) {
 }
 
 static int32_t acc_word(int64_t acc) {
-    return ti_word_limit(acc >> 24);   // moved out without rounding
+    return synthlib_word_limit(acc >> 24);   // moved out without rounding
 }
 
 // notes §7: the poles and the numerator's base as the instrument builds them, in words
@@ -256,7 +256,7 @@ static double ladder_process(tTiFilter * f, const tTiFilterCoeffs * c, double x)
 
 // notes §7, §8: after any change to a digital mode's coefficients, in both arithmetics
 void ti_filter_set_words(tTiFilterCoeffs * c) {
-    int32_t g = (int32_t)fmin(floor(c->gain * TI_Q23), GAIN_WORD_TOP);   // notes §7: the gain word, truncated
+    int32_t g = (int32_t)fmin(floor(c->gain * SYNTHLIB_Q23), GAIN_WORD_TOP);   // notes §7: the gain word, truncated
 
     c->fixed = (c->poles == 0u);
 
@@ -272,24 +272,24 @@ void ti_filter_set_words(tTiFilterCoeffs * c) {
         c->w2 = c->w0;
         return;
     }
-    c->w0    = ti_word(0.5 * c->b0);
-    c->w1    = ti_word(0.5 * c->b1);
-    c->w2    = ti_word(0.5 * c->b2);
-    c->wa1   = ti_word(-0.5 * c->a1);
-    c->wa2   = ti_word(-0.5 * c->a2);
+    c->w0    = synthlib_word(0.5 * c->b0);
+    c->w1    = synthlib_word(0.5 * c->b1);
+    c->w2    = synthlib_word(0.5 * c->b2);
+    c->wa1   = synthlib_word(-0.5 * c->a1);
+    c->wa2   = synthlib_word(-0.5 * c->a2);
 }
 
 // notes §7
 static double fixed_biquad(tTiFilter * f, const tTiFilterCoeffs * c, double x) {
-    int32_t in  = ti_word(x * TI_FIXED_UNIT);
-    int64_t acc = ti_mac(c->w0, in) + ti_mac(c->w1, f->wx1) + ti_mac(c->w2, f->wx2) + ti_mac(c->wa1, f->wy1) + ti_mac(c->wa2, f->wy2);
-    int32_t y   = ti_round(acc * 2);    // scaled up: the coefficients are held at half
+    int32_t in  = synthlib_word(x * TI_FIXED_UNIT);
+    int64_t acc = synthlib_mul(c->w0, in) + synthlib_mul(c->w1, f->wx1) + synthlib_mul(c->w2, f->wx2) + synthlib_mul(c->wa1, f->wy1) + synthlib_mul(c->wa2, f->wy2);
+    int32_t y   = synthlib_round_word(acc * 2);    // scaled up: the coefficients are held at half
 
     f->wx2 = f->wx1;
     f->wx1 = in;
     f->wy2 = f->wy1;
     f->wy1 = y;
-    return ((double)y / TI_Q23) / TI_FIXED_UNIT;
+    return ((double)y / SYNTHLIB_Q23) / TI_FIXED_UNIT;
 }
 
 double ti_filter_process(tTiFilter * f, const tTiFilterCoeffs * c, double x) {

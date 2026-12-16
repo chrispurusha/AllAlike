@@ -248,6 +248,7 @@ typedef struct {
     double           smoothIntensity;                                // 0..12 semitones
     uint32_t         smoothDirection;                                // 0 Up, 1 Down, 2 Both
     bool             piano;                                          // notes §21: Same Note Piano
+    bool             ampFromCurrent;                                 // notes §48: a retriggered amp EG goes on from where it is
     tZ1ModEgSound    eg[Z1_MOD_EGS];                                 // modulators notes
     tZ1ModLfoSound   modLfo[Z1_MOD_LFOS];
     tZ1PitchMod      pitchMod[2];                                    // notes §22: OSC 1, OSC 2
@@ -343,7 +344,8 @@ void z1_voices_set_fixed(tZ1Voices * v, bool fixedPoint);
 void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float velocity);
 void z1_voices_note_off(tZ1Voices * v, const tZ1Sound * sound, uint8_t note);
 void z1_voices_all_off(tZ1Voices * v);
-void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound);   // notes §22: Tails - every note let go, pedal or not
+void z1_voices_carry(tZ1Voices * to, const tZ1Voices * from);      // notes §47
+void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound); // notes §22: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 void z1_voices_render(tZ1Voices * v, const tZ1Sound * sound, float * out, uint32_t frames, double gain);
 

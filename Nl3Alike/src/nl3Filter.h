@@ -22,7 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "nl3Fixed.h"
+#include "synthlibFixed.h"
 
 #define NL3_ENGINE_HZ    (44100.0)      // notes §7: the rate the voices run at, whatever the host's
 
@@ -55,20 +55,20 @@ typedef enum {
 typedef struct {
     tNl3FilterMode mode;
     double         f, k, n2, gain;
-    tNl3Word       fw, kw, n2w, gainw;
+    tSynthLibWord  fw, kw, n2w, gainw;
     double         f2, k2, n22;            // notes §15: the multi modes' second filter
     double         n1, n21;                // notes §20: N for each filter of a multi mode
-    tNl3Word       fw2, kw2, n2w2;
+    tSynthLibWord  fw2, kw2, n2w2;
     double         fb;                     // notes §16: the peak and notch modes' feedback, from the resonance
     double         dist;                   // notes §17: Dist LP's Distortion, 0..1 (Distortion / 128, 127 as 1)
-    tNl3Word       fbw;
+    tSynthLibWord  fbw;
 } tNl3FilterCoeffs;
 
 // notes §2: two stages of state, in both arithmetics
 typedef struct {
-    double   low[3], band[3], in[2], mean[2], back;   // notes §16: three stages and the fed-back output
-    double   held;                                    // notes §19: Bp6's N x high, a sample late
-    tNl3Word lowW[3], bandW[3], inW[2], meanW[2], backW;
+    double        low[3], band[3], in[2], mean[2], back; // notes §16: three stages and the fed-back output
+    double        held;                                  // notes §19: Bp6's N x high, a sample late
+    tSynthLibWord lowW[3], bandW[3], inW[2], meanW[2], backW;
 } tNl3Filter;
 
 tNl3FilterMode nl3_filter_mode(uint32_t type, uint32_t slope);                                                     // type 0-5 LP HP BP BR Classic Dist, slope 0-2: 6 12 24 dB
@@ -83,6 +83,6 @@ void nl3_filter_coeffs_multi(tNl3FilterMode mode, double cutoff, double cutoff2,
 void nl3_filter_reset(tNl3Filter * f);
 // x and the result on the instrument's full scale
 double nl3_filter_process(tNl3Filter * f, const tNl3FilterCoeffs * c, double x);
-tNl3Word nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x);
+tSynthLibWord nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x);
 
 #endif // __NL3_FILTER_H__

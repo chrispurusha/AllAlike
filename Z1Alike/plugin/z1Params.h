@@ -248,6 +248,7 @@ enum {
     kZ1ParamArpStepOffset,
     kZ1ParamStdSineLevel,    // stdOsc notes §6: the Z1's Sine Level, OSC 1 and OSC 2
     kZ1ParamStd2SineLevel,
+    kZ1ParamAmpStartFrom,    // voices notes §48: GLOBAL, a retriggered amp EG goes on from where it is
     kZ1ParamCount
 };
 

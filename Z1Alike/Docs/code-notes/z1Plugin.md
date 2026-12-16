@@ -74,6 +74,11 @@ move - wah sweep, chorus LFO, pan modulation - are read from the tail's own voic
 Checked: a held note on program 0, released, then a change to program 40 renders within 0.1 dB of no change at all
 over the next 3 s; before, the tail played dry and came out 6-8 dB off.
 
+The instance holds two voice sets and swaps them (2026-12-16): at a change of sound the live set becomes the tail as
+it is, and the other set, its voices switched off, becomes live with the held keys, smoothing and DC blocker carried
+over (voices notes §47). A copy of the live set, made on the audio thread inside one block, was large enough to miss a
+small block's deadline and drop the output to zero for it - a pop on Next or a program change.
+
 ## §19 The MPC build (2026-12-08)
 
 AllAlike's `./do-mpc Z1Alike` builds the plug-in for the Akai MPC and Force with no editor (`SYNTHLIB_NO_EDITOR`): no preferences, panel or instrument link. Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `./mpc-install <address> bank <Plug-in> [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.

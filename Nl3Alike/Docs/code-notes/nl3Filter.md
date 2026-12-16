@@ -2,7 +2,7 @@
 
 The Nord Lead 3's single-mode lowpass and highpass at 6, 12 and 24 dB band-pass at 12 and 24 dB and band-reject, in
 two arithmetics: FIXED is the instrument's
-own, word for word (24-bit words, 56-bit accumulator, see `nl3Fixed.md`), FLOAT is the same steps in doubles. The
+own, word for word (24-bit words, 56-bit accumulator, see SynthLib's `synthlibFixed.h` notes), FLOAT is the same steps in doubles. The
 other modes (Classic, Distorted, the multi modes) are not built yet, and play as the
 nearest built one.
 

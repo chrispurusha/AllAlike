@@ -71,7 +71,7 @@ the same 28-30 dB above the note.
 
 ## 6. The ladder's input level
 The saturator works on the instrument's own signal level, which the panel does not show, so the oscillator is scaled
-into the ladder by LADDER_SCALE and back out after it. the voice's level on full scale (tiFixed.md §1); it was first fitted to the renders of §5: the error at
+into the ladder by LADDER_SCALE and back out after it. the voice's level on full scale (§9); it was first fitted to the renders of §5: the error at
 Resonance 0 and 64, all four pole counts, is 0.1-0.7 dB rms there and grows either side (0.9 dB at 0.10 and 0.13). It
 belongs to the oscillator's level rather than the filter, and is to be revisited when the oscillator and Osc Volume
 are measured (todo.md).
@@ -99,7 +99,7 @@ second section), still take the rounded words of the values in §3.
 
 ## 8. Both arithmetics run the digital filter in words
 The biquad runs as the instrument does: direct form, coefficients at half scale, the accumulator scaled up by two on
-the way out and rounded (convergent) to a word, input and state in words (tiFixed §1-§3). It does so in Float as well
+the way out and rounded (convergent) to a word, input and state in words (§9; SynthLib synthlibFixed.h notes §3-§5). It does so in Float as well
 as Fixed, because its rounding is part of how it sounds. At a low cutoff the per-sample push b x input can fall under
 half an LSB of the output; the recursion then cannot follow a small signal, and the output freezes into a constant
 slope or level - a dead band. A filter fed by the oscillator stays well clear of it, but in Serial Filter 2 is fed
@@ -109,3 +109,13 @@ is -25). Where it sets in depends on the level reaching Filter 2, so two detuned
 the band make it come and go. With these words and this arithmetic TiAlike follows the reference sample for sample
 on the reference's own input. The same dead band leaves a small offset at the very bottom (about -0.0023 with a saw at
 Cutoff 0).
+
+## 9. The scale, and the arithmetic (`TI_FIXED_UNIT`)
+A voice's sine of 1 stands at 1 / (4 x root 2), 0.1768, of full scale. Three separate measurements settle on it: the
+saturation curves, the ladder's response, and its self-oscillation level.
+
+The instrument computes in 24-bit words with 56-bit accumulators: SynthLib's `synthlibFixed.h` (since 2026-12-16; it
+was `tiFixed.h` here, and the same arithmetic as Nl3Alike's). The Arithmetic parameter, per instance, runs the stages
+that have been converted that way; Float, the default, is the same laws in doubles. Tests run with Fixed;
+`tools/tirender` uses it unless TI_FLOAT is set. Converted so far: the digital biquad (§7-§8) and all four envelopes
+(tiEnvelope §7). Everything else still runs in doubles.

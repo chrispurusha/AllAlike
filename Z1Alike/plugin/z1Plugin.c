@@ -108,8 +108,9 @@ typedef struct {
     tSynthLibTap       tapVoices;  // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
     tSynthLibTap       tapOutput;
     tSynthLibHeldNotes held;
-    tZ1Voices          voices;
-    tSynthLibResampler resampler;  // notes §12
+    tZ1Voices          voiceSets[2]; // notes §18: the live set and the tail's, swapped at a change of sound
+    tZ1Voices *        voices;
+    tSynthLibResampler resampler;    // notes §12
     tSynthLibResampler resamplerR;
     tZ1Effects         effects;
     tZ1Fx              fx; // the program's own effects
@@ -139,7 +140,7 @@ typedef struct {
     _Atomic bool       startPreset;  // notes: a new instance plays A000
     _Atomic int        wantPreset;   // a program change waiting for the fade
     _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tZ1Voices          tailVoices;   // notes §18: the last sound, playing out beside the new one
+    tZ1Voices *        tailVoices;   // notes §18: the last sound, playing out beside the new one
     tZ1Effects         tailEffects;
     tZ1Sound           tailSound, lastSound;
     tZ1EffectsSound    tailFx, lastFx;
@@ -197,19 +198,21 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     t->startPreset = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
-    z1_voices_init(&t->voices);
-    z1_voices_set_clean(&t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
-    z1_voices_set_fixed(&t->voices, t->values[kZ1ParamArithmetic] >= 0.5);
+    t->voices      = &t->voiceSets[0];
+    t->tailVoices  = &t->voiceSets[1];
+    z1_voices_init(t->voices);
+    z1_voices_set_clean(t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
+    z1_voices_set_fixed(t->voices, t->values[kZ1ParamArithmetic] >= 0.5);
     z1_effects_reset(&t->effects);
     z1_fx_reset(&t->fx);
-    z1_voices_init(&t->tailVoices);
+    z1_voices_init(t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, Z1_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, Z1_ENGINE_HZ, t->hostRate);
     synthlib_tap_init(&t->tapVoices, Z1_ENGINE_HZ);
     synthlib_tap_init(&t->tapOutput, t->hostRate);
-    z1_voices_set_limit(&t->voices, voice_limit(t));
+    z1_voices_set_limit(t->voices, voice_limit(t));
     memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
     z1_arp_reset(&t->arp);
     arp_refresh(t, false);
@@ -296,7 +299,12 @@ static void tail_take(tZ1Plugin * t) {
     if (!t->haveLast) {
         return;
     }
-    t->tailVoices    = t->voices;
+    tZ1Voices * old = t->voices;   // notes §18: handed over, not copied - the voices are too big to copy in one audio block
+
+    t->voices        = t->tailVoices;
+    t->tailVoices    = old;
+    z1_voices_all_off(t->voices);
+    z1_voices_carry(t->voices, old);
     t->tailEffects   = t->effects;
     t->tailSound     = t->lastSound;
     t->tailFx        = t->lastFx;
@@ -305,7 +313,7 @@ static void tail_take(tZ1Plugin * t) {
     t->tailFxSound   = t->lastFxSound;
     t->tailFxSources = t->lastFxSources;
     z1_fx_reset(&t->fx);
-    z1_voices_release_all(&t->tailVoices, &t->tailSound);
+    z1_voices_release_all(t->tailVoices, &t->tailSound);
     t->tailOn        = true;
     t->tailQuiet     = 0u;
 }
@@ -318,11 +326,11 @@ static void tail_render(tZ1Plugin * t, uint32_t need) {
     float      peak = 0.0f;
 
     memset(t->tailEngine, 0, (size_t)need * sizeof(float));
-    z1_voices_render(&t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
+    z1_voices_render(t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
 
     tZ1FxSound fx   = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
 
-    fx_modulate(&fx, &t->tailVoices, &t->tailSound, &t->tailFxSources);
+    fx_modulate(&fx, t->tailVoices, &t->tailSound, &t->tailFxSources);
     z1_fx_process(&t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
     z1_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
 
@@ -339,8 +347,8 @@ static void tail_render(tZ1Plugin * t, uint32_t need) {
 // notes §12: voices at their own rate, converted to the host's
 // notes §21: nothing sounding, no tail, and the output silent long enough for any echo to have died
 static bool asleep(const tZ1Plugin * t) {
-    for (size_t i = 0; i < (sizeof(t->voices.voice) / sizeof(t->voices.voice[0])); i++) {
-        if (t->voices.voice[i].active) {
+    for (size_t i = 0; i < (sizeof(t->voices->voice) / sizeof(t->voices->voice[0])); i++) {
+        if (t->voices->voice[i].active) {
             return false;
         }
     }
@@ -373,8 +381,8 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
     t->haveLast  = true;
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        z1_effects_reset(&t->effects);   // notes §15
-        z1_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
+        z1_effects_reset(&t->effects);  // notes §15
+        z1_voices_all_off(t->voices);   // the old sound's notes stop too, rather than playing on in the new one
     }
 
     while (frames > 0) {
@@ -396,7 +404,7 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
         uint32_t   need  = synthlib_resample_needed(&t->resampler, chunk);
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
-        z1_voices_render(&t->voices, sound, t->engine, need, gain);
+        z1_voices_render(t->voices, sound, t->engine, need, gain);
         synthlib_tap_write(&t->tapVoices, t->engine, NULL, need); // notes §20
 
         tZ1FxSound fx    = fx_sound(t, sound);                    // fx notes §4: the program's own effects, always
@@ -471,7 +479,7 @@ static void z1_prepare(void * inst, const tSynthLibSetup * setup) {
 static void z1_set_active(void * inst, bool active) {
     (void)active;
     ((tZ1Plugin *)inst)->eventCount = 0;
-    z1_voices_all_off(&((tZ1Plugin *)inst)->voices);
+    z1_voices_all_off(((tZ1Plugin *)inst)->voices);
 }
 
 static void z1_set_param(void * inst, uint32_t id, double normalized);
@@ -593,7 +601,7 @@ static tZ1FxSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound) {
         .voiceGain      = z1_volume_gain(t->values[kZ1ParamVolume]),
     };
 
-    fx_modulate(&fx, &t->voices, sound, &src);
+    fx_modulate(&fx, t->voices, sound, &src);
     return fx;
 }
 
@@ -960,9 +968,9 @@ static tZ1Sound make_sound(const tZ1Plugin * t) {
 
 static void play(tZ1Plugin * t, const tZ1Sound * sound, const tZ1Event * e) {
     if (e->on) {
-        z1_voices_note_on(&t->voices, sound, e->note, e->velocity);
+        z1_voices_note_on(t->voices, sound, e->note, e->velocity);
     } else {
-        z1_voices_note_off(&t->voices, sound, e->note);
+        z1_voices_note_off(t->voices, sound, e->note);
     }
 }
 
@@ -1350,11 +1358,11 @@ static void z1_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kZ1ParamAntiAlias) {
-        z1_voices_set_clean(&t->voices, normalized >= 0.5);   // voices notes §17
+        z1_voices_set_clean(t->voices, normalized >= 0.5);   // voices notes §17
     } else if (id == kZ1ParamArithmetic) {
-        z1_voices_set_fixed(&t->voices, normalized >= 0.5);   // filter notes §8
+        z1_voices_set_fixed(t->voices, normalized >= 0.5);   // filter notes §8
     } else if (id == kZ1ParamVoiceLimit) {
-        z1_voices_set_limit(&t->voices, voice_limit(t));
+        z1_voices_set_limit(t->voices, voice_limit(t));
     } else if ((id == kZ1ParamArpPattern) || (id == kZ1ParamArpStep)) {
         arp_refresh(t, true);   // notes §23
     } else if (arp_edit(id) != NULL) {
@@ -1383,7 +1391,7 @@ static double z1_get_param(void * inst, uint32_t id) {
 
 static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double value, char * out, size_t len) {
     static const char *const shapes[]  = {"Saw", "Square", "Double Saw"};
-    static const char *const filters[] = {"LPF", "BPF", "HPF", "Res LPF", "Res BPF", "Res HPF", "Notch", "LPF+LPF", "BPF+BPF", "HPF+HPF", "LPF+BPF", "BPF+HPF"};
+    static const char *const filters[] = {"THRU", "LPF", "HPF", "BPF", "BRF"};   // z1Filter notes §3
     static const char *const slopes[]  = {"12 dB", "18 dB", "24 dB"};
 
     (void)desc;
@@ -1416,7 +1424,7 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
     } else if (id == kZ1ParamStdWaveForm) {
         snprintf(out, len, "%+ld", step - 99);
     } else if (id == kZ1ParamFilterType) {
-        snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
+        snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 4) ? 4 : step)]);
     } else if (id == kZ1ParamChorusType) {
         static const char *const types[] = {"Quad Chorus", "Chorus/Flanger", "Phaser"};
 
@@ -1487,7 +1495,7 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
 static bool sound_param(uint32_t id) {
     return (id != kZ1ParamVoiceLimit) && (id != kZ1ParamAntiAlias) && (id != kZ1ParamArithmetic) && (id != kZ1ParamSameNote) && (id != kZ1ParamHeadroom) && (id != kZ1ParamTails) && (id != kZ1ParamMaster) && (id != kZ1ParamEffectsBypass) && (id != kZ1ParamSustainPedal)
            && (id != kZ1ParamHwLink) && (id != kZ1ParamHwChannel) && (id != kZ1ParamHwDevice) && (id != kZ1ParamProgram) && (id != kZ1ParamBank)
-           && (id != kZ1ParamPitchBend) && (id != kZ1ParamModWheel) && (id < kZ1ParamArpOn);
+           && (id != kZ1ParamPitchBend) && (id != kZ1ParamModWheel) && ((id < kZ1ParamArpOn) || (id == kZ1ParamStdSineLevel) || (id == kZ1ParamStd2SineLevel));
 }
 
 static void current_values(void * user, double values[kZ1ParamCount]) {

@@ -39,10 +39,11 @@ static const uint16_t kCutoffBase[100] = {
     0x1D13, 0x1ECD, 0x20A0, 0x2293,
 };
 
-// notes §6: Resonance 0, 10 .. 90, 99 - the cutoff's lift, the input gain's and the damping's targets
-static const double   kLift[11]        = {1.0000, 1.1530, 1.3249, 1.5113, 1.7047, 1.8851, 2.0686, 2.2161, 2.3271, 2.3946, 2.4133};
-static const uint32_t kGainTarget[11]  = {0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7C7EF8FC, 0x39BA7374, 0x07D60FAC};
-static const uint32_t kDampTarget[11]  = {0x80010004, 0x988D311C, 0xAE7E5CFE, 0xC1D283A6, 0xD28AA516, 0xE000C002, 0xEC22D846, 0xF504EA0A, 0xFB48F692, 0xFEF1FDE4, 0xFFF0FFE2};
+// notes §6, §12: Resonance 0, 10 .. 90, 99 - the cutoff's lift, the input gain's and the damping's targets, the Z1's
+static const double   kLift[11]        = {1.0000, 1.1097, 1.2235, 1.3372, 1.4469, 1.5435, 1.6367, 1.7092, 1.7621, 1.7939, 1.8036};
+static const uint32_t kGainTarget[11]  = {0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x6CF2175B, 0x2B5F3ECD, 0x08138562};
+static const uint32_t kDampTarget[11]  = {0xAF3C05E6, 0xBEB9591A, 0xCC91C881, 0xD8C41106, 0xE350D434, 0xEBCF523F, 0xF377445F, 0xF9123472, 0xFD065C19, 0xFF559FF3, 0xFFF688E3};
+#define CUTOFF_SCALE      (1.893)               // notes §12: the Z1's cutoff against the table
 
 #define CUTOFF_CEILING    (9067.0)              // notes §11: the highest target modulation reaches
 #define NOTCH_LOW         ((int32_t)0x80000001) // notes §4: the low-pass taken from the notch at -1
@@ -130,7 +131,7 @@ void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff
     }
     base          = fmin(CUTOFF_CEILING, floor(base));
     double  r    = fmin(99.0, fmax(0.0, resonance));
-    int32_t t    = (int32_t)fmin(32767.0, lround(base * table11(kLift, r)));
+    int32_t t    = (int32_t)fmin(32767.0, lround(base * CUTOFF_SCALE * table11(kLift, r)));
 
     s->type       = (type < Z1_FILTER_TYPES) ? type : 1;
     s->target     = t << 16;

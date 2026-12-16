@@ -2356,6 +2356,126 @@ static double p2_get_param(void * inst, uint32_t id) {
     return (id < kP2ParamCount) ? ((tP2Plugin *)inst)->param[id] : 0.0;
 }
 
+// ---- dial values in their units - notes §74 ------------------------------------------------------
+
+static double values_plain(const double * values, uint32_t id) {
+    return gP2Params[id].plainMin + (values[id] * (gP2Params[id].plainMax - gP2Params[id].plainMin));
+}
+
+static bool db_text(double gain, char * out, size_t len) {
+    if (gain <= 0.0) {
+        snprintf(out, len, "-inf dB");
+    } else {
+        double db = 20.0 * log10(gain);
+
+        snprintf(out, len, "%.1f dB", (fabs(db) < 0.05) ? 0.0 : db);
+    }
+    return true;
+}
+
+static bool ms_text(double ms, char * out, size_t len) {
+    if (ms < 10.0) {
+        snprintf(out, len, "%.1f ms", ms);
+    } else if (ms < 999.5) {
+        snprintf(out, len, "%.0f ms", ms);
+    } else {
+        snprintf(out, len, (ms < 9995.0) ? "%.2f s" : "%.1f s", ms / 1000.0);
+    }
+    return true;
+}
+
+static bool hz_text(double hz, char * out, size_t len) {
+    if (hz < 0.01) {
+        snprintf(out, len, "%.4f Hz", hz);
+    } else if (hz < 1.0) {
+        snprintf(out, len, "%.3f Hz", hz);
+    } else if (hz < 100.0) {
+        snprintf(out, len, "%.2f Hz", hz);
+    } else if (hz < 999.5) {
+        snprintf(out, len, "%.0f Hz", hz);
+    } else {
+        snprintf(out, len, "%.2f kHz", hz / 1000.0);
+    }
+    return true;
+}
+
+static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
+    bool none = fabs(value) < (0.5 * pow(10.0, -places));
+
+    snprintf(out, len, none ? "%.*f %s" : "%+.*f %s", places, none ? 0.0 : value, unit);
+    return true;
+}
+
+// The VCA's level for an envelope x volume, against its level at full (notes §15)
+static double vca_db_gain(double x) {
+    return p2_vca_gain(x) / p2_vca_gain(1.0);
+}
+
+static bool p2_param_units(uint32_t id, const double * values, char * out, size_t len) {
+    double dial = round(values_plain(values, id));
+
+    switch (id) {
+        case kP2ParamOsc1Semitone:
+        case kP2ParamOsc2Semitone:
+        case kP2ParamOsc3Semitone:
+            return signed_text(dial, 0, "st", out, len);
+
+        case kP2ParamOsc1Detune:
+        case kP2ParamOsc2Detune:
+        case kP2ParamOsc3Detune:      // notes §9: 1/256 semitone units, DETUNE_PITCH_PER_STEP a step
+            return signed_text((dial - 64.0) * DETUNE_PITCH_PER_STEP * 100.0 / 256.0, 1, "ct", out, len);
+
+        case kP2ParamUnisonDetune:    // notes §21: between neighbouring copies
+            snprintf(out, len, "%.1f ct", dial * UNISON_SPACING * 100.0 / 256.0);
+            return true;
+
+        case kP2ParamCutoff:
+            return hz_text(p2_filter_oscillation_hz(dial), out, len);
+
+        case kP2ParamEnvFAttack:
+        case kP2ParamEnvAAttack:
+            return ms_text(1000.0 * p2_env_attack_seconds(dial), out, len);
+
+        case kP2ParamEnvFDecay:
+        case kP2ParamEnvFRelease:
+        case kP2ParamEnvADecay:
+        case kP2ParamEnvARelease:
+            return ms_text(1000.0 * p2_env_decay_seconds(dial), out, len);
+
+        case kP2ParamEnvFSustain:
+            snprintf(out, len, "%.0f %%", 100.0 * p2_env_sustain_level(dial));
+            return true;
+
+        case kP2ParamEnvASustain:
+            return db_text(vca_db_gain(p2_env_sustain_level(dial)), out, len);
+
+        case kP2ParamVolume:
+            return db_text(vca_db_gain(dial / 127.0), out, len);
+
+        case kP2ParamMaster:          // notes §19: the square
+            return db_text((dial / 127.0) * (dial / 127.0), out, len);
+
+        case kP2ParamLfo1Speed:
+        case kP2ParamLfo2Speed:
+            return hz_text(p2_lfo_hz(dial), out, len);
+
+        case kP2ParamLfo2Delay:       // notes §14
+            return ms_text(LFO2_DELAY_MS_PER_STEP2 * dial * dial, out, len);
+
+        case kP2ParamBendUp:
+        case kP2ParamBendDown:
+            snprintf(out, len, "%.0f st", dial);
+            return true;
+
+        case kP2ParamMasterTune:
+            snprintf(out, len, "%.0f Hz", dial);
+            return true;
+
+        default:
+            return false;
+    }
+}
+
 static bool p2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double value, char * out, size_t len) {
     const char *const * names = (id < kP2ParamCount) ? p2_param_names(id) : NULL;
 
@@ -2366,10 +2486,24 @@ static bool p2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
+    if ((names == NULL) && (id < kP2ParamCount)) {   // notes §74: in its unit
+        double values[kP2ParamCount];
+
+        for (uint32_t i = 0; i < kP2ParamCount; i++) {
+            values[i] = (inst != NULL) ? ((const tP2Plugin *)inst)->param[i] : gP2Params[i].defaultNormalized;
+        }
+
+        values[id] = value;
+
+        if (p2_param_units(id, values, out, len)) {
+            return true;
+        }
+    }
+
     if (names == NULL) {
         return false;
     }
-    long                entry = lround(value * (gP2Params[id].plainMax - gP2Params[id].plainMin));
+    long entry = lround(value * (gP2Params[id].plainMax - gP2Params[id].plainMin));
 
     snprintf(out, len, "%s", names[(entry < 0) ? 0 : entry]);
     return true;
@@ -2412,7 +2546,7 @@ static const tP2PatchHost gPatchHost = {
 };
 
 static void p2_panel_init(void) {
-    p2_draw_init(gP2Pages, gP2PageCount, NULL, NULL);
+    p2_draw_init(gP2Pages, gP2PageCount, p2_param_units, NULL);
 
     for (uint32_t i = 0; i < kP2ParamCount; i++) {
         synthlib_panel_ui_set_default(gP2Params[i].id, gP2Params[i].defaultNormalized);

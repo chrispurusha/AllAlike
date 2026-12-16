@@ -17,6 +17,7 @@
 // Notes: Docs/code-notes/z1Voices.md - "// notes §k" refers there.
 
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "z1Voices.h"
@@ -43,12 +44,13 @@
 #define SHAPE_DRIVE         (16.0)                                   // notes §29: the shaper's output shift
 #define LFO_FADE_HOLD       (0.0125)
 #define LFO_FADE_FALL       (5.7)
-#define FILTER_MOD_STEP     (0.972)                     // notes §23: Cutoff steps a unit of intensity x source
-#define DC_POLE             (1.0 - (1.0 / 2048.0))      // notes §27: the highpass after the voices, at 48 kHz
-#define AMP_KEYS            (64.0)                      // notes §24: keys over which full key tracking takes an Amp to nothing
-#define AMP_GLIDE           (128.0)                     // notes §24: samples the DSP takes to reach a new Amp gain
-#define FILTER_TICK         (195.0)                     // notes §23: samples between the instrument's cutoff updates
-#define SUB_BLOCK           (32u)                       // notes §4
+#define KEY_TRACK_STEEP     (0.1017)                  // notes §23: a key's steps per unit of intensity above 50
+#define FILTER_MOD_STEP     (1.0)                     // notes §23: Cutoff steps a unit of intensity x source
+#define DC_POLE             (1.0 - (1.0 / 2048.0))    // notes §27: the highpass after the voices, at 48 kHz
+#define AMP_KEYS            (64.0)                    // notes §24: keys over which full key tracking takes an Amp to nothing
+#define AMP_GLIDE           (128.0)                   // notes §24: samples the DSP takes to reach a new Amp gain
+#define FILTER_TICK         (195.0)                   // notes §23: samples between the instrument's cutoff updates
+#define SUB_BLOCK           (32u)                     // notes §4
 
 // filter notes §9: a 0..99 mixer level as the instrument's word, in quarters of full scale (1 at 99)
 static double mixer_level(double v) {
@@ -149,7 +151,14 @@ static void modulators_gate(tZ1Voice * vc, const tZ1Sound * sound, bool on) {
         z1_mod_eg_gate(&vc->eg[e], &sound->eg[e], on, vc->velocity, (double)vc->note);
     }
 
-    z1_mod_eg_gate(&vc->ampEg, &sound->ampEg, on, vc->velocity, (double)vc->note);     // notes §24
+    bool   sounding = (vc->ampEg.stage != eZ1ModEgIdle) && (vc->ampEg.stage != eZ1ModEgDone);
+    double was      = vc->ampEg.value;
+
+    z1_mod_eg_gate(&vc->ampEg, &sound->ampEg, on, vc->velocity, (double)vc->note);
+
+    if (on && sound->ampFromCurrent && sounding) {   // notes §48
+        z1_mod_eg_start_at(&vc->ampEg, &sound->ampEg, was);
+    }                                                                                  // notes §24
     z1_mod_eg_gate(&vc->pitchEg, &sound->pitchEg, on, vc->velocity, (double)vc->note); // notes §34
 
     if (on) {   // notes §34: KBD TRK Level, from the key
@@ -224,10 +233,10 @@ static double resonance_moved(const tZ1Voice * vc, const tZ1Sound * sound, const
     return fmin(99.0, fmax(0.0, res + (i * 99.0 * (mod_source(vc, sound, (int)m->resSource) / 32767.0))));
 }
 
-// notes §23: Cutoff steps of key tracking - i/50 a key up to 50, then 1 + (i - 50)/100
+// notes §23: Cutoff steps of key tracking - i/50 a key up to 50, then 1 + (i - 50) x 0.1017
 static double key_track(double intensity, double keys) {
     double a = fabs(intensity);
-    double f = (a <= 50.0) ? (a / 50.0) : (1.0 + ((a - 50.0) / 100.0));
+    double f = (a <= 50.0) ? (a / 50.0) : (1.0 + ((a - 50.0) * KEY_TRACK_STEEP));
 
     return ((intensity < 0.0) ? -f : f) * keys;
 }
@@ -598,11 +607,17 @@ static uint8_t mono_target(const tZ1Voices * v, const tZ1Sound * sound) {
     return pick;
 }
 
+// notes §46: silent by the program's own amp, the test that ends a voice; the old amp EG says nothing about it
+static bool voice_silent(const tZ1Voice * vc) {
+    return !vc->active || (((vc->ampEg.stage == eZ1ModEgDone) || (vc->ampEg.stage == eZ1ModEgIdle)) && (vc->ampGain[0] <= 0.0) && (vc->ampGain[1] <= 0.0));
+}
+
 // voices notes §13: the one voice moves to a note; the envelopes restart when it was silent or `retrigger` says
 static void mono_play(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float velocity, bool retrigger) {
     tZ1Voice * vc      = &v->voice[0];
     bool       over    = vc->active && vc->gate;
     bool       restart = !over || retrigger;
+    bool       silent  = voice_silent(vc);   // notes §46
 
     v->monoVelocity = velocity;
     random_pitch(v, sound, vc);
@@ -615,7 +630,7 @@ static void mono_play(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float
     if (restart) {
         vc->velocity  = velocity;
 
-        if (!sound->oscsFree) {
+        if (!sound->oscsFree && silent) {   // notes §8
             memset(vc->phase, 0, sizeof(vc->phase));
             z1_std_osc_reset(&vc->std);
             z1_std_osc_reset(&vc->std2);
@@ -631,7 +646,7 @@ static void mono_play(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float
             z1_env_gate(&vc->env[e], true);
         }
 
-        if (vc->amp.level <= 0.0) {
+        if (silent) {
             z1_filter_reset(&vc->filter);
             z1_filter_reset(&vc->filter2);
         }
@@ -707,30 +722,33 @@ void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, floa
             }
         }
     }
-    pick->active       = true;
-    pick->gate         = true;
+    bool fromSilence = voice_silent(pick);   // notes §46: before this note wakes it
+
+    pick->active     = true;
+    pick->gate       = true;
     start_glide(v, sound, pick, note, false, velocity);
-    pick->note         = note;   // notes §12a: after the glide has read the note it was on
-    pick->velocity     = velocity;
+    pick->note       = note;     // notes §12a: after the glide has read the note it was on
+    pick->velocity   = velocity;
 
-    // voices notes §8
-    if (!sound->oscsFree) {
-        memset(pick->phase, 0, sizeof(pick->phase));
-        z1_std_osc_reset(&pick->std);
-        z1_std_osc_reset(&pick->std2);
-        memset(pick->cleanHist, 0, sizeof(pick->cleanHist));   // notes §17: a restarted wave starts its filter clean
+    if (fromSilence) {   // notes §8: the oscillators start afresh only from silence; a sounding voice's run on
+        if (!sound->oscsFree) {
+            memset(pick->phase, 0, sizeof(pick->phase));
+            z1_std_osc_reset(&pick->std);
+            z1_std_osc_reset(&pick->std2);
+            memset(pick->cleanHist, 0, sizeof(pick->cleanHist));   // notes §17: a restarted wave starts its filter clean
+        }
+        z1_mod_osc_reset(&pick->mod);
+        z1_sub_osc_reset(&pick->sub);
+        pick->lastFiltered = 0.0;
+        z1_vpm_osc_reset(&pick->vpm[0]);
+        z1_vpm_osc_reset(&pick->vpm[1]);
+        pick->vpmOther     = 0.0;
+        z1_reed_osc_reset(&pick->reed);
     }
-    z1_mod_osc_reset(&pick->mod);
-    z1_sub_osc_reset(&pick->sub);
-    pick->lastFiltered = 0.0;
-    z1_vpm_osc_reset(&pick->vpm[0]);
-    z1_vpm_osc_reset(&pick->vpm[1]);
-    pick->vpmOther     = 0.0;
-    z1_reed_osc_reset(&pick->reed);
-    pick->reedTicks    = 0.0;   // reedOsc notes §9: the first words land as the note starts
-    pick->pluckTicks   = 0.0;   // pluckOsc notes §11
+    pick->reedTicks  = 0.0;     // reedOsc notes §9: the first words land as the note starts
+    pick->pluckTicks = 0.0;     // pluckOsc notes §11
 
-    if (pick->amp.level <= 0.0) {   // pluckOsc notes §3: a sounding string is struck again, not cleared
+    if (fromSilence) {   // pluckOsc notes §3: a sounding string is struck again, not cleared
         z1_pluck_osc_reset(&pick->pluck);
     }
     z1_pluck_osc_strike(&pick->pluck);
@@ -738,7 +756,7 @@ void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, floa
     set_pitch(pick, sound, v->rate);
 
     for (int c = 0; c < 2; c++) {
-        if (pick->amp.level <= 0.0) {   // combOsc notes §7: a voice from silence, a comb that has run since the last note
+        if (fromSilence) {   // combOsc notes §7: a voice from silence, a comb that has run since the last note
             z1_comb_osc_reset(&pick->comb[c]);
 
             if (sound->combOn[c]) {
@@ -764,7 +782,7 @@ void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, floa
         z1_env_gate(&pick->env[e], true);
     }
 
-    if (pick->amp.level <= 0.0) {
+    if (fromSilence) {
         z1_filter_reset(&pick->filter);    // a voice starting from silence starts with a quiet filter
         z1_filter_reset(&pick->filter2);
         memset(pick->ampGain, 0, sizeof(pick->ampGain));
@@ -817,6 +835,13 @@ void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound) {
             let_go(sound, &v->voice[i]);
         }
     }
+}
+
+// notes §47: what a set holds besides its voices - held keys, smoothing, the DC blocker - carried to another set
+void z1_voices_carry(tZ1Voices * to, const tZ1Voices * from) {
+    const size_t at = offsetof(tZ1Voices, cutoff);
+
+    memcpy((char *)to + at, (const char *)from + at, sizeof(*to) - at);
 }
 
 void z1_voices_all_off(tZ1Voices * v) {

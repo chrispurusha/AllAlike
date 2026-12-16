@@ -442,7 +442,7 @@ opened with the whole offset decaying over 11 ms - up to 20 dB over the referenc
 It clips hard at full scale. There is no limiter: a quiet note under a loud chord is not turned down, and recovers the moment the chord stops.
 
 ## 19. Arithmetic
-See tiFixed.md.
+See tiFilter notes §9.
 
 ## 20. Free LFOs
 An LFO with Keytrigger off runs from the moment the sound is loaded, whether clocked or not, so a note finds it

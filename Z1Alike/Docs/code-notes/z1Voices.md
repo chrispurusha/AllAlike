@@ -18,9 +18,11 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
-## §8
-
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+## §8 When the oscillators restart
+A note on a silent voice (§46) starts its oscillators afresh: the Standard oscillators' phases from zero (unless the
+oscillators run free), and the Mod, Sub, VPM and Reed oscillators reset. A note on a voice still sounding - a
+retrigger, or a new note in a release - leaves every oscillator running where it is, so the wave does not jump
+mid-cycle. Restarting a sounding voice's oscillators was the skeleton's rule and thumped on every such note.
 
 ## §9
 
@@ -96,18 +98,26 @@ wheel, plus the Mod.Source times the intensity of Mod.Intensity (modulators note
 not passed to the voices yet, so LFO Int.AT Control does nothing.
 
 ## §23
-Filter 1's cutoff modulation, in Cutoff steps (filter notes §11): 0.972 steps per unit of intensity times source,
-for each of Mod.EG with its Int., Mod.LFO with its Int. and Mod.Source with its Intensity, all measured with the
-source at full; and key tracking - above High Key, (note - High Key) times f(Higher Intensity), below Low Key,
-(Low Key - note) times f(Lower Intensity), nothing between, where f(i) is i/50 up to 50 and 1 + (i - 50)/100 above
-(1.49 at 99), sign kept. The cutoff is set again every 195 samples, as the instrument does, so its glide (filter
+Filter 1's cutoff modulation, in Cutoff steps (filter notes §11): 1.000 steps per unit of intensity times source,
+for each of Mod.EG with its Int., Mod.LFO with its Int. and Mod.Source with its Intensity, all at full source; and key
+tracking - above High Key, (note - High Key) times f(Higher Intensity), below Low Key, (Low Key - note) times
+f(Lower Intensity), nothing between, where f(i) is i/50 up to 50 and 1 + (i - 50) x 0.1017 above (5.98 at 99), sign
+kept: a positive Lower Intensity raises the cutoff going down. Measured on the Z1 (2026-12-16) from an INIT saw at
+Cutoff 50, the cutoff read from each note's LPF/HPF ratio (filter notes §12): key tracking at 0, +-25, +-50 and
+55 .. 99, 1 to 24 keys from the pivot, within 0.02 steps a key; the EG (the Amp EG, a flat gate) at +-10, +-25, +50
+and -35 within 0.01 step a unit. The Prophecy's values were 0.972 and 1 + (i - 50)/100. The EG stops at the same
+ceiling as here (+49 steps above Cutoff 50); near the floor the Z1 closes a little more softly (-39.3 steps at -40,
+-42.5 at -45), and an EG at +99 drives the cutoff past the ceiling (HPF silent), neither modelled yet. Only the EG was
+measured: the LFO and Mod.Source take the same unit on trust. The cutoff is set again every 195 samples, as the instrument does, so its glide (filter
 notes §2) runs the same way. Resonance modulation is not here yet.
 
 ## §24
 Filter 2, the routing and Amp 1/2, read from the instrument's filter program and its words. The mixer's Output2 is
 Filter 2's input in PARA. The routing only changes which signal each stage takes: SERI1 is Output1 -> Filter 1 ->
 Filter 2 -> Amp 1 with Output2 straight to Amp 2; SERI2 is the same but Amp 2 takes Filter 1's output; PARA is
-Output1 -> Filter 1 -> Amp 1 beside Output2 -> Filter 2 -> Amp 2. The two amps are summed.
+Output1 -> Filter 1 -> Amp 1 beside Output2 -> Filter 2 -> Amp 2. The two amps are summed. Checked on the Z1 (2026-12-16): OSC 1 on both
+outputs, Filter 1 LPF at Cutoff 60, Filter 2 HPF at 50, each routing heard through each amp alone - every spectrum
+within 0.2 dB of the Z1's at every harmonic, and the levels between the paths the same.
 
 Each Amp's gain is the square of a product, clamped to 0..1, of:
 - Amplitude as a fraction (a setting over 99, except that 50 is exactly a half - the instrument's level law);
@@ -298,3 +308,24 @@ bright saw at OSC 2's level under every such program that left OSC 2's levels up
 The Z1's wave shaper has no Feedback and no Cross Loop, so both are held at zero, and its Clip output sits a fixed
 +6.7 dB above the shaper's Output Gain word: Clip 50 and 99 then match the Z1 within 0.1 dB. The VPM oscillator's
 output is 3 dB below the Prophecy-shaped one, which brings its level to the Z1's (vpmOsc notes §7).
+
+## §46 Silent, the test for a fresh start
+A voice is silent when it is not active, or when the program's amp EG has finished and both amp gains have reached
+zero. Note-on takes the test before the note wakes the voice, and everything that starts only from silence - the
+oscillators (§8), the Pluck string, the Comb's priming, the filters and the amp gains - follows it. The skeleton read
+the old amp EG after the note had restarted it, so it saw silence at almost every note, zeroed the amp gain in one
+sample and reset the filters: a click on every new note over a sounding one.
+
+## §47 Carrying a set's state
+A voice set is its voices followed by what the set holds for all of them: smoothing, the voice limit, the clock, the
+held keys and pedal, the free LFOs' phases, the edge table, Anti-alias and Arithmetic, the amp shape and the DC
+blocker. `z1_voices_carry()` copies that second part, from `cutoff` to the end, so the voices array must stay the first
+member. The plug-in uses it when it swaps its live set for the tail's (plugin notes §18).
+
+## §48 Amp Start (GLOBAL)
+ZERO restarts the amp EG from its Start Level at every note, so a note into a sounding release dips. CURRENT (the
+default, as the other Alikes do it) goes on from what the EG gives now (level x gain, the new note's velocity gain
+divided out), never from below Start Level, and takes only the share of the attack time still to go - the way a
+rate-based envelope runs an attack from a raised level, so a retrigger is never quieter than a fresh note. A silent
+voice starts from Start Level either way. A plug-in setting, not part of a sound; it touches only the amp EG.
+

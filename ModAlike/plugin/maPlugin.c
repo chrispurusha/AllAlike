@@ -634,6 +634,16 @@ static double ma_get_param(void * inst, uint32_t id) {
     return (id < kParamCount) ? atomic_load(&((tModAlike *)inst)->value[id]) : 0.0;
 }
 
+// notes §7: a module dial's value in its unit, where the engine library knows the law
+static bool ma_dial_units(uint32_t id, double normalized, char * out, size_t len) {
+    return (id < kParamCount) && (kTarget[id].steps == 127)
+           && g2am_param_text(kModuleType[kTarget[id].effect], kTarget[id].param, (int)lround(normalized * 127.0), out, len);
+}
+
+static bool ma_panel_units(uint32_t id, const double * values, char * out, size_t len) {
+    return ma_dial_units(id, values[id], out, len);
+}
+
 static bool ma_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double normalized, char * out, size_t len) {
     (void)desc;
     (void)inst;
@@ -679,8 +689,12 @@ static bool ma_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
+    if (ma_dial_units(id, normalized, out, len)) {
+        return true;
+    }
+
     if ((id < kParamCount) && (kTarget[id].steps == 127)) {
-        snprintf(out, len, "%ld", lround(normalized * 127.0));   // notes §7 - the modules' own 0-127, for now
+        snprintf(out, len, "%ld", lround(normalized * 127.0));   // notes §7 - the modules' own 0-127 where no unit is known
         return true;
     }
     return false;
@@ -727,6 +741,7 @@ static const tSynthLibPanelUi    gPanelUi = {
     .paramCount   = kParamCount,
     .menuBar      = gMaMenuBar,
     .tick         = ma_update_tick,
+    .hooks        = {.units = ma_panel_units},
 };
 
 static void ma_panel_init(void) {

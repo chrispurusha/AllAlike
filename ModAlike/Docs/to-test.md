@@ -2,6 +2,7 @@
 
 Built; tried in Ableton Live (owner, 2026-11-22), these not yet checked one by one. Confirmed: delete the line. Failed: move it to todo.md.
 
+- Dial values in their units (plugin notes §7, 2026-12-16): Rate and Detune in Hz, Amount in %, Range in ms, on the panel, while dragging and in the host's parameter list
 - Loads in Ableton as an effect (VST3 and AU); its panel opens, resizes, and its dials, lists and menus work; automation moves the panel's dials
 - The panel follows a change made in the host (automation, the generic parameter list) and a reopened project
 - A saved project reopens with its effect and settings, Stereo, Offset, Chorus Input and Mix included

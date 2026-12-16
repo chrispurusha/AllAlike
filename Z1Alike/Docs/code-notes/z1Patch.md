@@ -65,3 +65,31 @@ levels (scale 1 and -1, offset 99).
 ## §12 The sub oscillator's pitch
 The Z1's sub oscillator has its own octave, semitone and fine tune (bytes 258-260); here it follows OSC 1 at a
 relative interval, so a program sets the relative semitone and fine tune to the difference between the two.
+
+## §13 The amp EG starts from zero
+The Z1's amp EG has Attack Time and Level, Decay, Break, Slope, Sustain and Release, but no Start Level: a note rises
+from silence. The engine's amp EG is the Prophecy's, which has one, and no Z1 field sets it, so every Z1 program kept
+the parameter's default of 99 - each note started at full level and fell to its Attack Level, 4-10 dB over the held
+level for the first 50 ms where the Z1 starts 15-25 dB under it (factory bank captures, 2026-12-16). Reading a Z1
+program sets it to zero.
+
+## §14 Pluck, Reed and Brass fields
+The Z1 names the Pluck's fields its own way: Dispersion is the engine's Inharmonicity, Damping its String Loss (with
+its key track and modulator). The Z1's Pluck has no attack-noise filter, so a Z1 program opens the engine's fully
+(Fc 99); at its default of 0 the noise is lost, and a program whose excitation is mostly noise played nothing. The
+Z1's Harmonics, Pickup and Low EQ have no counterpart yet. Reed and Brass read their pressure, noise, reed, lip and
+bell fields; their instrument types are not read, the Z1 having 17 and 6 where the engine has 13 and 4.
+
+## §15 Voice Assign Mode
+The Z1 keeps it in byte 18, bits 3-4: 0 Mono-Multi, 1 Mono-Single, 2 Poly. A mono program sets the panel's Mode to
+Mono and Trigger to Multi or Single (voices notes §42); a poly one sets Mode to Poly and leaves Trigger alone. 26 of the
+factory programs are mono. Unison (byte 21: type in bits 0-1, on in bit 2, Fixed/Dynamic in bit 3; Detune in byte 22)
+is not built.
+
+## §16 The cutoff's two routes
+Each Z1 filter's cutoff has an EG route and two source routes (Mod1 and Mod2); the engine's filter has an EG, an LFO
+and one source. Mod1 reads into the source slot through the field table. When either route's source is an LFO
+(Z1 sources 6-9) it goes into the LFO slot instead and the other route into the source slot, so both play; Mod2 is
+preferred for the LFO slot. When neither is an LFO, Mod2 is lost - in the factory bank it is then mostly the joystick
+X, at rest in a capture.
+

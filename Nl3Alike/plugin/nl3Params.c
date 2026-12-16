@@ -1226,13 +1226,13 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
 
     memset(s, 0, sizeof(*s));
     s->osc[0].shape     = osc_shape(choice(v, kNl3ParamOsc1Waveform));
-    s->osc[0].noise     = choice(v, kNl3ParamOsc1Waveform) == 4;                              // osc notes §15
-    s->osc[0].width     = nl3_word_value(nl3_pulse_width_word(plain(v, kNl3ParamOsc1Shape))); // osc notes §11
-    s->osc[0].sync      = on(v, kNl3ParamOsc1Sync);                                           // osc notes §13
+    s->osc[0].noise     = choice(v, kNl3ParamOsc1Waveform) == 4;                                   // osc notes §15
+    s->osc[0].width     = synthlib_word_value(nl3_pulse_width_word(plain(v, kNl3ParamOsc1Shape))); // osc notes §11
+    s->osc[0].sync      = on(v, kNl3ParamOsc1Sync);                                                // osc notes §13
     s->osc[0].syncTune  = plain(v, kNl3ParamOsc1SyncTune);
     s->osc[0].level     = 1.0 - mix;
     s->osc[1].shape     = osc_shape(choice(v, kNl3ParamOsc2Waveform));
-    s->osc[1].width     = nl3_word_value(nl3_pulse_width_word(plain(v, kNl3ParamOsc2Shape)));
+    s->osc[1].width     = synthlib_word_value(nl3_pulse_width_word(plain(v, kNl3ParamOsc2Shape)));
     s->osc[1].sync      = on(v, kNl3ParamOsc2Sync);
     s->osc[1].syncTune  = plain(v, kNl3ParamOsc2SyncTune);
     s->osc[1].semitones = osc2_coarse_semitones(plain(v, kNl3ParamOsc2Coarse), on(v, kNl3ParamOsc2Partial));   // osc notes §16
@@ -1250,7 +1250,7 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
             s->osc[o].shape    = eNl3OscSine;
 
             if (s->osc[o].dualFm) {
-                s->osc[o].width = nl3_word_value(nl3_pulse_width_word(plain(v, (o == 0) ? kNl3ParamOsc1FmAmount : kNl3ParamOsc2FmAmount)));
+                s->osc[o].width = synthlib_word_value(nl3_pulse_width_word(plain(v, (o == 0) ? kNl3ParamOsc1FmAmount : kNl3ParamOsc2FmAmount)));
             }
         }
     }
@@ -1604,7 +1604,7 @@ static bool cutoff_text(double dial, char * out, size_t len) {
 // An oscillator's Shape: the pulse's duty, and Osc 1's noise the corner it is closed to
 static bool shape_text(int o, int wave, double dial, char * out, size_t len) {
     if (wave == 1) {
-        snprintf(out, len, "%.1f %%", 50.0 * (1.0 - nl3_word_value(nl3_pulse_width_word(dial))));   // osc notes §11
+        snprintf(out, len, "%.1f %%", 50.0 * (1.0 - synthlib_word_value(nl3_pulse_width_word(dial))));   // osc notes §11
         return true;
     }
     return (o == 0) && (wave == 4) && cutoff_text(dial, out, len);
