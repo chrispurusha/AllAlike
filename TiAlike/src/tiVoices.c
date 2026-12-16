@@ -19,34 +19,34 @@
 #include <math.h>
 #include <string.h>
 
-#include "tiFixed.h"
+#include "synthlibFixed.h"
 #include "tiVoices.h"
 
-#define FREE_LFO_LAG          (-0.0028)                   // notes §20: seconds
-#define FREE_LFO3_PHASE       (0.134)                     // notes §20
-#define LFO3_FADE_START       (-0.125)                    // notes §37a: the fade-in waits an eighth of its length
-#define LFO3_FADE_SCALE       (46875.0 / (16.0 * TI_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
+#define FREE_LFO_LAG          (-0.0028)                         // notes §20: seconds
+#define FREE_LFO3_PHASE       (0.134)                           // notes §20
+#define LFO3_FADE_START       (-0.125)                          // notes §37a: the fade-in waits an eighth of its length
+#define LFO3_FADE_SCALE       (46875.0 / (16.0 * SYNTHLIB_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
 
-#define SMOOTH_S              (2048.0 / 46875.0)          // notes §5
-#define FX_QUIET              (1e-6f)                     // notes §41
+#define SMOOTH_S              (2048.0 / 46875.0)                // notes §5
+#define FX_QUIET              (1e-6f)                           // notes §41
 #define FX_SLEEP_FRAMES       (TI_DELAY_LINE + TI_REVERB_PRE + TI_REVERB_LINE)
-#define MPE_BEND_SEMITONES    (48.0)                      // notes §40: MPE's default per-note bend range
-#define SUB_BLOCK             (32u)                       // notes §4
-#define DC_BLOCK_POLE         (0.998058)                  // notes §7: on the summed voices, at 44.1 kHz
-#define EMPHASIS_FULL_TOP     (128.7676)                  // notes §7h: the pitch, in notes, where the emphasis has gone
-#define EMPHASIS_FADE         (32.0)                      // notes §7h: semitones over which it goes
-#define OUTPUT_GAIN           (-0.4155)                   // notes §7: a sine at Patch Volume 127 and Filter 1 alone
-#define RING_GAIN             (3.0)                       // notes §7
-#define RING_OTHER_PATH       (0.44157)                   // notes §7d: -7.1 dB, the ring with either oscillator off Classic
-#define PM_PER_STEP           (0.010966)                  // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
-#define NOISE_LEVEL           (0.719)                     // notes §7
-#define SUB_SQUARE            (2.0 / 3.0)                 // notes §7
-#define SUB_TRIANGLE          (2.62)                      // notes §7
-#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))   // notes §6, §13a: 1.28 at a hard-panned side
-#define OSC3_GAIN             (0.01332)                   // notes §7: of a sine, per step: Volume is a straight line
-#define PAN_HARD              (0.585)                     // notes §7
-#define KEY_CENTRE            (60.0)                      // notes §7
-#define TUNE_CENTS            (-1.12)                     // notes §7
+#define MPE_BEND_SEMITONES    (48.0)                            // notes §40: MPE's default per-note bend range
+#define SUB_BLOCK             (32u)                             // notes §4
+#define DC_BLOCK_POLE         (0.998058)                        // notes §7: on the summed voices, at 44.1 kHz
+#define EMPHASIS_FULL_TOP     (128.7676)                        // notes §7h: the pitch, in notes, where the emphasis has gone
+#define EMPHASIS_FADE         (32.0)                            // notes §7h: semitones over which it goes
+#define OUTPUT_GAIN           (-0.4155)                         // notes §7: a sine at Patch Volume 127 and Filter 1 alone
+#define RING_GAIN             (3.0)                             // notes §7
+#define RING_OTHER_PATH       (0.44157)                         // notes §7d: -7.1 dB, the ring with either oscillator off Classic
+#define PM_PER_STEP           (0.010966)                        // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
+#define NOISE_LEVEL           (0.719)                           // notes §7
+#define SUB_SQUARE            (2.0 / 3.0)                       // notes §7
+#define SUB_TRIANGLE          (2.62)                            // notes §7
+#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))         // notes §6, §13a: 1.28 at a hard-panned side
+#define OSC3_GAIN             (0.01332)                         // notes §7: of a sine, per step: Volume is a straight line
+#define PAN_HARD              (0.585)                           // notes §7
+#define KEY_CENTRE            (60.0)                            // notes §7
+#define TUNE_CENTS            (-1.12)                           // notes §7
 #define TUNE_SLOPE            (1.55)
 #define DETUNE_SLOPE          (1.393)
 #define FIRST_LAST_NOTE       (84)              // notes §10
@@ -1381,6 +1381,7 @@ static double voice_pressure(const tTiVoices * v, const tTiVoice * vc) {
     if (v->pressureOff) {
         return 0.0;
     }
+
     if (v->pressureMode == eTiPressurePoly) {
         own = vc->keyPressure;
     } else if ((v->pressureMode == eTiPressureMpe) && (vc->channel > 0) && (vc->channel < TI_MIDI_CHANNELS)) {

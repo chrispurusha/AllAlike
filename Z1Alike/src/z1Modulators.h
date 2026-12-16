@@ -82,6 +82,7 @@ typedef struct {
 
 // velocity 0..1, used only as the key goes down
 void z1_mod_eg_gate(tZ1ModEg * eg, const tZ1ModEgSound * sound, bool on, double velocity, double note);
+void z1_mod_eg_start_at(tZ1ModEg * eg, const tZ1ModEgSound * sound, double value);   // voices notes §48
 double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms);
 
 void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t seed);

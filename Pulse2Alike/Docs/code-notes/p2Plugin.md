@@ -740,3 +740,17 @@ scope knows the lowest key held.
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 74. Dial values in their units (2026-12-16)
+`p2_param_units()` gives a dial's value in its unit, from the engine's own laws and never a copy of them: the
+semitones as set; Detune in cents (§9, `DETUNE_PITCH_PER_STEP` 1/256-semitone units a step from 64); Unison Detune in
+cents between neighbouring copies (§21); Cutoff in hertz (`p2_filter_oscillation_hz()`, where the filter self-oscillates);
+the envelope times from `p2_env_attack_seconds()` (to -1 dB) and `p2_env_decay_seconds()` (to -40 dB, release the
+same); Filter Env Sustain as a percentage of the envelope, Amp Env Sustain and Volume in decibels through the VCA curve
+(§15) against its level at full; Master in decibels as its square (§19); the LFO speeds from `p2_lfo_hz()`; LFO 2's
+Delay as its 2 x Delay^2 ms wait (§14); Bend in semitones; Master Tune in hertz.
+
+The same function serves the host's parameter text (through `p2_param_text()`) and the panel (`p2_draw_init()`'s
+units hook), so the two cannot disagree, and the panel shows the unit while a dial is dragged too. Left as numbers,
+because the law is not settled enough to name a unit: Glide Rate (`glide_pull()` is a divisor per control tick, not yet
+expressed as a time), the keytracks and velocities, the drive, Resonance, the levels and the modulation amounts.

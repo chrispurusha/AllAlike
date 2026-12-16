@@ -21,19 +21,19 @@
 
 #include "nl3Filter.h"
 
-#define CUTOFF_WORD_AT_0    (969.0 / NL3_Q23)   // notes §4
-#define CUTOFF_WORD_OPEN    (0.8125)            // notes §4: the dial's top
-#define WARP_TOP            (1.4137)            // notes §4: tan(1.4137) = 6.3, about the open word's g of 6.5
+#define CUTOFF_WORD_AT_0    (969.0 / SYNTHLIB_Q23) // notes §4
+#define CUTOFF_WORD_OPEN    (0.8125)               // notes §4: the dial's top
+#define WARP_TOP            (1.4137)               // notes §4: tan(1.4137) = 6.3, about the open word's g of 6.5
 #define G_PER_WORD          (8.0)
-#define NORM_STEPS          (8.0)               // notes §5
+#define NORM_STEPS          (8.0)                  // notes §5
 #define NORM_LAST           (640)
-#define Q_FLOOR_24          (1.0 / 64.0)        // notes §6
+#define Q_FLOOR_24          (1.0 / 64.0)           // notes §6
 #define GAIN_TAKE_12        (0.75)
 #define GAIN_TAKE_24        (0.9)
 #define GAIN_TAKE_BP        (0.875)                         // notes §9
 #define BP_WARP_SCALE       (1.00022)                       // notes §9
 #define Q_FLOOR_BR          ((21.0 / 64.0) * (21.0 / 64.0)) // notes §14
-#define WORD_TOP            ((double)NL3_WORD_MAX / NL3_Q23)
+#define WORD_TOP            ((double)SYNTHLIB_WORD_MAX / SYNTHLIB_Q23)
 
 // The panel's type (LP HP BP BR Classic Dist) and slope (6 12 24 dB); the modes not yet built play as the nearest
 tNl3FilterMode nl3_filter_mode(uint32_t type, uint32_t slope) {
@@ -60,7 +60,7 @@ tNl3FilterMode nl3_filter_mode(uint32_t type, uint32_t slope) {
 
 // notes §5: 1 / root s, read from a table of 1/8 steps with straight lines between
 static double norm_table(int i) {
-    return round(NL3_Q23 / sqrt(1.0 + (i / NORM_STEPS))) / NL3_Q23;
+    return round(SYNTHLIB_Q23 / sqrt(1.0 + (i / NORM_STEPS))) / SYNTHLIB_Q23;
 }
 
 static double norm(double s) {
@@ -109,11 +109,11 @@ static void classic_coeffs(double cutoff, double resonance, double offset, tNl3F
     c->f2    = fmin(WORD_TOP, g2 * n2);
     c->k2    = fmin(WORD_TOP, q2 * n2);
     c->gain  = 1.0 - (CLASSIC_GAIN_TAKE * (1.0 - (d * d)));
-    c->fw    = nl3_word(c->f);
-    c->kw    = nl3_word(c->k);
-    c->fw2   = nl3_word(c->f2);
-    c->kw2   = nl3_word(c->k2);
-    c->gainw = nl3_word(c->gain);
+    c->fw    = synthlib_word(c->f);
+    c->kw    = synthlib_word(c->k);
+    c->fw2   = synthlib_word(c->f2);
+    c->kw2   = synthlib_word(c->k2);
+    c->gainw = synthlib_word(c->gain);
 }
 
 void nl3_filter_coeffs(tNl3FilterMode mode, double cutoff, double resonance, double offset, tNl3FilterCoeffs * c) {
@@ -143,10 +143,10 @@ void nl3_filter_coeffs(tNl3FilterMode mode, double cutoff, double resonance, dou
     c->k     = fmin(WORD_TOP, q * n);
     c->n2    = fmin(WORD_TOP, (warp && !reject) ? n : (n * n));                            // notes §9, §11, §14: N, or N² (band-reject's high leg)
     c->gain  = fmin(WORD_TOP, 1.0 - (take * (1.0 - (steep ? fmax(d2, Q_FLOOR_24) : d2)))); // notes §8
-    c->fw    = nl3_word(c->f);
-    c->kw    = nl3_word(c->k);
-    c->n2w   = nl3_word(c->n2);
-    c->gainw = nl3_word(c->gain);
+    c->fw    = synthlib_word(c->f);
+    c->kw    = synthlib_word(c->k);
+    c->n2w   = synthlib_word(c->n2);
+    c->gainw = synthlib_word(c->gain);
 }
 
 // notes §15: one filter of a multi mode - prewarped, q = d², N or N² as the leg takes it
@@ -173,10 +173,10 @@ void nl3_filter_coeffs_multi(tNl3FilterMode mode, double cutoff, double cutoff2,
 
         multi_one(cutoff, offset, q, &c->f, &c->k, &n, &n2);
         c->fb    = ((resonance >= 127.0) ? 127.0 : fmax(0.0, resonance)) / 128.0;
-        c->fw    = nl3_word(c->f);
-        c->kw    = nl3_word(c->k);
-        c->fbw   = nl3_word(c->fb);
-        c->gainw = NL3_WORD_MAX;
+        c->fw    = synthlib_word(c->f);
+        c->kw    = synthlib_word(c->k);
+        c->fbw   = synthlib_word(c->fb);
+        c->gainw = SYNTHLIB_WORD_MAX;
         c->gain  = 1.0;
         return;
     }
@@ -186,13 +186,13 @@ void nl3_filter_coeffs_multi(tNl3FilterMode mode, double cutoff, double cutoff2,
     multi_one(cutoff2, offset, d2, &c->f2, &c->k2, &n, &c->n22);
     c->n21   = n;
     c->gain  = fmin(WORD_TOP, 1.0 - (GAIN_TAKE_BP * (1.0 - d2)));
-    c->fw    = nl3_word(c->f);
-    c->kw    = nl3_word(c->k);
-    c->n2w   = nl3_word(c->n2);
-    c->fw2   = nl3_word(c->f2);
-    c->kw2   = nl3_word(c->k2);
-    c->n2w2  = nl3_word(c->n22);
-    c->gainw = nl3_word(c->gain);
+    c->fw    = synthlib_word(c->f);
+    c->kw    = synthlib_word(c->k);
+    c->n2w   = synthlib_word(c->n2);
+    c->fw2   = synthlib_word(c->f2);
+    c->kw2   = synthlib_word(c->k2);
+    c->n2w2  = synthlib_word(c->n22);
+    c->gainw = synthlib_word(c->gain);
 }
 
 void nl3_filter_reset(tNl3Filter * f) {
@@ -269,156 +269,156 @@ static double lp6(tNl3Filter * f, const tNl3FilterCoeffs * c, double x) {
     return limit(4.0 * limit(a) * c->gain);
 }
 
-static tNl3Word stage_fixed(tNl3Word * low, tNl3Word * band, tNl3Word f, tNl3Word k, tNl3Acc * b, tNl3Acc * bandAcc);
-static tNl3Acc smooth_fixed(tNl3Word * in, tNl3Word * mean, tNl3Acc b);
+static tSynthLibWord stage_fixed(tSynthLibWord * low, tSynthLibWord * band, tSynthLibWord f, tSynthLibWord k, tSynthLibAcc * b, tSynthLibAcc * bandAcc);
+static tSynthLibAcc smooth_fixed(tSynthLibWord * in, tSynthLibWord * mean, tSynthLibAcc b);
 
 // notes §13: a stage without the cubic term; b holds its input and leaves its high leg
-static void linear_stage_fixed(tNl3Word * low, tNl3Word * band, tNl3Word f, tNl3Word k, tNl3Acc * b) {
-    tNl3Acc a = nl3_acc(*low) + nl3_mul(f, *band);
+static void linear_stage_fixed(tSynthLibWord * low, tSynthLibWord * band, tSynthLibWord f, tSynthLibWord k, tSynthLibAcc * b) {
+    tSynthLibAcc a = synthlib_acc(*low) + synthlib_mul(f, *band);
 
     *b   -= a;
-    *b   -= nl3_mul(k, *band);
-    *low  = nl3_move(a);
-    a     = nl3_acc(*band) >> 2;
-    a    += nl3_mul(nl3_move(*b), f);
-    *band = nl3_move(nl3_asl(a, 2));
+    *b   -= synthlib_mul(k, *band);
+    *low  = synthlib_move(a);
+    a     = synthlib_acc(*band) >> 2;
+    a    += synthlib_mul(synthlib_move(*b), f);
+    *band = synthlib_move(synthlib_asl(a, 2));
 }
 
 // notes §13: Classic, two passes a sample over the held input, each a plain stage into a cubic one
-static tNl3Word classic_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Acc  b    = nl3_acc(x) >> 1;
-    tNl3Word held = nl3_move(b);
+static tSynthLibWord classic_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibAcc  b    = synthlib_acc(x) >> 1;
+    tSynthLibWord held = synthlib_move(b);
 
     for (int pass = 0; pass < 2; pass++) {
-        b = (pass == 0) ? (b >> 1) : (nl3_acc(held) >> 1);
+        b = (pass == 0) ? (b >> 1) : (synthlib_acc(held) >> 1);
         linear_stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b);
-        b = nl3_acc(f->lowW[0]) >> 1;
+        b = synthlib_acc(f->lowW[0]) >> 1;
         (void)stage_fixed(&f->lowW[1], &f->bandW[1], c->fw2, c->kw2, &b, NULL);   // the resonant pair
     }
 
-    b = nl3_asl(nl3_mul(f->lowW[1], c->gainw), 2);
-    return nl3_move(b >> 1);
+    b = synthlib_asl(synthlib_mul(f->lowW[1], c->gainw), 2);
+    return synthlib_move(b >> 1);
 }
 
 // notes §14: band-reject, the plain stage at 1/16; out the last N x high plus the mean of two low sums
-static tNl3Word br_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Acc  b      = nl3_acc(x) >> 4;
-    tNl3Word x0     = f->bandW[0];
-    tNl3Word lowWas = f->lowW[0];
-    tNl3Acc  a      = nl3_asl(nl3_acc(f->lowW[0]), 1) + nl3_mul(c->fw, x0) + nl3_mul(c->fw, x0);
+static tSynthLibWord br_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibAcc  b      = synthlib_acc(x) >> 4;
+    tSynthLibWord x0     = f->bandW[0];
+    tSynthLibWord lowWas = f->lowW[0];
+    tSynthLibAcc  a      = synthlib_asl(synthlib_acc(f->lowW[0]), 1) + synthlib_mul(c->fw, x0) + synthlib_mul(c->fw, x0);
 
     b          -= a;
     a         >>= 1;
-    f->lowW[0]  = nl3_move(a);
-    b          -= nl3_mul(c->kw, x0) + nl3_mul(c->kw, x0);
-    a          += nl3_acc(lowWas);
-    tNl3Word t      = nl3_move(b);
+    f->lowW[0]  = synthlib_move(a);
+    b          -= synthlib_mul(c->kw, x0) + synthlib_mul(c->kw, x0);
+    a          += synthlib_acc(lowWas);
+    tSynthLibWord t      = synthlib_move(b);
 
-    b           = nl3_acc(x0) + nl3_mul(c->fw, t) + nl3_mul(c->fw, t);
-    f->bandW[0] = nl3_move(b);
-    b           = nl3_mul(c->n2w, t);
-    tNl3Word last   = f->inW[0];
+    b           = synthlib_acc(x0) + synthlib_mul(c->fw, t) + synthlib_mul(c->fw, t);
+    f->bandW[0] = synthlib_move(b);
+    b           = synthlib_mul(c->n2w, t);
+    tSynthLibWord last   = f->inW[0];
 
-    f->inW[0]   = nl3_move(b);
-    b           = nl3_acc(last);
-    tNl3Word sumWas = f->meanW[0];
+    f->inW[0]   = synthlib_move(b);
+    b           = synthlib_acc(last);
+    tSynthLibWord sumWas = f->meanW[0];
 
-    f->meanW[0] = nl3_move(a);
-    a           = (a + nl3_acc(sumWas)) >> 1;
+    f->meanW[0] = synthlib_move(a);
+    a           = (a + synthlib_acc(sumWas)) >> 1;
     b          += a;
-    b           = nl3_asl(b, 4);
-    return nl3_move(b >> 2);
+    b           = synthlib_asl(b, 4);
+    return synthlib_move(b >> 2);
 }
 
 // notes §15: lowpass 12 on the first filter's words beside highpass 12 on the second's, the input scaled first
-static tNl3Word lphp_par_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Word in  = nl3_move(nl3_round(nl3_mul(x, c->gainw)));
-    tNl3Acc  b   = smooth_fixed(&f->inW[0], &f->meanW[0], nl3_acc(in) >> 2);
+static tSynthLibWord lphp_par_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibWord in  = synthlib_move(synthlib_round(synthlib_mul(x, c->gainw)));
+    tSynthLibAcc  b   = smooth_fixed(&f->inW[0], &f->meanW[0], synthlib_acc(in) >> 2);
 
     (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-    tNl3Word low = nl3_move(nl3_asl(nl3_acc(f->lowW[0]), 3));
+    tSynthLibWord low = synthlib_move(synthlib_asl(synthlib_acc(f->lowW[0]), 3));
 
-    b = nl3_mul(c->n2w2, nl3_move(nl3_acc(in) >> 2)) >> 1;
+    b = synthlib_mul(c->n2w2, synthlib_move(synthlib_acc(in) >> 2)) >> 1;
     (void)stage_fixed(&f->lowW[1], &f->bandW[1], c->fw2, c->kw2, &b, NULL);
-    b = nl3_asl(b, 3) + nl3_acc(low);
-    return nl3_move(b >> 2);
+    b = synthlib_asl(b, 3) + synthlib_acc(low);
+    return synthlib_move(b >> 2);
 }
 
 // notes §16: three all-pass stages on one F and k, their output fed back to the input; peak or notch
-static tNl3Word allpass3_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x, bool notch) {
-    tNl3Acc  a    = nl3_mul(notch ? (tNl3Word)0xA00000 - 0x1000000 : (tNl3Word)0x933333 - 0x1000000, c->fbw) + nl3_acc(NL3_WORD_MAX);
-    tNl3Acc  b    = nl3_mul(x, nl3_move(a)) >> 4;
-    tNl3Word dry  = nl3_move(b);
+static tSynthLibWord allpass3_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x, bool notch) {
+    tSynthLibAcc  a    = synthlib_mul(notch ? (tSynthLibWord)0xA00000 - 0x1000000 : (tSynthLibWord)0x933333 - 0x1000000, c->fbw) + synthlib_acc(SYNTHLIB_WORD_MAX);
+    tSynthLibAcc  b    = synthlib_mul(x, synthlib_move(a)) >> 4;
+    tSynthLibWord dry  = synthlib_move(b);
 
-    b        += notch ? nl3_mul(f->backW, c->fbw) : -nl3_mul(f->backW, c->fbw);
-    tNl3Word prev = f->inW[0];
+    b        += notch ? synthlib_mul(f->backW, c->fbw) : -synthlib_mul(f->backW, c->fbw);
+    tSynthLibWord prev = f->inW[0];
 
-    f->inW[0] = nl3_move(b);
-    b        += nl3_acc(prev);
+    f->inW[0] = synthlib_move(b);
+    b        += synthlib_acc(prev);
     b       >>= 1;
 
     for (int s = 0; s < 3; s++) {
-        tNl3Word band = f->bandW[s];
+        tSynthLibWord band = f->bandW[s];
 
-        a           = nl3_acc(f->lowW[s]) + nl3_mul(c->fw, band) + nl3_mul(c->fw, band);
+        a           = synthlib_acc(f->lowW[s]) + synthlib_mul(c->fw, band) + synthlib_mul(c->fw, band);
         b          -= a;
-        f->lowW[s]  = nl3_move(a);
-        b          -= nl3_mul(c->kw, band) + nl3_mul(c->kw, band);
-        tNl3Word t    = nl3_move(b);
+        f->lowW[s]  = synthlib_move(a);
+        b          -= synthlib_mul(c->kw, band) + synthlib_mul(c->kw, band);
+        tSynthLibWord t    = synthlib_move(b);
 
-        b           = nl3_acc(band) + nl3_mul(c->fw, t) + nl3_mul(c->fw, t);
-        a          += nl3_acc(t);
-        f->bandW[s] = nl3_move(b);
-        tNl3Word y1   = nl3_move(b);
+        b           = synthlib_acc(band) + synthlib_mul(c->fw, t) + synthlib_mul(c->fw, t);
+        a          += synthlib_acc(t);
+        f->bandW[s] = synthlib_move(b);
+        tSynthLibWord y1   = synthlib_move(b);
 
-        a          -= nl3_mul(y1, c->kw) + nl3_mul(y1, c->kw);
+        a          -= synthlib_mul(y1, c->kw) + synthlib_mul(y1, c->kw);
         b           = a;
     }
 
-    f->backW  = nl3_move(b);
+    f->backW  = synthlib_move(b);
 
     if (notch) {
-        b = nl3_asl(b + nl3_acc(dry), 3);
+        b = synthlib_asl(b + synthlib_acc(dry), 3);
     } else {
-        b = nl3_asl(b, 4);
+        b = synthlib_asl(b, 4);
     }
-    return nl3_move(b >> 2);
+    return synthlib_move(b >> 2);
 }
 
 // notes §12: the 6 dB highpass, step by step as the instrument computes it
-static tNl3Word hp6_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Acc  b       = nl3_round(nl3_mul(nl3_move(nl3_acc(x) >> 4), c->n2w));
-    tNl3Word x0      = f->bandW[0];
-    tNl3Word y0      = c->fw;
-    tNl3Word x1      = c->kw;
-    tNl3Acc  a       = nl3_acc(f->lowW[0]) + nl3_mul(y0, x0) + nl3_mul(y0, x0);
+static tSynthLibWord hp6_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibAcc  b       = synthlib_round(synthlib_mul(synthlib_move(synthlib_acc(x) >> 4), c->n2w));
+    tSynthLibWord x0      = f->bandW[0];
+    tSynthLibWord y0      = c->fw;
+    tSynthLibWord x1      = c->kw;
+    tSynthLibAcc  a       = synthlib_acc(f->lowW[0]) + synthlib_mul(y0, x0) + synthlib_mul(y0, x0);
 
     b          -= a;
-    f->lowW[0]  = nl3_move(a);
-    a           = nl3_mul(x0, x0);
-    tNl3Word y1      = nl3_move(a);
+    f->lowW[0]  = synthlib_move(a);
+    a           = synthlib_mul(x0, x0);
+    tSynthLibWord y1      = synthlib_move(a);
 
-    a           = nl3_mul(x0, y1);
-    x0          = nl3_move(a);
-    a          -= nl3_mul(x1, x0);
-    y1          = nl3_move(a);
-    a          -= nl3_mul(y1, y0);
+    a           = synthlib_mul(x0, y1);
+    x0          = synthlib_move(a);
+    a          -= synthlib_mul(x1, x0);
+    y1          = synthlib_move(a);
+    a          -= synthlib_mul(y1, y0);
     x0          = f->bandW[0];
-    a          += nl3_mul(x1, x0);
+    a          += synthlib_mul(x1, x0);
     b          -= a;
     b          -= a;
-    tNl3Word t       = nl3_move(b);
-    tNl3Word bandWas = f->bandW[0];
+    tSynthLibWord t       = synthlib_move(b);
+    tSynthLibWord bandWas = f->bandW[0];
 
-    b           = nl3_acc(bandWas) + nl3_mul(y0, t) + nl3_mul(y0, t);
-    f->bandW[0] = nl3_move(b);
-    b          += nl3_acc(bandWas);
+    b           = synthlib_acc(bandWas) + synthlib_mul(y0, t) + synthlib_mul(y0, t);
+    f->bandW[0] = synthlib_move(b);
+    b          += synthlib_acc(bandWas);
     b         >>= 1;
-    b          -= nl3_mul(c->n2w, t);
-    tNl3Acc  o       = nl3_round(nl3_mul(nl3_move(b), c->gainw));
+    b          -= synthlib_mul(c->n2w, t);
+    tSynthLibAcc  o       = synthlib_round(synthlib_mul(synthlib_move(b), c->gainw));
 
-    o           = nl3_asl(o, 4);
-    return nl3_move(o >> 2);
+    o           = synthlib_asl(o, 4);
+    return synthlib_move(o >> 2);
 }
 
 // notes §15: the parallel lowpass and highpass in floating point
@@ -689,29 +689,29 @@ double nl3_filter_process(tNl3Filter * f, const tNl3FilterCoeffs * c, double x) 
 // ------------------------------------------------------------------------------------------------ fixed
 
 // notes §3: the stage as the chip runs it; b holds u on entry and leaves u - low - damping
-static tNl3Word stage_fixed(tNl3Word * low, tNl3Word * band, tNl3Word f, tNl3Word k, tNl3Acc * b, tNl3Acc * bandAcc) {
-    tNl3Word x0   = *band;
-    tNl3Acc  a    = nl3_acc(*low) + nl3_mul(f, x0);
+static tSynthLibWord stage_fixed(tSynthLibWord * low, tSynthLibWord * band, tSynthLibWord f, tSynthLibWord k, tSynthLibAcc * b, tSynthLibAcc * bandAcc) {
+    tSynthLibWord x0   = *band;
+    tSynthLibAcc  a    = synthlib_acc(*low) + synthlib_mul(f, x0);
 
     *b   -= a;
-    *low  = nl3_move(a);
-    a     = nl3_mul(x0, x0);
-    tNl3Word y1   = nl3_move(a);
+    *low  = synthlib_move(a);
+    a     = synthlib_mul(x0, x0);
+    tSynthLibWord y1   = synthlib_move(a);
 
-    a     = nl3_mul(x0, y1);
-    tNl3Word b3   = nl3_move(a);
+    a     = synthlib_mul(x0, y1);
+    tSynthLibWord b3   = synthlib_move(a);
 
-    a    -= nl3_mul(k, b3);
-    y1    = nl3_move(a);
-    a    += nl3_mul(k, x0);
-    a    -= nl3_mul(y1, f);
+    a    -= synthlib_mul(k, b3);
+    y1    = synthlib_move(a);
+    a    += synthlib_mul(k, x0);
+    a    -= synthlib_mul(y1, f);
     *b   -= a;
-    a     = nl3_acc(x0) >> 2;
-    tNl3Word high = nl3_move(*b);
+    a     = synthlib_acc(x0) >> 2;
+    tSynthLibWord high = synthlib_move(*b);
 
-    a    += nl3_mul(f, high);
-    a     = nl3_asl(a, 2);
-    *band = nl3_move(a);
+    a    += synthlib_mul(f, high);
+    a     = synthlib_asl(a, 2);
+    *band = synthlib_move(a);
 
     if (bandAcc != NULL) {
         *bandAcc = a;   // notes §10: the next stage takes it before it is limited
@@ -720,97 +720,97 @@ static tNl3Word stage_fixed(tNl3Word * low, tNl3Word * band, tNl3Word f, tNl3Wor
 }
 
 // notes §1: the input averaged over the two stored words, from a pre-shifted accumulator
-static tNl3Acc smooth_fixed(tNl3Word * in, tNl3Word * mean, tNl3Acc b) {
-    tNl3Word prev = *in;
+static tSynthLibAcc smooth_fixed(tSynthLibWord * in, tSynthLibWord * mean, tSynthLibAcc b) {
+    tSynthLibWord prev = *in;
 
-    *in   = nl3_move(b);
-    b    += nl3_acc(prev);
+    *in   = synthlib_move(b);
+    b    += synthlib_acc(prev);
     b   >>= 1;
-    tNl3Word m    = *mean;
+    tSynthLibWord m    = *mean;
 
-    *mean = nl3_move(b);
-    b    += nl3_acc(m);
+    *mean = synthlib_move(b);
+    b    += synthlib_acc(m);
     return b >> 2;
 }
 
 // notes §3: the output word: x1 = limit(b), times the gain rounded, up 32, down 4
-static tNl3Word out_fixed(tNl3Acc b, tNl3Word gain) {
-    tNl3Acc o = nl3_round(nl3_mul(nl3_move(b), gain));
+static tSynthLibWord out_fixed(tSynthLibAcc b, tSynthLibWord gain) {
+    tSynthLibAcc o = synthlib_round(synthlib_mul(synthlib_move(b), gain));
 
-    o = nl3_asl(o, 5);
-    return nl3_move(o >> 2);
+    o = synthlib_asl(o, 5);
+    return synthlib_move(o >> 2);
 }
 
 // notes §11: the 6 dB lowpass, step by step as the instrument computes it
-static tNl3Word lp6_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Acc  b  = nl3_acc(x) >> 4;
-    tNl3Word x1 = f->inW[0];
+static tSynthLibWord lp6_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibAcc  b  = synthlib_acc(x) >> 4;
+    tSynthLibWord x1 = f->inW[0];
 
-    f->inW[0]   = nl3_move(b);
-    b          += nl3_acc(x1);
+    f->inW[0]   = synthlib_move(b);
+    b          += synthlib_acc(x1);
     b         >>= 1;
-    tNl3Word x0 = f->bandW[0];
-    tNl3Word y0 = c->fw;
-    tNl3Word n1 = f->lowW[0];
-    tNl3Acc  a  = nl3_asl(nl3_acc(f->lowW[0]), 1);
+    tSynthLibWord x0 = f->bandW[0];
+    tSynthLibWord y0 = c->fw;
+    tSynthLibWord n1 = f->lowW[0];
+    tSynthLibAcc  a  = synthlib_asl(synthlib_acc(f->lowW[0]), 1);
 
     x1          = c->kw;
-    a          += nl3_mul(y0, x0);
-    a          += nl3_mul(y0, x0);
+    a          += synthlib_mul(y0, x0);
+    a          += synthlib_mul(y0, x0);
     b          -= a;
     a         >>= 1;
-    f->lowW[0]  = nl3_move(a);
-    a           = nl3_mul(x0, x0);
-    tNl3Word y1 = nl3_move(a);
+    f->lowW[0]  = synthlib_move(a);
+    a           = synthlib_mul(x0, x0);
+    tSynthLibWord y1 = synthlib_move(a);
 
-    a           = nl3_mul(x0, y1);
-    x0          = nl3_move(a);
-    a          -= nl3_mul(x1, x0);
-    y1          = nl3_move(a);
-    a          -= nl3_mul(y1, y0);
+    a           = synthlib_mul(x0, y1);
+    x0          = synthlib_move(a);
+    a          -= synthlib_mul(x1, x0);
+    y1          = synthlib_move(a);
+    a          -= synthlib_mul(y1, y0);
     x0          = f->bandW[0];
-    a          += nl3_mul(x1, x0);
+    a          += synthlib_mul(x1, x0);
     b          -= a;
     y1          = n1;
     b          -= a;
-    a           = nl3_acc(f->lowW[0]) + nl3_acc(y1);
-    tNl3Word t  = nl3_move(b);
+    a           = synthlib_acc(f->lowW[0]) + synthlib_acc(y1);
+    tSynthLibWord t  = synthlib_move(b);
 
-    b           = nl3_acc(x0);
+    b           = synthlib_acc(x0);
     x0          = t;
-    b          += nl3_mul(y0, x0);
-    b          += nl3_mul(y0, x0);
-    f->bandW[0] = nl3_move(b);
-    x0          = nl3_move(b);
-    a          -= nl3_mul(x0, c->n2w);
-    tNl3Acc  o  = nl3_round(nl3_mul(nl3_move(a), c->gainw));
+    b          += synthlib_mul(y0, x0);
+    b          += synthlib_mul(y0, x0);
+    f->bandW[0] = synthlib_move(b);
+    x0          = synthlib_move(b);
+    a          -= synthlib_mul(x0, c->n2w);
+    tSynthLibAcc  o  = synthlib_round(synthlib_mul(synthlib_move(a), c->gainw));
 
-    o           = nl3_asl(o, 4);
-    return nl3_move(o >> 2);
+    o           = synthlib_asl(o, 4);
+    return synthlib_move(o >> 2);
 }
 
-tNl3Word nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tNl3Word x) {
-    tNl3Acc b;
+tSynthLibWord nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tSynthLibWord x) {
+    tSynthLibAcc b;
 
     switch (c->mode) {
         case eNl3FilterLp24:
-            b = smooth_fixed(&f->inW[0], &f->meanW[0], nl3_acc(x) >> 2);
+            b = smooth_fixed(&f->inW[0], &f->meanW[0], synthlib_acc(x) >> 2);
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            b = smooth_fixed(&f->inW[1], &f->meanW[1], nl3_asl(nl3_acc(f->lowW[0]), 1) >> 3);
+            b = smooth_fixed(&f->inW[1], &f->meanW[1], synthlib_asl(synthlib_acc(f->lowW[0]), 1) >> 3);
             (void)stage_fixed(&f->lowW[1], &f->bandW[1], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_asl(nl3_acc(f->lowW[1]), 1), c->gainw);
+            return out_fixed(synthlib_asl(synthlib_acc(f->lowW[1]), 1), c->gainw);
 
         case eNl3FilterHp12:
-            b = nl3_mul(c->n2w, nl3_move(nl3_acc(x) >> 5)) >> 1;
+            b = synthlib_mul(c->n2w, synthlib_move(synthlib_acc(x) >> 5)) >> 1;
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_asl(b, 1), c->gainw);
+            return out_fixed(synthlib_asl(b, 1), c->gainw);
 
         case eNl3FilterHp24:
-            b = nl3_mul(c->n2w, nl3_move(nl3_acc(x) >> 2)) >> 1;
+            b = synthlib_mul(c->n2w, synthlib_move(synthlib_acc(x) >> 2)) >> 1;
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            b = nl3_mul(c->n2w, nl3_move(nl3_asl(b, 1) >> 3)) >> 1;
+            b = synthlib_mul(c->n2w, synthlib_move(synthlib_asl(b, 1) >> 3)) >> 1;
             (void)stage_fixed(&f->lowW[1], &f->bandW[1], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_asl(b, 1), c->gainw);
+            return out_fixed(synthlib_asl(b, 1), c->gainw);
 
         case eNl3FilterLp6:
             return lp6_fixed(f, c, x);
@@ -835,53 +835,53 @@ tNl3Word nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * c, tN
 
         case eNl3FilterBp24:   // notes §10: two band-pass stages, the first's band into the second
         {
-            tNl3Acc  bandAcc = 0;
-            tNl3Acc  cur     = nl3_mul(nl3_move(nl3_acc(x) >> 2), c->n2w);
-            tNl3Word prev    = f->inW[0];
+            tSynthLibAcc  bandAcc = 0;
+            tSynthLibAcc  cur     = synthlib_mul(synthlib_move(synthlib_acc(x) >> 2), c->n2w);
+            tSynthLibWord prev    = f->inW[0];
 
-            f->inW[0] = nl3_move(cur);
-            b         = (cur + nl3_acc(prev)) >> 1;
+            f->inW[0] = synthlib_move(cur);
+            b         = (cur + synthlib_acc(prev)) >> 1;
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, &bandAcc);
-            cur       = nl3_mul(nl3_move(bandAcc >> 3), c->n2w);
+            cur       = synthlib_mul(synthlib_move(bandAcc >> 3), c->n2w);
             prev      = f->inW[1];
-            f->inW[1] = nl3_move(cur);
-            b         = (cur + nl3_acc(prev)) >> 1;
+            f->inW[1] = synthlib_move(cur);
+            b         = (cur + synthlib_acc(prev)) >> 1;
             (void)stage_fixed(&f->lowW[1], &f->bandW[1], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_acc(f->bandW[1]), c->gainw);
+            return out_fixed(synthlib_acc(f->bandW[1]), c->gainw);
         }
 
         case eNl3FilterBp12:   // notes §9
         {
-            tNl3Acc  cur  = nl3_mul(nl3_move(nl3_acc(x) >> 5), c->n2w);
-            tNl3Word prev = f->inW[0];
+            tSynthLibAcc  cur  = synthlib_mul(synthlib_move(synthlib_acc(x) >> 5), c->n2w);
+            tSynthLibWord prev = f->inW[0];
 
-            f->inW[0] = nl3_move(cur);
-            b         = (cur + nl3_acc(prev)) >> 1;
+            f->inW[0] = synthlib_move(cur);
+            b         = (cur + synthlib_acc(prev)) >> 1;
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_acc(f->bandW[0]), c->gainw);
+            return out_fixed(synthlib_acc(f->bandW[0]), c->gainw);
         }
 
         case eNl3FilterLpBpPar:   // notes §20: in floating point for now
         case eNl3FilterHpLpSer:
         case eNl3FilterBpBpPar:
         case eNl3FilterBp6:       // notes §19: in floating point for now
-            return nl3_word(nl3_filter_process(f, c, nl3_word_value(x)));
+            return synthlib_word(nl3_filter_process(f, c, synthlib_word_value(x)));
 
         case eNl3FilterDistLp:     // notes §17: the stage in the instrument's arithmetic, the distortion as in floating point
         {
-            tNl3Acc o;
+            tSynthLibAcc o;
 
-            b = smooth_fixed(&f->inW[0], &f->meanW[0], nl3_acc(x) >> 3);
+            b = smooth_fixed(&f->inW[0], &f->meanW[0], synthlib_acc(x) >> 3);
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            o = nl3_asl(nl3_round(nl3_mul(nl3_move(nl3_asl(nl3_acc(f->lowW[0]), 1)), c->gainw)), 3);
-            return nl3_word(dist_lp(nl3_word_value(nl3_move(o)), c->dist));
+            o = synthlib_asl(synthlib_round(synthlib_mul(synthlib_move(synthlib_asl(synthlib_acc(f->lowW[0]), 1)), c->gainw)), 3);
+            return synthlib_word(dist_lp(synthlib_word_value(synthlib_move(o)), c->dist));
         }
 
         case eNl3FilterLp12:
         default:
-            b = smooth_fixed(&f->inW[0], &f->meanW[0], nl3_acc(x) >> 5);
+            b = smooth_fixed(&f->inW[0], &f->meanW[0], synthlib_acc(x) >> 5);
             (void)stage_fixed(&f->lowW[0], &f->bandW[0], c->fw, c->kw, &b, NULL);
-            return out_fixed(nl3_asl(nl3_acc(f->lowW[0]), 1), c->gainw);
+            return out_fixed(synthlib_asl(synthlib_acc(f->lowW[0]), 1), c->gainw);
     }
 }
 
@@ -899,8 +899,8 @@ void nl3_noise_coeffs(double shape, double * f, double * k) {
 // osc notes §20: Osc 2 Noise's filter - the cutoff word pi/16 of the oscillator's increment, the damping from Shape
 // (resonance), the normalisation read straight from the table
 void nl3_noise2_coeffs(double increment, double shape, double * f, double * k, double * n) {
-    double w = (M_PI / 16.0) * fmin(nl3_word_value(NL3_WORD_MAX), fmax(0.0, increment));
-    double d = 1.0234375 - fmin(nl3_word_value(NL3_WORD_MAX), fmax(0.0, shape));
+    double w = (M_PI / 16.0) * fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, increment));
+    double d = 1.0234375 - fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, shape));
     double q = d * d;
     int    i = (int)fmin((double)NORM_LAST, floor(((4.0 * w * w) + (q * w)) * 128.0));
 

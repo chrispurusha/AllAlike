@@ -142,6 +142,24 @@ void z1_mod_eg_gate(tZ1ModEg * eg, const tZ1ModEgSound * sound, bool on, double 
     }
 }
 
+// voices notes §48: the attack just started goes on from `value` (level x gain) - never below where a fresh note
+// starts - and takes only the share of its time still to go, as a rate-based envelope would
+void z1_mod_eg_start_at(tZ1ModEg * eg, const tZ1ModEgSound * sound, double value) {
+    if ((eg->stage != eZ1ModEgAttack) || (eg->gain <= 0.0)) {
+        return;
+    }
+    double now  = value / eg->gain;
+    double span = eg->to - sound->start;
+
+    now       = (span >= 0.0) ? fmax(now, sound->start) : fmin(now, sound->start);
+
+    if (fabs(span) > 1e-9) {
+        eg->length *= fmin(1.0, fmax(0.0, (eg->to - now) / span));
+    }
+    eg->level = eg->from = now;
+    eg->value = now * eg->gain;
+}
+
 // notes §2: every segment eases out, (1 - (1 - u)^2) of the way from where it began
 double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms) {
     while ((ms > 0.0) && (eg->stage != eZ1ModEgIdle) && (eg->stage != eZ1ModEgSustain) && (eg->stage != eZ1ModEgDone)) {

@@ -21,6 +21,7 @@ Against the instrument:
 - Attack 127 reads 19.1 s by the law against about 13 s measured once
 
 ## First
+- Tails: swap two voice sets at a change of sound instead of copying about 1.4 MB (voices, the fixed set, the effects) on the audio thread - ProphAlike plugin notes §18 (2026-12-16); matters most on the MPC
 - CPU on the MPC (owner 2026-12-11): Sn2Alike uses a lot of it there - profile and cut it
 - **Fixed-point option** - BUILT 2026-11-22; its words are the instrument's own (sn2Twin notes §8). Still to do: aftertouch, VCO drift, Constant Gate (no program uses it; on the instrument it sounds from the moment it is loaded)
 - LFO settings by the instrument's names (owner 11-22): Freewheel/Keysync (done), delay sync, delay fade/gate, delay fade in/out, sync on/off - check each against the panel and program bytes (Delay Trigger bytes 169/179 are still unread)

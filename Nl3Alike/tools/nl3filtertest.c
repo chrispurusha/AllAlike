@@ -25,7 +25,7 @@ int main(int argc, char ** argv) {
         double x = (i == 0) ? IMPULSE : 0.0;
 
         // the filter leaves a quarter of its input at DC
-        h[i] = 4.0 * (fixed ? nl3_word_value(nl3_filter_process_fixed(&f, &c, nl3_word(x))) : nl3_filter_process(&f, &c, x)) / IMPULSE;
+        h[i] = 4.0 * (fixed ? synthlib_word_value(nl3_filter_process_fixed(&f, &c, synthlib_word(x))) : nl3_filter_process(&f, &c, x)) / IMPULSE;
     }
 
     for (double hz = 40.0; hz < 20000.0; hz *= 1.1) {

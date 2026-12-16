@@ -86,7 +86,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - The 1 kHz leak (−96 dBFS with a note sounding): decide whether to model it
 
 ## Plug-in
-- Value text in real units (times, rates, semitones) where the laws are measured; the panel shows raw values now, as the instrument does
 - SynthLib: maximise the C and reduce the C++ (CT 2026-10-21) - port src/fileBrowser.cpp, bankBrowser.cpp and prefs.cpp to C; the VST3 wrapper and views stay C++/Obj-C++ as the SDK requires
 
 ## DO NOT RE-TRY

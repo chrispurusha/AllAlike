@@ -24,7 +24,7 @@ The order matters: the low-pass integrates the band-pass computed in the same sa
 ## §5. Cutoff law
 The cutoff target at resonance 0 is a table of the 100 Cutoff steps - about a semitone a step above step 10,
 irregular below it. Between steps (modulation) it is interpolated linearly for now; the instrument computes finer
-values, not yet known.
+values, not yet known. On the Z1 the table is scaled by 1.893 (§12).
 
 ## §6. Resonance
 Resonance sets three targets at once: the damping (-1 at 0, falling to about -0.0005 at 99), an input gain that holds
@@ -74,3 +74,19 @@ semitone a step (above step 10, where A000 was checked) but not below it: A36 Cl
 (2026-12-15, resonance 0): Cutoff 10/20/40 tracked down to a product of 46, 41, 38.6 (all exact), 37.5 (26, a
 transition) and 36.5 (0); Cutoff 0 tracked up 12/24/36 keys gives 73, 147, 295; Cutoff 2, 4, 10 up 12 keys give
 79, 85, 107. With resonance the lift (§6) multiplies the result: Club Bass at keys 31-36 within 1 of the words.
+
+## §12. The Z1's own constants
+The structure (§4) is the Prophecy's, but the Z1 sets it differently. Measured on the Z1 itself (2026-12-16): an INIT
+program playing a plain saw at key 36 through Filter 1 alone, every tenth Cutoff step at Resonance 0, 50 and 99 as
+LPF, HPF, BPF and BRF, and Resonance 0, 10 .. 90, 99 at Cutoff 40 and 60. The cutoff coefficient comes from each
+take's LPF/HPF ratio, which is F^2/|1 - z^-1|^2 whatever the damping or the source; the damping and input gain from
+fitting the filter's responses against HPF at Cutoff 0 (which passes everything). Every take fits this structure to
+within 0.02-0.15 dB, with:
+- the cutoff target 1.893 times the table (§5) at every step from 10 to 99, a constant 11 semitones (`CUTOFF_SCALE`);
+- the lift its own curve, 1.80 at Resonance 99 against the Prophecy's 2.41, the same at both cutoffs;
+- the damping 0.631 of the Prophecy's at every step;
+- the input gain the Prophecy's up to 70, then 1.4 dB lower at 80 and 2.5 dB lower at 90; -24.0 dB at 99.
+With these the plug-in gives the Z1's coefficients within 1%, its damping within 3% and its level within 1 dB, except
+the content above about 15 kHz (HPF/BPF at Cutoff 99, a resonance there), which is the oscillator's and the output's,
+not the filter's. Filter 2 runs the same code and was checked the same way (Cutoff 20, 50, 80 at Resonance 0, 50,
+90, through PARA and Amp 2): within 0.5% of the Z1's coefficients and its gain.

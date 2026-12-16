@@ -10,7 +10,12 @@
 5. **The Chorus's sum**: Mix2-1A at its default level 100 on both inputs gives the average of L and R (measured 0.98).
 6. **Engines**: each instance creates an engine; a process holds at most 32, and the 33rd create fails,
    which a host reports as a plug-in that would not load.
-7. **Dial text** is the wire value 0-127 for now.
+7. **Dial text** is in its unit wherever the engine library knows the law, asked of `g2am_param_text()` so there is no
+   second copy of it here (2026-12-16): the Phaser's and Flanger's Rate in Hz, the Chorus's Detune as its LFO rate in
+   Hz (before the small per-instance trim, so two Choruses may run up to a quarter apart), its Amount as the taps'
+   share in %, and the Flanger's Range as the sweep's deepest delay in ms. The host's parameter text and the panel
+   (its `units` hook, shown while a dial is dragged too) use the same call. The two Feedbacks stay 0-127: no law
+   is named for them yet.
 8. **State**: the wrapper saves the parameters; the plug-in's own block is a four-byte marker kept for later use.
 9. **The editor** is SynthLib's panel view drawing SynthLib's table-driven panel, `synthlibPanelUi` (§15).
 10. **Refusals** from the engine library while building are a fault in this file, never the user's: logged to
