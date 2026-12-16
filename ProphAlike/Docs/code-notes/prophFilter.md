@@ -65,8 +65,12 @@ Input Trim (0..99) scales the resonance's input gain (§6): the gain's 16-bit pa
 logged word at resonance 90 and the end points at resonance 0 (2026-12-12).
 
 ## §11. Modulation
-Modulation moves the Cutoff step, not the frequency: the cutoff target is the same table (§5) read at Cutoff plus
-the modulation in steps - so at and below step 0 the target is 0, and in the table's upper part a step is about a
-semitone. Past step 99 it carries on a semitone a step, and the target never exceeds 0x236B (9067) before the
-resonance's lift. Checked against the instrument's words for key tracking (exact) and for EG, LFO and source
-modulation of program A000.
+Modulation scales the Cutoff's own value (§5) in pitch: target = base(Cutoff) x 2^(m/12), m the modulation in steps
+(EG, LFO, source and key tracking together), and a result below 37.4 is 0 - the filter closes. Cutoff 0, which is 0
+unmodulated, counts as 36.6 once modulated. The target never exceeds 0x236B (9067) before the resonance's lift.
+Until 2026-12-15 modulation was read as steps through the table (base(Cutoff + m)), which agrees where the table is a
+semitone a step (above step 10, where A000 was checked) but not below it: A36 Club Bass, Cutoff 34 tracked down
+-50 below key 60, kept sounding at C1 and C0 where the instrument has closed. Measured on the reference's DSP2 C73
+(2026-12-15, resonance 0): Cutoff 10/20/40 tracked down to a product of 46, 41, 38.6 (all exact), 37.5 (26, a
+transition) and 36.5 (0); Cutoff 0 tracked up 12/24/36 keys gives 73, 147, 295; Cutoff 2, 4, 10 up 12 keys give
+79, 85, 107. With resonance the lift (§6) multiplies the result: Club Bass at keys 31-36 within 1 of the words.

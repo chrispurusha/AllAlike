@@ -77,6 +77,7 @@
 #define MAX_FOLDER_FILES       (4096)
 #define START_COLOUR           {0.95, 0.80, 0.25}
 #define PROTECT_COLOUR         {0.80, 0.55, 0.85}
+#define PLAYHEAD_COLOUR        {0.95, 0.95, 0.95}
 #define OUTSIDE_COLOUR         {0.07, 0.07, 0.08}    // notes §12: the parts of the view that do not play
 #define TAB_COLOUR_TEXT_OFF    {0.40, 0.40, 0.42}
 #define MUTE_ON_COLOUR         {0.95, 0.55, 0.25}
@@ -567,19 +568,32 @@ static void wave_marker(double x, tRgb colour, double width) {
 
 static struct {
     const tEmuSample * sample;
+    const tEmuSample * right;   // notes §26: a pair's right-hand sample, or NULL
     const float *      data;
     uint32_t           frames;
     float              lo[2][WAVE_COLUMNS], hi[2][WAVE_COLUMNS];
 } gLane[LANES_MAX];
 
-static const float * lane_peaks(int lane, const tEmuSample * s, int channel, bool high) {
-    if ((gLane[lane].sample != s) || (gLane[lane].data != s->data[0]) || (gLane[lane].frames != s->frames)) {
+#define PAIR_PAN    (0.3)      // notes §26: panned at least this far apart, each way
+
+// notes §26: two mono zones that are one stereo sound - the same keys and velocities, panned apart, equally long
+static bool stereo_pair(const tEmuZone * a, const tEmuZone * b) {
+    const tEmuSample * l = a->sample, * r = b->sample;
+
+    return (l != NULL) && (r != NULL) && (l != r) && (l->channels == 1) && (r->channels == 1) && (l->frames == r->frames)
+           && (a->keyLow == b->keyLow) && (a->keyHigh == b->keyHigh) && (a->velLow == b->velLow) && (a->velHigh == b->velHigh)
+           && (a->pan * b->pan < 0.0) && (fabs(a->pan) >= PAIR_PAN) && (fabs(b->pan) >= PAIR_PAN);
+}
+
+static const float * lane_peaks(int lane, const tEmuSample * s, const tEmuSample * right, int channel, bool high) {
+    if ((gLane[lane].sample != s) || (gLane[lane].right != right) || (gLane[lane].data != s->data[0]) || (gLane[lane].frames != s->frames)) {
         gLane[lane].sample = s;
+        gLane[lane].right  = right;
         gLane[lane].data   = s->data[0];
         gLane[lane].frames = s->frames;
 
         for (int c = 0; c < 2; c++) {
-            const float * data = s->data[(s->channels == 2) ? c : 0];
+            const float * data = (right != NULL) ? ((c == 0) ? s->data[0] : right->data[0]) : s->data[(s->channels == 2) ? c : 0];
 
             for (int i = 0; i < WAVE_COLUMNS; i++) {
                 uint64_t a = ((uint64_t)s->frames * (uint64_t)i) / WAVE_COLUMNS;
@@ -609,27 +623,56 @@ static void key_name(int key, char * out, size_t size) {
 }
 
 static void draw_struck_zones(const tEmuPreset * preset, const char * presetText) {
-    static const tRgb kVoice[] = {{0.45, 0.75, 0.95}, {0.95, 0.70, 0.35}, {0.55, 0.90, 0.55}, {0.90, 0.55, 0.85}};
+    static const tRgb kVoice[]          = {{0.45, 0.75, 0.95}, {0.95, 0.70, 0.35}, {0.55, 0.90, 0.55}, {0.90, 0.55, 0.85}};
     uint8_t           note, velocity;
     const tEmuZone *  hit[LANES_MAX];
-    int               hits = 0, more = 0;
+    const tEmuZone *  pairOf[LANES_MAX] = {NULL};   // notes §26: the right-hand zone drawn in the same lane
+    const tEmuZone *  all[EMU_BANK_MAX_ZONES / 8];
+    int               hits = 0, more = 0, found = 0, zones = 0;
     char              text[700], key[8];
 
     gHost->struck(gUser, gLayer, &note, &velocity);
 
-    for (uint32_t z = 0; z < preset->zoneCount; z++) {
+    for (uint32_t z = 0; (z < preset->zoneCount) && (found < (int)(sizeof(all) / sizeof(all[0]))); z++) {
         if (ua_bank_zone_sounds(&preset->zone[z], note, velocity, false)) {
-            if (hits < LANES_MAX) {
-                hit[hits++] = &preset->zone[z];
-            } else {
-                more++;
+            all[found++] = &preset->zone[z];
+        }
+    }
+
+    zones = found;
+
+    for (int a = 0; a < found; a++) {   // notes §26: a stereo pair takes one lane, the left-panned zone first
+        const tEmuZone * left = all[a], * right = NULL;
+
+        if (left == NULL) {
+            continue;
+        }
+
+        for (int b = a + 1; (b < found) && (right == NULL); b++) {
+            if ((all[b] != NULL) && stereo_pair(left, all[b])) {
+                right  = all[b];
+                all[b] = NULL;
             }
+        }
+
+        if ((right != NULL) && (left->pan > right->pan)) {
+            const tEmuZone * swap = left;
+
+            left  = right;
+            right = swap;
+        }
+
+        if (hits < LANES_MAX) {
+            pairOf[hits] = right;
+            hit[hits++]  = left;
+        } else {
+            more++;
         }
     }
 
     key_name(note, key, sizeof(key));
-    snprintf(text, sizeof(text), "%s   -   %s vel %u: %d zone%s%s", presetText, key, velocity, hits + more, ((hits + more) == 1) ? "" : "s",
-             (more > 0) ? " (the first 4 shown)" : "");
+    snprintf(text, sizeof(text), "%s   -   %s vel %u: %d zone%s%s", presetText, key, velocity, zones, (zones == 1) ? "" : "s",
+             (more > 0) ? " (the first 4 lanes shown)" : "");
     fit_text(text, 11.0, gWaveRect.size.w - 12.0);
     set_rgb_colour((tRgb){0.9, 0.9, 0.9});
     render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, gWaveRect.coord.y + 3.0}, {0.0, 11.0}}, text);
@@ -657,11 +700,12 @@ static void draw_struck_zones(const tEmuPreset * preset, const char * presetText
             render_line(mainArea, (tCoord){x0, top}, (tCoord){x0, top + laneH - 1.0}, 1.0);
             render_line(mainArea, (tCoord){x1, top}, (tCoord){x1, top + laneH - 1.0}, 1.0);
         }
-        int                channels  = (s->channels == 2) ? 2 : 1;
+        const tEmuSample * right     = (pairOf[l] != NULL) ? pairOf[l]->sample : NULL;
+        int                channels  = ((s->channels == 2) || (right != NULL)) ? 2 : 1;
 
         for (int c = 0; c < channels; c++) {   // notes §24: under the lane's label, a strip and a zero line a channel
-            const float * lo = lane_peaks(l, s, c, false);
-            const float * hi = lane_peaks(l, s, c, true);
+            const float * lo = lane_peaks(l, s, right, c, false);
+            const float * hi = lane_peaks(l, s, right, c, true);
             double        mid, half;
 
             strip(top + LANE_LABEL_H, laneH - LANE_LABEL_H - 1.0, c, channels, &mid, &half);
@@ -676,13 +720,31 @@ static void draw_struck_zones(const tEmuPreset * preset, const char * presetText
             }
         }
 
+        double             playhead  = (gHost->bankPlayhead != NULL) ? gHost->bankPlayhead(gUser, gLayer, s) : -1.0;   // notes §25
+
+        if ((playhead < 0.0) && (right != NULL) && (gHost->bankPlayhead != NULL)) {
+            playhead = gHost->bankPlayhead(gUser, gLayer, right);
+        }
+
+        if ((playhead >= 0.0) && (playhead <= (double)s->frames)) {
+            double x = gWaveRect.coord.x + (gWaveRect.size.w * playhead / s->frames);
+
+            set_rgb_colour((tRgb)PLAYHEAD_COLOUR);
+            render_line(mainArea, (tCoord){x, top}, (tCoord){x, top + laneH - 1.0}, 1.5);
+        }
         char               lowKey[8], highKey[8], root[8];
 
         key_name(zone->keyLow, lowKey, sizeof(lowKey));
         key_name(zone->keyHigh, highKey, sizeof(highKey));
         key_name(zone->rootNote, root, sizeof(root));
-        snprintf(text, sizeof(text), "Voice %u  SL%03u  root %s  keys %s-%s  vel %d-%d%s", zone->voice + 1, s->number, root, lowKey, highKey,
-                 zone->velLow, zone->velHigh, s->looped ? "  looped" : "");
+
+        if (right != NULL) {   // notes §26
+            snprintf(text, sizeof(text), "Voice %u+%u  SL%03u+%03u (L+R)  root %s  keys %s-%s  vel %d-%d%s", zone->voice + 1, pairOf[l]->voice + 1, s->number,
+                     right->number, root, lowKey, highKey, zone->velLow, zone->velHigh, s->looped ? "  looped" : "");
+        } else {
+            snprintf(text, sizeof(text), "Voice %u  SL%03u  root %s  keys %s-%s  vel %d-%d%s", zone->voice + 1, s->number, root, lowKey, highKey,
+                     zone->velLow, zone->velHigh, s->looped ? "  looped" : "");
+        }
         set_rgb_colour((tRgb){0.8, 0.8, 0.8});
         render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, top + 1.0}, {0.0, 9.0}}, text);
     }
@@ -880,6 +942,14 @@ static void draw_waveform(void) {
         if ((protect >= (double)from) && (protect <= (double)to)) {
             wave_marker(gWaveRect.coord.x + ((protect - (double)from) * perFrame), (tRgb)PROTECT_COLOUR, 1.0);
         }
+    }
+    double playhead = (gHost->playhead != NULL) ? gHost->playhead(gUser, gLayer) : -1.0;   // notes §25
+
+    if ((playhead >= (double)from) && (playhead <= (double)to)) {
+        double x = gWaveRect.coord.x + ((playhead - (double)from) * perFrame);
+
+        set_rgb_colour((tRgb)PLAYHEAD_COLOUR);
+        render_line(mainArea, (tCoord){x, gWaveRect.coord.y}, (tCoord){x, gWaveRect.coord.y + WAVE_H}, 1.5);
     }
     snprintf(text, sizeof(text), "%.3f s   %.0f Hz   %s", s->frames / s->rate, s->rate, (s->channels == 2) ? "stereo" : "mono");
 

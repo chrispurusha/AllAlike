@@ -63,15 +63,16 @@ void proph_draw_set_patch(const char * path, int index); // this instance's file
 void proph_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none
 
 void proph_draw_open_patch(void);
-bool proph_draw_has_patch_file(void);                  // a file of one Single, which Save may overwrite
-void proph_draw_save_patch(bool chooseFile);           // false: over the current file, after a confirm
+bool proph_draw_has_patch_file(void);        // a file of one Single, which Save may overwrite
+void proph_draw_save_patch(bool chooseFile); // false: over the current file, after a confirm
 void proph_draw_init_patch(void);
+void proph_draw_rename(void);                // the File menu: edit the name, as a press on it does
 int proph_draw_preset(void);
-void proph_draw_load_preset_browser(void);             // notes §11: SynthLib's bank browser, A-D of 128
+void proph_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
 void proph_draw_store_preset_browser(void);
-void proph_draw_store_preset(int number);              // 0: back to the preset it came from; confirmed first
+void proph_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
 void proph_draw_revert_preset(void);
-void proph_draw_import_presets(bool folder);           // notes §12: all 512, after a confirm
+void proph_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void proph_draw_export_presets(void);
 
 #endif // __TI_DRAW_H__

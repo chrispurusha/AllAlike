@@ -71,7 +71,7 @@ fast wheel or bend moves once a block - 3 to 10 ms apart in Live. As Nl3Alike (2
 smoothing of them is not measured, so none is added.
 
 ## 18. Tails (2026-12-03)
-Global, Off by default, which is the instrument's behaviour (§15: a new sound starts with empty effects and the old
+Global, On by default (owner, 2026-12-15); Off is the instrument's behaviour (§15: a new sound starts with empty effects and the old
 notes stop). With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound.
 Every block keeps the sound, effects settings and gain it rendered with. A change of sound copies the whole voice engine and its effects
 into the tail with them, lets every note go into its release (sn2Voices notes §25), and then clears the live voices as before.
@@ -126,3 +126,8 @@ pause meets them at a different phase than it would have. That phase was never s
 depended on how long they waited - and a build that never sleeps renders bit-identically to the one before.
 
 Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).
+
+## 23. The host's transport (2026-12-16)
+The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
+tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
+in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).

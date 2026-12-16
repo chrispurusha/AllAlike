@@ -109,5 +109,6 @@ void os_cache_render(const tOsSample * s, bool reverse, double step, float * lef
 
 tOsCopyPlan os_cache_plan(const tOsSample * s, tOsCacheKey key);
 double os_cache_position(const tOsCacheEntry * e, uint32_t sourceFrame);   // a source frame (as played), in the copy
+double os_cache_source_frame(const tOsCacheEntry * e, double position);    // the other way: a copy's frame, as a source frame
 
 #endif // __OS_CACHE_H__

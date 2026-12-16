@@ -19,6 +19,7 @@
 #ifndef __OS_VOICE_H__
 #define __OS_VOICE_H__
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -72,13 +73,14 @@ typedef struct {
 } tOsVoice;
 
 typedef struct {
-    tOsVoice   voice[OS_VOICES];
-    double     hostRate;
-    uint32_t   started;
-    double     outL, outR;    // notes §4: the output gains (pan x volume), smoothed toward the parameters
-    bool       outSet;
-    tOsCache * cache;         // notes §7: NULL reads every note live
-    bool       offline;       // notes §12: a bounce - a missing copy is built before the note plays
+    tOsVoice       voice[OS_VOICES];
+    double         hostRate;
+    uint32_t       started;
+    double         outL, outR; // notes §4: the output gains (pan x volume), smoothed toward the parameters
+    bool           outSet;
+    tOsCache *     cache;      // notes §7: NULL reads every note live
+    bool           offline;    // notes §12: a bounce - a missing copy is built before the note plays
+    _Atomic double playhead;   // notes §15: the newest sounding note, in the sample's frames as played; -1 none
 } tOsVoices;
 
 void os_voices_init(tOsVoices * v, double hostRate);
@@ -102,6 +104,7 @@ uint32_t os_voices_protect_frame(const tOsSample * sample, const tOsPlay * play)
 
 // Adds into left and right
 void os_voices_render(tOsVoices * v, const tOsPlay * play, float * left, float * right, uint32_t frames);
+double os_voices_playhead(const tOsVoices * v);   // notes §15: for the panel, any thread
 
 // true if any sounding voice still plays something other than sample - what must stay in memory
 bool os_voices_use_other_than(const tOsVoices * v, const tOsSample * sample);

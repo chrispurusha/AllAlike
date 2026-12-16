@@ -51,7 +51,11 @@ the measurements on the hardware. Keep measurement findings in this document or 
   included (the sources the engine does not have yet give nothing).
 - **The VPM oscillator, OSC 1 and OSC 2** (`code-notes/prophVpmOsc.md`, 2026-12-15): phase modulation of a
   windowed, shaped carrier table, in the instrument's fixed point (word for word) and floating point; every control
-  by the instrument's laws, its modulation included (Modulator Level's EG keyboard tracking not yet).
+  by the instrument's laws, its modulation included.
+- **The pitch section, OSC 2 Standard and the remaining modulations** (2026-12-16, voices notes §33-§40,
+  modulators notes §8-§8a, plugin notes §24a): Pitch EG, bender ranges and steps, After Touch bend, Frequency Offset,
+  Pitch Slope, scales, the program's portamento, EG time key tracking and velocity, resonance, effect balance and
+  Chorus Depth modulation - each read off the reference's words.
 - **The MOD oscillator, OSC 2** (`code-notes/prophModOsc.md`, 2026-12-15): Ring, Cross and Sync in the instrument's
   fixed point (word for word) and floating point. F.B. is the voice's last filtered sample until the mixer's
   feedback bus exists.
@@ -69,6 +73,11 @@ the measurements on the hardware. Keep measurement findings in this document or 
 - **Wah, Chorus and Delay** (`src/prophFx.c`, fx notes, 2026-12-15): the program's own effects from the
   instrument's effects program - the wah's recursion exact, the delay and chorus read from its words and delay
   memory. They always run; the older effects section is out of the path. One voice by default, as the instrument.
+- **Distortion and Reverb** (`src/prophFx.c`, `prophFxProgram.inc`, fx notes §8-§13, 2026-12-16): the instrument's
+  REVERB effects program translated instruction by instruction, checked against its own run word for word, with the
+  host's coefficient laws for every control. Across the 323 extra presets the envelope gap with Reverb fell from 8.7
+  to 3.3 dB, and the distortion presets' level gap from 6.2 to 3.7.
+- **Arpeggiator** (`src/prophArp.c`, prophArp notes, prophPlugin notes §23, 2026-12-16): the instrument's ten patterns in its own 128-byte records, with its laws for each - key order, octaves, the step patterns' four types, the random generator, gate to the next onset, ties, the controller law - traced note by note on the reference. Host tempo and song position; the patterns are saved with the instance; an ARP page edits the selected one.
 - **2-band EQ and output pan** (fx notes §6-7, 2026-12-15): two peaking bands after the delay, and an equal-power pan
   with its modulation, from the instrument's words; the stereo sides follow the reference.
 - **The whole program on the panel** (`code-notes/prophParams.md` §19, §20, 2026-12-15): all 594 program parameters on

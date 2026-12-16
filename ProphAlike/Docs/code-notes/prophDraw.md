@@ -49,7 +49,9 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 ## §10
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+The sound's name, edited in place: a click starts it, Return or a click elsewhere keeps it, Escape drops it;
+either case, up to the Single's 16 characters. The name goes to a file at the next save. The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
+Patch... starts the same edit, for a host where the panel is awkward to click into.
 
 ## §11
 

@@ -719,6 +719,47 @@ static void follow_pitch(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay 
     voice->emu      = play->antiAlias ? -1 : ua_emu_setting(step, v->hostRate);
 }
 
+// notes §30: the newest sounding voices' samples and places, newest first
+static void publish_heads(tUaBankVoices * v) {
+    bool taken[UA_BANK_VOICES] = {false};
+
+    for (int h = 0; h < UA_BANK_HEADS; h++) {
+        int best = -1;
+
+        for (int i = 0; i < UA_BANK_VOICES; i++) {
+            const tUaBankVoice * voice = &v->voice[i];
+
+            if (voice->active && !taken[i] && (voice->fade > 0.0) && ((best < 0) || (voice->age > v->voice[best].age))) {
+                best = i;
+            }
+        }
+
+        if (best >= 0) {
+            taken[best] = true;
+            atomic_store(&v->headPosition[h], v->voice[best].position);
+        }
+        atomic_store(&v->headSample[h], (best >= 0) ? v->voice[best].sample : NULL);
+    }
+}
+
+double ua_bank_voices_playhead(const tUaBankVoices * v, const tEmuSample * sample) {
+    tUaBankVoices * w = (tUaBankVoices *)v;
+
+    for (int h = 0; h < UA_BANK_HEADS; h++) {
+        const tEmuSample * s = atomic_load(&w->headSample[h]);
+
+        if (s == NULL) {
+            break;
+        }
+
+        if (s == sample) {
+            return atomic_load(&w->headPosition[h]);
+        }
+    }
+
+    return -1.0;
+}
+
 void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left, float * right, uint32_t frames) {
     double angle   = (play->pan + 1.0) * 0.25 * M_PI;
     double targetL = cos(angle) * M_SQRT2 * play->gain;
@@ -799,6 +840,8 @@ void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left
             }
         }
     }
+
+    publish_heads(v);
 }
 
 bool ua_bank_voices_use_other_than(const tUaBankVoices * v, const tEmuPreset * preset) {

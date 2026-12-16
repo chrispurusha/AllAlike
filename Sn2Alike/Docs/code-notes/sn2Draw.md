@@ -70,6 +70,9 @@ Single in place of it. Save Patch As always writes a one-Single `.syx`.
 Ten characters, edited in place: a click starts it, Return or a click elsewhere keeps it, Escape drops it. Either
 case, as a Single's name is.
 
+The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
+Patch... starts the same edit, for a host where the panel is awkward to click into.
+
 Drawn as a button, grey with black text like the tabs, wide enough for ten W's (the widest capital) - the longest
 name a Single holds; it lightens while being edited.
 

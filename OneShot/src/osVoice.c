@@ -33,6 +33,7 @@ void os_voices_init(tOsVoices * v, double hostRate) {
     os_resample_init();
     memset(v, 0, sizeof(*v));
     v->hostRate = hostRate;
+    atomic_store(&v->playhead, -1.0);
 }
 
 void os_voices_set_cache(tOsVoices * v, tOsCache * cache) {
@@ -265,6 +266,21 @@ void os_voices_note_off(tOsVoices * v, const tOsPlay * play, uint8_t note) {
     }
 }
 
+// notes §15: where the newest note still sounding is, in the sample's frames as played
+static void publish_playhead(tOsVoices * v) {
+    const tOsVoice * newest = NULL;
+
+    for (int i = 0; i < OS_VOICES; i++) {
+        const tOsVoice * voice = &v->voice[i];
+
+        if (voice->active && (voice->wait == 0) && (voice->fade > 0.0) && ((newest == NULL) || (voice->age > newest->age))) {
+            newest = voice;
+        }
+    }
+
+    atomic_store(&v->playhead, (newest == NULL) ? -1.0 : ((newest->copy != NULL) ? os_cache_source_frame(newest->copy, newest->position) : newest->position));
+}
+
 void os_voices_render(tOsVoices * v, const tOsPlay * play, float * left, float * right, uint32_t frames) {
     // equal-power pan, times the volume: the targets the output gains move toward
     double angle   = (play->pan + 1.0) * 0.25 * M_PI;
@@ -339,6 +355,12 @@ void os_voices_render(tOsVoices * v, const tOsPlay * play, float * left, float *
             }
         }
     }
+
+    publish_playhead(v);
+}
+
+double os_voices_playhead(const tOsVoices * v) {
+    return atomic_load(&((tOsVoices *)v)->playhead);
 }
 
 bool os_voices_use_other_than(const tOsVoices * v, const tOsSample * sample) {

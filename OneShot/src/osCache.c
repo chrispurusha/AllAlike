@@ -190,6 +190,15 @@ double os_cache_position(const tOsCacheEntry * e, uint32_t sourceFrame) {
     return (double)p->protectOut + (double)lround((double)(sourceFrame - p->protectIn) * p->regionOut / p->regionIn);
 }
 
+double os_cache_source_frame(const tOsCacheEntry * e, double position) {
+    const tOsCopyPlan * p = &e->plan;
+
+    if ((position < (double)p->protectOut) || (p->regionOut == 0)) {
+        return position * p->step;
+    }
+    return (double)p->protectIn + ((position - (double)p->protectOut) * p->regionIn / p->regionOut);
+}
+
 // ---- the worker ---------------------------------------------------------------------------------------------
 
 static void free_entry(tOsCacheEntry * e) {

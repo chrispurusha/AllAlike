@@ -61,6 +61,11 @@ static void action_init(int index) {
     p2_draw_init_patch();
 }
 
+static void action_rename(int index) {
+    (void)index;
+    p2_draw_rename();
+}
+
 static void action_send_to_hardware(int index) {
     (void)index;
     p2_draw_send_to_hardware();
@@ -110,7 +115,7 @@ static void action_cancel_backup(int index) {
 }
 
 static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[8];
+    static tMenuItem items[9];
     bool             haveFile = p2_draw_has_patch_file();
     int              i        = 0;
 
@@ -122,6 +127,9 @@ static void open_file_menu(tCoord anchor) {
     };
     items[i++] = (tMenuItem){
         "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
+    };
+    items[i++] = (tMenuItem){
+        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
     };
     items[i++] = (tMenuItem){
         "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL

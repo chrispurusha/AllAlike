@@ -1454,6 +1454,10 @@ static void host_set_tails(void * user, bool on) {
     atomic_store(&((tOsPlugin *)user)->tails, on);
 }
 
+static double host_playhead(void * user, int layer) {
+    return os_voices_playhead(&((tOsPlugin *)user)->layer[layer].voices);
+}
+
 static bool host_making(void * user, int layer) {
     return atomic_load(&((tOsPlugin *)user)->layer[layer].making);
 }
@@ -1595,6 +1599,7 @@ static const tOsSampleHost gSampleHost = {
     .presetPath   = host_preset_path,   .setPresetPath   = host_set_preset_path,
     .making       = host_making,        .tab             = host_tab,               .setTab = host_set_tab,
     .savePreset   = host_save_preset,   .loadPreset      = host_load_preset,
+    .playhead     = host_playhead,
 };
 
 // The editor is SynthLib's synthlibPanelUi with OneShot's part added (osDraw.c); a dial's edit goes to the shown
@@ -1668,6 +1673,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .outputs            = gOutputs,
     .numOutputs         =                           1,
     .wantsMidiIn        = true,
+    .wantsTransport     = true,   // notes §26: the host tempo and song position
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

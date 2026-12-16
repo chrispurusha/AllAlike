@@ -60,6 +60,9 @@ Return or a click elsewhere keeps it, Escape drops it. Typing is upper-cased and
 is the dump's name field and how the instrument's own sounds are named. The name goes to a file only at the
 next save. The file the sound came from is shown greyed after it.
 
+The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
+Patch... starts the same edit, for a host where the panel is awkward to click into.
+
 It is drawn as a button, grey with black text like the tabs, wide enough for 14 W's (the widest capital), the
 longest name the dump can hold; it lightens while being edited.
 

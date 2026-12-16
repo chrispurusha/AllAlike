@@ -78,3 +78,8 @@ joint processing) - and half-left pan gives +2.4 / -5.3 dB.
 
 ## 14. Releasing every note
 For Tails (uaPlugin notes §21): every sounding voice starts its release where its envelope is, whether the Mode is Gate or not.
+
+## 15. The playhead
+After each block the newest voice that is sounding (not waiting on Delay, not faded out) publishes its position for
+the panel, in the sample's frames as played: through a copy, mapped back by the copy's plan (uaCache), so a
+resampled or stretched note shows where it is in the original. -1 when nothing sounds.

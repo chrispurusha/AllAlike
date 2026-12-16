@@ -24,6 +24,9 @@
 #include "prophFilter.h"
 
 // notes §5: the cutoff word's target at each Cutoff step, resonance 0
+#define MOD_BASE_AT_0    (36.6)   // notes §11: Cutoff 0 as modulation sees it
+#define MOD_FLOOR        (37.4)   // notes §11: a modulated cutoff below this is closed
+
 static const uint16_t kCutoffBase[100] = {
     0x0000, 0x0021, 0x0027, 0x0029, 0x002A, 0x002C, 0x002E, 0x0030, 0x0031, 0x0033, 0x0035, 0x0037,
     0x003A, 0x003D, 0x0041, 0x0045, 0x0049, 0x004D, 0x0052, 0x0057, 0x005C, 0x0061, 0x0067, 0x006D,
@@ -108,11 +111,23 @@ static int32_t trimmed_gain(int32_t gain, double trim) {
     return (x >= 32767) ? 0x7FFFFFFF : (int32_t)(x * 0x10002);
 }
 
-void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
-    double  c    = cutoff + steps;                                                                                                                                            // notes §11: modulation moves the Cutoff step, through the same table
-    int     i    = (int)floor(fmin(99.0, fmax(0.0, c)));
-    double  base = (c <= 0.0) ? 0.0 : ((c >= 99.0) ? (kCutoffBase[99] * pow(2.0, (c - 99.0) / 12.0)) : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)))); // notes §5
+// notes §5: the table, interpolated, a semitone a step past 99
+static double cutoff_base(double c) {
+    int i = (int)floor(fmin(98.0, fmax(0.0, c)));
 
+    if (c <= 0.0) {
+        return 0.0;
+    }
+    return (c >= 99.0) ? (kCutoffBase[99] * pow(2.0, (c - 99.0) / 12.0)) : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)));
+}
+
+void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
+    double  base = cutoff_base(cutoff);   // notes §5
+
+    if (steps != 0.0) {   // notes §11: modulation scales the cutoff's own value, a semitone a step, and closes it below a floor
+        base = ((cutoff <= 0.0) ? MOD_BASE_AT_0 : base) * pow(2.0, steps / 12.0);
+        base = (base < MOD_FLOOR) ? 0.0 : base;
+    }
     base          = fmin(CUTOFF_CEILING, floor(base));
     double  r    = fmin(99.0, fmax(0.0, resonance));
     int32_t t    = (int32_t)fmin(32767.0, lround(base * table11(kLift, r)));

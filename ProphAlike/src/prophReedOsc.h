@@ -29,7 +29,7 @@
 // The Reed oscillator's controls, in the panel's units
 typedef struct {
     int    instrumentType;      // 0..12
-    int    pressureEg;          // 0..5 EG1..EG4, P.EG, A.EG
+    int    pressureEg;          // a mod source number, 0 Off, 1..4 EG1..EG4, 5 Pitch EG
     double pressureEgAmount;    // 0..99
     int    pressureEgModSource; // 0..111, the Prophecy's mod sources
     double pressureEgModAmount; // -99..99
@@ -45,6 +45,7 @@ typedef struct {
 // notes §3: the modulators, each a 15-bit signed value (32767 is full)
 typedef struct {
     int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, reedSource;
+    double  smooth;   // notes §8: Smooth Bending, semitones
 } tProphReedOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
@@ -62,12 +63,12 @@ typedef struct {
     float    fline[PROPH_REED_LINE];
     uint32_t at;
     double   length[2];                   // notes §5: set as the note starts
-    bool     started;
 } tProphReedOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, held as the note starts (notes §5);
 // moving is the same with the pitch's modulation, which reaches only the pressure filter
-tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSound * sound, double increment, double moving, const tProphReedOscMods * mods);
+// noiseLpf is the mixer's Noise filter word, which the breath noise passes (notes §6)
+tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSound * sound, double increment, double moving, const tProphReedOscMods * mods, int32_t noiseLpf);
 
 double proph_reed_osc_fixed(tProphReedOsc * o, const tProphReedOscWords * w);
 double proph_reed_osc_float(tProphReedOsc * o, const tProphReedOscWords * w);

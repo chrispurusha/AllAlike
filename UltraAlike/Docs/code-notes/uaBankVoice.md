@@ -241,3 +241,8 @@ truncated to a whole step (owner, 2026-12-15: sweeps stepped). Near the top a wh
 (249 to 250 at Q 0 is four), so a filter envelope or LFO opening the filter there moved in audible stairs, each glided
 over 10 ms (uaFilter §6). `ua_filter_set` interpolates its frames and offsets at a fractional frequency. Q still
 moves in the E5000's steps of eight (uaFilter §2).
+
+## 30. The playheads
+After each block the 16 newest sounding voices publish their sample and place in it, newest first, for the panel's
+lanes. A sample and its place are two stores, so a frame may pair one voice's sample with the next's place while the
+list changes: one frame of a misplaced line, which the next frame corrects.

@@ -171,3 +171,8 @@ through the host as edits, as Reset's do, so a host records them.
 The preset last loaded or saved belongs to the instance and is saved with the project, so a reopened project shows
 its name and < Preset / Preset > step through its folder. It follows the OSS4 layout under the same magic: a build
 from before it reads the blob and ignores the tail, and a project from before it is shorter and names no preset.
+
+## 26. The host's transport (2026-12-16)
+The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
+tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
+in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).

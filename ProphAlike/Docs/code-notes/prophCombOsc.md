@@ -64,9 +64,17 @@ The same structure in doubles, the allpass coefficient from the same polynomial,
 
 ## §7 Starting
 
-The instrument's comb runs all the time; a voice here is rendered only while it plays. A voice taken from silence
-therefore starts with empty lines, and its glides start at their targets rather than gliding up from zero. A note
-that retriggers a playing voice keeps both, as the instrument does.
+The instrument's comb runs all the time, on the program's words between notes; a voice here is rendered only while
+it plays. So a voice taken from silence is reset and then run for a tenth of a second (4800 frames) on the
+program's words with its modulation at rest, at the note's pitch, before its first sample: its lines are as full
+as the instrument's would be. That matters most where a note's modulation drives the Feedback to the top: there the
+Input Gain is capped to nothing (§2) and the comb sounds only with what it held. Kentar (OSC 2 Feedback 67 with
+EG 1 at +39) was 30 dB under the reference with empty lines and is within 3 dB primed, as is a Feedback of 99.
+Its glides then go from the rest words to the note's, as the instrument's do. A note that retriggers a playing
+voice keeps both lines and glides.
+
+A program whose comb rests at Feedback 99 lets nothing in at rest either; what the instrument plays then is what its
+comb kept from the program before, which is not modelled.
 
 ## §8 The rates
 

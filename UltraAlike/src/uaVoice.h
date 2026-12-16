@@ -19,6 +19,7 @@
 #ifndef __UA_VOICE_H__
 #define __UA_VOICE_H__
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -94,13 +95,14 @@ typedef struct {
 } tUaVoice;
 
 typedef struct {
-    tUaVoice   voice[UA_VOICES];
-    double     hostRate;
-    uint32_t   started;
-    double     outL, outR;    // notes §4: the output gains (pan x volume), smoothed toward the parameters
-    bool       outSet;
-    tUaCache * cache;         // notes §7: NULL reads every note live
-    bool       offline;       // notes §12: a bounce - a missing copy is built before the note plays
+    tUaVoice       voice[UA_VOICES];
+    double         hostRate;
+    uint32_t       started;
+    double         outL, outR; // notes §4: the output gains (pan x volume), smoothed toward the parameters
+    bool           outSet;
+    tUaCache *     cache;      // notes §7: NULL reads every note live
+    bool           offline;    // notes §12: a bounce - a missing copy is built before the note plays
+    _Atomic double playhead;   // notes §15: the newest sounding note, in the sample's frames as played; -1 none
 } tUaVoices;
 
 void ua_voices_init(tUaVoices * v, double hostRate);
@@ -124,6 +126,7 @@ uint32_t ua_voices_protect_frame(const tUaSample * sample, const tUaPlay * play)
 
 // Adds into left and right
 void ua_voices_render(tUaVoices * v, const tUaPlay * play, float * left, float * right, uint32_t frames);
+double ua_voices_playhead(const tUaVoices * v);   // notes §15: for the panel, any thread
 
 // true if any sounding voice still plays something other than sample - what must stay in memory
 bool ua_voices_use_other_than(const tUaVoices * v, const tUaSample * sample);

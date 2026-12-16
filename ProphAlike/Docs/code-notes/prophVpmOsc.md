@@ -54,7 +54,8 @@ velocity at intensity 99 is 128 semitones (to the top, or down to near silence).
 five velocities and three intensities for each target.
 
 The selectors hold mod source numbers: an EG selector 1..6 (EG1..EG4, P.EG, A.EG), an LFO selector 7..10
-(LFO1..LFO4). Modulator Level's EG Int. KTrk is not modelled yet. The sources the engine does not have give nothing
+(LFO1..LFO4). Modulator Level's EG Int. KTrk adds to the EG Int by the key: `EG Int + k (key - 67) / 12`, held to
++-99, pivot G4 as for the modulator's pitch tracking (read off the words at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
 (prophCombOsc §9).
 
 ## §5 Floating point

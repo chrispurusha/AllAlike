@@ -62,8 +62,13 @@ static void action_init(int index) {
     proph_draw_init_patch();
 }
 
+static void action_rename(int index) {
+    (void)index;
+    proph_draw_rename();
+}
+
 static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[5];
+    static tMenuItem items[6];
     bool             haveFile = proph_draw_has_patch_file();
 
     items[0] = (tMenuItem){
@@ -76,9 +81,12 @@ static void open_file_menu(tCoord anchor) {
         "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
+        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
+    };
+    items[4] = (tMenuItem){
         "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
     };
-    items[4] = END_OF_MENU;
+    items[5] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

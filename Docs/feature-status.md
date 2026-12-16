@@ -95,6 +95,9 @@ Missing everywhere, or built in one and wanted in the others:
   in Ableton.
 - **Host tempo in the Audio Unit** (2026-11-16, SynthLib): the AU now passes the host's tempo and transport as the
   VST3 does, so tempo-synced LFOs, delays and arpeggiators follow it there too (owner confirmed in Ableton).
+  2026-12-16: it did not reach the Alikes: the wrapper takes the host's callbacks only from a plug-in whose descriptor
+  sets `wantsTransport`, and none did, so every Alike's Audio Unit had no host tempo at all. Set in all seven (not
+  ModAlike, which reads no tempo); each Audio Unit now accepts the callbacks and passes auval.
 - **Performance controllers reset on load** (2026-11-16, SynthLib, owner): wheel, pitch bend, sustain and the other
   pedals, breath and aftertouch go back to their rest position whenever a project or state loads, in every Alike, so a
   wheel left up in a saved project cannot carry into the next session (it did in Nl3Alike, 1:4).

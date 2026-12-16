@@ -26,6 +26,7 @@
 
 #include "p2Draw.h"
 #include "synthlibPanelUi.h"
+#include "synthlibNameField.h"
 #include "p2Hardware.h"
 
 #include "synthlibUpdate.h"
@@ -87,7 +88,7 @@ static bool                 gLinkBusy;
 static bool                 gBackupRunning;
 static int                  gBackupAsked, gBackupFound;
 static bool                 gPresetEdited;
-static tRectangle           gPrevRect, gNextRect, gLoadRect, gNameRect;
+static tRectangle           gPrevRect, gNextRect, gLoadRect;
 
 // notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
 static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
@@ -95,11 +96,7 @@ static tRectangle draw_held_button(const tRectangle * rect, const char * text, t
 }
 
 // notes §6: the sound's name, edited in place as SynthPatchLibEdit's program name is
-static struct {
-    bool     active;
-    char     buffer[P2_SOUND_NAME_LENGTH + 1];
-    uint32_t cursor;
-}                           gNameEdit;
+static tSynthLibNameField   gName;
 
 void p2_draw_set_host(const tP2PatchHost * host) {
     gHost = host;
@@ -682,92 +679,28 @@ void p2_draw_edit(uint32_t paramId, double normalized) {
 
 // ---- the name field - notes §6 ------------------------------------------------------------------------------
 
-static void draw_name_field(double x) {
-    const char * shown = gNameEdit.active ? gNameEdit.buffer : (((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "");
-
-    gNameRect = (tRectangle){{
-                                 x, TITLE_Y + 2.0
-                             }, {
-                                 get_text_width(NAME_FIELD_SIZING, PATCH_BUTTON_H, eNoCache), PATCH_BUTTON_H
-                             }
-    };
-    draw_button(mainArea, gNameRect, shown, gNameEdit.active ? (tRgb){0.88, 0.88, 0.88}
-                                                                                        : (tRgb)RGB_GREY_7);
-
-    if (gNameEdit.active) {
-        char   before[P2_SOUND_NAME_LENGTH + 1];
-        double cursorX, top = gNameRect.coord.y + DRAW_BUTTON_MARGIN;
-
-        snprintf(before, sizeof(before), "%.*s", (int)gNameEdit.cursor, gNameEdit.buffer);
-        cursorX = gNameRect.coord.x + DRAW_BUTTON_MARGIN + get_text_width(before, PATCH_BUTTON_H, eNoCache);
-        set_rgb_colour((tRgb)RGB_BLACK);
-        render_line(mainArea, (tCoord){cursorX, top}, (tCoord){cursorX, top + PATCH_BUTTON_H}, 1.0);
-    }
+static const char * current_name(void) {
+    return ((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "";
 }
 
-static void name_edit_begin(void) {
-    snprintf(gNameEdit.buffer, sizeof(gNameEdit.buffer), "%s", ((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "");
-    gNameEdit.cursor = (uint32_t)strlen(gNameEdit.buffer);
-    gNameEdit.active = true;
-}
-
-static void name_edit_commit(void) {
-    gNameEdit.active = false;
+static void on_rename(void * context, const char * name) {
+    (void)context;
 
     if ((gHost != NULL) && (gUser != NULL)) {
-        gHost->rename(gUser, gNameEdit.buffer);
+        gHost->rename(gUser, name);
     }
 }
 
-// Return keeps it, Escape drops it; the instrument's names are capitals, so typing is too
-static bool name_edit_key(int glfwKey, unsigned int codepoint) {
-    size_t len = strlen(gNameEdit.buffer);
+static void draw_name_field(double x) {
+    gName.maxLength = P2_SOUND_NAME_LENGTH;
+    gName.capitals  = true;
+    gName.commit    = on_rename;
+    synthlib_name_field_draw(&gName, mainArea, x, TITLE_Y + 2.0, PATCH_BUTTON_H, NAME_FIELD_SIZING, current_name());
+}
 
-    switch (glfwKey) {
-        case GLFW_KEY_ENTER:
-        case GLFW_KEY_KP_ENTER: name_edit_commit();
-            return true;
-
-        case GLFW_KEY_ESCAPE: gNameEdit.active = false;
-            return true;
-
-        case GLFW_KEY_LEFT: gNameEdit.cursor  -= (gNameEdit.cursor > 0) ? 1 : 0;
-            return true;
-
-        case GLFW_KEY_RIGHT: gNameEdit.cursor += (gNameEdit.cursor < len) ? 1 : 0;
-            return true;
-
-        case GLFW_KEY_HOME: gNameEdit.cursor   = 0;
-            return true;
-
-        case GLFW_KEY_END: gNameEdit.cursor    = (uint32_t)len;
-            return true;
-
-        case GLFW_KEY_BACKSPACE:
-
-            if (gNameEdit.cursor > 0) {
-                memmove(&gNameEdit.buffer[gNameEdit.cursor - 1], &gNameEdit.buffer[gNameEdit.cursor], len - gNameEdit.cursor + 1);
-                gNameEdit.cursor--;
-            }
-            return true;
-
-        case GLFW_KEY_DELETE:
-
-            if (gNameEdit.cursor < len) {
-                memmove(&gNameEdit.buffer[gNameEdit.cursor], &gNameEdit.buffer[gNameEdit.cursor + 1], len - gNameEdit.cursor);
-            }
-            return true;
-
-        default:
-            break;
-    }
-
-    if ((glfwKey != GLFW_KEY_UNKNOWN) || (codepoint < 0x20u) || (codepoint > 0x7Eu) || (len >= P2_SOUND_NAME_LENGTH)) {
-        return glfwKey != GLFW_KEY_UNKNOWN;   // an editing key with no meaning here is still the field's
-    }
-    memmove(&gNameEdit.buffer[gNameEdit.cursor + 1], &gNameEdit.buffer[gNameEdit.cursor], len - gNameEdit.cursor + 1);
-    gNameEdit.buffer[gNameEdit.cursor++] = (char)toupper((int)codepoint);
-    return true;
+// The File menu's Rename: the same edit as a press on the name
+void p2_draw_rename(void) {
+    synthlib_name_field_begin(&gName, current_name());
 }
 
 // ---- the arpeggiator's steps, on the ARP page - notes §7 ------------------------------------------------------
@@ -870,14 +803,14 @@ static void draw_patch_bar(double clipEnd) {
     if (gPreset > 0) {
         snprintf(name, sizeof(name), "P%03d%s", gPreset, gPresetEdited ? "*" : "");
         set_rgb_colour(gPresetEdited ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{gNameRect.coord.x + gNameRect.size.w + 8.0, TITLE_Y + 4.0}, {0.0, 11.0}}, name);
+        render_text(mainArea, (tRectangle){{gName.rect.coord.x + gName.rect.size.w + 8.0, TITLE_Y + 4.0}, {0.0, 11.0}}, name);
     } else if (base != NULL) {
         snprintf(name, sizeof(name), "%s", base + 1);
 
         if ((strlen(name) > 4) && (strcmp(name + strlen(name) - 4, ".syx") == 0)) {
             name[strlen(name) - 4] = '\0';
         }
-        x = gNameRect.coord.x + gNameRect.size.w + 8.0;
+        x = gName.rect.coord.x + gName.rect.size.w + 8.0;
 
         while ((name[0] != '\0') && (x + get_text_width(name, 11.0, eNoCache) > P2_CANVAS_W - MARGIN_X)) {
             name[strlen(name) - 1] = '\0';
@@ -952,15 +885,8 @@ static bool press(void * user, tCoord at) {
         return true;
     }
 
-    if (within_rectangle(at, draw_button_bounds(gNameRect))) {
-        if (!gNameEdit.active) {
-            name_edit_begin();
-        }
+    if (synthlib_name_field_press(&gName, at, current_name())) {
         return true;
-    }
-
-    if (gNameEdit.active) {
-        name_edit_commit();
     }
     const tRectangle * buttons[] = {&gPrevRect, &gNextRect, &gLoadRect};
 
@@ -989,7 +915,7 @@ static bool release(void * user, const void * held, tCoord at) {
 
 static bool key(void * user, int glfwKey, unsigned int codepoint) {
     (void)user;
-    return gNameEdit.active && name_edit_key(glfwKey, codepoint);
+    return synthlib_name_field_key(&gName, glfwKey, codepoint);
 }
 
 // notes §16: Link on but not working - amber, saying why

@@ -55,6 +55,7 @@ typedef struct {
     void (*setTab)(void * user, int tab);
     bool (*savePreset)(void * user, const char * path, char * error, size_t errorLength);      // osPreset notes
     bool (*loadPreset)(void * user, const char * path, char * error, size_t errorLength);      // every layer; false only when unreadable
+    double (*playhead)(void * user, int layer);                                                // osVoice notes §15: frames as played, -1 none
 } tOsSampleHost;
 
 void os_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with OneShot's part added

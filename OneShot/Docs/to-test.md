@@ -71,3 +71,4 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - New panel layout (12-15): presets, Play, Auto-play, scope and meters on the top row; the shown layer's sample row under the tabs (only Reset on Drum/Body); four rows of sections on every page; CLIP lamp; scope and meters while playing, in a host
 - File > Init Preset... (12-15): every layer empty, controls and Global at defaults, preset named Init; File menu now Init / Load / Save Preset / Load Sample only
 - Drum/Body "Rendering..." indicator while the sample is made (12-15), e.g. dragging Decay on a Drum layer
+- Host tempo in an Audio Unit host (2026-12-16, the descriptor now asks for the transport): anything synced (arpeggiator, delay, LFO sync) follows the host's tempo and beat in Logic, not 120
