@@ -22,7 +22,7 @@ $Win = "$G2\platform\windows"
 $Sdk = if ($env:VST3_SDK) { $env:VST3_SDK } else { "$env:USERPROFILE\Documents\vst3sdk" }
 if (-not (Test-Path "$Sdk\pluginterfaces")) { throw "VST3 SDK not found at $Sdk - set VST3_SDK" }
 if ($Products -contains 'all') {
-    $Products = @('Pulse2Alike', 'TiAlike', 'Sn2Alike', 'Nl3Alike', 'UltraAlike', 'OneShot', 'ModAlike', 'ProphAlike')
+    $Products = @('Pulse2Alike', 'TiAlike', 'Sn2Alike', 'Nl3Alike', 'UltraAlike', 'OneShot', 'ModAlike', 'ProphAlike', 'Z1Alike')
 }
 $G2AMDir = if ($env:G2AM_DIR) { $env:G2AM_DIR } else { Join-Path (Split-Path -Parent $AllAlike) 'G2AlikeMaths' }
 

@@ -13,7 +13,8 @@ Prophecy ("the instrument" there); a section headed "The Z1's ..." is where the 
 - The Z1 is the reference: captures off the Z1 at 192 kHz, against renders of Z1Alike through its Audio Unit.
 - Programs are the Z1's own SysEx (patch notes). No Korg programs ship with the plug-in: a user's own dump goes in
   `~/Library/Application Support/Z1Alike/`.
-- Not yet in AllAlike's `do-plugins` or `do-release`: it joins them when the owner says.
+- Built and released with the other Alikes by AllAlike's `do-plugins` and `do-release`, Windows included, since
+  2026-12-16; not yet in the MPC build (`do-mpc`).
 
 ## Status (2026-12-16)
 

@@ -25,5 +25,5 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Hardware link (send and read programs over MIDI), inert now
 
 ## Product
-- Join AllAlike's `do-plugins` and `do-release` when the owner says
-- Windows build
+- MPC build (`do-mpc`) if wanted
+- Windows: builds (2026-12-16), not yet run in a host
