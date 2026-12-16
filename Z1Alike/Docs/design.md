@@ -2,16 +2,16 @@
 
 Z1Alike is a SynthLib instrument plug-in (VST3 and AUv2, `aumu Z1al CPur`) inspired by the Korg Z1. It was started
 on 2026-12-16 from ProphAlike, because the Z1 is the Prophecy's polyphonic successor: the same oscillator models,
-mixer, filters, EGs, LFOs and effects, with two oscillators from a wider set of thirteen types, two of which may be
-any type. Where the two instruments agree, Z1Alike keeps ProphAlike's engine; where the Z1 differs, the Z1's
-behaviour is fitted on its own and recorded in the code notes.
+mixer, filters, EGs, LFOs and effects, but with two oscillators each of which may be any of thirteen types. Where the two instruments agree, Z1Alike keeps ProphAlike's engine; where the Z1 differs, the Z1's
+behaviour is fitted on its own and recorded in the code notes. Code notes carried over from ProphAlike describe the
+Prophecy ("the instrument" there); a section headed "The Z1's ..." is where the Z1 departs from it.
 
 ## Product shape
 
 - One instrument per plug-in instance, as for the other Alikes; the same panel, Global settings (Anti-alias, Maths,
   Voices, Headroom, Tails) and state handling.
 - The Z1 is the reference: captures off the Z1 at 192 kHz, against renders of Z1Alike through its Audio Unit.
-- Programs are the Z1's own SysEx (patch notes). No Korg programs ship with the plug-in: the owner's own dump goes in
+- Programs are the Z1's own SysEx (patch notes). No Korg programs ship with the plug-in: a user's own dump goes in
   `~/Library/Application Support/Z1Alike/`.
 - Not yet in AllAlike's `do-plugins` or `do-release`: it joins them when the owner says.
 
@@ -43,7 +43,7 @@ inert.
 The parameters are ProphAlike's, which follow the Prophecy's program, renamed where the Z1 calls them differently
 (Triangle Level) and extended where the Z1 has more (Sine Level, at the end of the list). New Z1 parameters go at
 the end of the enum, as for every Alike. The Osc 1 and Osc 2 Octave defaults are 8', so a fresh instance plays
-note 60 at 261.6 Hz, as the Z1's Init program does.
+note 60 at 261.6 Hz, as the Z1 does at 8'.
 
 ## Next, in order
 `Docs/todo.md` is the list; in short: check the shared stages against the Z1 program by program, then the
