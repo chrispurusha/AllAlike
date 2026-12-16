@@ -27,6 +27,7 @@
 
 #include "nl3Draw.h"
 #include "synthlibPanelUi.h"
+#include "synthlibNameField.h"
 #include "nl3Hardware.h"
 #include "nl3Params.h"
 
@@ -81,7 +82,7 @@ static char                  gPatchPath[1024];
 static int                   gPatchIndex;
 static int                   gPreset;
 static bool                  gPresetEdited;
-static tRectangle            gPrevRect, gNextRect, gLoadRect, gNameRect;
+static tRectangle            gPrevRect, gNextRect, gLoadRect;
 
 // notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
 static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
@@ -94,11 +95,7 @@ static int                   gSingleCount;
 static char                  gSinglesPath[1024];
 
 // notes §10: the sound's name, edited in place as Pulse2Alike's is
-static struct {
-    bool     active;
-    char     buffer[NL3_SINGLE_NAME_LENGTH + 1];
-    uint32_t cursor;
-}                            gNameEdit;
+static tSynthLibNameField    gName;
 
 static bool                  gClip;
 
@@ -668,92 +665,28 @@ void nl3_draw_export_presets(void) {
 
 // ---- the name field - notes §10 ---------------------------------------------------------------------------
 
-static void draw_name_field(double x) {
-    const char * shown = gNameEdit.active ? gNameEdit.buffer : host_name();
-
-    gNameRect = (tRectangle){{
-                                 x, TITLE_Y + 2.0
-                             }, {
-                                 get_text_width(NAME_FIELD_SIZING, PATCH_BUTTON_H, eNoCache), PATCH_BUTTON_H
-                             }
-    };
-    draw_button(mainArea, gNameRect, shown, gNameEdit.active ? (tRgb){0.88, 0.88, 0.88}
-                                                                                        : (tRgb)RGB_GREY_7);
-
-    if (gNameEdit.active) {
-        char   before[NL3_SINGLE_NAME_LENGTH + 1];
-        double cursorX, top = gNameRect.coord.y + DRAW_BUTTON_MARGIN;
-
-        snprintf(before, sizeof(before), "%.*s", (int)gNameEdit.cursor, gNameEdit.buffer);
-        cursorX = gNameRect.coord.x + DRAW_BUTTON_MARGIN + get_text_width(before, PATCH_BUTTON_H, eNoCache);
-        set_rgb_colour((tRgb)RGB_BLACK);
-        render_line(mainArea, (tCoord){cursorX, top}, (tCoord){cursorX, top + PATCH_BUTTON_H}, 1.0);
-    }
+static const char * current_name(void) {
+    return host_name();
 }
 
-static void name_edit_begin(void) {
-    snprintf(gNameEdit.buffer, sizeof(gNameEdit.buffer), "%s", host_name());
-    gNameEdit.cursor = (uint32_t)strlen(gNameEdit.buffer);
-    gNameEdit.active = true;
-}
-
-static void name_edit_commit(void) {
-    gNameEdit.active = false;
+static void on_rename(void * context, const char * name) {
+    (void)context;
 
     if ((gHost != NULL) && (gUser != NULL)) {
-        gHost->rename(gUser, gNameEdit.buffer);
+        gHost->rename(gUser, name);
     }
 }
 
-// Return keeps it, Escape drops it; a Single's name takes either case
-static bool name_edit_key(int glfwKey, unsigned int codepoint) {
-    size_t len = strlen(gNameEdit.buffer);
+static void draw_name_field(double x) {
+    gName.maxLength = NL3_SINGLE_NAME_LENGTH;
+    gName.capitals  = false;
+    gName.commit    = on_rename;
+    synthlib_name_field_draw(&gName, mainArea, x, TITLE_Y + 2.0, PATCH_BUTTON_H, NAME_FIELD_SIZING, current_name());
+}
 
-    switch (glfwKey) {
-        case GLFW_KEY_ENTER:
-        case GLFW_KEY_KP_ENTER: name_edit_commit();
-            return true;
-
-        case GLFW_KEY_ESCAPE: gNameEdit.active = false;
-            return true;
-
-        case GLFW_KEY_LEFT: gNameEdit.cursor  -= (gNameEdit.cursor > 0) ? 1 : 0;
-            return true;
-
-        case GLFW_KEY_RIGHT: gNameEdit.cursor += (gNameEdit.cursor < len) ? 1 : 0;
-            return true;
-
-        case GLFW_KEY_HOME: gNameEdit.cursor   = 0;
-            return true;
-
-        case GLFW_KEY_END: gNameEdit.cursor    = (uint32_t)len;
-            return true;
-
-        case GLFW_KEY_BACKSPACE:
-
-            if (gNameEdit.cursor > 0) {
-                memmove(&gNameEdit.buffer[gNameEdit.cursor - 1], &gNameEdit.buffer[gNameEdit.cursor], len - gNameEdit.cursor + 1);
-                gNameEdit.cursor--;
-            }
-            return true;
-
-        case GLFW_KEY_DELETE:
-
-            if (gNameEdit.cursor < len) {
-                memmove(&gNameEdit.buffer[gNameEdit.cursor], &gNameEdit.buffer[gNameEdit.cursor + 1], len - gNameEdit.cursor);
-            }
-            return true;
-
-        default:
-            break;
-    }
-
-    if ((glfwKey != GLFW_KEY_UNKNOWN) || (codepoint < 0x20u) || (codepoint > 0x7Eu) || (len >= NL3_SINGLE_NAME_LENGTH)) {
-        return glfwKey != GLFW_KEY_UNKNOWN;   // an editing key with no meaning here is still the field's
-    }
-    memmove(&gNameEdit.buffer[gNameEdit.cursor + 1], &gNameEdit.buffer[gNameEdit.cursor], len - gNameEdit.cursor + 1);
-    gNameEdit.buffer[gNameEdit.cursor++] = (char)codepoint;
-    return true;
+// The File menu's Rename: the same edit as a press on the name
+void nl3_draw_rename(void) {
+    synthlib_name_field_begin(&gName, current_name());
 }
 
 static void draw_patch_bar(void) {
@@ -788,7 +721,7 @@ static void draw_patch_bar(void) {
         nl3_preset_label(gPreset, label, sizeof(label));
         strcat(label, gPresetEdited ? "*" : "");
         set_rgb_colour(gPresetEdited ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{gNameRect.coord.x + gNameRect.size.w + 8.0, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
+        render_text(mainArea, (tRectangle){{gName.rect.coord.x + gName.rect.size.w + 8.0, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
         return;
     }
 
@@ -807,7 +740,7 @@ static void draw_patch_bar(void) {
     if ((gSingleCount > 1) && (strcmp(gSinglesPath, gPatchPath) == 0)) {
         snprintf(place, sizeof(place), " %d/%d", gPatchIndex + 1, gSingleCount);
     }
-    x = gNameRect.coord.x + gNameRect.size.w + 8.0;
+    x = gName.rect.coord.x + gName.rect.size.w + 8.0;
 
     while ((label[0] != '\0') && (x + get_text_width(label, 11.0, eNoCache) + get_text_width(place, 11.0, eNoCache) > NL3_CANVAS_W - MARGIN_X)) {
         label[strlen(label) - 1] = '\0';
@@ -841,15 +774,8 @@ static void draw_before(void * user) {
 static bool press(void * user, tCoord at) {
     (void)user;
 
-    if (within_rectangle(at, draw_button_bounds(gNameRect))) {
-        if (!gNameEdit.active) {
-            name_edit_begin();
-        }
+    if (synthlib_name_field_press(&gName, at, current_name())) {
         return true;
-    }
-
-    if (gNameEdit.active) {
-        name_edit_commit();
     }
     const tRectangle * buttons[] = {&gPrevRect, &gNextRect, &gLoadRect};
 
@@ -878,7 +804,7 @@ static bool release(void * user, const void * held, tCoord at) {
 
 static bool key(void * user, int glfwKey, unsigned int codepoint) {
     (void)user;
-    return gNameEdit.active && name_edit_key(glfwKey, codepoint);
+    return synthlib_name_field_key(&gName, glfwKey, codepoint);
 }
 
 // notes §16: Link on but not working - amber, saying why

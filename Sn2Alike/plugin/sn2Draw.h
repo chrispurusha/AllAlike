@@ -64,15 +64,16 @@ void sn2_draw_set_patch(const char * path, int index); // this instance's file a
 void sn2_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none
 
 void sn2_draw_open_patch(void);
-bool sn2_draw_has_patch_file(void);                  // a file of one Single, which Save may overwrite
-void sn2_draw_save_patch(bool chooseFile);           // false: over the current file, after a confirm
+bool sn2_draw_has_patch_file(void);        // a file of one Single, which Save may overwrite
+void sn2_draw_save_patch(bool chooseFile); // false: over the current file, after a confirm
 void sn2_draw_init_patch(void);
+void sn2_draw_rename(void);                // the File menu: edit the name, as a press on it does
 int sn2_draw_preset(void);
-void sn2_draw_load_preset_browser(void);             // notes §11: SynthLib's bank browser, A-D of 128
+void sn2_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
 void sn2_draw_store_preset_browser(void);
-void sn2_draw_store_preset(int number);              // 0: back to the preset it came from; confirmed first
+void sn2_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
 void sn2_draw_revert_preset(void);
-void sn2_draw_import_presets(bool folder);           // notes §12: all 512, after a confirm
+void sn2_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void sn2_draw_export_presets(void);
 
 #endif // __TI_DRAW_H__

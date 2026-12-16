@@ -25,6 +25,8 @@
 #include "prophVoices.h"
 
 // The ids are what host projects save; few users yet, so a new one goes where it belongs (owner 2026-11-17)
+#define PROPH_HOST_CCS    (26)   // prophVoices notes §28
+
 enum {
     kProphParamVoiceLimit = 0,
     kProphParamVolume,
@@ -219,8 +221,46 @@ enum {
     kProphParamFirstProgram, // notes §19: the Prophecy's program parameters ProphAlike had not yet, after every earlier id
     kProphParamFirstProgramPlaceholder = kProphParamFirstProgram - 1,
 #include "prophProgramIds.inc"
+    kProphParamAftertouch,   // prophVoices notes §28: the host's controllers as the program's mod sources
+    kProphParamFirstHostCc,
+    kProphParamLastHostCc = kProphParamFirstHostCc + PROPH_HOST_CCS - 1,
+    kProphParamArpOn,        // prophArp: the arpeggiator, a plug-in setting the sound does not carry
+    kProphParamArpPattern,
+    kProphParamArpOctave,
+    kProphParamArpLatch,
+    kProphParamArpKeySync,
+    kProphParamArpVelCtrl,    // prophArp notes §8: OFF, bender, aftertouch, CC#0-95
+    kProphParamArpGateCtrl,
+    kProphParamArpResolution, // prophArp notes §2: the selected pattern, edited in place - not saved as parameters,
+    kProphParamArpSort,       // the patterns themselves are
+    kProphParamArpScanBottom,
+    kProphParamArpScanTop,
+    kProphParamArpVelocity,
+    kProphParamArpVelInt,
+    kProphParamArpGate,
+    kProphParamArpGateInt,
+    kProphParamArpType,
+    kProphParamArpOctMotion,
+    kProphParamArpStep,         // which step the four below edit
+    kProphParamArpStepTone,
+    kProphParamArpStepVelocity,
+    kProphParamArpStepGate,
+    kProphParamArpStepOffset,
+    kProphParamAmpStartFrom,     // voices notes §47: GLOBAL, a retriggered amp EG starts where it is
     kProphParamCount
 };
+
+// prophParams notes §21: the panel's controllers, as every factory program assigns them
+#define kProphParamWheel3Up      (kProphParamFirstHostCc + 0)  // CC#2
+#define kProphParamWheel3Down    (kProphParamFirstHostCc + 1)  // CC#3
+#define kProphParamRibbonX       (kProphParamFirstHostCc + 10) // CC#16
+#define kProphParamRibbonZ       (kProphParamFirstHostCc + 11) // CC#17
+#define kProphParamFootPedal     (kProphParamFirstHostCc + 12) // CC#18
+
+#define PROPH_ARP_CONTROLLERS    (98)                          // prophArp notes §8
+
+// The arpeggiator's lists and dials as text, for the host and the panel; false for any other parameter
+bool proph_arp_text(uint32_t id, double normalized, char * out, size_t len);
 
 // notes §20: the oscillator models an OSC Set puts in its two slots
 typedef enum {
@@ -252,6 +292,7 @@ typedef struct {
 } tProphModelSection;
 
 extern const tSynthLibParam     gProphParams[kProphParamCount];
+extern const uint8_t            gProphHostCcs[PROPH_HOST_CCS];
 extern const tProphField        gProphFields[];
 extern const uint32_t           gProphFieldCount;
 extern const tProphModelSection gProphModelSections[];

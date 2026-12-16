@@ -33,6 +33,7 @@ void ua_voices_init(tUaVoices * v, double hostRate) {
     ua_resample_init();
     memset(v, 0, sizeof(*v));
     v->hostRate = hostRate;
+    atomic_store(&v->playhead, -1.0);
 }
 
 void ua_voices_set_cache(tUaVoices * v, tUaCache * cache) {
@@ -265,6 +266,25 @@ void ua_voices_note_off(tUaVoices * v, const tUaPlay * play, uint8_t note) {
     }
 }
 
+// notes §15: where the newest note still sounding is, in the sample's frames as played
+static void publish_playhead(tUaVoices * v) {
+    const tUaVoice * newest = NULL;
+
+    for (int i = 0; i < UA_VOICES; i++) {
+        const tUaVoice * voice = &v->voice[i];
+
+        if (voice->active && (voice->wait == 0) && (voice->fade > 0.0) && ((newest == NULL) || (voice->age > newest->age))) {
+            newest = voice;
+        }
+    }
+
+    atomic_store(&v->playhead, (newest == NULL) ? -1.0 : ((newest->copy != NULL) ? ua_cache_source_frame(newest->copy, newest->position) : newest->position));
+}
+
+double ua_voices_playhead(const tUaVoices * v) {
+    return atomic_load(&((tUaVoices *)v)->playhead);
+}
+
 void ua_voices_render(tUaVoices * v, const tUaPlay * play, float * left, float * right, uint32_t frames) {
     // equal-power pan, times the volume: the targets the output gains move toward
     double angle   = (play->pan + 1.0) * 0.25 * M_PI;
@@ -339,6 +359,8 @@ void ua_voices_render(tUaVoices * v, const tUaPlay * play, float * left, float *
             }
         }
     }
+
+    publish_playhead(v);
 }
 
 bool ua_voices_use_other_than(const tUaVoices * v, const tUaSample * sample) {

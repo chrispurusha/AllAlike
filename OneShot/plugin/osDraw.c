@@ -87,6 +87,7 @@
 #define MAX_FOLDER_FILES       (4096)
 #define START_COLOUR           {0.95, 0.80, 0.25}
 #define PROTECT_COLOUR         {0.80, 0.55, 0.85}
+#define PLAYHEAD_COLOUR        {0.95, 0.95, 0.95}
 #define OUTSIDE_COLOUR         {0.07, 0.07, 0.08}    // notes §12: the parts of the view that do not play
 #define TAB_COLOUR_TEXT_OFF    {0.40, 0.40, 0.42}
 #define MUTE_ON_COLOUR         {0.95, 0.55, 0.25}
@@ -1054,6 +1055,14 @@ static void draw_waveform(void) {
         if ((protect >= (double)from) && (protect <= (double)to)) {
             wave_marker(gWaveRect.coord.x + ((protect - (double)from) * perFrame), (tRgb)PROTECT_COLOUR, 1.0);
         }
+    }
+    double playhead = (gHost->playhead != NULL) ? gHost->playhead(gUser, gLayer) : -1.0;   // notes §32
+
+    if ((playhead >= (double)from) && (playhead <= (double)to)) {
+        double x = gWaveRect.coord.x + ((playhead - (double)from) * perFrame);
+
+        set_rgb_colour((tRgb)PLAYHEAD_COLOUR);
+        render_line(mainArea, (tCoord){x, gWaveRect.coord.y}, (tCoord){x, gWaveRect.coord.y + WAVE_H}, 1.5);
     }
     snprintf(text, sizeof(text), "%.3f s   %.0f Hz   %s", s->frames / s->rate, s->rate, (s->channels == 2) ? "stereo" : "mono");
 

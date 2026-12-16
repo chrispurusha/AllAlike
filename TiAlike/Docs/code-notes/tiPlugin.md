@@ -125,7 +125,7 @@ more than the plug-in's own order.
 
 
 ## 19. Tails (2026-12-03)
-Global, Off by default, which is the instrument's behaviour (§12: a new sound stops the old one's notes and echoes).
+Global, On by default (owner, 2026-12-15); Off is the instrument's behaviour (§12: a new sound stops the old one's notes and echoes).
 With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound. The loader sets
 `tailWanted` before any value changes; at its next block the audio thread copies the whole voice engine, effects
 included, into `tail` with the sound it was playing, lets every note go into its release (tiVoices notes §5b), and
@@ -164,3 +164,8 @@ block, since notes reach the voices before `render_host()`. Free-running phases 
 to play out, and the program the plug-in loads as it starts would otherwise have kept it awake for the tail's 3 s.
 
 Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).
+
+## 23. The host's transport (2026-12-16)
+The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
+tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
+in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).

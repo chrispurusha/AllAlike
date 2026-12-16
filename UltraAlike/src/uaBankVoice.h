@@ -31,6 +31,7 @@
 #include "uaVoice.h"
 
 #define UA_BANK_VOICES    (64)
+#define UA_BANK_HEADS     (16)   // notes §30: the newest voices whose places the panel is told
 
 // notes §20: the cord destinations played, each a word
 enum {
@@ -120,21 +121,24 @@ typedef struct {
 } tUaBankVoice;
 
 typedef struct {
-    tUaBankVoice voice[UA_BANK_VOICES];
-    double       hostRate;
-    uint32_t     started;
-    double       outL, outR;
-    bool         outSet;
-    uint32_t     seed;             // the LFOs' random numbers
-    uint64_t     clock;            // output frames since the start, for free-running LFOs
-    float        keyVelocity[128]; // notes §13: what each key was struck with, for its release zones
-    bool         keyDown[128];
+    tUaBankVoice   voice[UA_BANK_VOICES];
+    double         hostRate;
+    uint32_t       started;
+    double         outL, outR;
+    bool           outSet;
+    uint32_t       seed;                                   // the LFOs' random numbers
+    uint64_t       clock;                                  // output frames since the start, for free-running LFOs
+    float          keyVelocity[128];                       // notes §13: what each key was struck with, for its release zones
+    bool           keyDown[128];
+    _Atomic(const tEmuSample *) headSample[UA_BANK_HEADS]; // notes §30: newest first, NULL past the last
+    _Atomic double headPosition[UA_BANK_HEADS];
 } tUaBankVoices;
 
 void ua_bank_voices_init(tUaBankVoices * v, double hostRate);
 void ua_bank_voices_stop(tUaBankVoices * v);
+double ua_bank_voices_playhead(const tUaBankVoices * v, const tEmuSample * sample); // notes §30: any thread; -1 none
 void ua_bank_voices_fade_all(tUaBankVoices * v);
-void ua_bank_voices_release_all(tUaBankVoices * v);   // notes §14: Tails - every note into its release, pedal and one-shot too
+void ua_bank_voices_release_all(tUaBankVoices * v);                                 // notes §14: Tails - every note into its release, pedal and one-shot too
 // notes §1: every zone of the preset whose keys and velocities hold the note
 void ua_bank_voices_note_on(tUaBankVoices * v, const tEmuPreset * preset, const tUaEosEnvelope * envs, const tUaEosEnvelope * ref, const tUaPlay * play, uint8_t note, float velocity);
 void ua_bank_voices_note_off(tUaBankVoices * v, uint8_t note, bool pedal);

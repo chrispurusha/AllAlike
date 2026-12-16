@@ -186,3 +186,8 @@ The preset name becomes "Init", in the folder of the last preset, so < Preset an
 The File menu holds only what reads or writes a file, and Init: Init Preset, Load / Save Preset, Load Sample.
 Previous / Next in Folder, Play and Reset Controls left it - the panel's buttons, the arrow keys and Space do
 those (CT 2026-12-15).
+
+## 32. The playhead (owner 2026-12-15)
+A white line on the waveform where the newest note still sounding is, in the sample's frames as played, so a loop
+or a Start/End change can be watched working. It is the audio thread's position after its last block (osVoice
+notes §15), read each frame, and is drawn only while it falls in the view.

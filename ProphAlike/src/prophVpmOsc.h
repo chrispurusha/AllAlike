@@ -46,6 +46,7 @@ typedef struct {
     double modulatorLevel;
     int    modulatorEg;
     double modulatorEgAmount;
+    double modulatorEgKeyTrack;   // notes §4a: Int.KTrk, -99..99
     int    modulatorSource;
     double modulatorAmount;
 } tProphVpmOscSound;

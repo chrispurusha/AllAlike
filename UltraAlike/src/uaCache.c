@@ -181,6 +181,15 @@ tUaCopyPlan ua_cache_plan(const tUaSample * s, tUaCacheKey key) {
     return p;
 }
 
+double ua_cache_source_frame(const tUaCacheEntry * e, double position) {
+    const tUaCopyPlan * p = &e->plan;
+
+    if ((position < (double)p->protectOut) || (p->regionOut == 0)) {
+        return position * p->step;
+    }
+    return (double)p->protectIn + ((position - (double)p->protectOut) * p->regionIn / p->regionOut);
+}
+
 double ua_cache_position(const tUaCacheEntry * e, uint32_t sourceFrame) {
     const tUaCopyPlan * p = &e->plan;
 

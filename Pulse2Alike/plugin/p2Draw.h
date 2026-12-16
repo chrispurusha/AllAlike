@@ -75,8 +75,9 @@ void p2_draw_store_preset_browser(void);
 void p2_draw_import_presets(bool folder);         // notes §10: all 500, after a confirm
 void p2_draw_export_presets(bool folder);
 bool p2_draw_has_patch_file(void);
-void p2_draw_save_patch(bool chooseFile);         // false: over the current file, after a confirm
+void p2_draw_save_patch(bool chooseFile);     // false: over the current file, after a confirm
 void p2_draw_init_patch(void);
+void p2_draw_rename(void);                    // the File menu: edit the name, as a press on it does
 void p2_draw_send_to_hardware(void);
 void p2_draw_store_to_hardware_browser(void); // notes §13: Store Sound to Pulse 2 Slot - choose, then confirm
 void p2_draw_set_link_busy(bool busy);        // notes §8: Link on, the instrument another instance's

@@ -27,6 +27,7 @@
 #define MINUS_ONE         ((int32_t)-0x7FFFFFFF)
 #define Q31               (2147483648.0)
 #define NOTE_60_INC       (16530145.0)             // the step that is note 60, as the Standard oscillator's
+#define REST_FRAMES       (4800)                   // notes §7: a tenth of a second, long enough for the lines to fill
 #define FEEDBACK_RATE     ((int32_t)0x00880000)    // notes §3: the glides toward a new feedback and length
 #define LENGTH_RATE       ((int32_t)0x00500000)
 #define NOISE_LPF_60      (0x7ACC0A66)             // notes §4: the noise's one-pole at note 60, and a semitone's step
@@ -274,4 +275,13 @@ double proph_comb_osc_float(tProphCombOsc * o, const tProphCombOscWords * w) {
 void proph_comb_osc_reset(tProphCombOsc * o) {
     memset(o, 0, sizeof(*o));
     o->lcg = 1;
+}
+
+// notes §7: the comb as the instrument's stands when a note comes - run on the program's words with its modulation at rest
+void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint) {
+    tProphCombOscWords w = proph_comb_osc_words(sound, increment, 0, 0);
+
+    for (int i = 0; i < REST_FRAMES; i++) {
+        (void)(fixedPoint ? proph_comb_osc_fixed(o, &w) : proph_comb_osc_float(o, &w));
+    }
 }

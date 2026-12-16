@@ -57,7 +57,7 @@ a host's full scale.
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
 ## §18 Tails (2026-12-03)
-Global, Off by default, which is the instrument's behaviour (§15: a new sound starts with empty effects and the old
+Global, On by default; Off is the instrument's behaviour (§15: a new sound starts with empty effects and the old
 notes stop). With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound.
 Every block keeps the sound, effects settings and gain it rendered with. A change of sound copies the whole voice engine and its effects
 into the tail with them, lets every note go into its release (prophVoices notes §22), and then clears the live voices as before.
@@ -66,6 +66,19 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
 A second change while a tail still plays replaces it.
+
+The instance holds two voice sets and swaps them (2026-12-16): at a change of sound the live set becomes the tail as
+it is, and the other set, its voices switched off, becomes live with the held keys, smoothing and DC blocker carried
+over (prophVoices notes §46). Until then the tail was a copy of the live set, 19 MB of voices with their Comb and
+Pluck lines, made on the audio thread inside one block: about a millisecond warm and more on the first change, enough
+to miss a small block's deadline and drop the output to zero for it - a pop on Next or a program change.
+
+The tail keeps the old sound's effects (2026-12-15, owner: "the effects should be part of the tail"). The effect stage
+(prophFx: wah, chorus/flanger and delay or reverb, EQ, pan) is moved into the tail with its lines and filters as they
+are, and the new sound starts from an empty one. The tail runs it with the old sound's settings, and the parts that
+move - wah sweep, chorus LFO, pan modulation - are read from the tail's own voices, so they keep moving as before.
+Checked: a held note on program 0, released, then a change to program 40 renders within 0.1 dB of no change at all
+over the next 3 s; before, the tail played dry and came out 6-8 dB off.
 
 ## §19 The MPC build (2026-12-08)
 
@@ -80,3 +93,34 @@ As Sn2Alike's: the voices before the effects, and the output, with every note th
 As Sn2Alike's sn2Plugin notes §22: no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s),
 and `render_host()` writes silence and runs nothing else - before this an idle ProphAlike cost half what a held note
 did. A plug-in that has played nothing starts asleep; the first note wakes it in the same block. Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given.
+
+## §22 A chord's headroom (2026-12-16)
+As Pulse2Alike (its p2Plugin notes §57, the owner's choice there): above one voice the mix is scaled by the voice
+limit to the power -1/4 (-3 dB at 4, -4.5 dB at 8, -7.5 dB at 32), so a chord leaves some headroom. It follows the
+setting, not the notes sounding; in mono, or at a limit of one, nothing changes - the instrument's level. It is
+applied after the effects, which run once on the voices' sum (the distortion included, so a chord intermodulates in
+it as through one circuit) and see the voices at full level.
+
+## §23 The arpeggiator (2026-12-16)
+`arp_block()` runs at the start of each block, before anything renders: the block's notes go through the
+arpeggiator (prophArp notes) and the block's events become its notes plus the ones it did not take, in time order.
+It takes a key down inside the selected pattern's scan zone while it is on, and the release of a key it took; any
+other note passes straight to the voices. Its clock is in MIDI clocks: the host's song position x 24 while the host
+plays (a jump - a loop, a locate - moves everything it holds by the same amount), otherwise free-running at the last
+tempo. That needs the host's transport, which a descriptor has to ask for (`wantsTransport`): without it an Audio Unit
+is given no tempo at all, so the synced delay ran at 120 there too.
+
+The ten pattern records are the instance's, saved after the rest of the state (`STATE_WITH_ARP`); an older state
+gets the factory patterns. The pattern's settings and the selected step are parameters that are not saved
+(`kArpEdits`): an edit writes the byte, and choosing another pattern or step reads them back and tells the host.
+Switching the arpeggiator off ends its notes; the keys still held do not then sound until played again. It plays only when the plug-in is mono - Mode MONO, or a voice limit of one - as on the instrument, which is
+monophonic, and as Pulse2Alike's (owner, 2026-12-16): above that it is off whatever its switch says, and the keys play
+the voices as usual. Its notes then go through the mono voice, so a legato step runs into the next on the one voice, as on the instrument.
+
+## §24a The effects' modulation (2026-12-16)
+Every Effect Balance (Distortion, Wah, Chorus, Delay, Reverb) has a source and an intensity, and so has the Chorus
+Depth. Read off the effects program's words at three sources, intensities and settings: `balance' = b + f(i) x 100 x
+s`, held to 0..100, where f(i) is the intensity's fraction (i x 32767 / 99 over 32768, 50 exactly a half) and s the
+source, 0..1 (a controller's value / 127). The depth is the same as a fraction of 1. The balances are worked out once
+a block from the latest voice's sources.
+

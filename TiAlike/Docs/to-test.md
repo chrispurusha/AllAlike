@@ -76,3 +76,5 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Asleep when silent (2026-12-14): as Sn2Alike's, and never while the arpeggiator is on - check a latched arp keeps playing, the first note after a pause is whole, and a program change while silent takes no tail
 - MPC build (2026-12-14): resampler filter half length; Anti-alias stays On there (Off costs more in TiAlike)
 - [ ] TiAlike on the MPC: Same Note defaults to Piano (2026-12-14) - a pad struck again reuses its own voice; check repeated pads and note repeat no longer eat voices
+- Rename (2026-12-15, now SynthLib's name field): File > Rename Patch... or a click on the name, type, Return; Save Patch As suggests the new name and the saved .syx carries it (load it back); in Live, typing must not play notes
+- Host tempo in an Audio Unit host (2026-12-16, the descriptor now asks for the transport): anything synced (arpeggiator, delay, LFO sync) follows the host's tempo and beat in Logic, not 120

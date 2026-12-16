@@ -109,5 +109,6 @@ void ua_cache_render(const tUaSample * s, bool reverse, double step, float * lef
 
 tUaCopyPlan ua_cache_plan(const tUaSample * s, tUaCacheKey key);
 double ua_cache_position(const tUaCacheEntry * e, uint32_t sourceFrame);   // a source frame (as played), in the copy
+double ua_cache_source_frame(const tUaCacheEntry * e, double position);    // the other way: a copy's frame, as a source frame
 
 #endif // __UA_CACHE_H__

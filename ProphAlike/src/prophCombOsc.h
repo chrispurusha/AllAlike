@@ -76,4 +76,7 @@ double proph_comb_osc_float(tProphCombOsc * o, const tProphCombOscWords * w);
 // clears the delay lines; the next sample starts the glides at their targets
 void proph_comb_osc_reset(tProphCombOsc * o);
 
+// notes §7: run the comb on the program's rest words, as the instrument's runs between notes
+void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint);
+
 #endif // __PROPH_COMB_OSC_H__

@@ -67,78 +67,46 @@ static const uint16_t kPitchIntensity[100] = {
     5760, 5888, 6016, 6144
 };
 
-static const float    kGrowl[64]           = {
-    +1.000f, +1.000f, +0.999f, +0.998f, +0.995f, +0.989f, +0.979f, +0.964f,
-    +0.942f, +0.912f, +0.884f, +0.828f, +0.770f, +0.714f, +0.629f, +0.539f,
-    +0.440f, +0.331f, +0.214f, +0.090f, -0.038f, -0.163f, -0.291f, -0.409f,
-    -0.528f, -0.640f, -0.741f, -0.822f, -0.890f, -0.946f, -0.982f, -0.998f,
-    -0.996f, -0.976f, -0.934f, -0.874f, -0.806f, -0.714f, -0.609f, -0.513f,
-    -0.383f, -0.253f, -0.153f, -0.006f, +0.119f, +0.242f, +0.359f, +0.467f,
-    +0.560f, +0.643f, +0.722f, +0.788f, +0.842f, +0.888f, +0.921f, +0.948f,
-    +0.968f, +0.982f, +0.991f, +0.996f, +0.998f, +0.999f, +1.000f, +1.000f
+// notes §4: the Gtr Vibrato wave, 256 steps and the end point
+static const uint16_t kGtrVibrato[257]     = {
+    0,         0,     0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
+    0,         0,     0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
+    0,         0,     0,     0,     0,     0,     0,    44,    66,    88,   176,   256,
+    270,     312,   396,   494,   592,   704,   836,   968,  1100,  1292,  1496,  1672,
+    1848,   2068,  2288,  2508,  2728,  2992,  3256,  3476,  3696,  3960,  4268,  4532,
+    4796,   5060,  5324,  5544,  5764,  6028,  6336,  6600,  6864,  7172,  7436,  7744,
+    8052,   8316,  8580,  8804,  9020,  9301,  9514,  9727, 10011, 10153, 10366, 10579,
+    10792, 11076, 11360, 11644, 11928, 12212, 12567, 12896, 13268, 13594, 13846, 14161,
+    14413, 14665, 14980, 15295, 15547, 15925, 16188, 16555, 16896, 17152, 17408, 17691,
+    18030, 18319, 18595, 18949, 19273, 19712, 20020, 20398, 20776, 21112, 21476, 21788,
+    22204, 22516, 22880, 23192, 23608, 23920, 24336, 24648, 25064, 25476, 25876, 26208,
+    26624, 26988, 27352, 27716, 28028, 28392, 28652, 28964, 29326, 29626, 29926, 30176,
+    30476, 30744, 30976, 31232, 31426, 31582, 31750, 31918, 32084, 32214, 32352, 32454,
+    32532, 32592, 32632, 32669, 32694, 32712, 32726, 32736, 32748, 32754, 32759, 32764,
+    32765, 32766, 32767, 32765, 32763, 32759, 32754, 32739, 32714, 32664, 32592, 32484,
+    32316, 32076, 31785, 31410, 31010, 30604, 30194, 29825, 29415, 28964, 28472, 27939,
+    27242, 26586, 25848, 25233, 24577, 23912, 23192, 22328, 21392, 20456, 19592, 18728,
+    17720, 16856, 16064, 15200, 14480, 13688, 12896, 12248, 11456, 10664, 10016,  9440,
+    8864,   8288,  7712,  7105,  6580,  6020,  5460,  4865,  4375,  3990,  3535,  3150,
+    2870,   2520,  2205,  1960,  1715,  1505,  1295,  1085,   910,   770,   630,   525,
+    455,     350,   245,   175,   140,   105,    70,    35,     0,     0,     0,     0,
+    0,         0,     0,     0, 0
 };
 
-static const float    kGtrVibrato[64]      = {
-    -1.000f, -1.000f, -1.000f, -1.000f, -1.000f, -1.000f, -1.000f, -0.999f,
-    -0.988f, -0.974f, -0.947f, -0.913f, -0.859f, -0.799f, -0.735f, -0.671f,
-    -0.612f, -0.544f, -0.474f, -0.416f, -0.364f, -0.302f, -0.232f, -0.151f,
-    -0.080f, -0.007f, +0.064f, +0.140f, +0.229f, +0.315f, +0.400f, +0.489f,
-    +0.582f, +0.670f, +0.751f, +0.830f, +0.896f, +0.939f, +0.974f, +0.992f,
-    +0.997f, +0.999f, +1.000f, +0.999f, +0.988f, +0.934f, +0.835f, +0.730f,
-    +0.577f, +0.405f, +0.181f, -0.035f, -0.214f, -0.391f, -0.536f, -0.679f,
-    -0.784f, -0.868f, -0.926f, -0.961f, -0.986f, -0.996f, -1.000f, -1.000f
+// notes §6: the fade level's step per tick at Fade In 0..99
+static const uint16_t kFadeStep[100] = {
+    32767, 6553, 3276, 2184, 1638, 1310, 1092, 936, 819, 728, 655, 595,
+    546,    504,  468,  436,  409,  385,  364, 344, 327, 312, 297, 284,
+    273,    262,  254,  244,  235,  227,  219, 212, 206, 199, 193, 188,
+    183,    178,  173,  168,  164,  160,  156, 153, 149, 146, 143, 140,
+    137,    134,  131,  222,  192,  169,  151, 137, 125, 114, 106,  98,
+    92,      86,   81,   77,   73,   69,   66,  63,  60,  58,  56,  53,
+    52,      50,   48,   46,   45,   44,   42,  41,  40,  39,  38,  37,
+    36,      35,   34,   33,   32,   32,   31,  30,  30,  29,  28,  28,
+    27,      27,   26, 26
 };
 
-static const float    kExpSawUp[64]        = {
-    -1.000f, -1.000f, -1.000f, -1.000f, -0.999f, -0.999f, -0.998f, -0.997f,
-    -0.995f, -0.994f, -0.991f, -0.989f, -0.986f, -0.982f, -0.977f, -0.972f,
-    -0.967f, -0.960f, -0.952f, -0.944f, -0.935f, -0.925f, -0.914f, -0.902f,
-    -0.889f, -0.875f, -0.860f, -0.842f, -0.824f, -0.806f, -0.785f, -0.763f,
-    -0.740f, -0.720f, -0.689f, -0.660f, -0.636f, -0.600f, -0.566f, -0.537f,
-    -0.496f, -0.456f, -0.422f, -0.376f, -0.330f, -0.286f, -0.237f, -0.185f,
-    -0.131f, -0.077f, -0.023f, +0.038f, +0.101f, +0.167f, +0.217f, +0.294f,
-    +0.370f, +0.447f, +0.517f, +0.590f, +0.681f, +0.769f, +0.859f, +0.952f
-};
-
-static const float    kExpSawDown[64]      = {
-    +0.941f, +0.852f, +0.764f, +0.680f, +0.598f, +0.518f, +0.442f, +0.367f,
-    +0.294f, +0.225f, +0.157f, +0.094f, +0.036f, -0.023f, -0.082f, -0.138f,
-    -0.181f, -0.240f, -0.287f, -0.334f, -0.379f, -0.421f, -0.454f, -0.498f,
-    -0.535f, -0.570f, -0.598f, -0.633f, -0.663f, -0.692f, -0.716f, -0.741f,
-    -0.764f, -0.787f, -0.804f, -0.826f, -0.844f, -0.858f, -0.876f, -0.890f,
-    -0.902f, -0.915f, -0.925f, -0.935f, -0.945f, -0.953f, -0.960f, -0.967f,
-    -0.973f, -0.977f, -0.982f, -0.986f, -0.989f, -0.992f, -0.994f, -0.996f,
-    -0.997f, -0.998f, -0.999f, -1.000f, -1.000f, -1.000f, -1.000f, -1.000f
-};
-
-static const float    kExpTri[64]          = {
-    +0.000f, +0.001f, +0.004f, +0.011f, +0.021f, +0.041f, +0.068f, +0.105f,
-    +0.149f, +0.215f, +0.275f, +0.378f, +0.469f, +0.602f, +0.748f, +0.915f,
-    +0.902f, +0.736f, +0.593f, +0.469f, +0.364f, +0.276f, +0.204f, +0.145f,
-    +0.106f, +0.066f, +0.039f, +0.022f, +0.010f, +0.004f, +0.001f, +0.000f,
-    -0.000f, -0.001f, -0.004f, -0.011f, -0.023f, -0.043f, -0.068f, -0.105f,
-    -0.154f, -0.211f, -0.287f, -0.380f, -0.477f, -0.607f, -0.757f, -0.900f,
-    -0.902f, -0.740f, -0.597f, -0.472f, -0.364f, -0.279f, -0.216f, -0.149f,
-    -0.101f, -0.065f, -0.039f, -0.022f, -0.010f, -0.004f, -0.001f, -0.000f
-};
-
-static const float    kStrVibrato[64]      = {
-    -1.000f, -1.000f, -0.999f, -0.998f, -0.995f, -0.990f, -0.984f, -0.974f,
-    -0.962f, -0.950f, -0.931f, -0.908f, -0.881f, -0.850f, -0.822f, -0.777f,
-    -0.728f, -0.674f, -0.613f, -0.549f, -0.479f, -0.398f, -0.308f, -0.208f,
-    -0.126f, -0.000f, +0.131f, +0.268f, +0.413f, +0.562f, +0.726f, +0.903f,
-    +0.915f, +0.743f, +0.574f, +0.416f, +0.280f, +0.135f, +0.018f, -0.098f,
-    -0.207f, -0.303f, -0.390f, -0.473f, -0.549f, -0.610f, -0.672f, -0.726f,
-    -0.770f, -0.813f, -0.849f, -0.879f, -0.907f, -0.928f, -0.947f, -0.962f,
-    -0.974f, -0.983f, -0.990f, -0.994f, -0.997f, -0.999f, -1.000f, -1.000f
-};
-
-#define VELOCITY_TIME_STEP    (0.13)         // notes §8: time steps per unit of control, at the full effect
-#define LFO_TICK_MS           (195.0 / 48.0) // notes §3: 195 samples at 48 kHz
-
-static double eg_ms(uint32_t time) {
-    return kEgMs[(time > 99) ? 99 : time];
-}
+#define LFO_TICK_MS    (195.0 / 48.0)        // notes §3: 195 samples at 48 kHz
 
 static void eg_segment(tProphModEg * eg, tProphModEgStage stage, double to, double ms) {
     eg->stage  = stage;
@@ -148,30 +116,48 @@ static void eg_segment(tProphModEg * eg, tProphModEgStage stage, double to, doub
     eg->length = ms;
 }
 
-// notes §8: a time setting moved by its velocity control, read between the table's steps
-static double eg_time_ms(uint32_t time, double control, double velocity) {
-    double w = (control >= 0.0) ? (1.0 - (velocity * velocity)) : (1.0 - ((1.0 - velocity) * (1.0 - velocity)));
-    double t = fmin(99.0, fmax(0.0, (double)time - (VELOCITY_TIME_STEP * fabs(control) * w)));
-    int    i = (int)t;
+// notes §8, §8a: a time setting, shortened by its velocity control and moved by the key
+static double eg_time_ms(uint32_t time, double control, double velocity, double keyControl, double note) {
+    double w   = (control >= 0.0) ? (1.0 - (velocity * velocity)) : (1.0 - ((1.0 - velocity) * (1.0 - velocity)));
+    double x   = keyControl * (note - 60.0);
+    double key = (x >= 0.0) ? (1.0 + (x / 297.0)) : fmax(0.0, 1.0 + (x / 1100.0));
 
-    return (i >= 99) ? kEgMs[99] : (kEgMs[i] + ((kEgMs[i + 1] - kEgMs[i]) * (t - i)));
+    return kEgMs[(time > 99) ? 99 : time] * (1.0 - (fmin(1.0, fabs(control) / 99.0) * w)) * key;
 }
 
 // notes §1: a key starts the EG from its Start level; letting go releases it from wherever it is
-void proph_mod_eg_gate(tProphModEg * eg, const tProphModEgSound * sound, bool on, double velocity) {
+void proph_mod_eg_gate(tProphModEg * eg, const tProphModEgSound * sound, bool on, double velocity, double note) {
     if (on) {
         double c = fmin(1.0, fabs(sound->velocityLevel) / 99.0);
 
         eg->gain      = (sound->velocityLevel >= 0.0) ? (1.0 - (c * (1.0 - velocity))) : (1.0 - (c * velocity)); // notes §7
-        eg->timeMs[0] = eg_time_ms(sound->attack, sound->velocityTime[0], velocity);
-        eg->timeMs[1] = eg_time_ms(sound->decay, sound->velocityTime[1], velocity);
-        eg->timeMs[2] = eg_time_ms(sound->slope, sound->velocityTime[2], velocity);
-        eg->timeMs[3] = eg_time_ms(sound->release, sound->velocityTime[3], velocity);
+        eg->timeMs[0] = eg_time_ms(sound->attack, sound->velocityTime[0], velocity, sound->keyTime[0], note);
+        eg->timeMs[1] = eg_time_ms(sound->decay, sound->velocityTime[1], velocity, sound->keyTime[1], note);
+        eg->timeMs[2] = eg_time_ms(sound->slope, sound->velocityTime[2], velocity, sound->keyTime[2], note);
+        eg->timeMs[3] = eg_time_ms(sound->release, sound->velocityTime[3], velocity, sound->keyTime[3], note);
         eg->level     = sound->start;
         eg_segment(eg, eProphModEgAttack, sound->attackLevel, eg->timeMs[0]);
     } else if ((eg->stage != eProphModEgIdle) && (eg->stage != eProphModEgDone)) {
         eg_segment(eg, eProphModEgRelease, sound->releaseLevel, eg->timeMs[3]);
     }
+}
+
+// voices notes §47: the attack just started goes on from `value` (level x gain) - never below where a fresh note
+// starts - and takes only the share of its time still to go, as a rate-based envelope would
+void proph_mod_eg_start_at(tProphModEg * eg, const tProphModEgSound * sound, double value) {
+    if ((eg->stage != eProphModEgAttack) || (eg->gain <= 0.0)) {
+        return;
+    }
+    double now  = value / eg->gain;
+    double span = eg->to - sound->start;
+
+    now       = (span >= 0.0) ? fmax(now, sound->start) : fmin(now, sound->start);
+
+    if (fabs(span) > 1e-9) {
+        eg->length *= fmin(1.0, fmax(0.0, (eg->to - now) / span));
+    }
+    eg->level = eg->from = now;
+    eg->value = now * eg->gain;
 }
 
 // notes §2: every segment eases out, (1 - (1 - u)^2) of the way from where it began
@@ -213,134 +199,313 @@ double proph_mod_eg_advance(tProphModEg * eg, const tProphModEgSound * sound, do
     return eg->value;
 }
 
-static double next_random(uint32_t * seed) {
-    uint32_t x = *seed ? *seed : 1u;
+static int16_t gSine[257];   // notes §4: a quarter of a sine
 
-    x    ^= x << 13;
-    x    ^= x >> 17;
-    x    ^= x << 5;
-    *seed = x;
-    return ((double)x / 2147483648.0) - 1.0;
+static void make_sine(void) {
+    if (gSine[256] == 0) {
+        for (int i = 0; i < 257; i++) {
+            gSine[i] = (int16_t)floor(32767.0 * sin(i * M_PI / 512.0));
+        }
+    }
 }
 
-static double tri(double p) {
-    p -= floor(p);
-    return (p < 0.25) ? (4.0 * p) : ((p < 0.75) ? (2.0 - (4.0 * p)) : ((4.0 * p) - 4.0));
+static int16_t sine(uint16_t phase) {
+    uint16_t a = phase & 0x7FFFu;
+
+    if (a >= 0x4000u) {
+        a = (uint16_t)(0x8000u - a);
+    }
+    int      i = a >> 6;
+    int32_t  v = gSine[i];
+    uint32_t f = a & 0x3Fu;
+
+    if (f != 0) {
+        v += (int32_t)(((((uint32_t)(gSine[i + 1] - gSine[i]) & 0xFFu) * f) << 2) >> 8) & 0xFF;
+    }
+    return (phase & 0x8000u) ? (int16_t)-v : (int16_t)v;
 }
 
-static double saw(double p) {
-    p -= floor(p);
-    return (p < 0.5) ? (2.0 * p) : ((2.0 * p) - 2.0);
+static int16_t tri(uint16_t phase) {
+    int32_t x = (int32_t)(int16_t)phase * 2;
+
+    if (x > 0x7FFF) {
+        x = 0xFFFE - x;
+    } else if (x < -0x8000) {
+        x = -0x10000 - x;
+    }
+    return (int16_t)x;
 }
 
-static double table(const float t[64], double p) {
-    double x = (p - floor(p)) * 64.0;
-    int    i = (int)x;
-
-    return t[i] + ((t[(i + 1) & 63] - t[i]) * (x - i));
+static int16_t negate(uint16_t x) {
+    return (x == 0x8000u) ? 0x7FFF : (int16_t)-(int16_t)x;
 }
 
-// notes §4: the 30 waves at a phase 0..1
-static double wave(uint32_t w, double p, double held) {
-    static const double kStepTri[6]  = {1.0 / 3.0, 1.0, 1.0 / 3.0, -1.0 / 3.0, -1.0, -1.0 / 3.0};
-    static const double kStepSaw[4]  = {1.0 / 3.0, 1.0, -1.0, -1.0 / 3.0};
-    static const double kStepTri4[4] = {0.0, 1.0, 0.0, -1.0};
-    static const double kStepSaw6[6] = {0.2, 0.6, 1.0, -1.0, -0.6, -0.2};
+static uint16_t cube(uint16_t u) {
+    uint32_t h = ((uint32_t)u * u) >> 16;
+
+    return (uint16_t)((h * u) >> 16);
+}
+
+// notes §4: the instrument's random register, a bit a step
+uint16_t proph_mod_random(uint16_t r) {
+    uint32_t bit = ((r >> 15) ^ (r >> 11) ^ (r >> 8) ^ (r >> 2)) & 1u;
+
+    return (uint16_t)((r >> 1) | (bit << 15));
+}
+
+// notes §4: a triangle whose peak the random value moves
+static int16_t bent_tri(uint16_t phase, uint16_t r) {
+    uint32_t a = (phase & 0x8000u) ? (uint16_t)-(int16_t)phase : phase;
+    int16_t  q = (int16_t)r >> 2;
+    uint16_t b = (uint16_t)(q + (q >> 1) + 0x3FFF);
+    uint32_t w = (a <= b) ? ((a << 14) / b) : ((((a - b) & 0xFFFFu) << 14) / (uint16_t)(0x7FFF - b)) + 0x3FFF;
+
+    return tri((phase & 0x8000u) ? (uint16_t)-(int32_t)w : (uint16_t)w);
+}
+
+static int16_t step(int16_t x, int n, const int16_t * at, const int16_t * level) {
+    for (int i = 0; i < n; i++) {
+        if (x < at[i]) {
+            return level[i];
+        }
+    }
+
+    return level[n];
+}
+
+// notes §4: wave 0..29 at the phase, as the instrument computes it; the random waves draw at the phase's crossings
+static int16_t wave(uint32_t w, uint16_t phase, uint16_t previous, uint16_t * r) {
+    static const int16_t kTri3At[3] = {-0x5555, 0, 0x5555}, kTri3[4] = {-0x7FFF, -10922, 0x2AAA, 0x7FFF};
+    static const int16_t kSaw3At[3] = {-0x4000, 0, 0x4000};
+    static const int16_t kTri4At[2] = {-0x3FFF, 0x3FFF}, kTri4[3] = {-0x7FFF, 0, 0x7FFF};
+    static const int16_t kSaw6At[5] = {-0x5555, -0x2AAB, 0, 0x2AAA, 0x5555};
+    static const int16_t kSaw6[6]   = {-0x7FFF, -19660, -6553, 0x1999, 0x4CCC, 0x7FFF};
+    bool                 crossed    = ((previous ^ phase) & 0x8000u) != 0;
+    bool                 rose       = crossed && !(phase & 0x8000u);
 
     switch (w) {
-        case 0:  return sin(2.0 * M_PI * p);
+        case 0:  return sine(phase);
 
-        case 1:  return -sin(2.0 * M_PI * p);
+        case 1:  return sine(phase + 0x8000u);
 
-        case 2:  return cos(2.0 * M_PI * p);
+        case 2:  return sine(phase + 0x4000u);
 
-        case 3:  return -cos(2.0 * M_PI * p);
+        case 3:  return sine(phase - 0x4000u);
 
-        case 4:  return tri(p);
+        case 4:  return tri(phase);
 
-        case 5:  return tri(p + 0.25);
+        case 5:  return tri(phase + 0x4000u);
 
-        case 6:  return -tri(p);
+        case 6:  return tri(phase + 0x8000u);
 
-        case 7:  return tri(p + 0.75);
+        case 7:  return tri(phase - 0x4000u);
 
-        case 8:  return saw(p);
+        case 8:  return (int16_t)phase;
 
-        case 9:  return (2.0 * p) - 1.0;
+        case 9:  return (int16_t)(phase + 0x8000u);
 
-        case 10: return -saw(p);
+        case 10: return negate(phase);
 
-        case 11: return 1.0 - (2.0 * p);
+        case 11: return negate(phase + 0x8000u);
 
-        case 12: return (p < 0.5) ? 1.0 : -1.0;
+        case 12: return (phase & 0x8000u) ? -0x7FFF : 0x7FFF;
 
-        case 13: return (p < 0.5) ? -1.0 : 1.0;
+        case 13: return (phase & 0x8000u) ? 0x7FFF : -0x7FFF;
 
-        case 20: return table(kGrowl, p);
+        case 14:
+        case 15:
 
-        case 21: return table(kGtrVibrato, p);
+            if ((w == 14) ? rose : crossed) {
+                *r = proph_mod_random(*r);
+            }
+            return (int16_t)(((int32_t)tri(phase) * (*r >> 1) * 2) >> 16);
 
-        case 22: return kStepTri[(int)(p * 6.0) % 6];
+        case 16:
 
-        case 23: return kStepSaw[(int)(p * 4.0) % 4];
+            if (rose) {
+                *r = proph_mod_random(*r);
+            }
+            return (phase & 0x8000u) ? (int16_t)-(int16_t)(*r << 1) : (int16_t)(*r << 1);
 
-        case 24: return kStepTri4[(int)((p * 4.0) + 0.5) % 4];
+        case 17:
 
-        case 25: return kStepSaw6[(int)(p * 6.0) % 6];
+            if (crossed) {
+                *r = proph_mod_random(*r);
+            }
+            return (int16_t)*r;
 
-        case 26: return table(kExpSawUp, p);
+        case 18:
+        case 19:
 
-        case 27: return table(kExpSawDown, p);
+            if ((w == 18) ? rose : crossed) {
+                *r = proph_mod_random(*r);
+            }
+            return bent_tri(phase, *r);
 
-        case 28: return table(kExpTri, p);
+        case 20:
+        {
+            uint16_t u = (uint16_t)sine(phase - 0x4000u) ^ 0x8000u;
+            uint16_t h = (uint16_t)(((uint32_t)u * u) >> 16);
 
-        case 29: return table(kStrVibrato, p);
+            return (int16_t)-(int16_t)((h ? h : 1u) ^ 0x8000u);
+        }
 
-        default: return held;   // notes §4: RANDOM 1-6, held a cycle
+        case 21:
+        {
+            int     i  = phase >> 8;
+            int16_t lo = (int16_t)((kGtrVibrato[i] - 0x4000) * 2);
+            int16_t hi = (int16_t)((kGtrVibrato[i + 1] - 0x3FFF) * 2);
+            int32_t p  = (int32_t)(phase & 0xFFu) * (int16_t)(hi - lo);
+
+            return (int16_t)(((p >> 8) & 0xFFFF) + lo);
+        }
+
+        case 22: return step(tri(phase), 3, kTri3At, kTri3);
+
+        case 23: return step((int16_t)phase, 3, kSaw3At, kTri3);
+
+        case 24: return step(tri(phase), 2, kTri4At, kTri4);
+
+        case 25: return step((int16_t)phase, 5, kSaw6At, kSaw6);
+
+        case 26: return (int16_t)(cube(phase) ^ 0x8000u);
+
+        case 27:
+        {
+            uint16_t x = phase + 0x8000u;
+
+            return (int16_t)(cube((uint16_t)(-(int32_t)((x == 0x8000u) ? 0x8001u : x)) ^ 0x8000u) ^ 0x8000u);
+        }
+
+        case 28:
+        {
+            int16_t  t = tri(phase);
+            uint16_t a = (uint16_t)(((t < 0) ? -(int32_t)((t == -0x8000) ? -0x7FFF : t) : t) << 1);
+            uint16_t c = (uint16_t)(cube(a) >> 1);
+
+            return (t < 0) ? (int16_t)-(int16_t)c : (int16_t)c;
+        }
+
+        case 29: return (int16_t)(cube((uint16_t)tri(phase - 0x4000u) ^ 0x8000u) ^ 0x8000u);
+
+        default: return tri(phase);
     }
+}
+
+// notes §6: an intensity -99..99 as the instrument's word, 50 exactly a half
+int32_t proph_mod_word(double v) {
+    long o = lround(fmin(99.0, fmax(-99.0, v)));
+
+    return (labs(o) == 50) ? ((o > 0) ? 16384 : -16384) : (int32_t)((o * 32767) / 99);
+}
+
+// notes §3a: the phase step after Frequency modulation, m -0x7FFF..0x7FFF
+static uint16_t lfo_step(uint32_t frequency, int32_t m) {
+    int32_t step = kLfoStep[(frequency > 199) ? 199 : frequency];
+
+    if (m >= 0) {
+        int32_t top    = kLfoStep[199];
+        int32_t target = (step ? step : 1) * 8;
+
+        if (target > top) {
+            target = top;
+        }
+        return (uint16_t)(step + (((target - step) * m * 2) >> 16));
+    }
+    return (uint16_t)(step + ((step * m * 2) >> 16));
+}
+
+// notes §6: the level a tick of Fade In moves
+static void fade_tick(tProphModLfo * lfo, const tProphModLfoSound * sound) {
+    int32_t step = kFadeStep[(abs(sound->fade) > 99) ? 99 : abs(sound->fade)];
+    int32_t l    = lfo->fadeLevel;
+
+    if (sound->fade < 0) {
+        step = -step;
+    }
+
+    if ((l == 0x7FFF) || ((step < 0) && (l == 0))) {
+        return;
+    }
+    l              = l + step;
+    lfo->fadeLevel = (l > 0x7FFF) ? 0x7FFF : ((l < 0) ? 0 : l);
 }
 
 void proph_mod_lfo_start(tProphModLfo * lfo, const tProphModLfoSound * sound, uint32_t seed) {
+    int32_t delay = (proph_mod_word(sound->delay) * 7500 * 2) >> 16;   // notes §6: ticks
+
+    make_sine();
+
+    if (lfo->random == 0) {
+        lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: the instrument's register is never cleared
+    }
+
     if (sound->keySync) {
-        lfo->phase = 0;
-        lfo->ticks = 0.0;
+        lfo->previous = 0x8000u;
+        lfo->phase    = 0;
+        lfo->ticks    = 0.0;
     }
-    lfo->age  = 0.0;
-    lfo->seed = lfo->seed ? lfo->seed : seed;
-    lfo->held = next_random(&lfo->seed);
-}
-
-// notes §3: a 16-bit phase stepped every tick by the Frequency's table entry
-double proph_mod_lfo_advance(tProphModLfo * lfo, const tProphModLfoSound * sound, double ms) {
-    double fade = 1.0;
-
-    lfo->ticks += ms / LFO_TICK_MS;
-    lfo->age   += ms;
-
-    while (lfo->ticks >= 1.0) {
-        uint32_t next = (uint32_t)lfo->phase + kLfoStep[(sound->frequency > 199) ? 199 : sound->frequency];
-
-        if (next > 0xFFFFu) {
-            lfo->held = next_random(&lfo->seed);
-        }
-        lfo->phase  = (uint16_t)next;
-        lfo->ticks -= 1.0;
-    }
+    lfo->delayCount = delay;
+    lfo->fadeLevel  = 0x7FFF;
 
     if (sound->mode == 1) {
-        lfo->value = 0.0;   // notes §3: OFF
-        return 0.0;
+        lfo->delayCount = 0;
+        lfo->fadeLevel  = (sound->fade > 0) ? 0 : 0x7FFF;
+    } else if (sound->fade > 0) {
+        lfo->fadeLevel = 0;
+    } else if (sound->fade < 0) {
+        lfo->fadeLevel  = 0x7FFE;  // a level of 0x7FFF would never fade
+        lfo->delayCount = -delay;  // full until the Delay is over, then fading
     }
+    lfo->raw        = wave(sound->wave, lfo->phase, lfo->previous, &lfo->random);
+}
 
-    if ((sound->delay > 0) && (lfo->age < eg_ms(sound->delay))) {
-        fade = 0.0;         // notes §6
-    } else if (sound->fade != 0) {
-        double into = lfo->age - ((sound->delay > 0) ? eg_ms(sound->delay) : 0.0);
-        double u    = fmin(1.0, into / eg_ms((uint32_t)abs(sound->fade)));
+int32_t proph_mod_lfo_key_track(int32_t keyTrack, double note) {
+    int32_t k = (int32_t)((note - 60.0) * 27.576) * keyTrack;
 
-        fade = (sound->fade > 0) ? u : (1.0 - u);
+    return (k > 0x7FFF) ? 0x7FFF : ((k < -0x7FFF) ? -0x7FFF : k);
+}
+
+// notes §3: a 16-bit phase stepped every tick; the wave is worked out each tick
+double proph_mod_lfo_advance(tProphModLfo * lfo, const tProphModLfoSound * sound, double ms, int32_t frequencyMod) {
+    lfo->ticks += ms / LFO_TICK_MS;
+
+    while (lfo->ticks >= 1.0) {
+        lfo->ticks -= 1.0;
+
+        if (sound->mode == 1) {
+            continue;          // notes §3: OFF holds the value it had as the note began
+        }
+
+        if (lfo->delayCount > 0) {
+            if (--lfo->delayCount != 0) {
+                continue;      // notes §6: the LFO waits out the Delay
+            }
+            fade_tick(lfo, sound);
+        } else if (lfo->delayCount < 0) {
+            if (++lfo->delayCount == 0) {
+                fade_tick(lfo, sound);
+            }
+        } else {
+            fade_tick(lfo, sound);
+        }
+
+        if (lfo->previous == 0x8000u) {
+            lfo->previous = 0x8001u;   // a Key Sync start holds its first tick
+        } else {
+            uint16_t next = (uint16_t)(lfo->phase + lfo_step(sound->frequency, frequencyMod));
+
+            lfo->previous = lfo->phase;
+            lfo->phase    = (next == 0x8000u) ? 0x8001u : next;
+        }
+        lfo->raw = wave(sound->wave, lfo->phase, lfo->previous, &lfo->random);
     }
-    lfo->value = (wave(sound->wave, lfo->phase / 65536.0, lfo->held) + sound->offset) * fade;
+    int32_t o = proph_mod_word(sound->offset * 99.0);   // notes §6: Offset scales the wave to make room
+    int32_t x = ((((int32_t)lfo->raw * (0x7FFF - abs(o))) * 2) >> 16) + o;
+
+    x          = (x > 0x7FFF) ? 0x7FFF : ((x < -0x7FFF) ? -0x7FFF : x);
+    x          = (x * lfo->fadeLevel * 2) >> 16;
+    lfo->value = x / 32767.0;
     return lfo->value;
 }
 

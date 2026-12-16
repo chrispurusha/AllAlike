@@ -21,9 +21,11 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "prophDsp.h"
 
-#define PROPH_FX_DELAY_LINE     (65536u) // notes §2: 1.2 s at 48 kHz, and a little
-#define PROPH_FX_CHORUS_LINE    (8192u)  // notes §3: 100 ms and the depth, at 48 kHz
+#define PROPH_FX_DELAY_LINE       (65536u)  // notes §2: 1.2 s at 48 kHz, and a little
+#define PROPH_FX_CHORUS_LINE      (8192u)   // notes §3: 100 ms and the depth, at 48 kHz
+#define PROPH_FX_REVERB_MEMORY    (131072u) // notes §10: the delay memory the REVERB program addresses, in words
 
 // A program's effect settings, in its own units
 typedef struct {
@@ -43,18 +45,27 @@ typedef struct {
     double eqHighGain, eqLowGain;                           // -18..18 dB
     double pan;                                             // 0..127, 64 the centre
     double panMod;                                          // -1..1: Intensity times the source now (notes §7)
+    double distGain, distTone, distLevel;                   // 0..99
+    double distBalance;                                     // 0..100
+    double reverbPreDelay, reverbTime, reverbDamp;          // 0..99
+    double reverbBalance;                                   // 0..100
+    double level;                                           // the program's Output Level, 0..127 (notes §11)
+    double voiceGain;                                       // what the voices were rendered with, which the distortion takes out
 } tProphFxSound;
 
 typedef struct {
-    double   wahIn[2], wahRes[2], wahLp[2], wahS;
-    float    delayLine[PROPH_FX_DELAY_LINE];
-    uint32_t delayWrite;
-    double   delayDamped;
-    float    chorusLine[PROPH_FX_CHORUS_LINE];
-    uint32_t chorusWrite;
-    double   chorusLast, chorusM;
-    double   eqX[2][2], eqY[2][2];   // notes §6: each band's last two inputs and outputs
-    double   panAngle;
+    double    wahIn[2], wahRes[2], wahLp[2], wahS;
+    float     delayLine[PROPH_FX_DELAY_LINE];
+    uint32_t  delayWrite;
+    double    delayDamped;
+    float     chorusLine[PROPH_FX_CHORUS_LINE];
+    uint32_t  chorusWrite;
+    double    chorusLast, chorusM;
+    double    eqX[2][2], eqY[2][2]; // notes §6: each band's last two inputs and outputs
+    double    panAngle;
+    tProphDsp dist, reverb;         // notes §8: the instrument's program, run word for word
+    bool      reverbOn;             // the REVERB program was running last block
+    int32_t   reverbMemory[PROPH_FX_REVERB_MEMORY];
 } tProphFx;
 
 void proph_fx_reset(tProphFx * fx);

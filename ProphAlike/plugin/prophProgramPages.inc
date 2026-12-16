@@ -5,8 +5,9 @@ static const char *const kLfoWaves[] = {"SIN 0", "SIN 180", "COS 0", "COS 180", 
 static const char *const kN_ProgramCategory[] = {"HardLeed", "SoftLeed", "SynthBss", "RealBass", "GtrPluck", "Brass", "Reed", "Wind", "Bell", "Keyboard", "Perc", "Motion", "SFX/etc.", "Arpeggio", "UserGrp1", "UserGrp2"};
 static const char *const kN_UserCategory[] = {"HardLeed", "SoftLeed", "SynthBss", "RealBass", "GtrPluck", "Brass", "Reed", "Wind", "Bell", "Keyboard", "Perc", "Motion", "SFX/etc.", "Arpeggio", "UserGrp1", "UserGrp2"};
 static const char *const kN_OscillatorMode[] = {"SOLO"};
-static const char *const kN_Hold[] = {"ON", "OFF"};
-static const char *const kN_KeyPriority[] = {"LOW", "HIGH", "LAST"};
+static const char *const kN_Hold[] = {"OFF", "ON"};   // prophVoices notes §42
+static const char *const kN_KeyPriority[] = {"LAST", "HIGH", "LOW"};   // prophVoices notes §42
+static const char *const kN_PitchBenderStep[] = {"OFF", "1/8", "1/4", "1/2", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"};   // prophVoices notes §36
 static const char *const kN_TriggerModeRetriggerVelocityControl[] = {"MULTI", "SINGLE", "VELOCITY"};
 static const char *const kN_AboveBelow[] = {"ABOVE", "BELOW"};
 static const char *const kN_ScaleKey[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -117,14 +118,13 @@ static const char *const kN_Osc2ModOSCCrossModDepthModEG[] = {"EG1", "EG2", "EG3
 #define kN_Osc2ModOSCCrossModDepthModSource kModSources
 static const char *const kN_Osc2ModOSCSyncSlaveWaveSelect[] = {"SAW", "TRI"};
 static const char *const kN_Osc1BrassOSCSmoothBendingDirection[] = {"UP", "DOWN", "BOTH"};
-static const char *const kN_Osc1BrassOSCPressureEG[] = {"EG1", "EG2", "EG3", "EG4", "P.EG", "A.EG"};
+static const char *const kN_Osc1BrassOSCPressureEG[] = {"Off", "EG1", "EG2", "EG3", "EG4", "P.EG"};
 #define kN_Osc1BrassOSCPressureEGIntModSource kModSources
-static const char *const kN_Osc1BrassOSCPressureLFO[] = {"LFO1", "LFO2", "LFO3", "LFO4"};
 #define kN_Osc1BrassOSCPressureModSource kModSources
 #define kN_Osc1BrassOSCLipCharactorModSource kModSources
 static const char *const kN_Osc1BrassOSCBellType[] = {"OPEN", "MUTE"};
 static const char *const kN_Osc1ReedOSCSmoothBendingDirection[] = {"UP", "DOWN", "BOTH"};
-static const char *const kN_Osc1ReedOSCPressureEG[] = {"EG1", "EG2", "EG3", "EG4", "P.EG", "A.EG"};
+static const char *const kN_Osc1ReedOSCPressureEG[] = {"Off", "EG1", "EG2", "EG3", "EG4", "P.EG"};
 #define kN_Osc1ReedOSCPressureEGIntModSource kModSources
 #define kN_Osc1ReedOSCPressureModSource kModSources
 #define kN_Osc1ReedOSCReedModSource kModSources
@@ -311,8 +311,8 @@ const tProphField gProphFields[] = {
     {kProphPPitchEGVelocityControlTime, 151, 0, 8, -99, 0, kProphModelAny},
     {kProphPPitchBenderIntensityPlusX, 152, 0, 8, -60, 0, kProphModelAny},
     {kProphPPitchBenderIntensityMinusX, 153, 0, 8, -60, 0, kProphModelAny},
-    {kProphPPitchBenderStepPlusX, 154, 0, 4, 1, 0, kProphModelAny},
-    {kProphPPitchBenderStepMinusX, 154, 4, 4, 1, 0, kProphModelAny},
+    {kProphPPitchBenderStepPlusX, 154, 0, 4, 0, 0, kProphModelAny},
+    {kProphPPitchBenderStepMinusX, 154, 4, 4, 0, 0, kProphModelAny},
     {kProphPAfterTouchBending, 155, 0, 8, -12, 0, kProphModelAny},
     {kProphPPortamentoFingeredMode, 156, 7, 1, 0, 0, kProphModelAny},
     {kProphPPortamentoTime, 156, 0, 7, 0, 0, kProphModelAny},
@@ -807,8 +807,8 @@ static const tProphControl kC_PEG_0[] = {
 static const tProphControl kC_PEG_1[] = {
     {kProphPPitchBenderIntensityPlusX, "Int (+X)", eSynthLibControlDial, 72, -60.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
     {kProphPPitchBenderIntensityMinusX, "Int (-X)", eSynthLibControlDial, 72, -60.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
-    {kProphPPitchBenderStepPlusX, "Step (+X)", eSynthLibControlDial, 14, 1.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {kProphPPitchBenderStepMinusX, "Step (-X)", eSynthLibControlDial, 14, 1.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphPPitchBenderStepPlusX, "Step (+X)", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kN_PitchBenderStep, {0, 0, 0}},
+    {kProphPPitchBenderStepMinusX, "Step (-X)", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kN_PitchBenderStep, {0, 0, 0}},
     {kProphPAfterTouchBending, "AT Bend", eSynthLibControlDial, 24, -12.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
 };
 static const tProphControl kC_PEG_2[] = {
@@ -884,7 +884,7 @@ static const tProphControl kC_OSC1_4[] = {
     {kProphPOsc1BrassOSCPressureEGIntensity, "EG Int", eSynthLibControlDial, 198, -99.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
     {kProphPOsc1BrassOSCPressureEGIntModSource, "EG M.Src", eSynthLibControlChoice, 111, 0.0, 1.0, NULL, kN_Osc1BrassOSCPressureEGIntModSource, {0, 0, 0}},
     {kProphPOsc1BrassOSCPressureEGIntModIntensity, "EG M.Int", eSynthLibControlDial, 198, -99.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
-    {kProphPOsc1BrassOSCPressureLFO, "Press LFO", eSynthLibControlChoice, 3, 0.0, 1.0, NULL, kN_Osc1BrassOSCPressureLFO, {0, 0, 0}},
+    {kProphPOsc1BrassOSCPressureLFO, "Press LFO", eSynthLibControlDial, 111, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
     {kProphPOsc1BrassOSCPressureLFOIntensity, "LFO Int", eSynthLibControlDial, 198, -99.0, 1.0, "%+.0f", NULL, {0, 0, 0}},
 };
 static const tProphControl kC_OSC1_5[] = {
@@ -1670,6 +1670,8 @@ const tProphPage gProphPages[] = {
     {"COMMON", kS_COMMON, COUNT(kS_COMMON)},
     {"PE 1/2", kS_PE12, COUNT(kS_PE12)},
     {"PE 3/4", kS_PE34, COUNT(kS_PE34)},
+    {"CONTROL", kControllersPage, COUNT(kControllersPage)},
+    {"ARP", kArpPage, COUNT(kArpPage)},
     {"GLOBAL", kGlobalPage, COUNT(kGlobalPage)},
 };
 const uint32_t gProphPageCount = COUNT(gProphPages);

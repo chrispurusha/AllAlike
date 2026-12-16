@@ -53,3 +53,5 @@ Finished work not yet checked against the instrument.
 - Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says
 - Asleep when silent (2026-12-14): 3 s after the last sound the engine stops (MPC idle Sn2Alike 25% -> 10%, owner); check the first note after a pause plays at once and whole, a long delay/reverb tail is not cut, and a fresh instance plays its first note
 - MPC build (2026-12-14): Anti-alias defaults Off and the resampler filter is half length (equal rates pass straight through); check the sound on the MPC is acceptable and turning Anti-alias On there still works
+- Rename (2026-12-15, now SynthLib's name field): File > Rename Patch... or a click on the name, type, Return; Save Patch As suggests the new name and the saved .syx carries it (load it back); in Live, typing must not play notes
+- Host tempo in an Audio Unit host (2026-12-16, the descriptor now asks for the transport): anything synced (arpeggiator, delay, LFO sync) follows the host's tempo and beat in Logic, not 120

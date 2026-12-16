@@ -74,17 +74,19 @@ static int32_t level(double v, double egAmount, int32_t eg, double amount, int32
 }
 
 tProphVpmOscWords proph_vpm_osc_words(const tProphVpmOscSound * s, double increment, double note, const tProphVpmOscMods * m) {
-    double            carrier = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
-    double            track   = fmin(12.0, fmax(-12.0, (dial(s->keyTrack, -99, 99) / 99.0) * (note - 67.0)));
-    double            pitch   = 128.0 * (signed15(s->pitchAmount) / 32768.0) * (m->pitchSource / 32768.0);
-    double            semis   = dial(s->semitone, -12, 96) + (((dial(s->fine, -50, 50) * 128) / 100) / 128.0) + track + pitch;
+    double            carrier  = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
+    double            track    = fmin(12.0, fmax(-12.0, (dial(s->keyTrack, -99, 99) / 99.0) * (note - 67.0)));
+    double            pitch    = 128.0 * (signed15(s->pitchAmount) / 32768.0) * (m->pitchSource / 32768.0);
+    double            semis    = dial(s->semitone, -12, 96) + (((dial(s->fine, -50, 50) * 128) / 100) / 128.0) + track + pitch;
     tProphVpmOscWords w;
 
     w.carrierInc     = (int32_t)lround(carrier);
     semis            = fmin(semis, 60.0 + (12.0 * log2(MODULATOR_TOP / NOTE_60_INC)) - note);   // notes §2: the top as a pitch
     w.modulatorInc   = (int32_t)lround(fmin(fmax(carrier * pow(2.0, semis / 12.0), 1.0), 2147483647.0));
     w.carrierLevel   = word15(level(s->carrierLevel, s->carrierEgAmount, m->carrierEg, s->carrierAmount, m->carrierSource));
-    w.modulatorLevel = word15(level(s->modulatorLevel, s->modulatorEgAmount, m->modulatorEg, s->modulatorAmount, m->modulatorSource));
+    double            egAmount = fmin(99.0, fmax(-99.0, s->modulatorEgAmount + (s->modulatorEgKeyTrack * (note - 67.0) / 12.0))); // notes §4a
+
+    w.modulatorLevel = word15(level(s->modulatorLevel, egAmount, m->modulatorEg, s->modulatorAmount, m->modulatorSource));
     w.shape          = SHAPE_FLOOR + (level(s->tableShape, s->shapeLfoAmount, m->shapeLfo, s->shapeAmount, m->shapeSource) * SHAPE_STEP);
     w.feedback       = (int32_t)(((int64_t)ONE * dial(s->feedback, 0, 99)) / 99);
     w.carrierWave    = dial(s->carrierWave, 0, 3);

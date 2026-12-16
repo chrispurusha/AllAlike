@@ -142,3 +142,17 @@ Every waveform is drawn about its own zero line: a bank lane's sits in the middl
 it used to share one line across the whole display and so sat below every lane's centre. A stereo sample is drawn as
 two strips, left over right, each with its own zero line - in a lane and in a loose sample's view - in place of the
 two channels averaged, which hid one-sided or out-of-phase material.
+
+## 25. The playhead (owner 2026-12-15)
+A white line where the newest note still sounding is - on the waveform for a sample alone (uaVoice notes §15), and
+on each bank lane for the newest note playing that lane's sample (uaBankVoice notes §30) - so a loop can be watched
+going round. It is the audio thread's place after its last block, read each frame.
+
+## 26. Stereo pairs in one lane (owner 2026-12-15)
+A bank can hold a stereo sound as two mono samples in two zones, one panned each way - most of the library's
+Akai-converted banks do (SL n and n+1, panned -0.5/+0.5 or -0.39/+0.39). Such a pair - the same keys and velocities,
+equally long, different mono samples, panned at least 0.3 apart each way - is drawn as one lane, left over right,
+as a stereo sample is (§24), labelled with both voices and samples; the playhead follows either. A survey of
+the owner's library (2026-12-15): of 1,491 random banks, 105 hold such pairs; true stereo samples are in about
+four banks of ten; and 397 banks play the SAME sample in two voices (chorus, detune, delay) - those are two zones
+and stay two lanes.

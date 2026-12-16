@@ -54,6 +54,8 @@ typedef struct {
     bool (*presetText)(void * user, int layer, char * out, size_t size);                       // the bank preset it plays, if it does
     const tEmuPreset * (*bankPreset)(void * user, int layer);                                  // notes §23: its zones, or NULL; main thread
     void (*struck)(void * user, int layer, uint8_t * note, uint8_t * velocity);                // notes §23: the last note it played, C1 at 100 before any
+    double (*playhead)(void * user, int layer);                                                // notes §25: the sample alone, frames as played, -1 none
+    double (*bankPlayhead)(void * user, int layer, const tEmuSample * sample);                 // notes §25: that bank sample's newest note, -1 none
 } tUaSampleHost;
 
 void ua_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with UltraAlike's part added

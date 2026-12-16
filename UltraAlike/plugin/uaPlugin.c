@@ -1556,6 +1556,14 @@ static bool host_preset_text(void * user, int layer, char * out, size_t size) {
     return true;
 }
 
+static double host_playhead(void * user, int layer) {
+    return ua_voices_playhead(&((tUaPlugin *)user)->layer[layer].voices);
+}
+
+static double host_bank_playhead(void * user, int layer, const tEmuSample * sample) {
+    return ua_bank_voices_playhead(&((tUaPlugin *)user)->layer[layer].bankVoices, sample);
+}
+
 static const tEmuPreset * host_bank_preset(void * user, int layer) {
     const tUaProgram * program = atomic_load(&((tUaPlugin *)user)->layer[layer].program);
 
@@ -1620,6 +1628,7 @@ static const tUaSampleHost gSampleHost = {
     .tails        = host_tails,        .setTails        = host_set_tails,
     .stepPreset   = host_step_preset,  .presetText      = host_preset_text,
     .bankPreset   = host_bank_preset,  .struck          = host_struck,
+    .playhead     = host_playhead,     .bankPlayhead    = host_bank_playhead,
 };
 
 // The editor is SynthLib's synthlibPanelUi with UltraAlike's part added (uaDraw.c); a dial's edit goes to the shown
@@ -1681,6 +1690,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .outputs            = gOutputs,
     .numOutputs         =                         1,
     .wantsMidiIn        = true,
+    .wantsTransport     = true,   // notes §26: the host tempo and song position
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,
