@@ -21,8 +21,12 @@ Not here yet: the time key tracking, the velocity controls of level and times.
 
 ## §3 LFO rate
 
-A 16-bit phase steps every 195 samples (48 kHz), 246.15 times a second, by the Frequency's (0..199) table entry:
-`Hz = entry x 246.15 / 65536`, from 0 at 0 to 59 Hz at 199. Checked at eleven settings from 0.27 Hz to 59 Hz.
+A 16-bit phase steps every 4.096 ms, 244.14 times a second, by the Frequency's (0..199) table entry:
+`Hz = entry x 244.14 / 65536`, from 0 at 0 to 58.6 Hz at 199. The entries rise about 5.26 a setting to 49, 13.15 to
+69, 26.2 to 149 and 262 to 199. Measured on the Z1 on vibrato at 53 settings (2026-12-16): within 0.7% from setting 8
+up; 1-5, too slow to see a whole cycle in a note, were fitted to part of one and are good to about 15%. The 150-199
+entries, and 99-149, are the ones this engine had from the start; the Z1's lower settings run slower, and its tick
+0.8% slower, than those first values.
 Each tick keeps the phase it had, adds the step and moves a sum of exactly 0x8000 on to 0x8001, then works out the
 wave (§4) - the wave is the instrument's tick by tick, not interpolated. Key Sync on starts the phase at 0 with the
 tick before marked 0x8000, and that first tick holds the phase at 0. Mode OFF never ticks: the LFO keeps the value it
