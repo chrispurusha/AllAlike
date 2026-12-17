@@ -141,3 +141,9 @@ Asleep, it still writes its silence to the panel's taps, or the oscilloscope wou
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 26. Receive CCs (2026-12-16)
+GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). With it On the instrument's knobs and
+switches play the plug-in through the controllers Link sends them on (§14), the other way: a knob takes the value as
+it is, a switch the position whose share of 0-127 holds it, controller 44 the single or multi filter mode. The
+plug-in now has a MIDI mapping of its own, the controllers its parameters name first, as before.

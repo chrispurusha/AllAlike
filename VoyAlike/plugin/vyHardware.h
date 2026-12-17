@@ -24,10 +24,11 @@
 
 typedef enum {
     eVyHardwareSent,
-    eVyHardwareNotFound,   // no MIDI destination with "Pulse" in its name
+    eVyHardwareNotFound,   // notes §1: no MIDI port by the name chosen
     eVyHardwareNoMidi,     // CoreMIDI refused the client, the port or the send
     eVyHardwareBusy,       // notes §3: another instance owns the instrument
     eVyHardwareBadSlot,    // notes §2: a store to a slot outside P001-P499 (P500 is the random-sound generator)
+    eVyHardwareNoReply,    // notes §5: the Voyager did not answer a Panel Dump request
 } tVyHardwareResult;
 
 #define VY_HARDWARE_LAST_STORE_SLOT    (VY_PATCH_SLOTS - 1)   // notes §2: P500 is never written
@@ -36,6 +37,18 @@ typedef enum {
 // the system if the owner goes. *lock is the instance's descriptor, -1 when it holds nothing
 bool vy_hardware_claim(int * lock);
 void vy_hardware_release(int * lock);
+
+// notes §1: the MIDI port the Voyager is on, chosen by name in Voyager > MIDI Port and kept in the prefs
+#define VY_HARDWARE_PORT_NAME    (64)
+const char * vy_hardware_port_name(void);
+void vy_hardware_set_port_name(const char * name);
+int vy_hardware_ports(char names[][VY_HARDWARE_PORT_NAME], int max);   // the destinations there are now
+
+// notes §5: the Voyager's Panel Dump (its sound as it plays now) asked for, and polled for until it has come;
+// a Panel Dump sent replaces that sound and writes nothing to its memory
+tVyHardwareResult vy_hardware_panel_request(void);
+bool vy_hardware_panel_poll(uint8_t panel[149]);
+tVyHardwareResult vy_hardware_send_panel(const uint8_t panel[149]);
 
 // Any message, to the instrument
 tVyHardwareResult vy_hardware_send(const uint8_t * data, uint32_t length);

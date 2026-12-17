@@ -298,6 +298,9 @@ enum {
     kSn2ParamArpQuantise,
     kSn2ParamArpLatch,
     kSn2ParamArpLatchType,
+    kSn2ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (sn2Plugin notes §24); appended
+    kSn2ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
+    kSn2ParamCcInLast = kSn2ParamCcIn + 119,
     kSn2ParamCount
 };
 

@@ -664,10 +664,17 @@ void vy_draw_set_link_busy(bool busy) {
 }
 
 void vy_draw_hardware_problem(int result) {
-    show_alert("Voyager", (result == eVyHardwareNotFound) ? "No MIDI port with \"Pulse\" in its name. Is the Voyager connected by USB?"
-               : (result == eVyHardwareBusy) ? "Another VoyAlike has the Voyager (its Link is on), or a backup is running. Turn that off first."
-               : (result == eVyHardwareBadSlot) ? "Only P001-P499 can be stored to: P500 is the Voyager's random sound generator."
-               : "CoreMIDI would not send to the Voyager.");
+    char message[300];
+
+    if (result == eVyHardwareNotFound) {
+        snprintf(message, sizeof(message), "No MIDI port named like \"%s\". Pick the one the Voyager is on in Voyager > MIDI Port.", vy_hardware_port_name());
+    } else {
+        snprintf(message, sizeof(message), "%s",
+                 (result == eVyHardwareBusy) ? "Another VoyAlike has the Voyager (its Link is on). Turn that off first."
+                 : (result == eVyHardwareNoReply) ? "The Voyager did not answer a Panel Dump request. Is its MIDI OUT connected back to the same port, and is it on the Channel set?"
+                 : "CoreMIDI would not send to the Voyager.");
+    }
+    show_alert("Voyager", message);
 }
 
 void vy_draw_init_patch(void) {
@@ -713,15 +720,16 @@ void vy_draw_rename(void) {
 
 // ---- the Touch Surface, on the TOUCH page - notes §21 ----------------------------------------------------------
 
-#define PAD_Y      (200.0)
+#define PAD_X      (380.0)   // beside the TOUCH GATE section (vyPlugin notes §107)
+#define PAD_Y      (222.0)
 #define PAD_W      (300.0)
-#define PAD_H      (108.0)
+#define PAD_H      (94.0)
 #define PAD_A_W    (24.0)
 #define PAD_GAP    (12.0)
 #define PAD_DOT    (5.0)
 
-static const tRectangle kPad     = {{MARGIN_X, PAD_Y}, {PAD_W, PAD_H}};
-static const tRectangle kPadA    = {{MARGIN_X + PAD_W + PAD_GAP, PAD_Y}, {PAD_A_W, PAD_H}};
+static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_W, PAD_H}};
+static const tRectangle kPadA    = {{PAD_X + PAD_W + PAD_GAP, PAD_Y}, {PAD_A_W, PAD_H}};
 static int              gPadHeld = -1;     // 0 the X/Y square, 1 the A strip, -1 neither
 static const tVyPage *  gPanelUiPages;     // vy_draw_init's
 
@@ -746,7 +754,7 @@ static void draw_pad(void) {
     set_rgb_colour((tRgb)RGB_GREY_7);
     render_text(mainArea, (tRectangle){{kPad.coord.x + 4.0, kPad.coord.y + PAD_H - LABEL_H - 3.0}, {0.0, LABEL_H}}, "X");
     render_text(mainArea, (tRectangle){{kPad.coord.x + 4.0, kPad.coord.y + 3.0}, {0.0, LABEL_H}}, "Y");
-    render_text(mainArea, (tRectangle){{kPadA.coord.x + 8.0, kPadA.coord.y + PAD_H + 2.0}, {0.0, LABEL_H}}, "A");
+    render_text(mainArea, (tRectangle){{kPadA.coord.x + 8.0, kPadA.coord.y + 3.0}, {0.0, LABEL_H}}, "A");
 }
 
 bool vy_draw_pad_press(void * user, double x, double y) {

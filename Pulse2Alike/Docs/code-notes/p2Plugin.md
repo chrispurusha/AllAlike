@@ -754,3 +754,10 @@ The same function serves the host's parameter text (through `p2_param_text()`) a
 units hook), so the two cannot disagree, and the panel shows the unit while a dial is dragged too. Left as numbers,
 because the law is not settled enough to name a unit: Glide Rate (`glide_pull()` is a divisor per control tick, not yet
 expressed as a time), the keytracks and velocities, the drive, Resonance, the levels and the modulation amounts.
+
+## 75. Receive CCs (2026-12-16)
+GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). With it On the instrument's knobs play the
+plug-in: the instrument takes every sound parameter on its own controller, the value being the parameter's stored
+value, so each controller lands as that byte of a sound dump would (`kCcSoundByte`, the instrument's CC map). Control X
+still takes its controller first. A move from the instrument is sent back with the sound when Link is On, as any edit
+is.

@@ -38,7 +38,10 @@ One line per item.
 ## Off the Pulse 2 (owner 2026-12-17: the Voyager's own mechanisms wherever the Pulse 2's are still there), in order
 - Bus into WAVE: the On source reads 87 dial units on the Voyager, the bank's LFO and osc 3 sounds prefer 63.5 - find which source level is off; whether modulation stops short of Wave's top (vyPlugin notes §104)
 - Spacing bus at full amount: the Voyager goes 280 cents past the dial's top, the plug-in does not (notes §104)
-- Pitch: the plug-in plays about 34 cents sharp of the Voyager (Voyager 8' at note 60 = 128.3 Hz); osc 2's centre sits 6.5 cents off osc 1 on the Voyager (notes §105)
+- Osc 2's centre sits 6.5 cents off osc 1 on the Voyager (notes §105) - the rig's Voyager plays about 34 cents flat of A440, its own tuning, not a law
+- Touch pad, with the owner touching the Voyager's pad and Link on (the same sound on both): an axis at 25/50/100%, memory on and off, the Touch Gate's switch, LFO restart and polarity (vyPlugin notes §107)
+- Backup Voyager to Presets over the Voyager's own All Presets Dump request; Store Sound to Voyager Slot as a Single Preset Dump (vyHardware notes §5: both were the Pulse 2's)
+- Touch Gate: ENV GATE as the switch it turns over, and Touch Gate as an envelope's gate source (notes §107)
 - Envelopes: the Pulse 2's generator (dials 0-127, its time tables, sustain curve, volume table) with the Voyager's times mapped onto it - a generator of the Voyager's own, in its 14-bit times
 - LFO: the Pulse 2's ten shapes and phases; the Voyager's LFO gives triangle, square and S&H to the busses, its rate law and sync
 - Filter modes: LP12/BP12/HP12 are the Pulse 2's mixes (vyFilter notes §5); the Voyager has its pole switches and HP/LP mode

@@ -18,6 +18,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
@@ -29,6 +30,7 @@
 #include "bankBrowser.h"
 
 #include "vyDraw.h"
+#include "vyHardware.h"
 #include "vyMenu.h"
 #include "synthlibPanelUi.h"
 #include "vyParams.h"
@@ -71,11 +73,6 @@ static void action_send_to_hardware(int index) {
     vy_draw_send_to_hardware();
 }
 
-static void action_store_to_hardware(int index) {
-    (void)index;
-    vy_draw_store_to_hardware_browser();
-}
-
 static void action_load_preset(int index) {
     (void)index;
     vy_draw_load_preset_browser();
@@ -102,16 +99,6 @@ static void action_import(int index) {
 
 static void action_export(int index) {
     vy_draw_export_presets(gContextMenu.items[index].param != 0);
-}
-
-static void action_backup(int index) {
-    (void)index;
-    vy_draw_backup();
-}
-
-static void action_cancel_backup(int index) {
-    (void)index;
-    vy_draw_cancel_backup();
 }
 
 static void open_file_menu(tCoord anchor) {
@@ -177,25 +164,38 @@ static void open_presets_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-// notes §4: the instrument - only Store Sound to Voyager Slot writes its memory, one slot, after a confirm
-static void open_voyager_menu(tCoord anchor) {
-    static tMenuItem items[5];
-    bool             running = vy_draw_backing_up();
-    int              i       = 0;
+// notes §4: the instrument - nothing here writes its memory; MIDI Port picks the port it is on, by name
+#define MAX_PORTS    (24)
 
-    items[i++] = (tMenuItem){
-        "Send Sound to Voyager", running ? ITEM_DISABLED : ITEM, running ? NULL : action_send_to_hardware, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Store Sound to Voyager Slot...", running ? ITEM_DISABLED : ITEM, running ? NULL : action_store_to_hardware, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = running ? (tMenuItem){
-        "Cancel Backup", ITEM, action_cancel_backup, 0, NULL, 0, 0.0, NULL
+static char gPorts[MAX_PORTS][VY_HARDWARE_PORT_NAME + 4];
+
+static void action_port(int index) {
+    vy_hardware_set_port_name(gPorts[gContextMenu.items[index].param] + 2);
+}
+
+static void open_voyager_menu(tCoord anchor) {
+    static tMenuItem items[4];
+    static tMenuItem ports[MAX_PORTS + 1];
+    char             names[MAX_PORTS][VY_HARDWARE_PORT_NAME];
+    int              count = vy_hardware_ports(names, MAX_PORTS);
+    int              i     = 0;
+
+    for (int k = 0; k < count; k++) {
+        snprintf(gPorts[k], sizeof(gPorts[k]), "%s %s", (strcasestr(names[k], vy_hardware_port_name()) != NULL) ? "*" : " ", names[k]);
+        ports[k] = (tMenuItem){
+            gPorts[k], ITEM, action_port, (uint32_t)k, NULL, 0, 0.0, NULL
+        };
     }
-      : (tMenuItem){
-        "Backup Voyager to Presets...", ITEM, action_backup, 0, NULL, 0, 0.0, NULL
+
+    ports[count] = END_OF_MENU;
+
+    items[i++]   = (tMenuItem){
+        "Send Sound to Voyager", ITEM, action_send_to_hardware, 0, NULL, 0, 0.0, NULL
     };
-    items[i++] = END_OF_MENU;
+    items[i++]   = (tMenuItem){
+        "MIDI Port", (count > 0) ? ITEM : ITEM_DISABLED, NULL, 0, (count > 0) ? ports : NULL, 0, 0.0, NULL
+    };
+    items[i++]   = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -240,13 +240,12 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "to its default.\n\n"
     "A host project keeps its sound as edited: reopening it does not reload the preset.",
 
-    "Link (HARDWARE, GLOBAL page; amber BUSY while another instance has the instrument) makes a Voyager on USB follow the sound: each change goes "
-    "to it as it is made, by MIDI controller where the instrument has one and as a sound dump otherwise. A sound "
-    "loaded by number also selects that number on the instrument.\n\n"
-    "Set Channel on the GLOBAL page to the instrument's MIDI channel; it is remembered for every project.\n\n"
-    "Voyager > Send Sound to Voyager sends the sound once. Both only ever replace the instrument's edit buffer: "
-    "nothing is stored to its memory. Voyager > Store Sound to Voyager Slot is the one thing that does: it writes "
-    "the sound into one of the instrument's slots after asking.\n\n"
+    "Link (HARDWARE, GLOBAL page; amber BUSY while another instance has the instrument) makes a Voyager follow the "
+    "sound. A preset 1-128 selects the same preset on the Voyager; then each change goes to it as it is made, by "
+    "the panel's own MIDI controller where there is one and as a Panel Dump otherwise.\n\n"
+    "Voyager > MIDI Port picks the port the Voyager is on (its MIDI OUT must come back on the same port's input), "
+    "and Channel on the GLOBAL page its MIDI channel; both are remembered for every project.\n\n"
+    "Voyager > Send Sound to Voyager sends the sound once. Neither stores anything to the Voyager's memory.\n\n"
     "Link works while the plug-in's window is open.",
 
     "Oversample: 1, 2 or 4 times the host's rate (2 by default, 4 the cleanest). Changing it clicks once.\n\n"

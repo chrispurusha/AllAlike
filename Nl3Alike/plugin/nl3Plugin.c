@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
@@ -34,6 +35,7 @@
 #include "inputState.h"
 #include "nl3Draw.h"
 #include "nl3Params.h"
+#include "synthlibCcIn.h"
 #include "nl3Patch.h"
 #include "nl3Prefs.h"
 #include "nl3Hardware.h"
@@ -138,6 +140,7 @@ typedef struct {
     uint32_t           outQuiet;      // notes §24: host frames the output has been silent
     _Atomic bool       tailWanted;    // a load from the main thread waits for the audio thread to take the tail
     float              tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
+    tSynthLibCcInState ccState;       // notes §26
 } tNl3Plugin;
 
 static uint32_t voice_limit(const tNl3Plugin * t) {
@@ -152,6 +155,7 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
+    synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kNl3ParamCount; i++) {
         t->values[i] = gNl3Params[i].defaultNormalized;
@@ -455,6 +459,7 @@ static void nl3_set_active(void * inst, bool active) {
 }
 
 static void nl3_set_param(void * inst, uint32_t id, double normalized);
+static const tSynthLibCcIn gCcIn;   // notes §26
 
 static tNl3Sound make_sound(const tNl3Plugin * t) {
     tNl3Sound sound;
@@ -680,6 +685,10 @@ static void nl3_set_param(void * inst, uint32_t id, double normalized) {
     if (id >= kNl3ParamCount) {
         return;
     }
+
+    if (synthlib_cc_in_set(&gCcIn, &t->ccState, t, t->values, id, normalized, nl3_set_param)) {   // notes §26
+        return;
+    }
     t->values[id] = normalized;
 
     if (id == kNl3ParamProgram) {
@@ -787,7 +796,7 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom) && (id != kNl3ParamTails) && (id != kNl3ParamAftertouch);
+    return (id >= NL3_FIRST_PROGRAM_PARAM) && (id != kNl3ParamHeadroom) && (id != kNl3ParamTails) && (id != kNl3ParamAftertouch) && (id < kNl3ParamReceiveCc);
 }
 
 static void current_values(void * user, double values[kNl3ParamCount]) {
@@ -853,6 +862,8 @@ static bool nl3_save_patch(void * user, const char * path) {
 }
 
 static void nl3_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tNl3Plugin * t = (tNl3Plugin *)user;
 
     if (tails(t)) {   // notes §20: the tail is taken before any value changes, and no fade
@@ -984,6 +995,67 @@ static const struct {
 };
 
 #define LINK_FILTER_TYPE_CC    (44)   // notes §14: one switch over the single modes (0-5) and the multi modes (6-11)
+
+// notes §26: the same controllers the other way - a knob takes the value as it is, a switch the position whose share
+// of 0-127 holds it, the filter type the single or multi mode
+static int cc_put(uint32_t id, double plain, uint32_t ids[], double normalized[], int n) {
+    const tSynthLibParam * p    = &gNl3Params[id];
+    double                 span = p->plainMax - p->plainMin;
+
+    ids[n]        = id;
+    normalized[n] = (span > 0.0) ? fmin(1.0, fmax(0.0, (plain - p->plainMin) / span)) : 0.0;
+    return n + 1;
+}
+
+static int cc_translate(void * inst, const double * values, int control, int value, uint32_t ids[], double normalized[]) {
+    (void)inst;
+    (void)values;
+
+    if (control == LINK_FILTER_TYPE_CC) {
+        int position = (value * 12) / 128;
+
+        if (position < 6) {
+            return cc_put(kNl3ParamFilterType, gNl3Params[kNl3ParamFilterType].plainMin + position, ids, normalized,
+                          cc_put(kNl3ParamFilterMode, gNl3Params[kNl3ParamFilterMode].plainMin, ids, normalized, 0));
+        }
+        return cc_put(kNl3ParamFilter2Type, gNl3Params[kNl3ParamFilter2Type].plainMin + position - 6, ids, normalized,
+                      cc_put(kNl3ParamFilterMode, gNl3Params[kNl3ParamFilterMode].plainMax, ids, normalized, 0));
+    }
+
+    for (size_t k = 0; k < sizeof(kLinkControllers) / sizeof(kLinkControllers[0]); k++) {
+        if (kLinkControllers[k].cc == control) {
+            return cc_put(kLinkControllers[k].id, value, ids, normalized, 0);
+        }
+    }
+
+    for (size_t k = 0; k < sizeof(kLinkSwitches) / sizeof(kLinkSwitches[0]); k++) {
+        if (kLinkSwitches[k].cc == control) {
+            uint32_t id = kLinkSwitches[k].id;
+
+            return cc_put(id, gNl3Params[id].plainMin + ((value * kLinkSwitches[k].positions) / 128), ids, normalized, 0);
+        }
+    }
+
+    return 0;
+}
+
+static const tSynthLibCcIn gCcIn = {kNl3ParamCcIn, kNl3ParamReceiveCc, cc_translate, false};
+
+// notes §26: the controllers the parameters name, then every other one to its own hidden parameter
+static bool nl3_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8_t channel, int16_t control, uint32_t * idOut) {
+    (void)desc;
+    (void)inst;
+    (void)channel;
+
+    for (uint32_t id = 0; id < kNl3ParamCount; id++) {
+        if ((gNl3Params[id].midiControl != SYNTHLIB_MIDI_NONE) && (gNl3Params[id].midiControl == control)) {
+            *idOut = id;
+            return true;
+        }
+    }
+
+    return synthlib_cc_in_mapping(&gCcIn, control, idOut);
+}
 
 // notes §14: the middle of the controller values that land on the position, exact however narrow the share
 static uint8_t link_position_value(long position, int positions) {
@@ -1259,6 +1331,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .noteOff        = nl3_note_off,
         .polyPressure   = nl3_poly_pressure,
         .setParam       = nl3_set_param,
+        .midiMapping    = nl3_midi_mapping,
         .paramPoints    = nl3_param_points,
         .getParam       = nl3_get_param,
         .paramText      = nl3_param_text,

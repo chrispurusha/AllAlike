@@ -21,6 +21,7 @@
 #include <stdio.h>
 
 #include "sn2Params.h"
+#include "synthlibCcIn.h"
 #include "synthlibDefs.h"
 #include "sn2Voices.h"
 
@@ -308,6 +309,8 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamArpQuantise,      "Arp Quantise",            "Quantise", eSynthLibUnitIndexed,   0.0,            4.0,                    1.000000,                  4, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpLatch,         "Arp Latch",               "Latch",    eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kSn2ParamArpLatchType,     "Arp Latch Type",          "Type",     eSynthLibUnitIndexed,   0.0,            1.0,                    0.000000,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    SYNTHLIB_CC_IN_ROWS(kSn2ParamCcIn),   // SynthLib synthlibCcIn notes §1
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -662,6 +665,7 @@ static const char *const kChannels[]        = {"1", "2", "3", "4", "5", "6", "7"
 static const tSn2Control kHardware[]        = {
     {kSn2ParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kSn2ParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},
+    {kSn2ParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},   // sn2Plugin notes §24
 };
 static const char *const kUnisonNames[]     = {"OFF", "2", "3", "4", "5", "6", "7", "8"};
 static const tSn2Control kUnison[]          = {

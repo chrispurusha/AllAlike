@@ -176,3 +176,8 @@ from before it reads the blob and ignores the tail, and a project from before it
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 27. Undo
+SynthLib's undo stack takes the plug-in's state around each click, so a sample loaded, a wave loaded, a layer cleared
+or a preset loaded is undone with its paths (SynthLib synthlibUndo notes §6). The tab shown is saved in the state too
+but is no edit: `undo_ignore_tab()` marks its byte, so switching tabs makes no step and an undo leaves the tab alone.

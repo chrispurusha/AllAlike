@@ -30,6 +30,7 @@
 #endif
 
 #include "synthlibPlugin.h"
+#include "synthlibUndo.h"
 #include "synthlibPluginFiles.h"
 #include "synthlibLog.h"
 #include "synthlibTypes.h"
@@ -667,6 +668,8 @@ static void cache_give_back(void * user, const tOsSample * sample) {
 
 // ---- lifetime -----------------------------------------------------------------------------------------------
 
+static void undo_ignore_tab(void * inst);
+
 static void * os_create(const tSynthLibPluginDesc * desc) {
     tOsPlugin * t = (tOsPlugin *)calloc(1, sizeof(tOsPlugin));
     bool        cached;
@@ -717,6 +720,7 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
     atomic_store(&t->loaderRun, true);
     t->loaderStarted = (pthread_create(&t->loader, NULL, loader_main, t) == 0);
     synthlib_log_line("created - OneShot %s", OS_VERSION_STRING);
+    undo_ignore_tab(t);
     return t;
 }
 
@@ -802,6 +806,12 @@ static uint32_t os_latency(void * inst) {
 #define STATE3_LENGTH         (4 + (OS_LAYERS * PATH_LENGTH) + 4)
 #define STATE2_MAGIC          "OSS2"
 #define STATE2_LENGTH         (4 + (OS_LAYERS * PATH_LENGTH))
+
+// osDraw notes §28: the tab shown is saved, but switching it is no edit to undo (SynthLib synthlibUndo notes §6)
+static void undo_ignore_tab(void * inst) {
+    synthlib_undo_state_ignore(inst, STATE2_LENGTH + 1, 1);
+}
+
 #define FLAG_OVERSAMPLE       (1u)
 #define FLAG_TAILS            (2u)
 #define FLAG_MINIMUM_PHASE    (4u) // notes §18
@@ -1345,6 +1355,8 @@ static bool os_param_text_cb(const tSynthLibPluginDesc * desc, void * inst, uint
 
 // notes §16: a sample loaded into a Body layer makes it a Sample layer again
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
+    synthlib_undo_label_current("Load Sample");   // SynthLib synthlibUndo notes §5
+
     tOsPlugin * t      = (tOsPlugin *)user;
     bool        body   = lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0;
 
@@ -1374,6 +1386,8 @@ static const char * host_wave_path(void * user, int layer) {
 }
 
 static bool host_load_wave(void * user, int layer, const char * path, char * error, size_t errorLength) {
+    synthlib_undo_label_current("Load Wave");   // SynthLib synthlibUndo notes §5
+
     return load_wave((tOsPlugin *)user, layer, path, error, errorLength);
 }
 
@@ -1417,6 +1431,8 @@ static void host_init(void * user) {
 
 // notes §8: the layer back to empty - its sample retired like a replaced one, its settings left alone
 static void host_clear(void * user, int layer) {
+    synthlib_undo_label_current("Clear Layer");   // SynthLib synthlibUndo notes §5
+
     tOsPlugin * t = (tOsPlugin *)user;
 
     if (lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0) {   // notes §16: an empty layer is a Sample one
@@ -1529,6 +1545,8 @@ static bool host_save_preset(void * user, const char * path, char * error, size_
 
 // Every layer, its controls through the host as edits (as Reset); a sample that will not load is kept as Missing
 static bool host_load_preset(void * user, const char * path, char * error, size_t errorLength) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tOsPlugin * t      = (tOsPlugin *)user;
     tOsPreset * preset = calloc(1, sizeof(tOsPreset));
 

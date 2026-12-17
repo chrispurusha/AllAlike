@@ -311,6 +311,9 @@ enum {
     kTiParamMpeBend,             // tiPlugin notes §20: channels 2-16's bend, hidden, one each
     kTiParamMpeBendLast     = kTiParamMpeBend + (TI_MPE_MEMBERS - 1),
     kTiParamAftertouch,          // tiPlugin notes §20: Global, Off ignores every pressure (the MPC's pads press at a touch)
+    kTiParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (tiPlugin notes §24); appended
+    kTiParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
+    kTiParamCcInLast = kTiParamCcIn + 119,
     kTiParamCount
 };
 

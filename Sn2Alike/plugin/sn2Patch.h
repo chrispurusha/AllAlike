@@ -35,6 +35,7 @@
 int sn2_patch_read_file(const char * path, uint8_t(*singles)[SN2_SINGLE_LENGTH], int capacity);
 
 // notes §3: the parameters a Single carries, to normalized values; the others keep theirs
+bool sn2_patch_from_controller(uint32_t paramId, int value, double * normalized);
 void sn2_patch_from_single(const uint8_t single[SN2_SINGLE_LENGTH], double normalized[kSn2ParamCount]);
 void sn2_patch_name(const uint8_t single[SN2_SINGLE_LENGTH], char name[SN2_SINGLE_NAME_LENGTH + 1]);
 

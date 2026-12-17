@@ -169,3 +169,9 @@ Asleep, it still writes its silence to the panel's taps, or the oscilloscope wou
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 24. Receive CCs (2026-12-16)
+GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). The instrument sends page A's parameters as
+the controller of the same number, so each controller lands as that byte of a Single would
+(`ti_patch_from_controller()`). The controllers the parameters already name (MPE, the wheel, the pedals) come
+first.

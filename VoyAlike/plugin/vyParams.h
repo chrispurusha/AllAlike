@@ -216,6 +216,14 @@ enum {
     kVyParamExtLevel,     // vyPlugin notes §95: the Voyager's EXTERNAL mixer channel, 0 when off; appended
     kVyParamOscSync,      // vyPlugin notes §101: 1-2 SYNC, osc 1 restarts osc 2; appended
     kVyParamOscFm,        // vyPlugin notes §101: 3-1 FM, osc 3 modulates osc 1's pitch; appended
+    kVyParamTouchGate,    // vyPlugin notes §107: the pad is touched; appended
+    kVyParamTsGateSwitch, // the switch a touch turns over, 0 none
+    kVyParamTsGateCtrl,   // the controller the Voyager sends the gate on, 0 none
+    kVyParamTsGatePolarity,
+    kVyParamTsGateLfo,
+    kVyParamTsMemory,     // a destination keeps its touched value on release
+    kVyParamTsMemModBus,  // T.S. X and Y keep theirs
+    kVyParamTsGateLevel,  // the turned-over mixer channel's own level, whatever its switch
     kVyParamCount
 };
 

@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "nl3Params.h"
+#include "synthlibCcIn.h"
 #include "nl3Envelope.h"
 #include "nl3Voices.h"
 #include "synthlibDefs.h"
@@ -290,6 +291,8 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            7.0, ALIKE_HEADROOM_DEFAULT,                       7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamTails,                            "Tails",                                  "Tails",      eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamAftertouch,                       "Aftertouch",                             "Aftertouch", eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    SYNTHLIB_CC_IN_ROWS(kNl3ParamCcIn),   // SynthLib synthlibCcIn notes §1
 };
 
 // notes §3: measured on the instrument
@@ -584,6 +587,7 @@ const char * const * nl3_param_choices(uint32_t id) {
         case kNl3ParamHeadroom:
             return kChoiceHeadroom;
 
+        case kNl3ParamReceiveCc:
         case kNl3ParamTails:
         case kNl3ParamAftertouch:
             return kChoiceAliasing;   // OFF, ON
@@ -1054,6 +1058,7 @@ static const tNl3Control kHardware[]            = {
     {kNl3ParamHwLink,    "Link",     eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
     {kNl3ParamHwChannel, "Channel",  eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kChannels,          {0, 0, 0}},
     {kNl3ParamHwDevice,  "SysEx ID", eSynthLibControlChoice, 127, 0.0, 1.0, NULL, kChoiceDevice,      {0, 0, 0}},
+    {kNl3ParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kChoiceAliasing, {0, 0, 0}},   // nl3Plugin notes §26
 };
 
 // Draw notes §19: the envelopes as drawn - each stage's time, the level it goes to, and its curve

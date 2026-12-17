@@ -5,9 +5,11 @@ than known is said so.
 
 ## §1 EG times
 
-Attack, Decay, Slope and Release (0..99) are durations in milliseconds from the instrument's table: 4 ms at 0,
-about 5 ms a step to 100 ms at 20, then 20 ms a step to 500 ms at 40, 150 ms a step to 5 s at 70, and about 862 ms
-a step to 30 s at 99. A segment takes its whole time whatever the distance it covers. Levels (-99..+99) are
+Attack, Decay, Slope and Release (0..99) are durations in milliseconds from the instrument's table: 4 ms at 0 and
+about 5 ms a step to 95 ms at 19; 120 ms at 20 and 20.48 ms a step to 1021 ms at 64; 512 ms a step to 10.24 s at 82;
+1024 ms a step to 27.6 s at 99. Measured on the Z1's amp EG attack at every setting 41-90 and every fifth below
+(2026-12-16), within 1% from 20 to 90; 91-99, longer than the notes, follow the last segment. Decay and Release at 70
+took the same time as Attack, so the one table serves all four. A segment takes its whole time whatever the distance it covers. Levels (-99..+99) are
 fractions of full scale, linear. A key starts from Start; letting go starts the release from wherever the EG is.
 Checked on OSC 2's pitch at Attack 10-80, at a half-size and at a negative-going attack.
 

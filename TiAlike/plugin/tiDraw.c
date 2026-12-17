@@ -1008,7 +1008,7 @@ static bool press_table_steps(void * user, const tTiControl * c, double x, doubl
     (void)dial;
 
     if (table_steps_live(c->paramId)) {
-        synthlib_button_press(&gTableStepKey[osc][(at.y < gTableStepRect[osc][1].coord.y) ? 0 : 1]);
+        synthlib_button_press_repeating(&gTableStepKey[osc][(at.y < gTableStepRect[osc][1].coord.y) ? 0 : 1]);   // SynthLib buttonPress.h notes §4
     }
     return true;
 }
@@ -1061,7 +1061,11 @@ static bool press(void * user, tCoord at) {
 
     for (int i = 0; i < 3; i++) {
         if (within_rectangle(at, draw_button_bounds(*buttons[i]))) {
-            synthlib_button_press(buttons[i]);
+            if (i < 2) {   // Prev and Next repeat while held (SynthLib buttonPress.h notes §4)
+                synthlib_button_press_repeating(buttons[i]);
+            } else {
+                synthlib_button_press(buttons[i]);
+            }
             return true;
         }
     }

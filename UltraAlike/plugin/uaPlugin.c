@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibLog.h"
 #ifndef SYNTHLIB_NO_EDITOR   // notes §25: the MPC build has no editor
@@ -1373,6 +1374,8 @@ static void * loader_main(void * arg) {
 #ifndef SYNTHLIB_NO_EDITOR
 
 static bool host_load(void * user, int layer, const char * path, char * error, size_t errorLength) {
+    synthlib_undo_label_current("Load Sample");   // SynthLib synthlibUndo notes §5
+
     bool ok = load_sample((tUaPlugin *)user, layer, path, 0, error, errorLength);
 
     if (ok) {
@@ -1599,6 +1602,8 @@ static void host_reset(void * user, int layer) {
 
 // notes §8: the layer back to empty - its sample retired like a replaced one, its settings left alone
 static void host_clear(void * user, int layer) {
+    synthlib_undo_label_current("Clear Layer");   // SynthLib synthlibUndo notes §5
+
     tUaPlugin * t = (tUaPlugin *)user;
 
     t->layer[layer].path[0] = '\0';

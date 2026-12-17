@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
@@ -1571,6 +1572,8 @@ static void controls_at_rest(void * user) {
 }
 
 static void z1_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tZ1Plugin * t = (tZ1Plugin *)user;
 
     if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade

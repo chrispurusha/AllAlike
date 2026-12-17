@@ -40,6 +40,7 @@
 #include "vyDraw.h"
 #include "vyParams.h"
 #include "vyVoyager.h"
+#include <unistd.h>
 #include "synthlibCcIn.h"
 #include "vyPatch.h"
 #include "vyHardware.h"
@@ -393,8 +394,11 @@ typedef struct tVyPlugin_ {
     bool               hwValid;
     bool               hwDumpDue;
     double             hwLastDump;
-    double             hwDumpNotBefore;
-    int                hwProgram;      // notes §41: the library number the instrument was last sent, 0 none
+    int                hwProgram;                       // notes §41: the library number the instrument was last sent, 0 none
+    uint8_t            hwBase[VY_VOYAGER_PANEL_LENGTH]; // notes §41: the Voyager's own Panel Dump, what a dump is written over
+    bool               hwHaveBase;
+    bool               hwAsked;
+    double             hwAskAt, hwAskedAt;
     double             hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
     int                hwLock;         // notes §49: this instance's hold on the instrument, -1 none
     bool               hwBusy;         // notes §49: Link on, but another instance owns the instrument
@@ -410,6 +414,10 @@ typedef struct tVyPlugin_ {
     double             busPan;                 // notes §104: the PGM bus into PAN, On's units
     bool               glideSwitch, glideFlag; // notes §82
     bool               touched[3];             // notes §88: each touch axis, once moved
+    bool               touchWas;               // notes §107: the Touch Gate at the last control tick
+    double             busTouch[2];            // T.S. X and Y as a bus source, -1 to 1
+    uint32_t           gateFlipId;             // the parameter a touch has turned over, kVyParamCount for none
+    double             gateFlipValue;          // and what it reads while turned over
     int                mainQuiet;              // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
     tSynthLibTap       tap;                    // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes held;
@@ -425,6 +433,9 @@ typedef struct tVyPlugin_ {
 } tVyPlugin;
 
 static double plain(const tVyPlugin * p, uint32_t id) {
+    if (id == p->gateFlipId) {   // notes §107
+        return p->gateFlipValue;
+    }
     return gVyParams[id].plainMin + (p->param[id] * (gVyParams[id].plainMax - gVyParams[id].plainMin));
 }
 
@@ -1149,8 +1160,9 @@ static double bus_source(tVyPlugin * p, int source, int pgm, double tri, double 
 
         case 5:  return p->dco[1].lastOut;
 
-        case 6:
-        case 7:  return 0.0;                         // the touch surface: not there
+        case 6:  return p->busTouch[0];               // notes §107
+
+        case 7:  return p->busTouch[1];
 
         default: return white_noise(p);
     }
@@ -1285,7 +1297,7 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
         int      to     = plain_int(p, first);
         int      dest   = (to >= 31) ? 7 : (to + 8);
 
-        if (!p->touched[a] || (swing <= 0.0) || (to < 0) || (to > 31)) {
+        if (!(p->touched[a] || p->touchWas) || (swing <= 0.0) || (to < 0) || (to > 31)) {   // notes §107: while touched, or held
             continue;
         }
 
@@ -1422,7 +1434,54 @@ static double volume_gain(double x) {
     return (x <= VOLUME_LAW_OFFSET) ? 0.0 : pow((fmin(1.0, x) - VOLUME_LAW_OFFSET) / (1.0 - VOLUME_LAW_OFFSET), VOLUME_LAW_POWER);
 }
 
+// notes §107: what a touch turns over, restarts and leaves behind
+static const uint32_t kTouchSwitch[14] = {
+    kVyParamCount,    kVyParamGlideOn,   kVyParamReleaseOn, kVyParamOscSync,   kVyParamOscFm,      kVyParamOsc3Keytrack, kVyParamOsc3Range,
+    kVyParamExtLevel, kVyParamOsc1Level, kVyParamOsc2Level, kVyParamOsc3Level, kVyParamNoiseLevel, kVyParamFilterType,   kVyParamCount
+};
+
+static void touch_gate(tVyPlugin * p) {
+    bool on = plain_int(p, kVyParamTouchGate) != 0;
+
+    if (on && !p->touchWas && (plain_int(p, kVyParamTsGateLfo) != 0)) {
+        p->lfo1.phase  = 0.0;
+        p->lfoPhaseWas = 0.0;
+    }
+
+    if (!on && p->touchWas) {
+        if (plain_int(p, kVyParamTsMemory) == 0) {   // back to the dials
+            p->touched[0] = p->touched[1] = p->touched[2] = false;
+        }
+
+        if (plain_int(p, kVyParamTsMemModBus) == 0) {
+            p->busTouch[0] = p->busTouch[1] = 0.0;
+        }
+    }
+    p->touchWas   = on;
+
+    if (on) {
+        p->busTouch[0] = (2.0 * plain(p, kVyParamTouchX) / 16383.0) - 1.0;
+        p->busTouch[1] = (2.0 * plain(p, kVyParamTouchY) / 16383.0) - 1.0;
+    }
+    p->gateFlipId = kVyParamCount;
+    int      which = plain_int(p, kVyParamTsGateSwitch);
+    uint32_t id    = ((which > 0) && (which < 14)) ? kTouchSwitch[which] : kVyParamCount;
+
+    if (!on || (id == kVyParamCount)) {
+        return;
+    }
+    double   now   = plain(p, id);
+
+    if ((which >= 7) && (which <= 11)) {   // a mixer switch: its level, or nothing
+        p->gateFlipValue = (now > 0.0) ? 0.0 : plain(p, kVyParamTsGateLevel);
+    } else {
+        p->gateFlipValue = (now >= 0.5) ? 0.0 : 1.0;
+    }
+    p->gateFlipId = id;
+}
+
 static void control_tick(tVyPlugin * p, double dt) {
+    touch_gate(p);
     double envF       = vy_env_step(&p->filterEnv, dt, rate_dial(p, kVyParamEnvFAttack, eModEnvFRates), rate_dial(p, kVyParamEnvFDecay, eModEnvFRates),
                                     plain(p, kVyParamEnvFSustain), release_dial(p, kVyParamEnvFRelease, eModEnvFRates), (tVyEnvLoop)plain_int(p, kVyParamEnvFLoop));
     double envA       = vy_env_step(&p->ampEnv, dt, rate_dial(p, kVyParamEnvAAttack, eModEnvARates), rate_dial(p, kVyParamEnvADecay, eModEnvARates),
@@ -1633,6 +1692,7 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
     if (p == NULL) {
         return NULL;
     }
+    p->gateFlipId          = kVyParamCount; // notes §107: nothing turned over
     vy_voyager_cc_reset(&p->cc);
     synthlib_cc_in_reset(&p->ccState);
     synthlib_swap_fade_init(&p->fade);
@@ -2634,7 +2694,7 @@ static void preset_change(tVyPlugin * p, int number) {
         if (  (id == kVyParamVoices) || (id == kVyParamSameNote) || (id == kVyParamOversample) || (id == kVyParamAnomalies) || (id == kVyParamHiss) || (id == kVyParamThump) || (id == kVyParamHeadroom) || (id == kVyParamAftertouch) || (id == kVyParamHwLink)
            || (id == kVyParamHwChannel) || (id == kVyParamMaster) || (id == kVyParamMasterTune) || (id == kVyParamTranspose)
            || (id == kVyParamControlX) || (id == kVyParamControlXIn) || ((id >= kVyParamReceiveCc) && (id <= kVyParamCcInLast)) || ((id >= kVyParamTouchX) && (id <= kVyParamTouchA))
-           || (id == kVyParamProgram) || (id == kVyParamBank) || ((id >= kVyParamPitchBend) && (id <= kVyParamSustain)) || (values[id] == p->param[id])) {
+           || (id == kVyParamTouchGate) || (id == kVyParamProgram) || (id == kVyParamBank) || ((id >= kVyParamPitchBend) && (id <= kVyParamSustain)) || (values[id] == p->param[id])) {
             continue;
         }
         p->param[id] = values[id];
@@ -2677,6 +2737,12 @@ static int cc_translate(void * inst, const double * values, int control, int val
         }
     }
 
+    // notes §107: and the Touch Gate on the gate's, the Voyager sending 127 for a touch
+    if ((n < SYNTHLIB_CC_IN_MAX_MOVES) && (control > 0) && (control == (int)lround(values[kVyParamTsGateCtrl] * 127.0))) {
+        ids[n]        = kVyParamTouchGate;
+        normalized[n] = ((value >= 64) != (values[kVyParamTsGatePolarity] >= 0.5)) ? 1.0 : 0.0;
+        n++;
+    }
     return n;
 }
 
@@ -3506,41 +3572,9 @@ static bool preset_edited(tVyPlugin * p, void * user) {
 
 #define HW_DUMP_INTERVAL       (0.1) // seconds between dumps while something without a CC is moving
 #define HW_CHANGES_FOR_DUMP    (8)   // more changes than this at once (a new sound) go as one dump
-#define HW_PROGRAM_SETTLE      (0.4) // seconds the instrument takes to load a program before the dump may follow
+#define HW_PROGRAM_SETTLE      (0.4) // seconds the instrument takes to load a program before its panel is asked for
 
-// The parameters the instrument takes by CC, as the measurement rig drives it
-static const struct {
-    uint32_t id;
-    uint8_t  cc;
-} kHwCc[] = {
-    {kVyParamOsc1Shape,       34}, {kVyParamOsc1Width,   35}, {kVyParamOsc1Semitone,     70}, {kVyParamOsc1Detune,      71},
-    {kVyParamOsc1Keytrack,    73}, {kVyParamOsc1Level,   45}, {kVyParamOsc2Shape,        38}, {kVyParamOsc2Width,       39},
-    {kVyParamOsc2Semitone,    36}, {kVyParamOsc2Detune,  37}, {kVyParamOsc2Keytrack,     40}, {kVyParamOsc2Level,       46},
-    {kVyParamOsc3Shape,       44}, {kVyParamOsc3Routing, 72}, {kVyParamOsc3Semitone,     42}, {kVyParamOsc3Detune,      43},
-    {kVyParamOsc3Sync,        41}, {kVyParamOsc3Level,   47}, {kVyParamNoiseLevel,       48}, {kVyParamCutoff,          50},
-    {kVyParamResonance,       56}, {kVyParamFilterType,  49}, {kVyParamFilterEnvAmount,  52}, {kVyParamFilterKeytrack,  51},
-    {kVyParamFilterVelocity,  53}, {kVyParamDrive,       76}, {kVyParamDriveCurve,       77}, {kVyParamPan,             59},
-    {kVyParamVolume,          57}, {kVyParamAmpVelocity, 58}, {kVyParamEnvFAttack,       14}, {kVyParamEnvFDecay,       15},
-    {kVyParamEnvFSustain,     16}, {kVyParamEnvFRelease, 17}, {kVyParamEnvFLoop,         74}, {kVyParamEnvFTrigger,     29},
-    {kVyParamEnvAAttack,      18}, {kVyParamEnvADecay,   19}, {kVyParamEnvASustain,      20}, {kVyParamEnvARelease,     21},
-    {kVyParamEnvALoop,        75}, {kVyParamEnvATrigger, 31}, {kVyParamGlideRate,         5}, {kVyParamGlideMode,       62},
-    {kVyParamArpActive,       79}, {kVyParamArpRange,    80}, {kVyParamArpTempo,         81}, {kVyParamArpClock,        82},
-    {kVyParamArpMode,         83}, {kVyParamArpStep,     84}, {kVyParamArpSwing,         85}, {kVyParamArpDelay,        86},
-    {kVyParamArpLength,       87}, {kVyParamArpAccent,   88}, {kVyParamUnisonDetune,    102}, {kVyParamOsc1Fade,       103},
-    {kVyParamOsc2Fade,       104},
-};
-
-static int hw_cc(uint32_t id) {
-    for (size_t i = 0; i < (sizeof(kHwCc) / sizeof(kHwCc[0])); i++) {
-        if (kHwCc[i].id == id) {
-            return kHwCc[i].cc;
-        }
-    }
-
-    return -1;
-}
-
-#define CLIP_HOLD_S    (1.5)
+#define CLIP_HOLD_S            (1.5)
 
 static double now_seconds(void) {
     struct timespec t;
@@ -3549,21 +3583,48 @@ static double now_seconds(void) {
     return (double)t.tv_sec + (t.tv_nsec * 1e-9);
 }
 
+// notes §41: the Voyager's Panel Dump asked for and awaited, so that what the plug-in does not model stays as it is
+static tVyHardwareResult hardware_base(uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    tVyHardwareResult result = vy_hardware_panel_request();
+
+    for (int i = 0; (result == eVyHardwareSent) && (i < 200); i++) {
+        if (vy_hardware_panel_poll(panel)) {
+            return eVyHardwareSent;
+        }
+        usleep(5000);
+    }
+
+    return (result == eVyHardwareSent) ? eVyHardwareNoReply : result;
+}
+
+static void current_values(void * user, double values[kVyParamCount]) {
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        values[id] = synthlib_plugin_param_value(user, id);
+    }
+}
+
 static int vy_send_to_hardware(void * user) {
     tVyPlugin *       p         = (tVyPlugin *)user;
     bool              temporary = p->hwLock < 0;   // notes §49: a one-off send holds it only while it sends
-    uint8_t           dump[VY_DUMP_LENGTH];
+    uint8_t           panel[VY_VOYAGER_PANEL_LENGTH];
+    double            values[kVyParamCount];
     tVyHardwareResult result;
 
     if (!vy_hardware_claim(&p->hwLock)) {
         return (int)eVyHardwareBusy;
     }
-    current_dump(user, p->patchPath, dump);
-    result = vy_hardware_send_to_edit_buffer(dump);
+    result     = hardware_base(panel);
+
+    if (result == eVyHardwareSent) {
+        current_values(user, values);
+        vy_voyager_to_panel(values, p->soundName, panel);
+        result = vy_hardware_send_panel(panel);
+    }
 
     if (temporary) {
         vy_hardware_release(&p->hwLock);
     }
+    p->hwValid = false;   // Link starts again from what the Voyager has now
     return (int)result;
 }
 
@@ -3591,14 +3652,21 @@ static int vy_store_to_hardware(void * user, int number) {
     return (int)result;
 }
 
-// notes §41: run from the editor's frame - every sound parameter that moved since the last send goes by its CC,
-// or, if it has none (or a whole new sound arrived), the sound goes as one edit-buffer dump, at most every 0.1 s
+#define HW_REPLY_TIMEOUT    (1.0) // seconds to wait for the Voyager's Panel Dump
+
+// notes §41: run from the editor's frame. A preset of the Voyager's own bank goes as its program change; the
+// Voyager's Panel Dump is then read, so the plug-in knows what it plays, and from then on each change goes by the
+// panel's own controller, or, without one (or many at once), as a Panel Dump written over the Voyager's, at most
+// every 0.1 s
 static void hardware_follow(tVyPlugin * p, void * user) {
     tVyHardwareResult result  = eVyHardwareSent;
-    uint8_t           ccs[kVyParamCount][3];
+    uint8_t           ccs[64][3];
+    uint32_t          ccIds[64];
     int               ccCount = 0;
     int               changes = 0;
     int               channel = (int)lround(synthlib_plugin_param_value(user, kVyParamHwChannel) * 15.0);
+    double            now     = now_seconds();
+    double            values[kVyParamCount];
 
     if (p->backingUp) {          // notes §50: the instrument is busy answering; Link catches up afterwards
         p->hwValid = false;
@@ -3612,68 +3680,91 @@ static void hardware_follow(tVyPlugin * p, void * user) {
         return;
     }
     // notes §49: Link on but the instrument is another instance's - idle until it is free, then all of the sound
-    p->hwBusy     = !vy_hardware_claim(&p->hwLock);
+    p->hwBusy = !vy_hardware_claim(&p->hwLock);
 
     if (p->hwBusy) {
         p->hwValid = false;
         return;
     }
-    p->hwDumpDue |= !p->hwValid;
-
-    // notes §41: a sound from the library goes as its program change too, so the instrument shows its number; the
-    // dump follows once the instrument has loaded it, and carries any edits
-    int number = p->preset;
 
     if (!p->hwValid) {
-        p->hwProgram = 0;
+        p->hwValid    = true;
+        p->hwProgram  = 0;
+        p->hwHaveBase = false;
+        p->hwAsked    = false;
+        p->hwAskAt    = now;
+        p->hwDumpDue  = false;
+    }
+    int number = p->preset;
+
+    if ((number >= 1) && (number <= VY_PATCH_SLOTS) && (number != p->hwProgram)) {
+        uint8_t change[2] = {(uint8_t)(0xC0 | channel), (uint8_t)(number - 1)};
+
+        result        = vy_hardware_send(change, sizeof(change));
+        synthlib_log_line("Link: program %d on channel %d (result %d)", number, channel + 1, (int)result);
+        p->hwProgram  = number;
+        p->hwHaveBase = false;
+        p->hwAsked    = false;
+        p->hwAskAt    = now + HW_PROGRAM_SETTLE;
     }
 
-    if ((number > 0) && (number != p->hwProgram)) {
-        uint8_t change[5] = {(uint8_t)(0xB0 | channel), 32, (uint8_t)((number - 1) / 100), (uint8_t)(0xC0 | channel), (uint8_t)((number - 1) % 100)};
+    if ((result == eVyHardwareSent) && !p->hwHaveBase) {
+        char name[VY_SOUND_NAME_LENGTH + 1];
 
-        result             = vy_hardware_send(change, sizeof(change));
-        synthlib_log_line("Link: P%03d as bank %d program %d on channel %d (result %d)", number, change[2], change[4], channel + 1, (int)result);
-        p->hwProgram       = number;
-        p->hwDumpDue       = true;
-        p->hwDumpNotBefore = now_seconds() + HW_PROGRAM_SETTLE;
-    }
-
-    for (uint32_t id = 0; id < kVyParamCount; id++) {
-        double v    = synthlib_plugin_param_value(user, id);
-
-        if (!sound_param(id) || (p->hwValid && (v == p->hwSent[id]))) {
-            continue;
-        }
-        int    cc   = hw_cc(id);
-        int    byte = vy_patch_param_byte(id, v);
-
-        p->hwSent[id] = v;
-        changes++;
-
-        if ((cc < 0) || (byte < 0)) {
-            p->hwDumpDue = true;
-        } else {
-            ccs[ccCount][0] = (uint8_t)(0xB0 | channel);
-            ccs[ccCount][1] = (uint8_t)cc;
-            ccs[ccCount][2] = (uint8_t)byte;
-            ccCount++;
-        }
-    }
-
-    p->hwValid    = true;
-    p->hwDumpDue |= (changes > HW_CHANGES_FOR_DUMP);
-
-    if (p->hwDumpDue) {
-        if (((now_seconds() - p->hwLastDump) >= HW_DUMP_INTERVAL) && (now_seconds() >= p->hwDumpNotBefore)) {
-            result        = (tVyHardwareResult)vy_send_to_hardware(user);
-            synthlib_log_line("Link: sound dump sent (result %d), sound from %s, file number %d, last program sent %d",
-                              (int)result, p->patchPath, number, p->hwProgram);
+        if (!p->hwAsked) {
+            if (now >= p->hwAskAt) {
+                result       = vy_hardware_panel_request();
+                p->hwAsked   = true;
+                p->hwAskedAt = now;
+            }
+        } else if (vy_hardware_panel_poll(p->hwBase) && vy_voyager_from_panel(p->hwBase, VY_VOYAGER_PANEL_LENGTH, p->hwSent, name)) {
+            p->hwHaveBase = true;
             p->hwDumpDue  = false;
-            p->hwLastDump = now_seconds();
+            synthlib_log_line("Link: the Voyager plays \"%s\"", name);
+        } else if ((now - p->hwAskedAt) > HW_REPLY_TIMEOUT) {
+            result = eVyHardwareNoReply;
         }
-    } else if (result == eVyHardwareSent) {
-        for (int i = 0; (i < ccCount) && (result == eVyHardwareSent); i++) {
-            result = vy_hardware_send(ccs[i], 3);
+    }
+
+    if ((result == eVyHardwareSent) && p->hwHaveBase) {
+        current_values(user, values);
+
+        for (uint32_t id = 0; id < kVyParamCount; id++) {
+            uint8_t out[VY_VOYAGER_CC_OUT_MAX][3];
+            int     k = 0;
+
+            if (!vy_voyager_carries(id) || (values[id] == p->hwSent[id])) {
+                continue;
+            }
+            changes++;
+            k = vy_voyager_cc_out(values, id, channel, out);
+
+            if ((k == 0) || ((ccCount + k) > 64)) {
+                p->hwDumpDue = true;
+            }
+
+            for (int i = 0; (i < k) && (ccCount < 64); i++) {
+                memcpy(ccs[ccCount], out[i], 3);
+                ccIds[ccCount++] = id;
+            }
+        }
+
+        p->hwDumpDue |= (changes > HW_CHANGES_FOR_DUMP);
+
+        if (p->hwDumpDue) {
+            if ((now - p->hwLastDump) >= HW_DUMP_INTERVAL) {
+                vy_voyager_to_panel(values, p->soundName, p->hwBase);
+                result        = vy_hardware_send_panel(p->hwBase);
+                synthlib_log_line("Link: Panel Dump sent (result %d), %d changes", (int)result, changes);
+                memcpy(p->hwSent, values, sizeof(values));
+                p->hwDumpDue  = false;
+                p->hwLastDump = now;
+            }
+        } else {
+            for (int i = 0; (i < ccCount) && (result == eVyHardwareSent); i++) {
+                result              = vy_hardware_send(ccs[i], 3);
+                p->hwSent[ccIds[i]] = values[ccIds[i]];
+            }
         }
     }
 
@@ -3829,6 +3920,7 @@ static void vy_panel_sync(void * user) {
 static bool panel_press(void * user, double x, double y) {
     if (!synthlib_panel_ui_menu_active() && vy_draw_pad_press(user, x, y)) {
         synthlib_undo_open(user);
+        synthlib_panel_ui_edit(user, kVyParamTouchGate, 1.0);   // notes §107
         return true;
     }
     return synthlib_panel_ui_press(user, x, y);
@@ -3850,6 +3942,7 @@ static void panel_release(void * user, double x, double y) {
     if (vy_draw_pad_held()) {
         vy_draw_pad_drag(user, x, y);
         vy_draw_pad_release();
+        synthlib_panel_ui_edit(user, kVyParamTouchGate, 0.0);   // notes §107
         synthlib_undo_commit(user);
     } else {
         synthlib_panel_ui_release(user, x, y);

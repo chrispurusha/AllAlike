@@ -1,9 +1,10 @@
 # vyHardware.c
 
 ## 1. Finding the instrument
-No instrument is found yet: `find_instrument()` answers none, so nothing VoyAlike sends can reach a synth. The
-rest of this file is Pulse2Alike's link, inherited; it is replaced by a MIDI link to the Voyager (panel dumps and
-its 14-bit controllers), which is a DIN instrument behind a MIDI interface rather than a USB port of its own.
+The Voyager is a DIN instrument behind a MIDI interface, so the port is chosen: Voyager > MIDI Port lists the
+destinations, and the name picked is kept in the prefs (`voyagerPort`, default "Voyager"). Destination and source
+are the first whose name contains it, any case; the Voyager's MIDI OUT must come back on the same interface for
+Link to read its panel.
 
 ## 2. The edit buffer only
 A dump addressed to a slot (bytes 5-6 = bank, program) is stored to that slot's flash; one addressed 7F 00 only
@@ -33,3 +34,10 @@ The input is a CoreMIDI port of its own on the plug-in's client, connected to th
 its name for the run only. It is a MIDI 1.0 protocol port (`MIDIInputPortCreateWithProtocol`, as G2Alike's input
 is - the older call is deprecated): SysEx arrives as SysEx7 packets of up to six bytes, F0 and F7 left out, and is
 put back together here.
+
+## 5. The Voyager's panel (2026-12-17)
+A Panel Dump request is `F0 04 01 00 05 F7`; the Voyager answers with its Panel Dump, `F0 04 01 <id> 02`, 149
+bytes, the sound as it plays now. The input port is opened on the first request and kept, connected to the
+chosen port's source; a Panel Dump arriving is kept until polled. A Panel Dump sent to the Voyager replaces that
+sound and writes nothing to its memory. §2's edit-buffer and store and §4's backup are the Pulse 2's and send its
+SysEx; the Voyager menu no longer offers them.
