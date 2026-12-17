@@ -101,3 +101,19 @@ Touch Gate controller, the name's padding, the octave and Frequency pair), and r
 Voyager for nothing. The name is written only if it differs other than in case. Checked: each of the bank's 128
 Panel Dumps written over itself comes back byte for byte, and each written over its neighbour decodes to its own
 values (detune within 0.002 semitone); on the instrument, a dump sent read back identically.
+
+## 13. The octave switches of osc 2 and osc 3 (2026-12-17)
+A dump's Octave switch and Frequency knob for osc 2 and osc 3 are read into the pitch, and the switch is also kept as
+a parameter of its own (vyPlugin notes §108), so a touch or a map on Frequency knows where the knob stands. Writing a
+dump puts the switch back where the sound has it, if Frequency reaches the pitch from there; otherwise the nearest
+switch. A controller for the switch sets the parameter too, so a controller may now set three values. Sending
+controllers uses the same choice of switch. A Frequency at its very end can round just past it when written back, so
+up to 64 steps past either end still counts as reachable and is held to the end. Checked again: the bank's dumps over
+themselves come back byte for byte, over their neighbours to their own values (detune within 0.002 semitone), and
+every controller sent reads back to the same values.
+
+## 14. Osc 3's Freq range (2026-12-17)
+Osc 3's Freq reaches 28.7 semitones either side with KB Track off and 7.42 with it on (vyPlugin notes §110). The
+range is chosen from the sound's KB Track when reading or writing a dump and when sending or taking controllers.
+A KB Track controller sets the pitch too, from where the Freq knob stands, so one controller may set four values
+(VY_VOYAGER_CC_MAX). Sending KB Track sends osc 3's octave switch and Freq first, for the new range.

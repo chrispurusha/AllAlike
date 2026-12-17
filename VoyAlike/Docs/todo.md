@@ -8,8 +8,10 @@ One line per item.
 - Filter: the cutoff-dependent level (+0.7 dB at 6144, -0.6 dB at 16383) - rig or filter?
 - Filter keyboard tracking under glide: the owner's Voyager is modified so the cutoff follows the gliding pitch - check, and whether to offer it as an option
 - Glide: rate law built (vyPlugin notes §80); check settings below 8192; glide from the last pitch after a program change (design §13); mode 7 against the Voyager (modes 1-6 match, §82)
-- Busses (built 12-16, vyPlugin notes §79; pitch depth and dead zone measured): measure the depths into filter, wave, LFO rate; the Mod Wheel bus dead zone; Pot Map destinations not yet wired (§81: octaves, envelope times, Ext, phones); osc 3 as an audio-rate source; the PGM shapers; Mod 2; MIDI LFO sync
-- Filter Bubbles (preset 1): too loud (+0.6 dBFS peak) and its whistle sits low - on the Voyager each bubble glides 28 to 9.8 kHz in about 40 ms, then is silent 20-30 ms; the plug-in holds its 27 kHz ceiling 60 ms, drops to 6.8 kHz, never silent (vyPlugin notes §98). Measure the osc 3 bus into the cutoff on that preset, and what silences it
+- Busses (built 12-16, vyPlugin notes §79; pitch depth and dead zone measured): measure the depths into filter, wave, LFO rate; the Mod Wheel bus dead zone; Pot Map destinations not yet wired (§81: octaves, osc 3 Wave and Ext as destinations, phones); osc 3 as an audio-rate source; the PGM shapers; Mod 2; MIDI LFO sync
+- Filter Bubbles (preset 1): the bubble's peak is 0.2 octave above the Voyager's and falls 39 octaves a second against 50 (vyPlugin notes §109, §111); Filt Env shaping at full amount does more than squeeze the gain
+- Osc 3 on a bus at Wave 4332: the Voyager's jump takes about an eighth of a LO cycle (vyPlugin notes §111)
+- Preset 60: the Voyager's amp decay is faster than the plug-in's (vyPlugin notes §108)
 - Osc 1/2: the Pulse 2's pitch gains (kPitchGainDb) and osc 3's +1.6 dB full level (notes §36) are not measured on the Voyager - check level against pitch
 - Chris Lead at full wheel: 2471 against 2976 Hz centroid (the sums stay in cutoff steps: keyboard tracking flattens near the top as steps predict)
 - Idea (owner, 2026-12-16): the Voyager's CV and gate jacks (Pitch, Filter, Volume, Wave, Mod busses, Env Gate, Mix Out/Filter In and the rest) as extra modulation inputs and audio inserts inside the plug-in

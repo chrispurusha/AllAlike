@@ -150,9 +150,14 @@ double vy_voyager_release_off(double dial) {
 }
 
 // notes §5: octave switch and Frequency (+-7 semitones) as whole semitones and the detune's 1/128 semitone steps
-#define OSC2_FREQ_SEMITONES    (7.0)  // Freq's swing either side of its middle, measured
-#define OSC3_FREQ_SEMITONES    (28.7) // vyPlugin notes §87
-#define OCTAVE_8FT             (3)    // notes §8: the octave switch's position, as dump and controller give it, at 0 semitones
+#define OSC2_FREQ_SEMITONES       (7.0)  // Freq's swing either side of its middle, measured
+#define OSC3_FREQ_SEMITONES       (28.7) // vyPlugin notes §87: with KB Track off
+#define OSC3_FREQ_SEMITONES_KB    (7.42) // vyPlugin notes §110: with it on
+
+static double osc3_span(bool keytrack) {
+    return keytrack ? OSC3_FREQ_SEMITONES_KB : OSC3_FREQ_SEMITONES;
+}
+#define OCTAVE_8FT    (3)             // notes §8: the octave switch's position, as dump and controller give it, at 0 semitones
 
 static void set_pitch(double normalized[kVyParamCount], uint32_t semiId, uint32_t detuneId, int octave, int freq, double span) {
     double total = (12.0 * (octave - 3)) + ((freq < 0) ? 0.0 : (span * (freq - 8192.0) / 8192.0));
@@ -213,7 +218,10 @@ static void decode(const uint8_t * payload, size_t len, long base, double normal
     set_plain(normalized, kVyParamOsc2Width, field(payload, len, base, kOsc2Wave));
     set_pitch(normalized, kVyParamOsc1Semitone, kVyParamOsc1Detune, field(payload, len, base, kOsc1Octave), -1, 0.0);
     set_pitch(normalized, kVyParamOsc2Semitone, kVyParamOsc2Detune, field(payload, len, base, kOsc2Octave), field(payload, len, base, kOsc2Freq), OSC2_FREQ_SEMITONES);
-    set_pitch(normalized, kVyParamOsc3Semitone, kVyParamOsc3Detune, field(payload, len, base, kOsc3Octave), field(payload, len, base, kOsc3Freq), OSC3_FREQ_SEMITONES);
+    set_pitch(normalized, kVyParamOsc3Semitone, kVyParamOsc3Detune, field(payload, len, base, kOsc3Octave), field(payload, len, base, kOsc3Freq),
+              osc3_span(field(payload, len, base, kOsc3Kb) != 0));
+    set_plain(normalized, kVyParamOsc2Octave, field(payload, len, base, kOsc2Octave));   // vyPlugin notes §108
+    set_plain(normalized, kVyParamOsc3Octave, field(payload, len, base, kOsc3Octave));
     set_plain(normalized, kVyParamOsc3Keytrack, field(payload, len, base, kOsc3Kb));
     set_plain(normalized, kVyParamOsc3Range, field(payload, len, base, kOsc3Range));
     set_plain(normalized, kVyParamOscSync, field(payload, len, base, kOscSync));
@@ -429,13 +437,24 @@ static int position(int value, int top, int count) {
     return (i < 0) ? 0 : ((i >= count) ? (count - 1) : i);
 }
 
+// notes §13: the Octave switch an oscillator's pitch is played from - the one the sound has, while Frequency reaches
+// the pitch from it, otherwise the nearest
+static int octave_for(const double current[kVyParamCount], int osc, double total, double span) {
+    int nearest = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + (double)OCTAVE_8FT));
+    int have    = (osc == 0) ? nearest : (int)lround(current_plain(current, (osc == 1) ? kVyParamOsc2Octave : kVyParamOsc3Octave));
+
+    return (fabs(total - (12.0 * (have - OCTAVE_8FT))) <= span) ? have : nearest;
+}
+
 // notes §8: switch and Frequency not yet heard are read back from the pitch the oscillator has now
-static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc, uint32_t ids[], double normalized[]) {
+// keytrack: osc 3's KB Track as it is to be, -1 for as it is
+static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc, int keytrack, uint32_t ids[], double normalized[]) {
     double now   = current_plain(current, kOscSemiId[osc]) + ((current_plain(current, kOscDetuneId[osc]) - 64.0) / 128.0);
-    double span  = (osc == 2) ? OSC3_FREQ_SEMITONES : OSC2_FREQ_SEMITONES;
+    bool   kb    = (keytrack >= 0) ? (keytrack != 0) : (current_plain(current, kVyParamOsc3Keytrack) >= 0.5);
+    double span  = (osc == 2) ? osc3_span(kb) : OSC2_FREQ_SEMITONES;
 
     if (s->octave[osc] < 0) {
-        s->octave[osc] = (int)fmin(5.0, fmax(0.0, round(now / 12.0) + (double)OCTAVE_8FT));
+        s->octave[osc] = octave_for(current, osc, now, span);
     }
 
     if ((s->freq[osc] < 0) && (osc > 0)) {
@@ -445,7 +464,8 @@ static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc,
     double semi  = round(total);
     int    n     = put(ids, normalized, 0, kOscSemiId[osc], semi);
 
-    return put(ids, normalized, n, kOscDetuneId[osc], fmin(127.0, fmax(0.0, 64.0 + ((total - semi) * 128.0))));
+    n = put(ids, normalized, n, kOscDetuneId[osc], fmin(127.0, fmax(0.0, 64.0 + ((total - semi) * 128.0))));
+    return (osc > 0) ? put(ids, normalized, n, (osc == 1) ? kVyParamOsc2Octave : kVyParamOsc3Octave, s->octave[osc]) : n;
 }
 
 static int level(tVyVoyagerCc * s, const double current[kVyParamCount], int osc, uint32_t ids[], double normalized[]) {
@@ -475,12 +495,12 @@ static int knob(tVyVoyagerCc * s, const double current[kVyParamCount], int contr
         case 9: return put(ids, normalized, 0, kVyParamOsc1Width, v);
 
         case 10: s->freq[1]        = v;
-            return pitch(s, current, 1, ids, normalized);
+            return pitch(s, current, 1, -1, ids, normalized);
 
         case 11: return put(ids, normalized, 0, kVyParamOsc2Width, v);
 
         case 12: s->freq[2]        = v;
-            return pitch(s, current, 2, ids, normalized);
+            return pitch(s, current, 2, -1, ids, normalized);
 
         case 13:
         {
@@ -573,7 +593,7 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
 
         case 74: case 75: case 76:
             s->octave[control - 74] = position(value, 80, 6);
-            return pitch(s, current, control - 74, ids, normalized);
+            return pitch(s, current, control - 74, -1, ids, normalized);
 
         case 82: case 83: case 84: case 85:
             s->on[control - 82]     = on;
@@ -585,7 +605,12 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
 
         case 86: return put(ids, normalized, 0, kVyParamFilterType, on);
 
-        case 79: return put(ids, normalized, 0, kVyParamOsc3Keytrack, on);
+        case 79:     // vyPlugin notes §110: the Freq knob stays where it is, and its range changes
+        {
+            int n = pitch(s, current, 2, on, ids, normalized);
+
+            return put(ids, normalized, n, kVyParamOsc3Keytrack, on);
+        }
 
         case 80: return put(ids, normalized, 0, kVyParamOsc3Range, on);
 
@@ -631,8 +656,8 @@ static int switch_out(uint8_t out[][3], int n, int channel, int control, int pos
 // an oscillator's pitch as its Octave switch and (osc 2 and 3) its Frequency knob, as pitch() reads them back
 static int pitch_out(const double current[kVyParamCount], int osc, int channel, uint8_t out[][3]) {
     double total  = current_plain(current, kOscSemiId[osc]) + ((current_plain(current, kOscDetuneId[osc]) - 64.0) / 128.0);
-    double span   = (osc == 2) ? OSC3_FREQ_SEMITONES : OSC2_FREQ_SEMITONES;
-    int    octave = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + (double)OCTAVE_8FT));
+    double span   = (osc == 2) ? osc3_span(current_plain(current, kVyParamOsc3Keytrack) >= 0.5) : OSC2_FREQ_SEMITONES;
+    int    octave = octave_for(current, osc, total, span);
     int    n      = switch_out(out, 0, channel, 74 + osc, octave, 80, 6);
 
     return (osc > 0) ? knob_out(out, n, channel, (osc == 1) ? 10 : 12, 8192.0 + ((total - (12.0 * (octave - OCTAVE_8FT))) * 8192.0 / span)) : n;
@@ -725,7 +750,8 @@ int vy_voyager_cc_out(const double current[kVyParamCount], uint32_t id, int chan
 
         case kVyParamOscFm: return cc_out(out, 0, channel, 78, (v >= 0.5) ? 127 : 0);
 
-        case kVyParamOsc3Keytrack: return cc_out(out, 0, channel, 79, (v >= 0.5) ? 127 : 0);
+        case kVyParamOsc3Keytrack:   // vyPlugin notes §110: Freq again, for the range KB Track gives it
+            return cc_out(out, pitch_out(current, 2, channel, out), channel, 79, (v >= 0.5) ? 127 : 0);
 
         case kVyParamOsc3Range: return cc_out(out, 0, channel, 80, (v >= 0.5) ? 127 : 0);
 
@@ -755,11 +781,13 @@ static void put_field(uint8_t * payload, size_t len, long base, tField f, double
 }
 
 // an oscillator's pitch as the octave switch and Frequency set_pitch() reads
-static void put_pitch(uint8_t * p, size_t len, long base, double total, tField octave, const tField * freq, double span) {
-    int    oct = field(p, len, base, octave);   // the switch where it is, if Frequency can reach the pitch from there
+#define FREQ_EDGE    (64.0)
+
+static void put_pitch(uint8_t * p, size_t len, long base, double total, tField octave, const tField * freq, double span, int want) {
+    int    oct = (want >= 0) ? want : field(p, len, base, octave);   // the switch where it is, if Frequency can reach the pitch from there
     double f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
 
-    if ((freq == NULL) || (f < 0.0) || (f > FULL)) {
+    if ((freq == NULL) || (f < -FREQ_EDGE) || (f > (FULL + FREQ_EDGE))) {   // notes §13: a knob at its end, by rounding just past it
         oct = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + 3.0));
         f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
     }
@@ -796,7 +824,7 @@ static const uint32_t kCarried[] = {
     kVyParamMwAmount,     kVyParamPedSource,    kVyParamPedDest,      kVyParamPedShaping,  kVyParamPedAmount,       kVyParamPgmMwSource,
     kVyParamPgmMwDest,    kVyParamPgmPedSource, kVyParamPgmPedDest,   kVyParamGlideRate,   kVyParamLfo1Speed,       kVyParamBendUp,
     kVyParamBendDown,     kVyParamVolume,       kVyParamTsGateSwitch, kVyParamTsGateCtrl,  kVyParamTsGatePolarity,  kVyParamTsGateLfo,
-    kVyParamTsMemory,     kVyParamTsMemModBus,  kVyParamTsGateLevel,
+    kVyParamTsMemory,     kVyParamTsMemModBus,  kVyParamTsGateLevel,  kVyParamOsc2Octave,  kVyParamOsc3Octave,
 };
 
 bool vy_voyager_carries(uint32_t id) {
@@ -872,15 +900,18 @@ void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8
     }
 
     if (moved(n, was, kVyParamOsc1Semitone) || moved(n, was, kVyParamOsc1Detune)) {
-        put_pitch(p, len, base, osc_total(n, kVyParamOsc1Semitone, kVyParamOsc1Detune), kOsc1Octave, NULL, 0.0);
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc1Semitone, kVyParamOsc1Detune), kOsc1Octave, NULL, 0.0, -1);
     }
 
-    if (moved(n, was, kVyParamOsc2Semitone) || moved(n, was, kVyParamOsc2Detune)) {
-        put_pitch(p, len, base, osc_total(n, kVyParamOsc2Semitone, kVyParamOsc2Detune), kOsc2Octave, &kOsc2Freq, OSC2_FREQ_SEMITONES);
+    if (moved(n, was, kVyParamOsc2Semitone) || moved(n, was, kVyParamOsc2Detune) || moved(n, was, kVyParamOsc2Octave)) {
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc2Semitone, kVyParamOsc2Detune), kOsc2Octave, &kOsc2Freq, OSC2_FREQ_SEMITONES,
+                  (int)lround(current_plain(n, kVyParamOsc2Octave)));
     }
 
-    if (moved(n, was, kVyParamOsc3Semitone) || moved(n, was, kVyParamOsc3Detune)) {
-        put_pitch(p, len, base, osc_total(n, kVyParamOsc3Semitone, kVyParamOsc3Detune), kOsc3Octave, &kOsc3Freq, OSC3_FREQ_SEMITONES);
+    if (moved(n, was, kVyParamOsc3Semitone) || moved(n, was, kVyParamOsc3Detune) || moved(n, was, kVyParamOsc3Octave) || moved(n, was, kVyParamOsc3Keytrack)) {
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc3Semitone, kVyParamOsc3Detune), kOsc3Octave, &kOsc3Freq,
+                  osc3_span(current_plain(n, kVyParamOsc3Keytrack) >= 0.5),
+                  (int)lround(current_plain(n, kVyParamOsc3Octave)));
     }
 
     if (moved(n, was, kVyParamOsc3Keytrack)) {

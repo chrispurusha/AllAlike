@@ -37,7 +37,7 @@ void vy_voyager_from_bank(const uint8_t * bank, int index, double normalized[kVy
 // notes §2: the folder's "NNN Name.syx" singles, then any All Presets Dump for the numbers still missing; the count read
 // vyVoyager notes §8: what the Voyager's panel controllers have said so far, so a 14-bit pair, an octave
 // switch beside its Frequency knob or an oscillator's On beside its level each lands whole
-#define VY_VOYAGER_CC_MAX    (2)
+#define VY_VOYAGER_CC_MAX    (4)
 
 typedef struct {
     int msb[128], lsb[128];

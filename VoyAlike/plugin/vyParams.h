@@ -224,6 +224,8 @@ enum {
     kVyParamTsMemory,     // a destination keeps its touched value on release
     kVyParamTsMemModBus,  // T.S. X and Y keep theirs
     kVyParamTsGateLevel,  // the turned-over mixer channel's own level, whatever its switch
+    kVyParamOsc2Octave,   // vyPlugin notes §108: osc 2's and osc 3's octave switches, so the Frequency knob's place is known; appended
+    kVyParamOsc3Octave,
     kVyParamCount
 };
 

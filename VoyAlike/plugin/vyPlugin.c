@@ -86,6 +86,7 @@ static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0
 #define GLIDE_OCTAVES_PER_2048           (1.06)
 #define BUS_PITCH_SEMITONES              (43.1)  // notes §79: peak, at full amount above the dead zone
 #define BUS_FILTER_ENV_GAIN              (2.45)  // notes §79: Filt Env shaping at a full envelope, against On
+#define BUS_FILTER_ENV_SQUEEZE           (1.6)   // notes §109: and how far that gain goes, in On's units
 #define BUS_DEAD_ZONE                    (737.0) // notes §79: the amount below which a bus does nothing
 #define FM_31_DEPTH                      (1.49)  // notes §101: osc 1's swing, of its own rate, at osc 3's peak
 #define BUS_ENV_CURVE                    (1.55)  // notes §100: an envelope as PGM source reads 1 - (1 - E)^this
@@ -251,7 +252,8 @@ enum {
 #define SHAPE_PARA8               (8)
 #define KEYTRACK_OFF_NOTE         (60.0)     // notes §31
 #define OSC3_KEYTRACK_OFF_NOTE    (61.3)     // notes §87
-#define OSC3_FREQ_SWING           (57.4)     // notes §87: semitones over osc 3's whole Freq
+#define OSC3_FREQ_SWING           (57.4)     // notes §87: semitones over osc 3's whole Freq, KB Track off
+#define OSC3_FREQ_SWING_KB        (14.84)    // notes §110: and on
 #define SHAPE_PARA4               (9)
 
 typedef struct {
@@ -415,6 +417,7 @@ typedef struct tVyPlugin_ {
     bool               glideSwitch, glideFlag; // notes §82
     bool               touched[3];             // notes §88: each touch axis, once moved
     bool               touchWas;               // notes §107: the Touch Gate at the last control tick
+    double             envDial[8];             // notes §108: the Pot Maps' and touch axes' push on each envelope dial, F then A
     double             busTouch[2];            // T.S. X and Y as a bus source, -1 to 1
     uint32_t           gateFlipId;             // the parameter a touch has turned over, kVyParamCount for none
     double             gateFlipValue;          // and what it reads while turned over
@@ -677,8 +680,20 @@ static void para_note_off(tVyPlugin * p, int note) {
 }
 
 // notes §54: ENVF RATES / ENVA RATES move that envelope's Attack, Decay and Release dials (not Sustain)
+// notes §108: which envelope dial an id is, 0-3 the filter's ADSR, 4-7 the amplifier's, -1 neither
+static int env_stage(uint32_t id) {
+    return ((id >= kVyParamEnvFAttack) && (id <= kVyParamEnvFRelease)) ? (int)(id - kVyParamEnvFAttack)
+           : (((id >= kVyParamEnvAAttack) && (id <= kVyParamEnvARelease)) ? (4 + (int)(id - kVyParamEnvAAttack)) : -1);
+}
+
+static double sustain_dial(const tVyPlugin * p, uint32_t id) {
+    return fmin(127.0, fmax(0.0, plain(p, id) + p->envDial[env_stage(id)]));
+}
+
 static double rate_dial(const tVyPlugin * p, uint32_t id, int target) {
-    return fmin(127.0, fmax(0.0, plain(p, id) + p->mod[target]));
+    int stage = env_stage(id);
+
+    return fmin(127.0, fmax(0.0, plain(p, id) + p->mod[target] + ((stage >= 0) ? p->envDial[stage] : 0.0)));
 }
 
 static double level_gain(const tVyPlugin * p, uint32_t id) {
@@ -1134,13 +1149,33 @@ static double bus_env(double e) {
 }
 
 // notes §79: a bus - source x shaping x amount (x the wheel or the pedal) into its destination
+// notes §111: osc 3 on a bus, measured against the Voyager at seven Waves - how much of its swing reaches the bus,
+// and where the swing sits, in the bus's units
+static const double kOsc3BusWave[]   = {0.0, 2048.0, 4332.0, 6144.0, 8192.0, 12288.0, 16383.0};
+static const double kOsc3BusGain[]   = {1.047, 1.000, 0.929, 1.231, 1.202, 1.341, 1.705};
+static const double kOsc3BusOffset[] = {0.037, 0.034, 0.023, -0.227, -0.045, -0.212, -0.962};
+
+static double osc3_bus(const tVyPlugin * p) {
+    double w     = fmin(16383.0, fmax(0.0, plain(p, kVyParamOsc3Wave)));
+    int    i     = 0;
+
+    while ((i < 5) && (w > kOsc3BusWave[i + 1])) {
+        i++;
+    }
+    double a     = (w - kOsc3BusWave[i]) / (kOsc3BusWave[i + 1] - kOsc3BusWave[i]);
+    double gain  = kOsc3BusGain[i] + (a * (kOsc3BusGain[i + 1] - kOsc3BusGain[i]));
+    double shift = kOsc3BusOffset[i] + (a * (kOsc3BusOffset[i + 1] - kOsc3BusOffset[i]));
+
+    return (gain * BUS_OSC3_SCALE * (p->osc3Last + (BUS_OSC3_TRI_OFFSET * fmax(0.0, 1.0 - (w / BUS_OSC3_TRI_WAVE))))) + shift;
+}
+
 static double bus_source(tVyPlugin * p, int source, int pgm, double tri, double sqr, double envF, double envA) {
     switch (source) {
         case 0: return tri;
 
         case 1: return sqr;
 
-        case 2: return BUS_OSC3_SCALE * (p->osc3Last + (BUS_OSC3_TRI_OFFSET * fmax(0.0, 1.0 - (plain(p, kVyParamOsc3Wave) / BUS_OSC3_TRI_WAVE))));
+        case 2: return osc3_bus(p);
 
         case 3: return p->shHeld;
 
@@ -1222,10 +1257,27 @@ static void bus_into(tVyPlugin * p, int dest, int pgm, double v) {
     }
 }
 
+// notes §110: the semitones over osc 3's whole Freq knob, which KB Track changes
+static double osc3_swing(const tVyPlugin * p) {
+    return (plain_int(p, kVyParamOsc3Keytrack) != 0) ? OSC3_FREQ_SWING_KB : OSC3_FREQ_SWING;
+}
+
+// notes §108: where the Frequency knob stands, 0..1, for the pitch the oscillator has from its Octave switch
+static double freq_position(const tVyPlugin * p, uint32_t semi, uint32_t detune, uint32_t switchId, double span) {
+    double total  = plain(p, semi) + ((plain(p, detune) - 64.0) / 128.0);
+    double octave = plain(p, switchId) - 3.0;
+
+    if (fabs(total - (12.0 * octave)) > span) {
+        octave = fmin(2.0, fmax(-3.0, round(total / 12.0)));
+    }
+    return fmin(1.0, fmax(0.0, 0.5 + ((total - (12.0 * octave)) / (2.0 * span))));
+}
+
 // notes §81: a Pot Map source, 0..1 - a performance control, or a panel dial where its position is meant
 static double pot_source(const tVyPlugin * p, int source, double wheel, double pressure) {
     static const uint32_t kDial[40] = {
         [8]  = kVyParamLfo1Speed,       [9]  = kVyParamGlideRate,  [10] = kVyParamMwAmount,    [11] = kVyParamPedAmount,
+        [13] = kVyParamOsc1Width,       [16] = kVyParamOsc2Width,  [19] = kVyParamOsc3Wave,    [20] = kVyParamExtLevel,
         [21] = kVyParamOsc1Level,       [22] = kVyParamOsc2Level,  [23] = kVyParamOsc3Level,   [24] = kVyParamNoiseLevel,
         [25] = kVyParamCutoff,          [26] = kVyParamSpacing,    [27] = kVyParamResonance,   [28] = kVyParamFilterKeytrack,
         [29] = kVyParamEnvFAttack,      [30] = kVyParamEnvFDecay,  [31] = kVyParamEnvFSustain, [32] = kVyParamEnvFRelease,
@@ -1249,6 +1301,12 @@ static double pot_source(const tVyPlugin * p, int source, double wheel, double p
         case 7: return fmin(1.0, fmax(0.0, (p->lastNote - POT_KEY_LOW) / POT_KEY_SPAN));
 
         default: break;
+    }
+
+    if ((source == 14) || (source == 17)) {      // notes §108: a Frequency knob, where it stands for the pitch it gives
+        return freq_position(p, (source == 14) ? kVyParamOsc2Semitone : kVyParamOsc3Semitone, (source == 14) ? kVyParamOsc2Detune : kVyParamOsc3Detune,
+                             (source == 14) ? kVyParamOsc2Octave : kVyParamOsc3Octave,
+                             (source == 14) ? 7.0 : (0.5 * osc3_swing(p)));
     }
 
     if ((source < 0) || (source >= 40) || (kDial[source] == 0)) {
@@ -1313,6 +1371,7 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
 
     *mod1        = plain(p, kVyParamPedal) / 127.0;
     *mod2        = 1.0;
+    memset(p->envDial, 0, sizeof(p->envDial));
     busAmount[0] = busAmount[1] = 0.0;
 
     for (int d = 0; d < 40; d++) {
@@ -1322,47 +1381,51 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
         double v = live[d], delta = live[d] - base[d];
 
         switch (d) {
-            case 1:  *wheel                    = v;
+            case 1:  *wheel                                             = v;
                 break;
-            case 2:  *pressure                 = v;
+            case 2:  *pressure                                          = v;
                 break;
-            case 5:  *mod1                     = v;
+            case 5:  *mod1                                              = v;
                 break;
-            case 6:  *mod2                     = v;
+            case 6:  *mod2                                              = v;
                 break;
-            case 8:  p->mod[eModLfo1Speed]    += 127.0 * delta;
+            case 8:  p->mod[eModLfo1Speed]                             += 127.0 * delta;
                 break;
-            case 9:  p->mod[eModGlideRate]    += 127.0 * delta;
+            case 9:  p->mod[eModGlideRate]                             += 127.0 * delta;
                 break;
-            case 10: busAmount[0]             += 16383.0 * delta;
+            case 10: busAmount[0]                                      += 16383.0 * delta;
                 break;
-            case 11: busAmount[1]             += 16383.0 * delta;
+            case 11: busAmount[1]                                      += 16383.0 * delta;
                 break;
-            case 13: p->mod[eModPulseWidth1]  += 127.0 * delta;
+            case 13: p->mod[eModPulseWidth1]                           += 127.0 * delta;
                 break;
-            case 14: p->mod[eModOsc2Pitch]    += 14.0 * delta;
+            case 14: p->mod[eModOsc2Pitch]                             += 14.0 * delta;
                 break;
-            case 16: p->mod[eModPulseWidth2]  += 127.0 * delta;
+            case 16: p->mod[eModPulseWidth2]                           += 127.0 * delta;
                 break;
-            case 17: p->mod[eModOsc3Pitch]    += OSC3_FREQ_SWING * delta;
+            case 17: p->mod[eModOsc3Pitch]                             += osc3_swing(p) * delta;
                 break;
-            case 21: p->mod[eModOsc1Level]    += 127.0 * delta;
+            case 21: p->mod[eModOsc1Level]                             += 127.0 * delta;
                 break;
-            case 22: p->mod[eModOsc2Level]    += 127.0 * delta;
+            case 22: p->mod[eModOsc2Level]                             += 127.0 * delta;
                 break;
-            case 23: p->mod[eModOsc3Level]    += 127.0 * delta;
+            case 23: p->mod[eModOsc3Level]                             += 127.0 * delta;
                 break;
-            case 24: p->mod[eModNoiseLevel]   += 127.0 * delta;
+            case 24: p->mod[eModNoiseLevel]                            += 127.0 * delta;
                 break;
-            case 25: p->mod[eModCutoff]       += 127.0 * delta;
+            case 25: p->mod[eModCutoff]                                += 127.0 * delta;
                 break;
-            case 26: p->spacingMod            += 16383.0 * delta;
+            case 26: p->spacingMod                                     += 16383.0 * delta;
                 break;
-            case 27: p->mod[eModResonance]    += 127.0 * delta;
+            case 27: p->mod[eModResonance]                             += 127.0 * delta;
                 break;
-            case 33: p->mod[eModVcfEnvAmount] += 127.0 * delta;
+            case 33: p->mod[eModVcfEnvAmount]                          += 127.0 * delta;
                 break;
-            case 38: p->mod[eModVolume]       += 127.0 * delta;
+            case 29: case 30: case 31: case 32: p->envDial[d - 29]     += 127.0 * delta;   // notes §108
+                break;
+            case 34: case 35: case 36: case 37: p->envDial[4 + d - 34] += 127.0 * delta;
+                break;
+            case 38: p->mod[eModVolume]                                += 127.0 * delta;
                 break;
             default: break;                                  // not modelled yet
         }
@@ -1396,8 +1459,10 @@ static void voyager_busses(tVyPlugin * p, double dt, double envF, double envA, d
         double   by     = (shape == 0) ? (BUS_FILTER_ENV_GAIN * envF) : ((shape == 1) ? p->velocity : ((shape == 2) ? pressure : 1.0));
         double   v      = bus_source(p, plain_int(p, base), plain_int(p, b ? kVyParamPgmPedSource : kVyParamPgmMwSource), tri, sqr, envF, envA);
 
+        double   gain   = (shape == 0) ? (BUS_FILTER_ENV_SQUEEZE * tanh(by * amount / BUS_FILTER_ENV_SQUEEZE)) : (by * amount);   // notes §109
+
         if (amount > 0.0) {
-            bus_into(p, plain_int(p, base + 1), plain_int(p, b ? kVyParamPgmPedDest : kVyParamPgmMwDest), v * by * amount);
+            bus_into(p, plain_int(p, base + 1), plain_int(p, b ? kVyParamPgmPedDest : kVyParamPgmMwDest), v * gain);
         }
     }
 }
@@ -1483,9 +1548,9 @@ static void touch_gate(tVyPlugin * p) {
 static void control_tick(tVyPlugin * p, double dt) {
     touch_gate(p);
     double envF       = vy_env_step(&p->filterEnv, dt, rate_dial(p, kVyParamEnvFAttack, eModEnvFRates), rate_dial(p, kVyParamEnvFDecay, eModEnvFRates),
-                                    plain(p, kVyParamEnvFSustain), release_dial(p, kVyParamEnvFRelease, eModEnvFRates), (tVyEnvLoop)plain_int(p, kVyParamEnvFLoop));
+                                    sustain_dial(p, kVyParamEnvFSustain), release_dial(p, kVyParamEnvFRelease, eModEnvFRates), (tVyEnvLoop)plain_int(p, kVyParamEnvFLoop));
     double envA       = vy_env_step(&p->ampEnv, dt, rate_dial(p, kVyParamEnvAAttack, eModEnvARates), rate_dial(p, kVyParamEnvADecay, eModEnvARates),
-                                    plain(p, kVyParamEnvASustain), release_dial(p, kVyParamEnvARelease, eModEnvARates), (tVyEnvLoop)plain_int(p, kVyParamEnvALoop));
+                                    sustain_dial(p, kVyParamEnvASustain), release_dial(p, kVyParamEnvARelease, eModEnvARates), (tVyEnvLoop)plain_int(p, kVyParamEnvALoop));
     double note       = p->lastNote;   // notes §79: the note KB Mode plays
 
     glide_step(p, dt);

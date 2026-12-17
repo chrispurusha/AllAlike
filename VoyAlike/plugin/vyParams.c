@@ -54,6 +54,7 @@ static const char *const kNamesTouchDest[]        = {   // notes §88: the Pot M
     "O3 WAVE",  "EXT",   "O1 LEV", "O2 LEV",    "O3 LEV", "NOISE",   "CUTOFF",  "SPACING", "RESO",    "KB AMT",  "F.ATT",
     "F.DEC",    "F.SUS", "F.REL",  "F.ENV AMT", "A.ATT",  "A.DEC",   "A.SUS",   "A.REL",   "VOLUME",  "KEY"
 };
+static const char *const kNamesOctave[]           = {"-3 OCT", "-2 OCT", "-1 OCT", "0", "+1 OCT", "+2 OCT"};   // vyPlugin notes §108
 static const char *const kNamesNormInv[]          = {"NORMAL", "INVERT"};
 static const char *const kNamesTouchSwitch[]      = {   // vyPlugin notes §107: what a touch turns over
     "NONE",        "GLIDE",    "RELEASE", "1-2 SYNC", "3-1 FM", "OSC 3 KB", "OSC 3 FREQ", "EXT", "OSC 1", "OSC 2", "OSC 3", "NOISE",
@@ -314,6 +315,8 @@ const tSynthLibParam     gVyParams[kVyParamCount] = {
     {kVyParamTsMemory,        "Touch Memory",              "TS Mem",     eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamTsMemModBus,     "Touch Memory Mod Bus",      "TS MBus",    eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamTsGateLevel,     "Touch Gate Mixer Level",    "TG Lvl",     eSynthLibUnitGeneric,     0.0,   127.0,      0.0,   127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kVyParamOsc2Octave,      "Osc 2 Octave",              "Oct",        eSynthLibUnitIndexed,     0.0,     5.0,      0.6,     5, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamOsc3Octave,      "Osc 3 Octave",              "Oct",        eSynthLibUnitIndexed,     0.0,     5.0,      0.6,     5, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -536,6 +539,8 @@ const char * const * vy_param_names(uint32_t id) {
         case kVyParamTsaAmount: return kNamesPotAmount;
 
         case kVyParamTsGateSwitch: return kNamesTouchSwitch;
+
+        case kVyParamOsc2Octave: case kVyParamOsc3Octave: return kNamesOctave;
 
         case kVyParamTsGatePolarity: return kNamesNormInv;
 
