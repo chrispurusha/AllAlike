@@ -853,8 +853,8 @@ wheel down the filter is nearly shut - the plug-in now does the same. At full wh
 plug-in (spectral centroid 3094 Hz against 1301), which is the cutoff's top end, not the map.
 
 Also from Chris Lead (preset 9): Pressure into MOD 1 at 100%, so its Pedal bus vibrato comes only with aftertouch. Played on the Voyager with full channel pressure it gave 1.19 semitones peak to peak, the plug-in 1.24;
-with none, both hold still. Destinations not listed in `pot_maps()` (octaves, envelope times, Ext, phones) do nothing
-yet.
+with none, both hold still. Destinations not listed in `pot_maps()` (octaves, osc 3's Wave and Ext as destinations, phones) do nothing yet;
+the envelope dials are in since §108.
 
 ## 82. Glide modes (2026-12-16)
 
@@ -1209,3 +1209,87 @@ and Y as a bus's PGM source (-1 to 1) go back to the middle, unless Touch Memory
 Checked against the Voyager untouched (§106) and with controllers alone (above), not yet by touching the pad: the
 touched behaviour is still to be compared with captures. Not modelled: ENV GATE as the switch turned over (the
 envelopes gated with no key), and Touch Gate as an envelope's gate source.
+
+## 108. Where a map or a touch starts from, and the envelope dials (2026-12-17)
+A map or a touch axis below 100% moves its destination from where that dial stands (§81). Some destinations had no
+dial to start from, so a touch at 100% added the whole position instead of replacing the knob: osc 1's and osc 2's
+Wave, osc 3's Wave, Ext, and the Frequency knobs of osc 2 and osc 3. Preset 1 (Filter Bubbles), touched at Y = 500,
+bubbled every 515 ms where the same Frequency set by its knob bubbles every 270 ms, as on the Voyager.
+
+The Waves and Ext now start from their dials. A Frequency knob's place is worked out from the pitch the oscillator
+has and its Octave switch: the half-way point is the switch's own pitch, and the ends are 7 semitones either side for
+osc 2 and half of osc 3's sweep. The plug-in keeps an oscillator's pitch as semitones and detune, so the switches of
+osc 2 and osc 3 are kept beside them as two parameters of their own, appended (Osc 2 Octave, Osc 3 Octave). They come
+from a preset's dump and go back into one, and they follow the octave controllers (vyVoyager notes §13). A pitch that
+Frequency cannot reach from the switch falls back to the nearest switch. Preset 1 touched at Y = 500 now bubbles every
+270 ms, as by the knob.
+
+The eight envelope dials (attack, decay, sustain and release of both) are now destinations. A map or an axis pushes
+the dial itself, before its time law, the same way as the other dials. Checked across the bank: preset 60 (Key into
+Amp Decay, 25%, inverted) decays a little slower than before, and the Voyager decays faster than either. Preset 118's
+attack score moves with its velocity map although the sound barely changes (largest sample difference 0.004), so
+that score is sensitive near the onset.
+
+## 109. Filt Env shaping goes only so far (2026-12-17)
+At full amount, Filt Env shaping does not give 2.45 times On (§79). §89 had already seen this: the LFO into the
+filter at full amount, limited, swept 12.3 octaves a second where twice the half amount's 10.0 was expected. Preset 1
+shows it plainly. With osc 3 (Wave 4332) on the Pedal bus at full amount, shaped by a filter envelope held at
+Sustain 124, the Voyager's cutoff jumps up and then falls about 48 octaves a second, with no flat top. Its peak is
+3.25 octaves above the rest. The plug-in fell at 74 and held its +3.45-octave ceiling for 85 ms of each 270 ms
+bubble, and that was the whistle.
+
+The gain the shaping gives is a squeeze of the envelope times the amount, in On's units: 1.6 tanh(2.45 x / 1.6). That
+gives 0.59, 1.03 and 1.46 at a quarter, half and full, against 0.54, 1.03 and 1.27 to 1.59 measured (§89's three
+points and preset 1). The squeeze is on the gain, not on the bus's output. A limit on the output would leave the
+slope through the middle of a sweep unchanged, and the measured slope is what shrinks.
+
+Preset 1 now falls 40-45 octaves a second, with the top held about 20 ms. The peak is still about 0.2 octave higher
+than the Voyager's, so the plug-in's osc 3 still reaches the ceiling where the Voyager's stays under it. Osc 3's own
+waveform differs too. Captured at Mixer Out, the Voyager's Wave 4332 has a fast edge that takes 24-29% of the cycle,
+from 91 Hz to 1.1 kHz, where the plug-in's takes 13-15%. At 6144 the Voyager's takes 28%, the plug-in's 8%. So osc 3's
+Wave law is not osc 1's, which is what vyVco notes §2 measured. Scored against the 128 captured presets, the mean difference
+goes from 5.40 to 5.32: 9 presets better, 5 worse. Preset 1 goes from 12.5 to 10.8.
+
+## 110. Osc 3's Freq range follows KB Track (2026-12-17)
+§87 measured osc 3's Freq with KB Track off: 28.7 semitones either side of its middle. With KB Track on it is
+7.4, much like osc 2's. Measured on osc 3 alone (Wave 0, HI, note 48), with the octave switch at its middle position:
+81.8, 101.7, 126.1, 156.2 and 193.3 Hz at Freq 0, 4096, 8192, 12288 and 16383. That is -7.50, -3.71, +3.71 and
++7.40 semitones, straight in the knob, so 7.42. The six octave switch positions read back within 0.2 semitone for
+osc 1 and osc 3 alike. The plug-in had read every sound with KB Track on through the wider range, so a Freq away from
+its middle was too far off; a test sound at Semitone 0 came out 18 semitones from the Voyager. A sound is now read
+and written, and its controllers sent and taken, with the range its KB Track gives. Turning KB Track over keeps the
+knob where it is, so the pitch moves, and a KB Track controller now sets the pitch too (vyVoyager notes §13). The
+Pot Maps' and touch's Freq swing follows it. Now within 0.25 semitone at all five points. Scored against the 128
+captured presets the mean difference goes from 5.32 to 4.97, 31 better and 9 worse (P022 14.3 -> 4.2, P104 8.8 ->
+1.9, P126 11.8 -> 6.4).
+
+Osc 3's wave itself was compared at the same time, through the main outputs with the filter open, every 1024 of
+Wave at 360 Hz: the folded cycles agree within 0.02-0.19 of full scale (rms), closest above 8192. The Mixer Out
+captures (§109) that seemed to show a slower edge were taken through another path.
+
+## 111. Osc 3 as a bus source (2026-12-17)
+Osc 3 (LO, about 4 Hz) on the Mod Wheel bus into a self-oscillating filter (Cutoff 8192, Resonance 16320), half
+amount, shaping On, the cutoff tracked by its zero crossings, at Waves 0, 2048, 4332, 6144, 8192, 12288 and 16383. Up
+to 4332 the plug-in's swing and its place agree with the Voyager within 0.2 octave. Above, they do not. The
+Voyager's square and its narrowest pulse swing between the same two cutoffs (6.90 and 10.60 octaves), as if the
+source sits between fixed levels. The plug-in's source is the oscillator's audio with its mean taken out and its
+rms put back, so a narrow pulse swung only 2.2 octaves, centred 0.8 octave too high. Each Wave's swing (0.93 to
+1.71 times the plug-in's) and its place (+0.04 to -0.96 of the bus's unit) are now taken from those seven points,
+in a straight line between them. All seven now agree within 0.03 octave; at 6144 a one-sample notch differs.
+
+At 4332 the Voyager's jump takes about an eighth of the cycle at this rate, where the plug-in's is instant; not
+modelled. Preset 1 now reaches its peak without holding the ceiling, 0.2 octave above the Voyager's, and falls 39
+octaves a second against the Voyager's 50. Across the bank the mean is unchanged (4.97 -> 4.98, 7 better, 7 worse),
+preset 1 10.8 -> 9.4. The presets that moved the wrong way run osc 3 in its audio range into a bus, which the plug-in
+still reads once a control tick.
+
+## 112. Preset 6's release (2026-12-17)
+The amp envelope's release was measured at the bottom of its dial with Release on (osc 1 saw into an open filter,
+dials 0 to 45): the first 20 dB fall in 4-5 ms on both at dials 0-14, and at 20, 30 and 45 within 1.3x; the
+Voyager's tail from -20 to -40 dB is about 10 ms longer. Preset 6 plays a 32 Hz bass. After its note-off the Voyager's
+capture keeps a leftover of a seventh of the peak, signed by where in the cycle the note stopped, and settling over
+about 40 ms. The plug-in's settles in under 10 ms. A first-order high-pass of about 6 Hz on the plug-in's output
+gives the same leftover (difference 0.01 of the peak against 0.03-0.04). The interface's inputs are AC-coupled
+(§43), so the difference is the recording, not the instrument. A narrow pulse into the open filter gives no DC step
+at the attack or the release on the Voyager, which supports §37 (the mix reaches the filter AC-coupled) with the full
+internal path.
