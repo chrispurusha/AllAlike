@@ -230,6 +230,9 @@ int main(int argc, char ** argv) {
         values[i] = gVyParams[i].defaultNormalized;
     }
 
+    values[kVyParamHeadroom]   = 2.0 / 7.0; // -6 dB, the level every comparison was made at (vyPlugin notes §19)
+    values[kVyParamOversample] = 0.5;       // 2x, as every comparison was made (vyPlugin notes §33); oversampling=2 for 4x
+
     if ((strcmp(argv[1], "-") != 0) && !load_sound(argv[1], values, name)) {
         fprintf(stderr, "not a Voyager dump or a VoyAlike sound: %s\n", argv[1]);
         return 1;

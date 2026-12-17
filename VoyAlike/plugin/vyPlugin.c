@@ -253,7 +253,8 @@ enum {
 #define KEYTRACK_OFF_NOTE         (60.0)     // notes §31
 #define OSC3_KEYTRACK_OFF_NOTE    (61.3)     // notes §87
 #define OSC3_FREQ_SWING           (57.4)     // notes §87: semitones over osc 3's whole Freq, KB Track off
-#define OSC3_FREQ_SWING_KB        (14.84)    // notes §110: and on
+#define OSC3_FREQ_SWING_KB        (14.52)    // notes §113: and on
+#define OSC2_FREQ_SWING           (14.52)    // notes §113
 #define SHAPE_PARA4               (9)
 
 typedef struct {
@@ -1306,7 +1307,7 @@ static double pot_source(const tVyPlugin * p, int source, double wheel, double p
     if ((source == 14) || (source == 17)) {      // notes §108: a Frequency knob, where it stands for the pitch it gives
         return freq_position(p, (source == 14) ? kVyParamOsc2Semitone : kVyParamOsc3Semitone, (source == 14) ? kVyParamOsc2Detune : kVyParamOsc3Detune,
                              (source == 14) ? kVyParamOsc2Octave : kVyParamOsc3Octave,
-                             (source == 14) ? 7.0 : (0.5 * osc3_swing(p)));
+                             0.5 * ((source == 14) ? OSC2_FREQ_SWING : osc3_swing(p)));
     }
 
     if ((source < 0) || (source >= 40) || (kDial[source] == 0)) {
@@ -1399,7 +1400,7 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
                 break;
             case 13: p->mod[eModPulseWidth1]                           += 127.0 * delta;
                 break;
-            case 14: p->mod[eModOsc2Pitch]                             += 14.0 * delta;
+            case 14: p->mod[eModOsc2Pitch]                             += OSC2_FREQ_SWING * delta;
                 break;
             case 16: p->mod[eModPulseWidth2]                           += 127.0 * delta;
                 break;
@@ -2386,6 +2387,14 @@ static void level_targets(tVyPlugin * p) {
     }
 }
 
+// notes §114: what a sound carries - every parameter but the settings, the performance controls and the touch itself
+static bool sound_param(uint32_t id) {
+    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink)
+           && (id != kVyParamHwChannel) && (id != kVyParamMaster) && (id != kVyParamMasterTune) && (id != kVyParamTranspose)
+           && (id != kVyParamControlX) && (id != kVyParamControlXIn) && ((id < kVyParamReceiveCc) || (id > kVyParamCcInLast)) && ((id < kVyParamTouchX) || (id > kVyParamTouchA))
+           && (id != kVyParamTouchGate) && (id != kVyParamProgram) && (id != kVyParamBank) && ((id < kVyParamPitchBend) || (id > kVyParamSustain));
+}
+
 static void preset_change(tVyPlugin * p, int number);
 
 static void render_engine(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
@@ -2756,10 +2765,7 @@ static void preset_change(tVyPlugin * p, int number) {
     }
 
     for (uint32_t id = 0; id < kVyParamCount; id++) {
-        if (  (id == kVyParamVoices) || (id == kVyParamSameNote) || (id == kVyParamOversample) || (id == kVyParamAnomalies) || (id == kVyParamHiss) || (id == kVyParamThump) || (id == kVyParamHeadroom) || (id == kVyParamAftertouch) || (id == kVyParamHwLink)
-           || (id == kVyParamHwChannel) || (id == kVyParamMaster) || (id == kVyParamMasterTune) || (id == kVyParamTranspose)
-           || (id == kVyParamControlX) || (id == kVyParamControlXIn) || ((id >= kVyParamReceiveCc) && (id <= kVyParamCcInLast)) || ((id >= kVyParamTouchX) && (id <= kVyParamTouchA))
-           || (id == kVyParamTouchGate) || (id == kVyParamProgram) || (id == kVyParamBank) || ((id >= kVyParamPitchBend) && (id <= kVyParamSustain)) || (values[id] == p->param[id])) {
+        if (!sound_param(id) || (values[id] == p->param[id])) {
             continue;
         }
         p->param[id] = values[id];
@@ -3395,12 +3401,6 @@ static void vy_panel_init(void) {
 }
 
 // What a sound carries: everything but the plug-in's own settings and the program change's two
-static bool sound_param(uint32_t id) {
-    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink)
-           && (id != kVyParamHwChannel) && (id != kVyParamMaster) && (id != kVyParamMasterTune) && (id != kVyParamTranspose)
-           && (id != kVyParamControlX) && (id != kVyParamControlXIn) && (id < kVyParamReceiveCc)
-           && (id != kVyParamProgram) && (id != kVyParamBank) && ((id < kVyParamPitchBend) || (id > kVyParamSustain));
-}
 
 // notes §62: a loaded sound's value into the engine now, while the fade holds it silent, as well as to the host - the
 // host's copy comes back a block or more later on VST3, and on an Audio Unit only once the main thread is free, so
