@@ -114,3 +114,12 @@ The pole switch's taps against each other hold at every Cutoff (vyPlugin notes ย
 moved by Spacing, as a ratio of frequencies - measured symmetric, 0.812 octave per 2048 both ways, which the law's
 bend would not give if Spacing were added to the Cutoff instead.
 
+## 12. The corner below Cutoff 4096 (2026-12-17)
+ยง11b was fitted from 4096 up. Read below it the same way, the filter's own whistle at full Resonance with nothing
+else sounding (`lowcut-2026-12-17`, Cutoff 0 to 10240 in 512s): 16.0, 19.6, 23.9, 29.4, 36.3, 44.7, 55.1, 68.0 and
+84.1 Hz from 0 to 4096, where the law gave 19.7 Hz at 0 - 365 cents sharp, the gap growing as the dial goes down.
+Below 4096 the law now takes off 14.39 x (e^(1.621 d) - 1) cents, d being how far below 4096 in 2048s: within 20
+cents at every point. From 4096 up the law is as it was (the whistle within 30 cents; the Voyager read 13 cents
+higher at 8192 than the day before). A sawtooth through the filter at Resonance 0 agrees in level and harmonics down
+to Cutoff 0 within a few dB, so the filter's response below the corner stands.
+

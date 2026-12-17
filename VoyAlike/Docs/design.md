@@ -39,7 +39,7 @@ Exponential sine sweeps through EXT IN, divided by what was sent.
   frequency 12 dB down - where four equal poles put their corner - is 180 Hz at Cutoff 8192 and moves 1.19 octaves
   per 2048 steps (0.30 an octave per 512): 960 Hz at 12288, 3.96 kHz at 15872, within a few percent over
   7168-15872. Below about 6000 the measured corner flattens towards 30-50 Hz, where the rig's own low end (EXT IN,
-  the Fireface) meets it; the law below there is unproven. The -3 and -24 dB points sit at 0.47 and 1.7 x that
+  the Fireface) meets it; the law below there is unproven (read from self-oscillation on 2026-12-17: vyFilter notes §12). The -3 and -24 dB points sit at 0.47 and 1.7 x that
   corner, where four equal poles would put them at 0.44 and 1.73: four poles' shape, near enough, with a slightly
   softer knee. Cutoff 16383 does not open the filter at note 60: 5 dB down at 4 kHz, 45 dB at 16 kHz.
 - §5.2 **Resonance (same day, Cutoff 8192 and 12288).** The bass falls as resonance rises, the ladder's way: the

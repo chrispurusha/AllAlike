@@ -800,7 +800,7 @@ carries them (vyVoyager notes §6); appended to the parameters, on the BUSSES pa
   peak at full above the dead zone. Filter Env shaping at a full envelope gives 2.45 times On (BUS_FILTER_ENV_GAIN; 2.48, 2.47, 2.40 with On as source at
   amounts 1024, 1756, 4096, `busshape-2026-12-17` - the 2.18 first read from the LFO's swing was low), whatever the Filter
   Env Amount. At 8192 the Voyager stops at +47.7 semitones where this gives +53.3; at half and quarter Sustain it
-  gives 0.46 and 0.31 of full where this gives 0.5 and 0.25 - neither modelled. The wave, LFO rate and resonance take half the dial's range at full, a placeholder until measured;
+  gives 0.46 and 0.31 of full where this gives 0.5 and 0.25 - neither modelled. Wave, LFO rate, resonance, pan and the levels are measured (§104);
   the filter is measured (§89). The sample and hold takes a new
   noise value as the LFO's cycle starts; the smoothed one follows it over 50 ms. Osc 3 as a source is read at the
   control rate. The touch surface sources give nothing.
@@ -917,9 +917,9 @@ audio range, so a sound using it as a slow modulator ran it hundreds of times to
 
 ## 88. The Touch Surface (2026-12-16)
 Three axes, X, Y and A, each with a destination (32: the Pot Map destinations from LFO Rate to Master Volume, then
-Key Pitch), a direction, an amount (Off, 25, 50, 100%) and a MIDI controller, all read from the sound. In the
-instrument's own code each axis is one more Pot Map, compiled after the four in the same way, with the axis as
-its source: at 100% it replaces its destination, below that it swings it about the dial. So here too.
+Key Pitch), a direction, an amount (Off, 25, 50, 100%) and a MIDI controller, all read from the sound. Each axis
+works as one more Pot Map after the four, with the axis as its source: at 100% it replaces its destination, below
+that it swings it about the dial.
 - An axis acts only once it has been moved (the pad, its parameter, or its controller). Chris Lead's X is set to
   Cutoff at 100%, yet on the Voyager its wheel still sets the cutoff and the dial is ignored, which only fits if
   an untouched axis does nothing. Whether the Voyager's memory then holds the position is to be checked.
@@ -1140,3 +1140,46 @@ The takes came through the Fireface's inputs, whose own high-pass sits near 2.5 
 fit holds may be the interface's. A Voyager played through an audio interface shows the same. The left output's
 thump is 0.79 of the right's, but ordinary audio comes in at 0.91 left to right through the same rig, so the plug-in
 puts the thump equally on both sides. Thump is On by default, as in Pulse2Alike.
+
+## 104. Where the busses take each destination (2026-12-17)
+Measured on the Voyager with the Pedal bus's source On, shaping On and nothing in the pedal input (`busdest-2026-12-17`,
+`spacing-2026-12-17`), the amount at 0, 1024, 2048, 4096, 8192 and 16383; each read the same way off the plug-in's
+render of the same panel. Below, x is the bus in On's units: (amount - 737) / 16383 at full On.
+- Wave: all three oscillators move, osc 3 as far as 1 and 2 - the plug-in had left osc 3 alone. With the On source
+  the Voyager moves Wave about 21000 steps for each x (1790, 3970, 9980 from Wave 0 at 2048, 4096, 8192; +1790 and
+  +4610 from 8192), read by matching the harmonics against the plug-in's own Wave; that is 87 dial units for each unit
+  of bus. The bank's two Wave-bus sounds, though, an LFO source and an osc 3 source, are each closer at the old 63.5
+  (BUS_WAVE_UNITS), so the On source and the others do not stand in the plug-in's ratio for this destination; which
+  one is off is not settled, and 63.5 stays. Whether the Voyager's Wave stops short of the top is not settled either:
+  above Wave 10000 the harmonics match two Waves equally well, so the plug-in has no ceiling.
+- LFO Rate: 60.1 dial units for each unit of bus (BUS_LFO_UNITS), and the bus takes it no further than about
+  27 Hz (BUS_LFO_TOP, 113.3 on the dial) - 1.97, 3.80, 13.3 and 26.9 Hz from 1.28 at amounts 2048-16383, the
+  plug-in now 1.95, 3.75, 14.0 and 27.6. The dial's own law agrees within 6% from 4096 to 12288.
+- Resonance: full amount reaches about 7400 of 16383, BUS_RESO_UNITS 32.1 - half the guess, which had taken the
+  filter into oscillation (+37.9 dB of peak against the Voyager's +10.9). Now within 1.4 dB at every amount.
+- Pan: not the Pulse 2's pan. The bus turns the two outputs apart, positive towards the left: the side it turns to
+  rises up to 5.08 dB, tanh(x / 0.357), and the other falls up to 14.08 dB, tanh(x / 0.687) - within 0.7 dB of the
+  Voyager at every amount (L-R +1.5, +5.2, +12.4, +16.5 dB at 2048-16383). The plug-in had turned it the other way,
+  -9 dB at full.
+- Osc 1, 2, 3 and Noise levels: the bus scales the dial, it does not add to it - with the dial at 0 nothing sounds at
+  any amount; at 8192 the level rises 1.6, 3.1, 4.1 and 4.1 dB, a factor of 1 + 0.577 tanh(x / 0.232) on the dial
+  (BUS_LEVEL_GAIN, BUS_LEVEL_KNEE), within 0.1 dB. Noise the same (+4.2 at full).
+- Spacing: the plug-in's law and the bus into it agree with the Voyager within 65 cents (the filters' whistles on the
+  two outputs, Spacing 0 to 16383 and amounts to 8192); at full amount the Voyager goes 280 cents past the dial's top,
+  which the plug-in does not.
+
+## 105. What a held note on the Voyager varies by, and what it does not (2026-12-17)
+Ten notes each of osc 1 alone, osc 1 and osc 2 at one setting, and the filter whistling, over three minutes with no
+LFO, sample and hold or noise in the sound (`drift-2026-12-17`): osc 1 lands within 0.11 cent rms of the same pitch
+from note to note and moves 0.5 cent rms within a note, spread over 8-100 Hz as the rig's hiss would; the whistle
+holds 459.4 Hz to 0.1 cent. Osc 2 at its centre sits a steady 6.5 cents from osc 1 - a 0.96 Hz beat at 257 Hz in
+every take - and where that beat is when the key goes down changes from note to note, as the oscillators run free.
+The plug-in's oscillators run free from a random start, the same. So on this instrument, warmed up, what changes
+between takes of one sound is deliberate modulation (the sample and hold, noise as a source, a free LFO) and the
+oscillators' phases, not a wandering pitch.
+
+## 106. The Touch Gate and the envelope gate sources, untouched (2026-12-17)
+With the pad untouched the Touch Gate leaves its switch as the sound stores it at either polarity (Noise, Osc 2 and
+the Release switch each tried on and off, `touchgate-2026-12-17`), so the plug-in ignoring it is right until the pad
+is touched. The envelope gate sources (F.Env Gate / V.Env Gate in the dump) gave identical notes from the keyboard at
+all seven values, and S&H Gate at a fast LFO did not retrigger the envelope. They are read but change nothing here.
