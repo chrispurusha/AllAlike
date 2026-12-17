@@ -20,6 +20,7 @@
 #include <stdio.h>
 
 #include "tiParams.h"
+#include "synthlibCcIn.h"
 #include "synthlibDefs.h"
 #include "tiEffects.h"
 #include "tiEnvelope.h"
@@ -358,6 +359,8 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamMpeBend + 13,                    "MPE Bend 15",             "Bend 15",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamMpeBend + 14,                    "MPE Bend 16",             "Bend 16",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamAftertouch,                      "Aftertouch",              "Aftertouch",        eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    SYNTHLIB_CC_IN_ROWS(kTiParamCcIn),   // SynthLib synthlibCcIn notes §1
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -578,6 +581,7 @@ static const tTiControl  kVoices[]                      = {
 };
 static const tTiControl  kHardware[]                    = {
     {kTiParamHwLink, "Link", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kTiParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},   // tiPlugin notes §24
 };
 
 static const tTiControl  kOsc2[]                        = {

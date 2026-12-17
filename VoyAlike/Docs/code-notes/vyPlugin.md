@@ -373,14 +373,22 @@ Left: the instrument's small overshoot right at each jump, and level 32's top oc
 
 ## 41. Link: the instrument following the sound
 With Link on, the editor's frame (`vy_panel_sync`, so only while this instance's editor is open, never on the audio
-thread) compares every sound parameter with what the instrument was last given. A change to one the instrument
-takes by CC goes as that CC, on the Pulse 2 MIDI Channel setting - the value is the parameter's sound byte, as the
-measurement rig sends it; a change to one without (the mod matrix, LFOs, bend range, arp steps), or more than 8 at
-once (a new sound), sends the whole sound as one edit-buffer dump, at most every 0.1 s. Switching Link on sends the
-sound. A sound from a preset (Load Preset, Prev/Next, a program change) is also sent as its bank select
-(CC 32) and program change, so the instrument's display shows the same number; the dump follows 0.4 s later, once
-the instrument has loaded that program, and carries any edits. A failed send switches Link off and says why. File > Send Sound to Pulse 2 sends it once. Both paths checked
-on the instrument (the dump read back byte for byte; a cutoff CC read back).
+thread) keeps the Voyager playing the plug-in's sound (2026-12-17):
+
+- A preset of the Voyager's own bank (1-128) goes as its program change on the Channel setting, so the Voyager
+  plays that preset from its own memory - the exact sound, the parts the plug-in does not model included.
+- 0.4 s later (or at once, for a sound not from that bank, or when Link is switched on) the Voyager's Panel Dump is
+  asked for (vyHardware notes §5) and decoded: that is what the Voyager plays, and every Voyager parameter
+  (`vy_voyager_carries()`) is compared with it from then on. A preset the plug-in has stored over, or edited,
+  therefore goes as its differences only.
+- A change to a parameter with a panel controller goes as that controller (vyVoyager notes §11); one without (the
+  busses' PGM sources, the touch surface, the Pot Maps, bend range, kb mode, the pole switches), or more than 8 at
+  once, sends a Panel Dump written over the Voyager's own (vyVoyager notes §12), at most every 0.1 s.
+
+A failed send, or a Panel Dump request not answered within 1 s, switches Link off and says why. Voyager > Send
+Sound to Voyager does the dump once. Nothing writes the Voyager's memory. Checked on the instrument 2026-12-17
+through a MIDI interface: in a host, Link sent program 1 and read the panel back, a cutoff edit went as its controller
+and a Touch Gate switch edit as a Panel Dump, both read back from the Voyager.
 
 ## 42. Pitch goes on moving in the release
 The oscillators' pitches are recomputed every control tick whether or not a key is held: the instrument keeps
@@ -468,9 +476,9 @@ The engine notices Arp Active change at the next note or audio block and hands t
 
 A reset (the host stopping the plug-in) forgets the arp's keys and every note.
 
-## 46. The Pulse 2's MIDI channel is remembered
+## 46. The Voyager's MIDI channel is remembered
 The channel Link sends on belongs to the rig, not to a project, so it is kept in the plug-in's settings file
-(vyPrefs notes §1; key `pulse2Channel`, 1-16). Changing the Channel dial saves
+(vyPrefs notes §1; key `voyagerChannel`, 1-16). Changing the Channel dial saves
 it; each instance takes it when its editor first opens, over whatever a project saved (Link only sends while the
 editor is open, so nothing goes out on the old channel first). Before anything is saved the default is still 1.
 
@@ -920,13 +928,14 @@ Three axes, X, Y and A, each with a destination (32: the Pot Map destinations fr
 Key Pitch), a direction, an amount (Off, 25, 50, 100%) and a MIDI controller, all read from the sound. Each axis
 works as one more Pot Map after the four, with the axis as its source: at 100% it replaces its destination, below
 that it swings it about the dial.
-- An axis acts only once it has been moved (the pad, its parameter, or its controller). Chris Lead's X is set to
-  Cutoff at 100%, yet on the Voyager its wheel still sets the cutoff and the dial is ignored, which only fits if
-  an untouched axis does nothing. Whether the Voyager's memory then holds the position is to be checked.
+- An axis acts while the pad is touched (§107), or once it has been moved from outside the pad (its parameter or its
+  controller) - a host or a controller has no touch to give. Chris Lead's X is set to Cutoff at 100%, yet on the
+  Voyager its wheel still sets the cutoff and the dial is ignored, which fits: an untouched axis does nothing.
 - The positions are kept across program changes, as the instrument's Touch Surface Memory Global does, and with
   the project.
-- With Receive CCs on, a controller matching an axis's Ctrl moves it, so touching the Voyager moves the pad.
-- Not yet: the Touch Gate (its control, polarity and LFO restart), and the destinations not yet modelled (§81).
+- An axis's Ctrl is the controller the Voyager SENDS it on while touched; sent to the Voyager it does nothing (checked
+  2026-12-17, `touchcc-2026-12-17`). With Receive CCs on, the plug-in takes it, so touching the Voyager moves the pad.
+- Not yet: the destinations not yet modelled (§81).
 
 ## 89. A bus into the filter (2026-12-16)
 Measured on a self-oscillating filter (Resonance full, nothing else moving it), the Mod Wheel bus at full wheel
@@ -1183,3 +1192,20 @@ With the pad untouched the Touch Gate leaves its switch as the sound stores it a
 the Release switch each tried on and off, `touchgate-2026-12-17`), so the plug-in ignoring it is right until the pad
 is touched. The envelope gate sources (F.Env Gate / V.Env Gate in the dump) gave identical notes from the keyboard at
 all seven values, and S&H Gate at a fast LFO did not retrigger the envelope. They are read but change nothing here.
+
+## 107. The Touch Gate, and what a touch leaves behind (2026-12-17)
+The pad is touched while it is held on the TOUCH page, while Touch Gate is on (a parameter, so a host can automate
+it), or while the Voyager sends 127 on the sound's Touch Gate controller (0 for a release; Inverted polarity reads it
+the other way round). A touch:
+- lets the three axes act (§88): at 100% an axis sets its destination about the middle of its range, below that it
+  swings it about the dial;
+- turns over the switch the sound names (TS Gate Ctrl): Glide, Release, 1-2 Sync, 3-1 FM, Osc 3 KB, Osc 3 Freq,
+  Filter Mode, or a mixer channel (EXT, Osc 1-3, Noise). A mixer channel turned on plays at its own level, read from
+  the sound whatever its switch (Touch Gate Mixer Level). Everything reads the turned-over value through plain(), so
+  no code path can miss it;
+- restarts the LFO if TS Gate LFO Restart is on.
+On release the destinations go back to their dials, unless Touch Memory is on, when they keep the touched values; T.S. X
+and Y as a bus's PGM source (-1 to 1) go back to the middle, unless Touch Memory Mod Bus is on.
+Checked against the Voyager untouched (§106) and with controllers alone (above), not yet by touching the pad: the
+touched behaviour is still to be compared with captures. Not modelled: ENV GATE as the switch turned over (the
+envelopes gated with no key), and Touch Gate as an envelope's gate source.

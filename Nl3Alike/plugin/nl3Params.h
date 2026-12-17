@@ -276,6 +276,9 @@ enum {
     kNl3ParamHeadroom,   // GLOBAL: the output 6 dB down or at the instrument's level, after the rest so no saved id moves
     kNl3ParamTails,      // nl3Plugin notes §19: GLOBAL, the old sound plays out across a change of sound
     kNl3ParamAftertouch, // nl3Plugin notes §22: GLOBAL, Off ignores pressure
+    kNl3ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (nl3Plugin notes §26); appended
+    kNl3ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
+    kNl3ParamCcInLast = kNl3ParamCcIn + 119,
     kNl3ParamCount
 };
 

@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibResample.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -34,6 +35,7 @@
 #include "inputState.h"
 #include "tiDraw.h"
 #include "tiParams.h"
+#include "synthlibCcIn.h"
 #include "tiHardware.h"
 #include "tiPatch.h"
 #include "tiPrefs.h"
@@ -137,6 +139,7 @@ typedef struct {
     char                   userName[2][64];
     char                   userPath[2][1024];
     tSynthLibCtlPoints     ctl; // notes §16: this block's controllers, each at its frame
+    tSynthLibCcInState     ccState;   // notes §24
 } tTiPlugin;
 
 static void tap_dry(void * user, const float * left, const float * right, uint32_t frames);
@@ -153,6 +156,7 @@ static void * ti_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
+    synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kTiParamCount; i++) {
         t->values[i] = gTiParams[i].defaultNormalized;
@@ -472,6 +476,8 @@ static void install_table(tTiPlugin * t, int osc, tTiUserTable * u, const char *
 }
 
 static bool ti_load_table(void * user, int osc, const char * path) {
+    synthlib_undo_label_current("Load Wavetable");   // SynthLib synthlibUndo notes §5
+
     tTiPlugin *    t = (tTiPlugin *)user;
     tTiUserCycles  c;
 
@@ -525,6 +531,15 @@ static void take_program_change(tTiPlugin * t);
 
 // notes §13: the voices straight into the host's buffers, or at their own rate and converted
 static void ti_set_param(void * inst, uint32_t id, double normalized);
+
+// notes §24: the instrument's controllers are page A's bytes
+static int cc_translate(void * inst, const double * values, int control, int value, uint32_t ids[], double normalized[]) {
+    (void)inst;
+    (void)values;
+    return ti_patch_from_controller(control, value, ids, normalized, SYNTHLIB_CC_IN_MAX_MOVES);
+}
+
+static const tSynthLibCcIn gCcIn = {kTiParamCcIn, kTiParamReceiveCc, cc_translate, false};
 
 // notes §19: the last sound beside the new one, until it has been quiet long enough to be let go
 static void render_tail(tTiPlugin * t, float * left, float * right, uint32_t frames, double rate) {
@@ -787,6 +802,10 @@ static void ti_set_param(void * inst, uint32_t id, double normalized) {
     if (id >= kTiParamCount) {
         return;
     }
+
+    if (synthlib_cc_in_set(&gCcIn, &t->ccState, t, t->values, id, normalized, ti_set_param)) {   // notes §24
+        return;
+    }
     t->values[id] = normalized;
 
     if (id == kTiParamVoiceLimit) {
@@ -873,7 +892,7 @@ static bool ti_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8
         }
     }
 
-    return false;
+    return synthlib_cc_in_mapping(&gCcIn, control, idOut);   // notes §24: every other controller
 }
 
 static double ti_get_param(void * inst, uint32_t id) {
@@ -1034,6 +1053,8 @@ static bool ti_store_preset(void * user, int number) {
 }
 
 static void ti_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tTiPlugin * t    = (tTiPlugin *)user;
 
     bool        fade = !tails(t);   // notes §19

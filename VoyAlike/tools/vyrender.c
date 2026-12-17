@@ -24,6 +24,7 @@
 //        the External channel's and osc 3 EXT's input, from the render's first sample (vyPlugin notes §65, §95)
 //        stereo writes both outputs (left, right); without it the WAV is the left output alone
 //        vel=N sets the notes' velocity, 1-127 (default 100)
+//        @T:title=plain sets a parameter T seconds after the first note, to the block: @0.5:touchgate=1 @0.5:touchx=12000
 // Build: tools/do-vyrender
 #include <ctype.h>
 #include <stdio.h>
@@ -64,19 +65,30 @@ static bool title_matches(const char * title, const char * key, size_t keyLen) {
     return k == keyLen;
 }
 
-static bool apply_override(double values[kVyParamCount], const char * arg) {
+// The parameter "title=plain" names, kVyParamCount if none, and its normalized value
+static uint32_t parse_override(const char * arg, double * normalized) {
     const char * eq = strchr(arg, '=');
 
     for (uint32_t i = 0; (eq != NULL) && (i < kVyParamCount); i++) {
         if (title_matches(gVyParams[i].title, arg, (size_t)(eq - arg))) {
             double span = gVyParams[i].plainMax - gVyParams[i].plainMin;
 
-            values[i] = (span > 0.0) ? ((atof(eq + 1) - gVyParams[i].plainMin) / span) : 0.0;
-            return true;
+            *normalized = (span > 0.0) ? ((atof(eq + 1) - gVyParams[i].plainMin) / span) : 0.0;
+            return i;
         }
     }
 
-    return false;
+    return kVyParamCount;
+}
+
+static bool apply_override(double values[kVyParamCount], const char * arg) {
+    double   v = 0.0;
+    uint32_t i = parse_override(arg, &v);
+
+    if (i < kVyParamCount) {
+        values[i] = v;
+    }
+    return i < kVyParamCount;
 }
 
 // A mono (or the first channel of a) WAV, as floats; NULL if it is not one this reads
@@ -226,7 +238,22 @@ int main(int argc, char ** argv) {
     size_t                      extCount                       = 0;
     uint16_t                    channels                       = 1;
 
+    double                      atTime[64], atValue[64];
+    uint32_t                    atId[64];
+    int                         atCount                        = 0;
+
     for (int a = 7; a < argc; a++) {
+        if ((argv[a][0] == '@') && (strchr(argv[a], ':') != NULL) && (atCount < 64)) {   // a change during the render
+            atId[atCount]     = parse_override(strchr(argv[a], ':') + 1, &atValue[atCount]);
+
+            if (atId[atCount] >= kVyParamCount) {
+                fprintf(stderr, "no parameter for %s\n", argv[a]);
+                return 2;
+            }
+            atTime[atCount++] = atof(argv[a] + 1);
+            continue;
+        }
+
         if (strncmp(argv[a], "ext=", 4) == 0) {             // the side-chain's signal
             ext = read_wav(argv[a] + 4, &extCount);
 
@@ -269,7 +296,7 @@ int main(int argc, char ** argv) {
     float * outs[2]     = {left, right};
 
     for (size_t at = 0; at < total; at += 256) {
-        uint32_t      frames = (uint32_t)((total - at) < 256 ? (total - at) : 256);
+        uint32_t frames = (uint32_t)((total - at) < 256 ? (total - at) : 256);
 
         for (int n = 0; n < noteCount; n++) {
             size_t nOn  = sequence ? (on + (size_t)(starts[n] * rate)) : on;
@@ -281,6 +308,14 @@ int main(int argc, char ** argv) {
 
             if ((at <= nOff) && (nOff < at + frames)) {
                 d->cb.noteOff(inst, 0, (uint8_t)notes[n], 0.0f, (uint32_t)(nOff - at));
+            }
+        }
+
+        for (int c = 0; c < atCount; c++) {   // each @ change sets only the parameter it names
+            size_t when = on + (size_t)(atTime[c] * rate);
+
+            if ((at <= when) && (when < at + frames)) {
+                d->cb.setParam(inst, atId[c], atValue[c]);
             }
         }
 

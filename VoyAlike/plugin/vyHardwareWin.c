@@ -68,3 +68,31 @@ int vy_hardware_backup_take(uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]) {
     (void)dumps;
     return 0;
 }
+
+const char * vy_hardware_port_name(void) {
+    return "";
+}
+
+void vy_hardware_set_port_name(const char * name) {
+    (void)name;
+}
+
+int vy_hardware_ports(char names[][VY_HARDWARE_PORT_NAME], int max) {
+    (void)names;
+    (void)max;
+    return 0;
+}
+
+tVyHardwareResult vy_hardware_panel_request(void) {
+    return eVyHardwareNoMidi;
+}
+
+bool vy_hardware_panel_poll(uint8_t panel[149]) {
+    (void)panel;
+    return false;
+}
+
+tVyHardwareResult vy_hardware_send_panel(const uint8_t panel[149]) {
+    (void)panel;
+    return eVyHardwareNoMidi;
+}

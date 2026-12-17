@@ -28,17 +28,46 @@
 
 #include <CoreMIDI/CoreMIDI.h>
 
+#include "prefs.h"
 #include "synthlibMidi.h"
 #include "vyHardware.h"
-
-#define DEVICE_NAME    "pulse"   // notes §1: matched anywhere in the port's name, any case
+#include "vyPrefs.h"
+#include "vyVoyager.h"
 
 static MIDIClientRef gClient = 0;
 static MIDIPortRef   gPort   = 0;
 
-// The first destination (or source) whose name contains DEVICE_NAME
+// notes §1: the port chosen in Voyager > MIDI Port, by its name
+const char * vy_hardware_port_name(void) {
+    static char name[128];
+
+    snprintf(name, sizeof(name), "%s", prefs_get_string(VY_PREF_HW_PORT, "Voyager"));
+    return name;
+}
+
+void vy_hardware_set_port_name(const char * name) {
+    prefs_set_string(VY_PREF_HW_PORT, name);
+}
+
+int vy_hardware_ports(char names[][VY_HARDWARE_PORT_NAME], int max) {
+    int found = 0;
+
+    for (ItemCount i = 0; (i < MIDIGetNumberOfDestinations()) && (found < max); i++) {
+        CFStringRef name = NULL;
+
+        if ((MIDIObjectGetStringProperty(MIDIGetDestination(i), kMIDIPropertyDisplayName, &name) == noErr) && (name != NULL)) {
+            found += CFStringGetCString(name, names[found], VY_HARDWARE_PORT_NAME, kCFStringEncodingUTF8) ? 1 : 0;
+            CFRelease(name);
+        }
+    }
+
+    return found;
+}
+
+// The first destination (or source) whose name contains the chosen port's
 static MIDIEndpointRef find_endpoint(bool source) {
-    ItemCount count = source ? MIDIGetNumberOfSources() : MIDIGetNumberOfDestinations();
+    const char * want  = vy_hardware_port_name();
+    ItemCount    count = source ? MIDIGetNumberOfSources() : MIDIGetNumberOfDestinations();
 
     for (ItemCount i = 0; i < count; i++) {
         MIDIEndpointRef endpoint = source ? MIDIGetSource(i) : MIDIGetDestination(i);
@@ -48,7 +77,7 @@ static MIDIEndpointRef find_endpoint(bool source) {
         if ((MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) != noErr) || (name == NULL)) {
             continue;
         }
-        bool            found    = CFStringGetCString(name, text, sizeof(text), kCFStringEncodingUTF8) && (strcasestr(text, DEVICE_NAME) != NULL);
+        bool            found    = CFStringGetCString(name, text, sizeof(text), kCFStringEncodingUTF8) && (strcasestr(text, want) != NULL);
 
         CFRelease(name);
 
@@ -61,7 +90,7 @@ static MIDIEndpointRef find_endpoint(bool source) {
 }
 
 static MIDIEndpointRef find_instrument(void) {
-    return 0;   // notes §1: no link to the Voyager yet
+    return find_endpoint(false);
 }
 
 // notes §3
@@ -153,6 +182,8 @@ static pthread_cond_t  gReplyCond = PTHREAD_COND_INITIALIZER;
 static uint8_t         gSysEx[512];
 static size_t          gSysExLen;
 static uint8_t         gReply[VY_DUMP_LENGTH];
+static uint8_t         gPanel[VY_VOYAGER_PANEL_LENGTH];
+static bool            gPanelReady;
 static bool            gReplyReady;
 static uint8_t         gBackup[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
 static bool            gBackupHave[VY_PATCH_SLOTS];
@@ -166,8 +197,16 @@ static void sysex_byte(uint8_t b) {
     }
 }
 
-// A sound dump arrived whole: the backup thread is waiting for it
+// A dump arrived whole: a Panel Dump answers vy_hardware_panel_request(), a sound dump the backup thread
 static void sysex_done(void) {
+    if (vy_voyager_is_panel(gSysEx, gSysExLen)) {
+        pthread_mutex_lock(&gReplyLock);
+        memcpy(gPanel, gSysEx, VY_VOYAGER_PANEL_LENGTH);
+        gPanelReady = true;
+        pthread_mutex_unlock(&gReplyLock);
+        gSysExLen   = 0;
+        return;
+    }
     double values[kVyParamCount];
     char   name[VY_SOUND_NAME_LENGTH + 1];
 
@@ -348,4 +387,72 @@ int vy_hardware_backup_take(uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]) {
     }
 
     return found;
+}
+
+// ---- the Voyager's panel - notes §5 ----------------------------------------------------------------------------
+
+static tVyHardwareResult listen(void) {
+    MIDIEndpointRef source = find_endpoint(true);
+
+    if (source == 0) {
+        return eVyHardwareNotFound;
+    }
+
+    if (  (gInPort == 0)
+       && (MIDIInputPortCreateWithProtocol(gClient, CFSTR("from Voyager"), kMIDIProtocol_1_0, &gInPort,
+                                           ^ (const MIDIEventList * list, void * refCon) {
+        receive(list, refCon);
+    }) != noErr)) {
+        gInPort = 0;
+        return eVyHardwareNoMidi;
+    }
+
+    if (source != gInSource) {
+        if (gInSource != 0) {
+            MIDIPortDisconnectSource(gInPort, gInSource);
+        }
+
+        if (MIDIPortConnectSource(gInPort, source, NULL) != noErr) {
+            gInSource = 0;
+            return eVyHardwareNoMidi;
+        }
+        gInSource = source;
+    }
+    return eVyHardwareSent;
+}
+
+tVyHardwareResult vy_hardware_panel_request(void) {
+    static const uint8_t kRequest[6] = {0xF0, 0x04, 0x01, 0x00, 0x05, 0xF7};
+    uint8_t              probe[1]    = {0xFE};   // active sensing: opens the output side, harmless
+    tVyHardwareResult    result      = vy_hardware_send(probe, 1);
+
+    if (result == eVyHardwareSent) {
+        result = listen();
+    }
+
+    if (result == eVyHardwareSent) {
+        pthread_mutex_lock(&gReplyLock);
+        gPanelReady = false;
+        pthread_mutex_unlock(&gReplyLock);
+        result      = vy_hardware_send(kRequest, sizeof(kRequest));
+    }
+    return result;
+}
+
+bool vy_hardware_panel_poll(uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    bool ready;
+
+    pthread_mutex_lock(&gReplyLock);
+    ready       = gPanelReady;
+
+    if (ready) {
+        memcpy(panel, gPanel, VY_VOYAGER_PANEL_LENGTH);
+    }
+    gPanelReady = false;
+    pthread_mutex_unlock(&gReplyLock);
+    return ready;
+}
+
+tVyHardwareResult vy_hardware_send_panel(const uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    return vy_hardware_send(panel, VY_VOYAGER_PANEL_LENGTH);
 }

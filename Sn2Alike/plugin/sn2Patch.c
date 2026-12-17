@@ -504,6 +504,21 @@ void sn2_patch_from_single(const uint8_t single[SN2_SINGLE_LENGTH], double norma
     normalized[kSn2ParamArpKeysync] = (single[MAIN(243)] == 74) ? 1.0 : 0.0;
 }
 
+// sn2Plugin notes §24: a controller's value as the byte a Single stores for the parameter
+bool sn2_patch_from_controller(uint32_t paramId, int value, double * normalized) {
+    for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {
+        if (kCarried[k].paramId == paramId) {
+            int32_t steps = gSn2Params[paramId].stepCount;
+            int32_t v     = (value & kCarried[k].mask) - kCarried[k].stored;
+
+            *normalized = (steps > 0) ? ((double)((v < 0) ? 0 : ((v > steps) ? steps : v)) / steps) : 0.0;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void sn2_patch_name(const uint8_t single[SN2_SINGLE_LENGTH], char name[SN2_SINGLE_NAME_LENGTH + 1]) {
     int n = SN2_SINGLE_NAME_LENGTH;
 

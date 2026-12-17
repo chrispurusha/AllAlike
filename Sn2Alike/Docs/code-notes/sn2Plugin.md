@@ -131,3 +131,10 @@ Asleep, it still writes its silence to the panel's taps, or the oscilloscope wou
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 24. Receive CCs (2026-12-16)
+GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). The controller table in the instrument's
+manual, about a hundred knobs (`kControllers`), each value taken as the byte a Single stores for that parameter
+(`sn2_patch_from_controller()`). The rest of the panel goes out as NRPNs, whose table the manual never published, so
+those knobs move nothing yet; nor do the arpeggiator, effects-morph and modulation-depth controllers the table lists
+without a parameter here. The plug-in now has a MIDI mapping of its own, the controllers its parameters name first.

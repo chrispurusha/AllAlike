@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
@@ -35,6 +36,7 @@
 #include "sn2Draw.h"
 #include "sn2Params.h"
 #include "sn2Patch.h"
+#include "synthlibCcIn.h"
 #include "sn2Prefs.h"
 #include "sn2Hardware.h"
 #include "synthlibCtlPoints.h"
@@ -142,6 +144,7 @@ typedef struct {
     tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
     tSn2Arp            arp;          // notes §19: between the keys and the voices
     bool               arpPedal;     // the pedal as the arpeggiator last saw it
+    tSynthLibCcInState ccState;   // notes §24
 } tSn2Plugin;
 
 static uint32_t voice_limit(const tSn2Plugin * t) {
@@ -156,6 +159,7 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     if (t == NULL) {
         return NULL;
     }
+    synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kSn2ParamCount; i++) {
         t->values[i] = gSn2Params[i].defaultNormalized;
@@ -418,6 +422,145 @@ static void sn2_set_active(void * inst, bool active) {
 }
 
 static void sn2_set_param(void * inst, uint32_t id, double normalized);
+
+// notes §24: the instrument's controller table (its manual), each onto the parameter it sets
+static const struct {
+    uint8_t  cc;
+    uint32_t id;
+} kControllers[] = {
+    {  4, kSn2ParamRing23},
+    {  5, kSn2ParamGlideTime},
+    {  7, kSn2ParamVolume},
+    { 10, kSn2ParamPan},
+    { 11, kSn2ParamOsc1Fine},
+    { 12, kSn2ParamOsc3Fine},
+    { 13, kSn2ParamOscSoften},
+    { 14, kSn2ParamOsc2Soften},
+    { 15, kSn2ParamOsc3Soften},
+    { 16, kSn2ParamLfo1Speed},
+    { 17, kSn2ParamLfo1Delay},
+    { 18, kSn2ParamLfo2Speed},
+    { 19, kSn2ParamLfo2Delay},
+    { 20, kSn2ParamOsc1PitchEnv2},
+    { 21, kSn2ParamOsc1Lfo1Pitch},
+    { 22, kSn2ParamPulseWidth},
+    { 23, kSn2ParamOsc2Fine},
+    { 24, kSn2ParamNoiseSoften},
+    { 25, kSn2ParamOsc2PitchEnv2},
+    { 26, kSn2ParamOsc2Lfo1Pitch},
+    { 27, kSn2ParamOsc2Width},
+    { 28, kSn2ParamOscLevel},
+    { 29, kSn2ParamOsc2Level},
+    { 30, kSn2ParamNoiseLevel},
+    { 31, kSn2ParamRing13},
+    { 33, kSn2ParamOsc3Level},
+    { 34, kSn2ParamFilterTrack},
+    { 35, kSn2ParamLfo2Cutoff},
+    { 36, kSn2ParamOsc1Env2Level},
+    { 37, kSn2ParamOsc2Env2Level},
+    { 38, kSn2ParamOsc3Env2Level},
+    { 39, kSn2ParamNoiseEnv2Level},
+    { 40, kSn2ParamOsc3PitchEnv2},
+    { 41, kSn2ParamOsc3Lfo1Pitch},
+    { 42, kSn2ParamOsc3Width},
+    { 43, kSn2ParamOsc1WidthEnv2},
+    { 44, kSn2ParamOsc2WidthEnv2},
+    { 45, kSn2ParamOsc3WidthEnv2},
+    { 46, kSn2ParamOsc1Lfo1Width},
+    { 47, kSn2ParamOsc2Lfo1Width},
+    { 48, kSn2ParamOsc3Lfo1Width},
+    { 49, kSn2ParamOscSync},
+    { 50, kSn2ParamOsc2Sync},
+    { 51, kSn2ParamOsc3Sync},
+    { 52, kSn2ParamOsc1SyncEnv2},
+    { 53, kSn2ParamOsc2SyncEnv2},
+    { 54, kSn2ParamOsc3SyncEnv2},
+    { 55, kSn2ParamOsc1SyncLfo1},
+    { 56, kSn2ParamOsc2SyncLfo1},
+    { 57, kSn2ParamOsc3SyncLfo1},
+    { 59, kSn2ParamEnv3Cutoff},
+    { 60, kSn2ParamLfo1Cutoff},
+    { 61, kSn2ParamOsc1SoftenEnv2},
+    { 62, kSn2ParamOsc2SoftenEnv2},
+    { 63, kSn2ParamOsc3SoftenEnv2},
+    { 66, kSn2ParamOsc1PitchEnv3},
+    { 67, kSn2ParamOsc2PitchEnv3},
+    { 68, kSn2ParamOsc3PitchEnv3},
+    { 69, kSn2ParamOsc1Lfo2Width},
+    { 70, kSn2ParamOsc2Lfo2Width},
+    { 71, kSn2ParamOsc3Lfo2Width},
+    { 72, kSn2ParamResEnv2},
+    { 73, kSn2ParamResLfo1},
+    { 74, kSn2ParamEnv3Delay},
+    { 75, kSn2ParamEnv3Attack},
+    { 76, kSn2ParamEnv3Decay},
+    { 77, kSn2ParamEnv3Sustain},
+    { 78, kSn2ParamEnv3Release},
+    { 79, kSn2ParamEnv3Velocity},
+    { 82, kSn2ParamLfo1Offset},
+    { 83, kSn2ParamLfo2Offset},
+    { 85, kSn2ParamResEnv3},
+    { 86, kSn2ParamResLfo2},
+    { 87, kSn2ParamChorusSpeed},
+    { 88, kSn2ParamChorusDepth},
+    { 89, kSn2ParamChorusFeedback},
+    { 90, kSn2ParamDistLevel},
+    { 91, kSn2ParamReverbSend},
+    { 92, kSn2ParamDelaySend},
+    { 93, kSn2ParamChorusSend},
+    { 95, kSn2ParamReverbDecay},
+    { 96, kSn2ParamReverbDamp},
+    {101, kSn2ParamDelayTime},
+    {102, kSn2ParamDelayFeedback},
+    {103, kSn2ParamDelayDamp},
+    {104, kSn2ParamFilterDrive},
+    {105, kSn2ParamCutoff},
+    {106, kSn2ParamResonance},
+    {107, kSn2ParamEnv2Cutoff},
+    {108, kSn2ParamAmpAttack},
+    {109, kSn2ParamAmpDecay},
+    {110, kSn2ParamAmpSustain},
+    {111, kSn2ParamAmpRelease},
+    {112, kSn2ParamAmpVelocity},
+    {113, kSn2ParamEnv2Delay},
+    {114, kSn2ParamEnv2Attack},
+    {115, kSn2ParamEnv2Decay},
+    {116, kSn2ParamEnv2Sustain},
+    {117, kSn2ParamEnv2Release},
+    {118, kSn2ParamEnv2Velocity},
+};
+
+static int cc_translate(void * inst, const double * values, int control, int value, uint32_t ids[], double normalized[]) {
+    (void)inst;
+    (void)values;
+
+    for (size_t k = 0; k < sizeof(kControllers) / sizeof(kControllers[0]); k++) {
+        if ((kControllers[k].cc == control) && sn2_patch_from_controller(kControllers[k].id, value, &normalized[0])) {
+            ids[0] = kControllers[k].id;
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static const tSynthLibCcIn gCcIn = {kSn2ParamCcIn, kSn2ParamReceiveCc, cc_translate, false};
+
+// notes §24: the controllers the parameters name, then every other one to its own hidden parameter
+static bool sn2_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8_t channel, int16_t control, uint32_t * idOut) {
+    (void)desc;
+    (void)inst;
+    (void)channel;
+
+    for (uint32_t id = 0; id < kSn2ParamCount; id++) {
+        if ((gSn2Params[id].midiControl != SYNTHLIB_MIDI_NONE) && (gSn2Params[id].midiControl == control)) {
+            *idOut = id;
+            return true;
+        }
+    }
+
+    return synthlib_cc_in_mapping(&gCcIn, control, idOut);
+}
 
 static tSn2Sound make_sound(const tSn2Plugin * t) {
     tSn2Sound sound = (tSn2Sound){
@@ -712,6 +855,10 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
     if (id >= kSn2ParamCount) {
         return;
     }
+
+    if (synthlib_cc_in_set(&gCcIn, &t->ccState, t, t->values, id, normalized, sn2_set_param)) {   // notes §24
+        return;
+    }
     t->values[id] = normalized;
 
     if (id == kSn2ParamProgram) {
@@ -896,7 +1043,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 static bool sound_param(uint32_t id) {
     return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamTails) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
            && (id != kSn2ParamHwLink) && (id != kSn2ParamHwChannel) && (id != kSn2ParamHwDevice) && (id != kSn2ParamProgram) && (id != kSn2ParamBank)
-           && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel);
+           && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel) && (id < kSn2ParamReceiveCc);
 }
 
 static void current_values(void * user, double values[kSn2ParamCount]) {
@@ -962,6 +1109,8 @@ static bool sn2_save_patch(void * user, const char * path) {
 }
 
 static void sn2_load_faded(void * user, const uint8_t * single, const char * path, int index, int preset) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tSn2Plugin * t = (tSn2Plugin *)user;
 
     if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade
@@ -1260,6 +1409,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .noteOn         = sn2_note_on,
         .noteOff        = sn2_note_off,
         .setParam       = sn2_set_param,
+        .midiMapping    = sn2_midi_mapping,
         .paramPoints    = sn2_param_points,
         .getParam       = sn2_get_param,
         .paramText      = sn2_param_text,

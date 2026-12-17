@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
@@ -44,6 +45,7 @@
 #include "synthlibPanelView.h"
 #include "prefs.h"
 #include "p2Prefs.h"
+#include "synthlibCcIn.h"
 #endif
 
 // touch /tmp/pulse2alike-log, read /tmp/pulse2alike.log - see SynthLib's plugin/synthlibLog.h.
@@ -355,6 +357,7 @@ typedef struct tP2Plugin_ {
     int                mainQuiet;      // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
     tSynthLibTap       tap;            // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes held;
+    tSynthLibCcInState ccState;        // notes §75
 } tP2Plugin;
 
 static double plain(const tP2Plugin * p, uint32_t id) {
@@ -1021,6 +1024,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     if (p == NULL) {
         return NULL;
     }
+    synthlib_cc_in_reset(&p->ccState);
     synthlib_swap_fade_init(&p->fade);
     p->sampleRate          = 48000.0;
     p->hostTempo           = 120.0;
@@ -1958,7 +1962,7 @@ static void preset_change(tP2Plugin * p, int number) {
     }
 
     for (uint32_t id = 0; id < kP2ParamCount; id++) {
-        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHeadroom) || (id == kP2ParamAftertouch) || (id == kP2ParamHwLink)
+        if (  (id == kP2ParamVoices) || (id == kP2ParamSameNote) || (id == kP2ParamOversample) || (id == kP2ParamAnomalies) || (id == kP2ParamHiss) || (id == kP2ParamThump) || (id == kP2ParamHeadroom) || (id == kP2ParamAftertouch) || (id == kP2ParamHwLink) || (id >= kP2ParamReceiveCc)
            || (id == kP2ParamHwChannel) || (id == kP2ParamMaster) || (id == kP2ParamMasterTune) || (id == kP2ParamTranspose)
            || (id == kP2ParamControlX) || (id == kP2ParamControlXIn)
            || (id == kP2ParamProgram) || (id == kP2ParamBank) || ((id >= kP2ParamPitchBend) && (id <= kP2ParamSustain)) || (values[id] == p->param[id])) {
@@ -1990,6 +1994,42 @@ static void program_change(tP2Plugin * p, int program) {
 }
 
 static void p2_set_param(void * inst, uint32_t id, double normalized);
+
+// notes §75: the instrument's CC map - each controller sets one sound byte to its value (0xFF: none)
+static const uint8_t kCcSoundByte[SYNTHLIB_CC_IN_COUNT] = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 22, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 24, 25,
+    26, 27, 30, 31, 32, 33, 0xFF, 0xFF, 18, 19, 20, 21, 0xFF, 29, 0xFF, 35,
+    0xFF, 0xFF, 0, 1, 8, 9, 6, 7, 10, 16, 14, 15, 12, 5, 11, 17,
+    51, 45, 42, 46, 44, 47, 0xFF, 0xFF, 43, 52, 53, 50, 0xFF, 0xFF, 23, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 2, 3, 13, 4, 28, 34, 48, 49, 0xFF, 36,
+    37, 38, 39, 41, 87, 88, 89, 106, 107, 0xFF, 66, 67, 68, 69, 70, 71,
+    72, 73, 74, 75, 76, 77, 78, 79, 80, 85, 86, 0xFF, 54, 55, 56, 57,
+    58, 59, 60, 61, 62, 63, 64, 65
+};
+
+static int cc_translate(void * inst, const double * values, int control, int value, uint32_t ids[], double normalized[]) {
+    (void)inst;
+    (void)values;
+
+    if ((control < 0) || (control >= SYNTHLIB_CC_IN_COUNT) || (kCcSoundByte[control] == 0xFF)) {
+        return 0;
+    }
+    const tP2SoundByte * b = &gP2SoundBytes[kCcSoundByte[control]];
+
+    if (b->paramId == P2_SOUND_BYTE_UNUSED) {
+        return 0;
+    }
+    double span = gP2Params[b->paramId].plainMax - gP2Params[b->paramId].plainMin;
+
+    if (span <= 0.0) {
+        return 0;
+    }
+    ids[0]        = b->paramId;
+    normalized[0] = fmin(1.0, fmax(0.0, (value - b->rawLow) / span));   // as a sound dump's byte (p2Patch.c)
+    return 1;
+}
+
+static const tSynthLibCcIn gCcIn = {kP2ParamCcIn, kP2ParamReceiveCc, cc_translate, false};
 
 // notes §57: the extra voices' engines follow the plug-in's parameters a block at a time
 static void poly_follow(tP2Plugin * p, tP2Plugin * v) {
@@ -2301,7 +2341,7 @@ static bool p2_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8
         }
     }
 
-    return false;
+    return synthlib_cc_in_mapping(&gCcIn, control, idOut);   // notes §75: every other controller
 }
 
 // notes §68: a keyboard sending polyphonic pressure (0xA0) reaches the plug-in as an event, never as the channel pressure
@@ -2325,6 +2365,10 @@ static void p2_poly_pressure(void * inst, uint8_t channel, uint8_t note, float p
 
 static void p2_set_param(void * inst, uint32_t id, double normalized) {
     tP2Plugin * p = (tP2Plugin *)inst;
+
+    if (synthlib_cc_in_set(&gCcIn, &p->ccState, p, p->param, id, normalized, p2_set_param)) {   // notes §75
+        return;
+    }
 
     p->mainQuiet = 0;   // notes §70
 
@@ -2559,7 +2603,7 @@ static void p2_panel_init(void) {
 
 // What a sound carries: everything but the plug-in's own settings and the program change's two
 static bool sound_param(uint32_t id) {
-    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHeadroom) && (id != kP2ParamAftertouch) && (id != kP2ParamHwLink)
+    return (id != kP2ParamVoices) && (id != kP2ParamSameNote) && (id != kP2ParamOversample) && (id != kP2ParamAnomalies) && (id != kP2ParamHiss) && (id != kP2ParamThump) && (id != kP2ParamHeadroom) && (id != kP2ParamAftertouch) && (id != kP2ParamHwLink) && (id < kP2ParamReceiveCc)
            && (id != kP2ParamHwChannel) && (id != kP2ParamMaster) && (id != kP2ParamMasterTune) && (id != kP2ParamTranspose)
            && (id != kP2ParamControlX) && (id != kP2ParamControlXIn)
            && (id != kP2ParamProgram) && (id != kP2ParamBank) && ((id < kP2ParamPitchBend) || (id > kP2ParamSustain));
@@ -2675,6 +2719,8 @@ static bool p2_save_patch(void * user, const char * path) {
 static void p2_load_patch_now(void * user, const char * path);
 
 static void p2_load_patch(void * user, const char * path) {
+    synthlib_undo_label_current("Load Patch");   // SynthLib synthlibUndo notes §5
+
     tP2Plugin * p = (tP2Plugin *)user;
 
     synthlib_swap_fade_begin(&p->fade);
@@ -2713,6 +2759,8 @@ static void p2_load_patch_now(void * user, const char * path) {
 static void p2_load_preset_now(void * user, int number);
 
 static void p2_load_preset(void * user, int number) {
+    synthlib_undo_label_current("Load Preset");   // SynthLib synthlibUndo notes §5
+
     tP2Plugin * p = (tP2Plugin *)user;
 
     synthlib_swap_fade_begin(&p->fade);

@@ -1037,12 +1037,12 @@ static bool press(void * user, tCoord at) {
     }
 
     if (within_rectangle(at, draw_button_bounds(gPrevRect))) {
-        synthlib_button_press(&gPrevRect);
+        synthlib_button_press_repeating(&gPrevRect);   // SynthLib buttonPress.h notes §4
         return true;
     }
 
     if (within_rectangle(at, draw_button_bounds(gNextRect))) {
-        synthlib_button_press(&gNextRect);
+        synthlib_button_press_repeating(&gNextRect);   // SynthLib buttonPress.h notes §4
         return true;
     }
 

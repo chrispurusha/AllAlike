@@ -19,7 +19,8 @@
 #ifndef __P2_PREFS_H__
 #define __P2_PREFS_H__
 
-#define VY_PREF_HW_CHANNEL    "pulse2Channel"    // 1-16, vyPlugin notes §46
+#define VY_PREF_HW_CHANNEL    "voyagerChannel"   // 1-16, vyPlugin notes §46
+#define VY_PREF_HW_PORT       "voyagerPort"      // vyHardware notes §1
 
 #include "synthlibTypes.h"
 #include "utilsGraphics.h"

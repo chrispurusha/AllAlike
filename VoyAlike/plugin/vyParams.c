@@ -55,6 +55,10 @@ static const char *const kNamesTouchDest[]        = {   // notes §88: the Pot M
     "F.DEC",    "F.SUS", "F.REL",  "F.ENV AMT", "A.ATT",  "A.DEC",   "A.SUS",   "A.REL",   "VOLUME",  "KEY"
 };
 static const char *const kNamesNormInv[]          = {"NORMAL", "INVERT"};
+static const char *const kNamesTouchSwitch[]      = {   // vyPlugin notes §107: what a touch turns over
+    "NONE",        "GLIDE",    "RELEASE", "1-2 SYNC", "3-1 FM", "OSC 3 KB", "OSC 3 FREQ", "EXT", "OSC 1", "OSC 2", "OSC 3", "NOISE",
+    "FILTER MODE", "ENV GATE",
+};
 static const char *const kNamesPoles[]            = {"1 POLE", "2 POLE", "3 POLE", "4 POLE"};
 static const char *const kNamesOutput[]           = {"STEREO", "LEFT", "RIGHT"};
 static const char *const kNamesFilterType[]       = {"DUAL LP", "HP/LP"};
@@ -302,6 +306,14 @@ const tSynthLibParam     gVyParams[kVyParamCount] = {
     {kVyParamExtLevel,        "External Level",            "Ext",        eSynthLibUnitGeneric,     0.0,   127.0, 0.000000,   127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamOscSync,         "1-2 Sync",                  "Sync",       eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamOscFm,           "3-1 FM",                    "FM",         eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTouchGate,       "Touch Gate",                "Touch",      eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsGateSwitch,    "Touch Gate Switch",         "TG Sw",      eSynthLibUnitIndexed,     0.0,    13.0,      0.0,    13, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsGateCtrl,      "Touch Gate Controller",     "TG Ctrl",    eSynthLibUnitGeneric,     0.0,   127.0,      0.0,   127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kVyParamTsGatePolarity,  "Touch Gate Polarity",       "TG Pol",     eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsGateLfo,       "Touch Gate LFO Restart",    "TG LFO",     eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsMemory,        "Touch Memory",              "TS Mem",     eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsMemModBus,     "Touch Memory Mod Bus",      "TS MBus",    eSynthLibUnitIndexed,     0.0,     1.0,      0.0,     1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamTsGateLevel,     "Touch Gate Mixer Level",    "TG Lvl",     eSynthLibUnitGeneric,     0.0,   127.0,      0.0,   127, SYNTHLIB_MIDI_NONE,                                                                             0},
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -522,6 +534,15 @@ const char * const * vy_param_names(uint32_t id) {
         case kVyParamTsxAmount:
         case kVyParamTsyAmount:
         case kVyParamTsaAmount: return kNamesPotAmount;
+
+        case kVyParamTsGateSwitch: return kNamesTouchSwitch;
+
+        case kVyParamTsGatePolarity: return kNamesNormInv;
+
+        case kVyParamTouchGate:
+        case kVyParamTsGateLfo:
+        case kVyParamTsMemory:
+        case kVyParamTsMemModBus: return kNamesOffOn;
 
         case kVyParamOsc3Shape: return kNamesOsc3Shape;
 
@@ -899,10 +920,19 @@ static const tVyControl  kTouchA[]            = {
     {kVyParamTsaDir,    "Dir",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesNormInv,   {0, 0, 0}},
     {kVyParamTsaAmount, "Amount", eSynthLibControlChoice,   3, 0.0, 1.0, NULL, kNamesPotAmount, {0, 0, 0}},
 };
+static const tVyControl  kTouchGate[]         = {   // vyPlugin notes §107
+    {kVyParamTsGateSwitch,   "Switch",  eSynthLibControlChoice,  13, 0.0, 1.0, NULL, kNamesTouchSwitch, {0, 0, 0}},
+    {kVyParamTsGateCtrl,     "Ctrl",    eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,              {0, 0, 0}},
+    {kVyParamTsGatePolarity, "Pol",     eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesNormInv,     {0, 0, 0}},
+    {kVyParamTsGateLfo,      "LFO Rst", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
+    {kVyParamTsMemory,       "Memory",  eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
+    {kVyParamTsMemModBus,    "Mod Bus", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
+};
 static const tVySection  kPageTouchSections[] = {
-    {"TOUCH X", {0.45, 0.65, 0.75}, kTouchX, COUNT(kTouchX), .envelope = NULL},
-    {"TOUCH Y", {0.45, 0.65, 0.75}, kTouchY, COUNT(kTouchY), .envelope = NULL},
-    {"TOUCH A", {0.45, 0.65, 0.75}, kTouchA, COUNT(kTouchA), .envelope = NULL},
+    {"TOUCH X",    {0.45, 0.65, 0.75}, kTouchX,    COUNT(kTouchX),    .envelope = NULL},
+    {"TOUCH Y",    {0.45, 0.65, 0.75}, kTouchY,    COUNT(kTouchY),    .envelope = NULL},
+    {"TOUCH A",    {0.45, 0.65, 0.75}, kTouchA,    COUNT(kTouchA),    .envelope = NULL},
+    {"TOUCH GATE", {0.45, 0.65, 0.75}, kTouchGate, COUNT(kTouchGate), .envelope = NULL},
 };
 static const tVySection  kPage5Sections[]     = {
     {"MOD 1", {0.70, 0.45, 0.75}, kSection14, COUNT(kSection14), .envelope = NULL},

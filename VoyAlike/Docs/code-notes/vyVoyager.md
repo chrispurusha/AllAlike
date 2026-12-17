@@ -53,7 +53,7 @@ n + 32, and each switch as one byte. The numbers come from SynthPatchLibEdit's V
 Resonance (21/53) are confirmed on the instrument; the rest are from a published control map that agrees with
 those two. The same layout gives the selectors' spacing: the six-way ones (octaves, the busses' source and
 destination) step 16 apart up to 80, the four-way ones (shaping, LFO sync) 32 apart up to 96; a switch is On from
-64. Not confirmed on the instrument.
+64. Confirmed on the instrument 2026-12-17 for every controller VoyAlike sends (§11), read back from its Panel Dump.
 
 Each knob lands as the same field in a preset dump would (`decode()`): the envelopes through the same time laws,
 Keyboard Amount onto the Keytrack dial, Osc 3's Wave onto its nearest shape. A coarse byte alone gives 128 steps;
@@ -83,3 +83,21 @@ Voyager's position on the switch-on law, and gives the dial whose time is this o
 -40 dB lands within 6% from 2048 up. At 0 the engine reaches -40 dB in 15 ms against the Voyager's 12. With the
 switch on, -40 dB is within 6-13% at 4096-12288.
 
+## 11. The panel's controllers, sent (2026-12-17)
+
+`vy_voyager_cc_out()` is §8 the other way round, for Link: a knob as its coarse byte then its fine one, a switch at
+its position's byte, a mixer channel as its level and its On switch, an oscillator's pitch as its octave switch
+and (2 and 3) its Frequency knob. The octave keeps the switch where the dump has it when Frequency can reach the
+pitch from there. The octave switch's position 3 is 0 semitones in the controllers as in the dump (`OCTAVE_8FT`):
+checked on the instrument 2026-12-17, sending each and reading the Panel Dump back. Until then §8's incoming side
+took position 2, putting the Voyager's octave switches an octave high in the plug-in.
+
+## 12. A Panel Dump from the parameters (2026-12-17)
+
+`vy_voyager_to_panel()` is `decode()` the other way round, written over a Panel Dump the Voyager sent, so that
+every bit the plug-in does not model stays as the Voyager has it. Only a parameter that differs from what the dump
+decodes to is written: several raw values decode to one parameter (the time laws' flat ends, an out-of-range
+Touch Gate controller, the name's padding, the octave and Frequency pair), and rewriting one would change the
+Voyager for nothing. The name is written only if it differs other than in case. Checked: each of the bank's 128
+Panel Dumps written over itself comes back byte for byte, and each written over its neighbour decodes to its own
+values (detune within 0.002 semitone); on the instrument, a dump sent read back identically.

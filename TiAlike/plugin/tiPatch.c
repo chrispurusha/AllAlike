@@ -526,6 +526,24 @@ void ti_patch_from_single(const uint8_t single[TI_SINGLE_LENGTH], double normali
     }
 }
 
+// tiPlugin notes §24: page A's byte n is the instrument's controller n - what a controller sets, as a Single's byte
+int ti_patch_from_controller(int control, int value, uint32_t ids[], double normalized[], int max) {
+    int n = 0;
+
+    for (size_t k = 0; (k < sizeof(kCarried) / sizeof(kCarried[0])) && (n < max); k++) {
+        if (kCarried[k].at == (PAGE_A + control)) {
+            int32_t steps = gTiParams[kCarried[k].paramId].stepCount;
+            int32_t v     = value & kCarried[k].mask;
+
+            ids[n]        = kCarried[k].paramId;
+            normalized[n] = (steps > 0) ? ((double)((v > steps) ? steps : v) / steps) : 0.0;
+            n++;
+        }
+    }
+
+    return n;
+}
+
 void ti_patch_name(const uint8_t single[TI_SINGLE_LENGTH], char name[TI_SINGLE_NAME_LENGTH + 1]) {
     int n = TI_SINGLE_NAME_LENGTH;
 

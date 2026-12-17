@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "vyEnv.h"
 #include "vyPatch.h"
@@ -48,11 +49,13 @@ static const tField kOsc2Freq = {35, 0, 14, false}, kOsc2Octave = {94, 6, 3, tru
 static const tField kOsc2On = {96, 5, 1, true}, kOsc3Freq = {37, 2, 14, false}, kOsc3Octave = {95, 2, 3, true}, kOsc3Wave = {44, 1, 14, false};
 static const tField kOsc3Kb = {96, 0, 1, false}, kOsc3Range = {96, 1, 1, false};
 static const tField kOscSync = {95, 5, 1, true}, kOscFm = {95, 6, 1, true};   // vyPlugin notes §101
-static const tField kTouch[3][4]   = { // vyPlugin notes §88: Dest, Ctrl, Dir, Amount for X, Y and A
+static const tField kTouch[3][4] = {   // vyPlugin notes §88: Dest, Ctrl, Dir, Amount for X, Y and A
     {{129, 4, 5, false}, {130, 5, 6, false}, {130, 4, 1, false}, {130, 2, 2, false}},
     {{131, 6, 5, false}, {133, 0, 7, false}, {132, 6, 1, false}, {132, 4, 2, false}},
     {{134, 1, 5, false}, {135, 2, 7, false}, {135, 1, 1, false}, {134, 6, 2, false}},
 };
+static const tField kTsGateSwitch = {136, 3, 4, false}, kTsGateCtrl = {137, 4, 8, false}, kTsGatePolarity = {137, 3, 1, false};   // vyPlugin notes §107
+static const tField kTsGateLfo = {22, 4, 1, false}, kTsMemModBus = {129, 1, 1, false}, kTsMemory = {129, 2, 1, false};
 static const tField kOsc3Level = {55, 4, 14, false}, kOsc3On = {96, 6, 1, true}, kNoiseLevel = {57, 6, 14, false}, kNoiseOn = {97, 0, 1, true};
 static const tField kExtLevel = {48, 5, 14, false}, kExtOn = {96, 3, 1, true};
 static const tField kCutoff = {60, 1, 14, false}, kResonance = {62, 3, 14, false}, kFilterMode = {97, 1, 1, true}, kKeyAmount = {67, 0, 14, false};
@@ -149,6 +152,7 @@ double vy_voyager_release_off(double dial) {
 // notes §5: octave switch and Frequency (+-7 semitones) as whole semitones and the detune's 1/128 semitone steps
 #define OSC2_FREQ_SEMITONES    (7.0)  // Freq's swing either side of its middle, measured
 #define OSC3_FREQ_SEMITONES    (28.7) // vyPlugin notes §87
+#define OCTAVE_8FT             (3)    // notes §8: the octave switch's position, as dump and controller give it, at 0 semitones
 
 static void set_pitch(double normalized[kVyParamCount], uint32_t semiId, uint32_t detuneId, int octave, int freq, double span) {
     double total = (12.0 * (octave - 3)) + ((freq < 0) ? 0.0 : (span * (freq - 8192.0) / 8192.0));
@@ -220,6 +224,20 @@ static void decode(const uint8_t * payload, size_t len, long base, double normal
             set_plain(normalized, kVyParamTsxDest + (uint32_t)((4 * a) + k), field(payload, len, base, kTouch[a][k]));
         }
     }
+
+    // vyPlugin notes §107: the Touch Gate; the turned-over mixer channel keeps its own level
+    double         gateSwitch = fmin(13.0, field(payload, len, base, kTsGateSwitch));
+    double         gateCtrl   = field(payload, len, base, kTsGateCtrl);
+    const tField * gated[5]   = {&kExtLevel, &kOsc1Level, &kOsc2Level, &kOsc3Level, &kNoiseLevel};
+
+    set_plain(normalized, kVyParamTsGateSwitch, gateSwitch);
+    set_plain(normalized, kVyParamTsGateCtrl, (gateCtrl < 128.0) ? gateCtrl : 0.0);
+    set_plain(normalized, kVyParamTsGatePolarity, field(payload, len, base, kTsGatePolarity));
+    set_plain(normalized, kVyParamTsGateLfo, field(payload, len, base, kTsGateLfo));
+    set_plain(normalized, kVyParamTsMemory, field(payload, len, base, kTsMemory));
+    set_plain(normalized, kVyParamTsMemModBus, field(payload, len, base, kTsMemModBus));
+    set_plain(normalized, kVyParamTsGateLevel,
+              ((gateSwitch >= 7.0) && (gateSwitch <= 11.0)) ? (field(payload, len, base, *gated[(int)gateSwitch - 7]) / VOYAGER_STEPS) : 0.0);
 
     set_plain(normalized, kVyParamOsc1Level, field(payload, len, base, kOsc1On) ? (field(payload, len, base, kOsc1Level) / VOYAGER_STEPS) : 0.0);
     set_plain(normalized, kVyParamOsc2Level, field(payload, len, base, kOsc2On) ? (field(payload, len, base, kOsc2Level) / VOYAGER_STEPS) : 0.0);
@@ -417,13 +435,13 @@ static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc,
     double span  = (osc == 2) ? OSC3_FREQ_SEMITONES : OSC2_FREQ_SEMITONES;
 
     if (s->octave[osc] < 0) {
-        s->octave[osc] = (int)fmin(5.0, fmax(0.0, round(now / 12.0) + 2.0));
+        s->octave[osc] = (int)fmin(5.0, fmax(0.0, round(now / 12.0) + (double)OCTAVE_8FT));
     }
 
     if ((s->freq[osc] < 0) && (osc > 0)) {
-        s->freq[osc] = (int)fmin(FULL, fmax(0.0, 8192.0 + ((now - (12.0 * (s->octave[osc] - 2))) * 8192.0 / span)));
+        s->freq[osc] = (int)fmin(FULL, fmax(0.0, 8192.0 + ((now - (12.0 * (s->octave[osc] - OCTAVE_8FT))) * 8192.0 / span)));
     }
-    double total = (12.0 * (s->octave[osc] - 2)) + ((osc > 0) ? (span * (s->freq[osc] - 8192.0) / 8192.0) : 0.0);
+    double total = (12.0 * (s->octave[osc] - OCTAVE_8FT)) + ((osc > 0) ? (span * (s->freq[osc] - 8192.0) / 8192.0) : 0.0);
     double semi  = round(total);
     int    n     = put(ids, normalized, 0, kOscSemiId[osc], semi);
 
@@ -572,5 +590,536 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
         case 80: return put(ids, normalized, 0, kVyParamOsc3Range, on);
 
         default: return 0;
+    }
+}
+
+// ---- the panel's controllers, sent - notes §11 -------------------------------------------------
+
+static int cc_out(uint8_t out[][3], int n, int channel, int control, int value) {
+    out[n][0] = (uint8_t)(0xB0 | (channel & 15));
+    out[n][1] = (uint8_t)control;
+    out[n][2] = (uint8_t)((value < 0) ? 0 : ((value > 127) ? 127 : value));
+    return n + 1;
+}
+
+static int knob_out(uint8_t out[][3], int n, int channel, int control, double value) {   // coarse, then fine on control + 32
+    int v = (int)lround(fmin(FULL, fmax(0.0, value)));
+
+    return cc_out(out, cc_out(out, n, channel, control, v >> 7), channel, control + 32, v & 127);
+}
+
+// the 14-bit value a rising dial law gives plain from
+static int inverse(double ( *law )(int), double plain) {
+    int lo = 0, hi = (int)FULL;
+
+    while (lo < hi) {
+        int mid = (lo + hi) / 2;
+
+        if (law(mid) < plain) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return ((lo > 0) && (fabs(law(lo - 1) - plain) < fabs(law(lo) - plain))) ? (lo - 1) : lo;
+}
+
+static int switch_out(uint8_t out[][3], int n, int channel, int control, int position, int top, int count) {
+    return cc_out(out, n, channel, control, (int)lround((double)position * top / (count - 1)));
+}
+
+// an oscillator's pitch as its Octave switch and (osc 2 and 3) its Frequency knob, as pitch() reads them back
+static int pitch_out(const double current[kVyParamCount], int osc, int channel, uint8_t out[][3]) {
+    double total  = current_plain(current, kOscSemiId[osc]) + ((current_plain(current, kOscDetuneId[osc]) - 64.0) / 128.0);
+    double span   = (osc == 2) ? OSC3_FREQ_SEMITONES : OSC2_FREQ_SEMITONES;
+    int    octave = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + (double)OCTAVE_8FT));
+    int    n      = switch_out(out, 0, channel, 74 + osc, octave, 80, 6);
+
+    return (osc > 0) ? knob_out(out, n, channel, (osc == 1) ? 10 : 12, 8192.0 + ((total - (12.0 * (octave - OCTAVE_8FT))) * 8192.0 / span)) : n;
+}
+
+// a mixer channel: its level when on, and its switch
+static int level_out(const double current[kVyParamCount], int which, int channel, uint8_t out[][3]) {
+    static const int kLevelCc[5] = {15, 16, 17, 18, 14}, kOnCc[5] = {82, 83, 84, 85, 81};
+    double           level = current_plain(current, kOscLevelId[which]);
+    int              n     = (level > 0.0) ? knob_out(out, 0, channel, kLevelCc[which], level * VOYAGER_STEPS) : 0;
+
+    return cc_out(out, n, channel, kOnCc[which], (level > 0.0) ? 127 : 0);
+}
+
+int vy_voyager_cc_out(const double current[kVyParamCount], uint32_t id, int channel, uint8_t out[VY_VOYAGER_CC_OUT_MAX][3]) {
+    double v = current_plain(current, id);
+
+    for (int i = 0; i < 5; i++) {
+        if (id == kOscLevelId[i]) {
+            return level_out(current, i, channel, out);
+        }
+    }
+
+    for (int i = 0; i < 3; i++) {
+        if ((id == kOscSemiId[i]) || (id == kOscDetuneId[i])) {
+            return pitch_out(current, i, channel, out);
+        }
+    }
+
+    switch (id) {
+        case kVyParamLfo1Speed: return knob_out(out, 0, channel, 3, v * VOYAGER_STEPS);
+
+        case kVyParamGlideRate: return knob_out(out, 0, channel, 5, v * VOYAGER_STEPS);
+
+        case kVyParamMwAmount: return knob_out(out, 0, channel, 6, v);
+
+        case kVyParamPedAmount: return knob_out(out, 0, channel, 8, v);
+
+        case kVyParamOsc1Width: return knob_out(out, 0, channel, 9, v);
+
+        case kVyParamOsc2Width: return knob_out(out, 0, channel, 11, v);
+
+        case kVyParamOsc3Wave: return knob_out(out, 0, channel, 13, v);
+
+        case kVyParamCutoff: return knob_out(out, 0, channel, 19, v);
+
+        case kVyParamSpacing: return knob_out(out, 0, channel, 20, v);
+
+        case kVyParamResonance: return knob_out(out, 0, channel, 21, v);
+
+        case kVyParamFilterKeytrack: return knob_out(out, 0, channel, 22, (v - 64.0) * FULL / 32.0);
+
+        case kVyParamEnvFAttack: return knob_out(out, 0, channel, 23, inverse(attack_dial, v));
+
+        case kVyParamEnvFDecay: return knob_out(out, 0, channel, 24, inverse(decay_dial, v));
+
+        case kVyParamEnvFSustain: return knob_out(out, 0, channel, 25, v * FULL / 127.0);
+
+        case kVyParamEnvFRelease: return knob_out(out, 0, channel, 26, inverse(release_dial, v));
+
+        case kVyParamFilterEnvAmount: return knob_out(out, 0, channel, 27, v * VOYAGER_STEPS);
+
+        case kVyParamEnvAAttack: return knob_out(out, 0, channel, 28, inverse(attack_dial, v));
+
+        case kVyParamEnvADecay: return knob_out(out, 0, channel, 29, inverse(decay_dial, v));
+
+        case kVyParamEnvASustain: return knob_out(out, 0, channel, 30, v * FULL / 127.0);
+
+        case kVyParamEnvARelease: return knob_out(out, 0, channel, 31, inverse(release_dial, v));
+
+        case kVyParamGlideOn: return cc_out(out, 0, channel, 65, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamReleaseOn: return cc_out(out, 0, channel, 66, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamLfoSync: return switch_out(out, 0, channel, 67, (int)lround(v), 96, 4);
+
+        case kVyParamMwSource: return switch_out(out, 0, channel, 68, (int)lround(v), 80, 6);
+
+        case kVyParamMwDest: return switch_out(out, 0, channel, 69, (int)lround(v), 80, 6);
+
+        case kVyParamMwShaping: return switch_out(out, 0, channel, 70, (int)lround(v), 96, 4);
+
+        case kVyParamPedSource: return switch_out(out, 0, channel, 71, (int)lround(v), 80, 6);
+
+        case kVyParamPedDest: return switch_out(out, 0, channel, 72, (int)lround(v), 80, 6);
+
+        case kVyParamPedShaping: return switch_out(out, 0, channel, 73, (int)lround(v), 96, 4);
+
+        case kVyParamOscSync: return cc_out(out, 0, channel, 77, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamOscFm: return cc_out(out, 0, channel, 78, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamOsc3Keytrack: return cc_out(out, 0, channel, 79, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamOsc3Range: return cc_out(out, 0, channel, 80, (v >= 0.5) ? 127 : 0);
+
+        case kVyParamFilterType: return cc_out(out, 0, channel, 86, (v >= 0.5) ? 127 : 0);
+
+        default: return 0;
+    }
+}
+
+// ---- a Panel Dump from the parameters - notes §12 ------------------------------------------------
+
+static void put_bits(uint8_t * payload, size_t len, long at, int width, int v) {
+    for (int k = 0; k < width; k++) {
+        long b = at + k;
+
+        if ((size_t)(b / 7) < len) {
+            payload[b / 7] = (uint8_t)((payload[b / 7] & ~(1 << (b % 7))) | (((v >> k) & 1) << (b % 7)));
+        }
+    }
+}
+
+static void put_field(uint8_t * payload, size_t len, long base, tField f, double value) {
+    int top = (1 << f.width) - 1;
+    int v   = (int)lround(fmin(top, fmax(0.0, value)));
+
+    put_bits(payload, len, base + ((long)f.offset * 7) + f.bit, f.width, f.inverted ? (top - v) : v);
+}
+
+// an oscillator's pitch as the octave switch and Frequency set_pitch() reads
+static void put_pitch(uint8_t * p, size_t len, long base, double total, tField octave, const tField * freq, double span) {
+    int    oct = field(p, len, base, octave);   // the switch where it is, if Frequency can reach the pitch from there
+    double f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
+
+    if ((freq == NULL) || (f < 0.0) || (f > FULL)) {
+        oct = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + 3.0));
+        f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
+    }
+    put_field(p, len, base, octave, oct);
+
+    if (freq != NULL) {
+        put_field(p, len, base, *freq, fmin(FULL, fmax(0.0, f)));
+    }
+}
+
+static bool moved(const double n[kVyParamCount], const double was[kVyParamCount], uint32_t id) {
+    return fabs(n[id] - was[id]) > 1e-9;
+}
+
+static double osc_total(const double n[kVyParamCount], uint32_t semi, uint32_t detune) {
+    return current_plain(n, semi) + ((current_plain(n, detune) - 64.0) / 128.0);
+}
+
+static void put_level(uint8_t * p, size_t len, long base, double level, tField levelField, tField onField) {
+    if (level > 0.0) {
+        put_field(p, len, base, levelField, level * VOYAGER_STEPS);
+    }
+    put_field(p, len, base, onField, level > 0.0);
+}
+
+static const uint32_t kCarried[] = {
+    kVyParamOsc1Width,    kVyParamOsc2Width,    kVyParamOsc3Wave,     kVyParamOsc3Shape,   kVyParamOsc1Semitone,    kVyParamOsc1Detune,
+    kVyParamOsc2Semitone, kVyParamOsc2Detune,   kVyParamOsc3Semitone, kVyParamOsc3Detune,  kVyParamOsc3Keytrack,    kVyParamOsc3Range,
+    kVyParamOscSync,      kVyParamOscFm,        kVyParamOsc1Level,    kVyParamOsc2Level,   kVyParamOsc3Level,       kVyParamNoiseLevel,    kVyParamExtLevel,
+    kVyParamCutoff,       kVyParamResonance,    kVyParamFilterType,   kVyParamSpacing,     kVyParamFilterEnvAmount, kVyParamFilterKeytrack,
+    kVyParamEnvFAttack,   kVyParamEnvFDecay,    kVyParamEnvFSustain,  kVyParamEnvFRelease, kVyParamEnvAAttack,      kVyParamEnvADecay,
+    kVyParamEnvASustain,  kVyParamEnvARelease,  kVyParamReleaseOn,    kVyParamGlideOn,     kVyParamVoyGlideMode,    kVyParamKbMode,
+    kVyParamFilterAPoles, kVyParamFilterBPoles, kVyParamLfoSync,      kVyParamMwSource,    kVyParamMwDest,          kVyParamMwShaping,
+    kVyParamMwAmount,     kVyParamPedSource,    kVyParamPedDest,      kVyParamPedShaping,  kVyParamPedAmount,       kVyParamPgmMwSource,
+    kVyParamPgmMwDest,    kVyParamPgmPedSource, kVyParamPgmPedDest,   kVyParamGlideRate,   kVyParamLfo1Speed,       kVyParamBendUp,
+    kVyParamBendDown,     kVyParamVolume,       kVyParamTsGateSwitch, kVyParamTsGateCtrl,  kVyParamTsGatePolarity,  kVyParamTsGateLfo,
+    kVyParamTsMemory,     kVyParamTsMemModBus,  kVyParamTsGateLevel,
+};
+
+bool vy_voyager_carries(uint32_t id) {
+    if (((id >= kVyParamTsxDest) && (id <= kVyParamTsaAmount)) || ((id >= kVyParamPot1Source) && (id < kVyParamPot1Source + 16))) {
+        return true;
+    }
+
+    for (size_t i = 0; i < (sizeof(kCarried) / sizeof(kCarried[0])); i++) {
+        if (kCarried[i] == id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool vy_voyager_is_panel(const uint8_t * data, size_t len) {
+    return (len == PANEL_LENGTH) && is_dump(data, len, PANEL_LENGTH, 0x02);
+}
+
+static void put_name(uint8_t * p, size_t len, long base, const char * name) {
+    char lines[NAME_CHARACTERS];
+    int  n     = (int)strlen(name);
+    int  split = n;
+
+    memset(lines, ' ', sizeof(lines));
+
+    if (n > NAME_LINE) {            // two lines of 12: break at the last space that fits
+        for (split = NAME_LINE; (split > 0) && (name[split] != ' '); split--) {
+        }
+
+        split = (split == 0) ? NAME_LINE : split;
+    }
+
+    for (int i = 0; (i < split) && (i < NAME_LINE); i++) {
+        lines[i] = name[i];
+    }
+
+    for (int i = split + ((split < n) && (name[split] == ' ')), k = NAME_LINE; (i < n) && (k < NAME_CHARACTERS); i++, k++) {
+        lines[k] = name[i];
+    }
+
+    for (int i = 0; i < NAME_CHARACTERS; i++) {
+        int c = ((unsigned char)lines[i] >= 32) && ((unsigned char)lines[i] < 127) ? (unsigned char)lines[i] : ' ';
+
+        put_bits(p, len, base + (NAME_OFFSET * 7) + (8L * i), 8, c);
+    }
+}
+
+void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    static const int kRawOfPoles[4]     = {0, 2, 1, 3};
+    static const int kBendSemitones[10] = {0, 2, 3, 4, 5, 7, 12, 19, 24, 31};
+    uint8_t *        p                  = panel + 1;
+    size_t           len                = PANEL_LENGTH - 2;
+    long             base               = -7;
+    const tField *   gated[5]           = {&kExtLevel, &kOsc1Level, &kOsc2Level, &kOsc3Level, &kNoiseLevel};
+    int              gateSwitch         = (int)lround(current_plain(n, kVyParamTsGateSwitch));
+    double           was[kVyParamCount];
+    char             wasName[VY_SOUND_NAME_LENGTH + 1];
+
+    decode(p, len, base, was, wasName);   // notes §12: only what differs from the Voyager's own is written
+
+    if (moved(n, was, kVyParamOsc1Width)) {
+        put_field(p, len, base, kOsc1Wave, current_plain(n, kVyParamOsc1Width));
+    }
+
+    if (moved(n, was, kVyParamOsc2Width)) {
+        put_field(p, len, base, kOsc2Wave, current_plain(n, kVyParamOsc2Width));
+    }
+
+    if (moved(n, was, kVyParamOsc3Wave)) {
+        put_field(p, len, base, kOsc3Wave, current_plain(n, kVyParamOsc3Wave));
+    }
+
+    if (moved(n, was, kVyParamOsc1Semitone) || moved(n, was, kVyParamOsc1Detune)) {
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc1Semitone, kVyParamOsc1Detune), kOsc1Octave, NULL, 0.0);
+    }
+
+    if (moved(n, was, kVyParamOsc2Semitone) || moved(n, was, kVyParamOsc2Detune)) {
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc2Semitone, kVyParamOsc2Detune), kOsc2Octave, &kOsc2Freq, OSC2_FREQ_SEMITONES);
+    }
+
+    if (moved(n, was, kVyParamOsc3Semitone) || moved(n, was, kVyParamOsc3Detune)) {
+        put_pitch(p, len, base, osc_total(n, kVyParamOsc3Semitone, kVyParamOsc3Detune), kOsc3Octave, &kOsc3Freq, OSC3_FREQ_SEMITONES);
+    }
+
+    if (moved(n, was, kVyParamOsc3Keytrack)) {
+        put_field(p, len, base, kOsc3Kb, current_plain(n, kVyParamOsc3Keytrack));
+    }
+
+    if (moved(n, was, kVyParamOsc3Range)) {
+        put_field(p, len, base, kOsc3Range, current_plain(n, kVyParamOsc3Range));
+    }
+
+    if (moved(n, was, kVyParamOscSync)) {
+        put_field(p, len, base, kOscSync, current_plain(n, kVyParamOscSync));
+    }
+
+    if (moved(n, was, kVyParamOscFm)) {
+        put_field(p, len, base, kOscFm, current_plain(n, kVyParamOscFm));
+    }
+
+    for (int a = 0; a < 3; a++) {
+        for (int k = 0; k < 4; k++) {
+            uint32_t id = kVyParamTsxDest + (uint32_t)((4 * a) + k);
+
+            if (moved(n, was, id)) {
+                put_field(p, len, base, kTouch[a][k], current_plain(n, id));
+            }
+        }
+    }
+
+    // vyPlugin notes §107: a turned-over mixer channel that is off holds the Touch Gate's level
+    if ((gateSwitch >= 7) && (gateSwitch <= 11) && (moved(n, was, kVyParamTsGateLevel) || moved(n, was, kVyParamTsGateSwitch))) {
+        put_field(p, len, base, *gated[gateSwitch - 7], current_plain(n, kVyParamTsGateLevel) * VOYAGER_STEPS);
+    }
+
+    if (moved(n, was, kVyParamTsGateSwitch)) {
+        put_field(p, len, base, kTsGateSwitch, gateSwitch);
+    }
+
+    if (moved(n, was, kVyParamTsGateCtrl)) {
+        put_field(p, len, base, kTsGateCtrl, current_plain(n, kVyParamTsGateCtrl));
+    }
+
+    if (moved(n, was, kVyParamTsGatePolarity)) {
+        put_field(p, len, base, kTsGatePolarity, current_plain(n, kVyParamTsGatePolarity));
+    }
+
+    if (moved(n, was, kVyParamTsGateLfo)) {
+        put_field(p, len, base, kTsGateLfo, current_plain(n, kVyParamTsGateLfo));
+    }
+
+    if (moved(n, was, kVyParamTsMemory)) {
+        put_field(p, len, base, kTsMemory, current_plain(n, kVyParamTsMemory));
+    }
+
+    if (moved(n, was, kVyParamTsMemModBus)) {
+        put_field(p, len, base, kTsMemModBus, current_plain(n, kVyParamTsMemModBus));
+    }
+    static const uint32_t kLevelIds[5] = {kVyParamOsc1Level, kVyParamOsc2Level, kVyParamOsc3Level, kVyParamNoiseLevel, kVyParamExtLevel};
+    const tField *        levels[5]    = {&kOsc1Level, &kOsc2Level, &kOsc3Level, &kNoiseLevel, &kExtLevel};
+    const tField *        ons[5]       = {&kOsc1On, &kOsc2On, &kOsc3On, &kNoiseOn, &kExtOn};
+
+    for (int i = 0; i < 5; i++) {
+        if (moved(n, was, kLevelIds[i])) {
+            put_level(p, len, base, current_plain(n, kLevelIds[i]), *levels[i], *ons[i]);
+        }
+    }
+
+    if (moved(n, was, kVyParamCutoff)) {
+        put_field(p, len, base, kCutoff, current_plain(n, kVyParamCutoff));
+    }
+
+    if (moved(n, was, kVyParamResonance)) {
+        put_field(p, len, base, kResonance, current_plain(n, kVyParamResonance));
+    }
+
+    if (moved(n, was, kVyParamFilterType)) {
+        put_field(p, len, base, kFilterMode, current_plain(n, kVyParamFilterType));
+    }
+
+    if (moved(n, was, kVyParamSpacing)) {
+        put_field(p, len, base, kSpacing, current_plain(n, kVyParamSpacing));
+    }
+
+    if (moved(n, was, kVyParamFilterEnvAmount)) {
+        put_field(p, len, base, kEnvAmount, current_plain(n, kVyParamFilterEnvAmount) * VOYAGER_STEPS);
+    }
+
+    if (moved(n, was, kVyParamFilterKeytrack)) {
+        put_field(p, len, base, kKeyAmount, (current_plain(n, kVyParamFilterKeytrack) - 64.0) * FULL / 32.0);
+    }
+
+    if (moved(n, was, kVyParamEnvFAttack)) {
+        put_field(p, len, base, kFAttack, inverse(attack_dial, current_plain(n, kVyParamEnvFAttack)));
+    }
+
+    if (moved(n, was, kVyParamEnvFDecay)) {
+        put_field(p, len, base, kFDecay, inverse(decay_dial, current_plain(n, kVyParamEnvFDecay)));
+    }
+
+    if (moved(n, was, kVyParamEnvFSustain)) {
+        put_field(p, len, base, kFSustain, current_plain(n, kVyParamEnvFSustain) * FULL / 127.0);
+    }
+
+    if (moved(n, was, kVyParamEnvFRelease)) {
+        put_field(p, len, base, kFRelease, inverse(release_dial, current_plain(n, kVyParamEnvFRelease)));
+    }
+
+    if (moved(n, was, kVyParamEnvAAttack)) {
+        put_field(p, len, base, kAAttack, inverse(attack_dial, current_plain(n, kVyParamEnvAAttack)));
+    }
+
+    if (moved(n, was, kVyParamEnvADecay)) {
+        put_field(p, len, base, kADecay, inverse(decay_dial, current_plain(n, kVyParamEnvADecay)));
+    }
+
+    if (moved(n, was, kVyParamEnvASustain)) {
+        put_field(p, len, base, kASustain, current_plain(n, kVyParamEnvASustain) * FULL / 127.0);
+    }
+
+    if (moved(n, was, kVyParamEnvARelease)) {
+        put_field(p, len, base, kARelease, inverse(release_dial, current_plain(n, kVyParamEnvARelease)));
+    }
+
+    if (moved(n, was, kVyParamReleaseOn)) {
+        put_field(p, len, base, kReleaseOn, current_plain(n, kVyParamReleaseOn));
+    }
+
+    if (moved(n, was, kVyParamGlideOn)) {
+        put_field(p, len, base, kGlideOn, current_plain(n, kVyParamGlideOn));
+    }
+
+    if (moved(n, was, kVyParamVoyGlideMode)) {
+        put_field(p, len, base, kGlideMode, current_plain(n, kVyParamVoyGlideMode));
+    }
+
+    if (moved(n, was, kVyParamKbMode)) {
+        put_field(p, len, base, kKbMode, current_plain(n, kVyParamKbMode));
+    }
+    int a = kRawOfPoles[(int)lround(current_plain(n, kVyParamFilterAPoles)) & 3];
+    int b = kRawOfPoles[(int)lround(current_plain(n, kVyParamFilterBPoles)) & 3];
+
+    if (moved(n, was, kVyParamFilterAPoles)) {
+        put_field(p, len, base, kAPoles, a);
+    }
+
+    if (moved(n, was, kVyParamFilterBPoles)) {
+        put_field(p, len, base, kBPoles0, b & 1);
+        put_field(p, len, base, kBPoles1, b >> 1);
+    }
+
+    if (moved(n, was, kVyParamLfoSync)) {
+        put_field(p, len, base, kLfoSync, current_plain(n, kVyParamLfoSync));
+    }
+
+    if (moved(n, was, kVyParamMwSource)) {
+        put_field(p, len, base, kMwSource, current_plain(n, kVyParamMwSource));
+    }
+
+    if (moved(n, was, kVyParamMwDest)) {
+        put_field(p, len, base, kMwDest, current_plain(n, kVyParamMwDest));
+    }
+
+    if (moved(n, was, kVyParamMwShaping)) {
+        put_field(p, len, base, kMwShaping, current_plain(n, kVyParamMwShaping));
+    }
+
+    if (moved(n, was, kVyParamMwAmount)) {
+        put_field(p, len, base, kMwAmount, current_plain(n, kVyParamMwAmount));
+    }
+
+    if (moved(n, was, kVyParamPedSource)) {
+        put_field(p, len, base, kPedSource, current_plain(n, kVyParamPedSource));
+    }
+
+    if (moved(n, was, kVyParamPedDest)) {
+        put_field(p, len, base, kPedDest, current_plain(n, kVyParamPedDest));
+    }
+
+    if (moved(n, was, kVyParamPedShaping)) {
+        put_field(p, len, base, kPedShaping, current_plain(n, kVyParamPedShaping));
+    }
+
+    if (moved(n, was, kVyParamPedAmount)) {
+        put_field(p, len, base, kPedAmount, current_plain(n, kVyParamPedAmount));
+    }
+
+    if (moved(n, was, kVyParamPgmMwSource)) {
+        put_field(p, len, base, kPgmMwSrc, current_plain(n, kVyParamPgmMwSource));
+    }
+
+    if (moved(n, was, kVyParamPgmMwDest)) {
+        put_field(p, len, base, kPgmMwDest, current_plain(n, kVyParamPgmMwDest));
+    }
+
+    if (moved(n, was, kVyParamPgmPedSource)) {
+        put_field(p, len, base, kPgmPedSrc, current_plain(n, kVyParamPgmPedSource));
+    }
+
+    if (moved(n, was, kVyParamPgmPedDest)) {
+        put_field(p, len, base, kPgmPedDest, current_plain(n, kVyParamPgmPedDest));
+    }
+
+    for (int m = 0; m < 4; m++) {
+        for (int k = 0; k < 4; k++) {
+            uint32_t id = kVyParamPot1Source + (uint32_t)((4 * m) + k);
+
+            if (moved(n, was, id)) {
+                put_field(p, len, base, kPotMap[m][k], current_plain(n, id));
+            }
+        }
+    }
+
+    if (moved(n, was, kVyParamGlideRate)) {
+        put_field(p, len, base, kGlideRate, current_plain(n, kVyParamGlideRate) * VOYAGER_STEPS);
+    }
+
+    if (moved(n, was, kVyParamLfo1Speed)) {
+        put_field(p, len, base, kLfoRate, current_plain(n, kVyParamLfo1Speed) * VOYAGER_STEPS);
+    }
+
+    for (int which = 0; which < 2; which++) {
+        double want = current_plain(n, which ? kVyParamBendDown : kVyParamBendUp);
+        int    best = 0;
+
+        if (!moved(n, was, which ? kVyParamBendDown : kVyParamBendUp)) {
+            continue;
+        }
+
+        for (int i = 1; i < 10; i++) {
+            best = (fabs(kBendSemitones[i] - want) < fabs(kBendSemitones[best] - want)) ? i : best;
+        }
+
+        put_field(p, len, base, which ? kBendDown : kBendUp, best);
+    }
+
+    if (moved(n, was, kVyParamVolume)) {
+        put_field(p, len, base, kVolume, current_plain(n, kVyParamVolume) * VOYAGER_STEPS);
+    }
+
+    if ((name != NULL) && (strcasecmp(name, wasName) != 0)) {
+        put_name(p, len, base, name);
     }
 }

@@ -53,6 +53,18 @@ double vy_voyager_release_off(double dial);
 // One controller and its value from the Voyager: the parameters it moves, as normalized values. Returns how many.
 int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int control, int value, uint32_t ids[VY_VOYAGER_CC_MAX], double normalized[VY_VOYAGER_CC_MAX]);
 
+// notes §12: a Panel Dump (F0 04 01 <id> 02 ... F7) of the sound, written over panel, which holds the Voyager's
+// own Panel Dump on entry so that everything the plug-in does not model stays as the instrument has it
+#define VY_VOYAGER_PANEL_LENGTH    (149)
+bool vy_voyager_is_panel(const uint8_t * data, size_t len);
+void vy_voyager_to_panel(const double normalized[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]);
+bool vy_voyager_carries(uint32_t id);    // the parameter is one of the Voyager's own, which a Panel Dump holds
+
+// notes §11: a parameter as the Voyager panel's own controller messages (status, control, value), the reverse of
+// vy_voyager_cc; 0 if the Voyager has no controller for it
+#define VY_VOYAGER_CC_OUT_MAX    (4)
+int vy_voyager_cc_out(const double current[kVyParamCount], uint32_t id, int channel, uint8_t out[VY_VOYAGER_CC_OUT_MAX][3]);
+
 int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS][kVyParamCount], char names[VY_VOYAGER_PRESETS][VY_SOUND_NAME_LENGTH + 1], bool have[VY_VOYAGER_PRESETS]);
 
 #endif // __VY_VOYAGER_H__
