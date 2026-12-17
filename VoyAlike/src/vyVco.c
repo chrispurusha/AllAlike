@@ -1,0 +1,201 @@
+/*
+ * VoyAlike - the oscillator: the Voyager's Wave as a shape that follows the dial.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+ * even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If
+ * not, see <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/vyVco.md - "// notes §k" refers there.
+
+#include <math.h>
+#include <stdbool.h>
+
+#include "vyVco.h"
+
+// notes §2: each law a polynomial in x = Wave / 16383, highest power first
+static const double kTrough[] = {1.07617822, -1.59882088, 0.476298246};
+static const double kFall[]   = {-242.836253, 208.115582, -42.5860229, -6.16122809, 2.12771199};
+static const double kRiseA[]  = {-0.889502311, -7.02069818, 2.13171832, 2.18983405};
+static const double kRiseB[]  = {107.985305, -419.158192, 624.265335, -436.363803, 136.722383, -13.4711474};
+static const double kTop[]    = {-41.3638846, 119.257502, -124.441653, 53.5028937, -5.46325065};
+static const double kRound[]  = {-3.74811385, 1.4319126, 0.192142857};   // notes §3
+
+#define TOP_PER_X        (1.405035)       // notes §2: the flat top's length, linear from x = 0.338
+#define TOP_AT_ZERO      (-0.474969)
+#define CHANGE_FROM      (0.328145028)    // notes §2: Wave 5376-6144, the triangle's laws handing over to the saw's
+#define CHANGE_TO        (0.37502289)
+#define TROUGH_LAST_X    (0.42)
+
+static double poly(const double * c, int n, double x) {
+    double y = 0.0;
+
+    for (int i = 0; i < n; i++) {
+        y = (y * x) + c[i];
+    }
+
+    return y;
+}
+
+#define POLY(c, x)    poly((c), (int)(sizeof(c) / sizeof((c)[0])), (x))
+
+// the mean of u^n along a straight line from u0 to u1
+static double mean_power(double u0, double u1, int n) {
+    if (fabs(u1 - u0) < 1e-9) {
+        return pow(u0, n);
+    }
+    return (pow(u1, n + 1) - pow(u0, n + 1)) / ((n + 1) * (u1 - u0));
+}
+
+static double smooth_step(double a) {
+    a = fmin(1.0, fmax(0.0, a));
+    return a * a * (3.0 - (2.0 * a));
+}
+
+// the cycle before the rounding, the trough at 0
+static double raw_at(const tVyVcoShape * s, double t) {
+    if (t < s->trough) {
+        return s->fall * (1.0 - (t / s->trough));
+    }
+
+    if (t < s->topStart) {
+        return s->rise * (t - s->trough) / (s->topStart - s->trough);
+    }
+    return s->top;
+}
+
+// notes §3: u - k u^3 on the cycle scaled to +-1 about its mean, then its own mean off and its rms put back
+static double shaped(const tVyVcoShape * s, double raw) {
+    double u = (raw - s->mean) / s->span;
+
+    return s->gain * ((u - (s->round * u * u * u)) - s->gMean);
+}
+
+static double shaped_slope(const tVyVcoShape * s, double raw, double rawSlope) {
+    double u = (raw - s->mean) / s->span;
+
+    return s->gain * (1.0 - (3.0 * s->round * u * u)) * rawSlope / s->span;
+}
+
+void vy_vco_shape(tVyVcoShape * s, double wave) {
+    if ((s->span > 0.0) && (wave == s->wave)) {
+        return;
+    }
+    double x         = fmin(1.0, fmax(0.0, wave / 16383.0));
+    double blend     = smooth_step((x - CHANGE_FROM) / (CHANGE_TO - CHANGE_FROM));
+
+    s->wave     = wave;
+    s->trough   = (x < TROUGH_LAST_X) ? fmax(0.0, POLY(kTrough, x)) : 0.0;
+    s->topStart = 1.0 - fmax(0.0, (TOP_PER_X * x) + TOP_AT_ZERO);
+    s->fall     = fmax(0.0, POLY(kFall, fmin(x, CHANGE_TO)));
+    s->rise     = ((1.0 - blend) * POLY(kRiseA, x)) + (blend * POLY(kRiseB, x));
+    s->top      = POLY(kTop, fmax(x, CHANGE_FROM));
+    s->round    = POLY(kRound, x) * (1.0 - blend);
+
+    if (s->topStart <= s->trough) {
+        s->topStart = s->trough + 1e-6;
+    }
+    double q         = 1.0 - s->topStart;
+    double hi        = fmax(fmax(0.0, s->rise), (s->trough > 0.0) ? s->fall : 0.0);
+    double lo        = fmin(0.0, s->rise);
+
+    hi          = (q > 0.0) ? fmax(hi, s->top) : hi;
+    lo          = (q > 0.0) ? fmin(lo, s->top) : lo;
+
+    s->mean     = (0.5 * s->fall * s->trough) + (0.5 * s->rise * (s->topStart - s->trough)) + (s->top * q);
+    s->span     = fmax(fmax(hi - s->mean, s->mean - lo), 1e-6);
+    s->gMean    = 0.0;
+    s->gain     = 1.0;
+
+    // notes §3: the rounding's mean and rms worked out exactly over the three straight pieces, in units of span
+    double seg[3][3] = {
+        {s->trough,               s->fall,     0.0},
+        {s->topStart - s->trough,     0.0, s->rise},
+        {q,                       s->top,  s->top },
+    };
+    double g1 = 0.0, g2 = 0.0, r2 = 0.0, k = s->round;
+
+    for (int i = 0; i < 3; i++) {
+        double len = seg[i][0];
+
+        if (len <= 0.0) {
+            continue;
+        }
+        double u0 = (seg[i][1] - s->mean) / s->span, u1 = (seg[i][2] - s->mean) / s->span;
+
+        g1 += len * (mean_power(u0, u1, 1) - (k * mean_power(u0, u1, 3)));
+        g2 += len * (mean_power(u0, u1, 2) - (2.0 * k * mean_power(u0, u1, 4)) + (k * k * mean_power(u0, u1, 6)));
+        r2 += len * mean_power(u0, u1, 2);
+    }
+
+    double var       = g2 - (g1 * g1);
+
+    s->gMean = g1;
+    s->gain  = (var > 1e-12) ? (s->span * sqrt(r2 / var)) : 1.0;   // the plain cycle's rms
+}
+
+// notes §4: two-point polyBLEP for a step, and its integral for a change of slope; x in samples from the break
+static double blep(double x) {
+    if ((x <= -1.0) || (x >= 1.0)) {
+        return 0.0;
+    }
+    return (x < 0.0) ? (0.5 * (x + 1.0) * (x + 1.0)) : (0.5 * ((2.0 * x) - (x * x) - 1.0));
+}
+
+static double blamp(double x) {
+    if ((x <= -1.0) || (x >= 1.0)) {
+        return 0.0;
+    }
+    return (x < 0.0) ? ((x + 1.0) * (x + 1.0) * (x + 1.0) / 6.0) : ((1.0 / 6.0) + (0.5 * ((x * x) - (x * x * x / 3.0) - x)));
+}
+
+static double from_break(double t, double at, double dt) {
+    double d = t - at;
+
+    d -= (d > 0.5) ? 1.0 : 0.0;
+    d += (d <= -0.5) ? 1.0 : 0.0;
+    return d / dt;
+}
+
+static double corner(double t, double at, double dt, double step, double slopeStep) {
+    double x = from_break(t, at, dt);
+
+    return (step * blep(x)) + (slopeStep * dt * blamp(x));
+}
+
+float vy_vco_sample(const tVyVcoShape * s, double phase, double increment) {
+    double t          = phase - floor(phase);
+    double dt         = fmin(0.5, fmax(1e-9, increment));
+    double y          = shaped(s, raw_at(s, t));
+
+    bool   hasTop     = s->topStart < 1.0;
+    bool   hasFall    = s->trough > 0.0;
+    double riseSlope  = s->rise / (s->topStart - s->trough);
+    double fallSlope  = hasFall ? (-s->fall / s->trough) : 0.0;
+
+    // the drop at the cycle's start: from the top (or the rise's end) to the fall (or the trough)
+    double endRaw     = hasTop ? s->top : s->rise;
+    double endSlope   = hasTop ? 0.0 : riseSlope;
+    double startRaw   = hasFall ? s->fall : 0.0;
+    double startSlope = hasFall ? fallSlope : riseSlope;
+
+    y += corner(t, 0.0, dt, shaped(s, startRaw) - shaped(s, endRaw),
+                shaped_slope(s, startRaw, startSlope) - shaped_slope(s, endRaw, endSlope));
+
+    if (hasFall) {
+        y += corner(t, s->trough, dt, 0.0, shaped_slope(s, 0.0, riseSlope) - shaped_slope(s, 0.0, fallSlope));
+    }
+
+    if (hasTop) {
+        y += corner(t, s->topStart, dt, shaped(s, s->top) - shaped(s, s->rise), 0.0 - shaped_slope(s, s->rise, riseSlope));
+    }
+    return (float)y;
+}
