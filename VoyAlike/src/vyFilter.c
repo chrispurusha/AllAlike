@@ -28,6 +28,9 @@
 #define CORNER_OCT_PER_2048    (1.23015)
 #define CORNER_BEND            (-0.00164)
 #define CORNER_CUBE            (-0.00448)
+#define CORNER_LOW_FROM        (-2.0)             // notes §12: below Cutoff 4096 the corner falls faster
+#define CORNER_LOW_CENTS       (14.39)
+#define CORNER_LOW_RATE        (1.621)
 
 // notes §3
 #define FEEDBACK_PER_2048      (0.662)
@@ -57,9 +60,11 @@ static double ladder_pole(double * state, double g, double x) {
 
 // notes §2: the corner, where four equal poles are 12 dB down and the loop rings
 double vy_filter_oscillation_hz(double cutoff) {
-    double x = ((cutoff * DIAL_TO_VOYAGER) - 8192.0) / 2048.0;
+    double x   = ((cutoff * DIAL_TO_VOYAGER) - 8192.0) / 2048.0;
 
-    return pow(2.0, CORNER_LOG2_AT_MID + (CORNER_OCT_PER_2048 * x) + (CORNER_BEND * x * x) + (CORNER_CUBE * x * x * x));
+    double low = (x < CORNER_LOW_FROM) ? ((CORNER_LOW_CENTS / 1200.0) * (exp(CORNER_LOW_RATE * (CORNER_LOW_FROM - x)) - 1.0)) : 0.0;
+
+    return pow(2.0, CORNER_LOG2_AT_MID + (CORNER_OCT_PER_2048 * x) + (CORNER_BEND * x * x) + (CORNER_CUBE * x * x * x) - low);
 }
 
 double vy_filter_feedback(double resonance) {

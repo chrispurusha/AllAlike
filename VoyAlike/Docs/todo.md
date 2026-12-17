@@ -3,7 +3,6 @@
 One line per item.
 
 ## Measure
-- Filter: the cutoff law below 6000 (the rig's low end meets it)
 - Filter: self-oscillation falls at the top alike at every tap (-0.4/-0.7/-1.1/-1.9 dB at 3.6/5.4/7.8/11.1 kHz), the open filter does not - a loss in the loop, not modelled (vyPlugin notes §96)
 - Filter: Env Amount is centred on 64 in the code, a Voyager preset's middle (8192) arrives as 63.5 - 0.05 octave low
 - Filter: the cutoff-dependent level (+0.7 dB at 6144, -0.6 dB at 16383) - rig or filter?
@@ -35,6 +34,17 @@ One line per item.
 - The envelopes' gate sources (F.Env Gate / V.Env Gate in the dump, SynthPatchLibEdit's layout): 0 in 111 presets, 1 in 12 (P067, P073, P074 ...), S&H in P038/P049, MIDI Clock for the filter in P007/P008, 6/7 in P124 - none modelled; what each value does on the Voyager is to measure (the TM-1 sends clock)
 - The PGM sources noise, smoothed S&H, osc 1 and osc 2: their bus scale is unmeasured (On and the envelopes are, vyPlugin notes §100)
 - The preset A/B (private tools): rerun the bank and the blame after each change; the worst left are in the private rank file
+
+## Off the Pulse 2 (owner 2026-12-17: the Voyager's own mechanisms wherever the Pulse 2's are still there), in order
+- Bus into WAVE: the On source reads 87 dial units on the Voyager, the bank's LFO and osc 3 sounds prefer 63.5 - find which source level is off; whether modulation stops short of Wave's top (vyPlugin notes §104)
+- Spacing bus at full amount: the Voyager goes 280 cents past the dial's top, the plug-in does not (notes §104)
+- Pitch: the plug-in plays about 34 cents sharp of the Voyager (Voyager 8' at note 60 = 128.3 Hz); osc 2's centre sits 6.5 cents off osc 1 on the Voyager (notes §105)
+- Envelopes: the Pulse 2's generator (dials 0-127, its time tables, sustain curve, volume table) with the Voyager's times mapped onto it - a generator of the Voyager's own, in its 14-bit times
+- LFO: the Pulse 2's ten shapes and phases; the Voyager's LFO gives triangle, square and S&H to the busses, its rate law and sync
+- Filter modes: LP12/BP12/HP12 are the Pulse 2's mixes (vyFilter notes §5); the Voyager has its pole switches and HP/LP mode
+- Oscillators: the Pulse 2's pitch gains (kPitchGainDb) and its unison, para and gated pulse shapes; the drive curves; the arpeggiator - keep only what a Voyager does, the rest hidden
+- The engine's 0-127 modulation scale and mod matrix: on the Voyager's 14-bit values (vyPlugin notes §77)
+- Hardware link, Backup, Store to Slot and the sound format still speak the Pulse 2 (vyHardware notes, vyPatch notes §10); the MIDI channel pref is still `pulse2Channel`
 
 ## Build
 - 1-2 Sync's restart is not band-limited (vyPlugin notes §101)

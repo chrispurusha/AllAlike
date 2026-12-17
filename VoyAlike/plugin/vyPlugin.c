@@ -1,5 +1,5 @@
 /*
- * VoyAlike - a reproduction inspired by the Waldorf Pulse 2, as a plug-in.
+ * VoyAlike - a reproduction inspired by the Moog Voyager, as a plug-in.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -92,11 +92,21 @@ static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0
 #define POT_KEY_LOW                      (36.0)
 #define POT_KEY_SPAN                     (61.0)
 #define BUS_DIAL_UNITS                   (63.5)
-#define BUS_CUTOFF_STEPS                 (50.0)  // notes §89, §98: peak, at full amount above the dead zone
-#define BUS_CUTOFF_FLOOR                 (-58.8) // notes §89: a bus pushes the cutoff no further: -4.0 octaves
-#define BUS_CUTOFF_TOP                   (50.6)  // and +3.45
-#define BUS_OSC3_SCALE                   (-0.83) // notes §89: osc 3 as a source, against the LFO, the other way up
-#define BUS_OSC3_TRI_OFFSET              (0.44)  // notes §89: the triangle sits low; gone by BUS_OSC3_TRI_WAVE
+#define BUS_WAVE_UNITS                   (63.5)    // notes §104: Wave's dial units for each unit of bus
+#define BUS_LFO_UNITS                    (60.1)    // notes §104: LFO Rate's, and the most the bus takes it to
+#define BUS_LFO_TOP                      (113.3)
+#define BUS_LEVEL_GAIN                   (0.577)   // notes §104: a level destination's most, as a share of its dial
+#define BUS_LEVEL_KNEE                   (0.232)
+#define BUS_RESO_UNITS                   (32.1)    // notes §104: Resonance's dial units for each unit of bus
+#define BUS_PAN_UP_DB                    (5.08)    // notes §104: the side the bus turns towards, and its knee
+#define BUS_PAN_UP_KNEE                  (0.357)
+#define BUS_PAN_DOWN_DB                  (-14.08)  // and the other side
+#define BUS_PAN_DOWN_KNEE                (0.687)
+#define BUS_CUTOFF_STEPS                 (50.0)    // notes §89, §98: peak, at full amount above the dead zone
+#define BUS_CUTOFF_FLOOR                 (-58.8)   // notes §89: a bus pushes the cutoff no further: -4.0 octaves
+#define BUS_CUTOFF_TOP                   (50.6)    // and +3.45
+#define BUS_OSC3_SCALE                   (-0.83)   // notes §89: osc 3 as a source, against the LFO, the other way up
+#define BUS_OSC3_TRI_OFFSET              (0.44)    // notes §89: the triangle sits low; gone by BUS_OSC3_TRI_WAVE
 #define BUS_OSC3_TRI_WAVE                (4800.0)
 #define SMOOTH_SH_SECONDS                (0.05)
 #define CONTROL_GLIDE_SECONDS            (0.015)   // notes §7
@@ -397,15 +407,18 @@ typedef struct tVyPlugin_ {
     _Atomic int        wantPreset;     // a program change waiting for the fade
     // notes §79: the Voyager's busses - the sample and hold, its smoothed copy, osc 3 as a source, the PGM Spacing
     double             shHeld, shSmooth, lfoPhaseWas, osc3Last, spacingMod, mod2;
+    double             busPan;                 // notes §104: the PGM bus into PAN, On's units
     bool               glideSwitch, glideFlag; // notes §82
     bool               touched[3];             // notes §88: each touch axis, once moved
     int                mainQuiet;              // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
     tSynthLibTap       tap;                    // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes held;
-    double             waveTarget[2];          // notes §77: osc 1 and 2's Wave dial, 0-16383
-    double             waveNow[2];             // gliding to it every sample
-    double             waveMod[2];             // its modulation, in the same steps
-    double             waveModNow[2];          // smoothed across the control ticks
+    double             waveTarget[3];          // notes §77: the oscillators' Wave dials, 0-16383
+    double             waveNow[3];             // gliding to it every sample
+    double             waveMod[3];             // its modulation, in the same steps
+    double             waveModNow[3];          // smoothed across the control ticks
+    double             busWave;                // notes §104: the busses into WAVE, dial units, all three oscillators
+    double             busLfo;                 // and into LFO RATE
     bool               waveSet;
     tVyVoyagerCc       cc;                     // notes §83: what the Voyager's panel controllers have said
     tSynthLibCcInState ccState;
@@ -506,6 +519,11 @@ static int32_t osc3_shape(const tVyPlugin * p) {
     return nearest;
 }
 
+// notes §77: the Wave the oscillator plays
+static double wave_with_mod(double dial, double mod) {
+    return fmax(0.0, fmin(16383.0, dial + mod));
+}
+
 static void update_dcos(tVyPlugin * p) {
     // notes §42: pitch and its modulation go on through the release, and the oscillators run from the start
     double  note   = (double)p->glidePitch / 256.0;
@@ -537,18 +555,19 @@ static void update_dcos(tVyPlugin * p) {
     p->dco[1].voyager = shape2 < SHAPE_X3PWM;
     p->waveTarget[1]  = plain(p, kVyParamOsc2Width);
     p->waveMod[1]     = VOYAGER_STEPS * p->mod[eModPulseWidth2];
+    p->dco[2].voyager = (shape3 >= 0) && (shape3 < 3);
+    p->waveTarget[2]  = p->dco[2].voyager ? plain(p, kVyParamOsc3Wave) : 0.0;   // notes §85
+    p->waveMod[2]     = p->dco[2].voyager ? (VOYAGER_STEPS * p->busWave) : 0.0;
 
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 3; k++) {
         if (!p->waveSet) {   // the first time, straight there
             p->waveNow[k]    = p->waveTarget[k];
             p->waveModNow[k] = p->waveMod[k];
         }
-        vy_vco_shape(&p->dco[k].vco, fmin(16383.0, fmax(0.0, p->waveNow[k] + p->waveModNow[k])));
+        vy_vco_shape(&p->dco[k].vco, wave_with_mod(p->waveNow[k], p->waveModNow[k]));
     }
 
     p->waveSet        = true;
-    p->dco[2].voyager = (shape3 >= 0) && (shape3 < 3);
-    vy_vco_shape(&p->dco[2].vco, p->dco[2].voyager ? plain(p, kVyParamOsc3Wave) : 0.0);   // notes §85
     set_unison(p);
 }
 
@@ -1137,6 +1156,11 @@ static double bus_source(tVyPlugin * p, int source, int pgm, double tri, double 
     }
 }
 
+// notes §104: a level as a PGM destination - the bus scales the dial, so a level at nothing stays silent
+static double bus_level(const tVyPlugin * p, uint32_t id, double v) {
+    return plain(p, id) * BUS_LEVEL_GAIN * tanh(v / BUS_ON_LEVEL / BUS_LEVEL_KNEE);
+}
+
 static void bus_into(tVyPlugin * p, int dest, int pgm, double v) {
     switch (dest) {
         case 0: p->mod[eModPitch]       += BUS_PITCH_SEMITONES * v;
@@ -1151,36 +1175,37 @@ static void bus_into(tVyPlugin * p, int dest, int pgm, double v) {
         case 3: p->mod[eModCutoff]      += fmin(BUS_CUTOFF_TOP, fmax(BUS_CUTOFF_FLOOR, BUS_CUTOFF_STEPS * v));
             return;
 
-        case 4: p->mod[eModPulseWidth1] += BUS_DIAL_UNITS * v;
-            p->mod[eModPulseWidth2]     += BUS_DIAL_UNITS * v;
+        case 4: p->mod[eModPulseWidth1] += BUS_WAVE_UNITS * v;   // notes §104: all three oscillators
+            p->mod[eModPulseWidth2]     += BUS_WAVE_UNITS * v;
+            p->busWave                  += BUS_WAVE_UNITS * v;
             return;
 
         default: break;
     }
 
     switch (pgm) {
-        case 0: p->mod[eModLfo1Speed]   += BUS_DIAL_UNITS * v;
+        case 0: p->busLfo               += BUS_LFO_UNITS * v;    // notes §104
             return;
 
-        case 1: p->mod[eModResonance]   += BUS_DIAL_UNITS * v;
+        case 1: p->mod[eModResonance]   += BUS_RESO_UNITS * v;   // notes §104
             return;
 
         case 2: p->spacingMod           += 8192.0 * v;
             return;
 
-        case 3: p->mod[eModPanning]     += BUS_DIAL_UNITS * v;
+        case 3: p->busPan               += v / BUS_ON_LEVEL;     // notes §104
             return;
 
-        case 4: p->mod[eModOsc1Level]   += 127.0 * v;
+        case 4: p->mod[eModOsc1Level]   += bus_level(p, kVyParamOsc1Level, v);   // notes §104
             return;
 
-        case 5: p->mod[eModOsc2Level]   += 127.0 * v;
+        case 5: p->mod[eModOsc2Level]   += bus_level(p, kVyParamOsc2Level, v);
             return;
 
-        case 6: p->mod[eModOsc3Level]   += 127.0 * v;
+        case 6: p->mod[eModOsc3Level]   += bus_level(p, kVyParamOsc3Level, v);
             return;
 
-        default: p->mod[eModNoiseLevel] += 127.0 * v;
+        default: p->mod[eModNoiseLevel] += bus_level(p, kVyParamNoiseLevel, v);
             return;
     }
 }
@@ -1342,6 +1367,9 @@ static void voyager_busses(tVyPlugin * p, double dt, double envF, double envA, d
     }
     p->lfoPhaseWas = phase;
     p->spacingMod  = 0.0;
+    p->busPan      = 0.0;
+    p->busWave     = 0.0;
+    p->busLfo      = 0.0;
 
     double mod1, mod2, busAmount[2];
 
@@ -1402,7 +1430,9 @@ static void control_tick(tVyPlugin * p, double dt) {
     double note       = p->lastNote;   // notes §79: the note KB Mode plays
 
     glide_step(p, dt);
-    double lfo1       = vy_lfo_step(&p->lfo1, dt, fmin(127.0, fmax(0.0, plain(p, kVyParamLfo1Speed) + p->mod[eModLfo1Speed])), plain_int(p, kVyParamLfo1Shape));
+    double lfoRate    = plain(p, kVyParamLfo1Speed) + p->mod[eModLfo1Speed];
+    double lfoBussed  = fmin(lfoRate + p->busLfo, fmax(lfoRate, BUS_LFO_TOP));   // notes §104: the bus takes it no further
+    double lfo1       = vy_lfo_step(&p->lfo1, dt, fmin(127.0, fmax(0.0, lfoBussed)), plain_int(p, kVyParamLfo1Shape));
     double lfo2       = 0.0;
 
     // notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
@@ -1502,7 +1532,7 @@ static void control_tick(tVyPlugin * p, double dt) {
         }
     }
 
-    p->delayAt      = (p->delayAt + 1) % DELAY_LINE_MS;
+    p->delayAt       = (p->delayAt + 1) % DELAY_LINE_MS;
     voyager_busses(p, dt, envF, envA, wheel, pressure);
 
     update_dcos(p);
@@ -1521,20 +1551,26 @@ static void control_tick(tVyPlugin * p, double dt) {
     double vcaIn     = envA * p->driveGate; // notes §55
     double envGain   = vy_vca_gain(vcaIn);
 
-    p->volumeTarget = volume_gain(volume / 127.0);
-    p->vcaTarget    = envGain * p->volumeTarget;   // notes §99
+    p->volumeTarget  = volume_gain(volume / 127.0);
+    p->vcaTarget     = envGain * p->volumeTarget;  // notes §99
     // notes §53: each side's VCA sees envelope x volume x sqrt(its share); a panning mod moves Pan half as far, the other way
     double right     = fmin(1.0, fmax(0.0, (plain(p, kVyParamPan) + (0.5 * p->mod[eModPanning])) / 128.0));
 
-    p->panTarget[0] = (envGain > 0.0) ? (vy_vca_gain(vcaIn * sqrt(2.0 * (1.0 - right))) / envGain) : 1.0;
-    p->panTarget[1] = (envGain > 0.0) ? (vy_vca_gain(vcaIn * sqrt(2.0 * right)) / envGain) : 1.0;
+    p->panTarget[0]  = (envGain > 0.0) ? (vy_vca_gain(vcaIn * sqrt(2.0 * (1.0 - right))) / envGain) : 1.0;
+    p->panTarget[1]  = (envGain > 0.0) ? (vy_vca_gain(vcaIn * sqrt(2.0 * right)) / envGain) : 1.0;
+    // notes §104: the PGM bus into PAN turns the two outputs apart, positive towards the left
+    double panUp     = pow(10.0, BUS_PAN_UP_DB * tanh(fabs(p->busPan) / BUS_PAN_UP_KNEE) / 20.0);
+    double panDown   = pow(10.0, BUS_PAN_DOWN_DB * tanh(fabs(p->busPan) / BUS_PAN_DOWN_KNEE) / 20.0);
+
+    p->panTarget[0] *= (p->busPan >= 0.0) ? panUp : panDown;
+    p->panTarget[1] *= (p->busPan >= 0.0) ? panDown : panUp;
     // notes §29: velocity deepens the filter envelope; it is not an offset of its own
-    p->cutoffTarget = p->cutoff
-                      + (envF * (((plain(p, kVyParamFilterEnvAmount) - 64.0 + p->mod[eModVcfEnvAmount]) * ENV_CUTOFF_PER_UNIT)
-                                 + ((plain(p, kVyParamFilterVelocity) - 64.0) * p->velocity * 127.0 / 128.0)))
-                      + p->mod[eModCutoff]
-                      + (((plain(p, kVyParamFilterKeytrack) - 64.0) / 32.0) * KEYTRACK_STEPS_PER_NOTE * (note - KEYTRACK_REFERENCE_NOTE));
-    p->cutoffTarget = fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffTarget));   // notes §86
+    p->cutoffTarget  = p->cutoff
+                       + (envF * (((plain(p, kVyParamFilterEnvAmount) - 64.0 + p->mod[eModVcfEnvAmount]) * ENV_CUTOFF_PER_UNIT)
+                                  + ((plain(p, kVyParamFilterVelocity) - 64.0) * p->velocity * 127.0 / 128.0)))
+                       + p->mod[eModCutoff]
+                       + (((plain(p, kVyParamFilterKeytrack) - 64.0) / 32.0) * KEYTRACK_STEPS_PER_NOTE * (note - KEYTRACK_REFERENCE_NOTE));
+    p->cutoffTarget  = fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffTarget));  // notes §86
     drive_gate(p, dt);
 }
 
@@ -1551,10 +1587,10 @@ static void glide_controls(tVyPlugin * p, bool jump) {
 
     double modCoeff = jump ? 1.0 : (1.0 - exp(-1.0 / (WAVE_MOD_SMOOTH_SECONDS * p->sampleRate)));
 
-    for (int i = 0; i < 2; i++) {   // notes §77
+    for (int i = 0; i < 3; i++) {   // notes §77
         p->waveNow[i]    += (p->waveTarget[i] - p->waveNow[i]) * coeff;
         p->waveModNow[i] += (p->waveMod[i] - p->waveModNow[i]) * modCoeff;
-        vy_vco_shape(&p->dco[i].vco, fmin(16383.0, fmax(0.0, p->waveNow[i] + p->waveModNow[i])));
+        vy_vco_shape(&p->dco[i].vco, wave_with_mod(p->waveNow[i], p->waveModNow[i]));
     }
 }
 
