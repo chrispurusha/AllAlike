@@ -30,7 +30,7 @@ through its shape (vyEnv notes §7) and the release's 0.068 s x 3.2^(...) (at le
 envelope's level. With the Release switch off the release follows a shorter law (§10).
 
 ## 5. Pitch and the rest
-Octave switches 32' to 1' are -36 to +24 semitones: the Voyager's 8' sounds an octave below the standard MIDI pitch (design §7, 128 Hz at note 60). Osc 2 and 3's Frequency is +-7 semitones about 8192, split into
+Octave switches 32' to 1' are -36 to +24 semitones: the Voyager's 8' sounds an octave below the standard MIDI pitch (design §7, 128 Hz at note 60). Osc 2 and 3's Frequency is +-7.26 semitones about a middle 6.5 cents above osc 1 (vyPlugin notes §113; osc 3 with KB Track off +-28.7), split into
 whole semitones and the detune (1/128 semitone a step). Osc 3's Wave picks the nearest of its three shapes (vyPlugin
 notes §76). Filter Env Amount is taken as bipolar about 8192, and KB Control Amount as 0 to 1:1 tracking - neither
 measured yet. Glide off is glide OFF; the Normal mode NORM, the legato ones FNGR. Filter poles, Ext In and the touch
@@ -113,7 +113,7 @@ themselves come back byte for byte, over their neighbours to their own values (d
 every controller sent reads back to the same values.
 
 ## 14. Osc 3's Freq range (2026-12-17)
-Osc 3's Freq reaches 28.7 semitones either side with KB Track off and 7.42 with it on (vyPlugin notes §110). The
+Osc 3's Freq reaches 28.7 semitones either side with KB Track off and 7.26 with it on (vyPlugin notes §110, §113). The
 range is chosen from the sound's KB Track when reading or writing a dump and when sending or taking controllers.
 A KB Track controller sets the pitch too, from where the Freq knob stands, so one controller may set four values
 (VY_VOYAGER_CC_MAX). Sending KB Track sends osc 3's octave switch and Freq first, for the new range.

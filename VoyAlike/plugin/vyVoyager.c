@@ -150,17 +150,27 @@ double vy_voyager_release_off(double dial) {
 }
 
 // notes §5: octave switch and Frequency (+-7 semitones) as whole semitones and the detune's 1/128 semitone steps
-#define OSC2_FREQ_SEMITONES       (7.0)  // Freq's swing either side of its middle, measured
-#define OSC3_FREQ_SEMITONES       (28.7) // vyPlugin notes §87: with KB Track off
-#define OSC3_FREQ_SEMITONES_KB    (7.42) // vyPlugin notes §110: with it on
+#define OSC2_FREQ_SEMITONES       (7.26)  // vyPlugin notes §113: Freq's swing either side of its middle
+#define OSC3_FREQ_SEMITONES       (28.7)  // vyPlugin notes §87: with KB Track off
+#define OSC3_FREQ_SEMITONES_KB    (7.26)  // vyPlugin notes §113: with it on
+#define FREQ_MIDDLE_SEMITONES     (0.065) // vyPlugin notes §113: the knob's middle, above osc 1
 
 static double osc3_span(bool keytrack) {
     return keytrack ? OSC3_FREQ_SEMITONES_KB : OSC3_FREQ_SEMITONES;
 }
+
+// a Freq knob's position as semitones, and back
+static double freq_semitones(double freq, double span) {
+    return FREQ_MIDDLE_SEMITONES + (span * (freq - 8192.0) / 8192.0);
+}
+
+static double freq_knob(double semitones, double span) {
+    return 8192.0 + ((semitones - FREQ_MIDDLE_SEMITONES) * 8192.0 / span);
+}
 #define OCTAVE_8FT    (3)             // notes §8: the octave switch's position, as dump and controller give it, at 0 semitones
 
 static void set_pitch(double normalized[kVyParamCount], uint32_t semiId, uint32_t detuneId, int octave, int freq, double span) {
-    double total = (12.0 * (octave - 3)) + ((freq < 0) ? 0.0 : (span * (freq - 8192.0) / 8192.0));
+    double total = (12.0 * (octave - 3)) + ((freq < 0) ? 0.0 : freq_semitones(freq, span));
     double semi  = round(total);
 
     set_plain(normalized, semiId, semi);
@@ -458,9 +468,9 @@ static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc,
     }
 
     if ((s->freq[osc] < 0) && (osc > 0)) {
-        s->freq[osc] = (int)fmin(FULL, fmax(0.0, 8192.0 + ((now - (12.0 * (s->octave[osc] - OCTAVE_8FT))) * 8192.0 / span)));
+        s->freq[osc] = (int)fmin(FULL, fmax(0.0, freq_knob(now - (12.0 * (s->octave[osc] - OCTAVE_8FT)), span)));
     }
-    double total = (12.0 * (s->octave[osc] - OCTAVE_8FT)) + ((osc > 0) ? (span * (s->freq[osc] - 8192.0) / 8192.0) : 0.0);
+    double total = (12.0 * (s->octave[osc] - OCTAVE_8FT)) + ((osc > 0) ? freq_semitones(s->freq[osc], span) : 0.0);
     double semi  = round(total);
     int    n     = put(ids, normalized, 0, kOscSemiId[osc], semi);
 
@@ -660,7 +670,7 @@ static int pitch_out(const double current[kVyParamCount], int osc, int channel, 
     int    octave = octave_for(current, osc, total, span);
     int    n      = switch_out(out, 0, channel, 74 + osc, octave, 80, 6);
 
-    return (osc > 0) ? knob_out(out, n, channel, (osc == 1) ? 10 : 12, 8192.0 + ((total - (12.0 * (octave - OCTAVE_8FT))) * 8192.0 / span)) : n;
+    return (osc > 0) ? knob_out(out, n, channel, (osc == 1) ? 10 : 12, freq_knob(total - (12.0 * (octave - OCTAVE_8FT)), span)) : n;
 }
 
 // a mixer channel: its level when on, and its switch
@@ -785,11 +795,11 @@ static void put_field(uint8_t * payload, size_t len, long base, tField f, double
 
 static void put_pitch(uint8_t * p, size_t len, long base, double total, tField octave, const tField * freq, double span, int want) {
     int    oct = (want >= 0) ? want : field(p, len, base, octave);   // the switch where it is, if Frequency can reach the pitch from there
-    double f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
+    double f   = freq_knob(total - (12.0 * (oct - 3)), span);
 
     if ((freq == NULL) || (f < -FREQ_EDGE) || (f > (FULL + FREQ_EDGE))) {   // notes §13: a knob at its end, by rounding just past it
         oct = (int)fmin(5.0, fmax(0.0, round(total / 12.0) + 3.0));
-        f   = 8192.0 + ((total - (12.0 * (oct - 3))) * 8192.0 / span);
+        f   = freq_knob(total - (12.0 * (oct - 3)), span);
     }
     put_field(p, len, base, octave, oct);
 

@@ -163,8 +163,9 @@ fault check and a voice's quiet test keep the old level - and tools/p2render dou
 unchanged.
 
 The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
-in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib
-synthlibHeadroom.h). It holds the step, so a project saved with the old switch reads it as 0 or -3 dB (owner: not
+in eight steps: 0, -3, -6, -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib synthlibHeadroom.h).
+VoyAlike's default is -12 dB (owner, 2026-12-17: it played too loud at -6), the other Alikes' -6; the MPC build's
+stays 0 dB. It holds the step, so a project saved with the old switch reads it as 0 or -3 dB (owner: not
 worth keeping). An instance setting, held by the host and never part of a sound; at 0 dB the loudest sounds can pass
 a host's full scale.
 
@@ -282,8 +283,8 @@ instrument has no equivalent. The accent reads the mod sources as the last contr
 
 ## 33. Oversampling
 The engine (oscillators, filter, drive) runs at 1, 2 or 4 times the host's rate, the Oversampling setting on the
-Global page (default 2 since 2026-10-24: real patches measure no different from 4, and 2 gets nearly all of 4's
-gain on a bright saw or pulse high up and on drive - findings 2026-10-24), and a 64-tap windowed-sinc decimator brings it back down; at 1 there is none. Changing it
+Global page (default 4 since 2026-12-17, owner: it sounds much better; 2 from 2026-10-24, when real patches measured
+no different from 4), and a 64-tap windowed-sinc decimator brings it back down; at 1 there is none. Changing it
 rebuilds the decimator and restarts the filter and drive from rest, so it clicks once. At lower factors the
 filter's top end is held below the oversampled rate's Nyquist, so the brightest cutoffs close in a little.
 
@@ -1252,9 +1253,7 @@ goes from 5.40 to 5.32: 9 presets better, 5 worse. Preset 1 goes from 12.5 to 10
 
 ## 110. Osc 3's Freq range follows KB Track (2026-12-17)
 §87 measured osc 3's Freq with KB Track off: 28.7 semitones either side of its middle. With KB Track on it is
-7.4, much like osc 2's. Measured on osc 3 alone (Wave 0, HI, note 48), with the octave switch at its middle position:
-81.8, 101.7, 126.1, 156.2 and 193.3 Hz at Freq 0, 4096, 8192, 12288 and 16383. That is -7.50, -3.71, +3.71 and
-+7.40 semitones, straight in the knob, so 7.42. The six octave switch positions read back within 0.2 semitone for
+7.26, the same as osc 2's (§113; first taken as 7.42 from frequencies measured against the wrong tuning). The six octave switch positions read back within 0.2 semitone for
 osc 1 and osc 3 alike. The plug-in had read every sound with KB Track on through the wider range, so a Freq away from
 its middle was too far off; a test sound at Semitone 0 came out 18 semitones from the Voyager. A sound is now read
 and written, and its controllers sent and taken, with the range its KB Track gives. Turning KB Track over keeps the
@@ -1293,3 +1292,33 @@ gives the same leftover (difference 0.01 of the peak against 0.03-0.04). The int
 (§43), so the difference is the recording, not the instrument. A narrow pulse into the open filter gives no DC step
 at the attack or the release on the Voyager, which supports §37 (the mix reaches the filter AC-coupled) with the full
 internal path.
+
+## 113. Osc 2 and osc 3's Freq knobs (2026-12-17)
+Preset 13 (Orgone Box) beat three or four times a second in the plug-in and about one and a half times on the
+Voyager. Its beat is osc 3 a fifth above osc 1, two of osc 3's cycles against three of osc 1's, so 8 cents on osc 3
+doubled it. Each oscillator alone, the plug-in's osc 2 was 8 cents flat and its osc 3 8 cents sharp.
+
+Measured on each oscillator alone (Wave 0, note 60, octave switch one above the middle, the filter open), Freq at
+every 2048 from 0 to 16383, against the tuning the notes were played in:
+- osc 2: -7.189 to +7.337 semitones from the note, a straight line within 1.1 cents: 7.265 either side of a middle
+  7.3 cents sharp;
+- osc 3, KB Track on: -7.163 to +7.355, 7.26 either side of a middle 9.0 cents sharp. Osc 3 at the middle position
+  of the octave switch, note 48, gave the same within a cent at Freq 0, 4096, 12288 and 16383, and every octave
+  switch position at Freq's middle is 6-10 cents sharp;
+- osc 1 in the same session: 1.7 cents sharp.
+So both knobs swing 7.26 semitones either side (osc 2 had been taken as 7.0, osc 3 as 7.42), and their middle sits
+6.5 cents above osc 1 (FREQ_MIDDLE_SEMITONES). The plug-in keeps osc 1 exact, so the middle is taken relative to
+it. With KB Track off osc 3 keeps §87's 28.7 and the same middle, not measured there. Preset 13's three oscillators
+now each come within 1.2 cents of the Voyager's, and its beats agree: 1.49 Hz against 1.51 Hz, and 0.98 against
+1.01 Hz between osc 1 and osc 2. The Pot Maps' and touch's Freq swing follow.
+
+## 114. What a sound carries (2026-12-17)
+A sound chosen on the panel (Prev, Next, the preset list, Revert), a file loaded and Init set the parameters
+`sound_param()` names; a program change set its own list. The panel's list stopped at the controller block and
+every parameter added after it was left out: both filters' poles, osc 3's Wave, KB Track and Freq Range, Ext's
+level, 1-2 Sync, 3-1 FM, the touch assignments and Touch Gate settings, and the two octave switches. Each kept the
+sound before's value. Preset 3 chosen after preset 1 kept preset 1's Touch Gate Switch (NOISE), so a touch turned
+off preset 3's only source and it went silent; a program change, and every render here, loaded it properly. Both
+paths now use the one list: everything but the plug-in's settings, the performance controls, the controller block
+and the touch position and gate themselves.
+Preset 13's tick in a host, chosen on the panel after other presets, went with the same fix (owner, 2026-12-17).
