@@ -1,0 +1,44 @@
+/*
+ * VoyAlike - the drive: VCA saturation, after the filter.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+ * even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If
+ * not, see <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/vyDrive.md - "// notes §k" refers there.
+
+#ifndef __P2_DRIVE_H__
+#define __P2_DRIVE_H__
+
+typedef enum {
+    eVyDriveNone = 0,
+    eVyDriveTube,
+    eVyDriveFuzz,
+    eVyDriveFx        // notes §3: the return of an effects board that was never made
+} tVyDriveCurve;
+
+typedef struct {
+    double rate;
+    double coupled;   // the coupling capacitor ahead of the clipper
+    double lowPass;   // the shelf after it
+    double dcBlock;
+    double dcIn;
+    double rest;      // notes §10: the clipper's output with no signal, which the coupling holds it at
+    double restDrive; //   the Drive (and restCurve the curve) rest was worked out for
+    int    restCurve;
+} tVyDrive;
+
+void vy_drive_init(tVyDrive * d, double rate);
+// x in the engine's units before the VCA; drive 0..127 (modulation included)
+double vy_drive_process(tVyDrive * d, tVyDriveCurve curve, double drive, double x);
+
+#endif // __P2_DRIVE_H__

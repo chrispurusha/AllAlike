@@ -1,0 +1,49 @@
+# VoyAlike - todo
+
+One line per item.
+
+## Measure
+- Filter: the cutoff law below 6000 (the rig's low end meets it)
+- Filter: self-oscillation falls at the top alike at every tap (-0.4/-0.7/-1.1/-1.9 dB at 3.6/5.4/7.8/11.1 kHz), the open filter does not - a loss in the loop, not modelled (vyPlugin notes §96)
+- Filter: Env Amount is centred on 64 in the code, a Voyager preset's middle (8192) arrives as 63.5 - 0.05 octave low
+- Filter: the cutoff-dependent level (+0.7 dB at 6144, -0.6 dB at 16383) - rig or filter?
+- Filter keyboard tracking under glide: the owner's Voyager is modified so the cutoff follows the gliding pitch - check, and whether to offer it as an option
+- Glide: rate law built (vyPlugin notes §80); check settings below 8192; glide from the last pitch after a program change (design §13); mode 7 against the Voyager (modes 1-6 match, §82)
+- Busses (built 12-16, vyPlugin notes §79; pitch depth and dead zone measured): measure the depths into filter, wave, LFO rate; the Mod Wheel bus dead zone; Pot Map destinations not yet wired (§81: octaves, envelope times, Ext, phones); osc 3 as an audio-rate source; the PGM shapers; Mod 2; MIDI LFO sync
+- Filter Bubbles (preset 1): too loud (+0.6 dBFS peak) and its whistle sits low - on the Voyager each bubble glides 28 to 9.8 kHz in about 40 ms, then is silent 20-30 ms; the plug-in holds its 27 kHz ceiling 60 ms, drops to 6.8 kHz, never silent (vyPlugin notes §98). Measure the osc 3 bus into the cutoff on that preset, and what silences it
+- Osc 1/2: the Pulse 2's pitch gains (kPitchGainDb) and osc 3's +1.6 dB full level (notes §36) are not measured on the Voyager - check level against pitch
+- Chris Lead at full wheel: 2471 against 2976 Hz centroid (the sums stay in cutoff steps: keyboard tracking flattens near the top as steps predict)
+- Idea (owner, 2026-12-16): the Voyager's CV and gate jacks (Pitch, Filter, Volume, Wave, Mod busses, Env Gate, Mix Out/Filter In and the rest) as extra modulation inputs and audio inserts inside the plug-in
+- Osc 1 at Wave 11776: the Voyager's h3/h5 are -10.3/-16.4 dB, the plug-in's -13.4/-26.6 (levels agree) - fold and compare the wave shapes across Wave
+- Chris Lead at wheel 0: plug-in centroid 173 Hz; the Voyager take p009 (wheel as left) reads 914 Hz - capture the Voyager at wheel 0 and 127 to compare
+- Touch Surface: check on the Voyager that an untouched axis does nothing and what its memory holds after a touch (vyPlugin notes §88); the Touch Gate (control, polarity, LFO restart); the PGM bus sources Touch X/Y
+- Neutral-panel captures before 2026-12-16 evening had the filter envelope at work (vyFilter notes §11): the scratch neutral panel now sets Env Amount 8192; refit anything else fitted on the old captures
+- Preset A/B against the hardware (owner 12-16): program change both, same notes, compare pitch, level, spectrum, envelopes
+- Round-trip latency (MIDI note-on to audio) for KB sync and the attack's start
+- Osc 3's own triangle (lopsided), and its SQR/SAW Wave points
+- Oscillator edge times (15-30 us), the narrow pulse's level (Wave above 15000 is 1.5-4 dB out)
+- Filter envelope: its own times and the overshoot (the amp envelope's are read, vyVoyager notes §10)
+- Dials: the inherited 128-step controls become continuous with the Voyager's control set (vyPlugin notes §77)
+- Envelopes (times, curves), LFO amount law and S&H (rate built, design §10), modulation busses, glide - 14-bit where the Voyager is
+
+- 3-1 FM (vyPlugin notes §101): the Voyager stays high longer than the plug-in's symmetric swing, and goes through zero - measure osc 3's triangle as a CV and FM at a few depths of osc 1
+- Bus Filter Env shaping (vyPlugin notes §79): the Voyager limits at +47.7 semitones at amount 8192 (plug-in +53.3) and gives 0.46/0.31 of full at half/quarter Sustain (plug-in 0.5/0.25)
+- Thump (vyPlugin notes §103): fitted through the Fireface, whose own ~2.5 Hz high-pass may be one of the two couplings - check through the QU-24 when the Voyager is on it; the left output's thump is 0.79 of the right's against 0.91 for ordinary audio
+- VCA overshoot (vyPlugin notes §102): its slow tail, +2-3% from 20 to 60 ms after a fast attack, is not modelled
+- Attack shape (vyVoyager notes §10): the Voyager's rise bends over near the top, the engine's ramp is straight
+- Release with the switch on (vyVoyager notes §10): -40 dB within 6-13% at 4096-12288 - read it across the dial as was done for off
+- The envelopes' gate sources (F.Env Gate / V.Env Gate in the dump, SynthPatchLibEdit's layout): 0 in 111 presets, 1 in 12 (P067, P073, P074 ...), S&H in P038/P049, MIDI Clock for the filter in P007/P008, 6/7 in P124 - none modelled; what each value does on the Voyager is to measure (the TM-1 sends clock)
+- The PGM sources noise, smoothed S&H, osc 1 and osc 2: their bus scale is unmeasured (On and the envelopes are, vyPlugin notes §100)
+- The preset A/B (private tools): rerun the bank and the blame after each change; the worst left are in the private rank file
+
+## Build
+- 1-2 Sync's restart is not band-limited (vyPlugin notes §101)
+- 1-2 Sync and 3-1 FM switches on the panel (the parameters exist, appended)
+- Replace the inherited engine part by part: filter and oscillators done (design §5, §7)
+- 14-bit dials beyond Cutoff, Resonance and Wave as each law is measured
+- Panel: the Voyager's sections (Oscillators, Mixer, Filters, Envelopes, Modulation)
+- Presets: built 12-16 (design §12). Still to do: carry the mod busses, Spacing, poles, Ext In once the plug-in has them (vyVoyager notes §5); redo Import/Export/backup for Voyager dumps (vyPatch notes §10); measure Filter Env Amount polarity and KB Amount law
+- Hardware link to the Voyager over MIDI
+- Help text: still Pulse2Alike's
+- Add to AllAlike's do-plugins and do-release once it plays something of its own
+- Undo/Redo: bring in the shared Undo/Redo once it works in the other Alikes (owner 12-16)
