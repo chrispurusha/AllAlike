@@ -26,6 +26,8 @@
 
 #define Z1_ENGINE_HZ       (48000.0) // notes §1: the rate the instrument's voice runs at
 #define Z1_FILTER_TYPES    (5)       // notes §3: THRU, LPF, HPF, BPF, BRF
+#define Z1_FILTER_BPF      (3)
+#define Z1_FILTER_2BPF     (5)       // voices notes §50: two band passes side by side
 
 // notes §2: what the panel asks for, as the instrument hands it over - cutoff target and step, gain and damping targets
 typedef struct {
@@ -47,6 +49,8 @@ typedef struct {
 // cutoff and resonance in the panel's 0..99 (cutoff fractions allowed, for modulation)
 // steps: the modulation, in Cutoff steps on top of Cutoff (notes §11)
 void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
+// notes §13: the same for the noise generator's own filter, which has its own resonance law
+void z1_filter_set_noise(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
 void z1_filter_reset(tZ1Filter * f);
 // one sample; x and the result in -1..1 of the instrument's full scale
 double z1_filter_process(tZ1Filter * f, const tZ1FilterSet * s, double x, bool fixedPoint);

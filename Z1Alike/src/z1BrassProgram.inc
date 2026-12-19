@@ -1,4 +1,4 @@
-// notes §1: the Brass program, instruction by instruction (generated)
+// z1BrassOsc notes §1: the Brass program, instruction by instruction (generated)
 static int32_t brass_frame(tZ1Dsp * s, int32_t input) {
     uint32_t x0;
     uint32_t x1;

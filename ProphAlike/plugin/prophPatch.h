@@ -29,7 +29,7 @@
 #define PROPH_SINGLE_LENGTH         (619)    // notes §1: a current-program dump, as the instrument sends it
 #define PROPH_SINGLE_NAME_LENGTH    (16)
 #define PROPH_MAX_SINGLES           (2048)   // in one file
-#define PROPH_BANK_SIZE             (128)
+#define PROPH_BANK_SIZE             (64)     // notes §6a: A00-A63, B00-B63
 
 // notes §2: every Single in a .syx or a .mid, in file order; the count, 0 if there are none
 int proph_patch_read_file(const char * path, uint8_t(*singles)[PROPH_SINGLE_LENGTH], int capacity);
@@ -44,9 +44,9 @@ bool proph_patch_save_file(const char * path, const uint8_t single[PROPH_SINGLE_
 
 const char * proph_patch_sounds_folder(void);   // where Load... starts with no file loaded
 
-// notes §5: the presets, in SynthLib's presetBanks: the instrument's 12 banks at least, and any added after
-// them, up to one per Bank Select value; main thread only, but the audio thread may read a sound
-#define PROPH_FACTORY_BANKS    (1)
+// notes §6a: the presets, in SynthLib's presetBanks: the instrument's banks A and B at least, and any added
+// after them, up to one per Bank Select value; main thread only, but the audio thread may read a sound
+#define PROPH_FACTORY_BANKS    (2)
 #define PROPH_PRESETS          (PROPH_FACTORY_BANKS * PROPH_BANK_SIZE)   // the instrument's own, as Import and a read from it fill
 #define PROPH_MAX_BANKS        (128)
 #define PROPH_MAX_PRESETS      (PROPH_MAX_BANKS * PROPH_BANK_SIZE)
@@ -63,7 +63,7 @@ bool proph_presets_store_all(const uint8_t singles[][PROPH_SINGLE_LENGTH], int c
 tPresetBanks * proph_presets(void);                                                                  // SynthLib's store, for its menus
 void proph_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to));  // the editor's
 int proph_presets_banks(void);                                                                       // as last refreshed
-int proph_presets_count(void);                                                                       // banks x 128
+int proph_presets_count(void);                                                                       // banks x 64
 int proph_presets_read_file(const char * path, uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]); // notes §6
 int proph_presets_read_folder(const char * folder, uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]);
 bool proph_presets_write_file(const char * path);

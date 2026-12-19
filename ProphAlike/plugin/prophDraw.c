@@ -212,7 +212,7 @@ static void on_single_chosen(bool confirmed, uint32_t bank1Indexed, uint32_t loc
     }
 }
 
-// notes §9: a file of several Singles opens SynthLib's bank browser, in banks of 128
+// notes §9: a file of several Singles opens SynthLib's bank browser, in banks of 64
 static void choose_single(void) {
     char name[PROPH_SINGLE_NAME_LENGTH + 1];
 
@@ -441,7 +441,7 @@ static void on_store_slot(bool confirmed, uint32_t bank1Indexed, uint32_t locati
     }
 }
 
-// "A001-W128, as banks A-W of 128."
+// "A000-H063, as banks A-H of 64."
 static const char * browser_message(void) {
     static char message[80];
     char        first[12], last[12], letters[8];
@@ -449,7 +449,7 @@ static const char * browser_message(void) {
     proph_preset_label(1, first, sizeof(first));
     proph_preset_label(proph_presets_count(), last, sizeof(last));
     preset_banks_letters(proph_presets_banks(), letters, sizeof(letters));
-    snprintf(message, sizeof(message), "%s-%s, as banks A-%s of 128.", first, last, letters);
+    snprintf(message, sizeof(message), "%s-%s, as banks A-%s of 64.", first, last, letters);
     return message;
 }
 

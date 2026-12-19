@@ -753,6 +753,77 @@ void z1_draw_set_mouse(double x, double y) {
     (void)handle_bank_browser_mouse_move((tCoord){x, y});   // its scrollbar drags only while it hears the mouse move
 }
 
+// ---- the X-Y pad, on the CONTROL page - z1Params notes §27 ------------------------------------------------
+
+#define PAD_X       (630.0)  // right of the controller sections
+#define PAD_Y       (118.0)
+#define PAD_SIZE    (210.0)
+#define PAD_DOT     (6.0)
+
+static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_SIZE, PAD_SIZE}};
+static bool             gPadHeld = false;
+
+static bool on_pad_page(void);
+
+static double pad_fraction(double at, double from) {
+    return fmin(1.0, fmax(0.0, (at - from) / PAD_SIZE));
+}
+
+static void draw_pad(void) {
+    double x = gValue[kZ1ParamPadX], y = gValue[kZ1ParamPadY];
+    tCoord mid = {PAD_X + (PAD_SIZE / 2.0), PAD_Y + (PAD_SIZE / 2.0)};
+    tCoord dot = {PAD_X + (x * PAD_SIZE), PAD_Y + ((1.0 - y) * PAD_SIZE)};
+
+    set_rgb_colour((tRgb){0.12, 0.13, 0.15});
+    render_rectangle(mainArea, kPad);
+    set_rgb_colour((tRgb)RGB_GREY_3);
+    render_line(mainArea, (tCoord){mid.x, PAD_Y}, (tCoord){mid.x, PAD_Y + PAD_SIZE}, 1.0);
+    render_line(mainArea, (tCoord){PAD_X, mid.y}, (tCoord){PAD_X + PAD_SIZE, mid.y}, 1.0);
+    set_rgb_colour((tRgb)RGB_GREY_5);
+    render_line(mainArea, (tCoord){dot.x, PAD_Y}, (tCoord){dot.x, PAD_Y + PAD_SIZE}, 1.0);
+    render_line(mainArea, (tCoord){PAD_X, dot.y}, (tCoord){PAD_X + PAD_SIZE, dot.y}, 1.0);
+    set_rgb_colour(gPadHeld ? (tRgb)RGB_WHITE : (tRgb){0.45, 0.65, 0.75});
+    render_circle_part(mainArea, dot, PAD_DOT, 16, 0, 16);
+}
+
+bool z1_draw_pad_press(void * user, double x, double y) {
+    if (!on_pad_page() || !within_rectangle((tCoord){x, y}, kPad)) {
+        return false;
+    }
+    gPadHeld = true;
+    z1_draw_pad_drag(user, x, y);
+    return true;
+}
+
+bool z1_draw_pad_held(void) {
+    return gPadHeld;
+}
+
+void z1_draw_pad_drag(void * user, double x, double y) {
+    if (gPadHeld) {
+        synthlib_panel_ui_edit(user, kZ1ParamPadX, pad_fraction(x, PAD_X));
+        synthlib_panel_ui_edit(user, kZ1ParamPadY, 1.0 - pad_fraction(y, PAD_Y));
+    }
+}
+
+// z1Params notes §27: back to the centre on release, unless the program's Pad Hold is on
+void z1_draw_pad_release(void * user) {
+    gPadHeld = false;
+
+    if ((gValue[kZ1ParamPadHold] < 0.5) && !z1_function_on(gValue, eZ1FnPadHold)) {   // z1Params notes §35: the Foot SW's Pad Hold too
+        synthlib_panel_ui_edit(user, kZ1ParamPadX, 0.5);
+        synthlib_panel_ui_edit(user, kZ1ParamPadY, 0.5);
+    }
+}
+
+static void draw_after(void * user) {
+    (void)user;
+
+    if (on_pad_page()) {
+        draw_pad();
+    }
+}
+
 static void draw_before(void * user) {
     (void)user;
     synthlib_panel_ui_fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP",
@@ -822,15 +893,13 @@ static void tick(void) {
     SYNTHLIB_UPDATE_TICK("Z1Alike", "chrispurusha/AllAlike");
 }
 
-// z1Params notes §20: an oscillator model's sections only while the OSC Set puts that model in their slot
+// z1Params notes §20, §24: an oscillator model's sections only while their slot plays that model
 static bool shown(void * user, const tSynthLibSection * section, const double * values) {
-    int oscSet = (int)lround(values[kZ1POSCSet] * gZ1Params[kZ1POSCSet].stepCount);
-
     (void)user;
 
     for (uint32_t i = 0; i < gZ1ModelSectionCount; i++) {
         if (gZ1ModelSections[i].section == section) {
-            return z1_osc_set_model(oscSet, gZ1ModelSections[i].slot) == gZ1ModelSections[i].model;
+            return z1_slot_model(values, gZ1ModelSections[i].slot) == gZ1ModelSections[i].model;
         }
     }
 
@@ -841,7 +910,7 @@ static bool shown(void * user, const tSynthLibSection * section, const double * 
 static bool lit(void * user, uint32_t paramId, const double * values) {
     static const uint32_t kPlayed[] = {   // the controls the engine plays; the rest are drawn dim
         kZ1POsc1ReedOSCInstrumentType,                   kZ1POsc1ReedOSCPressureEG,                      kZ1POsc1ReedOSCPressureEGIntensity,             kZ1POsc1ReedOSCPressureEGIntModSource,           kZ1POsc1ReedOSCPressureEGIntModIntensity, kZ1POsc1ReedOSCPressureLFO, kZ1POsc1ReedOSCPressureLFOIntensity, kZ1POsc1ReedOSCPressureModSource, kZ1POsc1ReedOSCPressureModIntensity, kZ1POsc1ReedOSCReedModSource, kZ1POsc1ReedOSCReedModIntensity, kZ1POsc1ReedOSCNoiseLevel,
-        kZ1POSCSet,                                      kZ1POsc1CombFilterOSCNoiseLevel,                kZ1POsc1CombFilterOSCInputWaveForm,             kZ1POsc1CombFilterOSCInputWaveLevel,
+        kZ1ParamOsc1Type,                                kZ1ParamOsc2Type,                               kZ1POsc1CombFilterOSCNoiseLevel,                kZ1POsc1CombFilterOSCInputWaveForm,              kZ1POsc1CombFilterOSCInputWaveLevel,
         kZ1POsc1CombFilterOSCInputGain,                  kZ1POsc1CombFilterOSCCombFilterFeedback,        kZ1POsc1CombFilterOSCLoopLPFFrequency,
         kZ1POsc1CombFilterOSCFeedbackModEG,              kZ1POsc1CombFilterOSCFeedbackModEGIntensity,    kZ1POsc1CombFilterOSCFeedbackModSource,
         kZ1POsc1CombFilterOSCFeedbackModIntensity,       kZ1POsc2CombFilterOSCNoiseLevel,                kZ1POsc2CombFilterOSCInputWaveForm,
@@ -888,8 +957,7 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
         kZ1PAmp2AmplitudeModEG,                          kZ1PAmp2AmplitudeModEGIntensity,                kZ1PAmp2AmplitudeModSource,                     kZ1PAmp2AmplitudeModIntensity,
         kZ1PAmpEGVelocityControlLevel,                   kZ1PAmpEGVelocityControlAttackTime,             kZ1PAmpEGVelocityControlDecayTime,              kZ1PAmpEGVelocityControlSlopeTime,
         kZ1PAmpEGVelocityControlReleaseTime,
-        kZ1P2BandPEQHighFreq,                            kZ1P2BandPEQHighQ,                              kZ1P2BandPEQHighGain,                           kZ1P2BandPEQLowFreq,
-        kZ1P2BandPEQLowQ,                                kZ1P2BandPEQLowGain,                            kZ1POutputPanpot,                               kZ1POutputPanpotModSource,                       kZ1POutputPanpotModIntensity,
+        kZ1POutputPanpot,                                kZ1POutputPanpotModSource,                      kZ1POutputPanpotModIntensity,
         kZ1PWahResonance,                                kZ1PWahLowFrequency,                            kZ1PWahHighFrequency,                           kZ1PWahSweepSource,
         kZ1PWahSweepDirection,                           kZ1PWahLevel,                                   kZ1PWahEffectBalance,                           kZ1PDelayReverbSelect,
         kZ1PChorusFlangerDelayTime,                      kZ1PChorusFlangerFeedback,                      kZ1PChorusFlangerLFOSelect,                     kZ1PChorusFlangerDepth,
@@ -925,6 +993,21 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
         }
     }
 
+    if (paramId >= kZ1POSC1WaveShapeBalanceModSource) {   // z1Params notes §36, §37: the Z1's own, added last, all played
+        return true;
+    }
+
+    if (paramId >= kZ1PBOSC1ReedHPFFc) {   // z1Params notes §29: the models' own stages, after the rest
+        return z1_block_played(paramId);
+    }
+
+    if (paramId >= kZ1ParamSw1Function) {   // z1Params notes §27: the switches and Pad Hold act; their functions not yet
+        return (paramId <= kZ1ParamFootSw);   // z1Params notes §35: the functions and modes act too
+    }
+
+    if (((paramId >= gZ1BlockFields[0].paramId) && (paramId < kZ1ParamOsc1Type)) || (paramId >= kZ1PBOSC1CombInputSelect)) {
+        return z1_block_played(paramId);   // z1Params notes §23
+    }
     return (paramId < kZ1ParamFirstProgram) || (paramId >= kZ1ParamAftertouch);   // the host's controllers play
 }
 
@@ -938,9 +1021,13 @@ static tSynthLibPanelUi gPanelUi = {
     .envLevel    = z1_env_view_level,
     .tick        = tick,
     .hooks       = {
-        .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning, .shown = shown, .lit = lit,
+        .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = key, .warning = warning, .shown = shown, .lit = lit,
     },
 };
+
+static bool on_pad_page(void) {
+    return (gPanelUi.pages != NULL) && (strcmp(gPanelUi.pages[synthlib_panel_ui_page()].title, "CONTROL") == 0);
+}
 
 // The pages, and the hooks that turn a dial's value into its text, before the panel starts
 void z1_draw_init(const tZ1Page * pages, uint32_t pageCount, tZ1UnitText units, tZ1DialDisplay display) {

@@ -38,7 +38,6 @@ typedef struct {
     double mix[6];          // input, loop input, stages 1-4
     double gFrom, kFrom;    // notes §6: the cutoff and resonance G and k were worked out from
     int    poles;           // notes §10: the stage the low-pass is taken from, 1-4
-    double hzScale;         // notes §11a: DUAL LP's second side, its corner times this
 
     // state
     double stage[4];
@@ -56,7 +55,6 @@ void vy_filter_reset(tVyFilter * f);
 void vy_filter_set(tVyFilter * f, double cutoff, double resonance, tVyFilterMode mode);
 double vy_filter_process(tVyFilter * f, double x);
 void vy_filter_set_poles(tVyFilter * f, int poles);                         // 1-4
-void vy_filter_set_scale(tVyFilter * f, double hzScale);                    // notes §11a
 void vy_filter_set_spacing(tVyFilter * f, double spacing, bool highPass);   // spacing 0-16383
 
 #endif // __VY_FILTER_H__

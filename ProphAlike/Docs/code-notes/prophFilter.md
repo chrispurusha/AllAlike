@@ -43,6 +43,11 @@ selected word's top 24 bits. Checked word for word against the instrument's arit
 Resonance 99. The floating-point path is the same structure without the truncations; the two agree to better than
 -95 dB away from full scale.
 
+The floating-point path saturates each stored value at +/-1.0, as the words do (2026-12-19, from Z1Alike, whose filter
+is this one). Without it a high Cutoff and Resonance on loud input ran the floating-point states to many times full
+scale - a screech, or a whistle well above the fixed path's - where the fixed path held at 1.0. Below full scale the
+two agree as before.
+
 ## §9. Level in and out
 The filter's program forms each filter's input from the mixer's levels (2026-12-12):
 - Filter 1's input is `c40·(½·OSC1 + c19·shaped) + c41·(½·OSC2 + c1B·shaped) + c42·noise + c43·sub + c44·feedback`,
@@ -74,3 +79,7 @@ semitone a step (above step 10, where A000 was checked) but not below it: A36 Cl
 (2026-12-15, resonance 0): Cutoff 10/20/40 tracked down to a product of 46, 41, 38.6 (all exact), 37.5 (26, a
 transition) and 36.5 (0); Cutoff 0 tracked up 12/24/36 keys gives 73, 147, 295; Cutoff 2, 4, 10 up 12 keys give
 79, 85, 107. With resonance the lift (§6) multiplies the result: Club Bass at keys 31-36 within 1 of the words.
+Between Cutoff 0 and 1, which only a smoothed or modulated dial reaches, the modulated base slides from 36.6 to the
+table's value at 1 (2026-12-19, as Z1Alike found on 2026-12-17): it jumped from 36.6 at exactly 0 to about 0 just above
+it, so a Cutoff 0 opened by an EG could shut and open as the smoothed dial sat a hair either side of 0.
+

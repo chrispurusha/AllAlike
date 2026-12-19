@@ -221,11 +221,15 @@ enum {
     kVyParamTsGateCtrl,   // the controller the Voyager sends the gate on, 0 none
     kVyParamTsGatePolarity,
     kVyParamTsGateLfo,
-    kVyParamTsMemory,     // a destination keeps its touched value on release
-    kVyParamTsMemModBus,  // T.S. X and Y keep theirs
-    kVyParamTsGateLevel,  // the turned-over mixer channel's own level, whatever its switch
-    kVyParamOsc2Octave,   // vyPlugin notes §108: osc 2's and osc 3's octave switches, so the Frequency knob's place is known; appended
+    kVyParamTsMemory,        // a destination keeps its touched value on release
+    kVyParamTsMemModBus,     // T.S. X and Y keep theirs
+    kVyParamTsGateLevel,     // the turned-over mixer channel's own level, whatever its switch
+    kVyParamOsc2Octave,      // vyPlugin notes §108: osc 2's and osc 3's octave switches, so the Frequency knob's place is known; appended
     kVyParamOsc3Octave,
+    kVyParamPgmShape1Source, // vyPlugin notes §116: the two programmable shapers; a value follows its source; appended
+    kVyParamPgmShape1Value,
+    kVyParamPgmShape2Source,
+    kVyParamPgmShape2Value,
     kVyParamCount
 };
 
@@ -253,6 +257,9 @@ extern const tVySoundByte   gVySoundBytes[VY_SOUND_BYTES];
 
 // The entry names of a list parameter, NULL for a dial.
 const char * const * vy_param_names(uint32_t id);
+
+// vyPlugin notes §125: a Pulse 2 parameter the Voyager has no counterpart for, held at its default
+bool vy_param_retired(uint32_t id);
 
 // Draw notes §19: an envelope stage's time in seconds and its level, from its dial
 double vy_env_view_seconds(uint32_t paramId, double normalized, void * user);

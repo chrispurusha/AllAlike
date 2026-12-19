@@ -40,6 +40,11 @@ typedef struct {
     int    lossSource;
     double lossAmount;
     double inharmonicity, inharmonicityTrack;
+    int    inharmonicitySource;                    // notes §18
+    double inharmonicityAmount;
+    double harmonicsPosition;                      // notes §15: 0..99, 99 off
+    int    harmonicsSource;
+    double harmonicsAmount;                        // -99..99, its sign no matter
     double decay, decayTrack, release, releaseTrack;
 } tZ1PluckOscSound;
 
@@ -55,6 +60,7 @@ typedef struct {
     int32_t up, down, edge;        // E1, E5, E6: the attack pulse
     int32_t gate;                  // E0: a rise starts the pulse
     int32_t noiseLpf;              // the mixer noise's one-pole, which the attack noise is taken from
+    double  touchMix, touchAge;    // notes §15: the Harmonics' second read of line A, and how much of it
 } tZ1PluckOscWords;
 
 typedef struct {
@@ -68,7 +74,7 @@ typedef struct {
     bool     started;
 } tZ1PluckOsc;
 
-tZ1PluckOscWords z1_pluck_osc_words(const tZ1PluckOscSound * sound, double increment, int note, double velocity, bool held, int32_t positionMod, int32_t lossMod, int32_t noiseLpf);
+tZ1PluckOscWords z1_pluck_osc_words(const tZ1PluckOscSound * sound, double increment, int note, double velocity, bool held, int32_t positionMod, int32_t lossMod, int32_t inharmonicityMod, int32_t harmonicsMod, int32_t noiseLpf);
 
 double z1_pluck_osc_fixed(tZ1PluckOsc * o, const tZ1PluckOscWords * w);
 double z1_pluck_osc_float(tZ1PluckOsc * o, const tZ1PluckOscWords * w);

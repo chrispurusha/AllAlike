@@ -109,10 +109,10 @@ Voyager's envelope at full from Cutoff 8192 reaches 26 kHz, beyond the dial, and
 top gives it (vyPlugin notes §98): the Voyager's control voltages add before one converter, whose top flattens.
 The pole switch's taps against each other hold at every Cutoff (vyPlugin notes §96).
 
-## 11a. A corner multiplier (2026-12-16)
-`vy_filter_set_scale()` multiplies the corner §2 gives: DUAL LP's second side (vyPlugin notes §93) is the same law
-moved by Spacing, as a ratio of frequencies - measured symmetric, 0.812 octave per 2048 both ways, which the law's
-bend would not give if Spacing were added to the Cutoff instead.
+## 11a. DUAL LP's second side (2026-12-16, replaced 2026-12-17)
+Filter B's corner was this law's times a ratio set by Spacing, from a sweep at Cutoff 8192 alone, where a ratio and an
+addition to the Cutoff are within 0.03 octave. At other Cutoffs the Voyager adds: the plug-in now passes Filter B its
+own cutoff (vyPlugin notes §93) and the multiplier is gone.
 
 ## 12. The corner below Cutoff 4096 (2026-12-17)
 §11b was fitted from 4096 up. Read below it the same way, the filter's own whistle at full Resonance with nothing
@@ -123,3 +123,23 @@ cents at every point. From 4096 up the law is as it was (the whistle within 30 c
 higher at 8192 than the day before). A sawtooth through the filter at Resonance 0 agrees in level and harmonics down
 to Cutoff 0 within a few dB, so the filter's response below the corner stands.
 
+## 13. The loop loses gain as the corner rises (2026-12-17)
+Where the Voyager starts to whistle, by Cutoff (Resonance 0-16383): about 12,600 up to 10240, 13,100 at 12288, 13,200
+at 13312, 13,600 at 14336, 14,250 at 15360 and 15,200 at 16383. The plug-in started at about 12,500 everywhere. The loop
+gain is now divided by 1 + 1.88e-5 x the corner in Hz, which is within 1.2% of each of those. Preset 121, which rang
+where the Voyager does not, goes from 0.18 to 0.55 on the waveform score (vyPlugin notes §115).
+
+## 13b. The loss stops at the dial's top (2026-12-17)
+§13's thresholds were measured with the Cutoff dial alone, so no higher than its top (about 11.6 kHz). Carried on past
+it, the law took the loop below ringing wherever modulation pushed the corner further, up to the sum's 27.8 kHz
+(vyPlugin notes §98). Preset 1 (Filter Bubbles) is a filter ringing alone, with osc 3 sweeping it at full depth; on the
+Voyager each bubble starts at 28 kHz, but the plug-in fell silent once osc 3 ran faster than about 35 Hz (the touch
+surface's Y moves it), down to -115 dB at the top of Y. The Voyager stays audible there. The loss is now held at its
+value at the dial's top: Preset 1 holds its level at every Y.
+
+## 14. The corner rises with the feedback (2026-12-17)
+The whistle was 45-70 cents flat through the middle of the Cutoff's range and right at the top. Raising the whole law
+made the sounds with little Resonance worse, so the lift follows the loop: 0.047 octave where the loop rings, in
+proportion below that, less 0.00068 x^3 (x in 2048s from 8192) so that the top stays. At full Resonance the whistle is
+now within 10 cents of the Voyager's from Cutoff 8192 up, and 21 sharp at 4096. The whistle is still 2-4 dB louder
+against the oscillators than the Voyager's.

@@ -117,3 +117,21 @@ Osc 3's Freq reaches 28.7 semitones either side with KB Track off and 7.26 with 
 range is chosen from the sound's KB Track when reading or writing a dump and when sending or taking controllers.
 A KB Track controller sets the pitch too, from where the Freq knob stands, so one controller may set four values
 (VY_VOYAGER_CC_MAX). Sending KB Track sends osc 3's octave switch and Freq first, for the new range.
+
+## 15. The programmable shapers, and a Volume of 0 (2026-12-17)
+Each programmable shaper has a source, 6 bits, and a fixed value, 17 bits: 0 to 131071, so both ends and the factory's
+middle are told apart.
+
+A preset stored with Volume at 0 is played at the plug-in's default. In one added bank 120 of 128 presets have it
+at 0 and play as silence, while the same sounds in other banks have one set; over the other seven banks two more do. A
+Panel Dump, what the instrument is doing now, keeps its 0.
+
+## 16. The category (2026-12-17)
+Byte 16, five bits from bit 3: 0-31 into the Voyager's own list of 32 (vyDraw notes §4). Read for the 128 presets and for
+every added bank, and kept beside the sound, not as a parameter.
+
+## 17. Trigger mode (2026-12-17)
+Byte 129 bit 0: 0 Single, 1 Multi. 313 of 1,024 presets have Multi. Two overlapping notes on the Voyager, Amp Attack
+6000: in Multi both envelopes attack again on the second key and again on the return to the first, from about where
+they stand; in Single neither. That is the Trigger dials' RET1, so Multi sets both to it and Single to SNG1. With a slow
+attack (10000) the level dips by about half for some 20 ms first, which is not modelled.

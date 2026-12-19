@@ -1,12 +1,15 @@
 # vyPatch.c / vyPatch.h - notes
 
 ## 1. The sound dump
-`F0 3E 16 <dev> 10 <bank> <prog> <128 sound bytes> <checksum> F7`, 137 bytes. The sound bytes are the instrument's
-parameters in its own order (`gVySoundBytes` maps each onto a plug-in parameter). Bytes 113-126 are the name.
+`F0 7D 56 59 01 <slot: 2 bytes> <category> <name: 25> <count: 2 bytes> <count x 3 bytes> <checksum> F7`. The Pulse 2's 128
+bytes, used until 2026-12-17, had no place for over 40 of the Voyager's settings, so a stored sound lost them. Now each parameter that belongs to a sound is
+written by its id, its 0-1 value as 21 bits in three 7-bit bytes, and the rest are marked absent. New
+parameters go at the end of the enum, so an older file reads as the sound it was. Open Patch also reads the Voyager's own single
+presets and Panel Dumps, and the old format.
 
 ## 2. The presets
-P001-P500 live in one file, `~/Library/Application Support/VoyAlike/presets.syx` beside the prefs (design §7):
-500 sound dumps back to back, slot n at byte (n - 1) x 137, so the file is itself a valid multi-message `.syx`.
+P001-P128 live in one file, `~/Library/Application Support/VoyAlike/sounds.syx` beside the prefs (design §7):
+128 sound dumps back to back, slot n at byte (n - 1) x VY_DUMP_LENGTH, so the file is itself a valid multi-message `.syx`.
 It is read once per process into a cache that a program change reads, so a program change does no file access.
 Every slot always holds a sound: one the file does not have (no file, a short one, or bytes that are not a sound
 dump) is INIT, as an empty slot on the instrument is. Reading never writes the file; the first store creates it.
@@ -17,6 +20,7 @@ file browser starts.
 100 sounds to a bank: bank select mod 5, programs above 99 clamped (findings, "program change").
 
 ## 4. Writing a dump
+(The Pulse 2 format, kept for reading old files.)
 vy_patch_to_syx is the inverse of vy_patch_from_syx. The bytes the plug-in models come from the parameters, and
 the rest from the dump the sound was loaded from, so a save does not lose what the plug-in does not model. With
 no such dump (after Init) the others are zero and the dump is addressed to the edit buffer (7F 00). Checked
@@ -38,7 +42,7 @@ that time has moved, which is how one instance sees another process's store. Wit
 so every instance sees a store at once. INIT is every parameter at its default, named INIT, device byte 00. With
 no presets file, the first read makes one of the 500 INITs.
 
-A dump carries no voice count, so `voices.txt` beside `presets.syx` holds one: a line `NNN V` for each of the 500,
+A dump carries no voice count, so `voices.txt` beside `sounds.syx` holds one: a line `NNN V` for each of the 500,
 and a preset with no line (a hand-edited file) is 1. With no file, one is made with every preset at 1. A store writes the
 instance's Voices with the dump; an import or a backup puts every preset back to 1. Loading a preset - on the panel
 or by program change - sets Voices from it, so a preset never stored with more plays one voice. A host project
@@ -64,7 +68,7 @@ Voyager's own panel dump, with its full 14 bits, replaces this when VoyAlike rea
 
 ## 10. The Voyager's presets and Stored slots (2026-12-16)
 Presets 1-128 are the Voyager's own, read once from the sounds folder (vyVoyager notes §2) and kept at full
-resolution beside the dump cache. A slot the user Stores in the plug-in is a Pulse-format dump in presets.syx, and
+resolution beside the dump cache. A slot the user Stores in the plug-in is a Pulse-format dump in sounds.syx, and
 plays instead of the Voyager's; a slot still INIT there is not a stored one. Program changes and the panel read the
 full-resolution values; the comparisons that mark a sound edited use dumps made from them. Import, Export and the
 hardware backup are still the Pulse 2's and are to be redone for the Voyager.
@@ -77,3 +81,7 @@ thread, by the same field table as the Voyager's own bank. They are read only: S
 disabled, Store Preset to... offers 1-128 only, and the presets file still holds 128 slots. Preset numbers run on past
 128 (129 is bank 2's first), shown as `2:001`; Bank Select n with program p plays bank n + 1's p + 1, and a Bank
 Select past the last bank plays the Voyager's own. The Load Preset browser shows banks of 128 once any is added.
+
+## 12. The file was presets.syx
+The file of the old format is left where it was, unread: its sounds lacked the settings in §1. The new one is `sounds.syx`.
+Since the dump holds every setting in full, §9 applies only to files in the old format.

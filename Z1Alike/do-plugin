@@ -96,7 +96,7 @@ FREETYPE_LIB="$SL/build/libfreetype.a"
 SOURCES=(
     "$HERE/src/z1Osc.c"
     "$HERE/src/z1StdOsc.c"
-    "$HERE/src/z1CombOsc.c" "$HERE/src/z1ReedOsc.c" "$HERE/src/z1PluckOsc.c" "$HERE/src/z1BrassOsc.c" "$HERE/src/z1VpmOsc.c" "$HERE/src/z1ModOsc.c" "$HERE/src/z1SubOsc.c" "$HERE/src/z1Modulators.c" "$HERE/src/z1Fx.c" "$HERE/src/z1Arp.c"
+    "$HERE/src/z1CombOsc.c" "$HERE/src/z1ReedOsc.c" "$HERE/src/z1PluckOsc.c" "$HERE/src/z1BrassOsc.c" "$HERE/src/z1VpmOsc.c" "$HERE/src/z1ModOsc.c" "$HERE/src/z1ResonOsc.c" "$HERE/src/z1OrganOsc.c" "$HERE/src/z1EPianoOsc.c" "$HERE/src/z1BowedOsc.c" "$HERE/src/z1SubOsc.c" "$HERE/src/z1Modulators.c" "$HERE/src/z1Fx.c" "$HERE/src/z1Effect.c" "$HERE/src/z1Arp.c"
     "$HERE/src/z1Edge.c"
     "$HERE/src/z1Effects.c"
     "$HERE/src/z1Envelope.c"

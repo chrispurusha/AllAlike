@@ -608,6 +608,68 @@ static bool voice_silent(const tProphVoice * vc) {
     return !vc->active || (((vc->ampEg.stage == eProphModEgDone) || (vc->ampEg.stage == eProphModEgIdle)) && (vc->ampGain[0] <= 0.0) && (vc->ampGain[1] <= 0.0));
 }
 
+// notes §8, §48: what a voice starting from silence starts afresh; a sounding voice's run on
+static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
+    if (!sound->oscsFree) {
+        memset(vc->phase, 0, sizeof(vc->phase));
+        proph_std_osc_reset(&vc->std);
+        proph_std_osc_reset(&vc->std2);
+        memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
+    }
+    proph_mod_osc_reset(&vc->mod);
+    proph_sub_osc_reset(&vc->sub);
+    vc->lastFiltered = 0.0;
+    proph_vpm_osc_reset(&vc->vpm[0]);
+    proph_vpm_osc_reset(&vc->vpm[1]);
+    vc->vpmOther     = 0.0;
+    proph_reed_osc_reset(&vc->reed);
+    proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
+}
+
+// notes §48: the physical models' strike, once the note's pitch is set
+static void models_strike(const tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
+    vc->reedTicks  = 0.0;   // reedOsc notes §9: the first words land as the note starts
+    vc->pluckTicks = 0.0;   // pluckOsc notes §11
+    proph_pluck_osc_strike(&vc->pluck);
+
+    for (int c = 0; c < 2; c++) {
+        if (fromSilence) {   // combOsc notes §7: a voice from silence, a comb that has run since the last note
+            proph_comb_osc_reset(&vc->comb[c]);
+
+            if (sound->combOn[c]) {
+                proph_comb_osc_prime(&vc->comb[c], &sound->comb[c], vc->increment[c], v->fixedPoint);
+            }
+        }
+    }
+
+    if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
+        if (!vc->brass.primed) {
+            proph_brass_osc_prime(&vc->brass, &sound->brass);
+        }
+        proph_brass_osc_start(&vc->brass, &sound->brass, vc->increment[0] * pow(2.0, -bend_semitones(sound) / 12.0));
+    }
+}
+
+// notes §48: the envelopes and LFOs of a note that (re)starts
+static void voice_gate_on(tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
+    vc->started   = ++v->clock;
+    vc->noiseSeed = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
+    lfo_restart(vc, sound);
+    modulators_gate(vc, sound, true);
+    modulators_advance(vc, sound, 0.0);
+    proph_eg_gate(&vc->amp, &v->ampShape, true);
+
+    for (int e = 0; e < PROPH_MOD_ENVS; e++) {
+        proph_env_gate(&vc->env[e], true);
+    }
+
+    if (fromSilence) {
+        proph_filter_reset(&vc->filter);    // a voice starting from silence starts with a quiet filter
+        proph_filter_reset(&vc->filter2);
+        memset(vc->ampGain, 0, sizeof(vc->ampGain));
+    }
+}
+
 // voices notes §13: the one voice moves to a note; the envelopes restart when it was silent or `retrigger` says
 static void mono_play(tProphVoices * v, const tProphSound * sound, uint8_t note, float velocity, bool retrigger) {
     tProphVoice * vc      = &v->voice[0];
@@ -624,30 +686,18 @@ static void mono_play(tProphVoices * v, const tProphSound * sound, uint8_t note,
     vc->note        = note;
 
     if (restart) {
-        vc->velocity  = velocity;
-
-        if (!sound->oscsFree && silent) {   // notes §8
-            memset(vc->phase, 0, sizeof(vc->phase));
-            proph_std_osc_reset(&vc->std);
-            proph_std_osc_reset(&vc->std2);
-            memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
-        }
-        vc->started   = ++v->clock;
-        vc->noiseSeed = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
-        lfo_restart(vc, sound);
-        modulators_gate(vc, sound, true);
-        proph_eg_gate(&vc->amp, &v->ampShape, true);
-
-        for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-            proph_env_gate(&vc->env[e], true);
-        }
+        vc->velocity = velocity;
 
         if (silent) {
-            proph_filter_reset(&vc->filter);
-            proph_filter_reset(&vc->filter2);
+            models_from_silence(sound, vc);
         }
     }
     set_pitch(vc, sound, v->rate);
+
+    if (restart) {   // notes §48: struck and gated as a poly note is
+        models_strike(v, sound, vc, silent);
+        voice_gate_on(v, sound, vc, silent);
+    }
 }
 
 // A key let go: the envelopes release, except a one-shot's (prophEnvelope notes §9)
@@ -726,63 +776,13 @@ void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t n
     pick->note       = note;     // notes §12a: after the glide has read the note it was on
     pick->velocity   = velocity;
 
-    if (fromSilence) {   // notes §8: the oscillators start afresh only from silence; a sounding voice's run on
-        if (!sound->oscsFree) {
-            memset(pick->phase, 0, sizeof(pick->phase));
-            proph_std_osc_reset(&pick->std);
-            proph_std_osc_reset(&pick->std2);
-            memset(pick->cleanHist, 0, sizeof(pick->cleanHist));   // notes §17: a restarted wave starts its filter clean
-        }
-        proph_mod_osc_reset(&pick->mod);
-        proph_sub_osc_reset(&pick->sub);
-        pick->lastFiltered = 0.0;
-        proph_vpm_osc_reset(&pick->vpm[0]);
-        proph_vpm_osc_reset(&pick->vpm[1]);
-        pick->vpmOther     = 0.0;
-        proph_reed_osc_reset(&pick->reed);
+    if (fromSilence) {
+        models_from_silence(sound, pick);
     }
-    pick->reedTicks  = 0.0;     // reedOsc notes §9: the first words land as the note starts
-    pick->pluckTicks = 0.0;     // pluckOsc notes §11
-
-    if (fromSilence) {   // pluckOsc notes §3: a sounding string is struck again, not cleared
-        proph_pluck_osc_reset(&pick->pluck);
-    }
-    proph_pluck_osc_strike(&pick->pluck);
     random_pitch(v, sound, pick);
     set_pitch(pick, sound, v->rate);
-
-    for (int c = 0; c < 2; c++) {
-        if (fromSilence) {   // combOsc notes §7: a voice from silence, a comb that has run since the last note
-            proph_comb_osc_reset(&pick->comb[c]);
-
-            if (sound->combOn[c]) {
-                proph_comb_osc_prime(&pick->comb[c], &sound->comb[c], pick->increment[c], v->fixedPoint);
-            }
-        }
-    }
-
-    if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
-        if (!pick->brass.primed) {
-            proph_brass_osc_prime(&pick->brass, &sound->brass);
-        }
-        proph_brass_osc_start(&pick->brass, &sound->brass, pick->increment[0] * pow(2.0, -bend_semitones(sound) / 12.0));
-    }
-    pick->started   = ++v->clock;
-    pick->noiseSeed = pick->noiseSeed ? pick->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
-    lfo_restart(pick, sound);
-    modulators_gate(pick, sound, true);
-    modulators_advance(pick, sound, 0.0);
-    proph_eg_gate(&pick->amp, &v->ampShape, true);
-
-    for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-        proph_env_gate(&pick->env[e], true);
-    }
-
-    if (fromSilence) {
-        proph_filter_reset(&pick->filter);    // a voice starting from silence starts with a quiet filter
-        proph_filter_reset(&pick->filter2);
-        memset(pick->ampGain, 0, sizeof(pick->ampGain));
-    }
+    models_strike(v, sound, pick, fromSilence);
+    voice_gate_on(v, sound, pick, fromSilence);
 }
 
 static void release_note(tProphVoices * v, const tProphSound * sound, uint8_t note);
@@ -991,14 +991,10 @@ static double smooth_bend(const tProphVoice * vc, const tProphSound * sound) {
     return sound->smoothIntensity * x;
 }
 
-// modOsc notes §4: OSC 1's phase, -1..1, whichever model it is
-static double osc1_phase(const tProphVoice * vc, const tProphSound * sound, bool fixed) {
-    if (sound->vpmOn[0]) {
-        return fixed ? (vc->vpm[0].carrierPhase / 2147483648.0) : vc->vpm[0].fcarrierPhase;
-    }
-
-    if (sound->combOn[0]) {
-        return fixed ? (vc->comb[0].phase / 2147483648.0) : vc->comb[0].fphase;
+// modOsc notes §4: what OSC 2's sync follows, -1..1: a Standard's phase, any other model's sample
+static double sync_master(const tProphVoice * vc, const tProphSound * sound, double sample, bool fixed) {
+    if (sound->vpmOn[0] || sound->combOn[0]) {
+        return sample;
     }
     return fixed ? (vc->std.phase / 2147483648.0) : vc->std.fphase;
 }
@@ -1112,8 +1108,9 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             vc->reedTicks += FILTER_TICK;
             const tProphReedOscSound * rs   = &sound->reed;
             tProphReedOscMods          rm   = {
-                mod_source(vc, sound, rs->pressureEg),     mod_source(vc, sound, rs->pressureEgModSource), mod_source(vc,  sound, rs->pressureLfo),
-                mod_source(vc, sound, rs->pressureSource), mod_source(vc, sound, rs->reedSource),          smooth_bend(vc, sound)
+                mod_source(vc, sound, rs->pressureEg),     mod_source(vc, sound, rs->pressureEgModSource), mod_source(vc,  sound,  rs->pressureLfo),
+                mod_source(vc, sound, rs->pressureSource), mod_source(vc, sound, rs->reedSource),          smooth_bend(vc, sound),
+                (double)vc->note
             };
             double                     base = prophecy_increment(sound, 0, (double)vc->note, glide_heard(vc, sound),
                                                                  vc->randomSemis - bend_semitones(sound), v->rate);   // reedOsc notes §5
@@ -1199,7 +1196,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 bool                   fm3 = fm && (o == 2); // notes §18: Osc 3 is the one modulated
 
                 if ((o == 1) && sound->modOn) {   // modOsc notes §4: OSC 2 only, at the host's rate
-                    tProphModOscInputs in = {wave[0], osc1_phase(vc, sound, v->fixedPoint), vc->lastFiltered, noiseNow};
+                    tProphModOscInputs in = {wave[0], sync_master(vc, sound, wave[0], v->fixedPoint), vc->lastFiltered, noiseNow};
 
                     wave[o] = v->fixedPoint ? proph_mod_osc_fixed(&vc->mod, &modWords, &in) : proph_mod_osc_float(&vc->mod, &modWords, &in);
                 } else if ((o < 2) && sound->vpmOn[o]) {   // vpmOsc notes §6: at the host's rate; OSC 1 hears OSC 2 a sample late

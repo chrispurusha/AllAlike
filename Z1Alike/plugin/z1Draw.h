@@ -45,6 +45,10 @@ void z1_draw_set_link_busy(bool busy);                                          
 void z1_draw_read_hardware(void);                                                // Presets > Read from Hardware
 void z1_draw_read_tick(void);                                                    // from the panel's sync
 void z1_draw_set_mouse(double x, double y);
+bool z1_draw_pad_press(void * user, double x, double y);                         // z1Params notes §27: the X-Y pad on the CONTROL page
+bool z1_draw_pad_held(void);
+void z1_draw_pad_drag(void * user, double x, double y);
+void z1_draw_pad_release(void * user);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {

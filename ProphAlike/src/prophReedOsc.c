@@ -113,6 +113,66 @@ static double unit(int32_t m) {
     return m / 32767.0;
 }
 
+// notes §3b: the full pressure follows the key on six of the types; k is semitones above middle C
+static double pressure_by_key(int type, double k) {
+    static const double kSlope[PROPH_REED_TYPES][2] = {
+        {0.0, 0.0}, {-0.00236, 0.0}, {0.0, 0.0}, { 0.00220,        0.0}, {-0.00455, 0.0}, { 0.00537,        0.0}, {0.0, 0.0},
+        {0.0, 0.0}, {     0.0, 0.0}, {0.0, 0.0}, {-0.00406, -0.0000490}, {     0.0, 0.0}, {-0.00175, -0.0000208}
+    };
+
+    return 1.0 + (kSlope[type][0] * k) + (kSlope[type][1] * k * k);
+}
+
+// notes §10: how far the breath p (0..1) and the reed's modulation r bend the bore, in 256ths of a semitone
+static double breath_bend(int type, double p, double r, double k) {
+    switch (type) {
+        case 0:
+            return fmin(18.0, -105.0 + (140.84 * p) + (35.12 * r));
+
+        case 1:
+            return (73.06 - (631.9 * p) + (714.4 * p * p)) * (1.0 - (0.0141 * k));
+
+        case 2:
+            return fmax(-96.07 - (51.04 * p), -191.6 + (256.5 * p) - (245.8 * r));
+
+        case 3:
+            return fmax(-8.73 + (0.713 * k), -132.4 + (177.3 * p));
+
+        case 4:
+        {
+            double from = p - 0.1248 - (1.3877 * r);
+            double to   = p - 0.2371 - (2.1708 * r);
+
+            return ((from > 0.0) && (to < 0.0)) ? (680.2 * from * to) : 0.0;
+        }
+
+        case 5:
+            return -26.81 + (35.85 * p);
+
+        case 6:
+            return fmin(0.0, 23.05 - (77.04 * r));
+
+        case 7:
+            return fmin(16.95, 85.91 - (115.09 * p)) + (89.77 * r);
+
+        case 8:
+            return -10.06 - (0.25 * k) - (0.00678 * k * k) + (fmax(0.0, p - 0.64966) * (107.6 + (2.1095 * k) + (101.5 * r)));
+
+        case 9:
+        {
+            double over = fmax(0.0, r - 0.3496);
+
+            return ((-27.22 * over) - (248.7 * over * over)) * (1.0 - (0.0037 * fmax(0.0, k)));
+        }
+
+        case 10:
+            return -26.03 + (26.68 * p) + (10.42 * p * p) + (25.76 * r);
+
+        default:
+            return 0.0;   // types 11 and 12 hold their pitch
+    }
+}
+
 tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSound * s, double increment, double moving, const tProphReedOscMods * m, int32_t noiseLpf) {
     tProphReedOscWords w;
     int                type     = (s->instrumentType < 0) ? 0 : ((s->instrumentType >= PROPH_REED_TYPES) ? (PROPH_REED_TYPES - 1) : s->instrumentType);
@@ -120,7 +180,12 @@ tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSo
 
     memcpy(w.table, kTypes[type].words, sizeof(w.table));
 
-    double             bent     = inc * pow(2.0, m->smooth / 12.0);   // notes §5, §8
+    double             egAmount = clampd(s->pressureEgAmount + (s->pressureEgModAmount * unit(m->pressureEgMod)), 0.0, 99.0);
+    double             pressure = clampd((unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource)), 0.0, 1.0);
+    double             reed     = reed_intensity(s->reedAmount) * unit(m->reedSource);
+    double             above    = clampd(m->note - 60.0, -36.0, 36.0);
+    double             ratio    = pow(2.0, (m->smooth + (round(breath_bend(type, pressure, reed, above)) / 256.0)) / 12.0); // notes §8, §10
+    double             bent     = inc * ratio;                                                                              // notes §5
 
     o->length[0] = (kTypes[type].k1 * 2.0 / bent) + kTypes[type].b1;
     o->length[1] = (kTypes[type].k2 * 2.0 / bent) + kTypes[type].b2;
@@ -133,13 +198,10 @@ tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSo
         w.fraction[t] = (int32_t)fmin(2147483647.0, round((l - whole) * Q31));
     }
 
-    double             egAmount = clampd(s->pressureEgAmount + (s->pressureEgModAmount * unit(m->pressureEgMod)), 0.0, 99.0);
-    double             pressure = (unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource));
-
-    w.pressure   = (int32_t)lround(clampd(pressure, 0.0, 1.0) * kTypes[type].pressure);
-    w.reed       = (int32_t)clampd(kTypes[type].words[T93] + round(kReedMod[type] * Q31 * reed_intensity(s->reedAmount) * unit(m->reedSource)), -2147483647.0, 2147483647.0);
+    w.pressure   = (int32_t)fmin(2147483647.0, round(pressure * pressure_by_key(type, above) * kTypes[type].pressure));
+    w.reed       = (int32_t)clampd(kTypes[type].words[T93] + round(kReedMod[type] * Q31 * reed), -2147483647.0, 2147483647.0);
     w.noise      = fraction15(s->noiseLevel) * NOISE_STEP;
-    w.filter     = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * kTypes[type].tune * pow(2.0, m->smooth / 12.0), 0.5) / 2.0) * Q31));
+    w.filter     = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * kTypes[type].tune * ratio, 0.5) / 2.0) * Q31));
     w.noiseLpf   = noiseLpf;   // notes §6
     return w;
 }

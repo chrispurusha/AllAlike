@@ -23,12 +23,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define Z1_REED_LINE     (16384)   // notes §1: the bore's words
-#define Z1_REED_TYPES    (13)
+#define Z1_REED_LINE     (16384) // notes §1: the bore's words
+#define Z1_REED_TYPES    (17)    // notes §10: the Z1's instrument types
 
 // The Reed oscillator's controls, in the panel's units
 typedef struct {
-    int    instrumentType;      // 0..12
+    int    instrumentType;      // 0..16
     int    pressureEg;          // a mod source number, 0 Off, 1..4 EG1..EG4, 5 Pitch EG
     double pressureEgAmount;    // 0..99
     int    pressureEgModSource; // 0..111, the Prophecy's mod sources
@@ -37,6 +37,8 @@ typedef struct {
     double pressureLfoAmount;   // -99..99
     int    pressureSource;
     double pressureAmount;      // -99..99
+    int    pressureSource2;     // the Z1's Pressure Mod2
+    double pressureAmount2;
     int    reedSource;
     double reedAmount;          // -99..99
     double noiseLevel;          // 0..99, breath noise into the pressure
@@ -46,6 +48,7 @@ typedef struct {
 typedef struct {
     int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, reedSource;
     double  smooth;   // notes §8: Smooth Bending, semitones
+    int32_t pressureSource2;
 } tZ1ReedOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31

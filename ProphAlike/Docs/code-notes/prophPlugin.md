@@ -124,3 +124,8 @@ s`, held to 0..100, where f(i) is the intensity's fraction (i x 32767 / 99 over 
 source, 0..1 (a controller's value / 127). The depth is the same as a fraction of 1. The balances are worked out once
 a block from the latest voice's sources.
 
+
+## §25 Effects Bypass (2026-12-19)
+The GLOBAL page's Effects switch takes the five effect balances (Distortion, Wah, Chorus/Flanger, Delay, Reverb) to 0
+after their modulation (§24a), for the sounding program and for a tail alike; the program's EQ, pan and output level
+stay, as they are not effects with a balance. The switch was on the page but reached nothing until then.

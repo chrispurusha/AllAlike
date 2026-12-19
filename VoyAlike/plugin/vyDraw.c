@@ -44,7 +44,7 @@
 #include "fileBrowser.h"
 #include "bankBrowser.h"
 
-#define VY_CLASS_COUNT    (20u)   // kClassNames, below
+#define VY_CATEGORY_COUNT    (32u)   // kCategoryNames, below
 #include "alertDialog.h"
 #include "menuBar.h"
 #include "synthlibPopups.h"
@@ -210,7 +210,7 @@ static void load_preset(int number) {
 }
 
 static void fill_slot_items(void);
-static const char *const kClassNames[];
+static const char *const kCategoryNames[];
 static tBankBrowserItem  gSlotItems[];
 static int               gSlotCount;
 
@@ -224,7 +224,7 @@ static void step_patch(int direction) {
 
     fill_slot_items();
     count = gSlotCount;
-    bank_browser_sorted_order(gSlotItems, (uint32_t)count, kClassNames, VY_CLASS_COUNT, bank_browser_sort_mode(), order);
+    bank_browser_sorted_order(gSlotItems, (uint32_t)count, kCategoryNames, VY_CATEGORY_COUNT, bank_browser_sort_mode(), order);
 
     for (int i = 0; (i < count) && (from != 0); i++) {
         if ((int)order[i] == (from - 1)) {
@@ -294,14 +294,13 @@ void vy_draw_store_preset(int number) {
 static tBankBrowserItem  gSlotItems[VY_PRESETS_MAX];
 static char              gSlotNames[VY_PRESETS_MAX][VY_SOUND_NAME_LENGTH + 1];
 
-// notes §4: a sound's CLASS (its last sound byte), as the instrument names it
-static const char *const kClassNames[] = {
-    "ARP",  "ATMO", "BASS", "DRUM", "FX",   "KEYS", "LEAD", "MONO", "PAD",  "PERC",
-    "POLY", "SEQ",  "DUB",  "LUSH", "STRG", "PLUK", "WIND", "NOIS", "EXFX", "INIT"
+// notes §4: the Voyager's Sound Categories, as it names them
+static const char *const kCategoryNames[] = {
+    "Not Assigned", "Piano",       "Organs",    "Strings", "Clav",     "Pads",      "Soft Lead",   "Bright Lead", "Res Lead", "Sync",       "Brass",
+    "Horn",         "Instruments", "Evolution", "Motion",  "Interval", "Synth",     "Vox",         "Bells",       "Sequence", "Percussion", "Model D",
+    "Classic",      "Generic",     "Harmonics", "Ring",    "Noise",    "Soft Bass", "Bright Bass", "Res Bass",    "Sub Bass", "Sound FX"
 };
-#define CLASS_COUNT    ((uint32_t)(sizeof(kClassNames) / sizeof(kClassNames[0])))
-_Static_assert(sizeof(kClassNames) / sizeof(kClassNames[0]) == VY_CLASS_COUNT, "VY_CLASS_COUNT is kClassNames' length");
-#define CLASS_BYTE     (7 + 127)   // the dump's header, then sound byte 127
+_Static_assert(sizeof(kCategoryNames) / sizeof(kCategoryNames[0]) == VY_CATEGORY_COUNT, "VY_CATEGORY_COUNT is kCategoryNames' length");
 
 static void fill_slot_items(void) {
     vy_presets_refresh();
@@ -314,7 +313,7 @@ static void fill_slot_items(void) {
         vy_presets_dump(n, dump);
         snprintf(gSlotNames[n - 1], sizeof(gSlotNames[0]), "%s", vy_presets_name(n));
         gSlotItems[n - 1] = (tBankBrowserItem){
-            gSlotNames[n - 1], (uint8_t)((dump[CLASS_BYTE] < CLASS_COUNT) ? dump[CLASS_BYTE] : (CLASS_COUNT - 1)),
+            gSlotNames[n - 1], (uint8_t)((dump[VY_DUMP_CATEGORY] < VY_CATEGORY_COUNT) ? dump[VY_DUMP_CATEGORY] : 0),
             banked ? (uint32_t)(((n - 1) / VY_PATCH_SLOTS) + 1) : 0, banked ? (uint32_t)(((n - 1) % VY_PATCH_SLOTS) + 1) : (uint32_t)n
         };
     }
@@ -339,12 +338,12 @@ static void on_store_slot(bool confirmed, uint32_t bank1Indexed, uint32_t locati
 void vy_draw_load_preset_browser(void) {
     fill_slot_items();
     open_bank_browser("Load Preset", (gSlotCount > VY_PATCH_SLOTS) ? "Bank 1 is the Voyager's own; the rest are the banks added." : "Presets 1-128.", "Load",
-                      gSlotItems, (uint32_t)gSlotCount, kClassNames, CLASS_COUNT, on_load_slot);
+                      gSlotItems, (uint32_t)gSlotCount, kCategoryNames, VY_CATEGORY_COUNT, on_load_slot);
 }
 
 void vy_draw_store_preset_browser(void) {
     fill_slot_items();
-    open_bank_browser("Store Preset", "The slot to store the sound as it is now into.", "Store...", gSlotItems, VY_PATCH_SLOTS, kClassNames, CLASS_COUNT,
+    open_bank_browser("Store Preset", "The slot to store the sound as it is now into.", "Store...", gSlotItems, VY_PATCH_SLOTS, kCategoryNames, VY_CATEGORY_COUNT,
                       on_store_slot);
 }
 

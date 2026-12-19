@@ -46,6 +46,7 @@ typedef struct {
 typedef struct {
     int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, reedSource;
     double  smooth;   // notes §8: Smooth Bending, semitones
+    double  note;     // the key played, which scales the breath and its pitch (notes §3b, §10)
 } tProphReedOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31

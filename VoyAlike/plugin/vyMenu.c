@@ -222,7 +222,7 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
     "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
     "Levels: at the top right, one cycle of the sound as it leaves the plug-in, steady on the lowest key held, then the left and right output meters.\n\n"
-    "Lists (shapes, filter type, modulation sources and targets) open a menu of their values on a click.\n\n"
+    "Lists (filter mode, bus sources and destinations) open a menu of their values on a click.\n\n"
     "The name field: click to rename the sound (14 characters, capitals); Return keeps it, Escape drops it. "
     "It reaches a file at the next save.\n\n"
     "< Prev and Next > step through the presets in the order the Sort menu sets, or the .syx files in the current sound's folder; Load... opens the file browser.",
@@ -249,8 +249,6 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "Link works while the plug-in's window is open.",
 
     "Oversample: 1, 2 or 4 times the host's rate (2 by default, 4 the cleanest). Changing it clicks once.\n\n"
-    "Hiss (off by default): the instrument's faint hiss while a note sounds, about 74 dB under it - its air on "
-    "dark sounds.\n\n"
     "Thump (on by default): the low bump the Voyager makes as its amplifier opens, a step in the first few "
     "milliseconds and a slow swing back that can last half a second, below 60 Hz. It is there on every sound, "
     "even with the oscillators silent, larger at higher Volume and with a fast amp attack (a slow attack turns "
@@ -263,12 +261,10 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/voyalike-log, reload "
     "the plug-in, read /tmp/voyalike.log.",
 
-    "Anomalies (on by default) keeps the quirks of the Voyager this was measured on:\n\n"
-    "- envelopes and modulation move the filter in softened 1 ms steps, as the instrument's do\n"
-    "- the drive's FX curve is silent\n"
-    "- a chord kept by one HOLD arpeggio sound starts again in the next HOLD sound\n\n"
-    "Off gives the idealised instrument: everything moves smoothly, FX drives like NONE, and no chord carries "
-    "over.",
+    "Anomalies (on by default) keeps what the Voyager's digital control adds: envelopes and modulation move the "
+    "filter in softened 1 ms steps, as the instrument's do. Off moves everything smoothly.\n\n"
+    "Either way the analogue character stays: the oscillators' drift and tuning, the VCA's overshoot, the noise's "
+    "colour and the filter's saturation. Thump, the low bump as the amplifier opens, has its own switch.",
 };
 
 static void action_help(int index) {

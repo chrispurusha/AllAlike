@@ -35,8 +35,9 @@
 #define NAME_OFFSET         (101)      // notes §1: 24 eight-bit characters, two lines of 12
 #define NAME_CHARACTERS     (24)
 #define NAME_LINE           (12)
+#define TRIGGER_MULTI       (2.0)          // notes §17: RET1
 #define FULL                (16383.0)
-#define VOYAGER_STEPS       (FULL / 127.0)   // a 14-bit field onto the engine's 0-127 dials
+#define VOYAGER_STEPS       (FULL / 127.0) // a 14-bit field onto the engine's 0-127 dials
 
 // notes §1: a field as the editor's model gives it - byte, first bit, width, stored inverted
 typedef struct {
@@ -49,7 +50,7 @@ static const tField kOsc2Freq = {35, 0, 14, false}, kOsc2Octave = {94, 6, 3, tru
 static const tField kOsc2On = {96, 5, 1, true}, kOsc3Freq = {37, 2, 14, false}, kOsc3Octave = {95, 2, 3, true}, kOsc3Wave = {44, 1, 14, false};
 static const tField kOsc3Kb = {96, 0, 1, false}, kOsc3Range = {96, 1, 1, false};
 static const tField kOscSync = {95, 5, 1, true}, kOscFm = {95, 6, 1, true};   // vyPlugin notes §101
-static const tField kTouch[3][4] = {   // vyPlugin notes §88: Dest, Ctrl, Dir, Amount for X, Y and A
+static const tField kTouch[3][4]   = { // vyPlugin notes §88: Dest, Ctrl, Dir, Amount for X, Y and A
     {{129, 4, 5, false}, {130, 5, 6, false}, {130, 4, 1, false}, {130, 2, 2, false}},
     {{131, 6, 5, false}, {133, 0, 7, false}, {132, 6, 1, false}, {132, 4, 2, false}},
     {{134, 1, 5, false}, {135, 2, 7, false}, {135, 1, 1, false}, {134, 6, 2, false}},
@@ -67,6 +68,10 @@ static const tField kGlideMode = {17, 1, 3, false}, kVolume = {89, 6, 14, false}
 static const tField kMwSource = {92, 1, 3, true}, kMwDest = {92, 4, 3, true}, kMwShaping = {93, 0, 2, true}, kMwAmount = {30, 3, 14, false};
 static const tField kPedSource = {93, 2, 3, true}, kPedDest = {93, 5, 3, true}, kPedShaping = {94, 1, 2, true}, kPedAmount = {32, 5, 14, false};
 static const tField kPgmMwSrc = {98, 1, 3, false}, kPgmMwDest = {98, 4, 3, false}, kPgmPedSrc = {99, 0, 3, false}, kPgmPedDest = {99, 3, 3, false};
+static const tField kPgmShape1Src = {141, 0, 6, false}, kPgmShape1Value = {142, 0, 17, false};
+static const tField kPgmShape2Src = {144, 3, 6, false}, kPgmShape2Value = {145, 3, 17, false};
+static const tField kCategory      = {16, 3, 5, false};  // notes §16
+static const tField kTriggerMode   = {129, 0, 1, false}; // notes §17
 static const tField kKbMode = {128, 3, 2, false}, kLfoSync = {91, 6, 2, true};
 // notes §9: the pole switches, raw 0-3 = 1, 3, 2, 4 poles; Filter B's two bits are apart
 static const tField kAPoles = {100, 3, 2, false}, kBPoles0 = {100, 5, 1, false}, kBPoles1 = {96, 2, 1, false};
@@ -236,6 +241,8 @@ static void decode(const uint8_t * payload, size_t len, long base, double normal
     set_plain(normalized, kVyParamOsc3Range, field(payload, len, base, kOsc3Range));
     set_plain(normalized, kVyParamOscSync, field(payload, len, base, kOscSync));
     set_plain(normalized, kVyParamOscFm, field(payload, len, base, kOscFm));
+    set_plain(normalized, kVyParamEnvFTrigger, (field(payload, len, base, kTriggerMode) > 0.5) ? TRIGGER_MULTI : 0.0);
+    set_plain(normalized, kVyParamEnvATrigger, (field(payload, len, base, kTriggerMode) > 0.5) ? TRIGGER_MULTI : 0.0);
 
     for (int a = 0; a < 3; a++) {
         for (int k = 0; k < 4; k++) {
@@ -301,6 +308,10 @@ static void decode(const uint8_t * payload, size_t len, long base, double normal
     set_plain(normalized, kVyParamPgmMwDest, field(payload, len, base, kPgmMwDest));
     set_plain(normalized, kVyParamPgmPedSource, field(payload, len, base, kPgmPedSrc));
     set_plain(normalized, kVyParamPgmPedDest, field(payload, len, base, kPgmPedDest));
+    set_plain(normalized, kVyParamPgmShape1Source, field(payload, len, base, kPgmShape1Src));
+    set_plain(normalized, kVyParamPgmShape1Value, field(payload, len, base, kPgmShape1Value));
+    set_plain(normalized, kVyParamPgmShape2Source, field(payload, len, base, kPgmShape2Src));
+    set_plain(normalized, kVyParamPgmShape2Value, field(payload, len, base, kPgmShape2Value));
 
     for (int m = 0; m < 4; m++) {
         for (int k = 0; k < 4; k++) {
@@ -321,11 +332,19 @@ static bool is_dump(const uint8_t * data, size_t len, size_t want, uint8_t mode)
     return (len >= want) && (data[0] == 0xF0) && (data[1] == 0x04) && (data[2] == 0x01) && (data[4] == mode) && (data[want - 1] == 0xF7);
 }
 
+// notes §15: a preset stored with Volume at 0 never had one set
+static void stored_volume(double normalized[kVyParamCount]) {
+    if (normalized[kVyParamVolume] <= 0.0) {
+        normalized[kVyParamVolume] = gVyParams[kVyParamVolume].defaultNormalized;
+    }
+}
+
 bool vy_voyager_from_single(const uint8_t * data, size_t len, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
     if (!is_dump(data, len, SINGLE_LENGTH, 0x03)) {
         return false;
     }
     decode(data + 1, SINGLE_LENGTH - 2, 0, normalized, name);
+    stored_volume(normalized);
     return true;
 }
 
@@ -344,6 +363,16 @@ bool vy_voyager_is_bank(const uint8_t * data, size_t len) {
 
 void vy_voyager_from_bank(const uint8_t * bank, int index, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
     decode(bank + 1, BANK_LENGTH - 2, BANK_SHIFT_BITS + ((long)index * BANK_PRESET_BITS), normalized, name);
+    stored_volume(normalized);
+}
+
+int vy_voyager_category(const uint8_t * data, size_t len) {
+    return is_dump(data, len, SINGLE_LENGTH, 0x03) ? field(data + 1, SINGLE_LENGTH - 2, 0, kCategory)
+           : (is_dump(data, len, PANEL_LENGTH, 0x02) ? field(data + 1, PANEL_LENGTH - 2, -7, kCategory) : 0);
+}
+
+int vy_voyager_bank_category(const uint8_t * bank, int index) {
+    return field(bank + 1, BANK_LENGTH - 2, BANK_SHIFT_BITS + ((long)index * BANK_PRESET_BITS), kCategory);
 }
 
 static size_t read_file(const char * path, uint8_t * buffer, size_t size) {
@@ -359,7 +388,8 @@ static size_t read_file(const char * path, uint8_t * buffer, size_t size) {
 }
 
 int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS][kVyParamCount],
-                           char names[VY_VOYAGER_PRESETS][VY_SOUND_NAME_LENGTH + 1], bool have[VY_VOYAGER_PRESETS]) {
+                           char names[VY_VOYAGER_PRESETS][VY_SOUND_NAME_LENGTH + 1], uint8_t categories[VY_VOYAGER_PRESETS],
+                           bool have[VY_VOYAGER_PRESETS]) {
     static uint8_t  data[BANK_LENGTH + 16];
     DIR *           dir;
     struct dirent * e;
@@ -388,7 +418,8 @@ int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS
             snprintf(bank, sizeof(bank), "%s", path);
         } else if (  (number >= 1) && (number <= VY_VOYAGER_PRESETS) && !have[number - 1]
                   && vy_voyager_from_single(data, len, values[number - 1], names[number - 1])) {
-            have[number - 1] = true;
+            categories[number - 1] = (uint8_t)vy_voyager_category(data, len);
+            have[number - 1]       = true;
             count++;
         }
     }
@@ -398,8 +429,9 @@ int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS
     if ((bank[0] != '\0') && (count < VY_VOYAGER_PRESETS) && (read_file(bank, data, sizeof(data)) == BANK_LENGTH)) {
         for (int i = 0; i < VY_VOYAGER_PRESETS; i++) {
             if (!have[i]) {
-                decode(data + 1, BANK_LENGTH - 2, BANK_SHIFT_BITS + ((long)i * BANK_PRESET_BITS), values[i], names[i]);
-                have[i] = true;
+                vy_voyager_from_bank(data, i, values[i], names[i]);
+                categories[i] = (uint8_t)vy_voyager_bank_category(data, i);
+                have[i]       = true;
                 count++;
             }
         }
@@ -824,18 +856,33 @@ static void put_level(uint8_t * p, size_t len, long base, double level, tField l
 }
 
 static const uint32_t kCarried[] = {
-    kVyParamOsc1Width,    kVyParamOsc2Width,    kVyParamOsc3Wave,     kVyParamOsc3Shape,   kVyParamOsc1Semitone,    kVyParamOsc1Detune,
-    kVyParamOsc2Semitone, kVyParamOsc2Detune,   kVyParamOsc3Semitone, kVyParamOsc3Detune,  kVyParamOsc3Keytrack,    kVyParamOsc3Range,
-    kVyParamOscSync,      kVyParamOscFm,        kVyParamOsc1Level,    kVyParamOsc2Level,   kVyParamOsc3Level,       kVyParamNoiseLevel,    kVyParamExtLevel,
-    kVyParamCutoff,       kVyParamResonance,    kVyParamFilterType,   kVyParamSpacing,     kVyParamFilterEnvAmount, kVyParamFilterKeytrack,
-    kVyParamEnvFAttack,   kVyParamEnvFDecay,    kVyParamEnvFSustain,  kVyParamEnvFRelease, kVyParamEnvAAttack,      kVyParamEnvADecay,
-    kVyParamEnvASustain,  kVyParamEnvARelease,  kVyParamReleaseOn,    kVyParamGlideOn,     kVyParamVoyGlideMode,    kVyParamKbMode,
-    kVyParamFilterAPoles, kVyParamFilterBPoles, kVyParamLfoSync,      kVyParamMwSource,    kVyParamMwDest,          kVyParamMwShaping,
-    kVyParamMwAmount,     kVyParamPedSource,    kVyParamPedDest,      kVyParamPedShaping,  kVyParamPedAmount,       kVyParamPgmMwSource,
-    kVyParamPgmMwDest,    kVyParamPgmPedSource, kVyParamPgmPedDest,   kVyParamGlideRate,   kVyParamLfo1Speed,       kVyParamBendUp,
-    kVyParamBendDown,     kVyParamVolume,       kVyParamTsGateSwitch, kVyParamTsGateCtrl,  kVyParamTsGatePolarity,  kVyParamTsGateLfo,
-    kVyParamTsMemory,     kVyParamTsMemModBus,  kVyParamTsGateLevel,  kVyParamOsc2Octave,  kVyParamOsc3Octave,
+    kVyParamOsc1Width,       kVyParamOsc2Width,      kVyParamOsc3Wave,        kVyParamOsc3Shape,      kVyParamOsc1Semitone,    kVyParamOsc1Detune,
+    kVyParamOsc2Semitone,    kVyParamOsc2Detune,     kVyParamOsc3Semitone,    kVyParamOsc3Detune,     kVyParamOsc3Keytrack,    kVyParamOsc3Range,
+    kVyParamEnvFTrigger,     kVyParamEnvATrigger,
+    kVyParamOscSync,         kVyParamOscFm,          kVyParamOsc1Level,       kVyParamOsc2Level,      kVyParamOsc3Level,       kVyParamNoiseLevel,    kVyParamExtLevel,
+    kVyParamCutoff,          kVyParamResonance,      kVyParamFilterType,      kVyParamSpacing,        kVyParamFilterEnvAmount, kVyParamFilterKeytrack,
+    kVyParamEnvFAttack,      kVyParamEnvFDecay,      kVyParamEnvFSustain,     kVyParamEnvFRelease,    kVyParamEnvAAttack,      kVyParamEnvADecay,
+    kVyParamEnvASustain,     kVyParamEnvARelease,    kVyParamReleaseOn,       kVyParamGlideOn,        kVyParamVoyGlideMode,    kVyParamKbMode,
+    kVyParamFilterAPoles,    kVyParamFilterBPoles,   kVyParamLfoSync,         kVyParamMwSource,       kVyParamMwDest,          kVyParamMwShaping,
+    kVyParamMwAmount,        kVyParamPedSource,      kVyParamPedDest,         kVyParamPedShaping,     kVyParamPedAmount,       kVyParamPgmMwSource,
+    kVyParamPgmMwDest,       kVyParamPgmPedSource,   kVyParamPgmPedDest,      kVyParamGlideRate,      kVyParamLfo1Speed,       kVyParamBendUp,
+    kVyParamBendDown,        kVyParamVolume,         kVyParamTsGateSwitch,    kVyParamTsGateCtrl,     kVyParamTsGatePolarity,  kVyParamTsGateLfo,
+    kVyParamTsMemory,        kVyParamTsMemModBus,    kVyParamTsGateLevel,     kVyParamOsc2Octave,     kVyParamOsc3Octave,
+    kVyParamPgmShape1Source, kVyParamPgmShape1Value, kVyParamPgmShape2Source, kVyParamPgmShape2Value,
 };
+
+// vyPlugin notes §116: where an envelope time's knob stands, 0..1, for the dial it became
+double vy_voyager_time_position(uint32_t id, double plain) {
+    switch (id) {
+        case kVyParamEnvFAttack: case kVyParamEnvAAttack: return inverse(attack_dial, plain) / FULL;
+
+        case kVyParamEnvFDecay: case kVyParamEnvADecay: return inverse(decay_dial, plain) / FULL;
+
+        case kVyParamEnvFRelease: case kVyParamEnvARelease: return inverse(release_dial, plain) / FULL;
+
+        default: return -1.0;
+    }
+}
 
 bool vy_voyager_carries(uint32_t id) {
     if (((id >= kVyParamTsxDest) && (id <= kVyParamTsaAmount)) || ((id >= kVyParamPot1Source) && (id < kVyParamPot1Source + 16))) {
@@ -934,6 +981,10 @@ void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8
 
     if (moved(n, was, kVyParamOscSync)) {
         put_field(p, len, base, kOscSync, current_plain(n, kVyParamOscSync));
+    }
+
+    if (moved(n, was, kVyParamEnvATrigger)) {   // notes §17: one switch for both envelopes there
+        put_field(p, len, base, kTriggerMode, (current_plain(n, kVyParamEnvATrigger) >= TRIGGER_MULTI) ? 1.0 : 0.0);
     }
 
     if (moved(n, was, kVyParamOscFm)) {
@@ -1121,6 +1172,22 @@ void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8
 
     if (moved(n, was, kVyParamPgmPedDest)) {
         put_field(p, len, base, kPgmPedDest, current_plain(n, kVyParamPgmPedDest));
+    }
+
+    if (moved(n, was, kVyParamPgmShape1Source)) {
+        put_field(p, len, base, kPgmShape1Src, current_plain(n, kVyParamPgmShape1Source));
+    }
+
+    if (moved(n, was, kVyParamPgmShape1Value)) {
+        put_field(p, len, base, kPgmShape1Value, current_plain(n, kVyParamPgmShape1Value));
+    }
+
+    if (moved(n, was, kVyParamPgmShape2Source)) {
+        put_field(p, len, base, kPgmShape2Src, current_plain(n, kVyParamPgmShape2Source));
+    }
+
+    if (moved(n, was, kVyParamPgmShape2Value)) {
+        put_field(p, len, base, kPgmShape2Value, current_plain(n, kVyParamPgmShape2Value));
     }
 
     for (int m = 0; m < 4; m++) {

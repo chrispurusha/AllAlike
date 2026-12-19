@@ -28,7 +28,8 @@ voice limit are the instance's, not the sound's: a Single neither sets nor saves
 
 ## 6. Loading
 Every parameter a sound carries goes through the host as an edit, so the host sees the change (automation, undo) and
-the processor gets it - as Pulse2Alike loads.
+the processor gets it - as Pulse2Alike loads. Only the parameters whose value changes:
+a host takes each edit on its own, and sending every one made Next slow (2026-12-18, as Z1Alike).
 
 ## 7. Edited
 A preset shows as `A012*` once a parameter it carries or its name differs from what is stored in that slot. Checked

@@ -14,7 +14,9 @@ glides over about 128 samples, 2.7 ms. A change during a glide restarts it from 
 
 ## §3. Types
 The filter computes every response each sample and the type picks one: 0 THRU (the input), 1 LPF, 2 HPF, 3 BPF,
-4 BRF (notch).
+4 BRF (notch). Type 5, 2BPF, is two band-passes side by side (z1Voices §50). The plug-in reads the type as the
+parameter's step (0-5); until 2026-12-18 it read it on a 0-4 scale, so BPF played as HPF, BRF as BPF and 2BPF as BRF,
+in 24 of the 256 factory programs. INIT BPF and BRF now match the Z1 within 0.5 dB to key 72, 2BPF within 1-3 dB.
 
 ## §4. The state-variable filter
 With f the working cutoff, q the damping (negative), g the input gain, x the input:
@@ -43,6 +45,11 @@ selected word's top 24 bits. Checked word for word against the instrument's arit
 Resonance 99. The floating-point path is the same structure without the truncations; the two agree to better than
 -95 dB away from full scale.
 
+The floating-point path saturates each stored value at +/-1.0 as the words do (2026-12-17). Without it, a high
+Cutoff and Resonance on loud input ran the floating-point states to 8-15 times full scale - a screech that clipped
+(P006 with Filter 1 turned up) and a 7.7 kHz whistle on Frozen Planet 13 dB above the fixed path's - where the
+fixed path held at 1.0. Below full scale the two still agree as before.
+
 ## §9. Level in and out
 The filter's program forms each filter's input from the mixer's levels (2026-12-12):
 - Filter 1's input is `c40·(½·OSC1 + c19·shaped) + c41·(½·OSC2 + c1B·shaped) + c42·noise + c43·sub + c44·feedback`,
@@ -65,15 +72,20 @@ Input Trim (0..99) scales the resonance's input gain (§6): the gain's 16-bit pa
 logged word at resonance 90 and the end points at resonance 0 (2026-12-12).
 
 ## §11. Modulation
-Modulation scales the Cutoff's own value (§5) in pitch: target = base(Cutoff) x 2^(m/12), m the modulation in steps
-(EG, LFO, source and key tracking together), and a result below 37.4 is 0 - the filter closes. Cutoff 0, which is 0
-unmodulated, counts as 36.6 once modulated. The target never exceeds 0x236B (9067) before the resonance's lift.
-Until 2026-12-15 modulation was read as steps through the table (base(Cutoff + m)), which agrees where the table is a
-semitone a step (above step 10, where A000 was checked) but not below it: A36 Club Bass, Cutoff 34 tracked down
--50 below key 60, kept sounding at C1 and C0 where the instrument has closed. Measured on the reference's DSP2 C73
-(2026-12-15, resonance 0): Cutoff 10/20/40 tracked down to a product of 46, 41, 38.6 (all exact), 37.5 (26, a
-transition) and 36.5 (0); Cutoff 0 tracked up 12/24/36 keys gives 73, 147, 295; Cutoff 2, 4, 10 up 12 keys give
-79, 85, 107. With resonance the lift (§6) multiplies the result: Club Bass at keys 31-36 within 1 of the words.
+Modulation adds Cutoff steps and the sum goes through the table (§5): target = base(Cutoff + m), m the modulation in
+steps (EG, LFO, source and key tracking together); a sum at or below 0 is closed, and past 99 it rises a semitone a
+step to the ceiling, 0x236B (9067) before the resonance's lift. Measured on the Z1 (2026-12-19): Filter 1 as HPF at
+Resonance 82 fed by noise, the resonant peak read against the same filter's static Cutoff 5-60, its cutoff moved by
+Velocity[Soft] at velocity 127 (a full source). Cutoff 0 plus 5, 10, 15, 20, 30 and 45 peaks where static Cutoff 5 ..
+45 does; Cutoff 2, 5 and 10 plus 10 where 12, 15 and 20 do; Cutoff 20 minus 5, 10, 15 and Cutoff 30 minus 15 and 25
+where 15, 10, 5, 15 and 5 do - all fourteen within 0.36 semitone. The same law gives section §23's closing near the
+floor in the voices' notes exactly (Cutoff 50 at -40 and -45 is step 10 and 5 of the table, 53 and 44 words).
+
+This is not the Prophecy's law, which scales the Cutoff's own value in pitch (base(Cutoff) x 2^(m/12), Cutoff 0
+counting as 36.6 once modulated, closed below 37.4) and which Z1Alike played until 2026-12-19. The two agree above
+step 10, where the table is a semitone a step, and part below it: from Cutoff 0 the Prophecy's law opened 3.5-4.2
+semitones further than the Z1 (Res. round Bass 083, Cutoff 0 opened by EG1 and Velocity[Medium] under Resonance 82,
+sat 12 dB loud with its peak on the second harmonic instead of between the first two).
 
 ## §12. The Z1's own constants
 The structure (§4) is the Prophecy's, but the Z1 sets it differently. Measured on the Z1 itself (2026-12-16): an INIT
@@ -90,3 +102,12 @@ With these the plug-in gives the Z1's coefficients within 1%, its damping within
 the content above about 15 kHz (HPF/BPF at Cutoff 99, a resonance there), which is the oscillator's and the output's,
 not the filter's. Filter 2 runs the same code and was checked the same way (Cutoff 20, 50, 80 at Resonance 0, 50,
 90, through PARA and Amp 2): within 0.5% of the Z1's coefficients and its gain.
+
+## §13. The noise filter's own law
+The noise generator's filter (z1Voices notes §51) is the same structure and arithmetic as the others (§4-§8) with its
+own constants, a second `tResonanceLaw` beside the Z1's (§12): the cutoff target is 0.8 of the table (§5) where the
+voice filters take 1.893; the lift at Resonance 99 reaches 2.44 where theirs stops at 1.80; the input gain holds
+a little under one up to Resonance 50 and falls from there to 0.06 at 99; the damping is its own curve. The values are
+round figures fitted to the noise at Cutoff 99, not read off words, and are assumed at the other settings. One more
+difference is its floor: the voice filters close when modulation takes the sum to step 0 (§11), but the noise filter's
+target never goes below 14, so modulating its Cutoff down darkens the noise but never shuts it off.

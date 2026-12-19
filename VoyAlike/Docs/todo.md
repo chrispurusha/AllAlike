@@ -45,10 +45,10 @@ One line per item.
 - Backup Voyager to Presets over the Voyager's own All Presets Dump request; Store Sound to Voyager Slot as a Single Preset Dump (vyHardware notes §5: both were the Pulse 2's)
 - Touch Gate: ENV GATE as the switch it turns over, and Touch Gate as an envelope's gate source (notes §107)
 - Envelopes: the Pulse 2's generator (dials 0-127, its time tables, sustain curve, volume table) with the Voyager's times mapped onto it - a generator of the Voyager's own, in its 14-bit times
-- LFO: the Pulse 2's ten shapes and phases; the Voyager's LFO gives triangle, square and S&H to the busses, its rate law and sync
+- LFO: the Pulse 2's generator still runs underneath (its shapes and phases off the panel, vyPlugin notes §125); the Voyager's LFO gives triangle, square and S&H to the busses, its rate law and sync
 - Filter modes: LP12/BP12/HP12 are the Pulse 2's mixes (vyFilter notes §5); the Voyager has its pole switches and HP/LP mode
-- Oscillators: the Pulse 2's pitch gains (kPitchGainDb) and its unison, para and gated pulse shapes; the drive curves; the arpeggiator - keep only what a Voyager does, the rest hidden
-- The engine's 0-127 modulation scale and mod matrix: on the Voyager's 14-bit values (vyPlugin notes §77)
+- Oscillators: the Pulse 2's pitch gains (kPitchGainDb); its unison, para and gated pulse code, the drive and the arpeggiator are off the panel and held off (vyPlugin notes §125) but still in the engine - remove the code
+- The engine's 0-127 modulation scale: on the Voyager's 14-bit values (vyPlugin notes §77); the matrix is gone (§124)
 - Hardware link, Backup, Store to Slot and the sound format still speak the Pulse 2 (vyHardware notes, vyPatch notes §10); the MIDI channel pref is still `pulse2Channel`
 
 ## Build

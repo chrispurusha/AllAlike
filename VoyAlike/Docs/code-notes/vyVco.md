@@ -46,3 +46,18 @@ under the harmonics for the triangle and 22-28 dB for the ramp and pulse, agains
 oversampling takes care of the rest.
 
 The instrument's edges take 15-30 us. That is not modelled yet.
+
+## 5. The table (2026-12-17)
+Osc 3 on a bus can move the Wave every sample (vyPlugin notes §115), which the polynomials are too slow for. The shape
+is worked out once at 1025 Waves from 0 to 17200 and read between them. Past 16383, which only a bus reaches, the top
+goes on growing until the pulse closes.
+
+## 6. Below Wave 0 (2026-12-17)
+A bus can push the Wave under the dial's bottom, and about 25 of the bank's 128 presets do. Averaged cycles from a
+slow sweep, 1000 to 7000 steps under: the rise keeps Wave 0's curve, but the trough comes later, and the cycle starts
+again with a jump before the rise is done. The fall becomes an S curve, a tanh. With z the thousands of steps under 0:
+- the fall's height 1.985 + 0.3 z - 0.0257 z^2;
+- the trough's place 0.476 + 0.105 z + 0.0035 z^2 of the cycle, up to 0.987;
+- the tanh's steepness 1.6 + 0.65 z + 0.02 z^2, up to 4.85, about 0.575 - 0.0037 z^2 of the way down.
+From z = 4.9 down the shape stays the same. It matches the averaged cycles within 0.05 of their size. Its mean is
+worked out exactly and taken out, and it has a table of its own, 257 shapes.

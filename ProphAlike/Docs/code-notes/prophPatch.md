@@ -63,8 +63,16 @@ a slot is read and written only while the program's OSC Set (byte 138) puts its 
 the program-wide fields - the OSC Set among them - go first so the models' fields are judged by the new Set.
 A model's parameters that are not the program's keep what they had.
 
-## 6a. Banks past the instrument's (2026-12-11)
-The presets are the instrument's banks (A-L) and then as many more as have been added, up to 128 - one for each Bank
-Select value. After L come M ... Z, then AA, AB and on. The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the
+## 6a. Banks of 64 (2026-12-11; 64 a bank since 2026-12-18)
+The Prophecy has two banks of 64 programs, A00-A63 and B00-B63, so a bank here is 64 too: the presets are A and B
+and then as many more as have been added, up to 128 - one for each Bank Select value. After B come C ... Z, then AA,
+AB and on. Banks were 128 until 2026-12-18, which listed B00-B63 a second time as A064-A127; a Presets.syx is read
+in file order, so the same file now fills twice as many banks.
+
+Bank Select (CC32, the instrument's map: 0 A, 1 B) picks a bank of 64 and a program change 0-63 the program in it,
+as the instrument does (checked on the instrument, OS v2.0, 2026-12-18: a current-program dump after each change). It
+ignores a program change of 64-127 in either bank, and one after a Bank Select its map does not name; here a Bank
+Select of 2 and up reaches the banks added after B, and one past the last bank is ignored. A program change's
+number in a host's list shows no name for 64-127. The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the
 format, the label and Import, which fills the instrument's banks and drops added ones. A read from the instrument
 keeps the added banks.

@@ -84,32 +84,43 @@ static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0
 // notes §79: the busses' depths at full amount - pitch measured (design §10), the rest the dial's half range until measured
 #define GLIDE_SEMITONES_PER_S_AT_8192    (123.6) // notes §80
 #define GLIDE_OCTAVES_PER_2048           (1.06)
-#define BUS_PITCH_SEMITONES              (43.1)  // notes §79: peak, at full amount above the dead zone
-#define BUS_FILTER_ENV_GAIN              (2.45)  // notes §79: Filt Env shaping at a full envelope, against On
-#define BUS_FILTER_ENV_SQUEEZE           (1.6)   // notes §109: and how far that gain goes, in On's units
+#define BUS_PITCH_SEMITONES              (47.8)  // notes §79: peak, at full amount above the dead zone
+#define BUS_SHAPE_LEAST                  (0.433) // notes §116: a shaping's gain - the least, how fast it grows, its limit
+#define BUS_SHAPE_RATE                   (1.778)
+#define BUS_SHAPE_SQUEEZE                (1.6)   // notes §109
+#define BUS_SHAPE_ENV_FROM               (0.095) // the filter envelope's place on it, at nothing and over its whole height
+#define BUS_SHAPE_ENV_SPAN               (0.899)
+#define BUS_WHEEL_GAIN                   (0.90)  // notes §116: the Mod Wheel bus against the Pedal's
+#define BUS_SQUARE_LEVEL                 (1.32)  // the LFO's square, up from nothing
+#define BUS_SPACING_UNITS                (8826.0)
 #define BUS_DEAD_ZONE                    (737.0) // notes §79: the amount below which a bus does nothing
-#define FM_31_DEPTH                      (1.49)  // notes §101: osc 1's swing, of its own rate, at osc 3's peak
+#define FM_31_REST                       (0.96)  // notes §101: osc 1's rate, of its own, with osc 3's bus voltage at nothing
+#define FM_31_DEPTH                      (1.18)  // and what each unit of that voltage takes off it
+#define FM_31_BEND                       (0.08)
+#define OWN_WAVE_FROM                    (-2.0)  // notes §121: the voltages osc 3's bus can settle between, and how closely
+#define OWN_WAVE_TO                      (1.5)
+#define OWN_WAVE_STEP                    (0.02)
+#define OWN_WAVE_CLOSE                   (0.002)
+#define OWN_WAVE_TRIES                   (14)
 #define BUS_ENV_CURVE                    (1.55)  // notes §100: an envelope as PGM source reads 1 - (1 - E)^this
-#define BUS_ON_LEVEL                     (1.87)  // notes §100: On, and a full envelope, against the LFO's peak
-#define POT_KEY_LOW                      (36.0)
-#define POT_KEY_SPAN                     (61.0)
+#define BUS_ON_LEVEL                     (1.70)  // notes §100: On, and a full envelope, against the LFO's peak
+#define POT_KEY_LOW                      (0.0)   // notes §81: the key source is the note over MIDI's range
+#define POT_KEY_SPAN                     (127.0)
 #define BUS_DIAL_UNITS                   (63.5)
-#define BUS_WAVE_UNITS                   (63.5)    // notes §104: Wave's dial units for each unit of bus
-#define BUS_LFO_UNITS                    (60.1)    // notes §104: LFO Rate's, and the most the bus takes it to
+#define BUS_PITCH_SINGLE                 (1.03)    // notes §79: osc 2 or osc 3 alone, against all three
+#define BUS_WAVE_UNITS                   (102.4)   // notes §104: Wave's dial units for each unit of bus
+#define BUS_LFO_UNITS                    (64.8)    // notes §104: LFO Rate's, and the most the bus takes it to
 #define BUS_LFO_TOP                      (113.3)
 #define BUS_LEVEL_GAIN                   (0.577)   // notes §104: a level destination's most, as a share of its dial
 #define BUS_LEVEL_KNEE                   (0.232)
-#define BUS_RESO_UNITS                   (32.1)    // notes §104: Resonance's dial units for each unit of bus
+#define BUS_RESO_UNITS                   (34.6)    // notes §104: Resonance's dial units for each unit of bus
 #define BUS_PAN_UP_DB                    (5.08)    // notes §104: the side the bus turns towards, and its knee
 #define BUS_PAN_UP_KNEE                  (0.357)
 #define BUS_PAN_DOWN_DB                  (-14.08)  // and the other side
 #define BUS_PAN_DOWN_KNEE                (0.687)
-#define BUS_CUTOFF_STEPS                 (50.0)    // notes §89, §98: peak, at full amount above the dead zone
+#define BUS_CUTOFF_STEPS                 (49.8)    // notes §89, §98: peak, at full amount above the dead zone
 #define BUS_CUTOFF_FLOOR                 (-58.8)   // notes §89: a bus pushes the cutoff no further: -4.0 octaves
 #define BUS_CUTOFF_TOP                   (50.6)    // and +3.45
-#define BUS_OSC3_SCALE                   (-0.83)   // notes §89: osc 3 as a source, against the LFO, the other way up
-#define BUS_OSC3_TRI_OFFSET              (0.44)    // notes §89: the triangle sits low; gone by BUS_OSC3_TRI_WAVE
-#define BUS_OSC3_TRI_WAVE                (4800.0)
 #define SMOOTH_SH_SECONDS                (0.05)
 #define CONTROL_GLIDE_SECONDS            (0.015)   // notes §7
 #define WAVE_MOD_SMOOTH_SECONDS          (0.001)   // notes §77: the Wave's modulation, across the 1 ms control ticks
@@ -122,7 +133,7 @@ static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0
 #define KEYTRACK_STEPS_PER_NOTE          (1.0755)  // notes §98: full KB Amount (96) is an octave per octave at the law's middle
 #define ENV_CUTOFF_PER_UNIT              (1.349)   // notes §90, §98: cutoff steps per filter-env amount step from 64
 #define OSC_INTO_FILTER                  (0.384)   // notes §4, §92, §96
-#define SPACING_OCT_PER_2048             (0.812)   // notes §93: DUAL LP, Filter B's corner against A's
+#define SPACING_CV                       (0.676)   // notes §93: DUAL LP, Filter B's cutoff against A's, per step of Spacing
 #define FILTER_OUT_TRIM                  (0.781)   // notes §92: 0.3 / OSC_INTO_FILTER, so what follows the filter sees the old levels
 // notes §25: osc 3 as a control - AC coupled, then into the cutoff, osc 2's level or the drive
 #define OSC3_TO_CUTOFF_STEPS             (125.0)   // per unit of osc 3 (+-1) at full level, fitted to P002
@@ -188,8 +199,8 @@ enum {
     MOD_TARGETS      = 32,
     eModVcfEnvAmount = 31
 };
-#define MOD_SLOTS               (8)
-#define MOD_DEPTH_PER_SQUARE    (1.0 / 32.0)    // ±(amount − 64)² / 32 per unit of source, in the target's units: measured
+#define MOD_SLOTS               (0)          // notes §124: the Pulse 2's matrix, no longer offered
+#define MOD_DEPTH_PER_SQUARE    (1.0 / 32.0) // ±(amount − 64)² / 32 per unit of source, in the target's units: measured
 
 // notes §51: what an amount weighs, in 1/256 of full scale, at |amount − 64| = 0..64 - measured on the instrument.
 // Near (d/4)² but not equal: 1/8 doubling to 1 at d 4, straight runs between, full scale at 127
@@ -254,6 +265,7 @@ enum {
 #define OSC3_KEYTRACK_OFF_NOTE    (61.3)     // notes §87
 #define OSC3_FREQ_SWING           (57.4)     // notes §87: semitones over osc 3's whole Freq, KB Track off
 #define OSC3_FREQ_SWING_KB        (14.52)    // notes §113: and on
+#define FREQ_KNOB_MIDDLE          (0.065)    // notes §113
 #define OSC2_FREQ_SWING           (14.52)    // notes §113
 #define SHAPE_PARA4               (9)
 
@@ -270,6 +282,7 @@ typedef struct {
 #define POLY_CHUNK           (512u)
 #define POLY_QUIET           (1e-6f)
 #define POLY_QUIET_BLOCKS    (50)
+#define WAKE_FRAMES          (256u)       // notes §120
 
 struct tVyPlugin_;
 
@@ -363,6 +376,8 @@ typedef struct tVyPlugin_ {
     double             driveGate;            // notes §55
     double             cutoffTarget;
     double             cutoffNow;            // the cutoff the filter is set to, smoothed
+    double             spacingCv;            // notes §93: what Spacing adds to Filter B's cutoff, on the dial's scale
+    bool               leftOnly;             // the one filter plays Filter B
 
     tVyFilter          filter;               // the right output's (Filter A), or the one side an Output of LEFT or RIGHT keeps
     tVyFilter          filterB;              // notes §93: DUAL LP's left output (Filter B), when both sides play
@@ -414,25 +429,36 @@ typedef struct tVyPlugin_ {
     _Atomic int        wantPreset;     // a program change waiting for the fade
     // notes §79: the Voyager's busses - the sample and hold, its smoothed copy, osc 3 as a source, the PGM Spacing
     double             shHeld, shSmooth, lfoPhaseWas, osc3Last, spacingMod, mod2;
-    double             busPan;                 // notes §104: the PGM bus into PAN, On's units
-    bool               glideSwitch, glideFlag; // notes §82
-    bool               touched[3];             // notes §88: each touch axis, once moved
-    bool               touchWas;               // notes §107: the Touch Gate at the last control tick
-    double             envDial[8];             // notes §108: the Pot Maps' and touch axes' push on each envelope dial, F then A
-    double             busTouch[2];            // T.S. X and Y as a bus source, -1 to 1
-    uint32_t           gateFlipId;             // the parameter a touch has turned over, kVyParamCount for none
-    double             gateFlipValue;          // and what it reads while turned over
-    int                mainQuiet;              // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
-    tSynthLibTap       tap;                    // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
+    double             busPan;                   // notes §104: the PGM bus into PAN, On's units
+    bool               glideSwitch, glideFlag;   // notes §82
+    bool               touched[3];               // notes §88: each touch axis, once moved
+    double             touchNow[3], touchMid[3]; // notes §117: where each axis has glided to, 0..1
+    bool               touchFollows[3];
+    bool               touchWas;                 // notes §107: the Touch Gate at the last control tick
+    double             envDial[8];               // notes §108: the Pot Maps' and touch axes' push on each envelope dial, F then A
+    double             busTouch[2];              // T.S. X and Y as a bus source, -1 to 1
+    uint32_t           gateFlipId;               // the parameter a touch has turned over, kVyParamCount for none
+    double             gateFlipValue;            // and what it reads while turned over
+    int                mainQuiet;                // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
+    tSynthLibTap       tap;                      // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes held;
-    double             waveTarget[3];          // notes §77: the oscillators' Wave dials, 0-16383
-    double             waveNow[3];             // gliding to it every sample
-    double             waveMod[3];             // its modulation, in the same steps
-    double             waveModNow[3];          // smoothed across the control ticks
-    double             busWave;                // notes §104: the busses into WAVE, dial units, all three oscillators
-    double             busLfo;                 // and into LFO RATE
+    double             waveTarget[3];            // notes §77: the oscillators' Wave dials, 0-16383
+    double             waveNow[3];               // gliding to it every sample
+    double             waveMod[3];               // its modulation, in the same steps
+    double             waveModNow[3];            // smoothed across the control ticks
+    double             busWave;                  // notes §104: the busses into WAVE, dial units, all three oscillators
+    int                audioDest[2];             // notes §115: a bus fed by an oscillator - its destination, or -1
+    int                audioOsc[2];              // and which oscillator
+    double             ownBus;                   // notes §121: osc 3's bus voltage where its own Wave agrees with it
+    double             osc3At;                   // its place in the cycle for the sample just made
+    double             audioGain[2], audioGainNow[2];
+    double             osc3Level;                // notes §111: osc 3 over its trough
+    bool               audioWave, audioCutoff;   // what the busses reach every sample
+    double             audioPitch3;              // osc 3's own rate, from the sample before
+    double             waveDc[3];                // notes §115: the oscillators' slow mean under such a Wave
+    double             busLfo;                   // and into LFO RATE
     bool               waveSet;
-    tVyVoyagerCc       cc;                     // notes §83: what the Voyager's panel controllers have said
+    tVyVoyagerCc       cc;                       // notes §83: what the Voyager's panel controllers have said
     tSynthLibCcInState ccState;
 } tVyPlugin;
 
@@ -462,7 +488,14 @@ static double voices_normalized(int voices) {
 }
 
 // notes §75: the Voyager's 14-bit dials onto the engine's 0-127 scale, fractions kept
-#define VOYAGER_STEPS    (16383.0 / 127.0)
+#define WAVE_TOP_FROM       (5540.0)    // notes §115: the flat top starts here; under it the fixed level goes down
+#define WAVE_FIXED_AT       (2.6)
+#define WAVE_FIXED_FALL     (1.44)
+#define WAVE_FIXED_BEND     (1.5)
+#define WAVE_FIXED_BELOW    (0.4)       // a thousand steps under 0
+#define TOUCH_GLIDE_S       (0.012)     // notes §117: each of two stages
+#define WAVE_CLOSED         (17200.0)
+#define VOYAGER_STEPS       (16383.0 / 127.0)
 
 static double dial14(const tVyPlugin * p, uint32_t id) {
     return plain(p, id) / VOYAGER_STEPS;
@@ -496,9 +529,24 @@ static double bend_semitones(const tVyPlugin * p) {
 }
 
 // notes §9
+static double freq_position(const tVyPlugin * p, uint32_t semi, uint32_t detune, uint32_t switchId, double span);
+
+// notes §119: with 1-2 Sync on, osc 2's Freq knob reaches much further up, from the same lowest pitch
+#define SYNC_FREQ_SEMITONES    (26.7)     // either side of its middle
+#define SYNC_FREQ_MIDDLE       (19.5)     // above where the middle is without it
+
+static double synced_freq(const tVyPlugin * p) {
+    double half = 0.5 * OSC2_FREQ_SWING;
+
+    if (plain_int(p, kVyParamOscSync) == 0) {
+        return 0.0;
+    }
+    return SYNC_FREQ_MIDDLE + ((SYNC_FREQ_SEMITONES - half) * ((2.0 * freq_position(p, kVyParamOsc2Semitone, kVyParamOsc2Detune, kVyParamOsc2Octave, half)) - 1.0));
+}
+
 static int32_t osc_pitch(const tVyPlugin * p, double note, uint32_t semiId, uint32_t detuneId) {
     int      which  = (semiId == kVyParamOsc1Semitone) ? eModOsc1Pitch : ((semiId == kVyParamOsc2Semitone) ? eModOsc2Pitch : eModOsc3Pitch);
-    double   mod    = p->mod[eModPitch] + p->mod[which] + bend_semitones(p);
+    double   mod    = p->mod[eModPitch] + p->mod[which] + bend_semitones(p) + ((which == eModOsc2Pitch) ? synced_freq(p) : 0.0);
     uint32_t keyId  = (semiId == kVyParamOsc1Semitone) ? kVyParamOsc1Keytrack : ((semiId == kVyParamOsc2Semitone) ? kVyParamOsc2Keytrack : kVyParamOsc3Keytrack);
     bool     osc3   = semiId == kVyParamOsc3Semitone;
 
@@ -536,7 +584,7 @@ static int32_t osc3_shape(const tVyPlugin * p) {
 
 // notes §77: the Wave the oscillator plays
 static double wave_with_mod(double dial, double mod) {
-    return fmax(0.0, fmin(16383.0, dial + mod));
+    return fmin(WAVE_CLOSED, dial + mod);   // notes §115: the pulse closes a little above the dial, and below it vyVco notes §6
 }
 
 static void update_dcos(tVyPlugin * p) {
@@ -546,9 +594,9 @@ static void update_dcos(tVyPlugin * p) {
     int32_t shape3 = osc3_shape(p);
     int     i      = 0;
 
-    // vyDco notes §12: the toggle flip is one of the instrument's quirks, so it follows Anomalies
+    // notes §123: the toggle flip is a DCO's, not the Voyager's
     for (i = 0; i < 3; i++) {
-        p->dco[i].anomalies = plain_int(p, kVyParamAnomalies) != 0;
+        p->dco[i].anomalies = false;
         p->dco[i].flipSeed  = (p->dco[i].flipSeed != 0) ? p->dco[i].flipSeed : (0x51ED27u * (uint32_t)(i + 1));
     }
 
@@ -579,7 +627,10 @@ static void update_dcos(tVyPlugin * p) {
             p->waveNow[k]    = p->waveTarget[k];
             p->waveModNow[k] = p->waveMod[k];
         }
-        vy_vco_shape(&p->dco[k].vco, wave_with_mod(p->waveNow[k], p->waveModNow[k]));
+
+        if (!p->audioWave) {
+            vy_vco_shape(&p->dco[k].vco, wave_with_mod(p->waveNow[k], p->waveModNow[k]));
+        }
     }
 
     p->waveSet        = true;
@@ -947,12 +998,15 @@ static void recover_signal_path(tVyPlugin * p, double acc) {
 
 // notes §93: both filters at a cutoff; Filter B's corner is offset by Spacing
 static void set_cutoff(tVyPlugin * p, double cutoff) {
-    double resonance = fmin(127.0, fmax(0.0, p->resonance + p->mod[eModResonance]));
+    cutoff = fmin(CUTOFF_SUM_TOP, fmax(0.0, cutoff));
 
-    vy_filter_set(&p->filter, cutoff, resonance, filter_mode(p));
+    double resonance = fmin(127.0, fmax(0.0, p->resonance + p->mod[eModResonance]));
+    double cutoffB   = fmin(CUTOFF_SUM_TOP, fmax(0.0, cutoff + p->spacingCv));
+
+    vy_filter_set(&p->filter, p->leftOnly ? cutoffB : cutoff, resonance, filter_mode(p));
 
     if (p->stereo) {
-        vy_filter_set(&p->filterB, cutoff, resonance, filter_mode(p));
+        vy_filter_set(&p->filterB, cutoffB, resonance, filter_mode(p));
     }
 }
 
@@ -990,7 +1044,6 @@ static void update_filter(tVyPlugin * p) {
     bool   highPass = plain_int(p, kVyParamFilterType) == 1;
     int    output   = plain_int(p, kVyParamOutput);
     bool   leftOnly = !highPass && (output == eVyOutputLeft);   // notes §93: the one filter plays Filter B
-    double scaleB   = pow(2.0, SPACING_OCT_PER_2048 * (spacing - 8192.0) / 2048.0);
     bool   stereo   = !highPass && (output == eVyOutputStereo);
 
     if (stereo && !p->stereo) {
@@ -999,13 +1052,13 @@ static void update_filter(tVyPlugin * p) {
         p->filterCoupledB = p->filterCoupled;
         memcpy(p->historyB, p->history, sizeof(p->history));
     }
-    p->stereo = stereo;
+    p->stereo    = stereo;
     vy_filter_set_poles(&p->filter, plain_int(p, leftOnly ? kVyParamFilterBPoles : kVyParamFilterAPoles) + 1);   // notes §84
-    vy_filter_set_scale(&p->filter, leftOnly ? scaleB : 1.0);
     vy_filter_set_spacing(&p->filter, spacing, highPass);
     vy_filter_set_poles(&p->filterB, plain_int(p, kVyParamFilterBPoles) + 1);
-    vy_filter_set_scale(&p->filterB, scaleB);
     vy_filter_set_spacing(&p->filterB, spacing, false);
+    p->spacingCv = highPass ? 0.0 : (SPACING_CV * (spacing - 8192.0) * 127.0 / 16383.0);
+    p->leftOnly  = leftOnly;
     set_cutoff(p, p->cutoffNow);
 }
 
@@ -1150,24 +1203,98 @@ static double bus_env(double e) {
 }
 
 // notes §79: a bus - source x shaping x amount (x the wheel or the pedal) into its destination
-// notes §111: osc 3 on a bus, measured against the Voyager at seven Waves - how much of its swing reaches the bus,
-// and where the swing sits, in the bus's units
-static const double kOsc3BusWave[]   = {0.0, 2048.0, 4332.0, 6144.0, 8192.0, 12288.0, 16383.0};
-static const double kOsc3BusGain[]   = {1.047, 1.000, 0.929, 1.231, 1.202, 1.341, 1.705};
-static const double kOsc3BusOffset[] = {0.037, 0.034, 0.023, -0.227, -0.045, -0.212, -0.962};
+// notes §111: osc 3's voltage on a bus at each Wave - at the trough, where the ramp ends, the ramp's bow between them
+// (two terms), and on the flat top
+static const double kOsc3BusWave[] = {0.0, 1024.0, 2048.0, 3072.0, 4332.0, 5120.0, 6144.0, 7168.0, 8192.0, 9216.0, 10240.0, 11264.0, 12288.0, 16384.0};
+static const double kOsc3Bus[][5]  = {
+    {0.730, -1.350, -2.050,  1.420, -1.750},
+    {0.750, -1.340, -2.000,  1.400, -1.750},
+    {0.765, -1.300, -1.960,  1.420, -1.750},
+    {0.816, -1.212, -2.060,  1.740, -1.750},
+    {0.886, -0.968, -2.120,  1.760, -1.750},
+    {0.930, -0.769, -2.130,  1.680, -1.740},
+    {0.895, -0.401, -1.130,  0.010, -1.730},
+    {0.952, -0.065, -0.510, -0.390, -1.710},
+    {0.980,  0.255, -0.260, -0.300, -1.630},
+    {1.010,  0.550, -0.140, -0.200, -1.540},
+    {1.043,  0.804, -0.040, -0.100, -1.400},
+    {1.070,  1.000, -0.020, -0.050, -1.260},
+    {1.093,  1.094,  0.000,  0.000, -1.160},
+    {1.093,  1.094,  0.000,  0.000, -1.160},
+};
 
-static double osc3_bus(const tVyPlugin * p) {
-    double w     = fmin(16383.0, fmax(0.0, plain(p, kVyParamOsc3Wave)));
+#define OSC3_BUS_FLOOR    (-1.91)
+
+static double osc3_bus_of(const tVyVcoShape * s, double osc3Level) {
+    double w     = fmin(16383.0, fmax(0.0, s->wave));
+    double level = fmax(0.0, osc3Level);
+    double at[5];
     int    i     = 0;
 
-    while ((i < 5) && (w > kOsc3BusWave[i + 1])) {
+    while (w >= kOsc3BusWave[i + 1]) {
         i++;
     }
     double a     = (w - kOsc3BusWave[i]) / (kOsc3BusWave[i + 1] - kOsc3BusWave[i]);
-    double gain  = kOsc3BusGain[i] + (a * (kOsc3BusGain[i + 1] - kOsc3BusGain[i]));
-    double shift = kOsc3BusOffset[i] + (a * (kOsc3BusOffset[i + 1] - kOsc3BusOffset[i]));
 
-    return (gain * BUS_OSC3_SCALE * (p->osc3Last + (BUS_OSC3_TRI_OFFSET * fmax(0.0, 1.0 - (w / BUS_OSC3_TRI_WAVE))))) + shift;
+    for (int k = 0; k < 5; k++) {
+        at[k] = kOsc3Bus[i][k] + (a * (kOsc3Bus[i + 1][k] - kOsc3Bus[i][k]));
+    }
+
+    double knee  = fmax(1.0e-6, (s->topStart < 1.0) ? s->rise : fmax(s->rise, s->fall));
+
+    if ((level <= knee) || s->below) {   // below 0 the voltage goes on falling past the ramp's end, to a floor
+        double l = level / knee, v = at[0] + ((at[1] - at[0]) * l);
+
+        return fmax(OSC3_BUS_FLOOR, v + ((l < 1.0) ? (l * (1.0 - l) * (at[2] + (at[3] * l))) : 0.0));
+    }
+    return (s->top > knee) ? (at[1] + ((at[4] - at[1]) * fmin(1.0, (level - knee) / (s->top - knee)))) : at[1];
+}
+
+static double osc3_bus(const tVyPlugin * p) {
+    return p->dco[2].voyager ? osc3_bus_of(&p->dco[2].vco, p->osc3Level) : -p->osc3Last;
+}
+
+// how far the bus would be above v, with v moving osc 3's own Wave
+static double own_wave_error(const tVyPlugin * p, double units, double v) {
+    tVyVcoShape s;
+
+    vy_vco_shape_fast(&s, wave_with_mod(p->waveNow[2], p->waveModNow[2] + (VOYAGER_STEPS * BUS_WAVE_UNITS * units * v)));
+    return osc3_bus_of(&s, vy_vco_sample(&s, p->osc3At, p->dco[2].increment) + s.over) - v;
+}
+
+// notes §121: osc 3 on a bus into Wave moves its own Wave too - the voltage at which the two agree
+static double osc3_own_bus(tVyPlugin * p, double units) {
+    double lo = p->ownBus - OWN_WAVE_STEP, hi = p->ownBus + OWN_WAVE_STEP, step = OWN_WAVE_STEP;
+
+    while ((lo > OWN_WAVE_FROM) && (own_wave_error(p, units, lo) < 0.0)) {
+        hi    = lo;
+        step *= 3.0;
+        lo    = fmax(OWN_WAVE_FROM, lo - step);
+    }
+
+    while ((hi < OWN_WAVE_TO) && (own_wave_error(p, units, hi) > 0.0)) {
+        lo    = hi;
+        step *= 3.0;
+        hi    = fmin(OWN_WAVE_TO, hi + step);
+    }
+
+    for (int i = 0; (i < OWN_WAVE_TRIES) && ((hi - lo) > OWN_WAVE_CLOSE); i++) {
+        double mid = 0.5 * (lo + hi);
+
+        if (own_wave_error(p, units, mid) > 0.0) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+
+    p->ownBus = 0.5 * (lo + hi);
+    return p->ownBus;
+}
+
+// notes §115: the oscillator a bus plays at audio rate, or -1
+static int audio_source(int source, int pgm) {
+    return (source == 2) ? 2 : (((source == 5) && ((pgm == 4) || (pgm == 5))) ? (pgm - 4) : -1);
 }
 
 static double bus_source(tVyPlugin * p, int source, int pgm, double tri, double sqr, double envF, double envA) {
@@ -1214,10 +1341,10 @@ static void bus_into(tVyPlugin * p, int dest, int pgm, double v) {
         case 0: p->mod[eModPitch]       += BUS_PITCH_SEMITONES * v;
             return;
 
-        case 1: p->mod[eModOsc2Pitch]   += BUS_PITCH_SEMITONES * v;
+        case 1: p->mod[eModOsc2Pitch]   += BUS_PITCH_SINGLE * BUS_PITCH_SEMITONES * v;
             return;
 
-        case 2: p->mod[eModOsc3Pitch]   += BUS_PITCH_SEMITONES * v;
+        case 2: p->mod[eModOsc3Pitch]   += BUS_PITCH_SINGLE * BUS_PITCH_SEMITONES * v;
             return;
 
         case 3: p->mod[eModCutoff]      += fmin(BUS_CUTOFF_TOP, fmax(BUS_CUTOFF_FLOOR, BUS_CUTOFF_STEPS * v));
@@ -1238,7 +1365,7 @@ static void bus_into(tVyPlugin * p, int dest, int pgm, double v) {
         case 1: p->mod[eModResonance]   += BUS_RESO_UNITS * v;   // notes §104
             return;
 
-        case 2: p->spacingMod           += 8192.0 * v;
+        case 2: p->spacingMod           += BUS_SPACING_UNITS * v;   // notes §104
             return;
 
         case 3: p->busPan               += v / BUS_ON_LEVEL;     // notes §104
@@ -1265,10 +1392,10 @@ static double osc3_swing(const tVyPlugin * p) {
 
 // notes §108: where the Frequency knob stands, 0..1, for the pitch the oscillator has from its Octave switch
 static double freq_position(const tVyPlugin * p, uint32_t semi, uint32_t detune, uint32_t switchId, double span) {
-    double total  = plain(p, semi) + ((plain(p, detune) - 64.0) / 128.0);
+    double total  = plain(p, semi) + ((plain(p, detune) - 64.0) / 128.0) - FREQ_KNOB_MIDDLE;
     double octave = plain(p, switchId) - 3.0;
 
-    if (fabs(total - (12.0 * octave)) > span) {
+    if (fabs(total - (12.0 * octave)) > (span + 0.1)) {
         octave = fmin(2.0, fmax(-3.0, round(total / 12.0)));
     }
     return fmin(1.0, fmax(0.0, 0.5 + ((total - (12.0 * octave)) / (2.0 * span))));
@@ -1313,7 +1440,12 @@ static double pot_source(const tVyPlugin * p, int source, double wheel, double p
     if ((source < 0) || (source >= 40) || (kDial[source] == 0)) {
         return 0.0;
     }
-    const tSynthLibParam * d = &gVyParams[kDial[source]];
+    double                 time = vy_voyager_time_position(kDial[source], plain(p, kDial[source]));   // notes §116
+
+    if (time >= 0.0) {
+        return fmin(1.0, time);
+    }
+    const tSynthLibParam * d    = &gVyParams[kDial[source]];
 
     return (plain(p, kDial[source]) - d->plainMin) / (d->plainMax - d->plainMin);
 }
@@ -1364,7 +1496,7 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
             base[dest]  = live[dest] = pot_source(p, dest, w, pr);
             known[dest] = true;
         }
-        double   offset = ((plain(p, kVyParamTouchX + (uint32_t)a) / 16383.0) - 0.5) * swing * ((plain_int(p, first + 2) != 0) ? -1.0 : 1.0);
+        double   offset = (p->touchNow[a] - 0.5) * swing * ((plain_int(p, first + 2) != 0) ? -1.0 : 1.0);
 
         live[dest]    = fmin(1.0, fmax(0.0, ((swing >= 1.0) ? 0.5 : base[dest]) + offset));
         written[dest] = true;
@@ -1400,11 +1532,13 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
                 break;
             case 13: p->mod[eModPulseWidth1]                           += 127.0 * delta;
                 break;
-            case 14: p->mod[eModOsc2Pitch]                             += OSC2_FREQ_SWING * delta;
+            case 14: p->mod[eModOsc2Pitch]                             += ((plain_int(p, kVyParamOscSync) != 0) ? (2.0 * SYNC_FREQ_SEMITONES) : OSC2_FREQ_SWING) * delta;
                 break;
             case 16: p->mod[eModPulseWidth2]                           += 127.0 * delta;
                 break;
             case 17: p->mod[eModOsc3Pitch]                             += osc3_swing(p) * delta;
+                break;
+            case 19: p->busWave                                        += 127.0 * delta;   // osc 3's Wave
                 break;
             case 21: p->mod[eModOsc1Level]                             += 127.0 * delta;
                 break;
@@ -1433,10 +1567,56 @@ static void pot_maps(tVyPlugin * p, double * wheel, double * pressure, double * 
     }
 }
 
+// notes §116: how far a programmable shaper's source stands, 0..1
+static double shaper_source(const tVyPlugin * p, uint32_t id, double wheel, double pressure) {
+    static const int kPot[11] = {-1, 0, 1, 4, 2, 7, -1, -1, -1, 5, 6};
+    int              source   = plain_int(p, id);
+
+    switch (source) {
+        case 0: return plain(p, id + 1) / 131072.0;
+
+        case 6: return p->touchNow[0];
+
+        case 7: return p->touchNow[1];
+
+        case 8: return p->touchNow[2];
+
+        default: return pot_source(p, (source < 11) ? kPot[source] : (source - 3), wheel, pressure);
+    }
+}
+
+// notes §116: every shaping sets the bus's gain through one exponential; On/PGM is both programmable shapers' mean
+static double bus_shaping(const tVyPlugin * p, int shape, double envF, double wheel, double pressure) {
+    double s = 0.0;
+
+    switch (shape) {
+        case 0: s  = BUS_SHAPE_ENV_FROM + (BUS_SHAPE_ENV_SPAN * envF);
+            break;
+
+        case 1: s  = p->velocity;
+            break;
+
+        case 2: s  = pressure;
+            break;
+
+        default: s = 0.5 * (shaper_source(p, kVyParamPgmShape1Source, wheel, pressure) + shaper_source(p, kVyParamPgmShape2Source, wheel, pressure));
+            break;
+    }
+    return BUS_SHAPE_LEAST * exp(BUS_SHAPE_RATE * fmin(1.0, fmax(0.0, s)));
+}
+
+// notes §115: the cycle's mean over the level that stands still as the Wave moves - the flat top
+static double wave_offset(const tVyVcoShape * s) {
+    double below = fmin(1.0, fmax(0.0, 1.0 - (s->wave / WAVE_TOP_FROM)));
+    double fixed = (below > 0.0) ? (WAVE_FIXED_AT - (WAVE_FIXED_FALL * pow(below, WAVE_FIXED_BEND))) : s->top;
+
+    return s->over - fixed + (WAVE_FIXED_BELOW * fmin(4.9, fmax(0.0, -s->wave / 1000.0)));
+}
+
 static void voyager_busses(tVyPlugin * p, double dt, double envF, double envA, double wheel, double pressure) {
-    double phase = p->lfo1.phase;
-    double tri   = (phase < 0.5) ? ((4.0 * phase) - 1.0) : (3.0 - (4.0 * phase));
-    double sqr   = (phase < 0.5) ? 1.0 : -1.0;
+    double phase   = p->lfo1.phase;
+    double tri     = (phase < 0.5) ? ((4.0 * phase) - 1.0) : (3.0 - (4.0 * phase));
+    double sqr     = (phase < 0.5) ? BUS_SQUARE_LEVEL : 0.0;    // notes §116: from nothing up
 
     if (phase < p->lfoPhaseWas) {                    // the LFO's cycle starts: the sample and hold takes the noise
         p->shHeld = white_noise(p);
@@ -1453,19 +1633,105 @@ static void voyager_busses(tVyPlugin * p, double dt, double envF, double envA, d
     p->mod2        = mod2;
     p->shSmooth   += (p->shHeld - p->shSmooth) * fmin(1.0, dt / SMOOTH_SH_SECONDS);
 
+    bool   hadWave = p->audioWave;
+
+    p->audioWave   = p->audioCutoff = false;
+
     for (int b = 0; b < 2; b++) {
         uint32_t base   = b ? kVyParamPedSource : kVyParamMwSource;
         int      shape  = plain_int(p, base + 2);
-        double   amount = fmax(0.0, fmin(16383.0, plain(p, base + 3) + busAmount[b]) - BUS_DEAD_ZONE) / 16383.0 * (b ? mod1 : wheel);
-        double   by     = (shape == 0) ? (BUS_FILTER_ENV_GAIN * envF) : ((shape == 1) ? p->velocity : ((shape == 2) ? pressure : 1.0));
+        double   amount = fmax(0.0, fmin(16383.0, plain(p, base + 3) + busAmount[b]) - BUS_DEAD_ZONE) / 16383.0 * (b ? mod1 : (BUS_WHEEL_GAIN * wheel));
+        double   by     = bus_shaping(p, shape, envF, wheel, pressure);
         double   v      = bus_source(p, plain_int(p, base), plain_int(p, b ? kVyParamPgmPedSource : kVyParamPgmMwSource), tri, sqr, envF, envA);
 
-        double   gain   = (shape == 0) ? (BUS_FILTER_ENV_SQUEEZE * tanh(by * amount / BUS_FILTER_ENV_SQUEEZE)) : (by * amount);   // notes §109
+        double   gain   = BUS_SHAPE_SQUEEZE * tanh(by * amount / BUS_SHAPE_SQUEEZE);   // notes §109
 
-        if (amount > 0.0) {
+        int      dest   = plain_int(p, base + 1);
+        int      osc    = audio_source(plain_int(p, base), plain_int(p, b ? kVyParamPgmPedSource : kVyParamPgmMwSource));
+        bool     audio  = (osc >= 0) && (dest <= 4) && (amount > 0.0);
+
+        p->audioDest[b] = audio ? dest : -1;                       // notes §115
+        p->audioOsc[b]  = osc;
+        p->audioGain[b] = audio ? gain : 0.0;
+        p->audioWave    = p->audioWave || (audio && (dest == 4));
+        p->audioCutoff  = p->audioCutoff || (audio && (dest == 3));
+
+        if ((amount > 0.0) && !audio) {
             bus_into(p, plain_int(p, base + 1), plain_int(p, b ? kVyParamPgmPedDest : kVyParamPgmMwDest), v * gain);
         }
     }
+
+    if (p->audioWave && !hadWave) {
+        for (int k = 0; k < 3; k++) {
+            p->waveDc[k] = wave_offset(&p->dco[k].vco);
+        }
+    }
+}
+
+// notes §115: the busses an oscillator feeds, worked out for this sample - into Wave and the pitches here, the
+// cutoff's part handed back
+static double audio_busses(tVyPlugin * p, double smooth) {
+    double wave = 0.0, cutoff = 0.0, pitch[3] = {0.0, 0.0, 0.0}, ownUnits = 0.0;
+
+    for (int b = 0; b < 2; b++) {
+        ownUnits += ((p->audioDest[b] == 4) && (p->audioOsc[b] == 2)) ? p->audioGainNow[b] : 0.0;
+    }
+
+    double osc3 = ((ownUnits > 0.0) && p->dco[2].voyager) ? osc3_own_bus(p, ownUnits) : osc3_bus(p);
+
+    for (int b = 0; b < 2; b++) {
+        p->audioGainNow[b] += (p->audioGain[b] - p->audioGainNow[b]) * smooth;
+
+        if (p->audioDest[b] < 0) {
+            continue;
+        }
+        double v = p->audioGainNow[b] * ((p->audioOsc[b] == 2) ? osc3 : p->dco[p->audioOsc[b]].lastOut);
+
+        switch (p->audioDest[b]) {
+            case 0: pitch[0] += v;
+                pitch[1]     += v;
+                pitch[2]     += v;
+                break;
+
+            case 1: pitch[1] += BUS_PITCH_SINGLE * v;
+                break;
+
+            case 2: pitch[2] += BUS_PITCH_SINGLE * v;
+                break;
+
+            case 3: cutoff   += fmin(BUS_CUTOFF_TOP, fmax(BUS_CUTOFF_FLOOR, BUS_CUTOFF_STEPS * v));
+                break;
+
+            default: wave    += VOYAGER_STEPS * BUS_WAVE_UNITS * v;
+                break;
+        }
+    }
+
+    for (int k = 0; k < 3; k++) {
+        if (p->audioWave && p->dco[k].voyager) {
+            vy_vco_shape_fast(&p->dco[k].vco, wave_with_mod(p->waveNow[k], p->waveModNow[k] + wave));
+        }
+        double by = (pitch[k] == 0.0) ? 1.0 : exp2(BUS_PITCH_SEMITONES * pitch[k] / 12.0);
+
+        if (k == 2) {
+            p->audioPitch3 = by;
+        } else {
+            p->dco[k].increment = fmin(0.45, p->dco[k].increment * by);
+        }
+    }
+
+    return cutoff;
+}
+
+// notes §115: the cycle between fixed levels while the Wave moves this fast - only its slow mean is taken off
+static double audio_wave_level(tVyPlugin * p, int k, double hp) {
+    if (!p->audioWave || !p->dco[k].voyager) {
+        return 0.0;
+    }
+    double dc = wave_offset(&p->dco[k].vco) - p->waveDc[k];
+
+    p->waveDc[k] += hp * dc;
+    return dc;
 }
 
 // notes §10: one control tick - the envelopes advanced by dt, and the targets the audio then glides to
@@ -1506,8 +1772,28 @@ static const uint32_t kTouchSwitch[14] = {
     kVyParamExtLevel, kVyParamOsc1Level, kVyParamOsc2Level, kVyParamOsc3Level, kVyParamNoiseLevel, kVyParamFilterType,   kVyParamCount
 };
 
-static void touch_gate(tVyPlugin * p) {
+// notes §117: the axes glide between the positions that arrive; a new touch starts where it lands
+static void touch_glide(tVyPlugin * p, double dt, bool on) {
+    double by = 1.0 - exp(-dt / TOUCH_GLIDE_S);
+
+    for (int a = 0; a < 3; a++) {
+        double to      = plain(p, kVyParamTouchX + (uint32_t)a) / 16383.0;
+        bool   follows = p->touched[a] && (p->touchWas || !on);
+
+        if (follows && p->touchFollows[a]) {
+            p->touchMid[a] += (to - p->touchMid[a]) * by;
+            p->touchNow[a] += (p->touchMid[a] - p->touchNow[a]) * by;
+        } else {
+            p->touchMid[a] = p->touchNow[a] = to;
+        }
+        p->touchFollows[a] = follows;
+    }
+}
+
+static void touch_gate(tVyPlugin * p, double dt) {
     bool on = plain_int(p, kVyParamTouchGate) != 0;
+
+    touch_glide(p, dt, on);
 
     if (on && !p->touchWas && (plain_int(p, kVyParamTsGateLfo) != 0)) {
         p->lfo1.phase  = 0.0;
@@ -1526,8 +1812,8 @@ static void touch_gate(tVyPlugin * p) {
     p->touchWas   = on;
 
     if (on) {
-        p->busTouch[0] = (2.0 * plain(p, kVyParamTouchX) / 16383.0) - 1.0;
-        p->busTouch[1] = (2.0 * plain(p, kVyParamTouchY) / 16383.0) - 1.0;
+        p->busTouch[0] = (2.0 * p->touchNow[0]) - 1.0;
+        p->busTouch[1] = (2.0 * p->touchNow[1]) - 1.0;
     }
     p->gateFlipId = kVyParamCount;
     int      which = plain_int(p, kVyParamTsGateSwitch);
@@ -1547,7 +1833,7 @@ static void touch_gate(tVyPlugin * p) {
 }
 
 static void control_tick(tVyPlugin * p, double dt) {
-    touch_gate(p);
+    touch_gate(p, dt);
     double envF       = vy_env_step(&p->filterEnv, dt, rate_dial(p, kVyParamEnvFAttack, eModEnvFRates), rate_dial(p, kVyParamEnvFDecay, eModEnvFRates),
                                     sustain_dial(p, kVyParamEnvFSustain), release_dial(p, kVyParamEnvFRelease, eModEnvFRates), (tVyEnvLoop)plain_int(p, kVyParamEnvFLoop));
     double envA       = vy_env_step(&p->ampEnv, dt, rate_dial(p, kVyParamEnvAAttack, eModEnvARates), rate_dial(p, kVyParamEnvADecay, eModEnvARates),
@@ -1689,13 +1975,22 @@ static void control_tick(tVyPlugin * p, double dt) {
 
     p->panTarget[0] *= (p->busPan >= 0.0) ? panUp : panDown;
     p->panTarget[1] *= (p->busPan >= 0.0) ? panDown : panUp;
+
+    if (plain_int(p, kVyParamOutput) != eVyOutputStereo) {   // notes §93: one output in both channels, its level with it
+        int side = (plain_int(p, kVyParamOutput) == eVyOutputLeft) ? 0 : 1;
+
+        p->panTarget[1 - side] = p->panTarget[side];
+    }
     // notes §29: velocity deepens the filter envelope; it is not an offset of its own
     p->cutoffTarget  = p->cutoff
                        + (envF * (((plain(p, kVyParamFilterEnvAmount) - 64.0 + p->mod[eModVcfEnvAmount]) * ENV_CUTOFF_PER_UNIT)
                                   + ((plain(p, kVyParamFilterVelocity) - 64.0) * p->velocity * 127.0 / 128.0)))
                        + p->mod[eModCutoff]
                        + (((plain(p, kVyParamFilterKeytrack) - 64.0) / 32.0) * KEYTRACK_STEPS_PER_NOTE * (note - KEYTRACK_REFERENCE_NOTE));
-    p->cutoffTarget  = fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffTarget));  // notes §86
+
+    if (!p->audioCutoff) {                                                  // notes §115: else held to its range with the bus in it
+        p->cutoffTarget = fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffTarget)); // notes §86
+    }
     drive_gate(p, dt);
 }
 
@@ -1715,13 +2010,20 @@ static void glide_controls(tVyPlugin * p, bool jump) {
     for (int i = 0; i < 3; i++) {   // notes §77
         p->waveNow[i]    += (p->waveTarget[i] - p->waveNow[i]) * coeff;
         p->waveModNow[i] += (p->waveMod[i] - p->waveModNow[i]) * modCoeff;
-        vy_vco_shape(&p->dco[i].vco, wave_with_mod(p->waveNow[i], p->waveModNow[i]));
+
+        if (!p->audioWave) {   // notes §115
+            vy_vco_shape(&p->dco[i].vco, wave_with_mod(p->waveNow[i], p->waveModNow[i]));
+        }
     }
 }
 
 // notes §35: the instrument's oscillators run free, so their phases at a note are anyone's; each instance starts its
 // own somewhere (the same each time it is created, so an offline render repeats)
 static void free_running_phases(tVyPlugin * p) {
+    vy_vco_table_init();
+    p->audioDest[0] = p->audioDest[1] = -1;
+    p->audioPitch3  = 1.0;
+
     static uint32_t instances = 0;
     uint32_t        seed      = 0x9E3779B9u * ++instances;
     tVyDco *        dcos[]    = {&p->dco[0], &p->dco[1], &p->dco[2]};
@@ -1847,7 +2149,8 @@ static void vy_destroy(void * inst) {
 // notes §24: the plug-in's own state, after the parameters - the sound's name, the file, the dump a save keeps and
 // (VYS2, notes §48) the preset it came from
 #define STATE_MAGIC_V1     "VYS1"
-#define STATE_MAGIC        "VYS3"   // 25-character names since 2026-12-16; a VYS2 project keeps its parameters only
+#define STATE_MAGIC        "VYS4"   // the whole sound in its dump since 2026-12-17
+#define STATE_MAGIC_V3     "VYS3"   // 137-byte dumps: the name and the preset are kept
 #define STATE_LENGTH_V1    (4 + (VY_SOUND_NAME_LENGTH + 1) + 1 + VY_DUMP_LENGTH + 1024)
 #define STATE_LENGTH       (STATE_LENGTH_V1 + 2)
 
@@ -1868,10 +2171,24 @@ static size_t vy_get_state(void * inst, void * out, size_t len) {
     return STATE_LENGTH;
 }
 
+#define STATE_DUMP_V3      (137)
+#define STATE_LENGTH_V3    (4 + (VY_SOUND_NAME_LENGTH + 1) + 1 + STATE_DUMP_V3 + 1024 + 2)
+
 static void vy_set_state(void * inst, const void * data, size_t len) {
     tVyPlugin *     p  = (tVyPlugin *)inst;
     const uint8_t * d  = (const uint8_t *)data;
 
+    if ((data != NULL) && (len >= STATE_LENGTH_V3) && (memcmp(d, STATE_MAGIC_V3, 4) == 0)) {
+        int number = (d[STATE_LENGTH_V3 - 2] << 8) | d[STATE_LENGTH_V3 - 1];
+
+        atomic_store(&p->startPreset, false);
+        p->preset                          = ((number >= 1) && (number <= VY_PRESETS_MAX)) ? number : 0;
+        atomic_store(&p->programShown, p->preset);
+        memcpy(p->soundName, d + 4, VY_SOUND_NAME_LENGTH + 1);
+        p->soundName[VY_SOUND_NAME_LENGTH] = '\0';
+        p->haveBase                        = false;
+        return;
+    }
     bool            v2 = (data != NULL) && (len >= STATE_LENGTH) && (memcmp(d, STATE_MAGIC, 4) == 0);
 
     if (!v2 && ((data == NULL) || (len < STATE_LENGTH_V1) || (memcmp(d, STATE_MAGIC_V1, 4) != 0))) {
@@ -2112,7 +2429,7 @@ static void arp_settings(const tVyPlugin * p, tVyArpSettings * s) {
     s->swing    = (fmin(114.0, fmax(14.0, plain(p, kVyParamArpSwing) + p->mod[eModArpSwing])) - 14.0) / 100.0;   // measured: the first of a pair's share
     s->delay    = (plain(p, kVyParamArpDelay) - 64.0) / 100.0;
     s->length   = plain_int(p, kVyParamArpLength) + 1;
-    s->quirks   = anomalies_on(p);
+    s->quirks   = false;   // notes §123
 
     for (int i = 0; i < VY_ARP_STEPS; i++) {
         s->steps[i] = (uint8_t)plain_int(p, kVyParamArpStep1 + (uint32_t)i);
@@ -2153,7 +2470,7 @@ static void arp_follow_active(tVyPlugin * p) {
         release_all(p);
     }
 
-    if ((active == eVyArpOn) || ((active == eVyArpHold) && (was == eVyArpOff) && !anomalies_on(p))) {
+    if ((active == eVyArpOn) || ((active == eVyArpHold) && (was == eVyArpOff))) {   // notes §123
         vy_arp_forget_released(&p->arp);
     }
 }
@@ -2218,6 +2535,42 @@ static int poly_pick(const tVyPlugin * p, int voices, uint8_t note, bool piano) 
     return pick;
 }
 
+static void poly_follow(tVyPlugin * p, tVyPlugin * v);
+static void render_engine(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut, uint32_t frames, const tSynthLibTransport * t);
+
+// notes §120: a voice that has been asleep starts with its coupling capacitors charged, as the plug-in's own engine
+// (which never sleeps) has them, and its controls already where the sound puts them
+static void voice_wake(tVyPlugin * p, tVyPlugin * v) {
+    poly_follow(p, v);
+    same_phases(v, p);
+
+    v->cutoff         = p->cutoff;
+    v->resonance      = p->resonance;
+    v->mixCoupled     = p->mixCoupled;
+    v->filterCoupled  = p->filterCoupled;
+    v->filterCoupledB = p->filterCoupledB;
+    v->osc3Coupled    = p->osc3Coupled;
+    v->level2Coupled  = p->level2Coupled;
+    v->feedCoupled    = p->feedCoupled;
+    memcpy(v->oscEvenDc, p->oscEvenDc, sizeof(v->oscEvenDc));
+    memcpy(v->waveDc, p->waveDc, sizeof(v->waveDc));
+    memcpy(v->waveNow, p->waveNow, sizeof(v->waveNow));
+    vy_filter_reset(&v->filter);
+    vy_filter_reset(&v->filterB);
+    v->slewed         = 0.0;
+
+    control_tick(v, 0.0);
+    memcpy(v->waveModNow, v->waveMod, sizeof(v->waveModNow));
+    v->cutoffNow      = v->cutoffTarget;
+    v->levelsSet      = false;
+    v->tickCountdown  = 0;
+
+    float   l[WAKE_FRAMES], r[WAKE_FRAMES];
+    float * unheard[2] = {l, r};
+
+    render_engine(v, NULL, 0, unheard, 2, WAKE_FRAMES, NULL);
+}
+
 static void poly_note_on(tVyPlugin * p, int voices, uint8_t note, float velocity) {
     bool           piano = plain_int(p, kVyParamSameNote) != 0;
 
@@ -2236,6 +2589,10 @@ static void poly_note_on(tVyPlugin * p, int voices, uint8_t note, float velocity
     if (!pv->held && (pv->note >= 0) && v->sustained[pv->note & 127]) {
         v->sustained[pv->note & 127] = false;
         release_note(v, (uint8_t)pv->note);
+    }
+
+    if ((i > 0) && (pv->quiet >= POLY_QUIET_BLOCKS)) {
+        voice_wake(p, v);
     }
 
     // notes §57: a glide starts from the last key played, whichever voice had it
@@ -2389,10 +2746,7 @@ static void level_targets(tVyPlugin * p) {
 
 // notes §114: what a sound carries - every parameter but the settings, the performance controls and the touch itself
 static bool sound_param(uint32_t id) {
-    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink)
-           && (id != kVyParamHwChannel) && (id != kVyParamMaster) && (id != kVyParamMasterTune) && (id != kVyParamTranspose)
-           && (id != kVyParamControlX) && (id != kVyParamControlXIn) && ((id < kVyParamReceiveCc) || (id > kVyParamCcInLast)) && ((id < kVyParamTouchX) || (id > kVyParamTouchA))
-           && (id != kVyParamTouchGate) && (id != kVyParamProgram) && (id != kVyParamBank) && ((id < kVyParamPitchBend) || (id > kVyParamSustain));
+    return vy_patch_carries(id) && !vy_param_retired(id);   // notes §125
 }
 
 static void preset_change(tVyPlugin * p, int number);
@@ -2442,7 +2796,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     double         noiseRate = NOISE_LEVEL * sqrt(rateIn / NOISE_REFERENCE_RATE);
     double         noiseLp[5];
     double         noiseColour[4][3];
-    double         hiss      = (plain_int(p, kVyParamHiss) != 0) ? sqrt(rateIn / NOISE_REFERENCE_RATE) : 0.0;
+    double         hiss      = 0.0;   // notes §123: Hiss is no longer offered
     bool           thumpOn   = plain_int(p, kVyParamThump) != 0;
     int            voices    = para_voices(p);
     bool           unison    = unison_mode(p) != 0;
@@ -2466,8 +2820,8 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     noise_colour_coefficients(rateIn, noiseColour);
     p->busPeak = 0.0;
 
-    if ((curve == eVyDriveFx) && !steps) {
-        curve = eVyDriveNone;      // notes §25: FX is silent on the instrument, a measured quirk
+    if (curve == eVyDriveFx) {
+        curve = eVyDriveNone;      // notes §123: FX drives as NONE
     }
     // notes §65: EXT IN is the side-chain, one mono jack - the average of its channels
     const float *  extL      = ((in != NULL) && (numIn > 0)) ? in[0] : NULL;
@@ -2541,9 +2895,18 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
         for (int o = 0; o < p->oversample; o++) {
             // notes §8: X3-PWM gates osc 2 with osc 3's square, X1-PWM with one at half osc 1's rate
             double gate2   = (shape2 == SHAPE_X3PWM) ? -vy_dco_gate(&p->dco[2], false) : ((shape2 == SHAPE_X1PWM) ? -vy_dco_gate(&p->dco[0], true) : 1.0);
+            double inc1 = p->dco[0].increment, inc2 = p->dco[1].increment, inc3 = p->dco[2].increment;
+            bool   busses  = (p->audioDest[0] >= 0) || (p->audioDest[1] >= 0);
+
+            p->dco[2].increment  = busses ? fmin(0.45, inc3 * p->audioPitch3) : inc3;
+            p->osc3At            = p->dco[2].phase;
             double osc3    = vy_dco_next(&p->dco[2]);
 
+            p->osc3Level         = osc3 + p->dco[2].vco.over;
+            osc3                += audio_wave_level(p, 2, mixHp);
+
             p->osc3Last          = osc3;
+            double cutBus  = busses ? audio_busses(p, smooth / p->oversample) : 0.0;   // notes §115
 
             // notes §65: osc 3 EXT is the side-chain (its DCO runs on for its sync and gates), interpolated to the rate
             if (shape3 == 3) {
@@ -2596,7 +2959,11 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                 // notes §66: the depth was fitted with the triangle; a square is a pulse, smaller, as in the mix
                 double vcf3 = level3 * cv3 * ((shape3 == 0) ? PULSE_LEVEL : 1.0) * OSC3_TO_CUTOFF_STEPS;
 
-                set_cutoff(p, fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffNow + vcf3)));
+                cutBus += vcf3;
+            }
+
+            if ((cutBus != 0.0) || p->audioCutoff) {
+                set_cutoff(p, p->cutoffNow + cutBus);
             }
 
             if (unison) {
@@ -2613,20 +2980,22 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     vy_dco_next(&p->dco[0]);          // osc 1's timer still runs for X1-PWM's gate
                 }
             } else if (voices == 0) {
-                double inc1 = p->dco[0].increment;
+                double inc  = p->dco[0].increment;
 
-                if (fm31) {   // notes §101: linear, osc 1's own rate times 1 + depth x osc 3, held at zero
-                    p->dco[0].increment = fmax(0.0, inc1 * (1.0 + (FM_31_DEPTH * p->osc3Last)));
+                if (fm31) {   // notes §101: from the voltage osc 3 gives the busses, held at zero
+                    double v = osc3_bus(p);
+
+                    p->dco[0].increment = fmax(0.0, inc * (FM_31_REST - (FM_31_DEPTH * v) + (FM_31_BEND * v * v)));
                 }
-                double out1 = vy_dco_next(&p->dco[0]);
+                double out1 = vy_dco_next(&p->dco[0]) + audio_wave_level(p, 0, mixHp);
 
-                p->dco[0].increment = inc1;
+                p->dco[0].increment = inc;
 
                 if (sync12 && p->dco[0].wrapped && (p->dco[0].increment > 0.0)) {   // notes §101: osc 1's edge restarts osc 2
                     vy_dco_restart(&p->dco[1]);
                     p->dco[1].phase = fmin(0.999999, p->dco[0].phase * p->dco[1].increment / p->dco[0].increment);
                 }
-                double out2 = vy_dco_next(&p->dco[1]);
+                double out2 = vy_dco_next(&p->dco[1]) + audio_wave_level(p, 1, mixHp);
 
                 osc                += osc_stage(p, 0, mix1 * level1 * out1, evenHp) + osc_stage(p, 1, mix2 * amp2 * gate2 * out2, evenHp);
             } else {
@@ -2652,15 +3021,18 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                 p->paraLp += paraLp * (paraSum - p->paraLp);              // notes §58
                 osc       += p->paraLp;
             }
+            p->dco[0].increment = inc1;   // notes §115: the tick's own rates again
+            p->dco[1].increment = inc2;
+            p->dco[2].increment = inc3;
             // notes §6: oscillators and filter run all the time; the amp envelope is the VCA, after the filter
-            osc               = sources - osc;         // notes §39: the oscillators' polarity, as the instrument's
+            osc                 = sources - osc;       // notes §39: the oscillators' polarity, as the instrument's
 
             if (hiss > 0.0) {
                 osc += band_limit(band_limit(HISS_INTO_FILTER * hiss * white_noise(p), noiseLp, &p->hissLp[0]), noiseLp, &p->hissLp[2]);
             }
             double coupled   = osc - p->mixCoupled;
 
-            p->mixCoupled    += mixHp * coupled;
+            p->mixCoupled      += mixHp * coupled;
             double step      = MIX_SLEW_PER_SECOND / FILTER_OUT_TRIM / rateIn; // notes §40, §92
 
             double into      = mixGain * coupled;
@@ -2668,10 +3040,10 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
             if (external > 0.0) {
                 into += external_clip(external * ext_upsampled(p, o));
             }
-            p->slewed        += fmax(-step, fmin(step, into - p->slewed));
+            p->slewed          += fmax(-step, fmin(step, into - p->slewed));
             double filtered  = (FILTER_OUT_TRIM * vy_filter_process(&p->filter, p->slewed)) - p->filterCoupled;
 
-            p->filterCoupled += mixHp * filtered;
+            p->filterCoupled   += mixHp * filtered;
             double filteredB = filtered;   // notes §93
 
             if (p->stereo) {
@@ -2683,9 +3055,9 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
             // notes §43: the level controls' leak, coupled on its own
             double leak      = p->levelNow[4] - p->feedCoupled;
 
-            p->feedCoupled   += feedHp * leak;
-            filtered         += leak;
-            filteredB        += leak;
+            p->feedCoupled     += feedHp * leak;
+            filtered           += leak;
+            filteredB          += leak;
 
             if (hiss > 0.0) {
                 double after = band_limit(band_limit(HISS_AFTER_FILTER * hiss * white_noise(p), noiseLp, &p->hissLp[4]), noiseLp, &p->hissLp[6]);
@@ -2749,6 +3121,22 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     }
 }
 
+// notes §118: no sound carries where the finger was, so a new one finds the pad at rest
+static void touch_rest(tVyPlugin * p) {
+    for (int a = 0; a < 3; a++) {
+        uint32_t id   = kVyParamTouchX + (uint32_t)a;
+        double   rest = gVyParams[id].defaultNormalized;
+
+        if (p->param[id] != rest) {
+            p->param[id] = rest;
+            synthlib_plugin_param_edited(p, id, rest);
+        }
+        p->touched[a] = false;
+    }
+
+    p->busTouch[0] = p->busTouch[1] = 0.0;
+}
+
 // notes §20: a preset by number - the cached sound, onto every parameter it carries, and the host told of each
 static void preset_change(tVyPlugin * p, int number) {
     double values[kVyParamCount];
@@ -2779,6 +3167,7 @@ static void preset_change(tVyPlugin * p, int number) {
         p->param[kVyParamVoices] = values[kVyParamVoices];
         synthlib_plugin_param_edited(p, kVyParamVoices, values[kVyParamVoices]);
     }
+    touch_rest(p);
     update_dcos(p);
     atomic_store(&p->programShown, number);
 }
@@ -2845,7 +3234,7 @@ static void process_own_drives(tVyPlugin * p, const float *const * in, uint32_t 
 static tVyDriveCurve shared_curve(const tVyPlugin * p) {
     int curve = plain_int(p, kVyParamDriveCurve);
 
-    return ((curve == eVyDriveFx) && !anomalies_on(p)) ? eVyDriveNone : (tVyDriveCurve)curve;
+    return (curve == eVyDriveFx) ? eVyDriveNone : (tVyDriveCurve)curve;   // notes §123
 }
 
 // notes §60: the mixed voices through the one drive, then the VCA and pan they share, added to the output
@@ -3163,8 +3552,13 @@ static void vy_set_param(void * inst, uint32_t id, double normalized) {
 
     p->mainQuiet = 0;   // notes §70
 
+    if ((id < kVyParamCount) && vy_param_retired(id)) {
+        normalized = gVyParams[id].defaultNormalized;   // notes §125
+    }
+
     if ((id >= kVyParamTouchX) && (id <= kVyParamTouchA) && (normalized != p->param[id])) {   // notes §88
-        p->touched[id - kVyParamTouchX] = true;
+        // notes §118: the host giving back the pad at rest is no touch
+        p->touched[id - kVyParamTouchX] = p->touchWas || (fabs(normalized - gVyParams[id].defaultNormalized) > 1.0e-5);
     }
 
     if ((id == kVyParamSustain) && (normalized < 0.5) && (p->param[id] >= 0.5)) {
@@ -3407,6 +3801,7 @@ static void vy_panel_init(void) {
 // waiting for it let the fade open on the old sound and the new values land after it, one by one. A sound
 // parameter's setter does nothing more than store it; the audio thread retunes the oscillators each control tick
 static void load_value(void * user, uint32_t id, double normalized) {
+    normalized                     = vy_param_retired(id) ? gVyParams[id].defaultNormalized : normalized;   // notes §125
     ((tVyPlugin *)user)->param[id] = normalized;
     synthlib_plugin_param_edited(user, id, normalized);
 }
@@ -3436,6 +3831,7 @@ static void vy_init_patch(void * user) {
         }
     }
 
+    touch_rest(p);
     p->haveBase     = false;
     p->patchPath[0] = '\0';
     p->preset       = 0;
@@ -3489,21 +3885,18 @@ static void current_dump(void * user, const char * path, uint8_t dump[VY_DUMP_LE
 
 static bool vy_save_patch(void * user, const char * path) {
     tVyPlugin * p = (tVyPlugin *)user;
-    char        name[VY_SOUND_NAME_LENGTH + 1];
     uint8_t     dump[VY_DUMP_LENGTH];
 
     current_dump(user, path, dump);
-    memcpy(name, dump + 7 + VY_SOUND_NAME_OFFSET, VY_DUMP_NAME_LENGTH);
-    name[VY_DUMP_NAME_LENGTH] = '\0';
 
     if (!vy_patch_save_file(path, dump)) {
         synthlib_log_line("could not write %s", path);
         return false;
     }
     memcpy(p->baseDump, dump, sizeof(dump));
-    p->haveBase               = true;
+    p->haveBase = true;
     snprintf(p->patchPath, sizeof(p->patchPath), "%s", path);
-    synthlib_log_line("saved \"%s\" to %s", name, path);
+    synthlib_log_line("saved \"%s\" to %s", p->soundName, path);
     return true;
 }
 
@@ -3530,7 +3923,7 @@ static void vy_load_patch_now(void * user, const char * path) {
     }
 
     if (!vy_patch_load_file(path, values, name)) {
-        synthlib_log_line("not a Pulse 2 sound dump: %s", path);
+        synthlib_log_line("not a VoyAlike or Voyager sound: %s", path);
         return;
     }
 
@@ -3540,6 +3933,7 @@ static void vy_load_patch_now(void * user, const char * path) {
         }
     }
 
+    touch_rest((tVyPlugin *)user);
     ((tVyPlugin *)user)->haveBase = vy_patch_read_dump(path, ((tVyPlugin *)user)->baseDump);
     snprintf(((tVyPlugin *)user)->patchPath, sizeof(((tVyPlugin *)user)->patchPath), "%s", path);
     set_sound_name((tVyPlugin *)user, name);
@@ -3589,6 +3983,7 @@ static void vy_load_preset_now(void * user, int number) {
     }
 
     load_value(user, kVyParamVoices, voices_normalized(vy_presets_voices(number)));
+    touch_rest(p);
     memcpy(p->baseDump, dump, VY_DUMP_LENGTH);
     p->haveBase     = true;
     p->patchPath[0] = '\0';
@@ -3630,7 +4025,7 @@ static bool preset_edited(tVyPlugin * p, void * user) {
     current_dump(user, "", now);
 
     vy_presets_dump(p->preset, stored);
-    return (memcmp(now + 7, stored + 7, VY_DUMP_LENGTH - 9) != 0) || (host_voices(user) != vy_presets_voices(p->preset));
+    return !vy_patch_same_sound(now, stored) || (host_voices(user) != vy_presets_voices(p->preset));
 }
 
 // ---- the instrument, over USB MIDI (notes §41) --------------------------------------------------

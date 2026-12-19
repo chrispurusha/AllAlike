@@ -26,13 +26,23 @@
 #include "vyParams.h"
 
 // A sound dump's bytes to normalized parameter values (parameters a sound does not carry keep theirs) and the
-// sound's name. False if it is not a Pulse 2 sound dump.
+// sound's name. False if it is not a VoyAlike sound; vy_patch_load_file also reads a Voyager's single or Panel Dump.
 bool vy_patch_from_syx(const uint8_t * data, size_t len, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]);
 bool vy_patch_load_file(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]);
 
-#define VY_DUMP_LENGTH    (137)
+// notes §1: header, category, name, parameter count, then three 7-bit bytes for each parameter by id
+#define VY_DUMP_PARAMS      (512)
+#define VY_DUMP_CATEGORY    (7)
+#define VY_DUMP_NAME        (8)
+#define VY_DUMP_COUNT       (VY_DUMP_NAME + VY_SOUND_NAME_LENGTH)
+#define VY_DUMP_VALUES      (VY_DUMP_COUNT + 2)
+#define VY_DUMP_LENGTH      (VY_DUMP_VALUES + (3 * VY_DUMP_PARAMS) + 2)
+_Static_assert(kVyParamCount <= VY_DUMP_PARAMS, "a sound has room for every parameter");
 
-bool vy_patch_read_dump(const char * path, uint8_t dump[VY_DUMP_LENGTH]);   // false unless a Pulse 2 sound dump
+bool vy_patch_carries(uint32_t id);                                                         // the parameter belongs to a sound, not to the plug-in's settings or the player
+bool vy_patch_same_sound(const uint8_t a[VY_DUMP_LENGTH], const uint8_t b[VY_DUMP_LENGTH]); // notes §1
+
+bool vy_patch_read_dump(const char * path, uint8_t dump[VY_DUMP_LENGTH]);                   // a sound of its own or the Voyager's
 // notes §4: parameters back to a dump - unmodelled bytes from base (NULL: zero, addressed to the edit buffer)
 void vy_patch_to_syx(const double normalized[kVyParamCount], const uint8_t * base, const char * name, uint8_t out[VY_DUMP_LENGTH]);
 bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]);

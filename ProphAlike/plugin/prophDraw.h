@@ -68,7 +68,7 @@ void proph_draw_save_patch(bool chooseFile); // false: over the current file, af
 void proph_draw_init_patch(void);
 void proph_draw_rename(void);                // the File menu: edit the name, as a press on it does
 int proph_draw_preset(void);
-void proph_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
+void proph_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A, B and any added, of 64
 void proph_draw_store_preset_browser(void);
 void proph_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
 void proph_draw_revert_preset(void);

@@ -125,7 +125,9 @@ void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, doub
     double  base = cutoff_base(cutoff);   // notes §5
 
     if (steps != 0.0) {   // notes §11: modulation scales the cutoff's own value, a semitone a step, and closes it below a floor
-        base = ((cutoff <= 0.0) ? MOD_BASE_AT_0 : base) * pow(2.0, steps / 12.0);
+        double at = (cutoff < 1.0) ? (MOD_BASE_AT_0 + ((kCutoffBase[1] - MOD_BASE_AT_0) * fmax(0.0, cutoff))) : base; // continuous past 0
+
+        base = at * pow(2.0, steps / 12.0);
         base = (base < MOD_FLOOR) ? 0.0 : base;
     }
     base          = fmin(CUTOFF_CEILING, floor(base));
@@ -224,6 +226,10 @@ static double process_fixed(tProphFilter * f, const tProphFilterSet * s, double 
     return (double)(out >> 8) / 8388608.0;   // the top 24 bits
 }
 
+static double word_float(double v) {
+    return fmin(1.0, fmax(-1.0, v));
+}
+
 static double process_float(tProphFilter * f, const tProphFilterSet * s, double x) {
     double target = (double)s->target / Q31;
     double step   = (double)f->step * 65536.0 / Q31;
@@ -231,11 +237,12 @@ static double process_float(tProphFilter * f, const tProphFilterSet * s, double 
     f->ff    += step;
     f->ff     = ((step >= 0.0) ? (f->ff >= target) : (f->ff <= target)) ? target : f->ff;
 
-    double notch  = (f->fgain * x) + (2.0 * f->fdamp * f->fband);
-    double high   = notch - f->flow;
+    double sum    = (f->fgain * x) + (2.0 * f->fdamp * f->fband);   // notes §8: every stored word saturates at 1.0, as the fixed path's do
+    double notch  = word_float(sum);
+    double high   = word_float(sum - f->flow);
 
-    f->fband += 2.0 * f->ff * high;
-    f->flow  += 2.0 * f->ff * f->fband;
+    f->fband  = word_float(f->fband + (2.0 * f->ff * high));
+    f->flow   = word_float(f->flow + (2.0 * f->ff * f->fband));
     f->fgain += ((double)s->gainTarget / Q31 - f->fgain) * ((double)GAIN_K1 / Q31);
     f->fdamp += ((double)s->dampTarget / Q31 - f->fdamp) * ((double)DAMP_K1 / Q31);
 

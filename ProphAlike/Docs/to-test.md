@@ -2,6 +2,7 @@
 
 The current implementation is temporary scaffolding and has not been validated against the instrument.
 
+- Banks of 64 (2026-12-18): the preset browser lists A000-A063, B000-B063, then C onward with no repeat of B in A; Bank Select 0/1 + program change 0-63 loads A/B, 64-127 does nothing
 - Open the VST3 and Audio Unit in a host; confirm each editor, audio render, note handling and saved state.
 - Confirm the hardware link and preset import/export are clearly understood as inherited placeholder code before enabling either in a real session.
 - Replace this list with checks against measured Prophecy behaviour as the engine is implemented.

@@ -1,5 +1,6 @@
 # ProphAlike todo
 
+- Next is slow: a preset load sends every sound parameter to the host as an edit; send only those whose value changes, as Z1Alike, Nl3Alike, Sn2Alike and TiAlike do since 2026-12-18 (prophPlugin.c's load loop)
 - Program A000 first (owner 2026-12-15): built so far OSC 1, OSC 2 (MOD), the sub and the mixer's Output1, matching the reference with the rest switched off. EG 1-4 and LFO 1-4 with OSC pitch modulation built 2026-12-15. Filter 1's modulation built 2026-12-15, and Filter 2, the routing and Amp 1/2 the same day. Wah, Chorus and Delay built 2026-12-15, the 2-band EQ and output pan the same day. OSC 1's Wave Form LFO built the same day. A000 is complete as far as the reference can tell: it routes the Pitch EG nowhere, and its wave shapers change it less than two identical notes differ. Next: A001
 - Bank-wide A/B (2026-12-15, all 128 programs, key 60, controllers at rest; level ours-reference, spectrum = mean band gap in dB). Mixer rebuilt the same day (prophVoices notes §31-32): every input's two levels with their modulation, the Noise filter, so A05 A10 A12 A50 B35 B45 B61 (silent before) play. By oscillator model, mean |level| / spectrum: Brass 15.2 / 12.6 (4 programs), Pluck 7.3 / 10.7 (23), Reed 3.3 / 7.1, Comb 3.4 / 6.0, VPM 2.4 / 7.6, Std+Mod 2.7 / 5.3, Std+Std 2.9 / 3.6. In order:
   1. Pluck oscillator - BUILT 2026-12-15 (prophPluckOsc notes): the program word-exact, the host words' laws read off a sweep (§10); Pluck 7.3 / 10.7 -> 4.1 / 6.5. Still off: A11 A34 A43 B19 B50 B51 (wave-shaper feedback, mixer levels on EG4, CC#16/CC#3/LFO on Position and Loss); look at those mod routes next
@@ -46,3 +47,14 @@
 - Wave shapers and the mixer's Feedback built 2026-12-15 (voices notes §29, §30). Still to do: the shapers' modulation checked against the reference (Input Gain and Shape Mod.Source); the Feedback levels' own modulation; anti-alias does not oversample the shapers
 - Program parameter numbers for the reference: plain params are the dump index - 147; OSC-specific ones 1<<12 | id, and the Standard OSC's Wave Form LFO/mod are ids 393-396
 - OSC 2 Standard (voices notes §33) made a few presets brighter while improving the rest: A14 Slowaway / D010 Slow Away Poly (Square, Edge 99, Wave Form mod), D007 Silk Winds (Ramp 99 + Wave, Form mod by LFO) - compare OSC 2's words with OSC 1's for the same settings
+- Negative reed modulation on the Reed wraps in the instrument (reedOsc notes §10): not reproduced, no factory program uses it
+- Found by Z1Alike, to check against the reference before carrying over (each a structural behaviour the Z1 showed, 2026-12-19):
+  1. Mixer and Feedback levels: the Z1 squares the level word (z1 notes, a mixer at 35 was 9 dB loud on a linear law); ProphAlike's Noise at 50 matched linear - sweep 99/50/35/10 on one source; may explain the 5-15 dB level outliers
+  2. LFO Key Sync Off: on the Z1 an idle voice's LFO runs on, a program's arrival restarts every LFO at phase 0, and the LFOs run while the plug-in sleeps; ProphAlike freezes them
+  3. DC blocker after the effects, not before: before the Distortion's clip it tilted a saw and added a false 2nd harmonic on the Z1 (-26 dB against -39); re-check B52, B11, B06 after moving it
+  4. The Sub's start phase: random per program arrival on the Z1, held across notes; bears on A58's -6 dB (OSC 1 and Sub beat) - compare across arrivals, not notes
+  5. Amp gain from silence taken at once rather than gliding up from 0 over 128 samples (the Z1 is at full level within half a period at Attack 0)
+  6. Feedback tap: each Amp's word saturated on its own and summed wide, rather than clamping the sum (PARA, both Feedbacks near 99)
+  7. Sync master when OSC 1 is VPM or Comb: ours takes their sample, the modOsc notes say Sync follows OSC 1's phase
+  8. VPM modulator start phase: random per note on the Z1, 0 here
+  9. Octave and Semi Tone move the key before the Pitch Slope, Fine after (prophVoices.c's sloped_key takes the key alone): on the Z1 a slope of 0 plays the Center Key's own pitch whatever the Octave (key 60 at 16', Center Key 96: 2093 Hz; here an octave lower) - play a slope-0 sound at two Octaves on the reference

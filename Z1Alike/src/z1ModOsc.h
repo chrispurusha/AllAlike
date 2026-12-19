@@ -23,19 +23,23 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define Z1_MOD_RING_HEADROOM    (4.0) // notes §7: the Ring leaves the oscillator this far down; the voice restores it
+
 // The MOD oscillator's controls, in the panel's units (0..99 unless said)
 typedef struct {
     int    type;            // 0 Ring, 1 Cross, 2 Sync
-    int    input;           // 0 OSC1, 1 F.B., 2 Noise
-    int    ringCarrier;     // 0 Sin, 1 Saw, 2 Squ
+    int    input;           // 0 the other OSC, 1 F.B., 2 Noise, 3 Sub (notes §6)
+    int    ringCarrier;     // 0 Sin, 1 Saw, 2 Squ, 3 Tri
     int    crossCarrier;
     double depth;           // Cross Modulation Depth
     int    depthEg;         // a mod source number, 1..6 EG1..A.EG
     double depthEgAmount;   // -99..99
     int    depthSource;
     double depthAmount;
-    int    slaveWave;       // 0 Saw, 1 Tri
+    int    slaveWave;       // 0 Saw, 1 Tri, 2 Squ, 3 Sin
     double syncShape;       // Sync Modulator Shape
+    int    ringType;        // notes §7: 0 Type 1, 1 Type 2
+    double sawEdge;         // notes §7, §8: Wave Edge, the Ring's and Cross's Saw carrier's
 } tZ1ModOscSound;
 
 // notes §2: the words; 1.0 is 2^31
@@ -44,15 +48,18 @@ typedef struct {
     int32_t depth;
     int32_t edge;           // Sync: how the reset softens, from the master's last sample
     int32_t fade;           // Sync: and from the slave's phase
-    int     type, input, ringCarrier, crossCarrier, slaveWave;
+    int32_t sawEdge;        // notes §7, §8: the Standard oscillator's Edge word at this pitch
+    double  perHz;          // notes §8: the phase step (a cycle being 2) of one hertz
+    int     type, input, ringCarrier, crossCarrier, slaveWave, ringType;
 } tZ1ModOscWords;
 
 // The other signals MOD reads, -1..1 (notes §4)
 typedef struct {
-    double osc1;            // OSC 1's sample
-    double osc1Phase;       // OSC 1's phase, -1..1 a cycle
+    double osc1;            // the other oscillator's sample
+    double osc1Phase;       // and its phase, -1..1 a cycle
     double feedback;
     double noise;
+    double sub, subPhase;   // notes §6
 } tZ1ModOscInputs;
 
 typedef struct {

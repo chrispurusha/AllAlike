@@ -32,6 +32,7 @@
 #define NOISE_STEP     (1312)                           // notes §2: the breath noise, a 15-bit dial times this
 #define MIDDLE_C_HZ    (261.663)
 #define RATE           (48000.0)
+#define LEVEL          (4.074)                          // notes §10: the fitted types' level at the voice's output, +12.2 dB
 
 enum {
     T84,
@@ -53,41 +54,35 @@ enum {
     TA9
 };
 
-static const int    kTableAt[17]          = {0x84, 0x87, 0x88, 0x92, 0x93, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9};
+static const int kTableAt[17]          = {0x84, 0x87, 0x88, 0x92, 0x93, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9};
 
-// notes §4: each instrument type's words, and its two taps as k x (samples a period) + b
+// notes §10: each of the Z1's instrument types, fitted to the Z1's own takes - the words as dials (§2), the bore's
+// period over the note's, its share in the first tap and their offset (§4, §5), the filter's tune and full pressure
 static const struct {
-    int32_t words[17];
-    double  k1, b1, k2, b2;
-    double  tune;       // notes §4: the filter's pitch against the note's
-    int32_t pressure;   // notes §3: the pressure word at full pressure
-}                   kTypes[Z1_REED_TYPES] = {
-    {{(int32_t)0x2D40A57E, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xEC9B26CA, (int32_t)0x4D929B24, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x40A57EB4, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x5A80B500, (int32_t)0x257F4AFE, (int32_t)0x852BF5AA, (int32_t)0xFE0F83E1, (int32_t)0x00000000},
-     0.071529, -0.0164, 0.636782, -0.1457, 0.99108, (int32_t)0x364D4EE4}, // 0
-    {{(int32_t)0x33B79890, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xE62433B8, (int32_t)0x471B8E36, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x2D40A57E, (int32_t)0x1173A6CC, (int32_t)0xC152F070, (int32_t)0x00000000, (int32_t)0x6FA979A1, (int32_t)0x676ECEDC, (int32_t)0x18913122, (int32_t)0x9890CEE0, (int32_t)0xEE38E38E, (int32_t)0x00000000},
-     0.052831, -0.0973, 0.694634, -1.2787, 0.99283, (int32_t)0x563813BA}, // 1
-    {{(int32_t)0x471C71C6, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xF31219DC, (int32_t)0x40008000, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x40A57EB4, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x5A80B500, (int32_t)0x257F4AFE, (int32_t)0xB26C9B28, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.167107, -0.2081, 1.671571, -2.0818, 1.03027, (int32_t)0x33B73EF1}, // 2
-    {{(int32_t)0xB8E38E3A, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xE62433B8, (int32_t)0x4D929B24, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x2FD6A052, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x26C94D92, (int32_t)0x5936B26C, (int32_t)0xB26C9B28, (int32_t)0x00000000, (int32_t)0x00000000},
-     1.709935, -3.0493, 0.547223, -0.9759, 0.97354, (int32_t)0x5C3E38E1}, // 3
-    {{(int32_t)0x3A2E8BA2, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xFAD40A58, (int32_t)0x40008000, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x364D9364, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x26C94D92, (int32_t)0x5936B26C, (int32_t)0xABF5A816, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.170968, -0.4065, 1.522024, -3.6187, 0.98165, (int32_t)0x2CCB1440}, // 4
-    {{(int32_t)0x471C71C6, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xFAD40A58, (int32_t)0x40008000, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x33B79890, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x38E371C6, (int32_t)0x471C8E38, (int32_t)0xABF5A816, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.185815, -0.5412, 1.654194, -4.8181, 0.99897, (int32_t)0x38EB5F08}, // 5
-    {{(int32_t)0xFD6A052C, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xBF5A814C, (int32_t)0x4D929B24, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x0676F312, (int32_t)0x0CCD0000, (int32_t)0xAC014026, (int32_t)0x00000000, (int32_t)0x73CF0E87, (int32_t)0x40008000, (int32_t)0x3FFF7FFE, (int32_t)0x814AFD6C, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.419730, -0.3945, 1.658121, -1.5586, 0.85816, (int32_t)0x64D86DEF}, // 6
-    {{(int32_t)0x19DBCC48, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xF31219DC, (int32_t)0x2E8B5D16, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x00000000, (int32_t)0x529C7908, (int32_t)0xEF9AC668, (int32_t)0x00000000, (int32_t)0x418B229A, (int32_t)0x676ECEDC, (int32_t)0x18913122, (int32_t)0x9890CEE0, (int32_t)0x00000000, (int32_t)0x00000000},
-     2.038956, -2.3928, 0.582605, -0.6837, 0.86519, (int32_t)0x4D91DE63}, // 7
-    {{(int32_t)0x0CEDE624, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xC5D1745E, (int32_t)0x638DC71A, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x00000000, (int32_t)0x3B579D7C, (int32_t)0xEABE819E, (int32_t)0x00000000, (int32_t)0x4FD332B1, (int32_t)0x40008000, (int32_t)0x3FFF7FFE, (int32_t)0x8295FAD6, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.079301, -0.1896, 0.705967, -1.6876, 0.97880, (int32_t)0x6DE4A5BB}, // 8
-    {{(int32_t)0x00000000, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xC5D1745E, (int32_t)0x4D929B24, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x00000000, (int32_t)0x1F6A4E5C, (int32_t)0xDB678517, (int32_t)0x00000000, (int32_t)0x6404BD4F, (int32_t)0x40008000, (int32_t)0x3FFF7FFE, (int32_t)0x8295FAD6, (int32_t)0x10295FAD, (int32_t)0x00000000},
-     0.164464, -0.3701, 0.649705, -1.4620, 0.84976, (int32_t)0x6DE4A5BB}, // 9
-    {{(int32_t)0xD9364D94, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xCEDE6244, (int32_t)0x676ECEDC, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x0676F312, (int32_t)0x1BECA478, (int32_t)0xD7545CCC, (int32_t)0x00000000, (int32_t)0x66D26FE8, (int32_t)0x676ECEDC, (int32_t)0x18913122, (int32_t)0xCC486770, (int32_t)0x00000000, (int32_t)0x00000000},
-     2.624386, -0.5414, 0.749883, -0.1547, 1.01192, (int32_t)0x7ADCF5B8}, // 10
-    {{(int32_t)0xD9364D94, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xCEDE6244, (int32_t)0x6DE5DBCA, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x33B79890, (int32_t)0x1BECA478, (int32_t)0xD7545CCC, (int32_t)0x00000000, (int32_t)0x66D26FE8, (int32_t)0x5A80B500, (int32_t)0x257F4AFE, (int32_t)0xCC486770, (int32_t)0x00000000, (int32_t)0x00000000},
-     2.400356, -0.5843, 0.685870, -0.1669, 0.84097, (int32_t)0x7FFF1560}, // 11
-    {{(int32_t)0x19DBCC48, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0xF9890CEE, (int32_t)0x19DB33B6, (int32_t)0x00FFFFFF, (int32_t)0x7F000000, (int32_t)0x40A57EB4, (int32_t)0x3B579D7C, (int32_t)0xEABE819E, (int32_t)0x00000000, (int32_t)0x4FD332B1, (int32_t)0x40008000, (int32_t)0x3FFF7FFE, (int32_t)0x9890CEE0, (int32_t)0x00000000, (int32_t)0x00000000},
-     0.150109, 0.0000, 0.400319, 0.0000, 0.99985, (int32_t)0x6598728F},   // 12
+    double t84, damping, reed, t97, knee, ta5, ta7, ta8;
+    double period, split, offset, tune, pressure;
+    double law;                                                                                                                                                            // the pressure's power (notes §10)
+    double smooth;                                                                                                                                                         // the breath's smoothing a sample (notes §12)
+    double ceiling, floor;                                                                                                                                                 // the reed word at full positive and negative reed modulation (notes §3a)
+    double trim[5];                                                                                                                                                        // cents above the note to play at keys 36 48 60 72 84 (notes §10)
+}                kTypes[Z1_REED_TYPES] = {
+    {-22.53,  0.30, 14.03, 82.27, 75.64,  6.49, -91.16,  82.14, 1.47677, 0.9776, -4.7313, 0.9745, 0.3426, 1.320, 0.0078125, 92.58, -74.49, {  -6.6,   -3.3,    1.6,   19.8,   32.9}}, //  0 HardSax1
+    {-43.66,  2.38, 22.33, 88.80, 62.24, 24.05, -76.86,  34.23, 0.36409, 0.2053, -4.0127, 1.0321, 0.3132, 0.889, 0.0231100, 98.75,  -1.44, { -58.0,  -61.0,  -60.9,  -64.8,  -52.1}}, //  1 HardSax2
+    { 26.86, 20.81, 57.35, 99.00, 56.83, 41.75, -90.22,  30.37, 0.89995, 0.7653, -0.7677, 0.9603, 0.4987, 0.633, 0.0078125, 78.50,  30.92, {  -6.6,   -3.3,   -8.2,   -0.8,    4.5}}, //  2 HardSax3
+    { 14.71, -0.86, 23.73, 64.73, 75.31, 69.70, -98.98, -25.20, 0.95964, 0.6427, -3.1724, 1.0143, 0.3003, 1.030, 0.0607700, 60.57,  -7.28, {  -5.6,   -7.6,    2.8,   25.6,   48.2}}, //  3 SoftSax1
+    { -2.32,  1.45,  8.62, 67.69, 78.86, 51.14, -69.32, -23.46, 1.40342, 0.1063, -1.9114, 1.0112, 0.6311, 1.418, 0.0078125, 54.52,  -9.57, { -13.1,  -16.4,  -13.1,   -7.4,   -1.2}}, //  4 SoftSax2
+    {-65.36, 34.51, 57.26, 97.87, 68.13, 36.42, -82.08,  -8.36, 3.26065, 0.6654, -4.0493, 0.8340, 0.3597, 0.367, 0.0078125, 78.46,  30.84, {   6.6,   29.5,   13.2,   12.4,   12.8}}, //  5 DoubleReed1
+    { 56.05, 43.36, 74.27, 45.09, 70.88, 60.63, -42.81,  -2.00, 1.53801, 0.6803, -3.2948, 0.9850, 0.4257, 0.754, 0.0078125, 86.83,  44.97, {  -6.6,   -6.6,  -14.8,  -23.8,  -41.8}}, //  6 DoubleReed2
+    { -8.69,  8.97, 68.81, 94.12, 64.17, 68.59, -57.57,  86.83, 0.95595, 0.8648, -3.1499, 0.9475, 0.2397, 0.240, 0.0078125, 84.14,  40.43, {  13.1,   13.1,    4.9,   -0.0,  -13.4}}, //  7 Bassoon
+    { 90.56, 15.93, 53.60, 97.12, 74.98, 26.90, -85.45,  65.37, 1.40426, 0.6510, -5.8634, 1.2342, 0.8327, 0.768, 0.0031400, 59.58,  37.71, {  48.8,   39.0,   25.3,    5.9,  -36.4}}, //  8 Clarinet
+    {  0.85, 11.14, 65.68, 43.47, 62.37, 97.52, -78.62,  34.36, 2.26314, 0.3114, -4.2103, 0.8389, 0.4964, 1.102, 0.0012600, 99.00,  -0.32, {  48.6,   47.0,   42.2,   31.1,    7.3}}, //  9 Flute1
+    {-101.70, 69.25, 42.30, 95.26, 11.47,  4.67, -23.87, -42.78, 1.21477, 0.9899, -4.4083, 0.8001, 0.4821, 0.803, 0.0083100, 68.73,  30.53, { -76.1,  -75.0,  -61.9,  -54.5,  -72.7}}, // 10 Flute2
+    { -0.67,  6.56, 78.97, 32.78, 76.68, 76.55, -94.66, -20.60, 3.96423, 0.6131, -4.2361, 0.7666, 0.2395, 1.363, 0.0213300, 84.17,  11.34, {  29.0,   37.1,   38.8,   36.0,   29.0}}, // 11 PanFlute
+    { 70.46, 39.45, 59.23, 79.16, 90.18, 45.53, -65.38,  36.03, 1.58765, 0.4322, -0.4493, 0.7865, 0.8205, 0.750, 0.0078125, 79.43,  32.48, { -13.3,  -13.3,  -11.7,  -30.3,  -54.9}}, // 12 Ocarina
+    {-97.16, 26.56, 29.99, 95.13, 61.51, 18.21, -26.73, -10.65, 2.39048, 0.5540, -1.7835, 0.9767, 0.6758, 0.959, 0.0078125, 65.04,   8.18, {  -0.0,   23.1,    3.3,    6.6,   15.8}}, // 13 Shakuhachi
+    { 21.47, 15.46, 71.08, 35.06, 32.18, 46.80, -36.25, -43.83, 0.81239, 0.2704, -4.9635, 0.9802, 0.5411, 0.965, 0.0078125, 85.26,  42.32, { -19.7,  -13.1,  -14.8,  -19.7,  -22.1}}, // 14 Harmonica1
+    { 55.54, 26.29, 85.04, 95.71, 38.20, 79.44, -50.20,  25.22, 2.82971, 0.5934, -0.3423, 0.9321, 0.2598, 0.952, 0.0078125, 92.13,  53.92, { -13.2,   -6.6,   -4.9,   -0.8,   -4.5}}, // 15 Harmonica2
+    {-81.62, 59.59, 34.04, 98.76, 32.24, 63.32, -83.23,  25.80, 3.30001, 0.6566, -1.7048, 0.8112, 0.4066, 0.787, 0.0078125, 67.03,  11.54, {  -0.0,   16.5,    6.6,    5.0,    3.7}}, // 16 ReedSynth
 };
 
 // ---- the words - notes §2, §3 -------------------------------------------------------------------------------------
@@ -102,8 +97,47 @@ static int32_t fraction15(double v) {   // a dial as a 15-bit fraction, its cent
     return (d == 50) ? 0x4000 : (int32_t)((d * 32767) / 99);
 }
 
-// notes §3a: the reed modulation at full intensity, per instrument type
-static const double kReedMod[Z1_REED_TYPES] = {0.39394, 0.35352, 0.35854, 0.20198, 0.49996, 0.49996, 0.25252, 0.63632, 0.13130, 0.20198, 0.19190, 0.14136, 0.79794};
+static int32_t word(double x) {
+    return (int32_t)clampd(round(x * Q31), -2147483647.0, 2147483647.0);
+}
+
+static void type_words(int type, int32_t * table) {   // notes §10: the dials as words, by the laws of §4
+    double t98 = 0.1 + (0.9 * kTypes[type].knee / 99.0);
+    double t9b = (2.0 - t98) / (2.0 + t98);
+    double ta5 = kTypes[type].ta5 / 99.0;
+
+    table[T84] = word(kTypes[type].t84 / 99.0);
+    table[T87] = word(kTypes[type].smooth) - 1;   // notes §12: the instrument's 1/128 is 0x00FFFFFF
+    table[T88] = word(1.0 - kTypes[type].smooth);
+    table[T92] = word(-kTypes[type].damping / 99.0);
+    table[T93] = word(kTypes[type].reed / 99.0);
+    table[T95] = (int32_t)0x00FFFFFF;
+    table[T96] = (int32_t)0x7F000000;
+    table[T97] = word(kTypes[type].t97 / 99.0);
+    table[T98] = word(t98);
+    table[T99] = word(-1.0 / (16.0 * (1.0 - t9b)));
+    table[T9A] = 0;
+    table[T9B] = word(t9b);
+    table[TA5] = word(ta5);
+    table[TA6] = word(1.0 - ta5);
+    table[TA7] = word(kTypes[type].ta7 / 99.0);
+    table[TA8] = word(kTypes[type].ta8 / 4.0 / 99.0);
+    table[TA9] = 0;
+}
+
+static double pitch_trim(int type, double inc) {   // notes §10: semitones, along the key, held beyond
+    double key = 60.0 + (12.0 * log2(inc / (2.0 * MIDDLE_C_HZ / RATE)));
+    double x   = clampd((key - 36.0) / 12.0, 0.0, 4.0);
+    int    i   = (int)fmin(x, 3.0);
+
+    return (kTypes[type].trim[i] + ((x - i) * (kTypes[type].trim[i + 1] - kTypes[type].trim[i]))) / 100.0;
+}
+
+static double reed_move(int type, double amount) {   // notes §3a: toward the ceiling or the floor
+    double end = (amount >= 0.0) ? kTypes[type].ceiling : kTypes[type].floor;
+
+    return fabs(amount) * (end - kTypes[type].reed) / 99.0;
+}
 
 static double reed_intensity(double amount) {   // notes §3a
     return (fabs(amount) == 50.0) ? copysign(0.5, amount) : (amount / 99.0);
@@ -118,12 +152,16 @@ tZ1ReedOscWords z1_reed_osc_words(tZ1ReedOsc * o, const tZ1ReedOscSound * s, dou
     int             type     = (s->instrumentType < 0) ? 0 : ((s->instrumentType >= Z1_REED_TYPES) ? (Z1_REED_TYPES - 1) : s->instrumentType);
     double          inc      = fmax(increment, 1e-6);
 
-    memcpy(w.table, kTypes[type].words, sizeof(w.table));
+    type_words(type, w.table);
 
-    double          bent     = inc * pow(2.0, m->smooth / 12.0);      // notes §5, §8
+    double          shift    = m->smooth + pitch_trim(type, inc);
+    double          bent     = inc * pow(2.0, shift / 12.0);      // notes §5, §8, §10
 
-    o->length[0] = (kTypes[type].k1 * 2.0 / bent) + kTypes[type].b1;
-    o->length[1] = (kTypes[type].k2 * 2.0 / bent) + kTypes[type].b2;
+    double          share[2] = {kTypes[type].split, 1.0 - kTypes[type].split};
+
+    for (int t = 0; t < 2; t++) {
+        o->length[t] = share[t] * ((kTypes[type].period * 2.0 / bent) + kTypes[type].offset);
+    }
 
     for (int t = 0; t < 2; t++) {
         double l     = clampd(o->length[t], 1.0, Z1_REED_LINE - 2.0);
@@ -134,13 +172,13 @@ tZ1ReedOscWords z1_reed_osc_words(tZ1ReedOsc * o, const tZ1ReedOscSound * s, dou
     }
 
     double          egAmount = clampd(s->pressureEgAmount + (s->pressureEgModAmount * unit(m->pressureEgMod)), 0.0, 99.0);
-    double          pressure = (unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource));
+    double          pressure = (unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource)) + (s->pressureAmount2 / 99.0 * unit(m->pressureSource2));
 
-    w.pressure   = (int32_t)lround(clampd(pressure, 0.0, 1.0) * kTypes[type].pressure);
-    w.reed       = (int32_t)clampd(kTypes[type].words[T93] + round(kReedMod[type] * Q31 * reed_intensity(s->reedAmount) * unit(m->reedSource)), -2147483647.0, 2147483647.0);
-    w.noise      = fraction15(s->noiseLevel) * NOISE_STEP;
-    w.filter     = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * kTypes[type].tune * pow(2.0, m->smooth / 12.0), 0.5) / 2.0) * Q31));
-    w.noiseLpf   = noiseLpf;   // notes §6
+    w.pressure = word(pow(clampd(pressure, 0.0, 1.0), kTypes[type].law) * kTypes[type].pressure);
+    w.reed     = (int32_t)clampd(w.table[T93] + round(Q31 * reed_move(type, reed_intensity(s->reedAmount) * unit(m->reedSource))), -2147483647.0, 2147483647.0);
+    w.noise    = fraction15(s->noiseLevel) * NOISE_STEP;
+    w.filter   = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * kTypes[type].tune * pow(2.0, shift / 12.0), 0.5) / 2.0) * Q31));
+    w.noiseLpf = noiseLpf;     // notes §6
     return w;
 }
 
@@ -248,7 +286,7 @@ double z1_reed_osc_fixed(tZ1ReedOsc * o, const tZ1ReedOscWords * w) {
     c[0x89]        = w->noise;
     c[0x90]        = w->filter;
     c[0x93]        = w->reed;
-    return out / 8388608.0;
+    return out / 8388608.0 * LEVEL;
 }
 
 // ---- floating point - notes §7 -------------------------------------------------------------------------------------
@@ -293,7 +331,7 @@ double z1_reed_osc_float(tZ1ReedOsc * o, const tZ1ReedOscWords * w) {
     f[0xA4]         = (f[0xA6] * f[0xA4]) + (f[0xA5] * f[0xA3]);
     f[0x81]         = f[0xA7] * f[0xA4];
     o->at           = (o->at - 1) & LINE_MASK;
-    return out;
+    return out * LEVEL;
 }
 
 void z1_reed_osc_reset(tZ1ReedOsc * o) {

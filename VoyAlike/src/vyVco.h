@@ -19,6 +19,8 @@
 #ifndef __VY_VCO_H__
 #define __VY_VCO_H__
 
+#include <stdbool.h>
+
 // notes §1: one cycle, worked out again only when the Wave moves
 typedef struct {
     double wave;               // the 14-bit Wave it was worked out for
@@ -27,9 +29,16 @@ typedef struct {
     double fall, rise, top;    // levels over the trough
     double round;              // notes §3
     double mean, span, gMean, gain;
+    double over;               // the cycle's mean over its trough
+
+    // notes §6: the Wave pushed below 0 - the fall it has there, the rest being Wave 0's cycle
+    bool   below;
+    double drop, steep, centre, gFrom, gOver;
 } tVyVcoShape;
 
-void vy_vco_shape(tVyVcoShape * s, double wave);   // wave 0-16383
+void vy_vco_shape(tVyVcoShape * s, double wave);      // wave 0-16383
+void vy_vco_table_init(void);                         // notes §5: once, before any audio
+void vy_vco_shape_fast(tVyVcoShape * s, double wave); // notes §5: the same from a table, for every sample
 float vy_vco_sample(const tVyVcoShape * s, double phase, double increment);
 
 #endif // __VY_VCO_H__

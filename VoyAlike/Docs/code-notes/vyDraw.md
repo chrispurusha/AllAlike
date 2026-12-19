@@ -43,9 +43,8 @@ as SynthPatchLibEdit and G2Alike choose a bank location: 500 named rows numbered
 the instrument's banks of 100 matter only to program changes (vyPatch notes §3). A store is
 always confirmed, naming what the slot holds now; so is Revert.
 
-The browsers also sort by category: each sound's CLASS, its last sound byte, under the 20 names the instrument
-shows for it (ARP, ATMO, BASS, DRUM, FX, KEYS, LEAD, MONO, PAD, PERC, POLY, SEQ, DUB, LUSH, STRG, PLUK, WIND, NOIS,
-EXFX, INIT). The factory presets use 0-13. A value past the list is shown as INIT.
+The browsers also sort by category, under the Voyager's own 32 names (vyVoyager notes §16). Until 2026-12-17 the Pulse
+2's category byte was read, which is 0 in every Voyager preset, so all of them showed as ARP.
 
 ## 5. Menus and popups
 The menu bar (vyMenu.c) sits across the top of the panel; everything else is 20 units lower. Menus, the file

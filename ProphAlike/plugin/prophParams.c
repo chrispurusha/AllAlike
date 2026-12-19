@@ -888,11 +888,11 @@ void proph_controls_sound(const double * v, tProphSound * sound) {
 
     sound->pedal          = v[kProphParamSustainPedal] >= 0.5;
     sound->piano          = v[kProphParamSameNote] >= 0.5;
-    sound->ampFromCurrent = v[kProphParamAmpStartFrom] >= 0.5; // voices notes §47
-    sound->mono           = v[kProphParamPolyMode] > 0.5;
-    sound->fm13           = v[kProphParamFm13] > 0.5;          // prophVoices notes §18
-    sound->oneShot        = v[kProphParamOneShot] > 0.5;       // prophEnvelope notes §9
-    sound->oscsAround     = v[kProphParamOscsBypass] > 0.5;    // prophVoices notes §20
+    sound->ampFromCurrent = v[kProphParamAmpStartFrom] >= 0.5;                                                                  // voices notes §47
+    sound->mono           = (v[kProphParamPolyMode] > 0.5) || (lround(v[kProphParamVoiceLimit] * (PROPH_MAX_VOICES - 1)) == 0); // notes §23
+    sound->fm13           = v[kProphParamFm13] > 0.5;                                                                           // prophVoices notes §18
+    sound->oneShot        = v[kProphParamOneShot] > 0.5;                                                                        // prophEnvelope notes §9
+    sound->oscsAround     = v[kProphParamOscsBypass] > 0.5;                                                                     // prophVoices notes §20
 
     // prophVoices notes §19
     static const int kWheel[PROPH_LEVEL_SLOTS] = {kProphParamOsc1WheelLevel, kProphParamOsc2WheelLevel, kProphParamOsc3WheelLevel, kProphParamRing13WheelLevel, kProphParamRing23WheelLevel, kProphParamNoiseWheelLevel};

@@ -25,6 +25,12 @@
 #define Z1_MOD_EGS     (4)
 #define Z1_MOD_LFOS    (4)
 
+// notes §9: a modulation source, a mod source number, and its intensity, -99..99
+typedef struct {
+    int    source;
+    double intensity;
+} tZ1Route;
+
 // notes §1: one of EG 1-4, levels -1..1, times the panel's 0..99
 typedef struct {
     double   start, attackLevel, breakPoint, sustain, releaseLevel;
@@ -32,6 +38,10 @@ typedef struct {
     double   velocityLevel;   // -99..99, notes §7
     double   velocityTime[4]; // -99..99 for Attack, Decay, Slope, Release, notes §8
     double   keyTime[4];      // -99..99, the same four, notes §8a
+    tZ1Route levelMod;        // notes §9: EG Level Mod, EG Time Mod, then each segment's own from one source
+    tZ1Route timeMod;
+    int      nodeSource;
+    double   nodeIntensity[4];
 } tZ1ModEgSound;
 
 typedef enum {
@@ -48,14 +58,18 @@ typedef struct {
     tZ1ModEgStage stage;
     double        level, from, to, ms, length;      // ms: into the segment; length: the segment's
     double        gain;                             // notes §7: from the note's velocity
-    double        timeMs[4];                        // notes §8: Attack, Decay, Slope, Release for this note
+    double        velocity, note;                   // notes §8: the note's, for its segments' times
+    double        levelDrop;                        // notes §9: -1..0, what the level modulation takes away
+    double        timeSteps[4];                     // notes §9
+    double        share;                            // the part of its time the segment takes (voices notes §48)
+    bool          dwell;                            // a zero-time segment, holding its end level a tick (notes §2a)
     double        value;                            // level x gain: what it modulates by
 } tZ1ModEg;
 
 // notes §3: one of LFO 1-4
 typedef struct {
-    uint32_t wave;      // 0..29
-    bool     keySync;
+    uint32_t wave;      // 0..31
+    uint32_t keySync;   // notes §12: 0 Off, 1 by Timbre, 2 by Voice
     uint32_t mode;      // ON, OFF, BOTH
     uint32_t frequency; // 0..199
     double   offset;    // -1..1
@@ -67,12 +81,15 @@ typedef struct {
     double   freqCc1;   // Frequency CC#1 Control, -99..99
     int32_t  freqSource;
     double   freqIntensity;
+    tZ1Route freqMod2;      // notes §10
+    double   syncHz;        // notes §11: MIDI Sync's rate, 0 when it runs by Frequency
 } tZ1ModLfoSound;
 
 typedef struct {
     uint16_t phase;
     uint16_t previous;   // the phase a tick before: the random waves draw at its crossings
     uint16_t random;     // notes §4: the random register
+    uint16_t startPhase; // notes §4a: TRI Random's, drawn at each sync
     int16_t  raw;        // the wave this tick
     int32_t  delayCount; // notes §6: ticks of Delay to go; negative, a Delay before fading out
     int32_t  fadeLevel;  // 0..0x7FFF
@@ -82,10 +99,13 @@ typedef struct {
 
 // velocity 0..1, used only as the key goes down
 void z1_mod_eg_gate(tZ1ModEg * eg, const tZ1ModEgSound * sound, bool on, double velocity, double note);
+// notes §9: the three sources now, -1..1
+void z1_mod_eg_modulate(tZ1ModEg * eg, const tZ1ModEgSound * sound, double level, double time, double node);
 void z1_mod_eg_start_at(tZ1ModEg * eg, const tZ1ModEgSound * sound, double value);   // voices notes §48
 double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms);
 
 void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t seed);
+void z1_mod_lfo_sync(tZ1ModLfo * lfo);   // notes §12: back to the start of its wave
 // frequencyMod -0x7FFF..0x7FFF (notes §3a)
 double z1_mod_lfo_advance(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, double ms, int32_t frequencyMod);
 int32_t z1_mod_lfo_key_track(int32_t keyTrack, double note);

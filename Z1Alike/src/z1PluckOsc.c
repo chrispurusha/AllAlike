@@ -36,13 +36,18 @@
 #define PERIOD_AT_KEY    (733.877)  // the period at that note
 #define FIXED_DELAY      (3.0)      // notes §10: the loop's own samples besides its lines and filters
 #define SPREAD_TOP       (0.95)
-#define POSITION_TOP     (255.0 / 256.0)
-#define LOSS_KEY         (88)   // notes §10: where the Loss and Inharmonicity Keyboard Tracks cross
-#define GAIN_KEY         (64)   // and the Decay's and Release's
+#define LOSS_KEY         (88)       // notes §10: where the Loss and Inharmonicity Keyboard Tracks cross
+#define GAIN_KEY         (64)       // and the Decay's and Release's
 #define UP_FLOOR         (1.0 / 2048.0)
 #define DOWN_FLOOR       (1.0 / 4096.0)
 #define DOWN_RANGE       (0.125237)
 #define EDGE_FLOOR       (1.0 / 128.0)
+#define PLACE_END        (0.045)    // notes §14: where Position 0 strikes, as a share of the string
+#define PLACE_SPAN       (0.91)     // and how far Position 99 moves it
+#define TOUCH_EXTRA      (1.0)      // notes §19: the Harmonics' place is a share of the lines' length and a sample more
+#define DAMP_PERIOD      (183.4)    // notes §12: middle C's period, where the damping table is set
+#define DAMP_POWER       (1.6)
+#define GAIN_RATE        (28.5)     // notes §12: the gain word acts this many times a second, whatever the pitch
 
 // notes §1: the program's fixed words
 static const struct {
@@ -111,32 +116,55 @@ static double table(const double * t, double at) {
     return (i >= 99) ? t[99] : (t[i] + ((x - i) * (t[i + 1] - t[i])));
 }
 
+// notes §12: the Z1's Damping, a loss set per second; the program's low-pass loses per pass
+static double damping_by_time(double loss, double period) {
+    static const double kAt[5]       = {0.0, 0.2, 0.4, 0.7, 1.0};
+    static const double kStrength[5] = {0.0, 0.023, 0.065, 0.10, 0.13};
+
+    if ((loss <= 0.0) || (loss >= 1.0)) {
+        return loss;
+    }
+    int                 i            = 0;
+
+    while ((i < 3) && (loss > kAt[i + 1])) {
+        i++;
+    }
+    double              strength     = kStrength[i] + ((kStrength[i + 1] - kStrength[i]) * (loss - kAt[i]) / (kAt[i + 1] - kAt[i]));
+    double              q            = (loss / ((1.0 - loss) * (1.0 - loss))) * strength * pow(period / DAMP_PERIOD, DAMP_POWER);
+
+    return (q > 1e-9) ? (((2.0 * q) + 1.0 - sqrt((4.0 * q) + 1.0)) / (2.0 * q)) : 0.0;
+}
+
 static int32_t word(double x) {
     return (int32_t)clampd(round(x * Q31), -2147483647.0, 2147483647.0);
 }
 
 tZ1PluckOscWords z1_pluck_osc_words(const tZ1PluckOscSound * s, double increment, int note, double velocity, bool held,
-                                    int32_t positionMod, int32_t lossMod, int32_t noiseLpf) {
-    static const int32_t kPick[3] = {(int32_t)0xDD000000, (int32_t)0xDB000000, (int32_t)0xDC000000};
-    tZ1PluckOscWords     w        = {0};
-    double               period   = fmin((increment > 0.0) ? (2.0 / increment) : PERIOD_TOP, PERIOD_TOP);
-    double               pitch    = (increment > 0.0) ? (PERIOD_KEY + (12.0 * log2(PERIOD_AT_KEY * increment / 2.0))) : note;   // notes §10: the tracks follow the sounding pitch
-    double               h        = velocity * velocity * velocity;
-    double               attack   = level(s->attackLevel) * level(s->attackLevel) * by_velocity(s->attackLevelVelocity, h);
-    double               position = clampd((level(s->position) * by_velocity(s->positionVelocity, h * h)) + (signed_level(s->positionAmount) * positionMod / 32767.0), 0.0, POSITION_TOP);
-    double               loss     = clampd(level(s->loss) + (signed_level(s->lossTrack) * (pitch - LOSS_KEY) / 128.0) + (signed_level(s->lossAmount) * lossMod / 32767.0), 0.0, 1.0);
-    double               spread   = clampd(level(s->inharmonicity) + (signed_level(s->inharmonicityTrack) * (pitch - LOSS_KEY) / 128.0), 0.0, SPREAD_TOP);
-    double               length   = fmax(2.0, period - FIXED_DELAY - table(kLossDelay, loss * 99.0) - (4.0 * table(kAllpassDelay, spread * 99.0)));
-    double               lengthA  = fmax(1.0, length * (1.0 - position) / 2.0);
-    double               up       = level(s->curveUp) * by_velocity(s->curveUpVelocity, h);
-    double               down     = level(s->curveDown) * by_velocity(s->curveDownVelocity, h);
-    double               decay    = 1.0 - ((1.0 - level(s->decay)) * (1.0 - level(s->decay)));
-    double               release  = level(s->release) * level(s->release) * level(s->release);
-    double               track    = (GAIN_KEY - note) * 2.0 / 127.0;   // notes §10: the key played, not the pitch
+                                    int32_t positionMod, int32_t lossMod, int32_t inharmonicityMod, int32_t harmonicsMod, int32_t noiseLpf) {
+    static const int32_t kPick[3]  = {(int32_t)0xDD000000, (int32_t)0xDB000000, (int32_t)0xDC000000};
+    tZ1PluckOscWords     w         = {0};
+    double               period    = fmin((increment > 0.0) ? (2.0 / increment) : PERIOD_TOP, PERIOD_TOP);
+    double               pitch     = (increment > 0.0) ? (PERIOD_KEY + (12.0 * log2(PERIOD_AT_KEY * increment / 2.0))) : note;  // notes §10: the tracks follow the sounding pitch
+    double               h         = velocity * velocity * velocity;
+    double               attack    = level(s->attackLevel) * level(s->attackLevel) * by_velocity(s->attackLevelVelocity, h);
+    double               position  = clampd((level(s->position) * by_velocity(s->positionVelocity, h * h)) + (signed_level(s->positionAmount) * positionMod / 32767.0), 0.0, 1.0);
+    double               loss      = damping_by_time(clampd(level(s->loss) + (signed_level(s->lossTrack) * (pitch - LOSS_KEY) / 128.0) + (signed_level(s->lossAmount) * lossMod / 32767.0), 0.0, 1.0), period);
+    double               spreadMod = signed_level(s->inharmonicityAmount) * inharmonicityMod / 32767.0;   // notes §18
+    double               spread    = clampd(level(s->inharmonicity) + (signed_level(s->inharmonicityTrack) * (pitch - LOSS_KEY) / 128.0) + spreadMod, 0.0, SPREAD_TOP);
+    double               length    = fmax(2.0, period - FIXED_DELAY - table(kLossDelay, loss * 99.0) - (4.0 * table(kAllpassDelay, spread * 99.0)));
+    double               lengthA   = fmax(1.0, length * (PLACE_END + (PLACE_SPAN * position)));                                     // notes §14: line A is the struck side
+    double               up        = level(s->curveUp) * by_velocity(s->curveUpVelocity, h);
+    double               down      = level(s->curveDown) * by_velocity(s->curveDownVelocity, h);
+    double               decay     = 1.0 - ((1.0 - level(s->decay)) * (1.0 - level(s->decay)));
+    double               release   = level(s->release) * level(s->release) * level(s->release);
+    double               track     = (GAIN_KEY - note) * 2.0 / 127.0;                   // notes §10: the key played, not the pitch
 
-    w.lengthA    = (int32_t)round(lengthA * 65536.0);
-    w.lengthB    = (int32_t)round((length - lengthA) * 65536.0);
-    w.gain       = word(-(held ? clampd(decay + (signed_level(s->decayTrack) * track), 0.0, 1.0) : clampd(release + (signed_level(s->releaseTrack) * track), 0.0, 1.0)));
+    double               lengthB   = fmin(ceil(length - lengthA), floor(length - 1.0)); // notes §12, §19: line B whole, line A the rest
+
+    w.lengthA    = (int32_t)round((length - lengthB) * 65536.0);
+    w.lengthB    = (int32_t)round(lengthB * 65536.0);
+    w.gain       = word(-pow(held ? clampd(decay + (signed_level(s->decayTrack) * track), 0.0, 1.0) : clampd(release + (signed_level(s->releaseTrack) * track), 0.0, 1.0),
+                             GAIN_RATE * period / 48000.0));   // notes §12
     w.dispersion = word(spread);
     w.loss       = word(1.0 - loss);
     w.noiseLevel = word(attack * level(s->noiseLevel) * by_velocity(s->noiseLevelVelocity, h));
@@ -145,11 +173,16 @@ tZ1PluckOscWords z1_pluck_osc_words(const tZ1PluckOscSound * s, double increment
     w.pick       = kPick[(s->noiseFilterType < 0) ? 0 : ((s->noiseFilterType > 2) ? 2 : s->noiseFilterType)];
     w.fc         = word(level(s->noiseFc) * level(s->noiseFc) * by_velocity(s->noiseFcVelocity, h));
     w.damping    = word((clampd(s->noiseResonance, 0.0, 99.0) / 99.0) - 1.0);
-    w.up         = word(UP_FLOOR + ((0.25 - UP_FLOOR) * up));
+    w.up         = word(UP_FLOOR + ((0.25 - UP_FLOOR) * up * up * up));   // notes §13
     w.down       = word(-(DOWN_FLOOR + (DOWN_RANGE * down * down)));
     w.edge       = word(EDGE_FLOOR + ((0.75 - EDGE_FLOOR) * level(s->edge) * level(s->edge) * level(s->edge)));
     w.gate       = held ? ONE : 0;
     w.noiseLpf   = noiseLpf;
+
+    double               harm      = (s->harmonicsPosition < 99.0) ? fmin(1.0, fabs(level(fabs(s->harmonicsAmount)) * harmonicsMod / 32767.0)) : 0.0;
+
+    w.touchMix   = harm * harm;   // notes §15: the read at the touch, short of the struck end by its place, never past the strike
+    w.touchAge   = fmax(0.0, (length - lengthB) - ((length + TOUCH_EXTRA) * (99.0 - s->harmonicsPosition) / 99.0));
     return w;
 }
 
@@ -313,6 +346,14 @@ double z1_pluck_osc_fixed(tZ1PluckOsc * o, const tZ1PluckOscWords * w) {
     D(0xCB)   = x1;
     D(0xCC)   = x2;
     D(0xCD)   = sample24(loaded24(x2) + times24(c[0xD1], x1) + times24(c[0xD2], D(0xCE)), 0);
+
+    if (w->touchMix > 0.0) {                 // notes §15
+        uint32_t ta = (uint32_t)w->touchAge; // age 0 is the word not yet written
+        double   t0 = (ta == 0) ? (double)D(0xC8) : (double)la[(o->at + ta) & LINE_MASK];
+        double   t  = t0 + ((w->touchAge - ta) * (la[(o->at + ta + 1) & LINE_MASK] - t0));
+
+        D(0xCD) = (int32_t)lrint(((1.0 - w->touchMix) * D(0xCD)) + (w->touchMix * t));
+    }
     D(0xCF)   = sample24(times(c[0xE9], word24(D(0xCD))) + wrap52(((int64_t)wrap((int64_t)ONE - c[0xE9]) * D(0xD0)) >> 7), 0);
     la[o->at] = D(0xC8);
     D(0xC9)   = sample24(times(c[0xCE], word24(D(0xCF))), 0);
@@ -412,6 +453,14 @@ double z1_pluck_osc_float(tZ1PluckOsc * o, const tZ1PluckOscWords * w) {
     double   x2   = ra[(o->at + (uint32_t)ia + 1) & LINE_MASK];
 
     D(0xCD)   = clip1(x2 + (eta * (x1 - D(0xCE))));
+
+    if (w->touchMix > 0.0) {                 // notes §15
+        uint32_t ta = (uint32_t)w->touchAge; // age 0 is the word not yet written
+        double   t0 = (ta == 0) ? (double)D(0xC8) : (double)ra[(o->at + ta) & LINE_MASK];
+        double   t  = t0 + ((w->touchAge - ta) * (ra[(o->at + ta + 1) & LINE_MASK] - t0));
+
+        D(0xCD) = ((1.0 - w->touchMix) * D(0xCD)) + (w->touchMix * t);
+    }
     D(0xCF)   = ((w->loss / Q31) * D(0xCD)) + ((1.0 - (w->loss / Q31)) * D(0xD0));
     ra[o->at] = (float)D(0xC8);
     D(0xC9)   = clip1(D(0xC0) * D(0xCF));
@@ -424,9 +473,9 @@ double z1_pluck_osc_float(tZ1PluckOsc * o, const tZ1PluckOscWords * w) {
         was    = out + 1;
     }
 
-    float *  rb   = o->fline[1];
-    double   x3   = rb[(o->at + (uint32_t)ib + 1) & LINE_MASK];
-    double   x4   = rb[(o->at + (uint32_t)ib + 2) & LINE_MASK];
+    float *  rb = o->fline[1];
+    double   x3 = rb[(o->at + (uint32_t)ib + 1) & LINE_MASK];
+    double   x4 = rb[(o->at + (uint32_t)ib + 2) & LINE_MASK];
 
     D(0xDE)   = 0.5 * (D(0xC6) + D(0xC8));
     D(0xDC)   = (fb * x4) + ((1.0 - fb) * x3);
@@ -435,7 +484,7 @@ double z1_pluck_osc_float(tZ1PluckOsc * o, const tZ1PluckOscWords * w) {
     D(0xE0)   = clip1(D(0xDE) - D(0xDF) + ((0x7D000000 / Q31) * D(0xE1)));
     D(0xE2)   = clip1(4.0 * (((0x196C59BB / Q31) * D(0xE0)) + ((((int32_t)0xE799ABE4) / Q31) * D(0xE1)) + ((0x1FEACE70 / Q31) * D(0xE3))));
     D(0xE4)   = clip1(4.0 * (0x39999999 / Q31) * D(0xE2));
-    double   y    = D(0xE4);
+    double   y  = D(0xE4);
 
 #undef D
     o->at     = (o->at - 1) & LINE_MASK;

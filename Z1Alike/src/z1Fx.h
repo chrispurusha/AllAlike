@@ -40,8 +40,7 @@ typedef struct {
     double chorusFeedback;                                  // -99..99
     double chorusBalance;                                   // 0..100
     double chorusLfo;                                       // -1..1: the selected LFO now (notes §3)
-    double eqHighFreq, eqLowFreq;                           // 0..49
-    double eqHighQ, eqLowQ;                                 // 0..29
+    double eqHighFreq, eqLowFreq;                           // 0..49 (notes §6)
     double eqHighGain, eqLowGain;                           // -18..18 dB
     double pan;                                             // 0..127, 64 the centre
     double panMod;                                          // -1..1: Intensity times the source now (notes §7)
@@ -68,7 +67,16 @@ typedef struct {
     int32_t  reverbMemory[Z1_FX_REVERB_MEMORY];
 } tZ1Fx;
 
+// notes §14: the REVERB program alone, its delay memory, for the Z1's Reverb-Hall
+typedef struct {
+    tZ1Dsp  dsp;
+    int32_t memory[Z1_FX_REVERB_MEMORY];
+} tZ1FxHall;
+
 void z1_fx_reset(tZ1Fx * fx);
+void z1_fx_hall_reset(tZ1FxHall * h);
+// notes §14: time in tenths of a second (1..100), pre-delay in ms, damp 0..99; the wet sound only, each side
+void z1_fx_hall_process(tZ1FxHall * h, double time, double preDelayMs, double damp, const float * inL, const float * inR, float * outL, float * outR, uint32_t frames);
 // in: the voices, mono at 48 kHz; out: left and right
 void z1_fx_process(tZ1Fx * fx, const tZ1FxSound * s, const float * in, float * outL, float * outR, uint32_t frames);
 

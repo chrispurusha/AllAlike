@@ -90,16 +90,25 @@ typedef struct {
     double b0, b1, b2, a1, a2;
 } tBiquad;
 
-// notes §6: a peaking band, its bandwidth term the angle over 2Q
-static tBiquad peaking(double hz, double q, double gainDb) {
-    double w  = (2.0 * M_PI * fmin(hz, 23900.0)) / Z1_FX_HZ;
-    double a  = pow(10.0, gainDb / 40.0);
-    double al = w / (2.0 * q);
-    double a0 = 1.0 + (al / a);
+// notes §6: (s + zero) / (s + pole), times gain, by the bilinear transform, so DC and Nyquist keep their gains exactly
+static tBiquad first_order(double zeroHz, double poleHz, double gain) {
+    double k = 2.0 * Z1_FX_HZ, z = 2.0 * M_PI * zeroHz, p = 2.0 * M_PI * poleHz, a0 = k + p;
 
     return (tBiquad){
-        (1.0 + (al * a)) / a0, (-2.0 * cos(w)) / a0, (1.0 - (al * a)) / a0, (-2.0 * cos(w)) / a0, (1.0 - (al / a)) / a0
+        gain * (k + z) / a0, gain * (z - k) / a0, 0.0, (p - k) / a0, 0.0
     };
+}
+
+// notes §6: a first-order shelf, its corner 5.66 x Freq (low) or Freq / 5.66 (high); a cut mirrors the boost
+static tBiquad shelf(double hz, double gainDb, bool high) {
+    double g      = pow(10.0, fabs(gainDb) / 20.0);
+    double corner = high ? (hz / 5.66) : (hz * 5.66);
+    bool   boost  = gainDb >= 0.0;
+
+    if (high) {
+        return boost ? first_order(corner, corner * g, g) : first_order(corner * g, corner, 1.0 / g);
+    }
+    return boost ? first_order(corner, corner / g, 1.0) : first_order(corner / g, corner, 1.0);
 }
 
 static double band(tZ1Fx * fx, int k, const tBiquad * f, double x) {
@@ -193,6 +202,31 @@ static void reverb_words(tZ1Dsp * d, const tZ1FxSound * s, double angle) {
     d->c[kWordPanRight]      = (int32_t)(0u - (uint32_t)spread((int)floor(g * cos(angle) * 32768.0)));
 }
 
+void z1_fx_hall_reset(tZ1FxHall * h) {
+    dsp_reset(&h->dsp);
+    memset(h->memory, 0, sizeof(h->memory));
+}
+
+static int32_t to_word(double x);
+
+// notes §14: the program's words for Time, Pre Delay and High Damp, its balance all wet, its pan centred at full level
+void z1_fx_hall_process(tZ1FxHall * h, double time, double preDelayMs, double damp, const float * inL, const float * inR, float * outL, float * outR, uint32_t frames) {
+    tZ1FxSound s = {.reverbTime = fmin(99.0, fmax(0.0, floor(time) - 1.0)), .reverbDamp = damp, .reverbBalance = 100.0, .level = 127.0};
+
+    h->dsp.mem     = h->memory;
+    h->dsp.memMask = Z1_FX_REVERB_MEMORY - 1;
+    reverb_words(&h->dsp, &s, M_PI / 4.0);
+    h->dsp.c[kWordPreDelay] = (int32_t)fmax(48.0, 48.0 * floor(fmin(200.0, fmax(0.0, preDelayMs))));
+
+    for (uint32_t i = 0; i < frames; i++) {
+        int32_t right = 0;
+        int32_t left  = reverb_frame(&h->dsp, 0, to_word(0.5 * (inL[i] + inR[i])), &right);
+
+        outL[i] = (float)(M_SQRT1_2 * left / DSP_FULL);   // notes §14: the pan words' 4 x 0.5 x sin 45 taken out
+        outR[i] = (float)(M_SQRT1_2 * right / DSP_FULL);
+    }
+}
+
 static int32_t to_word(double x) {
     return (int32_t)fmin(DSP_FULL - 1.0, fmax(-DSP_FULL, round(x * DSP_FULL)));
 }
@@ -220,8 +254,8 @@ void z1_fx_process(tZ1Fx * fx, const tZ1FxSound * s, const float * in, float * o
     double   wahBal    = fmin(1.0, s->wahBalance / 100.0);
     double   wahLevel  = fmin(99.0, fmax(0.0, s->wahLevel)) / 99.0;
     double   sweep     = fmin(1.0, fabs(s->wahSweep));
-    tBiquad  high      = peaking(1000.0 * pow(2.0, floor(fmin(49.0, fmax(0.0, s->eqHighFreq))) / 12.0), 1.0 + (0.2 * floor(fmin(29.0, fmax(0.0, s->eqHighQ)))), fmin(18.0, fmax(-18.0, s->eqHighGain)));
-    tBiquad  low       = peaking(50.0 * pow(2.0, floor(fmin(49.0, fmax(0.0, s->eqLowFreq))) / 7.0), 1.0 + (0.2 * floor(fmin(29.0, fmax(0.0, s->eqLowQ)))), fmin(18.0, fmax(-18.0, s->eqLowGain)));
+    tBiquad  high      = shelf(1000.0 * pow(2.0, floor(fmin(49.0, fmax(0.0, s->eqHighFreq))) / 10.0), fmin(18.0, fmax(-18.0, s->eqHighGain)), true);
+    tBiquad  low       = shelf(20.0 * pow(2.0, floor(fmin(49.0, fmax(0.0, s->eqLowFreq))) / 8.0), fmin(18.0, fmax(-18.0, s->eqLowGain)), false);
     double   angle     = pan_angle(s->pan + (64.0 * fmin(1.0, fmax(-1.0, s->panMod))));
     bool     reverb    = !s->delayOn;
     bool     distort   = (s->distBalance > 0.0) || (fx->dist.c[kWordDistMix] != 0);  // notes §9: at rest, the program passes its input
