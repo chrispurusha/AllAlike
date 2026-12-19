@@ -37,7 +37,7 @@ every pair, the other oscillator, the extremes of every word.
   carrier's note is the key with the oscillator's own transposition; 67 is the pivot whatever Semi Tone is. 99 makes
   the modulator move two semitones a key, -99 holds it still.
 - The levels are 15-bit dial words (as the Comb's, 50 exactly a half); Table Shape is `0x09000000 + 60926 t`, `t` its
-  15-bit dial value; Feedback is `v/99` of full scale.
+  15-bit dial value; Feedback is `v/99` of half scale (§7).
 - Wave choices: the program picks its waves by address, the host writing the one chosen.
 
 ## §3 The glides
@@ -58,6 +58,16 @@ The selectors hold mod source numbers: an EG selector 1..6 (EG1..EG4, P.EG, A.EG
 +-99, pivot G4 as for the modulator's pitch tracking (read off the words at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
 (z1CombOsc §9).
 
+### §4b The second modulations (2026-12-19)
+Carrier Level, Table Shape, Modulator Pitch and Modulator Level each have a Mod2 as well, a source and intensity of
+their own (z1Params notes §37), added the same way: `+ floor(t(Int2) s2 / 32768)` on the 15-bit value of a level or
+the shape, and `128 x t(Int2)/32768 x s2/32768` more semitones on the modulator's pitch.
+
+### §4a Modulator Level's EG Int. KTrk
+The Modulator Level's EG Int. KTrk (-99..99) moves the EG intensity with the key, pivoting on G4 (key 67): `EG Int + KTrk x
+(key - 67) / 12`, the sum held to -99..99, so at KTrk 99 each octave above G4 adds 99 steps. It is worked out per note, before the
+level's law in §4. Read off the words at five keys and three settings (2026-12-16), as §4 says.
+
 ## §5 Floating point
 
 Phases and words in doubles, wrapped where the fixed point wraps, saturated where it saturates. Without Feedback it
@@ -71,13 +81,46 @@ Modulator wave OSC is the other oscillator: OSC 1's modulator hears OSC 2's prev
 sample of the same frame, as the program reads them. Like the Comb, VPM runs at the host's rate in both Anti-alias
 modes, with the instrument's aliasing.
 
-## §7 The Z1's modulation is frequency modulation (2026-12-16)
-The Z1's VPM, Type 2, uses the same table as §1, but its modulator moves the carrier's frequency, not its phase: the
-carrier's step gains the modulator's output times a deviation in hertz, which rises as the square of Mod Level and
-is 13,576 Hz at 99. Without the phase term the spectrum stays closer to the Z1's as Mod Level rises; phase modulation
-grew too bright. Type 1 is not built.
+## §7 The Z1's modulation is frequency modulation (2026-12-16, 2026-12-18)
+The Z1's VPM uses the same table as §1, but its modulator moves the carrier's frequency, not its phase: the carrier's
+step gains the modulator's output times a deviation in hertz, which rises as the square of Mod Level and is 19,200 Hz
+at 99 - 0.4 of a cycle a sample at 48 kHz.
 
-Where it stands at note 60 (level against a saw, ours against the Z1's): levels within 0.8 dB for the plain carrier
-waves, Mod Level 50 and 99, ratios 0.5 and 2 and the wave shaper; Mod Level 25 is 2.8 dB low and Feedback 50 and 99
-1.7 and 2.5 dB low. Every case is still 9-25 dB apart in harmonic rms - the unmodulated sine, saw and square too - so
-the carrier's own table and shaping differ from the Z1's before modulation comes in.
+Measured on the Z1 (2026-12-18) with sine into sine, carrier Shape 0, keys 36-84: the best deviation for each
+Modulator Level, fitted alone, is the same at every key - a deviation in hertz - and is the square law's at 5, 15,
+30, 60 and 99 (50, 433, ~1,850, ~7,000 and ~19,000 Hz). The same holds at ratio 2 and with Type2. Most cases are
+now within 1 dB in level and in harmonics; the few 2-6 dB apart sit near a Bessel null, where a small error moves a
+harmonic far. 13,576 Hz, √2 less, was fitted before Type1 was built (§8), against the windowed table.
+
+Feedback is half what the other words would suggest: `v/99` of half scale. At Feedback 10 to 99 the Z1's harmonics 1-14
+and ours agree within about 1 dB at keys 36, 60 and 84 (2026-12-18), and to 60 the waves agree in shape too
+(correlation 0.999-1.000) - a sine skewing into a saw. From Feedback 70 at a low key and 80 at every key the loop's
+gain passes 1 where the wave falls, and the output alternates sample by sample over much of each cycle: a tone at
+exactly half the rate, 24 kHz, which by 90 holds most of the Z1's energy. This oscillator does the same, in both
+arithmetics, and the voice passes it on; what removes it is the plug-in's output resampler, which keeps its lowpass
+(0.952 of the Nyquist frequency) even from 48 kHz to 48 kHz. It cannot be heard, but a level meter or a capture
+counts it: up to 7 dB more on the Z1 at Feedback 90-99. The factory programs use Feedback 10-50.
+
+## §8 Wave Shape Type (2026-12-18)
+The Z1 has two kinds of table reading (the program's Wave Shape Type, bytes 179 and 231). Type2 is §1's: 1.125 table
+cycles at Shape 0 to 16 at 99, under the window. Type1 reads 1 cycle at Shape 0 to 16 at 99 (`0x08000000 + 61441 t`,
+99 landing within 2^-13 of 16) with no window, so at Shape 0 the carrier is its plain wave: a saw, a square, a
+triangle, a sine. A value of 2 (outside the list) plays as Type1 on the Z1, and the program map reads it so.
+
+Measured on the Z1 with the carrier alone, keys 36-84: Saw, Square, Triangle and Sine at Shape 0 within 0.7 dB, every
+harmonic within 0.2 dB, and the same shapes (correlation 0.993-1.000); Type1 Shape 25 and 50 within 0.7 dB and 0.1 dB
+in harmonics; Shape 99 a lone 16th harmonic as on the Z1; Type2 Shape 50 and 99 within 0.7 dB. The factory programs
+that use VPM moved from about 4 dB quiet to within 1-2 dB.
+
+## §9 The modulator's start (2026-12-18)
+A note's carrier starts at zero, its modulator at a random phase. The Z1's FM waves are steady through a note, but
+which of them a note plays - the modulator's phase against the carrier's - differs from note to note, even at one key:
+the best start phase for ours, fitted per note, fell anywhere in the cycle. The voices draw it from their own seed, so
+a render repeats.
+
+## §10 The modulator's other inputs (2026-12-19)
+The Z1's Modulator Wave has eight values: Saw, Square, Triangle, Sine, OSC (the other oscillator, §6), Sub OSC, Filter1
+and Filter2. The last three were read as OSC until 2026-12-19 (the Prophecy's list stops at OSC); five factory programs
+use them. The Sub is its sample as the voice makes it; a filter is its last output sample at word scale, held to
++-1, the way MOD's F.B. hears the voice's last filtered sample. These inputs are taken as the OSC input is - the same
+path through the modulator - and their levels into it are not measured on the Z1.

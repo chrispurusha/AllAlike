@@ -322,6 +322,8 @@ static void tail_take(tProphPlugin * t) {
 static void fx_modulate(tProphFxSound * fx, const tProphVoices * v, const tProphSound * sound, const tProphFxSources * src);
 static tProphFxSources fx_sources(const tProphPlugin * t);
 
+static void fx_bypass(const tProphPlugin * t, tProphFxSound * fx);
+
 // notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
 static void tail_render(tProphPlugin * t, uint32_t need) {
     float         peak = 0.0f;
@@ -332,6 +334,7 @@ static void tail_render(tProphPlugin * t, uint32_t need) {
     tProphFxSound fx   = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
 
     fx_modulate(&fx, t->tailVoices, &t->tailSound, &t->tailFxSources);
+    fx_bypass(t, &fx);
     proph_fx_process(&t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
     proph_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
 
@@ -565,6 +568,17 @@ static void fx_modulate(tProphFxSound * fx, const tProphVoices * v, const tProph
     fx->chorusDepth = 99.0 * fx_moved(fx_fraction(src->depth), src->depthIntensity, src->depthSource, 1.0, v, sound);
 }
 
+// notes §25: the GLOBAL page's Effects Bypass takes every effect's balance to 0; the EQ, pan and level stay
+static void fx_bypass(const tProphPlugin * t, tProphFxSound * fx) {
+    if (t->values[kProphParamEffectsBypass] >= 0.5) {
+        fx->distBalance   = 0.0;
+        fx->wahBalance    = 0.0;
+        fx->chorusBalance = 0.0;
+        fx->delayBalance  = 0.0;
+        fx->reverbBalance = 0.0;
+    }
+}
+
 static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound) {
     tProphFxSources src = fx_sources(t);
     tProphFxSound   fx  = (tProphFxSound){
@@ -603,6 +617,7 @@ static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound)
     };
 
     fx_modulate(&fx, t->voices, sound, &src);
+    fx_bypass(t, &fx);
     return fx;
 }
 
@@ -1336,6 +1351,15 @@ static void proph_process(void * inst, const float *const * in, uint32_t numIn, 
     }
 }
 
+// patch notes §6a: Bank Select picks a bank of 64 (0 A, 1 B), a program change 0-63 the program in it; 0 for one
+// the instrument ignores (64-127, or a bank that is not there)
+static int program_number(double bankNormalized, double programNormalized) {
+    int bank    = (int)lround(bankNormalized * 127.0);
+    int program = (int)lround(programNormalized * 127.0);
+
+    return ((bank < proph_presets_banks()) && (program < PROPH_BANK_SIZE)) ? ((bank * PROPH_BANK_SIZE) + program + 1) : 0;
+}
+
 static void proph_set_param(void * inst, uint32_t id, double normalized) {
     tProphPlugin * t = (tProphPlugin *)inst;
 
@@ -1345,11 +1369,10 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kProphParamProgram) {
-        int bank   = (int)lround(t->values[kProphParamBank] * 127.0) % proph_presets_banks();
-        int number = (bank * PROPH_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
+        int number = program_number(t->values[kProphParamBank], normalized);
 
         // already on it, nothing happens, edits and all
-        if ((number != t->preset) && (proph_presets_single(number)[0] == 0xF0)) {
+        if ((number > 0) && (number != t->preset) && (proph_presets_single(number)[0] == 0xF0)) {
             atomic_store(&t->wantPreset, number);
 
             if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
@@ -1410,9 +1433,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     }
 
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tProphPlugin *)inst)->values[kProphParamBank] * 127.0) % proph_presets_banks();
-
-        snprintf(out, len, "%s", proph_presets_name((bank * PROPH_BANK_SIZE) + (int)step + 1));
+        snprintf(out, len, "%s", proph_presets_name(program_number(((tProphPlugin *)inst)->values[kProphParamBank], value)));
         return true;
     }
 

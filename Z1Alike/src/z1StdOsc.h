@@ -29,6 +29,7 @@ typedef struct {
     double waveLevel;   // 0..99
     double rampLevel;   // 0..99, the Triangle Level
     double sineLevel;   // 0..99, notes §6: the sine at every pitch
+    double phaseShift;  // -99..99, notes §7: the Triangle Phase Shift
     double waveForm;    // -99..99
 } tZ1StdOscSound;
 
@@ -40,8 +41,10 @@ typedef struct {
     int32_t sine;       // the weights of the sine, the ramp and the two saws
     int32_t ramp;
     int32_t wave;
-    int32_t form;       // Wave Form, which the second saw's phase glides to
-    int32_t sineLevel;  // notes §6: the Sine Level, at four times the ramp's sine
+    int32_t doubled;   // a pulse: the wave products doubled, notes §8
+    int32_t form;      // Wave Form, which the second saw's phase glides to
+    int32_t sineLevel; // notes §6: the Sine Level, at four times the ramp's sine
+    int32_t shift;     // notes §7: the sine's phase against the saw's, a cycle being 2^32
 } tZ1StdOscWords;
 
 // One oscillator's running state, for both arithmetics
@@ -52,6 +55,12 @@ typedef struct {
 
 // notes §2: increment is the phase's step a sample with a cycle running -1..1
 tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * sound, double increment);
+
+// notes §1, §2: the Edge word for a pitch, and a -1..1 phase (a 32-bit word in the fixed point, 1.0 = 2^31 for the
+// edge in the float) shaped by it near the wrap; z1ModOsc's Ring carrier uses the same
+int32_t z1_std_osc_edge_word(double edge, double increment);
+int32_t z1_std_osc_shaped(int32_t phase, int32_t edge);
+double z1_std_osc_shaped_float(double phase, double edge);
 
 // notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
 void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscWords * w);

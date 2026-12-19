@@ -33,6 +33,8 @@ bool vy_voyager_from_single(const uint8_t * data, size_t len, double normalized[
 bool vy_voyager_from_panel(const uint8_t * data, size_t len, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]);
 bool vy_voyager_is_bank(const uint8_t * data, size_t len);
 void vy_voyager_from_bank(const uint8_t * bank, int index, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]); // index 0-127
+int vy_voyager_category(const uint8_t * data, size_t len);                                                                         // a single or a Panel Dump; 0 if neither
+int vy_voyager_bank_category(const uint8_t * bank, int index);                                                                     // notes §16: 0-31
 
 // notes §2: the folder's "NNN Name.syx" singles, then any All Presets Dump for the numbers still missing; the count read
 // vyVoyager notes §8: what the Voyager's panel controllers have said so far, so a 14-bit pair, an octave
@@ -58,6 +60,7 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
 #define VY_VOYAGER_PANEL_LENGTH    (149)
 bool vy_voyager_is_panel(const uint8_t * data, size_t len);
 void vy_voyager_to_panel(const double normalized[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]);
+double vy_voyager_time_position(uint32_t id, double plain);
 bool vy_voyager_carries(uint32_t id);    // the parameter is one of the Voyager's own, which a Panel Dump holds
 
 // notes §11: a parameter as the Voyager panel's own controller messages (status, control, value), the reverse of
@@ -65,6 +68,6 @@ bool vy_voyager_carries(uint32_t id);    // the parameter is one of the Voyager'
 #define VY_VOYAGER_CC_OUT_MAX    (4)
 int vy_voyager_cc_out(const double current[kVyParamCount], uint32_t id, int channel, uint8_t out[VY_VOYAGER_CC_OUT_MAX][3]);
 
-int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS][kVyParamCount], char names[VY_VOYAGER_PRESETS][VY_SOUND_NAME_LENGTH + 1], bool have[VY_VOYAGER_PRESETS]);
+int vy_voyager_read_folder(const char * folder, double values[VY_VOYAGER_PRESETS][kVyParamCount], char names[VY_VOYAGER_PRESETS][VY_SOUND_NAME_LENGTH + 1], uint8_t categories[VY_VOYAGER_PRESETS], bool have[VY_VOYAGER_PRESETS]);
 
 #endif // __VY_VOYAGER_H__

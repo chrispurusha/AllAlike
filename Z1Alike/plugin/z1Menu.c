@@ -191,7 +191,12 @@ static void action_check_for_updates(int index) {
 static void action_about(int index) {
     (void)index;
     SYNTHLIB_APP_INIT();
-    show_alert("About", synthlib_about_text("Z1Alike"));
+    static char text[2048];
+
+    snprintf(text, sizeof(text), "%s\n\nIncomplete and approximate: fitted to measurements of a Z1's sound, not built from Korg's own design, "
+             "so parts are missing and it may never be an exact reproduction. "
+             "Effects and Unison are not built.", synthlib_about_text("Z1Alike"));
+    show_alert("About", text);
 }
 
 static void action_panel_help(int index) {

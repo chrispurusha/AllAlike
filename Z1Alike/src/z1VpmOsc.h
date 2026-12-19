@@ -32,6 +32,7 @@ typedef struct {
     int    carrierSource;      // 0..111, 0 Off
     double carrierAmount;
     double tableShape;
+    int    shapeType;          // the Z1's Wave Shape Type: 0 Type1, 1 Type2 (notes §8)
     int    shapeLfo;           // a mod source number, 7..10 LFO1..LFO4
     double shapeLfoAmount;
     int    shapeSource;
@@ -42,18 +43,21 @@ typedef struct {
     double keyTrack;           // -99..99
     int    pitchSource;
     double pitchAmount;
-    int    modulatorWave;      // 0 Sin, 1 Saw, 2 Tri, 3 Squ, 4 the other oscillator
+    int    modulatorWave;      // 0 Sin, 1 Saw, 2 Tri, 3 Squ, 4 the other oscillator, 5 the Sub, 6/7 Filter 1/2 (notes §10)
     double modulatorLevel;
     int    modulatorEg;
     double modulatorEgAmount;
     double modulatorEgKeyTrack;   // notes §4a: Int.KTrk, -99..99
     int    modulatorSource;
     double modulatorAmount;
+    int    carrierSource2, shapeSource2, pitchSource2, modulatorSource2;   // notes §4b: the Z1's second modulation of each
+    double carrierAmount2, shapeAmount2, pitchAmount2, modulatorAmount2;
 } tZ1VpmOscSound;
 
 // The modulators' values this block, 15-bit signed (32767 is full) - notes §4
 typedef struct {
     int32_t carrierEg, carrierSource, shapeLfo, shapeSource, pitchSource, modulatorEg, modulatorSource;
+    int32_t carrierSource2, shapeSource2, pitchSource2, modulatorSource2;   // notes §4b
 } tZ1VpmOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
@@ -61,6 +65,7 @@ typedef struct {
     int32_t carrierInc, modulatorInc;   // a cycle being 2^32
     int32_t carrierLevel, modulatorLevel, shape, feedback;
     int     carrierWave, modulatorWave;
+    bool    windowed;                   // notes §8: Type2
 } tZ1VpmOscWords;
 
 typedef struct {
@@ -77,5 +82,8 @@ double z1_vpm_osc_fixed(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other);
 double z1_vpm_osc_float(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other);
 
 void z1_vpm_osc_reset(tZ1VpmOsc * o);
+
+// notes §9: a note's modulator starts at phase (a cycle being 2^32), the carrier at zero
+void z1_vpm_osc_start(tZ1VpmOsc * o, uint32_t phase);
 
 #endif // __Z1_VPM_OSC_H__

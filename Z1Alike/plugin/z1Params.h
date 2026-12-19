@@ -166,7 +166,7 @@ enum {
     kZ1ParamPanDepth,
     kZ1ParamPanEffects,
     kZ1ParamAntiAlias,      // z1Voices notes §17
-    kZ1ParamSameNote,       // z1Voices notes §21: Stack or Piano
+    kZ1ParamSameNote,       // z1Voices notes §65: Stack or Piano
     kZ1ParamFm13,           // z1Voices notes §18: Osc 1 frequency-modulates Osc 3, at the 1x3 level
     kZ1ParamFm23,           // Osc 2 does
     kZ1ParamFmNoise,        // the noise does, at the noise level
@@ -249,22 +249,88 @@ enum {
     kZ1ParamStdSineLevel,    // stdOsc notes §6: the Z1's Sine Level, OSC 1 and OSC 2
     kZ1ParamStd2SineLevel,
     kZ1ParamAmpStartFrom,    // voices notes §48: GLOBAL, a retriggered amp EG goes on from where it is
+    kZ1ParamFirstOwn,        // notes §33: the Z1's settings the first parameters left out
+    kZ1ParamFirstOwnPlaceholder = kZ1ParamFirstOwn - 1,
+#include "z1OwnIds.inc"
+#include "z1BlockIds.inc"     // notes §23
+    kZ1ParamOsc1Type,         // notes §24: the Z1's oscillator types, one a slot
+    kZ1ParamOsc2Type,
+#include "z1LateIds.inc"      // notes §25: added after the rest, so earlier ids keep their place
+#include "z1BlockLateIds.inc" // notes §25, §26
+    kZ1ParamSw1Function,      // notes §27: the program's controllers, added after the rest
+    kZ1ParamSw1Mode,
+    kZ1ParamSw2Function,
+    kZ1ParamSw2Mode,
+    kZ1ParamFootSwFunction,
+    kZ1ParamFootSwMode,
+    kZ1ParamPedalFunction,
+    kZ1ParamPadHold,
+    kZ1ParamSw1,                  // notes §27: the switches themselves, CC#80-82
+    kZ1ParamSw2,
+    kZ1ParamFootSw,
+#include "z1BlockLate2Ids.inc"      // notes §29: the Z1's own stages after the Reed, Brass and Pluck, after the rest
+    kZ1ParamStdTriPhase,            // notes §30: the Z1's Triangle Phase Shift, OSC 1 and OSC 2
+    kZ1ParamStd2TriPhase,
+    kZ1POsc1VPMOSCCarrierShapeType, // notes §31: the Z1's VPM Wave Shape Type, OSC 1 and OSC 2
+    kZ1POsc2VPMOSCCarrierShapeType,
+    kZ1ParamFxSend,                 // notes §32: the Z1's effects - the send to the Master Effect, and each slot's type
+    kZ1ParamFxSendModSource,
+    kZ1ParamFxSendModIntensity,
+    kZ1ParamFx1Type,
+    kZ1ParamFx2Type,
+    kZ1ParamMasterFxType,
+    kZ1ParamFilterLink,             // notes §34: Filter 2 takes Filter 1's settings
+    kZ1ParamCcPortamento,           // notes §35: the controllers a switch's function sends, CC#65, 66, 75, 92, 94, 95
+    kZ1ParamCcSostenuto,
+    kZ1ParamCcUnison,
+    kZ1ParamCcMasterFx,
+    kZ1ParamCcFx1,
+    kZ1ParamCcFx2,
+    kZ1ParamCcVolume,       // notes §35: CC#7 and CC#11, each a level of its own
+    kZ1ParamCcExpression,
+    kZ1POSC1WaveShapeBalanceModSource,   // notes §36: the Standard oscillator's Wave Shape Balance modulation, OSC 1 and OSC 2
+    kZ1POSC1WaveShapeBalanceModIntensity,
+    kZ1POSC2WaveShapeBalanceModSource,
+    kZ1POSC2WaveShapeBalanceModIntensity,
+    kZ1POsc1VPMOSCCarrierLevelMod2Source,   // notes §37: the Z1's second modulation of the VPM oscillator and of the Reed and Brass pressure
+    kZ1POsc1VPMOSCCarrierLevelMod2Intensity,
+    kZ1POsc1VPMOSCCarrierTableShapeMod2Source,
+    kZ1POsc1VPMOSCCarrierTableShapeMod2Intensity,
+    kZ1POsc1VPMOSCModulatorPitchMod2Source,
+    kZ1POsc1VPMOSCModulatorPitchMod2Intensity,
+    kZ1POsc1VPMOSCModulatorLevelMod2Source,
+    kZ1POsc1VPMOSCModulatorLevelMod2Intensity,
+    kZ1POsc2VPMOSCCarrierLevelMod2Source,
+    kZ1POsc2VPMOSCCarrierLevelMod2Intensity,
+    kZ1POsc2VPMOSCCarrierTableShapeMod2Source,
+    kZ1POsc2VPMOSCCarrierTableShapeMod2Intensity,
+    kZ1POsc2VPMOSCModulatorPitchMod2Source,
+    kZ1POsc2VPMOSCModulatorPitchMod2Intensity,
+    kZ1POsc2VPMOSCModulatorLevelMod2Source,
+    kZ1POsc2VPMOSCModulatorLevelMod2Intensity,
+    kZ1POsc1ReedOSCPressureMod2Source,
+    kZ1POsc1ReedOSCPressureMod2Intensity,
+    kZ1POsc1BrassOSCPressureMod2Source,
+    kZ1POsc1BrassOSCPressureMod2Intensity,
+    kZ1ParamRetriggerController,   // voices notes §42a: the Z1's Retrigger Controller and its Threshold
+    kZ1ParamRetriggerThreshold,
     kZ1ParamCount
 };
 
 // z1Params notes §21: the panel's controllers, as every factory program assigns them
 #define kZ1ParamWheel3Up      (kZ1ParamFirstHostCc + 0)  // CC#2
 #define kZ1ParamWheel3Down    (kZ1ParamFirstHostCc + 1)  // CC#3
-#define kZ1ParamRibbonX       (kZ1ParamFirstHostCc + 10) // CC#16
-#define kZ1ParamRibbonZ       (kZ1ParamFirstHostCc + 11) // CC#17
-#define kZ1ParamFootPedal     (kZ1ParamFirstHostCc + 12) // CC#18
+#define kZ1ParamFootPedal     (kZ1ParamFirstHostCc + 2)  // CC#4
+#define kZ1ParamPadX          (kZ1ParamFirstHostCc + 10) // CC#16
+#define kZ1ParamPadY          (kZ1ParamFirstHostCc + 11) // CC#17
+#define kZ1ParamKnob1         (kZ1ParamFirstHostCc + 13) // CC#19, Knob 2-5 the next four
 
 #define Z1_ARP_CONTROLLERS    (98)                       // z1Arp notes §8
 
 // The arpeggiator's lists and dials as text, for the host and the panel; false for any other parameter
 bool z1_arp_text(uint32_t id, double normalized, char * out, size_t len);
 
-// notes §20: the oscillator models an OSC Set puts in its two slots
+// notes §24: the oscillator models; Mod is the Ring
 typedef enum {
     kZ1ModelAny = 0,
     kZ1ModelStd,
@@ -273,19 +339,33 @@ typedef enum {
     kZ1ModelMod,
     kZ1ModelBrass,
     kZ1ModelReed,
-    kZ1ModelPluck
+    kZ1ModelPluck,
+    kZ1ModelReson,
+    kZ1ModelCross,
+    kZ1ModelSync,
+    kZ1ModelOrgan,
+    kZ1ModelEPiano,
+    kZ1ModelBowed
 } tZ1Model;
 
-// z1Patch notes §9: where a parameter sits in a program
+#define Z1_OSC_TYPES     (13)   // notes §24: Standard .. Bowed, the Z1's own numbering
+#define Z1_OSC2_TYPES    (9)    // OSC 2 has none of the physical models but Organ and E.Piano
+
+// notes §23: a block parameter - a setting of one oscillator type or effect, at its place in the program
 typedef struct {
     uint32_t paramId;
     uint16_t at;      // byte
-    uint8_t  shift;   // bit field: lowest bit and width (8 for the whole byte)
+    uint8_t  shift;
     uint8_t  width;
-    int16_t  low;     // the value stored as 0 is this (negative: a signed field)
-    uint8_t  slot;    // 0 every program; 1 or 2 only while the OSC Set puts model in that slot
-    uint8_t  model;   // tZ1Model
-} tZ1Field;
+    bool     sign;
+    uint8_t  slot;    // 1, 2 the oscillators; 3, 4 the insert effects, 5 the master effect
+    uint8_t  model;   // tZ1Model for an oscillator, the effect's type for an effect
+    uint8_t  index;   // where the engine finds it among its block's settings
+    int16_t  low;     // the value stored as 0
+} tZ1BlockField;
+
+extern const tZ1BlockField   gZ1BlockFields[];
+extern const uint32_t        gZ1BlockFieldCount;
 
 typedef struct {
     const tZ1Section * section;
@@ -295,25 +375,57 @@ typedef struct {
 
 extern const tSynthLibParam  gZ1Params[kZ1ParamCount];
 extern const uint8_t         gZ1HostCcs[Z1_HOST_CCS];
-extern const tZ1Field        gZ1Fields[];
-extern const uint32_t        gZ1FieldCount;
 extern const tZ1ModelSection gZ1ModelSections[];
 extern const uint32_t        gZ1ModelSectionCount;
 
-// notes §20: the model an OSC Set (0-11) puts in slot 1 or 2, kZ1ModelAny for none
-tZ1Model z1_osc_set_model(int oscSet, int slot);
+// notes §24: the model a slot (1 or 2) plays, from its type
+tZ1Model z1_slot_model(const double * values, int slot);
+
+// notes §24: whether the engine has a model yet; one it has not plays as a Standard saw
+bool z1_model_built(tZ1Model model);
+
+// notes §24: a Z1 type (0-12) as the model that plays it
+tZ1Model z1_type_model(int type);
+
+// notes §23: a Z1 modulation source (0-48) as the engine's source number; 0 for one it does not have
+int z1_engine_source(int z1Source);
+
+// notes §23: whether the engine plays a block parameter yet
+bool z1_block_played(uint32_t paramId);
+
+// notes §23: a block parameter's plain value, from normalised values
+double z1_block_plain(const double * values, uint32_t paramId);
 
 // notes §19: the host's text for one of the Prophecy's program parameters; false for any other
 bool z1_program_text(uint32_t paramId, double normalized, char * out, size_t len);
 
-extern const tZ1Page         gZ1Pages[];
-extern const uint32_t        gZ1PageCount;
+extern const tZ1Page  gZ1Pages[];
+extern const uint32_t gZ1PageCount;
 
 // The effects as the engine takes them, from normalised parameters
 tZ1EffectsSound z1_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void z1_controls_sound(const double * values, tZ1Sound * sound);
+
+// notes §35: what a SW1, SW2 or Foot SW can be set to do, and the pedal
+typedef enum {
+    eZ1FnMod, eZ1FnMasterFx, eZ1FnFx1, eZ1FnFx2, eZ1FnOctaveUp, eZ1FnOctaveDown, eZ1FnMono, eZ1FnUnison,
+    eZ1FnDamper, eZ1FnPortamento, eZ1FnSostenuto, eZ1FnArpeggio, eZ1FnPadHold, eZ1Functions
+} tZ1Function;
+
+// whether the function is on - from a switch set to it and on, or from its own controller
+bool z1_function_on(const double * values, tZ1Function fn);
+// an effect slot (0 Effect 1, 1 Effect 2, 2 the Master Effect) as the switches and CC#94/95/92 leave it
+bool z1_effect_on(const double * values, int slot);
+// semitones the octave switches move the keyboard: -12, 0 or +12
+int z1_octave_shift(const double * values);
+// the pedal as volume or expression, a gain; 1 when it is neither
+double z1_pedal_level(const double * values);
+// the pedal as panpot: true, with the pan 0..127
+bool z1_pedal_pan(const double * values, double * pan);
+// where a controller rests when a sound loads (normalised): a switch set to an effect is on, a volume pedal full
+double z1_control_rest(const double * values, uint32_t id);
 
 // Draw notes §17: an envelope stage's time in seconds and its level, from its dial
 double z1_env_view_seconds(uint32_t paramId, double normalized, void * user);

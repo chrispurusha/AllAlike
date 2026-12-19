@@ -24,10 +24,8 @@
 #include "z1Filter.h"
 
 // notes §5: the cutoff word's target at each Cutoff step, resonance 0
-#define MOD_BASE_AT_0    (36.6)   // notes §11: Cutoff 0 as modulation sees it
-#define MOD_FLOOR        (37.4)   // notes §11: a modulated cutoff below this is closed
 
-static const uint16_t kCutoffBase[100] = {
+static const uint16_t      kCutoffBase[100] = {
     0x0000, 0x0021, 0x0027, 0x0029, 0x002A, 0x002C, 0x002E, 0x0030, 0x0031, 0x0033, 0x0035, 0x0037,
     0x003A, 0x003D, 0x0041, 0x0045, 0x0049, 0x004D, 0x0052, 0x0057, 0x005C, 0x0061, 0x0067, 0x006D,
     0x0074, 0x007A, 0x0082, 0x008A, 0x0092, 0x009B, 0x00A4, 0x00AE, 0x00B8, 0x00C3, 0x00CF, 0x00DB,
@@ -40,12 +38,31 @@ static const uint16_t kCutoffBase[100] = {
 };
 
 // notes §6, §12: Resonance 0, 10 .. 90, 99 - the cutoff's lift, the input gain's and the damping's targets, the Z1's
-static const double   kLift[11]        = {1.0000, 1.1097, 1.2235, 1.3372, 1.4469, 1.5435, 1.6367, 1.7092, 1.7621, 1.7939, 1.8036};
-static const uint32_t kGainTarget[11]  = {0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x6CF2175B, 0x2B5F3ECD, 0x08138562};
-static const uint32_t kDampTarget[11]  = {0xAF3C05E6, 0xBEB9591A, 0xCC91C881, 0xD8C41106, 0xE350D434, 0xEBCF523F, 0xF377445F, 0xF9123472, 0xFD065C19, 0xFF559FF3, 0xFFF688E3};
-#define CUTOFF_SCALE      (1.893)               // notes §12: the Z1's cutoff against the table
+typedef struct {
+    double   scale;          // the cutoff against the table
+    double   least;          // the lowest cutoff, which modulation stops at; 0 closes the filter
+    double   lift[11];
+    uint32_t gain[11], damp[11];
+} tResonanceLaw;
+
+static const tResonanceLaw kFilterLaw       = {
+    1.893,// notes §12
+    0.0,
+    {1.0000, 1.1097,     1.2235,     1.3372,     1.4469,     1.5435,     1.6367,     1.7092,     1.7621,     1.7939,     1.8036},
+    {0x7FFFFFFF,0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x6CF2175B, 0x2B5F3ECD, 0x08138562},
+    {0xAF3C05E6,0xBEB9591A, 0xCC91C881, 0xD8C41106, 0xE350D434, 0xEBCF523F, 0xF377445F, 0xF9123472, 0xFD065C19, 0xFF559FF3, 0xFFF688E3},
+};
+// notes §13: the noise filter's
+static const tResonanceLaw kNoiseLaw        = {   // z1Voices notes §51
+    1.0,
+    14.0,
+    {1.0000,  1.2500,     1.5000,     1.7500,     1.9800,     2.2000,     2.3200,     2.3800,     2.4100,     2.4250,     2.4360},
+    {0x74000000,0x74000000, 0x74000000, 0x74000000, 0x74000000, 0x74000000, 0x6A000000, 0x5C000000, 0x44000000, 0x24000000, 0x07840000},
+    {0xC3D70A3E,0xD1EB851F, 0xDF000000, 0xEA000000, 0xF3000000, 0xFAE147AE, 0xFD800000, 0xFF000000, 0xFFA00000, 0xFFE00000, 0xFFF2E48F},
+};
 
 #define CUTOFF_CEILING    (9067.0)              // notes §11: the highest target modulation reaches
+#define NOISE_CEILING     (7000.0)              // z1Voices notes §51: the noise filter's, below the table's top
 #define NOTCH_LOW         ((int32_t)0x80000001) // notes §4: the low-pass taken from the notch at -1
 #define GAIN_K1           ((int32_t)0x008FFFFF) // notes §7: the input gain's glide
 #define GAIN_K2           ((int32_t)0x7F700000)
@@ -122,21 +139,16 @@ static double cutoff_base(double c) {
     return (c >= 99.0) ? (kCutoffBase[99] * pow(2.0, (c - 99.0) / 12.0)) : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)));
 }
 
-void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
-    double  base = cutoff_base(cutoff);   // notes §5
-
-    if (steps != 0.0) {   // notes §11: modulation scales the cutoff's own value, a semitone a step, and closes it below a floor
-        base = ((cutoff <= 0.0) ? MOD_BASE_AT_0 : base) * pow(2.0, steps / 12.0);
-        base = (base < MOD_FLOOR) ? 0.0 : base;
-    }
-    base          = fmin(CUTOFF_CEILING, floor(base));
+static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * law, uint32_t type, double cutoff, double steps, double resonance, double trim) {
+    double  base = cutoff_base(cutoff + steps);   // notes §5, §11: modulation adds Cutoff steps, through the table
+    base          = fmin((law == &kNoiseLaw) ? NOISE_CEILING : CUTOFF_CEILING, fmax(law->least, floor(base)));
     double  r    = fmin(99.0, fmax(0.0, resonance));
-    int32_t t    = (int32_t)fmin(32767.0, lround(base * CUTOFF_SCALE * table11(kLift, r)));
+    int32_t t    = (int32_t)fmin(32767.0, lround(base * law->scale * table11(law->lift, r)));
 
     s->type       = (type < Z1_FILTER_TYPES) ? type : 1;
     s->target     = t << 16;
-    s->gainTarget = trimmed_gain((int32_t)lround(word11(kGainTarget, r)), trim);
-    s->dampTarget = (int32_t)lround(word11(kDampTarget, r));
+    s->gainTarget = trimmed_gain((int32_t)lround(word11(law->gain, r)), trim);
+    s->dampTarget = (int32_t)lround(word11(law->damp, r));
 
     if (t != f->lastTarget) {   // notes §2: the step is set once, from the last target to the new one
         int32_t delta = t - f->lastTarget;
@@ -155,6 +167,14 @@ void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff
         f->fdamp  = (double)s->dampTarget / Q31;
         f->primed = true;
     }
+}
+
+void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
+    set_by_law(f, s, &kFilterLaw, type, cutoff, steps, resonance, trim);
+}
+
+void z1_filter_set_noise(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
+    set_by_law(f, s, &kNoiseLaw, type, cutoff, steps, resonance, trim);
 }
 
 void z1_filter_reset(tZ1Filter * f) {
@@ -225,6 +245,10 @@ static double process_fixed(tZ1Filter * f, const tZ1FilterSet * s, double x) {
     return (double)(out >> 8) / 8388608.0;   // the top 24 bits
 }
 
+static double word_float(double v) {
+    return fmin(1.0, fmax(-1.0, v));
+}
+
 static double process_float(tZ1Filter * f, const tZ1FilterSet * s, double x) {
     double target = (double)s->target / Q31;
     double step   = (double)f->step * 65536.0 / Q31;
@@ -232,11 +256,12 @@ static double process_float(tZ1Filter * f, const tZ1FilterSet * s, double x) {
     f->ff    += step;
     f->ff     = ((step >= 0.0) ? (f->ff >= target) : (f->ff <= target)) ? target : f->ff;
 
-    double notch  = (f->fgain * x) + (2.0 * f->fdamp * f->fband);
-    double high   = notch - f->flow;
+    double sum    = (f->fgain * x) + (2.0 * f->fdamp * f->fband);   // notes §8: every stored word saturates at 1.0, as the fixed path's do
+    double notch  = word_float(sum);
+    double high   = word_float(sum - f->flow);
 
-    f->fband += 2.0 * f->ff * high;
-    f->flow  += 2.0 * f->ff * f->fband;
+    f->fband  = word_float(f->fband + (2.0 * f->ff * high));
+    f->flow   = word_float(f->flow + (2.0 * f->ff * f->fband));
     f->fgain += ((double)s->gainTarget / Q31 - f->fgain) * ((double)GAIN_K1 / Q31);
     f->fdamp += ((double)s->dampTarget / Q31 - f->fdamp) * ((double)DAMP_K1 / Q31);
 

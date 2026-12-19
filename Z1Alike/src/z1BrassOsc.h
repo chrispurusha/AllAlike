@@ -25,12 +25,13 @@
 #include "z1Dsp.h"
 
 #define Z1_BRASS_MEMORY    (16384) // notes §1: the two bore lines' words
-#define Z1_BRASS_TYPES     (4)
+#define Z1_BRASS_TYPES     (6)     // notes §8: the Z1's instrument types
+#define Z1_BRASS_MODELS    (4)     // notes §8: the bore models they are played on
 #define Z1_BRASS_KEYS      (85)    // notes §3: keys 24..108
 
 // The Brass oscillator's controls, in the panel's units
 typedef struct {
-    int    instrumentType;                      // 0..3
+    int    instrumentType;                      // 0..5
     int    pressureEg;                          // notes §4: a mod source number, 0 Off, 1..4 EG1..EG4, 5 Pitch EG
     double pressureEgAmount;                    // -99..99
     int    pressureEgModSource;
@@ -39,6 +40,8 @@ typedef struct {
     double pressureLfoAmount;                   // -99..99
     int    pressureSource;
     double pressureAmount;                      // -99..99
+    int    pressureSource2;     // the Z1's Pressure Mod2
+    double pressureAmount2;
     double lip;                                 // 0..99
     int    lipSource;
     double lipAmount;                           // -99..99
@@ -50,12 +53,14 @@ typedef struct {
 typedef struct {
     int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, lipSource;
     double  smooth;   // notes §7: Smooth Bending, semitones
+    int32_t pressureSource2;
 } tZ1BrassOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
 typedef struct {
     int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf;
     int32_t type[8];   // notes §3: the instrument type's words
+    double  gain;      // notes §8: the type's level by key
 } tZ1BrassOscWords;
 
 typedef struct {

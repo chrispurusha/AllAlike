@@ -20,7 +20,10 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 ## §6
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+A load hands the host the parameters the new sound carries as edits, so the host's undo and automation see the
+change of sound. Only those whose value changes: Z1Alike has 1652 parameters, most of them in the blocks of the models
+a sound does not use, and a host takes each edit on its own - with all of them, Next in Ableton took visibly long
+(2026-12-18).
 
 ## §7
 
@@ -75,8 +78,8 @@ Checked: a held note on program 0, released, then a change to program 40 renders
 over the next 3 s; before, the tail played dry and came out 6-8 dB off.
 
 The instance holds two voice sets and swaps them (2026-12-16): at a change of sound the live set becomes the tail as
-it is, and the other set, its voices switched off, becomes live with the held keys, smoothing and DC blocker carried
-over (voices notes §47). A copy of the live set, made on the audio thread inside one block, was large enough to miss a
+it is, and the other set, its voices switched off, becomes live with the held keys and smoothing carried over (voices
+notes §47); the DC blocker is the effects' (effect notes §22). A copy of the live set, made on the audio thread inside one block, was large enough to miss a
 small block's deadline and drop the output to zero for it - a pop on Next or a program change.
 
 ## §19 The MPC build (2026-12-08)
@@ -92,13 +95,13 @@ As Sn2Alike's: the voices before the effects, and the output, with every note th
 As Sn2Alike's sn2Plugin notes §22: no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s),
 and `render_host()` writes silence and runs nothing else - before this an idle Z1Alike cost half what a held note
 did. A plug-in that has played nothing starts asleep; the first note wakes it in the same block. Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given.
+Asleep, the voices' LFOs still run (`z1_voices_idle()`), as the Z1's do between choosing a program and playing it
+(z1Voices notes §58): a few hundred additions a block.
 
-## §22 A chord's headroom (2026-12-16)
-As Pulse2Alike (its p2Plugin notes §57, the owner's choice there): above one voice the mix is scaled by the voice
-limit to the power -1/4 (-3 dB at 4, -4.5 dB at 8, -7.5 dB at 32), so a chord leaves some headroom. It follows the
-setting, not the notes sounding; in mono, or at a limit of one, nothing changes - the instrument's level. It is
-applied after the effects, which run once on the voices' sum (the distortion included, so a chord intermodulates in
-it as through one circuit) and see the voices at full level.
+## §22 No chord headroom (2026-12-17)
+From 2026-12-16 the mix was scaled by the voice limit to the power -1/4, as Pulse2Alike does, to leave a chord some
+headroom. The Z1 does no such thing: in takes of one, three and six notes, two unison voices each, every note's
+fundamental stayed within 1 dB of the lone note's. Its voices sum at full level, so the plug-in's do too.
 
 ## §23 The arpeggiator (2026-12-16)
 `arp_block()` runs at the start of each block, before anything renders: the block's notes go through the
@@ -116,10 +119,20 @@ Switching the arpeggiator off ends its notes; the keys still held do not then so
 monophonic, and as Pulse2Alike's (owner, 2026-12-16): above that it is off whatever its switch says, and the keys play
 the voices as usual. Its notes then go through the mono voice, so a legato step runs into the next on the one voice, as on the instrument.
 
+## §25 Effects Bypass (2026-12-17)
+
+The GLOBAL page's Effects switch sets every program effect's balance to 0 (Distortion, Wah, Chorus/Flanger, Delay,
+Reverb); the program's EQ, pan and output level stay, as they are not effects with a balance. It works on a kept tail
+too. It reached only the older effects section before, which no longer plays (fx notes §4), so it did nothing, and the
+GLOBAL page's Delay and Reverb switches, which also reached only that section, are off the page.
+Since 2026-12-18 the program's effects are the Z1's own (z1Effect notes): the switch turns Effect 1, Effect 2 and
+the Master Effect off and leaves the pan and the 2-band EQ (z1Effect notes §18).
+
 ## §24a The effects' modulation (2026-12-16)
 Every Effect Balance (Distortion, Wah, Chorus, Delay, Reverb) has a source and an intensity, and so has the Chorus
 Depth. Read off the effects program's words at three sources, intensities and settings: `balance' = b + f(i) x 100 x
 s`, held to 0..100, where f(i) is the intensity's fraction (i x 32767 / 99 over 32768, 50 exactly a half) and s the
 source, 0..1 (a controller's value / 127). The depth is the same as a fraction of 1. The balances are worked out once
 a block from the latest voice's sources.
+The Prophecy's effects this described no longer play (2026-12-18); the Z1's effects' modulation is z1Effect notes §3.
 

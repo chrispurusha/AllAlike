@@ -179,7 +179,7 @@ static MIDIPortRef     gInPort;
 static MIDIEndpointRef gInSource;
 static pthread_mutex_t gReplyLock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  gReplyCond = PTHREAD_COND_INITIALIZER;
-static uint8_t         gSysEx[512];
+static uint8_t         gSysEx[VY_DUMP_LENGTH + 16];
 static size_t          gSysExLen;
 static uint8_t         gReply[VY_DUMP_LENGTH];
 static uint8_t         gPanel[VY_VOYAGER_PANEL_LENGTH];

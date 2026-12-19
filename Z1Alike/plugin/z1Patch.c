@@ -28,33 +28,28 @@
 
 #include <sys/stat.h>
 
-#define SOUNDS_FOLDER        "Library/Application Support/Z1Alike/Patches"   // under $HOME
-#define PRESETS_FOLDER       "Library/Application Support/Z1Alike"           // beside prefs.txt
-#define PRESETS_FILE         "Presets.syx"
+#define SOUNDS_FOLDER       "Library/Application Support/Z1Alike/Patches"    // under $HOME
+#define PRESETS_FOLDER      "Library/Application Support/Z1Alike"            // beside prefs.txt
+#define PRESETS_FILE        "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 576 bytes packed seven to eight
-#define PROGRAM_BYTES        (576)
-#define PACKED_AT            (6)
-#define PACKED_BYTES         (Z1_SINGLE_LENGTH - PACKED_AT - 1)
-#define PROGRAM_DUMP         (0x40)
-#define BANK_DUMP            (0x4C)
-#define MODEL_ID             (0x46)
-#define NAME_AT              (0)
-#define OSC1_TYPE_AT         (154)  // notes §10: each oscillator's type, then its block
-#define OSC_BLOCK            (52)
-#define MIXER_OSC_AT         (280)  // notes §10: OSC 1's two mixer outputs, then OSC 2's
-#define MIXER_OSC_BYTES      (6)
-#define RING_TYPE            (4)
-#define FILTER1_ROUTES_AT    (321)  // notes §16: Mod1 source and intensity, then Mod2's
-#define FILTER2_ROUTES_AT    (348)
-#define Z1_SOURCE_LFO1       (6)    // the Z1's modulation sources: Off, EG1-4, Amp EG, then LFO1-4
-#define Z1_SOURCE_LFO4       (9)
-#define VOICE_ASSIGN_AT      (18)   // notes §15: bits 3-4, 0 Mono-Multi, 1 Mono-Single, 2 Poly
-#define SUB_AT               (258)  // notes §12: the sub oscillator's own octave, semitone and fine tune
-#define LARGEST_MESSAGE      (256 * 1024)
+#define PROGRAM_BYTES       (576)
+#define PACKED_AT           (6)
+#define PACKED_BYTES        (Z1_SINGLE_LENGTH - PACKED_AT - 1)
+#define PROGRAM_DUMP        (0x40)
+#define BANK_DUMP           (0x4C)
+#define MODEL_ID            (0x46)
+#define NAME_AT             (0)
+#define OSC1_TYPE_AT        (154)   // notes §10: each oscillator's type, then its block
+#define OSC_BLOCK           (52)
+#define RING_TYPE           (4)
+#define CENTER_KEY_AT       (5)     // notes §17: the pitch slope's, in an oscillator's block
+#define VOICE_ASSIGN_AT     (18)    // notes §15: bits 3-4, 0 Mono-Multi, 1 Mono-Single, 2 Poly
+#define SUB_AT              (258)   // notes §12: the sub oscillator's own octave, semitone and fine tune
+#define LARGEST_MESSAGE     (256 * 1024)
 
-#define MAX_FILE_BYTES       (16 * 1024 * 1024)
-#define MAX_FOLDER_FILES     (4096)
+#define MAX_FILE_BYTES      (16 * 1024 * 1024)
+#define MAX_FOLDER_FILES    (4096)
 
 static const uint8_t kHeader[6] = {0xF0, 0x42, 0x30, MODEL_ID, PROGRAM_DUMP, 0x01};
 
@@ -258,6 +253,101 @@ static int from_mid(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LEN
     return count;
 }
 
+// ---- notes §18: a Triton or Karma .PCG holding EXB-MOSS programs ------------------------------------------------
+
+#define MOSS_PROGRAM_BYTES    (604)
+#define MOSS_VOICE_SHIFT      (195)   // the Z1 program's byte k is the MOSS program's k + 195, from byte 25 on
+#define MOSS_VOICE_FROM       (25)
+#define MOSS_VOICE_TO         (409)
+#define FILTER_ROUTING_AT     (311)
+
+// notes §18: the bytes holding a modulation source - in every program, then in an oscillator's block by its type
+static const uint16_t kCommonSources[]     = {
+    34,   37,  39,  53,  56,  58,  72,  75,  77,  91,  94,  96, 103, 105, 108, 114, 116, 119, 125, 127, 130, 136, 138, 141, 148, 152,
+    162, 164, 166, 214, 216, 218, 265, 267, 269, 275, 277, 281, 284, 287, 290, 293, 296, 299, 302, 305, 308, 321, 323,
+    326, 348, 350, 353, 373, 382, 393, 396, 398, 404, 408,
+};
+static const uint8_t  kModelSources[13][8] = {
+    {23, 26, 31, 34}, {18, 21, 23, 26}, {16, 18, 21, 23, 29, 31, 35, 37}, {16, 18, 22, 28, 34, 40, 44}, {17, 19},
+    {17,19}, {0},{18, 25, 32, 37}, {0}, {18, 20, 24}, {18, 20, 40, 50}, {23, 26, 30, 36, 40}, {18, 23, 27, 33, 36, 39},
+};
+
+// notes §18: the MOSS source list against the Z1's; the rest are the same
+static int z1_source(int moss) {
+    static const int8_t kFrom[40] = {
+        0, 1, 2, 3, 4,  5,  6,  7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 18, 20, 26, 22, 23, 24, 23, 24, 25, 28, 0, 0, 0,
+        0, 0, 0, 0, 0, 37, 34, 35,
+    };
+
+    if (moss < 40) {
+        return kFrom[moss];
+    }
+    return (moss <= 48) ? moss : 0;
+}
+
+static void moss_to_program(const uint8_t * moss, uint8_t program[PROGRAM_BYTES]) {
+    uint8_t hold = (moss[204] >> 7) & 1, priority = (moss[204] >> 4) & 3, mode = (moss[204] >> 2) & 3;
+    uint8_t unison = moss[218];
+
+    memcpy(&program[NAME_AT], moss, Z1_SINGLE_NAME_LENGTH);
+    memcpy(&program[MOSS_VOICE_FROM], &moss[MOSS_VOICE_FROM + MOSS_VOICE_SHIFT], MOSS_VOICE_TO - MOSS_VOICE_FROM);
+    program[VOICE_ASSIGN_AT]   = (uint8_t)(hold | (((priority == 2) ? 0 : (priority == 0) ? 1 : 2) << 1) | (((mode > 2) ? 2 : mode) << 3));
+    program[19]                = (uint8_t)z1_source(moss[216]);           // retrigger controller
+    program[20]                = moss[217];
+    program[21]                = (unison & 3) ? unison : (unison & 0x08); // unison off keeps only its mode
+    program[22]                = moss[219];
+    program[23]                = 0;                                       // the scale is the instrument's own on a Triton
+    program[24]                = moss[209];
+    program[FILTER_ROUTING_AT] = (uint8_t)((program[FILTER_ROUTING_AT] & ~0x03) | (moss[506] & 0x03));
+
+    for (size_t k = 0; k < sizeof(kCommonSources) / sizeof(kCommonSources[0]); k++) {
+        program[kCommonSources[k]] = (uint8_t)z1_source(program[kCommonSources[k]]);
+    }
+
+    for (int osc = 0; osc < 2; osc++) {
+        int at = OSC1_TYPE_AT + (osc * OSC_BLOCK), type = program[at];
+
+        for (int k = 0; (type < 13) && (k < 8) && (kModelSources[type][k] != 0); k++) {
+            program[at + kModelSources[type][k]] = (uint8_t)z1_source(program[at + kModelSources[type][k]]);
+        }
+    }
+}
+
+static uint32_t big_endian(const uint8_t * d) {
+    return ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3];
+}
+
+// notes §18: every bank of 604-byte programs, each on the Init program's effects and settings
+static int from_pcg(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
+    uint8_t init[Z1_SINGLE_LENGTH], base[PROGRAM_BYTES], program[PROGRAM_BYTES];
+    int     count = 0;
+
+    z1_patch_init_single(init);
+    program_of(init, base);
+
+    for (size_t i = 16; (i + 24 <= n) && (count < capacity); i++) {
+        if (memcmp(&d[i], "MBK1", 4) != 0) {
+            continue;
+        }
+        uint32_t programs = big_endian(&d[i + 8]), size = big_endian(&d[i + 12]);
+        size_t   at = i + 20;
+
+        if ((size != MOSS_PROGRAM_BYTES) || (programs > (n - at) / MOSS_PROGRAM_BYTES)) {
+            continue;
+        }
+
+        for (uint32_t p = 0; (p < programs) && (count < capacity); p++) {
+            memcpy(program, base, PROGRAM_BYTES);
+            moss_to_program(&d[at + (p * MOSS_PROGRAM_BYTES)], program);
+            single_of(program, singles[count++]);
+        }
+
+        i = at + (programs * MOSS_PROGRAM_BYTES) - 1;
+    }
+
+    return count;
+}
+
 int z1_patch_read_file(const char * path, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
     FILE *    f = fopen(path, "rb");
     uint8_t * d;
@@ -272,7 +362,7 @@ int z1_patch_read_file(const char * path, uint8_t(*singles)[Z1_SINGLE_LENGTH], i
         fclose(f);
         return 0;
     }
-    d     = (uint8_t *)malloc((size_t)n);
+    d = (uint8_t *)malloc((size_t)n);
 
     if ((d == NULL) || (fread(d, 1, (size_t)n, f) != (size_t)n)) {
         free(d);
@@ -280,78 +370,16 @@ int z1_patch_read_file(const char * path, uint8_t(*singles)[Z1_SINGLE_LENGTH], i
         return 0;
     }
     fclose(f);
-    count = ((n >= 14) && (memcmp(d, "MThd", 4) == 0)) ? from_mid(d, (size_t)n, singles, capacity) : from_syx(d, (size_t)n, singles, capacity);
+
+    if ((n >= 14) && (memcmp(d, "MThd", 4) == 0)) {
+        count = from_mid(d, (size_t)n, singles, capacity);
+    } else if ((n >= 24) && (memcmp(d, "KORG", 4) == 0)) {
+        count = from_pcg(d, (size_t)n, singles, capacity);
+    } else {
+        count = from_syx(d, (size_t)n, singles, capacity);
+    }
     free(d);
     return count;
-}
-
-// notes §10: the Z1's oscillator types as the engine's models; 0 for one it does not have
-static int model_of_type(int type) {
-    static const uint8_t kModels[13] = {
-        kZ1ModelStd, kZ1ModelComb, kZ1ModelVpm,              0, kZ1ModelMod,   kZ1ModelMod, kZ1ModelMod,
-        0,                      0, kZ1ModelBrass, kZ1ModelReed, kZ1ModelPluck, 0
-    };
-
-    return ((type >= 0) && (type < 13)) ? kModels[type] : 0;
-}
-
-static int type_of_model(int model, int had, int was) {
-    static const uint8_t kTypes[8] = {0, 0, 1, 2, 4, 9, 10, 11};
-
-    return (had == model) ? was : kTypes[(model >= 0) && (model < 8) ? model : 0];
-}
-
-// notes §10: the OSC Set holding these two models, a model it cannot hold being Standard; -1 if only swapped
-static int set_of(int m1, int m2) {
-    m1 = (m1 == 0) ? kZ1ModelStd : m1;
-    m2 = (m2 == 0) ? kZ1ModelStd : m2;
-
-    if ((m1 == kZ1ModelBrass) || (m1 == kZ1ModelReed) || (m1 == kZ1ModelPluck)) {
-        return (m1 == kZ1ModelBrass) ? 9 : ((m1 == kZ1ModelReed) ? 10 : 11);
-    }
-
-    for (int set = 0; set < 9; set++) {
-        if (((int)z1_osc_set_model(set, 1) == m1) && ((int)z1_osc_set_model(set, 2) == m2)) {
-            return set;
-        }
-    }
-
-    return -1;
-}
-
-static void swap_oscillators(uint8_t program[PROGRAM_BYTES]) {
-    uint8_t keep[OSC_BLOCK];
-
-    memcpy(keep, &program[OSC1_TYPE_AT], OSC_BLOCK);
-    memcpy(&program[OSC1_TYPE_AT], &program[OSC1_TYPE_AT + OSC_BLOCK], OSC_BLOCK);
-    memcpy(&program[OSC1_TYPE_AT + OSC_BLOCK], keep, OSC_BLOCK);
-    memcpy(keep, &program[MIXER_OSC_AT], MIXER_OSC_BYTES);
-    memcpy(&program[MIXER_OSC_AT], &program[MIXER_OSC_AT + MIXER_OSC_BYTES], MIXER_OSC_BYTES);
-    memcpy(&program[MIXER_OSC_AT + MIXER_OSC_BYTES], keep, MIXER_OSC_BYTES);
-}
-
-// notes §10: true if the oscillators must trade places for an OSC Set to hold them
-static bool needs_swap(const uint8_t program[PROGRAM_BYTES]) {
-    int m1 = model_of_type(program[OSC1_TYPE_AT]);
-    int m2 = model_of_type(program[OSC1_TYPE_AT + OSC_BLOCK]);
-
-    return (set_of(m1, m2) < 0) && (set_of(m2, m1) >= 0);
-}
-
-// notes §10: the model each slot plays once the pair fits an OSC Set: what no set holds stands as Standard
-static void effective_models(const uint8_t program[PROGRAM_BYTES], int * m1, int * m2) {
-    *m1 = model_of_type(program[OSC1_TYPE_AT]);
-    *m2 = model_of_type(program[OSC1_TYPE_AT + OSC_BLOCK]);
-    *m1 = (*m1 == 0) ? kZ1ModelStd : *m1;
-    *m2 = (*m2 == 0) ? kZ1ModelStd : *m2;
-
-    if (set_of(*m1, *m2) < 0) {
-        *m1 = (*m1 == kZ1ModelMod) ? kZ1ModelStd : *m1;
-    }
-
-    if (set_of(*m1, *m2) < 0) {
-        *m2 = kZ1ModelStd;
-    }
 }
 
 static int32_t raw_value(const uint8_t program[PROGRAM_BYTES], const tZ1ProgramField * f) {
@@ -374,7 +402,17 @@ static void set_raw(uint8_t program[PROGRAM_BYTES], const tZ1ProgramField * f, i
 static bool field_here(const uint8_t program[PROGRAM_BYTES], const tZ1ProgramField * f) {
     int type = program[OSC1_TYPE_AT + ((f->slot - 1) * OSC_BLOCK)];
 
-    return (f->slot == 0) || ((model_of_type(type) == f->model) && ((f->model != kZ1ModelMod) || (type == RING_TYPE)));
+    return (f->slot == 0) || (((int)z1_type_model(type) == f->model) && ((f->model != kZ1ModelMod) || (type == RING_TYPE)));
+}
+
+// notes §19: a block's settings belong to the oscillator model, or the effect type, its slot plays
+static bool block_here(const uint8_t program[PROGRAM_BYTES], const tZ1BlockField * b) {
+    static const uint16_t kSelectAt[3] = {410, 433, 456};   // Effect 1, Effect 2, Master Effect
+
+    if (b->slot >= 3) {
+        return (b->slot <= 5) && (program[kSelectAt[b->slot - 3]] == b->model);
+    }
+    return (int)z1_type_model(program[OSC1_TYPE_AT + ((b->slot - 1) * OSC_BLOCK)]) == b->model;
 }
 
 static double to_normalized(uint32_t id, double plain) {
@@ -418,47 +456,19 @@ static int32_t raw_of(const tZ1ProgramField * f, double plain) {
     return (int32_t)lround((plain - f->offset) / f->scale);
 }
 
-// notes §16: a cutoff's two Z1 routes, an LFO among them into the filter's LFO slot
-static void cutoff_routes(const uint8_t program[PROGRAM_BYTES], double normalized[kZ1ParamCount], int at, uint32_t sourceId,
-                          uint32_t intensityId, uint32_t lfoId, uint32_t lfoIntensityId) {
-    int                     s1 = program[at], s2 = program[at + 2];
-    bool                    lfo1 = (s1 >= Z1_SOURCE_LFO1) && (s1 <= Z1_SOURCE_LFO4), lfo2 = (s2 >= Z1_SOURCE_LFO1) && (s2 <= Z1_SOURCE_LFO4);
-    int                     lfoRoute, other;
-    const tZ1ProgramField * sourceField = NULL;
-    double                  plain;
+// z1Params notes §23: a block parameter's stored value, and as its parameter's plain value
+static int32_t block_raw(const uint8_t program[PROGRAM_BYTES], const tZ1BlockField * b) {
+    return raw_value(program, &(tZ1ProgramField){.at = b->at, .shift = b->shift, .width = b->width, .sign = b->sign});
+}
 
-    if (lfo2) {
-        lfoRoute = at + 2;
-        other    = at;
-    } else if (lfo1) {
-        lfoRoute = at;
-        other    = at + 2;
-    } else {
-        return;
-    }
-    normalized[lfoId]          = to_normalized(lfoId, program[lfoRoute] - Z1_SOURCE_LFO1);
-    normalized[lfoIntensityId] = to_normalized(lfoIntensityId, (int8_t)program[lfoRoute + 1]);
-
-    for (size_t k = 0; k < FIELD_COUNT; k++) {
-        if (kZ1ProgramFields[k].paramId == sourceId) {
-            sourceField = &kZ1ProgramFields[k];
-        }
-    }
-
-    if ((sourceField != NULL) && plain_of(sourceField, program[other], &plain)) {
-        normalized[sourceId]    = to_normalized(sourceId, plain);
-        normalized[intensityId] = to_normalized(intensityId, (int8_t)program[other + 1]);
-    }
+static double block_plain(const tZ1BlockField * b, int32_t raw) {
+    return (gZ1Params[b->paramId].flags & SYNTHLIB_PARAM_LIST) ? (double)(raw - b->low) : (double)raw;
 }
 
 void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normalized[kZ1ParamCount]) {
     uint8_t program[PROGRAM_BYTES];
 
     program_of(single, program);
-
-    if (needs_swap(program)) {
-        swap_oscillators(program);
-    }
 
     for (size_t k = 0; k < FIELD_COUNT; k++) {
         const tZ1ProgramField * f = &kZ1ProgramFields[k];
@@ -469,35 +479,51 @@ void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normali
         }
     }
 
-    int     m1, m2;
+    // notes §10: each slot's type, and the settings of the type it plays (z1Params notes §23)
+    int     type1 = program[OSC1_TYPE_AT], type2 = program[OSC1_TYPE_AT + OSC_BLOCK];
 
-    effective_models(program, &m1, &m2);
-    normalized[kZ1POSCSet]                          = to_normalized(kZ1POSCSet, set_of(m1, m2));
+    normalized[kZ1ParamOsc1Type] = to_normalized(kZ1ParamOsc1Type, (type1 < Z1_OSC_TYPES) ? type1 : 0);
+    normalized[kZ1ParamOsc2Type] = to_normalized(kZ1ParamOsc2Type, (type2 < Z1_OSC2_TYPES) ? type2 : 0);
 
-    if (m2 == kZ1ModelMod) {   // notes §10: Ring, Cross and Sync are the Mod oscillator's three types
-        normalized[kZ1POsc2ModOSCModulationType] = to_normalized(kZ1POsc2ModOSCModulationType, program[OSC1_TYPE_AT + OSC_BLOCK] - RING_TYPE);
+    for (uint32_t k = 0; k < gZ1BlockFieldCount; k++) {
+        const tZ1BlockField * b = &gZ1BlockFields[k];
+
+        if (block_here(program, b)) {
+            normalized[b->paramId] = to_normalized(b->paramId, block_plain(b, block_raw(program, b)));
+        }
     }
 
-    if (model_of_type(program[OSC1_TYPE_AT]) != m1) {   // notes §10: a model the engine does not have plays as a saw
+    if (!z1_model_built(z1_type_model(type1))) {   // z1Params notes §24: a type the engine does not have yet plays as a saw
         normalized[kZ1ParamStdWave]      = 0.0;
         normalized[kZ1ParamStdWaveLevel] = 1.0;
         normalized[kZ1ParamStdRampLevel] = 0.0;
         normalized[kZ1ParamStdSineLevel] = 0.0;
+        normalized[kZ1ParamStdTriPhase]  = 0.5;
         normalized[kZ1ParamStdWaveForm]  = 0.5;
     }
-    // notes §12: the sub oscillator's pitch, against OSC 1's
-    int     sub    = (12 * ((int)program[SUB_AT] - (int)program[OSC1_TYPE_AT + 1])) + ((int8_t)program[SUB_AT + 1] - (int8_t)program[OSC1_TYPE_AT + 2]);
 
+    if (!z1_model_built(z1_type_model(type2))) {
+        normalized[kZ1POsc2StdOSCWaveSelect]    = 0.0;
+        normalized[kZ1POsc2StdOSCWaveLevel]     = 1.0;
+        normalized[kZ1POsc2StdOSCRampWaveLevel] = 0.0;
+        normalized[kZ1ParamStd2SineLevel]       = 0.0;
+        normalized[kZ1ParamStd2TriPhase]        = 0.5;
+        normalized[kZ1POsc2StdOSCWaveForm]      = 0.5;
+    }
+    // notes §12: the sub oscillator has its own pitch (its own parameters), not an interval from OSC 1
     normalized[kZ1PSubOSCPitchSource]               = 0.0;
-    normalized[kZ1PSubOSCRelativeSemiTone]          = to_normalized(kZ1PSubOSCRelativeSemiTone, sub);
-    normalized[kZ1PSubOSCRelativeFineTune]          = to_normalized(kZ1PSubOSCRelativeFineTune, (int8_t)program[SUB_AT + 2] - (int8_t)program[OSC1_TYPE_AT + 3]);
+    normalized[kZ1PSubOSCRelativeSemiTone]          = to_normalized(kZ1PSubOSCRelativeSemiTone, 0.0);
+    normalized[kZ1PSubOSCRelativeFineTune]          = to_normalized(kZ1PSubOSCRelativeFineTune, 0.0);
     normalized[kZ1ParamAmpStart]                    = 0.0; // notes §13: the Z1's amp EG has no Start Level; it starts from zero
     normalized[kZ1POsc1PluckOSCAttackNoiseFilterFc] = 1.0; // notes §14: the Z1's pluck noise is not filtered
-    cutoff_routes(program, normalized, FILTER1_ROUTES_AT, kZ1PFilter1CutoffFrequencyModSource, kZ1PFilter1CutoffFrequencyModIntensity,
-                  kZ1PFilter1CutoffFrequencyModLFO, kZ1PFilter1CutoffFrequencyModLFOInt);
-    cutoff_routes(program, normalized, FILTER2_ROUTES_AT, kZ1PFilter2CutoffFrequencyModSource, kZ1PFilter2CutoffFrequencyModIntensity,
-                  kZ1PFilter2CutoffFrequencyModLFO, kZ1PFilter2CutoffFrequencyModLFOInt);
-    int     assign = (program[VOICE_ASSIGN_AT] >> 3) & 3;  // notes §15
+
+    for (int o = 0; o < 2; o++) {   // notes §17: one Center Key for both slopes
+        static const uint32_t kSlopeKeys[2][2] = {{kZ1POSC1PitchSlopeLowKey, kZ1POSC1PitchSlopeHighKey}, {kZ1POSC2PitchSlopeLowKey, kZ1POSC2PitchSlopeHighKey}};
+
+        normalized[kSlopeKeys[o][0]] = normalized[kSlopeKeys[o][1]] = to_normalized(kSlopeKeys[o][0], program[OSC1_TYPE_AT + (o * OSC_BLOCK) + CENTER_KEY_AT]);
+    }
+
+    int assign = (program[VOICE_ASSIGN_AT] >> 3) & 3;      // notes §15
 
     normalized[kZ1ParamPolyMode]                    = (assign < 2) ? 1.0 : 0.0;
 
@@ -527,8 +553,7 @@ void z1_patch_name(const uint8_t single[Z1_SINGLE_LENGTH], char name[Z1_SINGLE_N
 void z1_patch_to_single(const double normalized[kZ1ParamCount], const uint8_t * base, const char * name, uint8_t out[Z1_SINGLE_LENGTH]) {
     uint8_t program[PROGRAM_BYTES];
     double  was[kZ1ParamCount];
-    size_t  len     = (name != NULL) ? strlen(name) : 0;
-    bool    swapped = false;
+    size_t  len = (name != NULL) ? strlen(name) : 0;
 
     memset(program, 0, sizeof(program));
 
@@ -539,24 +564,29 @@ void z1_patch_to_single(const double normalized[kZ1ParamCount], const uint8_t * 
     if (base != NULL) {
         program_of(base, program);
         z1_patch_from_single(base, was);
-        swapped = needs_swap(program);
     }
+    // notes §10: each slot's type, then the settings of the type it plays
+    program[OSC1_TYPE_AT]             = (uint8_t)lround(to_plain(kZ1ParamOsc1Type, normalized[kZ1ParamOsc1Type]));
+    program[OSC1_TYPE_AT + OSC_BLOCK] = (uint8_t)lround(to_plain(kZ1ParamOsc2Type, normalized[kZ1ParamOsc2Type]));
+    program[410]                      = (uint8_t)lround(to_plain(kZ1ParamFx1Type, normalized[kZ1ParamFx1Type]));         // notes §19
+    program[433]                      = (uint8_t)lround(to_plain(kZ1ParamFx2Type, normalized[kZ1ParamFx2Type]));
+    program[456]                      = (uint8_t)lround(to_plain(kZ1ParamMasterFxType, normalized[kZ1ParamMasterFxType]));
 
-    if (swapped) {
-        swap_oscillators(program);
-    }
-    // notes §10: the OSC Set decides the two oscillators' types, kept as they came where the model is the same
-    int     set     = (int)lround(to_plain(kZ1POSCSet, normalized[kZ1POSCSet]));
-    int     m1, m2;
+    for (uint32_t k = 0; k < gZ1BlockFieldCount; k++) {
+        const tZ1BlockField * b     = &gZ1BlockFields[k];
+        int32_t               steps = gZ1Params[b->paramId].stepCount;
 
-    effective_models(program, &m1, &m2);
-    program[OSC1_TYPE_AT] = (uint8_t)type_of_model(z1_osc_set_model(set, 1), m1, program[OSC1_TYPE_AT]);
+        if (!block_here(program, b)) {
+            continue;
+        }
 
-    if (set < 9) {   // a one-oscillator set leaves OSC 2 as it was
-        int ring = RING_TYPE + (int)lround(to_plain(kZ1POsc2ModOSCModulationType, normalized[kZ1POsc2ModOSCModulationType]));
+        if ((base != NULL) && (lround(normalized[b->paramId] * steps) == lround(was[b->paramId] * steps))) {
+            continue;   // notes §4
+        }
+        double                plain = to_plain(b->paramId, normalized[b->paramId]);
 
-        program[OSC1_TYPE_AT + OSC_BLOCK] = (uint8_t)((z1_osc_set_model(set, 2) == kZ1ModelMod) ? ring
-                                                       : type_of_model(z1_osc_set_model(set, 2), m2, program[OSC1_TYPE_AT + OSC_BLOCK]));
+        set_raw(program, &(tZ1ProgramField){.at = b->at, .shift = b->shift, .width = b->width},
+                (int32_t)lround((gZ1Params[b->paramId].flags & SYNTHLIB_PARAM_LIST) ? (plain + b->low) : plain));
     }
 
     for (size_t k = 0; k < FIELD_COUNT; k++) {
@@ -571,10 +601,6 @@ void z1_patch_to_single(const double normalized[kZ1ParamCount], const uint8_t * 
             continue;   // notes §4: a byte is kept as it came unless its parameter changed
         }
         set_raw(program, f, raw_of(f, to_plain(f->paramId, normalized[f->paramId])));
-    }
-
-    if (swapped) {
-        swap_oscillators(program);
     }
 
     for (size_t i = 0; (name != NULL) && (i < Z1_SINGLE_NAME_LENGTH); i++) {
@@ -622,7 +648,7 @@ const char * z1_patch_sounds_folder(void) {
 static bool patch_file_name(const char * name) {
     size_t n = strlen(name);
 
-    return (name[0] != '.') && (n > 4) && ((strcasecmp(name + n - 4, ".syx") == 0) || (strcasecmp(name + n - 4, ".mid") == 0));
+    return (name[0] != '.') && (n > 4) && ((strcasecmp(name + n - 4, ".syx") == 0) || (strcasecmp(name + n - 4, ".mid") == 0) || (strcasecmp(name + n - 4, ".pcg") == 0));
 }
 
 static int by_name(const void * a, const void * b) {

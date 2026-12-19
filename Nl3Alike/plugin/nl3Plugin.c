@@ -829,7 +829,7 @@ static void nl3_load_single(void * user, const uint8_t * single, const char * pa
     // later - a block or more on VST3, and on an Audio Unit only once the main thread is free - so
     // waiting for them let the fade open on half the old sound and half the new.
     for (uint32_t id = 0; id < kNl3ParamCount; id++) {
-        if (sound_param(id)) {
+        if (sound_param(id) && (values[id] != t->values[id])) {   // notes §6: only what changes - each one is an edit to the host
             t->values[id] = values[id];
             synthlib_plugin_param_edited(user, id, values[id]);
         }

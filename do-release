@@ -34,7 +34,7 @@ PRODUCTS=(
     "OneShot|OS|A layered sample player: four samples, with key ranges and an envelope, filter and saturation each. Work in progress."
     "ModAlike|MA|A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix. Work in progress."
     "ProphAlike|PROPH|An instrument inspired by the Korg Prophecy. Early: its Filter 1 is built, the rest a placeholder."
-    "Z1Alike|Z1|An instrument inspired by the Korg Z1. Early: loads Z1 programs; its Standard and VPM oscillators are fitted, the rest shared with ProphAlike."
+    "Z1Alike|Z1|An instrument inspired by the Korg Z1. Incomplete and approximate, and may never be exact: fitted to measurements of a Z1, not built from Korg's own design. Loads Z1 programs; Standard, VPM, Resonance and Organ are fitted, the other oscillators partly, E.Piano and Bowed String not yet; no effects or Unison, so programs play dry."
 )
 
 WORK=$(mktemp -d)   # never on a host's VST3 search path, and never a working build/ directory

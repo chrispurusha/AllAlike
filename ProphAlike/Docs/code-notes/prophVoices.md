@@ -325,3 +325,13 @@ starts from Start Level either way. It is a plug-in setting, not part of a sound
 LFOs restart as the program says. A21's remaining dip under CURRENT is its chorus, swept by LFO4 with Key Sync on, so
 the chorus delay jumps at each note.
 
+
+## §48 A note's start, mono and poly alike (2026-12-19)
+A voice that starts a note does three things, in this order, whether it is a poly voice or the mono voice restarting:
+from silence it starts its models afresh (`models_from_silence()`: the Standard oscillators unless free-running (§8),
+the Mod, Sub, VPM, Reed and Pluck states); once its pitch is set it strikes them (`models_strike()`: the Pluck's
+strike, an emptied and primed Comb from silence, the Brass bore at the new pitch); and it gates its envelopes and LFOs
+(`voice_gate_on()`). Until 2026-12-19 the mono path did only the last: a mono Pluck program never struck its string,
+a Comb was never primed, the Brass bore never took the new pitch, and the other models carried their state over from
+whatever played last. A legato note that does not restart (§42) still strikes nothing. Found by Z1Alike, whose voice
+code is this one's, where the same gap was closed the same day.

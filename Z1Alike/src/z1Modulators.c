@@ -22,7 +22,7 @@
 
 // the EG times in milliseconds, Attack/Decay/Slope/Release 0..99 (notes §1)
 static const uint16_t kEgMs[100]    = {
-    4,         8,    13,    18,    23,    28,    32,    37,    42,    47,    52,    56,
+    0,         8,    13,    18,    23,    28,    32,    37,    42,    47,    52,    56,
     61,       66,    71,    76,    80,    85,    90,    95,   120,   140,   161,   181,
     202,     222,   243,   263,   284,   304,   325,   345,   366,   386,   407,   427,
     448,     468,   489,   509,   530,   550,   571,   591,   612,   632,   652,   673,
@@ -108,21 +108,58 @@ static const uint16_t kFadeStep[100] = {
 
 #define LFO_TICK_MS    (4.096)               // notes §3: the Z1 ticks every 4.096 ms
 
+#define Z1_EG_TICK_MS    (4.096)   // notes §2a: the instrument's EG tick
+
 static void eg_segment(tZ1ModEg * eg, tZ1ModEgStage stage, double to, double ms) {
     eg->stage  = stage;
     eg->from   = eg->level;
     eg->to     = to;
     eg->ms     = 0.0;
-    eg->length = ms;
+    eg->dwell  = (ms <= 0.0);   // notes §2a
+    eg->length = eg->dwell ? Z1_EG_TICK_MS : ms;
+    eg->share  = 1.0;
 }
 
 // notes §8, §8a: a time setting, shortened by its velocity control and moved by the key
-static double eg_time_ms(uint32_t time, double control, double velocity, double keyControl, double note) {
+// notes §9: `steps` the time modulation's, along the table
+static double eg_time_ms(uint32_t time, double steps, double control, double velocity, double keyControl, double note) {
+    int    at  = (int)time + (int)floor(steps * 0.99);   // notes §9: floored, as a shifted word is
     double w   = (control >= 0.0) ? (1.0 - (velocity * velocity)) : (1.0 - ((1.0 - velocity) * (1.0 - velocity)));
     double x   = keyControl * (note - 60.0);
     double key = (x >= 0.0) ? (1.0 + (x / 297.0)) : fmax(0.0, 1.0 + (x / 1100.0));
 
-    return kEgMs[(time > 99) ? 99 : time] * (1.0 - (fmin(1.0, fabs(control) / 99.0) * w)) * key;
+    return kEgMs[(at > 99) ? 99 : ((at < 0) ? 0 : at)] * (1.0 - (fmin(1.0, fabs(control) / 99.0) * w)) * key;
+}
+
+// a segment as it begins: Attack, Decay, Slope, Release
+static double segment_ms(const tZ1ModEg * eg, const tZ1ModEgSound * sound, int k) {
+    const uint32_t time[4] = {sound->attack, sound->decay, sound->slope, sound->release};
+
+    return eg_time_ms(time[k], eg->timeSteps[k], sound->velocityTime[k], eg->velocity, sound->keyTime[k], eg->note);
+}
+
+// notes §9
+void z1_mod_eg_modulate(tZ1ModEg * eg, const tZ1ModEgSound * sound, double level, double time, double node) {
+    double i  = sound->levelMod.intensity / 99.0;
+
+    eg->levelDrop = (sound->levelMod.source == 0) ? 0.0 : fmax(-1.0, (i * level) - fmax(0.0, i));
+
+    for (int k = 0; k < 4; k++) {
+        eg->timeSteps[k] = ((sound->timeMod.source == 0) ? 0.0 : (sound->timeMod.intensity * time))
+                           + ((sound->nodeSource == 0) ? 0.0 : (sound->nodeIntensity[k] * node));
+    }
+
+    if ((sound->timeMod.source == 0) && (sound->nodeSource == 0)) {
+        return;
+    }
+    int    at = (eg->stage == eZ1ModEgAttack) ? 0 : ((eg->stage == eZ1ModEgDecay) ? 1 : ((eg->stage == eZ1ModEgSlope) ? 2 : ((eg->stage == eZ1ModEgRelease) ? 3 : -1)));
+
+    if ((at >= 0) && (eg->length > 0.0) && !eg->dwell) {   // a segment under way keeps its place and goes on at the new rate
+        double length = fmax(1e-3, segment_ms(eg, sound, at) * eg->share);
+
+        eg->ms    *= length / eg->length;
+        eg->length = length;
+    }
 }
 
 // notes §1: a key starts the EG from its Start level; letting go releases it from wherever it is
@@ -130,15 +167,14 @@ void z1_mod_eg_gate(tZ1ModEg * eg, const tZ1ModEgSound * sound, bool on, double 
     if (on) {
         double c = fmin(1.0, fabs(sound->velocityLevel) / 99.0);
 
-        eg->gain      = (sound->velocityLevel >= 0.0) ? (1.0 - (c * (1.0 - velocity))) : (1.0 - (c * velocity)); // notes §7
-        eg->timeMs[0] = eg_time_ms(sound->attack, sound->velocityTime[0], velocity, sound->keyTime[0], note);
-        eg->timeMs[1] = eg_time_ms(sound->decay, sound->velocityTime[1], velocity, sound->keyTime[1], note);
-        eg->timeMs[2] = eg_time_ms(sound->slope, sound->velocityTime[2], velocity, sound->keyTime[2], note);
-        eg->timeMs[3] = eg_time_ms(sound->release, sound->velocityTime[3], velocity, sound->keyTime[3], note);
-        eg->level     = sound->start;
-        eg_segment(eg, eZ1ModEgAttack, sound->attackLevel, eg->timeMs[0]);
+        eg->gain     = (sound->velocityLevel >= 0.0) ? (1.0 - (c * (1.0 - velocity))) : (1.0 - (c * velocity));  // notes §7
+        eg->velocity = velocity;
+        eg->note     = note;
+        eg->level    = sound->start;
+        eg->value    = eg->level * eg->gain * (1.0 + eg->levelDrop);    // notes §9: what another time modulation reads as the note begins
+        eg_segment(eg, eZ1ModEgAttack, sound->attackLevel, segment_ms(eg, sound, 0));
     } else if ((eg->stage != eZ1ModEgIdle) && (eg->stage != eZ1ModEgDone)) {
-        eg_segment(eg, eZ1ModEgRelease, sound->releaseLevel, eg->timeMs[3]);
+        eg_segment(eg, eZ1ModEgRelease, sound->releaseLevel, segment_ms(eg, sound, 3));
     }
 }
 
@@ -148,13 +184,14 @@ void z1_mod_eg_start_at(tZ1ModEg * eg, const tZ1ModEgSound * sound, double value
     if ((eg->stage != eZ1ModEgAttack) || (eg->gain <= 0.0)) {
         return;
     }
-    double now  = value / eg->gain;
+    double now  = value / (eg->gain * fmax(1e-3, 1.0 + eg->levelDrop));
     double span = eg->to - sound->start;
 
     now       = (span >= 0.0) ? fmax(now, sound->start) : fmin(now, sound->start);
 
     if (fabs(span) > 1e-9) {
-        eg->length *= fmin(1.0, fmax(0.0, (eg->to - now) / span));
+        eg->share   = fmin(1.0, fmax(0.0, (eg->to - now) / span));
+        eg->length *= eg->share;
     }
     eg->level = eg->from = now;
     eg->value = now * eg->gain;
@@ -169,16 +206,16 @@ double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms) 
         eg->ms   += step;
         ms       -= step;
         u         = (eg->length > 0.0) ? fmin(1.0, eg->ms / eg->length) : 1.0;
-        eg->level = eg->from + ((eg->to - eg->from) * (1.0 - ((1.0 - u) * (1.0 - u))));
+        eg->level = eg->dwell ? eg->to : (eg->from + ((eg->to - eg->from) * (1.0 - ((1.0 - u) * (1.0 - u)))));
 
         if (u >= 1.0) {
             switch (eg->stage) {
                 case eZ1ModEgAttack:
-                    eg_segment(eg, eZ1ModEgDecay, sound->breakPoint, eg->timeMs[1]);
+                    eg_segment(eg, eZ1ModEgDecay, sound->breakPoint, segment_ms(eg, sound, 1));
                     break;
 
                 case eZ1ModEgDecay:
-                    eg_segment(eg, eZ1ModEgSlope, sound->sustain, eg->timeMs[2]);
+                    eg_segment(eg, eZ1ModEgSlope, sound->sustain, segment_ms(eg, sound, 2));
                     break;
 
                 case eZ1ModEgSlope:
@@ -195,7 +232,7 @@ double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms) 
     if (eg->stage == eZ1ModEgSustain) {
         eg->level = sound->sustain;   // a sustain changed while it is held
     }
-    eg->value = eg->level * eg->gain;
+    eg->value = eg->level * eg->gain * (1.0 + eg->levelDrop);
     return eg->value;
 }
 
@@ -273,7 +310,7 @@ static int16_t step(int16_t x, int n, const int16_t * at, const int16_t * level)
     return level[n];
 }
 
-// notes §4: wave 0..29 at the phase, as the instrument computes it; the random waves draw at the phase's crossings
+// notes §4: wave 0..31 at the phase, as the instrument computes it; the random waves draw at the phase's crossings
 static int16_t wave(uint32_t w, uint16_t phase, uint16_t previous, uint16_t * r) {
     static const int16_t kTri3At[3] = {-0x5555, 0, 0x5555}, kTri3[4] = {-0x7FFF, -10922, 0x2AAA, 0x7FFF};
     static const int16_t kSaw3At[3] = {-0x4000, 0, 0x4000};
@@ -388,6 +425,18 @@ static int16_t wave(uint32_t w, uint16_t phase, uint16_t previous, uint16_t * r)
 
         case 29: return (int16_t)(cube((uint16_t)tri(phase - 0x4000u) ^ 0x8000u) ^ 0x8000u);
 
+        case 30:   // notes §4a: Vector, from the last draw to this one over the half cycle
+        {
+            if (crossed) {
+                *r = z1_mod_random(*r);
+            }
+            int32_t from = (int16_t)(uint16_t)(*r << 1);
+
+            return (int16_t)(from + ((((int16_t)*r - from) * (int32_t)(phase & 0x7FFFu)) >> 15));
+        }
+
+        case 31: return tri(phase);   // notes §4a: TRI Random, its phase moved by the start drawn at sync
+
         default: return tri(phase);
     }
 }
@@ -431,6 +480,13 @@ static void fade_tick(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound) {
     lfo->fadeLevel = (l > 0x7FFF) ? 0x7FFF : ((l < 0) ? 0 : l);
 }
 
+void z1_mod_lfo_sync(tZ1ModLfo * lfo) {
+    lfo->startPhase = (uint16_t)(((uint32_t)lfo->startPhase + lfo->random) * 25173u + 13849u);   // notes §4a
+    lfo->previous = 0x8000u;
+    lfo->phase    = 0;
+    lfo->ticks    = 0.0;
+}
+
 void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t seed) {
     int32_t delay = (z1_mod_word(sound->delay) * 7500 * 2) >> 16;   // notes §6: ticks
 
@@ -440,10 +496,8 @@ void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t se
         lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: the instrument's register is never cleared
     }
 
-    if (sound->keySync) {
-        lfo->previous = 0x8000u;
-        lfo->phase    = 0;
-        lfo->ticks    = 0.0;
+    if (sound->keySync == 2) {   // notes §12: by Voice
+        z1_mod_lfo_sync(lfo);
     }
     lfo->delayCount = delay;
     lfo->fadeLevel  = 0x7FFF;
@@ -457,7 +511,7 @@ void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t se
         lfo->fadeLevel  = 0x7FFE;  // a level of 0x7FFF would never fade
         lfo->delayCount = -delay;  // full until the Delay is over, then fading
     }
-    lfo->raw        = wave(sound->wave, lfo->phase, lfo->previous, &lfo->random);
+    lfo->raw        = wave(sound->wave, (sound->wave == 31) ? (uint16_t)(lfo->phase + lfo->startPhase) : lfo->phase, lfo->previous, &lfo->random);
 }
 
 int32_t z1_mod_lfo_key_track(int32_t keyTrack, double note) {
@@ -493,12 +547,12 @@ double z1_mod_lfo_advance(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, double 
         if (lfo->previous == 0x8000u) {
             lfo->previous = 0x8001u;   // a Key Sync start holds its first tick
         } else {
-            uint16_t next = (uint16_t)(lfo->phase + lfo_step(sound->frequency, frequencyMod));
+            uint16_t next = (uint16_t)(lfo->phase + ((sound->syncHz > 0.0) ? (uint16_t)lround(sound->syncHz * LFO_TICK_MS * 65.536) : lfo_step(sound->frequency, frequencyMod)));
 
             lfo->previous = lfo->phase;
             lfo->phase    = (next == 0x8000u) ? 0x8001u : next;
         }
-        lfo->raw = wave(sound->wave, lfo->phase, lfo->previous, &lfo->random);
+        lfo->raw = wave(sound->wave, (sound->wave == 31) ? (uint16_t)(lfo->phase + lfo->startPhase) : lfo->phase, lfo->previous, &lfo->random);
     }
     int32_t o = z1_mod_word(sound->offset * 99.0);   // notes §6: Offset scales the wave to make room
     int32_t x = ((((int32_t)lfo->raw * (0x7FFF - abs(o))) * 2) >> 16) + o;

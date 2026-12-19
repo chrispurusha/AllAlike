@@ -43,11 +43,14 @@ The instrument's input stage also has a highpass, (1 - z^-1) / (1 - 0.984375 z^-
 distortion branch.
 
 ## §6 2-band EQ
-Two peaking bands in series after the Delay, high then low, read from the instrument's words over every setting:
-high at 1000 x 2^(n/12) Hz and low at 50 x 2^(n/7) Hz for Freq n (0-49), Q = 1 + 0.2 n for Q n (0-29), the gain in dB
-as set (-18..+18). Each is the usual peaking biquad - A = 10^(gain/40), b = (1 + aA, -2 cos w, 1 - aA),
-a = (1 + a/A, -2 cos w, 1 - a/A) - with its bandwidth term a = w / (2Q), not sin(w) / (2Q), so a band near the top
-of its range is a little broader than its Q says. The words match this to 0.3%.
+The program's EQ: two first-order shelves in series after the Delay, high then low, read from the program's own EQ
+bytes (Low Freq, Low Gain, High Freq, High Gain; there is no Q). Freq n (0-49) is 20 x 2^(n/8) Hz for the low band
+(20 Hz to 1.40 kHz) and 1000 x 2^(n/10) Hz for the high band (1 kHz to 29.9 kHz), as the Z1 shows them; the gain is
+in 0.5 dB steps, -18..+18. Measured on the Z1: the gain is exact; a low boost has its zero at 5.66 x Freq and its pole
+at the zero / G, a high boost its zero at Freq / 5.66 and its pole at the zero x G, and a cut is the boost turned
+upside down. Each is (s + zero) / (s + pole) by the bilinear transform, which keeps the DC and Nyquist gains exact.
+Until 2026-12-17 this was the Prophecy's pair of peaking bands with a Q, reading parameters the program bytes no
+longer fill, so no program's EQ reached the sound; 229 of the 256 factory programs set an EQ gain.
 
 ## §7 Output pan
 Equal power: left and right gains in a quarter circle, 127 steps from one end to the other, so the centre (64) sits a
@@ -57,6 +60,7 @@ moves the position by Intensity (as a fraction) times the source times 64 steps,
 streamed like the chorus LFO and smoothed the same way. In the reference, pan 0 is the right side, and the chorus
 tap described in §3 as left comes out on the right: both are followed here, so Z1Alike's stereo matches the
 reference's.
+The Z1 itself puts Pan 0 on the left, and its effects (z1Effect.c) follow the Z1 (z1Effect notes §21).
 
 ## §8 The program, run word for word
 Selecting REVERB loads a second program into the effects processor; CHORUS&DELAY loads the first. Both start with
@@ -108,3 +112,10 @@ A full-scale value is written as 0x7FFFFFFF instead, and a negative one as the n
   four combs (their lengths over the first's, so every comb damps alike in time), written as d and -(1 - d); within a
   bit of every word;
 - Balance b: as the Distortion's.
+
+## §14 The reverb program for the Z1's Hall (2026-12-18; the Room has its own network since, z1Effect notes §9)
+`z1_fx_hall_process()` runs the REVERB program on its own for the Z1's Master Effect (z1Effect notes §9): its
+Time (1..100, 0.1 s steps), Pre Delay (0..200 ms) and High Damp take the words of §13 - Time n as the Prophecy's
+Time n - 1, the pre-delay tap at 48 samples a millisecond, at least 48 - with the balance all wet, the level at 127
+and the pan centred, so the caller crossfades it with the dry sound by the Master Effect's own balance. It is fed the
+mono sum of both sides; its output is scaled by the square root of a half to undo the centred pan's +3 dB.

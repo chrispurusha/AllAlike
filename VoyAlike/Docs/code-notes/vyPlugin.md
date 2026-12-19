@@ -798,6 +798,8 @@ the same until the stereo pair is built). HP/LP plays the same ladder with the m
 notes §9), Spacing on its own control.
 
 ## 79. The Voyager's controls (2026-12-16)
+*Corrected by §116: the shapings' gains, the bus into pitch (47.8 semitones) and the LFO square (0 to +1.32, not -1 to
++1).*
 From the fields of the Voyager's preset dump, as SynthPatchLibEdit's `layouts/voyager.txt` gives them, so a preset
 carries them (vyVoyager notes §6); appended to the parameters, on the BUSSES page and in GLIDE.
 - Two busses, Mod Wheel and Pedal: source (triangle and square of the LFO, osc 3, sample and hold, On, or the PGM
@@ -856,6 +858,14 @@ plug-in (spectral centroid 3094 Hz against 1301), which is the cutoff's top end,
 Also from Chris Lead (preset 9): Pressure into MOD 1 at 100%, so its Pedal bus vibrato comes only with aftertouch. Played on the Voyager with full channel pressure it gave 1.19 semitones peak to peak, the plug-in 1.24;
 with none, both hold still. Destinations not listed in `pot_maps()` (octaves, osc 3's Wave and Ext as destinations, phones) do nothing yet;
 the envelope dials are in since §108.
+
+The key source (KEY, 7) is the note over MIDI's whole range, note / 127 (2026-12-17): played on the Voyager with KEY
+mapped onto Cutoff at 100% and the filter oscillating, notes 24 to 108 every 6 read back as 0.172 to 0.839, a
+straight line through 1.7 / 126.5 to within 0.005, with no end stops. Middle C is 0.47. It had been taken as notes
+36 to 97, which put middle C at 0.39, and 59 of the 128 presets map KEY onto Spacing (inverted, mostly 50%), the
+factory way of narrowing the spacing up the keyboard: at middle C those played Filter B about 870 steps of Spacing
+too wide, so in DUAL LP the left side sounded brighter than the Voyager's (preset 18: 1.22 times the right side's
+spectral centroid against the Voyager's 1.05).
 
 ## 82. Glide modes (2026-12-16)
 
@@ -939,6 +949,7 @@ that it swings it about the dial.
 - Not yet: the destinations not yet modelled (§81).
 
 ## 89. A bus into the filter (2026-12-16)
+*Corrected by §116: 49.8 steps for each unit of bus.*
 Measured on a self-oscillating filter (Resonance full, nothing else moving it), the Mod Wheel bus at full wheel
 with shaping On, its oscillation pitch tracked:
 - LFO triangle, full amount: plus and minus 2.75 octaves about the rest (Cutoff 12288: 844 Hz at rest, 141 to
@@ -1014,8 +1025,15 @@ outputs. `filterB` runs with its own drive, coupling and decimator history only 
 start it takes over the one filter's state, so turning to STEREO does not click. Pan still weighs the two sides'
 VCAs (§53).
 
+Since 2026-12-17 Spacing is added to Filter B's cutoff, 0.676 of a Cutoff step per step from 8192, ahead of the one
+cutoff law and under the same ceiling as the rest of the sum (§98), not a ratio of frequencies. Both filters
+oscillating, Cutoff 2048, 6144, 10240 and 14336 by Spacing 0 to 16383: B is within 0.06 octave of the Voyager's from
+Cutoff 6144 up, except at the bottom (18 Hz against 22) and the very top (25.3 kHz against 27.0); the ratio was up to
+1 octave high there. At Cutoff 2048 both sides are off, by the cutoff law. The preset bank scores the same either way.
+
 Output (appended, the plug-in's own): STEREO plays both sides; LEFT or RIGHT runs one filter - B's or A's corner and
-poles - into both channels, for a mono bass part where the two sides' small differences would smear it. A host with one
+poles - into both channels, for a mono bass part where the two sides' small differences would smear it. The side's own
+level goes to both channels too, so a sound that pans swells there, as one cable from the instrument would give. A host with one
 output channel gets the left side, as a single cable from the instrument would. Checked: the plug-in's resonant
 peaks with noise through each side follow Spacing at 2.99 and 9.2 times the right side at 12288 and 16383 (the Voyager
 3.08 and 9.5); LEFT and RIGHT each give one peak on both channels; HP/LP gives the right side's on both.
@@ -1096,6 +1114,7 @@ Voyager at every Volume (-0.6 below 60, +0.7 from 60 to 90, +0.85 at 95, against
 is silent, as P090 (Volume 0.4) is on the Voyager.
 
 ## 100. The bus's On, and an envelope as its source (2026-12-17)
+*Corrected by §116: On is 1.70 times the triangle's peak; the 1.87 had part of the shaping's gain in it.*
 Measured on the Voyager (`buson/`): Pedal bus, source On, shaping On, into pitch, Osc 1 at 128.5 Hz - 6.55, 16.76
 and 36.4 semitones at amounts 2048, 4096 and 8192, the same dead zone (about 735) and 0.0049 semitones a step
 above it. That is 1.87 times the LFO triangle's peak for the same amount (BUS_ON_LEVEL), nearly its full swing:
@@ -1113,12 +1132,12 @@ controllers 77 and 78. 29 of the bank's 128 presets have 1-2 Sync on and 7 have 
 both were off. **1-2 Sync:** each wrap of osc 1 restarts osc 2, placed where it would be since the edge (osc 1's
 phase past the wrap times the ratio of their rates) - plain hard sync, not the Pulse 2's hold-until-the-master
 (§22, which stays for its own OSC3 SYNC). The restart is not band-limited yet. Space Whistle (P107) went from two
-unrelated tones to one at 984 Hz, against the Voyager's 1069. **3-1 FM** is linear: osc 1's rate times 1 + 1.49 x
-osc 3 (FM_31_DEPTH), held at zero rather than going through it. Measured (`fm-2026-12-17/hi-l0`: osc 1 at 128.5 Hz,
-osc 3 LO 32' triangle, its mixer level 0 - the level does not matter): osc 1 swings up to +15.8 semitones (320 Hz)
-and down through zero, once per osc 3 cycle (1.8 s). The plug-in, rendered from the same panel, reaches +15.3. The
-Voyager stays high longer than a symmetric triangle gives (above +5 semitones for 0.6 of the cycle against 0.4),
-so osc 3's shape or an offset in the FM is not yet right; nor is through-zero.
+unrelated tones to one at 984 Hz, against the Voyager's 1069. **3-1 FM** comes from
+the same voltage osc 3 gives the busses (§115), not from its centred signal: osc 1's rate, in its own, is 0.96 - 1.18 v
++ 0.08 v^2, held at zero. Read from osc 1's period cycle by cycle with osc 3 slow (LO 16', Wave 0, 4332, 8192 and
+14336): each wave alone fits 0.75-0.92 at rest and 1.09-1.33 per unit, to 0.003-0.03 of a cycle, and 0.96 is where presets
+59 and 128, with osc 3 at audio rate, agree best (0.78 to 0.90 and 0.67 to 0.87 on the waveform score). Osc 1 does stop
+for part of the cycle, as the Voyager's does. Its level in the mixer does not matter.
 
 ## 102. The VCA overshoots a fast rise (2026-12-17)
 At a fast attack the Voyager's gain goes past its level and comes back: 1.17 of the held level at 4-6 ms after the
@@ -1152,6 +1171,8 @@ thump is 0.79 of the right's, but ordinary audio comes in at 0.91 left to right 
 puts the thump equally on both sides. Thump is On by default, as in Pulse2Alike.
 
 ## 104. Where the busses take each destination (2026-12-17)
+*Corrected by §116, which also settles the Wave question below: the On source and the others stand in one ratio once
+each shaping has its own gain.*
 Measured on the Voyager with the Pedal bus's source On, shaping On and nothing in the pedal input (`busdest-2026-12-17`,
 `spacing-2026-12-17`), the amount at 0, 1024, 2048, 4096, 8192 and 16383; each read the same way off the plug-in's
 render of the same panel. Below, x is the bus in On's units: (amount - 737) / 16383 at full On.
@@ -1232,6 +1253,7 @@ attack score moves with its velocity map although the sound barely changes (larg
 that score is sensitive near the onset.
 
 ## 109. Filt Env shaping goes only so far (2026-12-17)
+*The limit now applies to every shaping (§116).*
 At full amount, Filt Env shaping does not give 2.45 times On (§79). §89 had already seen this: the LFO into the
 filter at full amount, limited, swept 12.3 octaves a second where twice the half amount's 10.0 was expected. Preset 1
 shows it plainly. With osc 3 (Wave 4332) on the Pedal bus at full amount, shaped by a filter envelope held at
@@ -1267,20 +1289,16 @@ Wave at 360 Hz: the folded cycles agree within 0.02-0.19 of full scale (rms), cl
 captures (§109) that seemed to show a slower edge were taken through another path.
 
 ## 111. Osc 3 as a bus source (2026-12-17)
-Osc 3 (LO, about 4 Hz) on the Mod Wheel bus into a self-oscillating filter (Cutoff 8192, Resonance 16320), half
-amount, shaping On, the cutoff tracked by its zero crossings, at Waves 0, 2048, 4332, 6144, 8192, 12288 and 16383. Up
-to 4332 the plug-in's swing and its place agree with the Voyager within 0.2 octave. Above, they do not. The
-Voyager's square and its narrowest pulse swing between the same two cutoffs (6.90 and 10.60 octaves), as if the
-source sits between fixed levels. The plug-in's source is the oscillator's audio with its mean taken out and its
-rms put back, so a narrow pulse swung only 2.2 octaves, centred 0.8 octave too high. Each Wave's swing (0.93 to
-1.71 times the plug-in's) and its place (+0.04 to -0.96 of the bus's unit) are now taken from those seven points,
-in a straight line between them. All seven now agree within 0.03 octave; at 6144 a one-sample notch differs.
+On a bus, osc 3 is a voltage between fixed levels, the other way up from its sound and not centred: a narrow pulse
+swings as far as a square. Read through osc 2's pitch, osc 3 at about 2 Hz, at twelve Waves, and folded over its
+cycle. Each Wave has a level at the trough, one where the ramp ends and one on the flat top (`kOsc3Bus`, straight lines
+between the Waves). The ramp between the first two is bowed, l (1 - l) (b0 + b1 l) for l from 0 to 1 along it: strong
+for a triangle, gone by Wave 12288. The fit is within 0.005 of a unit at every Wave. With the Wave pushed below 0 the voltage goes on falling, to
+-1.91.
 
-At 4332 the Voyager's jump takes about an eighth of the cycle at this rate, where the plug-in's is instant; not
-modelled. Preset 1 now reaches its peak without holding the ceiling, 0.2 octave above the Voyager's, and falls 39
-octaves a second against the Voyager's 50. Across the bank the mean is unchanged (4.97 -> 4.98, 7 better, 7 worse),
-preset 1 10.8 -> 9.4. The presets that moved the wrong way run osc 3 in its audio range into a bus, which the plug-in
-still reads once a control tick.
+It was first taken from seven cutoff readings as a size and an offset for each Wave on the audio's own shape, which
+missed the bow and put the triangle's peak 0.2 low. In pitch that was 5 to 7 semitones in the middle of the sweep.
+Preset 1 now glides down and falls silent in each bubble as the Voyager does. It stops at 6.8 kHz against 9.8.
 
 ## 112. Preset 6's release (2026-12-17)
 The amp envelope's release was measured at the bottom of its dial with Release on (osc 1 saw into an open filter,
@@ -1320,5 +1338,107 @@ level, 1-2 Sync, 3-1 FM, the touch assignments and Touch Gate settings, and the 
 sound before's value. Preset 3 chosen after preset 1 kept preset 1's Touch Gate Switch (NOISE), so a touch turned
 off preset 3's only source and it went silent; a program change, and every render here, loaded it properly. Both
 paths now use the one list: everything but the plug-in's settings, the performance controls, the controller block
-and the touch position and gate themselves.
+and the touch position and gate themselves. Filter Output (§93) is left alone too: no sound carries it, so a
+mono part set to LEFT or RIGHT stays mono through preset changes.
 Preset 13's tick in a host, chosen on the panel after other presets, went with the same fix (owner, 2026-12-17).
+
+## 115. Osc 3 moving the Wave (2026-12-17)
+An oscillator on a bus is read for every sample, not once a control tick: into Wave, the pitches and the cutoff. The
+Wave's shape then comes from a table (vyVco notes §5).
+
+While the Wave moves this fast its cycle's mean cannot be taken out of each shape, as it is for a still Wave: the
+Voyager holds a level still and lets the rest move, and only the slow mean is lost further on. Above Wave 5540 the
+level that holds is the flat top. Below, where there is none, it goes down with the Wave: 2.6 - 1.44 (1 - w / 5540)^1.5
+over the trough, and 0.4 for each thousand steps under 0. Those four are fitted together on five captures of preset 8
+made simple (osc 1 alone, the filter open, osc 3 into Wave at amounts 2500, 4492 and 8192, as a triangle, and as a
+square), and the fit is loose: several sets do as well. The wave above the dial's end closes at 17200 (WAVE_CLOSED).
+
+How alike the waveforms are (best correlation of 60 ms, 1 being the same): 0.99 with no bus, 0.95, 0.94 and 0.84 at the
+three amounts, 0.90 with the triangle, 0.75 with the square. Preset 8 (Dramatic Entrance), which warbled, goes from
+0.61 to 0.78.
+
+## 116. The shapings (2026-12-17)
+Each shaping sets the bus's gain through one exponential, 0.433 exp(1.778 s), on both busses:
+- Velocity and Pressure: s is the controller, 0 to 1. So pressure at rest still passes 0.433; it passed nothing here.
+- Filt Env: s = 0.095 + 0.899 E, 0.51 with the envelope at 0 and 2.54 at full.
+- On: s is the mean of the two programmable shapers, whichever bus it is on. Each is a source from a list of 43, or a
+  fixed value. 122 of the bank's 128 presets leave both at the middle, a gain of 1.05. They are on the BUSSES page
+  (PGM SHAPING), appended as parameters, and read from a preset (vyVoyager notes §15).
+The other bus's shaping makes no difference. The Mod Wheel bus gives 0.90 of the Pedal bus, straight in the wheel. The
+gain times the amount, (amount - 737) / 16383, goes through 1.6 tanh(x / 1.6) for every shaping.
+
+What a unit then does: pitch 47.8 semitones (osc 2 or osc 3 alone 3% more), cutoff 49.8 steps, Wave 13250 of its 16383,
+LFO rate 64.8, resonance 34.6, Spacing 8826. On is 1.70 units. The LFO square runs from 0 to +1.32.
+
+An envelope's time as a shaper's or a Pot Map's source is the knob's position, not the plug-in's dial.
+
+Not measured: osc 1 and osc 2 as a bus's PGM source.
+
+## 117. The touch axes glide (2026-12-17)
+A drag on the pad, or a controller, arrives in steps some 30 ms apart and 1/127 or more in size, heard as stepping.
+Each axis now follows through two one-pole stages of 12 ms (TOUCH_GLIDE_S). A cutoff swept 5 octaves in 1.3 s, a step
+every 33 ms, jumped 180 cents at a time; now no 4 ms moves more than 29. A new touch starts where it lands, with no
+glide from the last one.
+
+## 118. A new sound finds the pad at rest (2026-12-17)
+A preset stores what each axis does, not where the finger was. Every way of loading a sound (a program change, the
+panel, a file, Init) puts X and Y back to the middle and A to 0, and the host is told. A value handed back by the host
+does not count as a touch.
+
+## 119. Osc 2's Freq with 1-2 Sync on (2026-12-17)
+With the sync on, osc 2's Freq reaches much further up from the same lowest pitch: -7.2 to +46.1 semitones, a straight
+line, 26.7 either side of a middle 19.5 above the unsynced one. Measured at twelve points with osc 2 two octaves over
+osc 1, and at two with it four over; the plug-in agrees within 0.2 semitone at every one. It had played the unsynced
+7.26, so the 29 presets with sync on played osc 2 up to 39 semitones low. The Semi and Detune dials go on showing the
+knob as if unsynced. Preset 95 goes from 0.47 to 0.92 alike, preset 35 from 0.50 to 0.87, preset 100 from 0.69 to 0.96.
+The Pot Maps' and touch's Freq swing is widened with it; not measured.
+
+## 120. A voice that wakes (2026-12-17)
+With more than one voice, a voice asleep since it was made started its first note with its coupling capacitors empty,
+and the first note on a key thumped: up to 16 dB over the same note later (preset 50). A voice that has been quiet takes
+the coupling states of the plug-in's own engine, which never sleeps, and runs 256 frames unheard before its note. Over
+the 128 presets at 3 voices the first note's peak is now -0.2 dB (median) against one voice's, level 0.0. The largest left are presets 64
+(+5.9 dB), 50 (+3.7) and 93 (+3.4).
+
+## 121. Osc 3 moving its own Wave (2026-12-17)
+A bus into Wave moves all three oscillators, osc 3 too, so with osc 3 as the bus's source it moves itself. Worked out
+from the sample before, that loop swung between two Waves on alternate samples wherever osc 3's pulse edge, which the
+Wave places, lay between them; osc 1 and osc 2 followed it, and the beat between the oscillators turned it into thumps every few seconds
+in a held note (preset 8). The voltage where osc 3's bus and its own Wave agree is now found for each
+sample, by halving from the last one's, to 0.002. Preset 8's slow level (under 25 Hz, note 72 held 20 s) peaks
+at -25.2 dB against the Voyager's -25.4; it was -19.1. Slowing the loop instead (a 1 to 20 kHz lag) scores the same on presets but still thumps; leaving
+osc 3's own Wave alone scores worse (preset 8, 0.58 against 0.68). The long swells in that preset are its
+detuned oscillators beating, 7 dB deep on the Voyager too.
+
+## 122. Osc 3's bus voltage (2026-12-17)
+`kOsc3Bus` holds, for 13 Waves, the voltage at the trough, at the ramp's end, the ramp's two bends and the pulse's top. It was fitted again on presets
+made simple: the trough is higher than first thought, and the first two rows are smoothed by hand. Preset 92 goes from
+0.49 to 0.98 on the waveform score.
+
+## 123. What Anomalies leaves (2026-12-17)
+Anomalies now covers only what the Voyager's digital control adds: the 1 ms steps the envelopes and modulation move
+the filter in (§10). Three quirks under it came with the Pulse 2 and are not the Voyager's, so they take the sensible
+behaviour in both settings: the DCO's toggle flip (vyDco notes §12) is never made, the drive's FX curve plays as NONE
+(§25), and a HOLD arpeggio no longer carries its chord into the next HOLD sound, nor does #ALT swing between its top
+two notes (vyArp notes §9). The analogue character stays in both: drift and tuning, the VCA's overshoot, the noise's
+colour, the filter's saturation, the level's dead zone and osc 3 moving its own Wave. Thump keeps its own switch.
+
+Hiss is gone from the panel and makes nothing: its levels were the Pulse 2's. The parameter stays, so a project that
+saved it still loads.
+
+## 124. No modulation matrix (owner 2026-12-17)
+The MOD page's eight slots (Mod 1-8, sources such as LFO1*MODW and M-ACCU) were the Pulse 2's matrix, carried over
+from the skeleton. The Voyager has none, so no preset set them: its modulation is the two buses, the Pot Maps and the
+Touch Surface. The page is gone and the slots act no more, so a project that set one cannot modulate unseen; the
+parameters stay, so such a project still loads.
+
+## 125. The Pulse 2's other controls (owner 2026-12-17)
+Like the matrix (§124), these came with the Pulse 2 and have no counterpart on the Voyager, which no preset of its
+sets: the oscillators' Shape lists (with unison and para) and Osc 1/2 Keytrack, Osc 3's Routing and its sync to osc 2,
+Unison Detune and the para fades, Drive and its Curve, Pan, the filter's and the amp's Velocity, the envelopes' Loop,
+LFO 1's Shape and Phase and the whole of LFO 2 (both fed only the matrix), Control X, the arpeggiator and Hiss
+(§123). They are off the panel and held at their defaults wherever a value arrives - the host, a project, a preset:
+SAW (the Voyager's Wave then shapes the oscillator), keytracking on, MIX, no sync, no detune, no drive, centred, no
+velocity, no loop, the arpeggiator off. The Voyager's own routes to the same places stay: Pan, Drive and the LFO's
+rate as bus and touch destinations, velocity through the buses and the Pot Maps. The parameters stay, so a project
+that set one still loads; it plays as the Voyager would.

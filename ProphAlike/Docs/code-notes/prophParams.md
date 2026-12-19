@@ -59,3 +59,9 @@ centre, which left both oscillators' Pitch Slope at 0 with the keys at 0: every 
 Low and High Key 60 and both slopes +50 (the keyboard at unity), both oscillators at 16', Amp 1 at 99, Filter 1 LPF
 with Resonance 40, and every EG at 20 with full levels. The parameters of the other oscillator models keep their
 range's centre; the Init Program is a Standard pair and says nothing about them.
+
+## §23 One voice plays as Mono (owner 2026-12-17)
+Poly at Voices 1 took the one voice for each new key and forgot the keys still held, so releasing the second of two
+keys left silence where the first should sound again. One voice now plays as Mono - last-note priority with the
+held keys remembered, the Prophecy's own way and what the arpeggiator already took one voice to mean (prophPlugin
+notes §23) - with the sound's Trigger mode and Legato deciding whether the returning key restarts the envelopes.

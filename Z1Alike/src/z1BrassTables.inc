@@ -1,7 +1,7 @@
-// The host's words for the Brass, by instrument type and key 24..108 (notes §3); generated from its own values.
+// The host's words for the Brass, by instrument type and key 24..108 (z1BrassOsc notes §3); generated from its own values.
 
 // the bore's length as a fraction of the note's period
-static const double kLengthRatio[Z1_BRASS_TYPES][Z1_BRASS_KEYS] = {
+static const double kLengthRatio[Z1_BRASS_MODELS][Z1_BRASS_KEYS] = {
     {
         0.920984, 0.920984, 0.919328, 0.923452, 0.920768, 0.917660, 0.915368, 0.914148,
         0.912272, 0.910444, 0.907784, 0.906776, 0.904712, 0.903072, 0.901444, 0.899612,
@@ -56,7 +56,7 @@ static const double kLengthRatio[Z1_BRASS_TYPES][Z1_BRASS_KEYS] = {
     },
 };
 // the lip filter's frequency, in cycles a period
-static const double kLipTune[Z1_BRASS_TYPES][Z1_BRASS_KEYS] = {
+static const double kLipTune[Z1_BRASS_MODELS][Z1_BRASS_KEYS] = {
     {
         0.96067, 0.96067, 0.96067, 0.96067, 0.96067, 0.96067, 0.96067, 0.96067,
         0.96067, 0.96067, 0.96067, 0.96067, 0.96066, 0.95980, 0.95937, 0.95894,
@@ -111,7 +111,7 @@ static const double kLipTune[Z1_BRASS_TYPES][Z1_BRASS_KEYS] = {
     },
 };
 // the bore low-pass's frequency, in cycles a period
-static const double kBoreTune[Z1_BRASS_TYPES][Z1_BRASS_KEYS] = {
+static const double kBoreTune[Z1_BRASS_MODELS][Z1_BRASS_KEYS] = {
     {
         1.14837, 1.14837, 1.14837, 1.14837, 1.14837, 1.14837, 1.14837, 1.14837,
         1.14837, 1.14837, 1.14837, 1.14837, 1.14837, 1.14732, 1.14680, 1.14628,

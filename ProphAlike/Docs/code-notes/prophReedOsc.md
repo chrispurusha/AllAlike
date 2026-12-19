@@ -60,6 +60,13 @@ nearly n/99 for whole or half n: 39, 35, 35.5, 20, 49.5...). One constant, 0.171
 signs, for every intensity checked (1, 2, 5, 10 ... 98, 99) except 50, which gives exactly one half where 49 and 51 sit
 on `i / 99`.
 
+### §3b The full pressure follows the key (2026-12-17)
+
+On types 1, 3, 4, 5, 10 and 12 the full pressure is scaled by the key played. An octave below and above middle C:
+1.028 / 0.972 (type 1), 0.974 / 1.026 (3), 1.054 / 0.945 (4), 0.936 / 1.064 (5), 1.042 / 0.944 (10) and 1.018 / 0.976
+(12); exactly 1 on the others. Read at keys 48, 60 and 72 over the whole range of pressure, which it scales as a plain
+multiplier. The line (types 10 and 12: a parabola) through the three is taken out to three octaves either way.
+
 ## §4 The instrument types
 
 Each of the 13 types loads its own words (junction, filter damping, reed offset and gain, the two regions, the
@@ -110,3 +117,30 @@ The same attack followed every 32 samples is a ramp over 2 ms, which settles the
 oscillation 15 dB short in its upper harmonics - the "dark Airworks" that the words themselves never explained. Shown by
 driving the FIXED program with the reference's own word stream (exact, 0.1 dB) and then with only the pressure replaced
 by the ramp (the dark result).
+
+## §10 The breath and the reed bend the bore (2026-12-17)
+
+A blown reed's pitch moves with the breath, and the instrument adds that by hand: each type has a rule giving an offset
+in whole 256ths of a semitone from the pressure (`p`, 0..1 before the type's scale), the reed's modulation (`r`,
+intensity times source) and, on four types, the key (`k`, semitones above middle C). It moves both taps and the filter
+word together. Without it the factory Reeds sat up to 32 cents off.
+
+| Type | Offset, 1/256 semitone |
+|---|---|
+| 0 | `min(18, -105 + 140.8 p + 35.1 r)` |
+| 1 | `(73 - 632 p + 714 p^2)(1 - 0.0141 k)` |
+| 2 | `max(-96 - 51 p, -192 + 256.5 p - 246 r)` |
+| 3 | `max(-8.7 + 0.71 k, -132 + 177 p)` |
+| 4 | nothing but a dip between `p = 0.125 + 1.39 r` and `p = 0.237 + 2.17 r` |
+| 5 | `-26.8 + 35.9 p` |
+| 6 | `min(0, 23 - 77 r)` |
+| 7 | `min(17, 86 - 115 p) + 89.8 r` |
+| 8 | a level of -10 falling away from middle C, then from `p = 0.65` a slope of `108 + 2.1 k + 102 r` |
+| 9 | 0 up to `r = 0.35`, then a parabola down to -123 at 1 |
+| 10 | `-26 + 26.7 p + 10.4 p^2 + 25.8 r` |
+| 11, 12 | 0 |
+
+Read by holding a note with the pressure and the reed on two controllers and stepping each through its range, for every
+type at keys 48, 60 and 72. Every point is within the rounding of one step except type 1 (1.3 steps) and type 4 (3.5
+steps, 1.4 cents). Negative reed modulation wraps in the instrument on some types (below about -0.4 type 0 reads as if
+2 were added); no factory program uses it and it is not reproduced.

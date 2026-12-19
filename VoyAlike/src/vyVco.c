@@ -85,16 +85,68 @@ static double shaped_slope(const tVyVcoShape * s, double raw, double rawSlope) {
     return s->gain * (1.0 - (3.0 * s->round * u * u)) * rawSlope / s->span;
 }
 
+// notes §6
+#define BELOW_LAST     (4900.0)     // the shape stays as it is from here down
+#define BELOW_STEPS    (256)
+
+static tVyVcoShape gBelow[BELOW_STEPS + 1];
+
+static double log_cosh(double x) {
+    return fabs(x) + log1p(exp(-2.0 * fabs(x))) - log(2.0);
+}
+
+// the rise of Wave 0's cycle, tau of a cycle after the trough
+static double below_rise(const tVyVcoShape * s, double tau) {
+    return shaped(s, s->rise * tau / (1.0 - gBelow[0].trough));
+}
+
+static void below_shape(tVyVcoShape * s, double wave) {
+    double z    = fmin(BELOW_LAST, -wave) / 1000.0;
+
+    vy_vco_shape(s, 0.0);
+    double low = shaped(s, 0.0), left, rest = 0.0;
+    double mean0 = s->mean, trough0 = s->trough;
+
+    s->wave     = wave;
+    s->below    = true;
+    s->drop     = 1.985 + (0.3 * z) - (0.0257 * z * z);
+    s->trough   = fmin(0.987, trough0 + (0.105 * z) + (0.0035 * z * z));
+    s->steep    = fmin(4.85, 1.6 + (0.65 * z) + (0.02 * z * z));
+    s->centre   = 0.575 - (0.0037 * z * z);
+    s->gFrom    = tanh(-s->steep * s->centre);
+    s->gOver    = 1.0 / (tanh(s->steep * (1.0 - s->centre)) - s->gFrom);
+
+    // the cycle's mean over its trough, both parts worked out exactly
+    left        = 1.0 - s->trough;
+
+    double u0 = -mean0 / s->span, u1 = ((s->rise * left / (1.0 - trough0)) - mean0) / s->span;
+    double fell = (((log_cosh(s->steep * (1.0 - s->centre)) - log_cosh(s->steep * s->centre)) / s->steep) - s->gFrom) * s->gOver;
+
+    rest        = (s->gain * (mean_power(u0, u1, 1) - (s->round * mean_power(u0, u1, 3)) - s->gMean)) - low;
+
+    double mean = low + (s->drop * (1.0 - fell) * s->trough) + (rest * left);
+
+    s->gMean   += mean / s->gain;
+    s->over     = mean0 + mean;
+    s->topStart = 1.0;
+}
+
 void vy_vco_shape(tVyVcoShape * s, double wave) {
     if ((s->span > 0.0) && (wave == s->wave)) {
         return;
     }
+
+    if (wave < 0.0) {
+        vy_vco_shape_fast(s, wave);
+        return;
+    }
+    s->below    = false;
     double x         = fmin(1.0, fmax(0.0, wave / 16383.0));
     double blend     = smooth_step((x - CHANGE_FROM) / (CHANGE_TO - CHANGE_FROM));
 
     s->wave     = wave;
     s->trough   = (x < TROUGH_LAST_X) ? fmax(0.0, POLY(kTrough, x)) : 0.0;
-    s->topStart = 1.0 - fmax(0.0, (TOP_PER_X * x) + TOP_AT_ZERO);
+    s->topStart = 1.0 - fmin(1.0, fmax(0.0, (TOP_PER_X * fmax(0.0, wave / 16383.0)) + TOP_AT_ZERO));   // notes §5: it closes above 16383
     s->fall     = fmax(0.0, POLY(kFall, fmin(x, CHANGE_TO)));
     s->rise     = ((1.0 - blend) * POLY(kRiseA, x)) + (blend * POLY(kRiseB, x));
     s->top      = POLY(kTop, fmax(x, CHANGE_FROM));
@@ -112,6 +164,7 @@ void vy_vco_shape(tVyVcoShape * s, double wave) {
 
     s->mean     = (0.5 * s->fall * s->trough) + (0.5 * s->rise * (s->topStart - s->trough)) + (s->top * q);
     s->span     = fmax(fmax(hi - s->mean, s->mean - lo), 1e-6);
+    s->over     = s->mean;
     s->gMean    = 0.0;
     s->gain     = 1.0;
 
@@ -140,6 +193,59 @@ void vy_vco_shape(tVyVcoShape * s, double wave) {
 
     s->gMean = g1;
     s->gain  = (var > 1e-12) ? (s->span * sqrt(r2 / var)) : 1.0;   // the plain cycle's rms
+}
+
+// notes §5
+#define WAVE_LAST      (17200.0)    // the table's end, with the pulse closed
+#define TABLE_STEPS    (1024)
+
+static tVyVcoShape gTable[TABLE_STEPS + 1];
+
+void vy_vco_table_init(void) {
+    if (gTable[TABLE_STEPS].span > 0.0) {
+        return;
+    }
+    vy_vco_shape(&gBelow[0], 0.0);
+
+    for (int i = 0; i <= BELOW_STEPS; i++) {
+        below_shape(&gBelow[i], -BELOW_LAST * i / BELOW_STEPS);
+    }
+
+    for (int i = 0; i <= TABLE_STEPS; i++) {
+        vy_vco_shape(&gTable[i], WAVE_LAST * i / TABLE_STEPS);
+    }
+}
+
+void vy_vco_shape_fast(tVyVcoShape * s, double wave) {
+    bool                below = wave < 0.0;
+    int                 steps = below ? BELOW_STEPS : TABLE_STEPS;
+    double              at    = fmin(1.0, wave / (below ? -BELOW_LAST : WAVE_LAST)) * steps;
+    int                 i     = (at >= steps) ? (steps - 1) : (int)at;
+    double              a     = at - i;
+    const tVyVcoShape * l     = below ? &gBelow[i] : &gTable[i];
+    const tVyVcoShape * h     = l + 1;
+
+    s->wave     = wave;
+    s->trough   = l->trough + (a * (h->trough - l->trough));
+    s->topStart = l->topStart + (a * (h->topStart - l->topStart));
+    s->fall     = l->fall + (a * (h->fall - l->fall));
+    s->rise     = l->rise + (a * (h->rise - l->rise));
+    s->top      = l->top + (a * (h->top - l->top));
+    s->round    = l->round + (a * (h->round - l->round));
+    s->mean     = l->mean + (a * (h->mean - l->mean));
+    s->span     = l->span + (a * (h->span - l->span));
+    s->gMean    = l->gMean + (a * (h->gMean - l->gMean));
+    s->gain     = l->gain + (a * (h->gain - l->gain));
+    s->over     = l->over + (a * (h->over - l->over));
+    s->below    = below;
+
+    if (below) {
+        s->drop   = l->drop + (a * (h->drop - l->drop));
+        s->steep  = l->steep + (a * (h->steep - l->steep));
+        s->centre = l->centre + (a * (h->centre - l->centre));
+        s->gFrom  = l->gFrom + (a * (h->gFrom - l->gFrom));
+        s->gOver  = l->gOver + (a * (h->gOver - l->gOver));
+    }
 }
 
 // notes §4: two-point polyBLEP for a step, and its integral for a change of slope; x in samples from the break
@@ -171,9 +277,31 @@ static double corner(double t, double at, double dt, double step, double slopeSt
     return (step * blep(x)) + (slopeStep * dt * blamp(x));
 }
 
+// notes §6: an S-curve fall to the trough, Wave 0's rise from it, and a jump where the cycle starts again
+static double below_sample(const tVyVcoShape * s, double t, double dt) {
+    double low = shaped(s, 0.0), lean = s->drop * s->gOver * s->steep / s->trough;
+    double e0 = s->gFrom, e1 = e0 + (1.0 / s->gOver);
+    double y = 0.0;
+
+    if (t < s->trough) {
+        y = low + (s->drop * (1.0 - ((tanh(s->steep * ((t / s->trough) - s->centre)) - e0) * s->gOver)));
+    } else {
+        y = below_rise(s, t - s->trough);
+    }
+    double slope = s->rise / (1.0 - gBelow[0].trough), end = slope * (1.0 - s->trough);
+
+    y += corner(t, 0.0, dt, (low + s->drop) - shaped(s, end), -(lean * (1.0 - (e0 * e0))) - shaped_slope(s, end, slope));
+    y += corner(t, s->trough, dt, 0.0, shaped_slope(s, 0.0, slope) + (lean * (1.0 - (e1 * e1))));
+    return y;
+}
+
 float vy_vco_sample(const tVyVcoShape * s, double phase, double increment) {
     double t          = phase - floor(phase);
     double dt         = fmin(0.5, fmax(1e-9, increment));
+
+    if (s->below) {
+        return (float)below_sample(s, t, dt);
+    }
     double y          = shaped(s, raw_at(s, t));
 
     bool   hasTop     = s->topStart < 1.0;

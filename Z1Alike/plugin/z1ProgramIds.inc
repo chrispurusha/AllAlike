@@ -1,4 +1,4 @@
-// The Prophecy's program parameters - notes §19. Written from the instrument's parameter list; keep in step with it.
+// The Prophecy's program parameters - z1Params notes §19. Written from the instrument's parameter list; keep in step with it.
     kZ1PProgramCategory,
     kZ1PUserCategory,
     kZ1POscillatorMode,

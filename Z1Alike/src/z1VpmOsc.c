@@ -23,23 +23,25 @@
 
 #include "z1VpmOsc.h"
 
-#define ONE              ((int32_t)0x7FFFFFFF)
-#define HALF             ((int32_t)0x3FFFFFFF)
-#define Q31              (2147483648.0)
-#define Q23              (8388608.0)
-#define GLIDE            ((int32_t)0x00FFFFFF)   // notes §3: levels and shape move 1/128 of the way a sample
-#define KEEP             ((int32_t)0x7F000000)
-#define SHAPE_FLOOR      ((int32_t)0x09000000)   // notes §2: Table Shape 0
-#define SHAPE_STEP       (60926)
-#define MODULATOR_TOP    (0x46DC06D3)            // notes §2: the modulator's highest step
-#define NOTE_60_INC      (16530145.0)            // the instrument's step for note 60, against which that top is set
-#define FM_TOP_HZ        (13576.0)               // notes §7: the peak deviation at Mod Level 99, rising as its square
-#define HZ_STEP          (Q31 / 48000.0)         // a hertz as a step of the phase, at the voice's rate
-#define SINE_A           ((int32_t)0x490041AE)   // notes §1: the sine's polynomial
-#define SINE_B           ((int32_t)0xADCF3318)
-#define SINE_C           ((int32_t)0x0932C2B5)
-#define M52              ((int64_t)0xFFFFFFFFFFFFF)
-#define ACC_TOP          ((int64_t)0x7FFFFFFFFFFF)
+#define ONE               ((int32_t)0x7FFFFFFF)
+#define HALF              ((int32_t)0x3FFFFFFF)
+#define Q31               (2147483648.0)
+#define Q23               (8388608.0)
+#define GLIDE             ((int32_t)0x00FFFFFF)  // notes §3: levels and shape move 1/128 of the way a sample
+#define KEEP              ((int32_t)0x7F000000)
+#define SHAPE_FLOOR       ((int32_t)0x09000000)  // notes §2: Table Shape 0
+#define SHAPE_STEP        (60926)
+#define SHAPE_ONE         ((int32_t)0x08000000)  // notes §8: Type1, one table cycle at 0 to 16 at 99
+#define SHAPE_ONE_STEP    (61441)
+#define MODULATOR_TOP     (0x46DC06D3)           // notes §2: the modulator's highest step
+#define NOTE_60_INC       (16530145.0)           // the instrument's step for note 60, against which that top is set
+#define FM_TOP_HZ         (19200.0)              // notes §7: the peak deviation at Mod Level 99, rising as its square
+#define HZ_STEP           (Q31 / 48000.0)        // a hertz as a step of the phase, at the voice's rate
+#define SINE_A            ((int32_t)0x490041AE)  // notes §1: the sine's polynomial
+#define SINE_B            ((int32_t)0xADCF3318)
+#define SINE_C            ((int32_t)0x0932C2B5)
+#define M52               ((int64_t)0xFFFFFFFFFFFFF)
+#define ACC_TOP           ((int64_t)0x7FFFFFFFFFFF)
 
 // ---- the words - notes §2 ------------------------------------------------------------------------------------------
 
@@ -71,28 +73,30 @@ static int32_t word15(int32_t h) {
     return (h >= 0x7FFF) ? ONE : (h * 0x10002);
 }
 
-static int32_t level(double v, double egAmount, int32_t eg, double amount, int32_t source) {   // notes §4
-    return held15(fraction15(dial(v, 0, 99)) + moved(signed15(egAmount), eg) + moved(signed15(amount), source));
+static int32_t level(double v, double egAmount, int32_t eg, double amount, int32_t source, double amount2, int32_t source2) {   // notes §4, §4b
+    return held15(fraction15(dial(v, 0, 99)) + moved(signed15(egAmount), eg) + moved(signed15(amount), source) + moved(signed15(amount2), source2));
 }
 
 tZ1VpmOscWords z1_vpm_osc_words(const tZ1VpmOscSound * s, double increment, double note, const tZ1VpmOscMods * m) {
     double         carrier  = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
     double         track    = fmin(12.0, fmax(-12.0, (dial(s->keyTrack, -99, 99) / 99.0) * (note - 67.0)));
-    double         pitch    = 128.0 * (signed15(s->pitchAmount) / 32768.0) * (m->pitchSource / 32768.0);
+    double         pitch    = 128.0 * (((signed15(s->pitchAmount) / 32768.0) * (m->pitchSource / 32768.0)) + ((signed15(s->pitchAmount2) / 32768.0) * (m->pitchSource2 / 32768.0)));
     double         semis    = dial(s->semitone, -12, 96) + (((dial(s->fine, -50, 50) * 128) / 100) / 128.0) + track + pitch;
     tZ1VpmOscWords w;
 
     w.carrierInc     = (int32_t)lround(carrier);
     semis            = fmin(semis, 60.0 + (12.0 * log2(MODULATOR_TOP / NOTE_60_INC)) - note);   // notes §2: the top as a pitch
     w.modulatorInc   = (int32_t)lround(fmin(fmax(carrier * pow(2.0, semis / 12.0), 1.0), 2147483647.0));
-    w.carrierLevel   = word15(level(s->carrierLevel, s->carrierEgAmount, m->carrierEg, s->carrierAmount, m->carrierSource));
+    w.carrierLevel   = word15(level(s->carrierLevel, s->carrierEgAmount, m->carrierEg, s->carrierAmount, m->carrierSource, s->carrierAmount2, m->carrierSource2));
     double         egAmount = fmin(99.0, fmax(-99.0, s->modulatorEgAmount + (s->modulatorEgKeyTrack * (note - 67.0) / 12.0)));    // notes §4a
 
-    w.modulatorLevel = word15(level(s->modulatorLevel, egAmount, m->modulatorEg, s->modulatorAmount, m->modulatorSource));
-    w.shape          = SHAPE_FLOOR + (level(s->tableShape, s->shapeLfoAmount, m->shapeLfo, s->shapeAmount, m->shapeSource) * SHAPE_STEP);
-    w.feedback       = (int32_t)(((int64_t)ONE * dial(s->feedback, 0, 99)) / 99);
+    w.modulatorLevel = word15(level(s->modulatorLevel, egAmount, m->modulatorEg, s->modulatorAmount, m->modulatorSource, s->modulatorAmount2, m->modulatorSource2));
+    w.windowed       = s->shapeType != 0;
+    w.shape          = (w.windowed ? SHAPE_FLOOR : SHAPE_ONE) + (level(s->tableShape, s->shapeLfoAmount, m->shapeLfo, s->shapeAmount, m->shapeSource, s->shapeAmount2, m->shapeSource2)
+                                                                 * (w.windowed ? SHAPE_STEP : SHAPE_ONE_STEP));
+    w.feedback       = (int32_t)(((int64_t)HALF * dial(s->feedback, 0, 99)) / 99);   // notes §2
     w.carrierWave    = dial(s->carrierWave, 0, 3);
-    w.modulatorWave  = dial(s->modulatorWave, 0, 4);
+    w.modulatorWave  = dial(s->modulatorWave, 0, 7);   // notes §10: 4-7 an input, chosen by the voice
     return w;
 }
 
@@ -179,7 +183,7 @@ double z1_vpm_osc_fixed(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other) {
     int32_t p      = o->modulatorPhase;
     int32_t x      = fold(wrap((int64_t)p & ~0xFF));
     int32_t mod    = (w->modulatorWave == 1) ? (p >> 8) : (w->modulatorWave == 2) ? (x >> 8) : (w->modulatorWave == 3) ? ((x >= 0) ? 0x7FFFFF : -0x800000)
-                     : (w->modulatorWave == 4) ? (int32_t)lround(fmin(fmax(other, -1.0), 1.0 - (1.0 / Q23)) * Q23) : sine(x);
+                     : (w->modulatorWave >= 4) ? (int32_t)lround(fmin(fmax(other, -1.0), 1.0 - (1.0 / Q23)) * Q23) : sine(x);
 
     double  depth  = o->modulatorLevel / Q31;   // notes §7: FM, a deviation in hertz
     int64_t dev    = llround(FM_TOP_HZ * HZ_STEP * depth * depth);
@@ -195,7 +199,7 @@ double z1_vpm_osc_fixed(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other) {
     int32_t wave   = (w->carrierWave == 1) ? shaped : (w->carrierWave == 2) ? (y >> 8) : (w->carrierWave == 3) ? square : s;
     int32_t u      = wrap((int64_t)ph + HALF);
     int32_t rest   = wrap((int64_t)ONE - llabs((int64_t)u));
-    int32_t window = high(((int64_t)HALF * 65536) + times(u, rest) + times(u, rest));   // notes §1
+    int32_t window = w->windowed ? high(((int64_t)HALF * 65536) + times(u, rest) + times(u, rest)) : ONE;   // notes §1, §8
 
     o->out            = sample24(times24(o->carrierLevel, sample24(times(window, wave * 256), 0)), 0);
     return o->out / Q23;
@@ -233,7 +237,7 @@ double z1_vpm_osc_float(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other) {
     double       p      = o->fmodulatorPhase;
     double       x      = ffold(p);
     double       mod    = (w->modulatorWave == 1) ? p : (w->modulatorWave == 2) ? x : (w->modulatorWave == 3) ? ((x >= 0.0) ? 1.0 : -1.0)
-                 : (w->modulatorWave == 4) ? held(other) : fsine(x);
+                 : (w->modulatorWave >= 4) ? held(other) : fsine(x);
 
     o->fcarrierPhase   = wrapped(o->fcarrierPhase + ((w->carrierInc + (FM_TOP_HZ * HZ_STEP * o->fmodulatorLevel * o->fmodulatorLevel * mod)) / Q31));   // notes §7
 
@@ -243,7 +247,7 @@ double z1_vpm_osc_float(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other) {
     double       s      = fsine(y);
     double       wave   = (w->carrierWave == 1) ? shaped : (w->carrierWave == 2) ? y : (w->carrierWave == 3) ? held(256.0 * s) : s;
     double       u      = wrapped(ph + 0.5);
-    double       window = fmin(1.0, 0.5 + (2.0 * u * (1.0 - fabs(u))));
+    double       window = w->windowed ? fmin(1.0, 0.5 + (2.0 * u * (1.0 - fabs(u)))) : 1.0;
 
     o->fout            = held(o->fcarrierLevel * held(window * wave));
     return o->fout;
@@ -251,4 +255,10 @@ double z1_vpm_osc_float(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other) {
 
 void z1_vpm_osc_reset(tZ1VpmOsc * o) {
     memset(o, 0, sizeof(*o));
+}
+
+void z1_vpm_osc_start(tZ1VpmOsc * o, uint32_t phase) {
+    z1_vpm_osc_reset(o);
+    o->modulatorPhase  = (int32_t)phase;
+    o->fmodulatorPhase = o->modulatorPhase / Q31;
 }

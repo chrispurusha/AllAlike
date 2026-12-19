@@ -18,6 +18,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Early: Filter 1 exact; the oscillators and the rest placeholders | Instrument placeholder |
+| Z1Alike | Early, incomplete and approximate (may never be exact without the instrument's own design): Standard, VPM, Resonance and Organ fitted, the other oscillators partly, E.Piano and Bowed String not; no effects or Unison | One program per instance |
 
 ## Across all of them
 

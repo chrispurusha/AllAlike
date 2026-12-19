@@ -32,40 +32,68 @@
 #include "vyVoyager.h"
 
 // notes §1
-#define DATA_OFFSET    (7)
+#define VALUE_MAX    (2097151.0)   // 21 bits
 
+static const uint8_t kHeader[5] = {0xF0, 0x7D, 0x56, 0x59, 0x01};
+
+bool vy_patch_carries(uint32_t id) {
+    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink)
+           && (id != kVyParamHwChannel) && (id != kVyParamMaster) && (id != kVyParamMasterTune) && (id != kVyParamTranspose)
+           && (id != kVyParamControlX) && (id != kVyParamControlXIn) && ((id < kVyParamReceiveCc) || (id > kVyParamCcInLast)) && ((id < kVyParamTouchX) || (id > kVyParamTouchA))
+           && (id != kVyParamTouchGate) && (id != kVyParamOutput) && (id != kVyParamProgram) && (id != kVyParamBank) && ((id < kVyParamPitchBend) || (id > kVyParamSustain));
+}
+
+static long value_at(const uint8_t * dump, uint32_t id) {
+    const uint8_t * b = dump + VY_DUMP_VALUES + (3 * id);
+
+    return ((long)b[0] << 14) | ((long)b[1] << 7) | (long)b[2];
+}
+
+// A parameter the sound is older than keeps its default
 bool vy_patch_from_syx(const uint8_t * data, size_t len, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
-    static const uint8_t header[3] = {0xF0, 0x3E, 0x16};
-
-    if ((len < VY_DUMP_LENGTH) || (memcmp(data, header, 3) != 0) || (data[4] != 0x10) || (data[VY_DUMP_LENGTH - 1] != 0xF7)) {
+    if ((len < VY_DUMP_LENGTH) || (memcmp(data, kHeader, sizeof(kHeader)) != 0) || (data[VY_DUMP_LENGTH - 1] != 0xF7)) {
         return false;
     }
-    const uint8_t *      sound     = data + DATA_OFFSET;
+    uint32_t count = ((uint32_t)data[VY_DUMP_COUNT] << 7) | data[VY_DUMP_COUNT + 1];
 
-    for (int b = 0; b < VY_SOUND_BYTES; b++) {
-        uint32_t id   = gVySoundBytes[b].paramId;
-
-        if (id == VY_SOUND_BYTE_UNUSED) {
-            continue;
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        if (vy_patch_carries(id)) {
+            normalized[id] = (id < count) ? ((double)value_at(data, id) / VALUE_MAX) : gVyParams[id].defaultNormalized;
         }
-        double   span = fmin(127.0, gVyParams[id].plainMax - gVyParams[id].plainMin);   // notes §9: a 14-bit dial from a byte
-        double   v    = (span > 0.0) ? ((double)(sound[b] - gVySoundBytes[b].rawLow) / span) : 0.0;
-
-        normalized[id] = (v < 0.0) ? 0.0 : ((v > 1.0) ? 1.0 : v);
     }
 
-    for (int i = 0; i < VY_DUMP_NAME_LENGTH; i++) {
-        uint8_t c = sound[VY_SOUND_NAME_OFFSET + i];
+    for (int i = 0; i < VY_SOUND_NAME_LENGTH; i++) {
+        uint8_t c = data[VY_DUMP_NAME + i];
 
         name[i] = ((c >= 32) && (c < 127)) ? (char)c : ' ';
     }
 
-    name[VY_DUMP_NAME_LENGTH] = '\0';
+    name[VY_SOUND_NAME_LENGTH] = '\0';
+
+    for (int i = VY_SOUND_NAME_LENGTH - 1; (i >= 0) && (name[i] == ' '); i--) {
+        name[i] = '\0';
+    }
+
     return true;
 }
 
-bool vy_patch_load_file(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
-    uint8_t buffer[512];
+bool vy_patch_same_sound(const uint8_t a[VY_DUMP_LENGTH], const uint8_t b[VY_DUMP_LENGTH]) {
+    if (memcmp(a + VY_DUMP_CATEGORY, b + VY_DUMP_CATEGORY, VY_DUMP_VALUES - VY_DUMP_CATEGORY) != 0) {
+        return false;
+    }
+
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        if (labs(value_at(a, id) - value_at(b, id)) > 2) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// A file's sound, with its category
+static bool file_sound(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1], uint8_t * category) {
+    uint8_t buffer[VY_DUMP_LENGTH + 16];
     FILE *  f   = fopen(path, "rb");
 
     if (f == NULL) {
@@ -74,21 +102,41 @@ bool vy_patch_load_file(const char * path, double normalized[kVyParamCount], cha
     size_t  len = fread(buffer, 1, sizeof(buffer), f);
 
     fclose(f);
-    return vy_patch_from_syx(buffer, len, normalized, name);
+
+    if (vy_patch_from_syx(buffer, len, normalized, name)) {
+        *category = buffer[VY_DUMP_CATEGORY];
+        return true;
+    }
+    *category = (uint8_t)vy_voyager_category(buffer, len);
+    return vy_voyager_from_single(buffer, len, normalized, name) || vy_voyager_from_panel(buffer, len, normalized, name);
+}
+
+bool vy_patch_load_file(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
+    uint8_t category;
+
+    return file_sound(path, normalized, name, &category);
+}
+
+static void init_values(double values[kVyParamCount]) {
+    for (uint32_t i = 0; i < kVyParamCount; i++) {
+        values[i] = gVyParams[i].defaultNormalized;
+    }
 }
 
 bool vy_patch_read_dump(const char * path, uint8_t dump[VY_DUMP_LENGTH]) {
-    double values[kVyParamCount] = {0};
-    char   name[VY_SOUND_NAME_LENGTH + 1];
-    FILE * f                     = fopen(path, "rb");
+    double  values[kVyParamCount];
+    char    name[VY_SOUND_NAME_LENGTH + 1];
+    uint8_t category;
 
-    if (f == NULL) {
+    init_values(values);
+
+    if (!file_sound(path, values, name, &category)) {
         return false;
     }
-    size_t len                   = fread(dump, 1, VY_DUMP_LENGTH, f);
-
-    fclose(f);
-    return (len == VY_DUMP_LENGTH) && vy_patch_from_syx(dump, len, values, name);
+    vy_patch_to_syx(values, NULL, name, dump);
+    dump[VY_DUMP_CATEGORY] = category;
+    vy_patch_address(dump, 1);
+    return true;
 }
 
 int vy_patch_param_byte(uint32_t paramId, double normalized) {
@@ -103,44 +151,34 @@ int vy_patch_param_byte(uint32_t paramId, double normalized) {
     return -1;
 }
 
-// notes §4: the inverse of vy_patch_from_syx - every byte the plug-in models from its parameter, the rest from
-// the dump the sound came from (or zero), and the name
+// notes §4: the inverse of vy_patch_from_syx; the category from the dump the sound came from
 void vy_patch_to_syx(const double normalized[kVyParamCount], const uint8_t * base, const char * name, uint8_t out[VY_DUMP_LENGTH]) {
-    static const uint8_t editBuffer[DATA_OFFSET] = {0xF0, 0x3E, 0x16, 0x7F, 0x10, 0x7F, 0x00};
-    uint8_t *            sound                   = out + DATA_OFFSET;
-    int                  sum                     = 0;
+    int length = (name != NULL) ? (int)strlen(name) : 0;
 
-    if (base != NULL) {
-        memcpy(out, base, VY_DUMP_LENGTH);
-    } else {
-        memset(out, 0, VY_DUMP_LENGTH);
-        memcpy(out, editBuffer, DATA_OFFSET);
-    }
-
-    for (int b = 0; b < VY_SOUND_BYTES; b++) {
-        uint32_t id   = gVySoundBytes[b].paramId;
-
-        if (id == VY_SOUND_BYTE_UNUSED) {
-            continue;
-        }
-        double   span = fmin(127.0, gVyParams[id].plainMax - gVyParams[id].plainMin);   // notes §9: a 14-bit dial from a byte
-        long     raw  = lround(normalized[id] * span) + gVySoundBytes[b].rawLow;
-
-        sound[b] = (uint8_t)((raw < 0) ? 0 : ((raw > 127) ? 127 : raw));
-    }
-
-    for (int i = 0; i < VY_DUMP_NAME_LENGTH; i++) {
-        char c = ((name != NULL) && (i < (int)strlen(name))) ? name[i] : ' ';
-
-        sound[VY_SOUND_NAME_OFFSET + i] = (uint8_t)(((c >= 32) && (c < 127)) ? c : ' ');
-    }
-
-    for (int i = 1; i < VY_DUMP_LENGTH - 2; i++) {
-        sum += out[i];
-    }
-
-    out[VY_DUMP_LENGTH - 2] = (uint8_t)(sum & 0x7F);
+    memset(out, 0, VY_DUMP_LENGTH);
+    memcpy(out, kHeader, sizeof(kHeader));
+    out[VY_DUMP_CATEGORY]   = (base != NULL) ? base[VY_DUMP_CATEGORY] : 0;
+    out[VY_DUMP_COUNT]      = (uint8_t)((kVyParamCount >> 7) & 0x7F);
+    out[VY_DUMP_COUNT + 1]  = (uint8_t)(kVyParamCount & 0x7F);
     out[VY_DUMP_LENGTH - 1] = 0xF7;
+
+    for (int i = 0; i < VY_SOUND_NAME_LENGTH; i++) {
+        char c = (i < length) ? name[i] : ' ';
+
+        out[VY_DUMP_NAME + i] = (uint8_t)(((c >= 32) && (c < 127)) ? c : ' ');
+    }
+
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        double    v = vy_patch_carries(id) ? normalized[id] : gVyParams[id].defaultNormalized;
+        long      k = lround(fmin(1.0, fmax(0.0, v)) * VALUE_MAX);
+        uint8_t * b = out + VY_DUMP_VALUES + (3 * id);
+
+        b[0] = (uint8_t)((k >> 14) & 0x7F);
+        b[1] = (uint8_t)((k >> 7) & 0x7F);
+        b[2] = (uint8_t)(k & 0x7F);
+    }
+
+    vy_patch_address(out, (base != NULL) ? (((base[5] << 7) | base[6]) + 1) : 1);
 }
 
 bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]) {
@@ -157,7 +195,7 @@ bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]) {
 // notes §2
 #define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager" // under $HOME
 #define PRESETS_FOLDER    "Library/Application Support/VoyAlike"                         // beside prefs.txt
-#define PRESETS_FILE      "presets.syx"
+#define PRESETS_FILE      "sounds.syx"                                                   // notes §2: presets.syx held the Pulse 2's format, which loses most of a sound
 #define VOICES_FILE       "voices.txt"                                                   // beside presets.syx
 
 // notes §5: each slot is a seqlock - the main thread writes it, the audio thread copies it and keeps the copy only
@@ -173,6 +211,7 @@ static pthread_once_t   gCacheOnce = PTHREAD_ONCE_INIT;
 // notes §10: the Voyager's own presets, read once from the sounds folder; a slot stored in the plug-in plays instead
 static double           gVoyager[VY_PATCH_SLOTS][kVyParamCount];
 static char             gVoyagerName[VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
+static uint8_t          gVoyagerCategory[VY_PATCH_SLOTS];
 static bool             gVoyagerHave[VY_PATCH_SLOTS];
 static bool             gVoyagerRead;
 static _Atomic bool     gStored[VY_PATCH_SLOTS];
@@ -318,12 +357,8 @@ void vy_patch_address(uint8_t dump[VY_DUMP_LENGTH], int number) {
 void vy_patch_init_dump(int number, uint8_t dump[VY_DUMP_LENGTH]) {
     double values[kVyParamCount];
 
-    for (uint32_t i = 0; i < kVyParamCount; i++) {
-        values[i] = gVyParams[i].defaultNormalized;
-    }
-
+    init_values(values);
     vy_patch_to_syx(values, NULL, "INIT", dump);
-    dump[3] = 0x00;
     vy_patch_address(dump, number);
 }
 
@@ -337,7 +372,7 @@ static void slot_write(int number, const uint8_t dump[VY_DUMP_LENGTH]) {
     (void)vy_patch_from_syx(dump, VY_DUMP_LENGTH, values, gCacheName[i]);
 
     for (int k = (int)strlen(gCacheName[i]) - 1; (k >= 0) && (gCacheName[i][k] == ' '); k--) {
-        gCacheName[i][k] = '\0';           // the dump pads it to 14
+        gCacheName[i][k] = '\0';           // the dump pads it
     }
 
     vy_patch_init_dump(number, init);
@@ -442,7 +477,7 @@ static void cache_read(void) {
 
     if (!gVoyagerRead) {
         gVoyagerRead = true;
-        (void)vy_voyager_read_folder(vy_patch_sounds_folder(), gVoyager, gVoyagerName, gVoyagerHave);
+        (void)vy_voyager_read_folder(vy_patch_sounds_folder(), gVoyager, gVoyagerName, gVoyagerCategory, gVoyagerHave);
         banks_read();
     }
 
@@ -767,14 +802,14 @@ void vy_presets_dump(int number, uint8_t dump[VY_DUMP_LENGTH]) {
 
         vy_voyager_from_bank(gBank[bank], index, values, name);
         vy_patch_to_syx(values, NULL, name, dump);
-        dump[3] = 0x00;
+        dump[VY_DUMP_CATEGORY] = (uint8_t)vy_voyager_bank_category(gBank[bank], index);
         vy_patch_address(dump, index + 1);
         return;
     }
 
     if (!atomic_load(&gStored[i]) && gVoyagerHave[i]) {   // notes §10: as a dump, for the comparisons and a save
         vy_patch_to_syx(gVoyager[i], NULL, gVoyagerName[i], dump);
-        dump[3] = 0x00;
+        dump[VY_DUMP_CATEGORY] = gVoyagerCategory[i];
         vy_patch_address(dump, i + 1);
         return;
     }

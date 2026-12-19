@@ -21,25 +21,32 @@
 
 #include "vyFilter.h"
 
-#define DIAL_TO_VOYAGER        (16383.0 / 127.0)  // notes §1: the panel's 0-127 onto the Voyager's 14-bit control
+#define DIAL_TO_VOYAGER         (16383.0 / 127.0) // notes §1: the panel's 0-127 onto the Voyager's 14-bit control
 
 // notes §2
-#define CORNER_LOG2_AT_MID     (8.88730)          // log2 Hz at 8192; notes §11, §11b
-#define CORNER_OCT_PER_2048    (1.23015)
-#define CORNER_BEND            (-0.00164)
-#define CORNER_CUBE            (-0.00448)
-#define CORNER_LOW_FROM        (-2.0)             // notes §12: below Cutoff 4096 the corner falls faster
-#define CORNER_LOW_CENTS       (14.39)
-#define CORNER_LOW_RATE        (1.621)
+#define CORNER_LOG2_AT_MID      (8.88730)         // log2 Hz at 8192; notes §11, §11b
+#define CORNER_OCT_PER_2048     (1.23015)
+#define CORNER_BEND             (-0.00164)
+#define CORNER_CUBE             (-0.00448)
+#define CORNER_LOW_FROM         (-2.0)            // notes §12: below Cutoff 4096 the corner falls faster
+#define CORNER_LOW_CENTS        (14.39)
+#define CORNER_LOW_RATE         (1.621)
 
 // notes §3
-#define FEEDBACK_PER_2048      (0.662)
+#define FEEDBACK_PER_2048       (0.662)
+#define FEEDBACK_LOSS_PER_HZ    (1.88e-5)         // notes §13: the loop loses gain as the corner rises
+#define LOSS_MEASURED_TOP       (127.0)           // notes §13b: and no more past the dial's top
+
+// notes §14: the corner rises with the feedback, in octaves where the loop rings, by a little less at the top
+#define LIFT_OCT                (0.047)
+#define LIFT_CUBE               (0.00068)
+#define RINGING_FEEDBACK        (4.0)
 
 // notes §4
-#define INPUT_DRIVE            (0.283) // notes §4: the input pair
-#define STAGE_DRIVE            (0.533) // notes §4: each stage
-#define OUTPUT_DRIVE           (0.877) // notes §4: the output VCAs' input, ahead of Volume
-#define STAGE_POLE_LIMIT       (0.33)  // of the rate the stages run at
+#define INPUT_DRIVE             (0.283) // notes §4: the input pair
+#define STAGE_DRIVE             (0.533) // notes §4: each stage
+#define OUTPUT_DRIVE            (0.877) // notes §4: the output VCAs' input, ahead of Volume
+#define STAGE_POLE_LIMIT        (0.33)  // of the rate the stages run at
 
 // notes §5: the other modes are still the Pulse 2's taps on the same ladder, until the Voyager's are measured
 static const double kMix[eVyFilterCount][6] = {
@@ -87,16 +94,7 @@ void vy_filter_init(tVyFilter * f, double sampleRate) {
     f->spacing    = 8192.0;
     f->hpFrom[0]  = NAN;
     f->poles      = 4;
-    f->hzScale    = 1.0;
     vy_filter_set(f, 127.0, 0.0, eVyFilterLp24);
-}
-
-// notes §11a
-void vy_filter_set_scale(tVyFilter * f, double hzScale) {
-    if (hzScale != f->hzScale) {
-        f->hzScale = hzScale;
-        f->gFrom   = NAN;
-    }
 }
 
 // notes §10: the pole switch takes the low-pass from stage 1, 2, 3 or 4 of the same ladder
@@ -110,13 +108,16 @@ void vy_filter_reset(tVyFilter * f) {
 }
 
 void vy_filter_set(tVyFilter * f, double cutoff, double resonance, tVyFilterMode mode) {
-    if (cutoff != f->gFrom) {   // notes §6: worked out again only when it has moved
-        f->G     = tpt_gain(f->hzScale * vy_filter_oscillation_hz(cutoff), f->sampleRate, STAGE_POLE_LIMIT);
-        f->gFrom = cutoff;
-    }
+    if ((cutoff != f->gFrom) || (resonance != f->kFrom)) {   // notes §6: worked out again only when they have moved
+        double hz   = vy_filter_oscillation_hz(cutoff);
+        double x    = ((cutoff * DIAL_TO_VOYAGER) - 8192.0) / 2048.0;
 
-    if (resonance != f->kFrom) {
-        f->k     = vy_filter_feedback(resonance);
+        f->k     = vy_filter_feedback(resonance) / (1.0 + (FEEDBACK_LOSS_PER_HZ * vy_filter_oscillation_hz(fmin(cutoff, LOSS_MEASURED_TOP))));
+
+        double lift = (LIFT_OCT - (LIFT_CUBE * x * x * x)) * fmin(1.0, f->k / RINGING_FEEDBACK);
+
+        f->G     = tpt_gain(hz * exp2(lift), f->sampleRate, STAGE_POLE_LIMIT);
+        f->gFrom = cutoff;
         f->kFrom = resonance;
     }
     memcpy(f->mix, kMix[((int)mode >= 0) && (mode < eVyFilterCount) ? mode : eVyFilterLp24], sizeof(f->mix));

@@ -36,9 +36,10 @@ parts in a million below its word; the floating point settles on it.
 
 ## §4 Inputs
 
-Input Select: OSC 1's sample of the same frame, the feedback bus, or the noise. Sync with OSC 1 follows OSC 1's
-phase rather than its sample, so the slave restarts once per OSC 1 cycle whatever OSC 1's wave; with F.B. or Noise
-it follows that signal's upward zero crossings. The instrument's feedback bus comes from its mixer, which ProphAlike
+Input Select: OSC 1's sample of the same frame, the feedback bus, or the noise. Sync with a
+Standard OSC 1 follows its phase rather than its sample, so the slave restarts once per OSC 1 cycle whatever the wave;
+with a VPM or Comb OSC 1 it follows the sample itself (read on the reference for both, 2026-12-17), so a deeply
+modulated VPM restarts the slave many times a cycle. With F.B. or Noise it follows that signal's upward zero crossings. The instrument's feedback bus comes from its mixer, which ProphAlike
 does not have yet: F.B. is the voice's last filtered sample, the nearest it has.
 
 ## §5 Floating point
