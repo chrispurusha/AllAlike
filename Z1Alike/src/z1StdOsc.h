@@ -71,5 +71,6 @@ double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w);
 
 // the phase both arithmetics start a note from
 void z1_std_osc_reset(tZ1StdOsc * o);
+void z1_std_osc_restart(tZ1StdOsc * o);   // voices notes §70: Osc Reset - the phase alone; the form glides on
 
 #endif // __Z1_STD_OSC_H__

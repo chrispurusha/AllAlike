@@ -23,73 +23,95 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define Z1_ARP_PATTERNS             (10)  // UP, DOWN, ALT1, ALT2, RAND, PAT1-PAT5
+#define Z1_ARP_PATTERNS             (20)  // UP, DOWN, ALT1, ALT2, RANDOM, U1-1 .. U3-5
 #define Z1_ARP_FIRST_USER           (5)
-#define Z1_ARP_RECORD               (128) // notes §2: one pattern, as the instrument stores it
-#define Z1_ARP_STEPS                (24)
+#define Z1_ARP_RECORD               (256) // notes §2: one pattern, as the instrument stores it
+#define Z1_ARP_STEPS                (36)
+#define Z1_ARP_STEP_BYTES           (6)
+#define Z1_ARP_TONES                (10)
 #define Z1_ARP_KEYS                 (32)
-#define Z1_ARP_PENDING              (64)
+#define Z1_ARP_PENDING              (128)
 #define Z1_ARP_TICKS_PER_QUARTER    (24.0)
+#define Z1_ARP_RESOLUTIONS          (6)   // 16T, 16, 8T, 8, 4T, 4
 
 // notes §2: where each setting sits in a record
 enum {
-    kZ1ArpName     = 0,  // 16 characters
-    kZ1ArpStepBase = 17, // 0..5: 1/4, 1/4 triplet, 1/8, 1/8 triplet, 1/16, 1/16 triplet (notes §3)
-    kZ1ArpSort     = 18,
-    kZ1ArpBottom   = 19,
-    kZ1ArpTop      = 20,
-    kZ1ArpVelocity = 21, // 1..127, 128 the key's own, 129 each step's
-    kZ1ArpVelInt   = 23, // signed
-    kZ1ArpGate     = 24, // 0..100 %, 101 each step's
-    kZ1ArpGateInt  = 26, // signed
-    kZ1ArpType     = 27, // user patterns: As Played, As Played (Fill), Running Up, Up & Down
-    kZ1ArpOctAlt   = 28, // user patterns: Up, Down, Up & Down
-    kZ1ArpSteps    = 32  // 24 x (offset signed %, tone 0 off / 1..12 / 13 loop, velocity, gate %)
+    kZ1ArpName      = 0,  // 16 characters
+    kZ1ArpKind      = 16, // 0-4 the fixed patterns, 5 a user pattern
+    kZ1ArpSort      = 18,
+    kZ1ArpTop       = 19, // the scan zone
+    kZ1ArpBottom    = 20,
+    kZ1ArpVelocity  = 21, // 1..127, 128 the key's own, 129 each step's
+    kZ1ArpGate      = 24, // 0..100 %, 101 each step's
+    kZ1ArpSwing     = 27, // signed, -50..50 %
+    kZ1ArpLength    = 29, // 1..36
+    kZ1ArpType      = 30, // As Played, Fill, Running Up, Up & Down
+    kZ1ArpOctMotion = 31, // Up, Down, Both, Parallel
+    kZ1ArpSteps     = 40  // 36 x Z1_ARP_STEP_BYTES
+};
+// notes §2: a step's bytes
+enum {
+    kZ1ArpStepTonesHigh = 0,   // tones 8-9
+    kZ1ArpStepTonesLow  = 1,   // tones 0-7
+    kZ1ArpStepPitch     = 2,   // signed semitones
+    kZ1ArpStepFlam      = 3,   // signed
+    kZ1ArpStepVelocity  = 4,   // 1..127, 128 the key's own
+    kZ1ArpStepGate      = 5    // 0 off, 1..100 %, 101 legato
 };
 #define Z1_ARP_VELOCITY_KEY     (128)
 #define Z1_ARP_VELOCITY_STEP    (129)
 #define Z1_ARP_GATE_STEP        (101)
-#define Z1_ARP_TONE_LOOP        (13)
+#define Z1_ARP_GATE_LEGATO      (101)
 
 extern const uint8_t gZ1ArpFactory[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
 
-// What the arpeggiator plays from, this block
+// What the arpeggiator plays from, this block - the program's settings and the selected pattern
 typedef struct {
     bool            on;
-    int             pattern;   // 0..9
-    const uint8_t * record;    // that pattern's record
-    int             octaves;   // 1..4
+    int             pattern;      // 0..19
+    const uint8_t * record;       // that pattern's record
+    int             octaves;      // 1..4
     bool            latch;
     bool            keySync;
-    double          velocityControl;   // the assigned controllers, 0..127 (notes §8)
-    double          gateControl;
+    bool            synced;       // the host plays: the grid is its song position (notes §3)
+    int             resolution;   // 0..5
+    int             velocityKnob; // -127..127, 0 the pattern's own (notes §8)
+    int             gateKnob;
+    int             timing;       // notes §12: 0 exact, 1 the Z1's latency, 2 its jitter, 3 both
+    double          ticksPerMs;
 } tZ1ArpSettings;
 
 // tick: when, on the caller's clock; velocity 1..127, 0 for a note-off
 typedef void (*tZ1ArpEmit)(void * user, double tick, int note, int velocity);
 
+// a note a step has decided on, waiting for its onset (notes §10: a flam delays it)
 typedef struct {
-    uint8_t  key[Z1_ARP_KEYS];   // in the order they came
-    uint8_t  keyVelocity[Z1_ARP_KEYS];
-    bool     keyHeld[Z1_ARP_KEYS];
-    int      keyCount;
-    bool     running;
-    double   nominal;    // the next step's place on the grid, in ticks
-    double   onset;      // and when it sounds, its offset applied
-    bool     played;     // preset patterns: the place last played (notes §4)
-    bool     down;       //   ALT: going down, counted from the top
-    bool     turn;       //   ALT: its last note played, the next step turns round
-    int      octave;
-    int      place;      //   the key counted from that end
-    int      step;       // user patterns: the step, and how many passes made (notes §5)
-    uint32_t pass;
-    uint16_t random;     // notes §6
-    int      pendingNote[Z1_ARP_PENDING];
-    double   pendingOff[Z1_ARP_PENDING];
-    int      pendingCount;
+    int    note, velocity, tone;
+    double on, off;
+    double at;   // the onset before any lateness (notes §12)
+} tZ1ArpScheduled;
+
+typedef struct {
+    uint8_t         key[Z1_ARP_KEYS]; // in the order they came
+    uint8_t         keyVelocity[Z1_ARP_KEYS];
+    bool            keyHeld[Z1_ARP_KEYS];
+    int             keyCount;
+    double          origin;  // the grid's step 0, in ticks (notes §3)
+    double          cursor;  // every step before this has played
+    int64_t         base;    // the grid step a user pattern's step 1 fell on (notes §7)
+    bool            restart; // Key Sync: the next step starts the pattern again
+    uint32_t        place;   // fixed patterns: the position counter (notes §4)
+    uint16_t        random;  // notes §6
+    uint32_t        noise;   // notes §12
+    int             pendingNote[Z1_ARP_PENDING];
+    double          pendingOff[Z1_ARP_PENDING];
+    int8_t          pendingTone[Z1_ARP_PENDING]; // a legato step's tone, held until that tone plays again (notes §9)
+    int             pendingCount;
+    tZ1ArpScheduled scheduled[Z1_ARP_PENDING];
+    int             scheduledCount;
 } tZ1Arp;
 
-void z1_arp_reset(tZ1Arp * a);
+void z1_arp_reset(tZ1Arp * a, double now);
 // A key the arpeggiator takes, at tick now (notes §7)
 void z1_arp_key(tZ1Arp * a, const tZ1ArpSettings * s, int note, int velocity, bool down, double now, tZ1ArpEmit emit, void * user);
 // Plays everything due before tick to
@@ -98,5 +120,6 @@ void z1_arp_advance(tZ1Arp * a, const tZ1ArpSettings * s, double to, tZ1ArpEmit 
 void z1_arp_stop(tZ1Arp * a, double now, tZ1ArpEmit emit, void * user);
 void z1_arp_shift(tZ1Arp * a, double ticks);
 void z1_arp_unlatch(tZ1Arp * a);
+double z1_arp_step_clocks(int resolution);
 
 #endif // __Z1_ARP_H__

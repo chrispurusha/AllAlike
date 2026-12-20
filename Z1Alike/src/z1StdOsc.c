@@ -219,3 +219,8 @@ double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w) {
 void z1_std_osc_reset(tZ1StdOsc * o) {
     memset(o, 0, sizeof(*o));
 }
+
+void z1_std_osc_restart(tZ1StdOsc * o) {
+    o->phase  = 0;
+    o->fphase = 0.0;
+}

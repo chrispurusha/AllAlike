@@ -32,7 +32,11 @@ Prophecy ("the instrument" there); a section headed "The Z1's ..." is where the 
 
 ### Shared with ProphAlike, not yet checked against the Z1
 The Comb, Cross and Sync oscillators, Brass, Reed and Pluck, the sub oscillator and noise, the mixer, both filters,
-the EGs and LFOs, the pitch section, the amp, the effects and the arpeggiator. They play with the Prophecy's laws.
+the EGs and LFOs, the pitch section, the amp and the effects. They play with the Prophecy's laws.
+
+### The arpeggiator (arp notes)
+The Z1's own since 2026-12-20: its 20 patterns in its 256-byte records, polyphonic, the grid, gate, swing and velocity
+traced off the Z1 under MIDI clock, the rest from its manual. A program brings its arpeggiator settings.
 
 ### Not built
 The Resonance, Organ, E.Piano and Bowed oscillators and VPM Type 1: a program using one plays a Standard saw in its

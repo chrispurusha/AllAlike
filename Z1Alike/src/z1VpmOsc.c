@@ -94,9 +94,9 @@ tZ1VpmOscWords z1_vpm_osc_words(const tZ1VpmOscSound * s, double increment, doub
     w.windowed       = s->shapeType != 0;
     w.shape          = (w.windowed ? SHAPE_FLOOR : SHAPE_ONE) + (level(s->tableShape, s->shapeLfoAmount, m->shapeLfo, s->shapeAmount, m->shapeSource, s->shapeAmount2, m->shapeSource2)
                                                                  * (w.windowed ? SHAPE_STEP : SHAPE_ONE_STEP));
-    w.feedback       = (int32_t)(((int64_t)HALF * dial(s->feedback, 0, 99)) / 99);   // notes §2
+    w.feedback       = (int32_t)(((int64_t)HALF * dial(s->feedback, 0, 99)) / 99); // notes §2
     w.carrierWave    = dial(s->carrierWave, 0, 3);
-    w.modulatorWave  = dial(s->modulatorWave, 0, 7);   // notes §10: 4-7 an input, chosen by the voice
+    w.modulatorWave  = dial(s->modulatorWave, 0, 7);                               // notes §10: 4-7 an input, chosen by the voice
     return w;
 }
 
@@ -261,4 +261,13 @@ void z1_vpm_osc_start(tZ1VpmOsc * o, uint32_t phase) {
     z1_vpm_osc_reset(o);
     o->modulatorPhase  = (int32_t)phase;
     o->fmodulatorPhase = o->modulatorPhase / Q31;
+}
+
+void z1_vpm_osc_restart(tZ1VpmOsc * o, uint32_t phase) {
+    o->carrierPhase    = 0;
+    o->fcarrierPhase   = 0.0;
+    o->modulatorPhase  = (int32_t)phase;
+    o->fmodulatorPhase = o->modulatorPhase / Q31;
+    o->out             = 0;
+    o->fout            = 0.0;
 }

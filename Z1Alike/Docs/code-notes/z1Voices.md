@@ -31,8 +31,8 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
 ## §8 When the oscillators restart
-A note on a silent voice (§46) starts its oscillators afresh: the Standard oscillators' phases from zero (unless the
-oscillators run free), and the Mod, Sub, VPM and Reed oscillators reset. A note on a voice still sounding - a
+A note on a silent voice (§46) starts its oscillators afresh - except the Standard oscillators and the Sub, which
+run on through the silence (§71) - and the Mod, VPM and Reed oscillators reset. A note on a voice still sounding - a
 retrigger, or a new note in a release - leaves every oscillator running where it is, so the wave does not jump
 mid-cycle. Restarting a sounding voice's oscillators was the skeleton's rule and thumped on every such note.
 
@@ -502,7 +502,8 @@ every other source does.
 The shapers hold each oscillator to a word (±1, a full-scale saw), which suits every oscillator but the Resonance,
 the Ring and the Comb: all go past a full saw on the Z1 without clipping (z1ResonOsc §5, z1ModOsc §7, z1CombOsc §11,
 §15); the Comb's `COMB_HEADROOM` is above its whole output range. The Bowed's `Z1_BOWED_HEADROOM` lets its peaking band
-lift it past a word as the Z1 does (z1BowedOsc §10). Their output enters
+lift it past a word as the Z1 does (z1BowedOsc §10), and the Pluck's `Z1_PLUCK_HEADROOM` keeps its unclipped string
+whole (z1PluckOsc §17b). Their output enters
 the shapers divided by `RESON_HEADROOM` or `Z1_MOD_RING_HEADROOM` and is multiplied back after them, so it passes
 unclipped; a shaper working on it sees it that much smaller.
 
@@ -546,8 +547,16 @@ stood at phases 0.850, 0.254 and 0.760 - 0.504 to 0.509 cycles a second between 
 phase 0 as the program landed). So an Off LFO is not at a random place when a program is played straight after it is
 chosen: Digi Morphious (A130, B040), whose LFO2 sweeps both filters over 7.7 s, is silent for its first 1.7 s on the
 Z1 when the note comes 5.9 s after the program, and our engine, starting the LFO at the note, was 13 dB quiet. Here
-`z1_voices_lfos_restart()` runs with every program load, and the plug-in keeps ticking the idle voices' LFOs while
+`z1_voices_program_arrived()` runs with every program load, and the plug-in keeps ticking the idle voices' LFOs while
 it sleeps (z1Plugin notes §21); A130 and B040 then come within 0-6 dB.
+
+An LFO with MIDI Sync on is the exception (measured on the Z1 2026-12-19, Deep Sync Lead A036, whose LFO 1 at Base 4 x
+Time 8 sweeps both filters shut once a cycle): nothing restarts it - not a program arriving, not a second write of
+the same program, not a note, not a MIDI Start. It counts clock ticks from wherever it was. On its internal clock the
+cycle took 13.125 s (the instrument's tempo at about 146 BPM); on an external clock it took 16.0 s at 120 BPM and
+10.67 s at 180, which is Base x (Time + 1) = 32 beats, as modulators notes §11 has it, and when the clock stopped for
+half a second it stopped with it and carried on. So `z1_voices_program_arrived()` leaves the synced LFOs where they
+are, and they run on at the host's tempo.
 
 ## §59 Unison (2026-12-17)
 A note plays on the program's Unison voices (2, 3 or 6, with Unison on), in poly and mono alike. Measured on the Z1
@@ -586,6 +595,10 @@ Y + its positive half, X - and Y - its negative half turned positive. The knobs 
 Read on the Z1 through OSC 1's pitch on a dry one-oscillator program (Mod1 at +50), CC#16 and 17 stepped from 0 to 127: all six
 sources land within 0.04 semitone of this at every step (X+ at 127 5.71 against 5.75, X- at 0 5.74, X +/- at 0 -5.77), so the law is linear
 over (CC - 64) / 63, whatever the program's effects (2026-12-18).
+
+The pad is read as a whole CC, and its two parameters rest at 64 (2026-12-19). They rested at 0.5, CC 63.5, an axis of
+-0.008: small, but a time modulation reads it through the EG's time steps, and an added preset (Wind Chimes, Amp EG
+Time by Y +/- at +37) decayed at 44 dB a second instead of 35 (the Z1's 32).
 
 ## §60 The Reed's and Brass's stages after the model (2026-12-17)
 
@@ -727,3 +740,79 @@ whatever played last. A legato note that does not restart (§42) still strikes n
 LFO1's Fade In is program byte 107, which the Z1's own parameter list leaves unnamed between LFO1's Frequency Mod2
 and Amplitude Mod; the other three LFOs' sit at the same place (118, 129, 140). It was not read until 2026-12-19, so
 LFO1 always started at full depth; 48 factory programs set it (6 to 73).
+
+## §70 Osc Reset (GLOBAL, 2026-12-19)
+A plug-in setting, OFF by default; the same as ProphAlike's. OFF is §8 exactly: a voice from silence restarts its
+oscillators (unless Osc Trigger is set to run them free), and a sounding voice runs on, as the Z1 does. OFF renders
+byte-identical to a build without the declicks (52 renders: all 13 OSC1 types, with Anti-alias On and Off, FLOAT and
+FIXED, repeated notes into tails and a chord).
+
+ON (the owner, for a bass that starts the same every time): every note that restarts a voice starts its oscillators'
+phases where a voice from silence would start them, sounding or not. That covers a poly note, a
+Same Note Piano restrike, a stolen voice and a mono retrigger, but not a legato note.
+
+What `oscs_restart()` restarts:
+- both Standard oscillators' phases (`z1_std_osc_restart()`; Wave Form's glide runs on);
+- the other waves' `phase[]`;
+- the sub, at `subStart` (§67);
+- the unison voices' random starts, drawn again (§59);
+- both MOD oscillators' Sync, Ring and Cross phases and Sync's last master sample, with Cross at its start (modOsc
+  notes §8);
+- the organ bars' phases, the random starts drawn again (z1OrganOsc notes §1);
+- both VPM oscillators' carrier phase, a modulator phase drawn again (vpmOsc notes §9), and their last output sample.
+
+It leaves every level and glide alone, as well as the percussion, the Resonance, E.Piano, Comb, Brass, Reed, Pluck
+and Bowed oscillators (whose strike is §68's either way), the filters, the envelopes and the low-pass's history
+(§17). Clearing that history on a sounding voice would cut its output off, so it is cleared from silence only, as
+before. `phase_restarts()` says which oscillators move, in `render_sub_block()`'s order.
+
+The restart is a jump mid-cycle, so each oscillator that moved runs through SynthLib's declick (`synthlibDeclick.h`),
+marked only by a restart this switch made (`oscRestart`, read once a sub-block):
+- at four times the rate before the low-pass for the oversampled oscillators (Anti-alias On, `declickFast`);
+- at the engine's rate for the rest (`declick`);
+- on the sub (`subDeclick`).
+
+Every declick runs on every sample, the unused one too, so none holds a stale last sample.
+
+Measured 2026-12-19 on the plug-in's starting program (OSC1 STANDARD, Amp EG Release 70, effects bypassed). Key 40
+was struck every 0.35 s for 0.25 s, so each note landed in the last one's release, at 48 kHz. "ON undeclicked" is a
+build with the marks removed. The HF column is the energy above 8 kHz in the 2 ms after the note, against a steady
+2 ms:
+
+| | largest step within 2 ms | HF |
+|---|---|---|
+| OFF | 0.069 | +2.6 dB |
+| ON | 0.039 | -17.3 dB |
+| ON undeclicked | 0.114 | -5.4 dB |
+
+The wave's own largest step is 0.066. With Anti-alias Off: +3.8, -17.1 and +11.6 dB. Struck again in a tail, the same
+note's first 50 ms correlate 0.75 ON against -0.09 OFF. What still differs ON is the old note's tail under the new one
+and the amp, which by default starts from where the release had reached (§48).
+
+On VPM, Sync and Organ at their defaults, the undeclicked restart leaves a step of 0.08-0.11 and +15 to +19 dB of HF.
+The declick takes it to 0.003 and -4 to -5 dB, and the same note correlates 0.61-0.68 ON against -0.6 to -0.7 OFF.
+CROSS MOD changes least, correlating 0.23 ON, because its depth's glide and OSC 2's input run on.
+
+## §71 The Standard oscillators run on through silence (2026-12-20)
+On the Z1 a note does not restart OSC 1 and OSC 2 when they are Standard oscillators: they run on, voice by voice,
+from the program's arrival, and a note takes them wherever they have got to. Two saws 8 cents apart (Fine +3 and -5,
+flat amp, key 60, three 3 s notes 3.8 s apart) beat at 1.19 Hz and dip at 0.32, 0.76 and 0.36 s into the three notes:
+the second is 0.52 of a beat later than the first and the third 9.04 beats later, as they would be had the two never
+stopped (0.43 s and 0.04 s predicted). The Sub runs on with them, which is why its offset from OSC 1 is one for a
+program's arrival at every key (§67). Fine Tune is in cents, as here: 50 cents beat at 7.50 Hz, 8 cents at 1.16-1.21.
+
+`oscs_run_on()`: a voice starting from silence moves both Standard oscillators' phases and the Sub's on by its step
+times the engine samples since it last ran (`ranTo`), or since the program arrived (`arrivedAt`) for a voice not run
+since, starting then from 0 for the oscillators and §67's start for the Sub; the unison voices keep their own draws
+(§59). The step is the new note's, which is the instrument's only for a repeated key: what an idle voice's pitch is
+between two different notes has not been measured. The engine clock (`now`) counts samples rendered and idle alike, so
+the bank renders, which play LEAD seconds after the arrival as the captures did, start each note where the Z1 did.
+Osc Reset (§70) still restarts them every time.
+
+Until then every note began both at phase 0, at the top of their beat. Pad of Warmth (Fine +3/-5) dipped 11 dB at
+0.35 s where the Z1 rises through its attack; now within 5 dB throughout. The Prophecy's Osc Trigger (Percussive /
+Ensemble), which no Z1 program sets and which left every program at Percussive, is no longer read or shown.
+
+Two Standard saws mixed at 70 each (near full scale together) on the Z1 also fall silent for about 40 ms every
+0.204 s, at any detune; at 40 each, or one alone, they do not. Not modelled; see todo.
+

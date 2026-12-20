@@ -37,6 +37,8 @@ int z1_patch_read_file(const char * path, uint8_t(*singles)[Z1_SINGLE_LENGTH], i
 // notes §3: the parameters a Single carries, to normalized values; the others keep theirs
 void z1_patch_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normalized[kZ1ParamCount]);
 void z1_patch_name(const uint8_t single[Z1_SINGLE_LENGTH], char name[Z1_SINGLE_NAME_LENGTH + 1]);
+void z1_patch_arp_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normalized[kZ1ParamCount]); // notes §20
+void z1_patch_arp_to_single(const double normalized[kZ1ParamCount], uint8_t single[Z1_SINGLE_LENGTH]);
 
 // notes §4: the parameters back over base (NULL: zeros), with the name
 void z1_patch_to_single(const double normalized[kZ1ParamCount], const uint8_t * base, const char * name, uint8_t out[Z1_SINGLE_LENGTH]);

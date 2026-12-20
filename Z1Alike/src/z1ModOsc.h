@@ -77,5 +77,6 @@ double z1_mod_osc_fixed(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOsc
 double z1_mod_osc_float(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOscInputs * in);
 
 void z1_mod_osc_reset(tZ1ModOsc * o);
+void z1_mod_osc_restart(tZ1ModOsc * o);   // voices notes §70: Osc Reset - the phases as a start leaves them; the depth glides on
 
 #endif // __Z1_MOD_OSC_H__

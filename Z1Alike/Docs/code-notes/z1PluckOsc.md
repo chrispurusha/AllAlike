@@ -30,6 +30,16 @@ the new pulse is added to what rings. A voice starting from silence starts with 
 smoothers (§4) start a voice's first note on its lengths; after that they glide to each new note's lengths at
 1/128 a sample (about 2.7 ms).
 
+## §3a A voice from silence starts on its gain and dispersion (2026-12-20)
+The loop's gain and the dispersion are smoothed one-pole from the host's words, a time constant of about 160 samples.
+They started from 0 on a voice from silence, so the string's gain took some 20 ms to reach its word, and a push in a
+note's first milliseconds mostly died in the string. The faster the edge, and the higher the key, the more of the push
+was lost: at key 72 (Position 25, Curve Down 30) an Up of 99 came out 9 dB under the Z1 and an Up of 20 8 dB over it,
+where the Z1's level rises 13 dB from one to the other. A synthetic pulse fed 6 or 20 ms into the note sounded 15-17 dB
+louder than the same pulse at the start. The instrument's voice keeps its smoothers running between notes, so a voice
+from silence already sits on its words; they now start there, as the lengths do (§3). The Up sweep then sits within
+2 dB of the Z1 from Up 20 to 99 at keys 48, 60 and 72, and the strike's and the noise's gains were fitted again (§17h).
+
 ## §4 The string
 The loop: line A, read at its whole length and one more and joined by a first-order allpass (coefficient
 (1 - f/2)(1 - f) for a fraction f, an approximation of (1 - f)/(1 + f)); the loss low-pass,
@@ -44,6 +54,25 @@ The mixer's noise (after its own Noise LPF, z1Voices notes §32) times D9, throu
 filter: low-pass += DE x band-pass; high-pass = in - low-pass + DF x band-pass (DF = minus the damping); band-pass
 += DE x high-pass. DA's top byte is the address of the output taken: DD low-pass, DB high-pass, DC band-pass.
 That output times D7 is the noise; D8 is the pulse's own level.
+
+
+## §5a A filtered noise generator feeds the string as filtered (2026-12-19)
+The noise above is the program's own (§5), and it matched the Z1 wherever the noise generator was at Thru or Low Pass.
+An added preset (Wind Chimes, Noise 70) set its noise generator to High Pass at Cutoff 98, Trim 50, and there the Z1's
+Pluck carried 10-20 dB more from 4 to 20 kHz than here, for the whole note. Taken on the plain Pluck at Noise 75
+with only the generator's settings changed (Thru, Trim 99, Cutoff 99 to High Pass, Trim 50, Cutoff 98), the Z1's
+Pluck noise rose 6 dB from 1.5 to 20 kHz and fell 3 dB below; here it did not move. So the Pluck hears the generator
+after its filter: at High Pass and Band Pass `generator` (the voice's noise as the mixer hears it, z1Voices notes §51)
+replaces the program's noise, and as Thru reaches the mixer at a quarter, the noise is taken four times up
+(`GENERATOR_GAIN`) once past the Pluck's own noise filter, so the filter keeps its headroom. At Thru and Low Pass the
+program's own noise stays: fed the same way it came out 4-7 dB bright at 14-20 kHz there, against takes the program's
+noise already matched.
+
+Against the hybrid take the top bands then sit within 2 dB (they were 7-10 dB short). Over the 19 added Pluck takes
+the mean gap went from 2.99/4.16/10.62 to 2.79/4.12/9.47 (with §17g); the factory Plucks and the 98 takes did not
+move. FLOAT clips the noise's feed to a word as the fixed path does; on the hottest take (the hybrid) it still runs
+2.8 dB above FIXED. Wind Chimes itself stays 5-19 dB short above 4 kHz after its first 6 ms wherever Inharmonicity 94,
+its higher octave and String Position 26 combine.
 
 ## §6 The attack pulse
 A ramp E2 runs from E4 (0) up by E1 a sample to the top; the pulse E7 climbs by E1 with it and, once the ramp has
@@ -68,8 +97,8 @@ rounding only: 33-40 dB below the signal over a struck second.
 
 Each control moves only its own words, read off a sweep of every control at several keys and velocities. A dial's
 value `v` reads as `L(v) = v/99`, with 50 exactly a half. A Velocity Control `c` scales its dial by
-`1 - L(c)(1 - h)` when positive and `1 - L(|c|)h` when negative, where `h` is the velocity cubed (for Position, to the
-sixth power).
+`1 - L(c)(1 - h)` when positive and `1 - L(|c|)h` when negative, where `h` is the velocity (for Position, squared;
+it was cubed and to the sixth power until §17j).
 
 | Word | Law |
 |---|---|
@@ -82,9 +111,9 @@ sixth power).
 | E1 curve up | `1/2048 + (1/4 - 1/2048) L(up) x vel` |
 | E5 curve down | `-(1/4096 + 0.125237 (L(down) x vel)^2)` |
 | E6 edge | `1/128 + (3/4 - 1/128) L(edge)^3` |
-| E9 loss | `1 - loss`, where loss = `L(loss) + L(track)(pitch - 88)/128 + modulation`, clipped to 0..1 |
-| CB dispersion | `L(inharm) + L(track)(pitch - 88)/128`, clipped to 0..0.95 |
-| C8 gain | `-(1 - (1 - L(decay))^2 + L(track)(64 - key) x 2/127)` held; `-(L(release)^3 + ...)` released |
+| E9 loss | `1 - loss`, where loss = `L(loss) + L(track)(pitch - 84)/128 + modulation`, clipped to 0..1 (§10a) |
+| CB dispersion | `L(inharm) + L(track)(pitch - 84)/128`, clipped to 0..0.95 |
+| C8 gain | `-(1 - (1 - L(decay))^2)` held, `-L(release)^3` released, raised to the period's power times the track's rate (§10a, §12) |
 | C0, C4 lengths | the period less 3 samples, the loss filter's delay and four allpass delays, split by Position (capped at 255/256) |
 | E0 gate | full scale while held, 0 after |
 
@@ -99,6 +128,25 @@ by 2 samples). `kLossDelay` and `kAllpassDelay` are the host's own values at eac
 lengths then land within a sample, and within 2 at the top of Inharmonicity.
 
 **The period stops at 5870 samples**, a little below 8 Hz; lower keys play that.
+
+## §10a The Keyboard Tracks turn about middle C (2026-12-19)
+The added Pluck presets brought the Decay track out: Phretless, Dyna Slap Bass and Finger Bass (Decay 78-85 with a Decay
+Keyboard Track of +20 to +99) fell 2-3 times faster at key 60 on the Z1 than here, where the track pushed the gain to 1
+and held the note. A sweep on the plain Pluck (Position 50, Decay 60/80/90 against tracks of -99 to +99, keys 36-84)
+settled it: at key 60 every track leaves the decay rate where it was, so the tracks turn about key 60, not 64; and a
+track does not add to the gain but scales the decay rate, by `2^(octaves x 0.912 (1 - e^(-1.525 L(track))))` from key
+60 - 1.64 times an octave at +99, 1.40 at +50, 0.48 at -50, near 0.1 at -99 - and no more than about 9 times. Decay's
+own curve is unchanged (Decay 60, 80 and 90 at track 0 land within 1 dB/s at every key). The rates now land within
+1-2 dB/s of the Z1 at every key and track of the sweep. Release and its track take the same law, not yet measured.
+
+The Loss track was off the same way: on the scale of the pitch the Pluck sees (two octaves above the key) it crossed
+at 88, which is key 64; the Z1's Damping 94 decays at 53 dB/s at key 60 with a track of 0 and of +87 alike, so it
+crosses at 84. Inharmonicity's track takes the same point, not yet measured.
+
+Over the 14 added Pluck presets the mean gap went from 4.0/6.6/7.0 dB (early, late, harmonics) to 2.9/4.9/5.5;
+the factory Pluck programs and the excitation takes are unchanged. Still open: Decay 90 at keys 72 and 84 decays at
+0.4-0.8 dB/s on the Z1 whatever the track (2.4 here, and 2.3 on the Z1 at lower keys); the Loss track's slope away from
+key 60 (Damping 50 with +87 decays 12.5 dB/s at key 84 on the Z1, 5.6 here).
 
 ## §11 Held a tick
 The host makes the Pluck's words once per control tick, as the instrument's host does, and the program holds them
@@ -132,6 +180,54 @@ key 84 ours still falls 2-3 times faster (8 against 3 dB a second at Damping 40)
 than the Z1's.
 
 
+## §12b The gain word's loss comes in steps (2026-12-19)
+At Decay 90 the Z1's note falls 2.3 dB a second at keys 36, 48 and 60, and not at all at 72 and 84 - whatever its
+Keyboard Track, even +99, which elsewhere makes high notes fall several times faster; at Decay 80 with a track of -99
+it likewise holds at 72 and 84. Decay 90 at key 72 asks for a loss of 5.3e-4 a pass, at 60 1.06e-3, Decay 80 at 84
+1.07e-3 and at 72 2.05e-3; the ones under about 1e-3 are the ones that do not fall. So the loss a pass is cut down to
+whole steps of 1/1024 (`LOSS_STEP`), and the rate set before the cut is 12% higher (`GAIN_RATE` 31.9, was 28.5),
+which the cut takes back on average. The Decay sweep (Decay 60, 80 and 90 with tracks of -99 to +99, keys 36-84) then
+lands within 1-2 dB a second everywhere, the notes that hold included; the 98 takes, the factory Pluck programs and
+the added presets are unchanged within 0.3 dB.
+
+## §12a Damping by key, measured (2026-12-19)
+Damping 40, 60, 70, 75, 80, 84, 88, 92 and 96 at keys 30-90 in sixes (Decay 99, Position 50, no track) show two things
+§12's law missed. Above key 66 the Z1 loses more as the key rises than the law did: at Damping 60-75 about 2.3-2.7
+times §12's rate by key 90, at 80 1.8 times, at 88 the same, at 92 half. `high_slope()` gives those doublings over the
+two octaves above key 66, by L, and scales the low-pass's strength by them. And below a key that rises with Damping -
+about key 30 at Damping 75, 35 at 80, 41 at 84, 47 at 88, 53 at 92, 59 at 96 - the Z1's note dies within a fraction
+of a second, where at Damping 60 it rings at every key. Ours adds that cliff as a loss in dB a second at the
+fundamental, `94 x 2^((cliff - key) / 2.3)`, turned into the low-pass's strength.
+
+On the sweep the rates now land within a factor of 1.6 (rms over Damping 60-92, the dead notes counted as at least 60
+dB a second), where §12's law was 3.2 times off. The Keyboard Track sweep (Damping 60, 80 and 88 with tracks of -99 to
++99) then follows with no change to the track: a track moves the Damping by `L(track)(pitch - key 60)/128`, and the
+Z1 decays as at that Damping.
+
+Tried and left: solving the low-pass so the fundamental (or the harmonic nearest 150 Hz) falls at the Z1's measured
+rate. The rates came right, but the program's one-pole loses its upper harmonics as the frequency squared where the
+Z1's lose as its 1.1-1.5th power, so a law set by the fundamental took the factory Pluck programs' harmonics from 3.4
+to 8.9 dB off; §12's law, set on the harmonics, keeps them.
+
+Over the 14 factory Pluck programs the mean gap went from 2.8/3.3/3.4 dB to 2.7/2.8/4.1 (Sassy Squares' harmonics -5
+to -13: Damping 88 an octave and a fifth down, at the cliff's edge); over the 14 added presets from 3.0/3.1/5.6 to
+2.8/2.6/5.4. Mute Guitar (Damping 94, track +87, an octave down) went from 8/20 dB loud to 4.5/10 quiet.
+
+
+## §12c The top of the Damping dial (2026-12-19)
+Above Damping 88 §12a's law fell 1.3-4 times too fast at keys 60-84. From key 66 to 90 the Z1's rate rises by about
+3.2 doublings at Damping 88, 2.8 at 92 and 1.8 at 96, where the law gave 2.8, 1.9 and 1.0, and it starts lower.
+`high_slope()` now runs on to 0.31, -0.12 and -0.95 doublings at L 0.89, 0.93 and 0.97 (it had fallen steeply past
+0.89), and `top_cut()` takes 0.42, 0.97 and 2.4 doublings off the loss there, before the cliff is added; both hold
+their last value past 0.97. They were fitted to the Damping sweep's top rows and three Keyboard Track takes whose
+track lands there, through a model of the fundamental's loss a pass that follows the renderer within 1 dB a second.
+Damping 84-96 now land within about 15% at keys 54-90 (they were up to 4 times off), Damping 80 and 88 with a track of
++50 to +99 likewise; the Pluck of an added preset with Damping 94 and a track of +87 an octave down went from 88 dB
+quiet after a second to 5. Elsewhere nothing moved.
+
+A track that takes Damping past the top is one point: Damping 88 with a track of +87 at key 84 falls 70.7 dB a second
+on the Z1, as it does with no track (68.8), where here the loss reaches the top and the note stops at once.
+
 ## §13 The Z1's excitation (2026-12-18)
 Three of the host's laws differ on the Z1, each read off the instrument's own Pluck with one control moved at a time:
 
@@ -145,7 +241,7 @@ Three of the host's laws differ on the Z1, each read off the instrument's own Pl
   the ends sound 15 dB louder on the Z1 than a strike one sample in would, as if they stop about 1.5% of the string
   short of it. Position 80 cuts the Z1's 4th and 9th, where the linear law cuts the 5th: the law may bend between
   50 and 99.
-- **Curve Up.** At Curve Up 30 the Z1's pulse climbs in a straight line for about 100 samples at keys 60 and 84;
+- **Curve Up** (superseded by §17a). At Curve Up 30 the Z1's pulse climbs in a straight line for about 100 samples at keys 60 and 84;
   the linear law climbs in 13. The rate goes as Curve Up cubed (137 samples at 30, 4 at 99).
 
 With these, keys 36-72 start within 0-7 dB of the Z1 (they were 12-20 dB short), and across the 14 factory programs
@@ -180,6 +276,17 @@ here alike.
 Distorted Thang moves its Position 50 by LFO3 at +53, the Z1's Saw Up '180 with Key Sync, which starts at 0 and
 rises (z1Modulators notes §4a; it was loaded as the saw that starts at the bottom until 2026-12-18). The Z1's take has
 its notches at harmonics 3 and 6, as Position 30 does here with the mod off; its level gap is §17's.
+
+
+## §14a Where the Z1 strikes near an end (2026-12-19)
+Taken at Positions 0, 3, 6, 10, 15, 20 and 25 at keys 48, 60 and 72 (Curve Up and Down 30), the Z1's strike sits at
+a share of the period that hardly moves with the key: 0.052, 0.054 and 0.059 at Position 0; 0.141 to 0.143 at 10;
+0.270 to 0.275 at 25. Here it sat a little nearer the end, and nearer still at key 72 (0.045 to 0.052 at Position 0,
+0.128 at 10, 0.259 at 25), as line A was a share of the lines alone and the loop's other delays went to line B: 1.5 to
+2 samples short at every key. `PLACE_NEAR` puts 1.6 samples back at Position 0, fading to none at 99, where the place
+was already right (0.064 at key 72 against the Z1's 0.0645). Every place now lies within 0.006 of the Z1's (it was up
+to 0.016). Over the 98 takes the mean gap went from 2.51/2.16 to 2.46/2.22; over the factory programs' harmonics from
+5.0 to 4.7 dB.
 
 ## §15 Harmonics: a second read of line A (2026-12-18)
 Harmonics has no amount of its own: Position, then a mod source and intensity. Measured on a plain Pluck (Decay 99,
@@ -284,10 +391,193 @@ the push lasts. So the program is unchanged; the next try is the push as a movin
 rates. The noise is 7-9 dB too dark from key 48 to 72 in every noise take, which the noise filter's settings do not
 move.
 
+## §17a The push and its reflection into the string (2026-12-19)
+Taken on the plain Pluck at key 60, one edge at a time (Curve Up and Down at 0, 60 and 99 in turn, Noise 0 and 20),
+and at String Positions 25, 50, 75, 87 and 99 (Up/Down 99/0, 0/99, 24/75):
+- Each Curve is an edge of its own. Up 0 and 10 have none and the push starts at its top, so Up 0 with Down 99 is
+  a single falling edge, the mirror of Up 99 with Down 0; Down 0 and 10 have none and the push holds, falling only
+  over the program's slowest rate (about 85 ms) - slow enough to be no edge, and it is what ends the noise.
+- An edge's rate is `0.00327 ((C - 10) / 10)^1.73` a sample, C the Curve after its velocity: rise times (10-90%)
+  5.1 ms at 20, 1.7 at 30, 0.77 at 40, 0.46 at 50 (§17).
+- After a fast edge the Z1's output falls three quarters of the way back within 0.25 ms at Position 0, and the
+  string's first echo comes one period after the push stops rising. A strike in the middle is 3-8 dB louder than
+  one at a quarter or an end.
+- So the string hears the push less itself one round trip to the nearer end of the string later - the shorter of
+  the two lines, which at Position 0 is a few samples (the push's slope, near enough) and at 50 half a period (most
+  of the push), beside the program's own feed (the push, times the noise and the pulse level). Its gain is §17b's.
+  The push holds when the key is let go, so the release adds no edge.
+
+Tried and left: the slope alone at gains 40-240, without the program's feed (New Wood Bs 16 dB quiet); slow edges
+shrunk in proportion to their rate (made with the string clipping, §17b; without it the Curve sweep is closer
+unshrunk); curved (squared) edges.
+
+## §17b The string runs below a word, its feed scaled by the string (2026-12-19)
+The first version of §17a fed the push less its reflection at ten times the pulse level, which reached five times
+full scale: the feed, the line's input and the output stage all clipped, at every key and Position, and the clipped
+string held its level where the Z1's falls. At key 48 with Decay 80 the note did not fall at all for its first
+0.45 s; the Z1's falls 10 dB a second from the start on every harmonic. Fat Fingers, an octave down, decayed 8 dB in
+its first second where the Z1 decays 14. Earlier comparisons of the first 0.1 s had also been made against the Z1's
+note 0.3 s in (the Z1 sounds that much before the time it was sent); the figures here are taken again against its
+true onset.
+
+So the feed is divided by `STRING_DOWN` (16) and the output raised by `OUT_GAIN` (4.2); nothing in the string clips,
+and the output leaves the oscillator above a word, `Z1_PLUCK_HEADROOM` (4) under the voice's word as the Bowed's does
+(z1Voices notes §56). Unclipped, the string's level falls with pitch, 4 dB from key 48 to 60 and 10 more to 72
+(23 more to 84), where the Z1's holds; and its ends fall 7 dB under its middle against the Z1's 3-8. The push less
+its reflection is therefore scaled by `(183.4 / L)`, L the string's length in samples (middle C's is 183.4), and by
+`(46 / R)^0.35`, R the near-end round trip; the noise beside it by `NOISE_GAIN` (1.8).
+
+Against the Z1 then, at keys 48, 60 and 72: Decay and String Loss fall at the Z1's rates on every harmonic (Decay 80,
+Loss 70 and 85; at key 48 ours had been a third of the Z1's at Loss 85); the single edges and the Curve sweep sit
+within 0-5 dB (the sweep's mean gap 4.0 dB early and 3.6 late before, 1.9 and 2.0 after); Fat Fingers falls -17,
+-24, -31 dB at 0.1, 0.5 and 1 s on the Z1 and -19, -26, -31 here. Over the 14 factory programs that play the
+Pluck (key 60, velocity 100) the mean gap is 4.2 dB early, 4.3 late and 5.4 in the harmonics (3.6, 4.4 and 3.5 with
+the clipping, which had brightened them): Touch FingerBass -9/-12, New Wood Bs -11/-12 and E.&Syn Bass -5 are quiet,
+FingerBass mostly as Inharmonicity adds 6-8 dB on the Z1 and 1-4 here; Fat Fingers' level matches and its 6th to 9th
+harmonics are 20 dB under the Z1's. Distorted Thang taken again (key 60, velocity 100) is within 1 dB; its bank take
+is +11.
+
+## §17c Curve velocity scales the edge's rate (2026-12-19)
+Taken on the plain Pluck (Down 0, Position 87, key 60) with Curve Up 24 and 50 and their Velocity at +99, +50 and
+-99, and with Up 0, Down 40 and Down Velocity +99, at velocities 40 to 127. On the Z1 a Curve's velocity leaves the
+note's spectrum as it is and lowers its level, by the same at Up 24 and Up 50: 4-5 dB at velocity 100, 9 at 80, 13-16
+at 60, and at 40 the note starts silent and swells to 17 dB down by half a second. Velocity -99 is the mirror: 7 dB
+down at velocity 40, silent at 127. Moving the Curve itself, as the host's law does, slows a Curve near 10 far more
+than one at 50, changes the tone and leaves an edge at 10 or below starting at its top, loud where the Z1 is silent.
+
+So velocity scales the edge's rate and not its Curve, by `1 - L(c)(1 - v^3)` for a positive control and
+`1 - L(|c|)(1 - (1 - v)^3)` for a negative one (`curve_velocity()`, v the velocity), and a rate velocity takes to
+nothing stays the smallest word rather than 0, which would start the push at its top. Against those takes the
+level lands within 0-5 dB; the note at velocity 40 is still 23 dB loud in its first 0.1 s, where the Z1 is silent.
+Over the 14 factory programs (velocity 100) the mean gap went from 4.2 to 3.8 dB early, 4.3 to 4.2 late and 5.4 to
+4.5 in the harmonics: New Wood Bs -11/-12 to +4/+1, Fat Fingers' harmonics from 19 to 10 dB under the Z1's; Wave
+Drum went from +2/+7 to +8/+12 and Sassy Squares from 0/+3 to +4/+6. Velocity squared fitted the takes 3-7 dB loud;
+to the fourth, the bank as well and the takes worse.
+
+## §17d The near-end round trip runs through the allpasses (2026-12-19)
+Taken on the plain Pluck (Up 30, Down 30, Noise 0, key 60, velocity 127) with Inharmonicity 0 to 99 at Position 50,
+87 and 99. On the Z1 Inharmonicity raises the level the nearer the strike is to the end: at Position 99 by 15 dB
+from 0 to 85, at 87 by 8, at 50 not at all; the host here raised it by 4, 3 and 0. The strike enters the string at
+both ends of the four allpasses, so they lie on line B's side of it, and the round trip the reflection is read
+over (§17a) is line B and the allpasses' delay, not line B alone: at Position 99 that moves the short side from 12
+samples to 54 at Inharmonicity 85. With it the level follows the Z1's within 1 dB from Inharmonicity 0 to 85 at
+Positions 87 and 99.
+
+At Inharmonicity 99 the Z1 plays sharp, 301 Hz for middle C with its second and third partials at 924 and 2213 Hz.
+That is the same coefficient as here (0.95, the top) and a loop 26.5 samples long outside the allpasses: the host
+takes 39.2 samples a pass for them at the top of its table, where 36.2 left the note at 275 Hz. With 39.2 the
+partials land within 2 Hz and the late level within 2 dB.
+
+Over the 14 Pluck programs the mean gap went from 3.8/4.2/4.5 dB to 3.4/3.9/4.0 (Touch FingerBass -9/-12 to -6/-9).
+
+A slow push was left 2-6 dB loud here; §17e found why.
+
+## §17e The strike passes a high-pass (2026-12-19)
+A slow push (Curve Up 24-60) was 2-6 dB loud at every Position, and New Wood Bs 6 dB loud in its fundamental while
+its upper harmonics were 2-8 dB short: not a level but a tilt. The waveforms show it. At Position 50 the Z1's string
+carries narrow pulses, about as wide as the push takes to rise, where ours carried blocks one round trip wide - near
+a square wave, all fundamental. A fast step at Position 25 shows the same: the Z1's pulse falls away at once, to 1/e
+in 0.72 ms, where ours held flat for the round trip. Taken again at keys 36, 48, 60 and 72 (a step at Position 25 and
+an Up of 40 at Position 50), the fall is 0.72 ms at every key below 72, where the round trip ends it first: a fixed
+time, not the string's. So the push less its reflection passes a one-pole high-pass with that time constant
+(`STRIKE_TAU`, about 220 Hz) before it enters the string, restarting with each strike.
+
+With the pulse that narrow, its fundamental no longer grows with the string, so the string's length no longer scales
+the feed for strings longer than middle C's (§17b's `183.4 / L` now acts only above it), and the near-end round trip's
+power is 0.5 (it was 0.35), the gain 9 (it was 10); these three fitted together over 98 takes (every Curve, edge,
+Position, key, Curve velocity and Inharmonicity 0 take, and New Wood Bs with its Pluck settings taken away one at a
+time). The mean gap there went from 3.6 dB early and 2.9 late to 2.6 and 2.1: slow pushes from +2..+6 to -1..+2,
+an Up of 40 at Position 50 within 2 dB at every key, New Wood Bs from +6 to +2..+3. Fast steps at Position 25 went
+from -1 to -3.5. Over the 14 Pluck programs the mean gap went from 3.5/3.9/4.1 to 2.7/3.4/3.5 (Touch FingerBass
+-6/-9 to -3.5/-6, New Wood Bs +4.5 to +1, Wave Drum +7/+11 to +3/+8); Distorted Thang's bank take went from +11 to
++16 (taken again, it had been within 1 dB).
+
+Tried and left: the slow push scaled by its ramp (the takes' level right, every harmonic past the fundamental
+lower); the high-pass alone, with the string's length still scaling the feed (key 36 9 dB quiet).
+
+
+## §17f The push is bent, slow edges slower (2026-12-19)
+Damping 40 at keys 30-90 (Curve Up and Down 30, Position 50) left a hole: 22 dB quiet at key 72, 8 at 84, and 8 dB
+loud at 78. At key 72 the push's rise lasts one period, and a straight ramp that long has nothing at any of the
+string's harmonics; the Z1 has no hole, and its push at Position 0 rises with a slope that grows (§17). Bending the
+push halfway to its square, `(p + p^2) / 2`, keeps its rise time (10-90%) within 5% and fills the hole; bent fully it
+needed its rate slowed by a quarter, which dulled the factory programs by 2-5 dB in their upper harmonics. Only the
+strike's push is bent; the program's own feed, which carries the noise, stays straight.
+
+A bent push ends steeper, which the strike's high-pass passes: edges at Curve 20-24 came out 2-3 dB loud. So edges at
+Curve 30 and below run at three quarters of their rate, rising to the full rate at 50 (`slow_edge()`). And above
+middle C the strike's scaling by the string's length (§17b) grew too fast once the hole was gone: it is now
+`(183.4 / L)^0.6`.
+
+Against the sweep the level at 0.1 s now sits within -2.1..+2.7 dB of the Z1's from key 30 to 90 (it was -22..+8.6),
+at Damping 40 and 75 alike. Over the 98 takes the mean gap went from 2.65/2.27 to 2.51/2.15; over the 14 factory
+Pluck programs from 2.7/2.8/4.1 to 2.4/2.5/5.0 (the harmonics a shade darker: the slow edges); over the 14 added Pluck
+presets from 2.5/2.5/7.6 to 2.7/2.6/7.6.
+
+Tried and left: the push as a clamp holding the struck place while it lasts and letting go at Curve Down. The Z1's
+output does rise smoothly through the push with no echo of the string even when the push spans two periods (key 78),
+but that smoothness is its output's DC block on the ramp; and a clamp holds a push that rises at once and never falls
+(Up 99, Down 0) quiet, where the Z1 rings at full level, as the push less its reflection does here.
+
+
+## §17g Velocity never slows the fall past the slowest rate (2026-12-19)
+A Curve Down above 10 whose rate velocity scales (§17c) could fall slower than the program's slowest rate (about 85 ms,
+`DOWN_FLOOR`), or not at all: the push then held while the key did, and with it the noise, which built up in the
+string. An added preset (Dyna Slap Bass: Down 12 at a velocity of -80, Noise 35) grew 5-11 dB a second from 1 to 8 kHz
+while held, where the Z1's fell 8-24. The fall now never runs slower than `DOWN_FLOOR`, as Down 0-10 already did; its
+bands then fall within 1-6 dB a second of the Z1's, and its Pluck alone went from 14 dB bright in its harmonics to 3.
+
+## §17h The strike and noise gains, fitted again with the string's gain there from the start (2026-12-20)
+The gains of §17b-§17f were fitted while the string's gain still faded in over a note's first 20 ms (§3a), which ate
+the early push and noise the more the higher the key, and the fits had made up for it. Fitted again, over 465 notes of
+every Pluck take (§17e's 98 with every key of each, and the Inharmonicity, Decay, Loss, Damping and program-variant
+takes): `REFLECT_GAIN` 9 to 6.5, `REFLECT_POWER` 0.5 to 0.3, `REFLECT_LENGTH` 0.6 to -0.15 (above middle C the strike
+now falls a shade with the string's length where it rose), `NOISE_GAIN` 1.8 to 1.3; `GENERATOR_GAIN` keeps its 4
+(§5a). The slow-edge share (§17f) and the strike's high-pass (§17e) came out where they were.
+
+Against the takes the mean gap went from 2.1 dB early and 2.4 late to 1.8 and 1.8 (late leaving out the Damping and
+Loss takes, whose level by then sits on the floor), the 98 from 2.46/2.22 to 2.45/1.93, and Wind Chimes' narrowing
+takes from 6.1/7.9 to 1.4/3.4: its filtered noise at keys 72 and 84, 8-15 dB short, had been the fade-in (§5a). The
+noise's bands over the first 0.3 s went from a mean gap of 5.4 dB to 4.9. Over the 14 factory Pluck programs the mean
+gap went from 2.3/2.6/4.6 to 3.0/3.3/4.2: the programs striking near the end with Inharmonicity 67-95 (045, 085, 235)
+and the noise-heavy 021 came out 3-5 dB quieter. Over the 19 added Pluck presets from 2.7/3.3/8.6 to 2.6/4.4/8.2.
+
+## §17i Slow edges below Curve 20 (2026-12-20)
+`EDGE_POWER`'s law was read off Curves 20-50 and runs away below 20: Curve 14 took 42 ms to rise, 12 took 138 ms, 11
+took 456. Taken on the Z1 with the string killed (key 84, Decay 0, noise alone, so the output carries the push's
+envelope), the rise lasts about 30 ms at Curve 11, 20 ms at 12 to 14, 14 at 16, 10 at 18 and 7.5 at 20 - a halving
+of the rate every 4.6 steps below 20. Below 20 an edge now runs at the rate at 20 halved every `EDGE_LOW_STEP` (4.6)
+steps, 33 ms at 11 and 16 at 16; Up and Down alike, as above 20. Measured the same way, ours now keeps the Z1's
+proportions from Curve 11 to 20.
+
+## §17j A Velocity Control follows the velocity, not its cube (2026-12-20)
+Three factory programs taken on the Z1 with their filters opened, their amp EG flat and their other sources off
+(Korgiami, Touch FingerBass, Wave Drum), then with one Pluck setting at a time taken away, came out 3-6 dB quiet
+here at velocity 100, and most of it went when their Velocity Controls were set to 0 (Wave Drum from -3.9 to +1.6).
+The program variants taken earlier (034, 045, 047, at velocity 100 and 127) say the same: from 127 to 100 ours
+fell 2-4 dB further than the Z1. The Attack Level, Noise Level and Noise Fc controls now follow the velocity itself
+where they followed its cube, Position its square where it followed the sixth power; 0.75 fitted as well, 1.5 and
+2 worse. The Curves' velocity (§17c) keeps its own law.
+
+Over the 465 notes of every Pluck take the mean gap went from 1.77/1.78 to 1.71/1.64 dB, over the program variants
+from 2.8/3.4 to 1.8/1.9. Over the 14 factory Pluck programs from 3.1/3.3/4.3 to 2.2/2.6/2.9 (Wave Drum -5.3/-8.0 to
+-1.9/-4.8, Touch FingerBass -4.7 to -2.8, Korgiami -4.3 to -2.8, E.&Syn Bass -2.6 to -0.5), over the 19 added Pluck
+presets from 2.4/4.2/8.0 to 2.5/3.3/9.1.
+
 ## §18 Inharmonicity's mod (2026-12-18)
 Its mod source and intensity add to the Amount in its own units, as the key track does: by a constant source at
 full, +50 sounds as Amount 50 and +99 as 99, partial for partial at keys 48 and 60, on the Z1 and here alike. In the
 bank the programs that use it drive it from Portamento, and none moves by more than 0.4 dB.
+
+## §18a The allpasses ease with the pitch (2026-12-19)
+Fitting a loop of four allpasses and a plain delay to the partials of each Inharmonicity take gives the allpasses'
+coefficient: at Inharmonicity 50, 85 and 99 at middle C it is the dial's level (0.50, 0.86, 0.95), as here; at 67 it
+is 0.75 at key 48, 0.68 at 60 and 0.58 at 72; and a program with Inharmonicity 94 sounding an octave above middle C
+gives 0.86. So with its Keyboard Track at 0 the coefficient still falls by the pitch's distance from middle C over 128
+(`SPREAD_SLOPE`), and the track adds to that. Without it the octave-up program asked for more allpass delay than its
+period holds: its lines shrank to two samples, it sounded at 372 Hz where the Z1 sounds 537, and the strike's
+`183.4 / L` scaling grew 40 dB. With it the partials land within 2% (549, 1198, 1999 and 2959 Hz against 537, 1206,
+1973 and 2910) and the level within 1-5 dB from 0.1 to 0.8 s.
 
 ## §19 Line A's share of the fraction (2026-12-18)
 At full Harmonics, with its place at the strike, the ring's period is the loop less line A, so it reads line A's

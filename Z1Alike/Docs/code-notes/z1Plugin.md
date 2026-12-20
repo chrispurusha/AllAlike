@@ -112,12 +112,15 @@ plays (a jump - a loop, a locate - moves everything it holds by the same amount)
 tempo. That needs the host's transport, which a descriptor has to ask for (`wantsTransport`): without it an Audio Unit
 is given no tempo at all, so the synced delay ran at 120 there too.
 
-The ten pattern records are the instance's, saved after the rest of the state (`STATE_WITH_ARP`); an older state
-gets the factory patterns. The pattern's settings and the selected step are parameters that are not saved
-(`kArpEdits`): an edit writes the byte, and choosing another pattern or step reads them back and tells the host.
-Switching the arpeggiator off ends its notes; the keys still held do not then sound until played again. It plays only when the plug-in is mono - Mode MONO, or a voice limit of one - as on the instrument, which is
-monophonic, and as Pulse2Alike's (owner, 2026-12-16): above that it is off whatever its switch says, and the keys play
-the voices as usual. Its notes then go through the mono voice, so a legato step runs into the next on the one voice, as on the instrument.
+The 20 pattern records are the instance's, saved after the rest of the state (`STATE_WITH_ARP`); a state from before
+2026-12-20, which held the Prophecy's ten 128-byte records, gets the Z1's factory patterns. The pattern's settings,
+the selected step and its ten Tones are parameters that are not saved (`kArpEdits`, a Tone a bit of its byte): an
+edit writes the byte, and choosing another pattern or step reads them back and tells the host. Switching the
+arpeggiator off ends its notes; the keys still held do not then sound until played again.
+
+Since 2026-12-20 it plays in Poly as well as Mono - the Z1's arpeggiator is polyphonic - and the mono-only rule is gone.
+Keyboard passes the keys it takes to the voices too (`arpPassed` remembers which, so their release follows). With Prog
+Arp on, a program brings its arpeggiator settings, and a saved program carries them (z1Patch notes §20).
 
 ## §25 Effects Bypass (2026-12-17)
 

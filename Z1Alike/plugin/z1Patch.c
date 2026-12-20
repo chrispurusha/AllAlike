@@ -612,6 +612,45 @@ void z1_patch_to_single(const double normalized[kZ1ParamCount], const uint8_t * 
     single_of(program, out);
 }
 
+// notes §20: the arpeggiator's settings - pattern; Latch, Key Sync, Octaves, Keyboard and Auto Run; the Velocity and
+// Gate knobs; Resolution
+#define ARP_AT    (483)
+
+void z1_patch_arp_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double normalized[kZ1ParamCount]) {
+    uint8_t program[PROGRAM_BYTES];
+    int     pattern, bits, resolution;
+
+    program_of(single, program);
+    pattern    = program[ARP_AT];
+    bits       = program[ARP_AT + 1];
+    resolution = program[ARP_AT + 4];
+    normalized[kZ1ParamArpPattern]    = ((pattern < 20) ? pattern : 0) / 19.0;
+    normalized[kZ1ParamArpLatch]      = bits & 1;
+    normalized[kZ1ParamArpKeySync]    = (bits >> 1) & 1;
+    normalized[kZ1ParamArpOctave]     = ((bits >> 2) & 3) / 3.0;
+    normalized[kZ1ParamArpKeyboard]   = (bits >> 4) & 1;
+    normalized[kZ1ParamArpOn]         = (bits >> 5) & 1;
+    normalized[kZ1ParamArpVelKnob]    = ((int8_t)program[ARP_AT + 2] + 127) / 254.0;
+    normalized[kZ1ParamArpGateKnob]   = ((int8_t)program[ARP_AT + 3] + 127) / 254.0;
+    normalized[kZ1ParamArpResolution] = ((resolution < 6) ? resolution : 1) / 5.0;
+}
+
+void z1_patch_arp_to_single(const double normalized[kZ1ParamCount], uint8_t single[Z1_SINGLE_LENGTH]) {
+    uint8_t program[PROGRAM_BYTES];
+    int     velocity = (int)lround(normalized[kZ1ParamArpVelKnob] * 254.0) - 127;
+    int     gate     = (int)lround(normalized[kZ1ParamArpGateKnob] * 254.0) - 127;
+
+    program_of(single, program);
+    program[ARP_AT]     = (uint8_t)lround(normalized[kZ1ParamArpPattern] * 19.0);
+    program[ARP_AT + 1] = (uint8_t)((normalized[kZ1ParamArpLatch] >= 0.5) | ((normalized[kZ1ParamArpKeySync] >= 0.5) << 1)
+                                    | (lround(normalized[kZ1ParamArpOctave] * 3.0) << 2) | ((normalized[kZ1ParamArpKeyboard] >= 0.5) << 4)
+                                    | ((normalized[kZ1ParamArpOn] >= 0.5) << 5));
+    program[ARP_AT + 2] = (uint8_t)(int8_t)velocity;
+    program[ARP_AT + 3] = (uint8_t)(int8_t)gate;
+    program[ARP_AT + 4] = (uint8_t)lround(normalized[kZ1ParamArpResolution] * 5.0);
+    single_of(program, single);
+}
+
 void z1_patch_address(uint8_t single[Z1_SINGLE_LENGTH], int number) {
     (void)single;   // notes §1: a program dump carries no address
     (void)number;
@@ -625,6 +664,7 @@ void z1_patch_init_single(uint8_t out[Z1_SINGLE_LENGTH]) {
     }
 
     z1_patch_to_single(values, NULL, "Init", out);
+    z1_patch_arp_to_single(values, out);
 }
 
 bool z1_patch_save_file(const char * path, const uint8_t single[Z1_SINGLE_LENGTH]) {

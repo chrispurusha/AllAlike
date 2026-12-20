@@ -107,8 +107,8 @@ typedef struct {
     // z1Params notes §35: what each key played, for the octave switches and the sostenuto
     uint8_t            sounding[128];
     bool               keyDown[128], sostHeld[128], sostDeferred[128], sostOn;
-    bool               momentary[3];   // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
-    double             pedalGain;      // z1Params notes §35: the pedal's volume, smoothed a sample at a time
+    bool               momentary[3];          // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
+    double             pedalGain;             // z1Params notes §35: the pedal's volume, smoothed a sample at a time
     double             values[kZ1ParamCount]; // normalized
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
     char               soundName[Z1_SINGLE_NAME_LENGTH + 1];
@@ -146,6 +146,7 @@ typedef struct {
     tZ1Arp             arp;
     uint8_t            arpPatterns[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
     bool               arpTaken[128];   // keys it took, whose release is its too
+    bool               arpPassed[128];  // and those of them the voices play as well (Keyboard)
     bool               arpWasOn;
     double             arpTick;         // its clock, in MIDI clocks: the host's song position while it plays
     tZ1Event           arpEvents[MAX_EVENTS];
@@ -170,7 +171,7 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
         return NULL;
     }
     keys_reset(t);
-    t->pedalGain = 1.0;
+    t->pedalGain   = 1.0;
 
     for (uint32_t i = 0; i < kZ1ParamCount; i++) {
         t->values[i] = gZ1Params[i].defaultNormalized;
@@ -201,7 +202,7 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     synthlib_tap_init(&t->tapOutput, t->hostRate);
     z1_voices_set_limit(t->voices, voice_limit(t));
     memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
-    z1_arp_reset(&t->arp);
+    z1_arp_reset(&t->arp, 0.0);
     arp_refresh(t, false);
 #ifndef SYNTHLIB_NO_EDITOR
     z1_prefs_init();
@@ -286,37 +287,37 @@ static void tail_take(tZ1Plugin * t) {
     if (!t->haveLast) {
         return;
     }
-    tZ1Voices * old = t->voices;   // notes §18: handed over, not copied - the voices are too big to copy in one audio block
+    tZ1Voices * old   = t->voices; // notes §18: handed over, not copied - the voices are too big to copy in one audio block
 
-    t->voices        = t->tailVoices;
-    t->tailVoices    = old;
+    t->voices      = t->tailVoices;
+    t->tailVoices  = old;
     z1_voices_all_off(t->voices);
     z1_voices_carry(t->voices, old);
-    t->tailEffects   = t->effects;
-    t->tailSound     = t->lastSound;
-    t->tailFx        = t->lastFx;
-    t->tailGain      = t->lastGain;
+    t->tailEffects = t->effects;
+    t->tailSound   = t->lastSound;
+    t->tailFx      = t->lastFx;
+    t->tailGain    = t->lastGain;
     tZ1Effect * oldFx = t->fx;     // notes §18: moved, not copied - the new sound starts with empty effects
 
-    t->fx            = t->tailFxState;
-    t->tailFxState   = oldFx;
-    t->tailFxSound   = t->lastFxSound;
+    t->fx          = t->tailFxState;
+    t->tailFxState = oldFx;
+    t->tailFxSound = t->lastFxSound;
     z1_effect_reset(t->fx);
     z1_voices_release_all(t->tailVoices, &t->tailSound);
-    t->tailOn        = true;
-    t->tailQuiet     = 0u;
+    t->tailOn      = true;
+    t->tailQuiet   = 0u;
 }
 
 static void fx_modulate(tZ1EffectSound * fx, const tZ1Voices * v, const tZ1Sound * sound);
 
 // notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
 static void tail_render(tZ1Plugin * t, uint32_t need) {
-    float      peak = 0.0f;
+    float          peak = 0.0f;
 
     memset(t->tailEngine, 0, (size_t)need * sizeof(float));
     z1_voices_render(t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
 
-    tZ1EffectSound fx = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
+    tZ1EffectSound fx   = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
 
     fx_modulate(&fx, t->tailVoices, &t->tailSound);
     z1_effect_process(t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
@@ -370,18 +371,18 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
     t->haveLast  = true;
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        z1_effects_reset(&t->effects);  // notes §15
-        z1_voices_all_off(t->voices);   // the old sound's notes stop too, rather than playing on in the new one
-        z1_voices_program_arrived(t->voices);   // voices notes §58, §67
+        z1_effects_reset(&t->effects);               // notes §15
+        z1_voices_all_off(t->voices);                // the old sound's notes stop too, rather than playing on in the new one
+        z1_voices_program_arrived(t->voices, sound); // voices notes §58, §67
     }
 
     while (frames > 0) {
-        uint32_t   chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
+        uint32_t       chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
-        if (asleep(t)) {                                          // notes §21
-            z1_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate);   // voices notes §58
+        if (asleep(t)) {                                                    // notes §21
+            z1_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate); // voices notes §58
             memset(outL, 0, chunk * sizeof(float));
-            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §21: the scope empties rather than holding its last trace
+            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk);           // notes §21: the scope empties rather than holding its last trace
             synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
 
             if (outR != NULL) {
@@ -392,23 +393,24 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
             frames -= chunk;
             continue;
         }
-        uint32_t   need  = synthlib_resample_needed(&t->resampler, chunk);
+        uint32_t       need  = synthlib_resample_needed(&t->resampler, chunk);
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
         z1_voices_render(t->voices, sound, t->engine, need, gain);
 
         // z1Params notes §35: the pedal as volume or expression follows its value within the block, so a step cannot zipper
-        double pedal = z1_pedal_level(t->values);
+        double         pedal = z1_pedal_level(t->values);
 
         for (uint32_t i = 0; i < need; i++) {
-            t->pedalGain   += (pedal - t->pedalGain) * PEDAL_SMOOTH;
-            t->engine[i]   *= (float)t->pedalGain;
+            t->pedalGain += (pedal - t->pedalGain) * PEDAL_SMOOTH;
+            t->engine[i] *= (float)t->pedalGain;
         }
+
         synthlib_tap_write(&t->tapVoices, t->engine, NULL, need); // notes §20
 
-        tZ1EffectSound fx = fx_sound(t, sound);   // effect notes §18: the program's own effects, always
+        tZ1EffectSound fx    = fx_sound(t, sound);                // effect notes §18: the program's own effects, always
 
-        t->lastFxSound = fx;                      // notes §18: what a tail taken at the next change plays through
+        t->lastFxSound = fx;                                      // notes §18: what a tail taken at the next change plays through
         z1_effect_process(t->fx, &fx, t->engine, t->engineL, t->engineR, need);
 
         z1_effects_clamp(&t->effects, t->engineL, t->engineR, need);
@@ -425,12 +427,12 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
             }
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
-        float discard[HOST_CHUNK];
+        float          discard[HOST_CHUNK];
 
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kZ1ParamHeadroom]));         // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float          headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kZ1ParamHeadroom])); // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
@@ -490,6 +492,7 @@ static void fx_modulate(tZ1EffectSound * fx, const tZ1Voices * v, const tZ1Sound
             fx->source[k][i] = (fx->route[k][i] != 0) ? z1_voices_mod_source(v, sound, fx->route[k][i]) : 0.0;
         }
     }
+
     double send = fx->sendSetting + (fx->sendIntensity * z1_voices_mod_source(v, sound, fx->sendRoute));
 
     fx->send   = fmin(100.0, fmax(0.0, send));
@@ -499,8 +502,8 @@ static void fx_modulate(tZ1EffectSound * fx, const tZ1Voices * v, const tZ1Sound
 // effect notes §18: the program's effects, from its own parameters; the GLOBAL page's Effects Bypass turns the three off
 static tZ1EffectSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound) {
     static const uint32_t kTypes[Z1_EFFECT_SLOTS] = {kZ1ParamFx1Type, kZ1ParamFx2Type, kZ1ParamMasterFxType};
-    bool           on = t->values[kZ1ParamEffectsBypass] < 0.5;
-    tZ1EffectSound fx = (tZ1EffectSound){
+    bool                  on                      = t->values[kZ1ParamEffectsBypass] < 0.5;
+    tZ1EffectSound        fx                      = (tZ1EffectSound){
         .eqHighFreq    = plain(t, kZ1PZEQHighFreq),   // fx notes §6: the program's EQ bytes
         .eqHighGain    = plain(t, kZ1PZEQHighGain),
         .eqLowFreq     = plain(t, kZ1PZEQLowFreq),
@@ -519,15 +522,15 @@ static tZ1EffectSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound) {
         fx.on[k]   = on && z1_effect_on(t->values, k);   // z1Params notes §35: the switches and CC#92/94/95
     }
 
-    double pedalPan;
+    double                pedalPan;
 
     if (z1_pedal_pan(t->values, &pedalPan)) {
         fx.pan = pedalPan;   // z1Params notes §35: the pedal as panpot
     }
 
     for (uint32_t i = 0; i < gZ1BlockFieldCount; i++) {
-        const tZ1BlockField * b = &gZ1BlockFields[i];
-        int                   k = b->slot - 3;
+        const tZ1BlockField *  b = &gZ1BlockFields[i];
+        int                    k = b->slot - 3;
 
         if ((k < 0) || (k >= Z1_EFFECT_SLOTS) || (b->model != fx.type[k]) || (b->index >= Z1_EFFECT_SETTINGS)) {
             continue;
@@ -770,22 +773,23 @@ static tZ1OrganOscSound organ_sound(const tZ1Plugin * t, int slot) {
 
 // z1BowedOsc notes §2: the Bowed String's settings, from OSC 1's block (z1Params notes §23); an EG list starts at EG1
 static tZ1BowedOscSound bowed_sound(const tZ1Plugin * t) {
-#define BOW(i)    block_setting(t, 1, kZ1ModelBowed, (i))
+#define BOW(i)           block_setting(t, 1, kZ1ModelBowed, (i))
 #define BOW_SOURCE(i)    z1_engine_source((int)BOW(i))
     return (tZ1BowedOscSound){
-        .speedEg          = z1_engine_source((int)BOW(0) + 1), .speedEgAmount = BOW(1),
-        .speedSource      = {BOW_SOURCE(2), BOW_SOURCE(4)}, .speedAmount = {BOW(3), BOW(5)},
-        .differential     = BOW(6) >= 0.5,
-        .pressureEg       = z1_engine_source((int)BOW(7) + 1), .pressureEgAmount = BOW(8),
-        .pressureSource   = BOW_SOURCE(9), .pressureAmount = BOW(10),
-        .rosin            = BOW(11),
-        .position         = BOW(12), .positionSource = BOW_SOURCE(13), .positionAmount = BOW(14),
-        .damping          = BOW(15), .dampingKey = (int)BOW(16), .dampingLow = BOW(17), .dampingHigh = BOW(18),
-        .dampingSource    = BOW_SOURCE(19), .dampingAmount = BOW(20),
-        .dispersion       = BOW(21), .dispersionSource = BOW_SOURCE(22), .dispersionAmount = BOW(23),
-        .reflection       = BOW(24), .reflectionSource = BOW_SOURCE(25), .reflectionAmount = BOW(26),
-        .peqFreq          = BOW(27), .peqQ = BOW(28), .peqGain = BOW(29),   // z1BowedOsc notes §10: the model's own band
+        .speedEg        = z1_engine_source((int)BOW(0) + 1), .speedEgAmount = BOW(1),
+        .speedSource    = {BOW_SOURCE(2), BOW_SOURCE(4)}, .speedAmount = {BOW(3), BOW(5)},
+        .differential   = BOW(6) >= 0.5,
+        .pressureEg     = z1_engine_source((int)BOW(7) + 1), .pressureEgAmount = BOW(8),
+        .pressureSource = BOW_SOURCE(9), .pressureAmount = BOW(10),
+        .rosin          = BOW(11),
+        .position       = BOW(12), .positionSource = BOW_SOURCE(13), .positionAmount = BOW(14),
+        .damping        = BOW(15), .dampingKey = (int)BOW(16), .dampingLow = BOW(17), .dampingHigh = BOW(18),
+        .dampingSource  = BOW_SOURCE(19), .dampingAmount = BOW(20),
+        .dispersion     = BOW(21), .dispersionSource = BOW_SOURCE(22), .dispersionAmount = BOW(23),
+        .reflection     = BOW(24), .reflectionSource = BOW_SOURCE(25), .reflectionAmount = BOW(26),
+        .peqFreq        = BOW(27), .peqQ = BOW(28), .peqGain = BOW(29),     // z1BowedOsc notes §10: the model's own band
     };
+
 #undef BOW_SOURCE
 #undef BOW
 }
@@ -834,9 +838,9 @@ static tZ1ModelStage stage_sound(const tZ1Plugin * t, tZ1Model model) {
         s.pickPos       = block_setting(t, 1, model, 25);
         s.pickSource    = z1_engine_source((int)block_setting(t, 1, model, 26));
         s.pickIntensity = block_setting(t, 1, model, 27);
-        s.lowFreq = block_setting(t, 1, model, 28);
-        s.lowGain = block_setting(t, 1, model, 29);
-        s.boost   = block_setting(t, 1, model, 30);
+        s.lowFreq       = block_setting(t, 1, model, 28);
+        s.lowGain       = block_setting(t, 1, model, 29);
+        s.boost         = block_setting(t, 1, model, 30);
     } else if (model == kZ1ModelBrass) {
         s.peqFreq  = block_setting(t, 1, model, 28);
         s.peqQ     = block_setting(t, 1, model, 29);
@@ -873,47 +877,47 @@ static tZ1BrassOscSound brass_sound(const tZ1Plugin * t) {
 // pluckOsc notes §2: the Pluck's controls
 static tZ1PluckOscSound pluck_sound(const tZ1Plugin * t) {
     return (tZ1PluckOscSound){
-        .attackLevel     = plain(t, kZ1POsc1PluckOSCAttackLevel), .attackLevelVelocity = plain(t, kZ1POsc1PluckOSCAttackLevelVelocityControl),
-        .noiseLevel      = plain(t, kZ1POsc1PluckOSCAttackNoiseLevel), .noiseLevelVelocity = plain(t, kZ1POsc1PluckOSCAttackNoiseLevelVelControl),
-        .noiseFilterType = chosen(t, kZ1POsc1PluckOSCAttackNoiseFilterType),
-        .noiseFc         = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterFc), .noiseFcVelocity = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterFcVelCtl),
-        .noiseResonance  = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterResonance),
-        .curveUp         = plain(t, kZ1POsc1PluckOSCAttackCurveUp), .curveUpVelocity = plain(t, kZ1POsc1PluckOSCAttackCurveUpVelocityCtl),
-        .curveDown       = plain(t, kZ1POsc1PluckOSCAttackCurveDown), .curveDownVelocity = plain(t, kZ1POsc1PluckOSCAttackCurveDownVelocityCtl),
-        .edge            = 99.0,   // pluckOsc notes §13: the Z1 has no Attack Edge
-        .position        = plain(t, kZ1POsc1PluckOSCStringPosition), .positionVelocity = plain(t, kZ1POsc1PluckOSCStringPositionVelocityCtl),
-        .positionSource  = chosen(t, kZ1POsc1PluckOSCStringPositionModSource),
-        .positionAmount  = plain(t, kZ1POsc1PluckOSCStringPositionModIntensity),
-        .loss            = plain(t, kZ1POsc1PluckOSCStringLoss), .lossTrack = plain(t, kZ1POsc1PluckOSCStringLossKeyboardTrack),
-        .lossSource      = chosen(t, kZ1POsc1PluckOSCStringLossModSource),
-        .lossAmount      = plain(t, kZ1POsc1PluckOSCStringLossModIntensity),
-        .inharmonicity   = plain(t, kZ1POsc1PluckOSCInharmonicityAmount), .inharmonicityTrack = plain(t, kZ1POsc1PluckOSCInharmonicityKeyboardTrack),
-        .inharmonicitySource = z1_engine_source((int)block_setting(t, 1, kZ1ModelPluck, 12)),   // pluckOsc notes §18
+        .attackLevel         = plain(t, kZ1POsc1PluckOSCAttackLevel), .attackLevelVelocity = plain(t, kZ1POsc1PluckOSCAttackLevelVelocityControl),
+        .noiseLevel          = plain(t, kZ1POsc1PluckOSCAttackNoiseLevel), .noiseLevelVelocity = plain(t, kZ1POsc1PluckOSCAttackNoiseLevelVelControl),
+        .noiseFilterType     = chosen(t, kZ1POsc1PluckOSCAttackNoiseFilterType),
+        .noiseFc             = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterFc), .noiseFcVelocity = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterFcVelCtl),
+        .noiseResonance      = plain(t, kZ1POsc1PluckOSCAttackNoiseFilterResonance),
+        .curveUp             = plain(t, kZ1POsc1PluckOSCAttackCurveUp), .curveUpVelocity = plain(t, kZ1POsc1PluckOSCAttackCurveUpVelocityCtl),
+        .curveDown           = plain(t, kZ1POsc1PluckOSCAttackCurveDown), .curveDownVelocity = plain(t, kZ1POsc1PluckOSCAttackCurveDownVelocityCtl),
+        .edge                = 99.0, // pluckOsc notes §13: the Z1 has no Attack Edge
+        .position            = plain(t, kZ1POsc1PluckOSCStringPosition), .positionVelocity = plain(t, kZ1POsc1PluckOSCStringPositionVelocityCtl),
+        .positionSource      = chosen(t, kZ1POsc1PluckOSCStringPositionModSource),
+        .positionAmount      = plain(t, kZ1POsc1PluckOSCStringPositionModIntensity),
+        .loss                = plain(t, kZ1POsc1PluckOSCStringLoss), .lossTrack = plain(t, kZ1POsc1PluckOSCStringLossKeyboardTrack),
+        .lossSource          = chosen(t, kZ1POsc1PluckOSCStringLossModSource),
+        .lossAmount          = plain(t, kZ1POsc1PluckOSCStringLossModIntensity),
+        .inharmonicity       = plain(t, kZ1POsc1PluckOSCInharmonicityAmount), .inharmonicityTrack = plain(t, kZ1POsc1PluckOSCInharmonicityKeyboardTrack),
+        .inharmonicitySource = z1_engine_source((int)block_setting(t, 1, kZ1ModelPluck, 12)), // pluckOsc notes §18
         .inharmonicityAmount = block_setting(t, 1, kZ1ModelPluck, 13),
-        .harmonicsPosition   = block_setting(t, 1, kZ1ModelPluck, 21),   // pluckOsc notes §15
+        .harmonicsPosition   = block_setting(t, 1, kZ1ModelPluck, 21),                        // pluckOsc notes §15
         .harmonicsSource     = z1_engine_source((int)block_setting(t, 1, kZ1ModelPluck, 22)),
         .harmonicsAmount     = block_setting(t, 1, kZ1ModelPluck, 23),
-        .decay           = plain(t, kZ1POsc1PluckOSCDecay), .decayTrack = plain(t, kZ1POsc1PluckOSCDecayKeyboardTrack),
-        .release         = plain(t, kZ1POsc1PluckOSCRelease), .releaseTrack = plain(t, kZ1POsc1PluckOSCReleaseKeyboardTrack),
+        .decay               = plain(t, kZ1POsc1PluckOSCDecay), .decayTrack = plain(t, kZ1POsc1PluckOSCDecayKeyboardTrack),
+        .release             = plain(t, kZ1POsc1PluckOSCRelease), .releaseTrack = plain(t, kZ1POsc1PluckOSCReleaseKeyboardTrack),
     };
 }
 
 // voices notes §29: OSC n's wave shaper
-#define SHAPER_SOUND(t, n)                 {                                       \
-       .inputGain      = plain(t, kZ1POSC ## n ## WaveShapeInputGain),             \
-       .offset         = plain(t, kZ1POSC ## n ## WaveShapeInputOffset),           \
-       .feedback       = plain(t, kZ1POSC ## n ## WaveShapeFeedbackLevel),         \
-       .crossLoop      = plain(t, kZ1POSC ## n ## WaveShapeCrossLoopLevel),        \
-       .shape          = plain(t, kZ1POSC ## n ## WaveShape),                      \
-       .outputGain     = plain(t, kZ1POSC ## n ## WaveShapeOutputGain),            \
-       .thruGain       = plain(t, kZ1POSC ## n ## WaveShapeThruGain),              \
-       .gainIntensity  = plain(t, kZ1POSC ## n ## WaveShapeInputGainModIntensity), \
-       .shapeIntensity = plain(t, kZ1POSC ## n ## WaveShapeModIntensity),          \
-       .gainSource     = chosen(t, kZ1POSC ## n ## WaveShapeInputGainModSource),   \
-       .shapeSource    = chosen(t, kZ1POSC ## n ## WaveShapeModSource),            \
-       .balanceIntensity = plain(t, kZ1POSC ## n ## WaveShapeBalanceModIntensity), \
-       .balanceSource  = chosen(t, kZ1POSC ## n ## WaveShapeBalanceModSource),     \
-       .table          = chosen(t, kZ1POSC ## n ## WaveShapeTableSelect),          \
+#define SHAPER_SOUND(t, n)                 {                                         \
+       .inputGain        = plain(t, kZ1POSC ## n ## WaveShapeInputGain),             \
+       .offset           = plain(t, kZ1POSC ## n ## WaveShapeInputOffset),           \
+       .feedback         = plain(t, kZ1POSC ## n ## WaveShapeFeedbackLevel),         \
+       .crossLoop        = plain(t, kZ1POSC ## n ## WaveShapeCrossLoopLevel),        \
+       .shape            = plain(t, kZ1POSC ## n ## WaveShape),                      \
+       .outputGain       = plain(t, kZ1POSC ## n ## WaveShapeOutputGain),            \
+       .thruGain         = plain(t, kZ1POSC ## n ## WaveShapeThruGain),              \
+       .gainIntensity    = plain(t, kZ1POSC ## n ## WaveShapeInputGainModIntensity), \
+       .shapeIntensity   = plain(t, kZ1POSC ## n ## WaveShapeModIntensity),          \
+       .gainSource       = chosen(t, kZ1POSC ## n ## WaveShapeInputGainModSource),   \
+       .shapeSource      = chosen(t, kZ1POSC ## n ## WaveShapeModSource),            \
+       .balanceIntensity = plain(t, kZ1POSC ## n ## WaveShapeBalanceModIntensity),   \
+       .balanceSource    = chosen(t, kZ1POSC ## n ## WaveShapeBalanceModSource),     \
+       .table            = chosen(t, kZ1POSC ## n ## WaveShapeTableSelect),          \
 }
 
 #define MIX_LEVEL(t, level_, name, out)    {                                           \
@@ -1129,7 +1133,6 @@ static tZ1Sound make_sound(const tZ1Plugin * t) {
         .resonance         = t->values[kZ1ParamResonance] * 99.0,
         .overdrive         = t->values[kZ1ParamFilterDrive] * 127.0,
         .normalise         = t->values[kZ1ParamFilterQ] * 127.0,
-        .oscsFree          = t->values[kZ1ParamOscTrigger] > 0.5,
         .glideTime         = t->values[kZ1ParamGlideTime] * 127.0,
         .glideStyle        = (int)lround(t->values[kZ1ParamGlideStyle]),
         .glideCurve        = (int)lround(t->values[kZ1ParamGlideCurve]),
@@ -1176,7 +1179,6 @@ static tZ1Sound make_sound(const tZ1Plugin * t) {
         sound.filter2Cutoff    = sound.cutoff;
         sound.filter2Resonance = sound.resonance;
     }
-
     z1_controls_sound(t->values, &sound);
     return sound;
 }
@@ -1302,27 +1304,37 @@ static void take_program_change(tZ1Plugin * t) {
 // notes §23: where each edit of the selected pattern lives in its record - a setting, or a field of the selected step
 typedef struct {
     uint32_t id;
-    int      at;     // the byte; for a step, the field 0-3
+    int      at;     // the byte; for a step, its field
     bool     step;
     int      low, high;
     bool     sign;
+    int      bit;    // a tone's bit in its byte, or -1 for the whole byte
 } tArpEdit;
 
 static const tArpEdit kArpEdits[] = {
-    {kZ1ParamArpResolution,   kZ1ArpStepBase, false,   0,   5, false},
-    {kZ1ParamArpSort,         kZ1ArpSort,     false,   0,   1, false},
-    {kZ1ParamArpScanBottom,   kZ1ArpBottom,   false,   0, 127, false},
-    {kZ1ParamArpScanTop,      kZ1ArpTop,      false,   0, 127, false},
-    {kZ1ParamArpVelocity,     kZ1ArpVelocity, false,   1, 129, false},
-    {kZ1ParamArpVelInt,       kZ1ArpVelInt,   false, -99,  99, true },
-    {kZ1ParamArpGate,         kZ1ArpGate,     false,   0, 101, false},
-    {kZ1ParamArpGateInt,      kZ1ArpGateInt,  false, -99,  99, true },
-    {kZ1ParamArpType,         kZ1ArpType,     false,   0,   3, false},
-    {kZ1ParamArpOctMotion,    kZ1ArpOctAlt,   false,   0,   2, false},
-    {kZ1ParamArpStepOffset,                0, true,  -49,  49, true },
-    {kZ1ParamArpStepTone,                  1, true,    0,  13, false},
-    {kZ1ParamArpStepVelocity,              2, true,    1, 127, false},
-    {kZ1ParamArpStepGate,                  3, true,    0, 100, false},
+    {kZ1ParamArpSort,          kZ1ArpSort,          false,   0,   1, false, -1},
+    {kZ1ParamArpScanBottom,    kZ1ArpBottom,        false,   0, 127, false, -1},
+    {kZ1ParamArpScanTop,       kZ1ArpTop,           false,   0, 127, false, -1},
+    {kZ1ParamArpVelocity,      kZ1ArpVelocity,      false,   1, 129, false, -1},
+    {kZ1ParamArpSwing,         kZ1ArpSwing,         false, -50,  50, true,  -1},
+    {kZ1ParamArpGate,          kZ1ArpGate,          false,   0, 101, false, -1},
+    {kZ1ParamArpLength,        kZ1ArpLength,        false,   1,  36, false, -1},
+    {kZ1ParamArpType,          kZ1ArpType,          false,   0,   3, false, -1},
+    {kZ1ParamArpOctMotion,     kZ1ArpOctMotion,     false,   0,   3, false, -1},
+    {kZ1ParamArpStepPitch,     kZ1ArpStepPitch,     true,  -48,  48, true,  -1},
+    {kZ1ParamArpStepFlam,      kZ1ArpStepFlam,      true,  -99,  99, true,  -1},
+    {kZ1ParamArpStepVelocity,  kZ1ArpStepVelocity,  true,    1, 128, false, -1},
+    {kZ1ParamArpStepGate,      kZ1ArpStepGate,      true,    0, 101, false, -1},
+    {kZ1ParamArpTone0 + 0,     kZ1ArpStepTonesLow,  true,    0,   1, false,  0},
+    {kZ1ParamArpTone0 + 1,     kZ1ArpStepTonesLow,  true,    0,   1, false,  1},
+    {kZ1ParamArpTone0 + 2,     kZ1ArpStepTonesLow,  true,    0,   1, false,  2},
+    {kZ1ParamArpTone0 + 3,     kZ1ArpStepTonesLow,  true,    0,   1, false,  3},
+    {kZ1ParamArpTone0 + 4,     kZ1ArpStepTonesLow,  true,    0,   1, false,  4},
+    {kZ1ParamArpTone0 + 5,     kZ1ArpStepTonesLow,  true,    0,   1, false,  5},
+    {kZ1ParamArpTone0 + 6,     kZ1ArpStepTonesLow,  true,    0,   1, false,  6},
+    {kZ1ParamArpTone0 + 7,     kZ1ArpStepTonesLow,  true,    0,   1, false,  7},
+    {kZ1ParamArpTone0 + 8,     kZ1ArpStepTonesHigh, true,    0,   1, false,  0},
+    {kZ1ParamArpTone0 + 9,     kZ1ArpStepTonesHigh, true,    0,   1, false,  1},
 };
 
 static int arp_pattern(const tZ1Plugin * t) {
@@ -1333,7 +1345,7 @@ static uint8_t * arp_byte(tZ1Plugin * t, const tArpEdit * e) {
     uint8_t * record = t->arpPatterns[arp_pattern(t)];
     int       step   = (int)lround(t->values[kZ1ParamArpStep] * (Z1_ARP_STEPS - 1));
 
-    return e->step ? (record + kZ1ArpSteps + (4 * step) + e->at) : (record + e->at);
+    return e->step ? (record + kZ1ArpSteps + (Z1_ARP_STEP_BYTES * step) + e->at) : (record + e->at);
 }
 
 static const tArpEdit * arp_edit(uint32_t id) {
@@ -1351,7 +1363,7 @@ static void arp_refresh(tZ1Plugin * t, bool tellHost) {
     for (uint32_t i = 0; i < sizeof(kArpEdits) / sizeof(kArpEdits[0]); i++) {
         const tArpEdit * e          = &kArpEdits[i];
         uint8_t          b          = *arp_byte(t, e);
-        int              value      = e->sign ? (int)(int8_t)b : (int)b;
+        int              value      = (e->bit >= 0) ? ((b >> e->bit) & 1) : (e->sign ? (int)(int8_t)b : (int)b);
 
         value = (value < e->low) ? e->low : ((value > e->high) ? e->high : value);
         double           normalized = (double)(value - e->low) / (double)(e->high - e->low);
@@ -1368,53 +1380,35 @@ static void arp_refresh(tZ1Plugin * t, bool tellHost) {
 }
 
 static void arp_store(tZ1Plugin * t, const tArpEdit * e, double normalized) {
-    int value = e->low + (int)lround(normalized * (e->high - e->low));
+    int       value = e->low + (int)lround(normalized * (e->high - e->low));
+    uint8_t * b     = arp_byte(t, e);
 
-    *arp_byte(t, e) = (uint8_t)value;
+    if (e->bit >= 0) {
+        *b = (uint8_t)((value != 0) ? (*b | (1u << e->bit)) : (*b & ~(1u << e->bit)));
+    } else {
+        *b = (uint8_t)value;
+    }
 }
 
-// notes §23: an arp controller's position, 0..127 - OFF, the bender, aftertouch, or CC#0-95 where the plug-in has it
-static double arp_controller(const tZ1Plugin * t, uint32_t id) {
-    int choice = (int)lround(t->values[id] * (Z1_ARP_CONTROLLERS - 1));
-    int cc     = choice - 3;
-
-    if (choice == 1) {
-        return fabs((t->values[kZ1ParamPitchBend] * 2.0) - 1.0) * 127.0;
-    }
-
-    if (choice == 2) {
-        return t->values[kZ1ParamAftertouch] * 127.0;
-    }
-
-    if (cc == 1) {
-        return t->values[kZ1ParamModWheel] * 127.0;
-    }
-
-    if (cc == 64) {
-        return t->values[kZ1ParamSustainPedal] * 127.0;
-    }
-
-    for (int c = 0; (cc >= 0) && (c < Z1_HOST_CCS); c++) {
-        if (gZ1HostCcs[c] == cc) {
-            return t->values[kZ1ParamFirstHostCc + c] * 127.0;
-        }
-    }
-
-    return 0.0;
+static int arp_knob(const tZ1Plugin * t, uint32_t id) {
+    return (int)lround(t->values[id] * 254.0) - 127;
 }
 
 static tZ1ArpSettings arp_settings(tZ1Plugin * t) {
     int pattern = arp_pattern(t);
 
     return (tZ1ArpSettings){
-        .on              = ((t->values[kZ1ParamArpOn] >= 0.5) || z1_function_on(t->values, eZ1FnArpeggio)) && ((t->values[kZ1ParamPolyMode] > 0.5) || (voice_limit(t) == 1)),   // notes §23: mono only
-        .pattern         = pattern,
-        .record          = t->arpPatterns[pattern],
-        .octaves         = 1 + (int)lround(t->values[kZ1ParamArpOctave] * 3.0),
-        .latch           = t->values[kZ1ParamArpLatch] >= 0.5,
-        .keySync         = t->values[kZ1ParamArpKeySync] >= 0.5,
-        .velocityControl = arp_controller(t, kZ1ParamArpVelCtrl),
-        .gateControl     = arp_controller(t, kZ1ParamArpGateCtrl),
+        .on           = (t->values[kZ1ParamArpOn] >= 0.5) || z1_function_on(t->values, eZ1FnArpeggio),
+        .pattern      = pattern,
+        .record       = t->arpPatterns[pattern],
+        .octaves      = 1 + (int)lround(t->values[kZ1ParamArpOctave] * 3.0),
+        .latch        = t->values[kZ1ParamArpLatch] >= 0.5,
+        .keySync      = t->values[kZ1ParamArpKeySync] >= 0.5,
+        .resolution   = (int)lround(t->values[kZ1ParamArpResolution] * (Z1_ARP_RESOLUTIONS - 1)),
+        .velocityKnob = arp_knob(t, kZ1ParamArpVelKnob),
+        .gateKnob     = arp_knob(t, kZ1ParamArpGateKnob),
+        .timing       = (int)lround(t->values[kZ1ParamArpTiming] * 3.0),
+        .ticksPerMs   = (t->tempo / 60.0) * Z1_ARP_TICKS_PER_QUARTER / 1000.0,
     };
 }
 
@@ -1440,8 +1434,11 @@ static void arp_pass(tZ1Plugin * t, tZ1Event e) {
 static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport * transport) {
     tZ1ArpSettings s             = arp_settings(t);
     double         ticksPerFrame = (t->tempo / 60.0) * Z1_ARP_TICKS_PER_QUARTER / t->hostRate;
+    bool           keyboard      = t->values[kZ1ParamArpKeyboard] >= 0.5;
 
-    if ((transport != NULL) && transport->playing && transport->musicTimeValid) {
+    s.synced = (transport != NULL) && transport->playing && transport->musicTimeValid;
+
+    if (s.synced) {
         double host = transport->projectTimeMusic * Z1_ARP_TICKS_PER_QUARTER;
 
         if (fabs(host - t->arpTick) > 0.5) {
@@ -1462,9 +1459,10 @@ static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport *
     if (!s.on) {
         z1_arp_stop(&t->arp, t->arpTick, arp_emit, t);
         memset(t->arpTaken, 0, sizeof(t->arpTaken));
+        memset(t->arpPassed, 0, sizeof(t->arpPassed));
         t->arpWasOn = false;
     } else if (!t->arpWasOn) {
-        z1_arp_reset(&t->arp);   // notes §23: keys already down are not taken
+        z1_arp_reset(&t->arp, t->arpTick);   // notes §23: keys already down are not taken
         t->arpWasOn = true;
     }
 
@@ -1480,11 +1478,21 @@ static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport *
         if (s.on && e.on && zone) {
             int velocity = (int)lround(e.velocity * 127.0f);
 
-            t->arpTaken[e.note] = true;
+            t->arpTaken[e.note]  = true;
+            t->arpPassed[e.note] = keyboard;   // notes §23: Keyboard - the key sounds as well
             z1_arp_key(&t->arp, &s, e.note, (velocity < 1) ? 1 : velocity, true, tick, arp_emit, t);
+
+            if (keyboard) {
+                arp_pass(t, e);
+            }
         } else if (!e.on && t->arpTaken[e.note]) {
             t->arpTaken[e.note] = false;
             z1_arp_key(&t->arp, &s, e.note, 0, false, tick, arp_emit, t);
+
+            if (t->arpPassed[e.note]) {
+                t->arpPassed[e.note] = false;
+                arp_pass(t, e);
+            }
         } else {
             arp_pass(t, e);
         }
@@ -1762,7 +1770,8 @@ static bool sound_param(uint32_t id) {
     return (id != kZ1ParamVoiceLimit) && (id != kZ1ParamAntiAlias) && (id != kZ1ParamArithmetic) && (id != kZ1ParamSameNote) && (id != kZ1ParamHeadroom) && (id != kZ1ParamTails) && (id != kZ1ParamMaster) && (id != kZ1ParamEffectsBypass) && (id != kZ1ParamSustainPedal)
            && (id != kZ1ParamHwLink) && (id != kZ1ParamHwChannel) && (id != kZ1ParamHwDevice) && (id != kZ1ParamProgram) && (id != kZ1ParamBank)
            && (id != kZ1ParamPitchBend) && (id != kZ1ParamModWheel) && (id != kZ1ParamSw1) && (id != kZ1ParamSw2) && (id != kZ1ParamFootSw) && (id < kZ1ParamCcPortamento)
-           && ((id < kZ1ParamArpOn) || (id == kZ1ParamStdSineLevel) || (id == kZ1ParamStd2SineLevel) || (id >= kZ1ParamFirstOwn)); // z1Params notes §22-§26: the Z1's own settings, types and later additions
+           && ((id < kZ1ParamArpOn) || (id == kZ1ParamStdSineLevel) || (id == kZ1ParamStd2SineLevel) || (id >= kZ1ParamFirstOwn)) // z1Params notes §22-§26: the Z1's own settings, types and later additions
+           && ((id < kZ1ParamArpKeyboard) || (id > kZ1ParamArpTiming));   // notes §23: the arpeggiator's, which a program brings by its own road
 }
 
 static void current_values(void * user, double values[kZ1ParamCount]) {
@@ -1778,6 +1787,7 @@ static void current_single(void * user, uint8_t single[Z1_SINGLE_LENGTH]) {
 
     current_values(user, values);
     z1_patch_to_single(values, t->haveBase ? t->base : NULL, t->soundName, single);
+    z1_patch_arp_to_single(values, single);   // notes §23: a program carries the arpeggiator's settings
 }
 
 // notes §6: every parameter the sound carries, through the host, so the change is one the host sees
@@ -1801,6 +1811,25 @@ static void z1_load_single(void * user, const uint8_t * single, const char * pat
         }
     }
 
+    if (t->values[kZ1ParamArpAuto] >= 0.5) {   // notes §23: the program's arpeggiator settings
+        double arp[kZ1ParamCount];
+
+        memcpy(arp, t->values, sizeof(arp));
+        z1_patch_arp_from_single(single, arp);
+
+        for (uint32_t id = kZ1ParamArpOn; id <= kZ1ParamArpResolution; id++) {
+            if (arp[id] != t->values[id]) {
+                t->values[id] = arp[id];
+                synthlib_plugin_param_edited(user, id, arp[id]);
+            }
+        }
+
+        if (arp[kZ1ParamArpKeyboard] != t->values[kZ1ParamArpKeyboard]) {
+            t->values[kZ1ParamArpKeyboard] = arp[kZ1ParamArpKeyboard];
+            synthlib_plugin_param_edited(user, kZ1ParamArpKeyboard, arp[kZ1ParamArpKeyboard]);
+        }
+        arp_refresh(t, true);
+    }
     memcpy(t->base, single, Z1_SINGLE_LENGTH);
     t->haveBase   = true;
     z1_patch_name(single, t->soundName);
@@ -1991,8 +2020,9 @@ static const tZ1PatchHost gPatchHost = {
 // In mono the voice limit means nothing: the dial says so
 static bool limit_display(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len) {
     static const uint32_t arpDials[] = {
-        kZ1ParamArpVelCtrl, kZ1ParamArpGateCtrl, kZ1ParamArpScanBottom, kZ1ParamArpScanTop, kZ1ParamArpVelocity,
-        kZ1ParamArpVelInt,  kZ1ParamArpGate,     kZ1ParamArpGateInt,    kZ1ParamArpStepTone
+        kZ1ParamArpVelKnob,   kZ1ParamArpGateKnob, kZ1ParamArpScanBottom,   kZ1ParamArpScanTop,  kZ1ParamArpVelocity,
+        kZ1ParamArpSwing,     kZ1ParamArpGate,     kZ1ParamArpLength,       kZ1ParamArpStep,     kZ1ParamArpStepFlam,
+        kZ1ParamArpStepPitch, kZ1ParamArpStepGate, kZ1ParamArpStepVelocity
     };
     bool                  arpDial    = false;
 
@@ -2102,6 +2132,7 @@ static bool panel_press(void * user, double x, double y) {
     for (int w = 0; w < 3; w++) {
         t->momentary[w] = taken && (before[w] < 0.5) && (t->values[kSwitch[w]] >= 0.5) && (t->values[kMode[w]] >= 0.5);
     }
+
     return taken;
 }
 

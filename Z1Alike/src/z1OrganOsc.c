@@ -127,3 +127,12 @@ void z1_organ_osc_start(tZ1OrganOsc * o, uint32_t * seed) {   // notes §1
         o->phase[b] = (double)(*seed >> 8) / 16777216.0;
     }
 }
+
+void z1_organ_osc_restart(tZ1OrganOsc * o, uint32_t * seed) {
+    o->phase[0] = 0.0;
+
+    for (int b = 1; b < Z1_ORGAN_BARS; b++) {
+        *seed       = (*seed * 1664525u) + 1013904223u;
+        o->phase[b] = (double)(*seed >> 8) / 16777216.0;
+    }
+}

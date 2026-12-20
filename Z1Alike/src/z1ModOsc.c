@@ -294,3 +294,10 @@ double z1_mod_osc_float(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOsc
 void z1_mod_osc_reset(tZ1ModOsc * o) {
     memset(o, 0, sizeof(*o));
 }
+
+void z1_mod_osc_restart(tZ1ModOsc * o) {
+    o->last        = o->syncPhase = o->ringPhase = 0;
+    o->flast       = o->fsyncPhase = o->fringPhase = 0.0;
+    o->crossPhase  = (int32_t)(CROSS_START * Q31);   // notes §8
+    o->fcrossPhase = CROSS_START;
+}

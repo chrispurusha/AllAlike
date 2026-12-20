@@ -38,6 +38,7 @@
 #include "z1BowedOsc.h"
 #include "z1SubOsc.h"
 #include "z1Modulators.h"
+#include "synthlibDeclick.h"
 
 #define Z1_OSCS            (3)
 #define Z1_CLEAN_TAPS      (48)   // notes §17: the low-pass back from four times the rate
@@ -142,7 +143,13 @@ typedef struct {
     double           lfoAge;                               // seconds since the note began
     double           lfoSemis[Z1_OSCS];
     uint64_t         started;                              // for stealing the oldest
+    double           ranTo;                                 // notes §71: the engine time its oscillators last ran to
+    bool             ranSince;                              // notes §71: and whether that was since the program arrived
     uint32_t         unisonK;                              // notes §59b: which of its note's unison voices
+    tSynthLibDeclick declick[Z1_OSCS];                     // notes §70: Osc Reset's jump, each oscillator at the engine's rate
+    tSynthLibDeclick declickFast[Z1_OSCS];                 // and at four times it, before the low-pass
+    tSynthLibDeclick subDeclick;
+    bool             oscRestart;                           // notes §70: the next sample marks the declicks
 } tZ1Voice;
 
 // notes §24: Amp 1 or Amp 2
@@ -298,7 +305,6 @@ typedef struct {
     double         resonance;                                        // 0..127
     double         overdrive;                                        // 0..127
     double         normalise;                                        // 0..127, Q Normalise
-    bool           oscsFree;                                         // Ensemble: phases run on between notes
     double         glideTime;                                        // 0..127
     int            glideStyle;                                       // 0 Portamento, 1 Glissando
     int            glideCurve;                                       // 0 Linear, 1 Exponential
@@ -340,6 +346,7 @@ typedef struct {
     uint32_t       smoothDirection;                                  // 0 Up, 1 Down, 2 Both
     bool           piano;                                            // notes §65: Same Note Piano
     bool           ampFromCurrent;                                   // notes §48: a retriggered amp EG goes on from where it is
+    bool           oscReset;                                         // notes §70: a retriggered voice's oscillators restart, sounding or not
     tZ1ModEgSound  eg[Z1_MOD_EGS];                                   // modulators notes
     tZ1ModLfoSound modLfo[Z1_MOD_LFOS];
     tZ1PitchMod    pitchMod[2];                                      // notes §22: OSC 1, OSC 2
@@ -424,6 +431,8 @@ typedef struct {
     uint32_t   heldCount;
     bool       pedal;               // as the last block saw it
     double     lfoFree[Z1_LFOS];    // the phase of a free running LFO
+    double     now;                 // notes §71: engine samples run, sounding or idle
+    double     arrivedAt;           // notes §71: when the program arrived
     bool       pedalled[128];       // keys up while the pedal held them
     double     edge[Z1_EDGE_POINTS];
     bool       clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
@@ -447,10 +456,10 @@ void z1_voices_set_fixed(tZ1Voices * v, bool fixedPoint);
 void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float velocity);
 void z1_voices_note_off(tZ1Voices * v, const tZ1Sound * sound, uint8_t note);
 void z1_voices_all_off(tZ1Voices * v);
-void z1_voices_program_arrived(tZ1Voices * v);                                // notes §58, §67: a program arriving
-void z1_voices_idle(tZ1Voices * v, const tZ1Sound * sound, double ms);        // notes §58: LFOs run while the engine sleeps
-void z1_voices_carry(tZ1Voices * to, const tZ1Voices * from);      // notes §47
-void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound); // notes §64: Tails - every note let go, pedal or not
+void z1_voices_program_arrived(tZ1Voices * v, const tZ1Sound * sound); // notes §58, §67: a program arriving
+void z1_voices_idle(tZ1Voices * v, const tZ1Sound * sound, double ms); // notes §58: LFOs run while the engine sleeps
+void z1_voices_carry(tZ1Voices * to, const tZ1Voices * from);          // notes §47
+void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound);     // notes §64: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 void z1_voices_render(tZ1Voices * v, const tZ1Sound * sound, float * out, uint32_t frames, double gain);
 

@@ -172,7 +172,8 @@ With MIDI Sync on, the LFO's rate does not come from Frequency (§3) but from th
 being 0.., so the rate is the tempo in beats a second over that. The plug-in works the rate out in hertz (`syncHz`, zero
 when sync is off) and the tick turns it into a phase step, `Hz x 4.096 ms x 65536`, in place of the table's
 step; the frequency modulation of §3a does not act on a synced LFO. Everything after the step - the wave, delay, fade, offset
-- is as for a free-running one.
+- is as for a free-running one. Nothing restarts a synced LFO but its Key Sync: not a program arriving, not a MIDI Start
+(z1Voices notes §58).
 
 ## §12 Key Sync
 An LFO's Key Sync is Off, by Timbre or by Voice. `z1_mod_lfo_start()` restarts the wave only for by Voice;

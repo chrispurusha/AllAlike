@@ -224,28 +224,28 @@ enum {
     kZ1ParamAftertouch,   // z1Voices notes §28: the host's controllers as the program's mod sources
     kZ1ParamFirstHostCc,
     kZ1ParamLastHostCc = kZ1ParamFirstHostCc + Z1_HOST_CCS - 1,
-    kZ1ParamArpOn,        // z1Arp: the arpeggiator, a plug-in setting the sound does not carry
+    kZ1ParamArpOn,        // z1Arp notes §1: the program's arpeggiator settings
     kZ1ParamArpPattern,
     kZ1ParamArpOctave,
     kZ1ParamArpLatch,
     kZ1ParamArpKeySync,
-    kZ1ParamArpVelCtrl,    // z1Arp notes §8: OFF, bender, aftertouch, CC#0-95
-    kZ1ParamArpGateCtrl,
-    kZ1ParamArpResolution, // z1Arp notes §2: the selected pattern, edited in place - not saved as parameters,
-    kZ1ParamArpSort,       // the patterns themselves are
-    kZ1ParamArpScanBottom,
+    kZ1ParamArpVelKnob,    // z1Arp notes §8: the Velocity and Gate knobs, -127..127
+    kZ1ParamArpGateKnob,
+    kZ1ParamArpResolution,
+    kZ1ParamArpSort,       // z1Arp notes §2: the selected pattern, edited in place - not saved as parameters,
+    kZ1ParamArpScanBottom, // the patterns themselves are
     kZ1ParamArpScanTop,
     kZ1ParamArpVelocity,
-    kZ1ParamArpVelInt,
+    kZ1ParamArpSwing,
     kZ1ParamArpGate,
-    kZ1ParamArpGateInt,
+    kZ1ParamArpLength,
     kZ1ParamArpType,
     kZ1ParamArpOctMotion,
-    kZ1ParamArpStep,         // which step the four below edit
-    kZ1ParamArpStepTone,
+    kZ1ParamArpStep,         // which step the step edits show
+    kZ1ParamArpStepFlam,
     kZ1ParamArpStepVelocity,
     kZ1ParamArpStepGate,
-    kZ1ParamArpStepOffset,
+    kZ1ParamArpStepPitch,
     kZ1ParamStdSineLevel,    // stdOsc notes §6: the Z1's Sine Level, OSC 1 and OSC 2
     kZ1ParamStd2SineLevel,
     kZ1ParamAmpStartFrom,    // voices notes §48: GLOBAL, a retriggered amp EG goes on from where it is
@@ -286,9 +286,9 @@ enum {
     kZ1ParamCcMasterFx,
     kZ1ParamCcFx1,
     kZ1ParamCcFx2,
-    kZ1ParamCcVolume,       // notes §35: CC#7 and CC#11, each a level of its own
+    kZ1ParamCcVolume,                  // notes §35: CC#7 and CC#11, each a level of its own
     kZ1ParamCcExpression,
-    kZ1POSC1WaveShapeBalanceModSource,   // notes §36: the Standard oscillator's Wave Shape Balance modulation, OSC 1 and OSC 2
+    kZ1POSC1WaveShapeBalanceModSource, // notes §36: the Standard oscillator's Wave Shape Balance modulation, OSC 1 and OSC 2
     kZ1POSC1WaveShapeBalanceModIntensity,
     kZ1POSC2WaveShapeBalanceModSource,
     kZ1POSC2WaveShapeBalanceModIntensity,
@@ -314,6 +314,12 @@ enum {
     kZ1POsc1BrassOSCPressureMod2Intensity,
     kZ1ParamRetriggerController,   // voices notes §42a: the Z1's Retrigger Controller and its Threshold
     kZ1ParamRetriggerThreshold,
+    kZ1ParamOscReset,              // voices notes §70: GLOBAL, a retriggered voice's oscillators restart, sounding or not
+    kZ1ParamArpKeyboard,           // z1Arp notes §1: the keys sound too
+    kZ1ParamArpAuto,               // z1Arp notes §1: a program brings its arpeggiator settings
+    kZ1ParamArpTone0,              // z1Arp notes §2: the selected step's tones, 0-9
+    kZ1ParamArpTone9 = kZ1ParamArpTone0 + 9,
+    kZ1ParamArpTiming,             // z1Arp notes §12: exact, or the instrument's latency and jitter
     kZ1ParamCount
 };
 
@@ -325,7 +331,6 @@ enum {
 #define kZ1ParamPadY          (kZ1ParamFirstHostCc + 11) // CC#17
 #define kZ1ParamKnob1         (kZ1ParamFirstHostCc + 13) // CC#19, Knob 2-5 the next four
 
-#define Z1_ARP_CONTROLLERS    (98)                       // z1Arp notes §8
 
 // The arpeggiator's lists and dials as text, for the host and the panel; false for any other parameter
 bool z1_arp_text(uint32_t id, double normalized, char * out, size_t len);
@@ -410,8 +415,20 @@ void z1_controls_sound(const double * values, tZ1Sound * sound);
 
 // notes §35: what a SW1, SW2 or Foot SW can be set to do, and the pedal
 typedef enum {
-    eZ1FnMod, eZ1FnMasterFx, eZ1FnFx1, eZ1FnFx2, eZ1FnOctaveUp, eZ1FnOctaveDown, eZ1FnMono, eZ1FnUnison,
-    eZ1FnDamper, eZ1FnPortamento, eZ1FnSostenuto, eZ1FnArpeggio, eZ1FnPadHold, eZ1Functions
+    eZ1FnMod,
+    eZ1FnMasterFx,
+    eZ1FnFx1,
+    eZ1FnFx2,
+    eZ1FnOctaveUp,
+    eZ1FnOctaveDown,
+    eZ1FnMono,
+    eZ1FnUnison,
+    eZ1FnDamper,
+    eZ1FnPortamento,
+    eZ1FnSostenuto,
+    eZ1FnArpeggio,
+    eZ1FnPadHold,
+    eZ1Functions
 } tZ1Function;
 
 // whether the function is on - from a switch set to it and on, or from its own controller

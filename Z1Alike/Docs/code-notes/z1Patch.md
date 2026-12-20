@@ -142,3 +142,11 @@ Effect 1, Effect 2 and the Master Effect each keep their settings in one block o
 from 411, 434 and 457), whose bytes mean what the slot's type (the select byte before the block) says. Like the
 oscillator models' blocks (§10), each type's settings are parameters of their own, read only for the type the slot
 plays; a save writes the select bytes first, so the block written is the type's.
+
+## §20 The arpeggiator's settings (2026-12-20)
+A program carries the arpeggiator's settings in bytes 483-488: the pattern (0-19); a byte of switches - Latch (bit 0),
+Key Sync (1), Octaves less one (2-3), Keyboard (4) and Auto Run (5), which switches the arpeggiator on with the
+program; the Velocity and Gate knobs (signed, -127..127, 0 the knob at 12 o'clock); the Resolution (0-5: 16T, 16, 8T,
+8, 4T, 4); and the Speed (30-285, read as byte + 30), which the plug-in leaves to the host's tempo. With Prog Arp on
+(the ARP page), loading a program sets the arpeggiator from them, Auto Run included, as the Z1 does with its Program
+Auto Arpeggio setting on; saving writes the arpeggiator's settings back, Speed kept as it came.

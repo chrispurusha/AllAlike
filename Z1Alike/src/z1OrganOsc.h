@@ -69,5 +69,6 @@ void z1_organ_osc_reset(tZ1OrganOsc * o);
 
 // notes §1: a new note's start, the bars past the first at a random phase drawn from seed
 void z1_organ_osc_start(tZ1OrganOsc * o, uint32_t * seed);
+void z1_organ_osc_restart(tZ1OrganOsc * o, uint32_t * seed);   // voices notes §70: Osc Reset - the bars' phases as a start sets them
 
 #endif // __Z1_ORGAN_OSC_H__

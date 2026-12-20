@@ -23,7 +23,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define Z1_PLUCK_LINE    (8192)   // notes §1: each of the string's two lines
+#define Z1_PLUCK_HEADROOM    (4.0)  // notes §17b: the voice's word this far above the Pluck's output
+#define Z1_PLUCK_LINE        (8192) // notes §1: each of the string's two lines
 
 // The Pluck oscillator's controls, in the panel's units
 typedef struct {
@@ -61,6 +62,8 @@ typedef struct {
     int32_t gate;                  // E0: a rise starts the pulse
     int32_t noiseLpf;              // the mixer noise's one-pole, which the attack noise is taken from
     double  touchMix, touchAge;    // notes §15: the Harmonics' second read of line A, and how much of it
+    double  back;                  // notes §17d: the near-end round trip, samples
+    double  reflect;               // notes §17b: the push less its near-end reflection, into the string
 } tZ1PluckOscWords;
 
 typedef struct {
@@ -71,6 +74,15 @@ typedef struct {
     double   f[256], fd[256], fnoise;
     float    fline[2][Z1_PLUCK_LINE];
     uint32_t at, base;
+    int32_t  strikeBase;                   // notes §17a: where the push stood at the strike
+    double   fstrikeBase;
+    uint32_t since, fsince;                // samples since the strike
+    int64_t  strikeIn, strikeOut;          // notes §17e: the strike's high-pass
+    double   fstrikeIn, fstrikeOut;
+    int32_t  pushAgo[Z1_PLUCK_LINE];
+    float    fpushAgo[Z1_PLUCK_LINE];
+    double   generator;                    // notes §5a: the noise generator's output this sample, as the mixer hears it
+    bool     generatorFiltered;            // and whether its High or Band Pass feeds the string
     bool     started;
 } tZ1PluckOsc;
 

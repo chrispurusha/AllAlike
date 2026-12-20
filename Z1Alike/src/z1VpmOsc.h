@@ -85,5 +85,6 @@ void z1_vpm_osc_reset(tZ1VpmOsc * o);
 
 // notes §9: a note's modulator starts at phase (a cycle being 2^32), the carrier at zero
 void z1_vpm_osc_start(tZ1VpmOsc * o, uint32_t phase);
+void z1_vpm_osc_restart(tZ1VpmOsc * o, uint32_t phase);   // voices notes §70: Osc Reset - the phases as a start sets them; the levels glide on
 
 #endif // __Z1_VPM_OSC_H__
