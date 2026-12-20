@@ -41,8 +41,8 @@ traced off the Z1 under MIDI clock, the rest from its manual. A program brings i
 ### Not built
 The Resonance, Organ, E.Piano and Bowed oscillators and VPM Type 1: a program using one plays a Standard saw in its
 place. The Z1's own parameters with no counterpart here (the sub oscillator's own pitch, the Performance Editor
-knobs, some model controls; patch notes §11) are carried in the program but cannot be edited. The hardware link is
-inert.
+knobs, some model controls; patch notes §11) are carried in the program but cannot be edited. The hardware link
+(GLOBAL page, HARDWARE; z1Hardware notes) works on macOS and is inert on Windows.
 
 ## Parameters
 The parameters are ProphAlike's, which follow the Prophecy's program, renamed where the Z1 calls them differently

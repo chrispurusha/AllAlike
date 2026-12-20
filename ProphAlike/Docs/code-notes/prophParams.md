@@ -65,3 +65,9 @@ Poly at Voices 1 took the one voice for each new key and forgot the keys still h
 keys left silence where the first should sound again. One voice now plays as Mono - last-note priority with the
 held keys remembered, the Prophecy's own way and what the arpeggiator already took one voice to mean (prophPlugin
 notes §23) - with the sound's Trigger mode and Legato deciding whether the returning key restarts the envelopes.
+
+## §24 Osc Reset (2026-12-19)
+`kProphParamOscReset`, OFF/ON, default OFF, the last id so no saved one moves (prophVoices notes §49). A plug-in
+setting, never part of a sound (ids from the arpeggiator on are not), on the GLOBAL page's PLUG-IN section after
+Headroom - the shared controls first, then the plug-in's own (Tails, Amp Start; `../../Docs/panel-layout.md`). Its
+names are OFF/ON, so the button flips on a click and dims on OFF.

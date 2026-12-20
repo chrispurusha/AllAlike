@@ -533,7 +533,7 @@ static bool gReading;
 static char gReadStatus[64];
 static int  gReadCount;
 
-#define READ_EXPECTED    (1424)   // what the instrument holds
+#define READ_EXPECTED    (256)    // what the instrument holds
 
 static void draw_read_progress(void);
 
@@ -565,7 +565,7 @@ void z1_draw_read_hardware(void) {
         show_alert("Read from Hardware", "Choose the instrument's output in the MIDI menu first.");
         return;
     }
-    tZ1HardwareResult r = z1_hardware_read_start(z1_hw_port(), (uint8_t)lround(gValue[kZ1ParamHwDevice] * 127.0));
+    tZ1HardwareResult r = z1_hardware_read_start(z1_hw_port(), (uint8_t)lround(gValue[kZ1ParamHwDevice] * 15.0));
 
     if (r != eZ1HardwareSent) {
         z1_hardware_read_stop();
@@ -595,7 +595,7 @@ void z1_draw_read_tick(void) {
 
     if (state == eZ1ReadTimedOut) {
         z1_hardware_read_stop();
-        show_alert("Read from Hardware", "Nothing came back. Check the MIDI port, the Device number, and that MIDI runs both ways.");
+        show_alert("Read from Hardware", "Nothing came back. Check the MIDI port, the Channel (the Z1's global MIDI channel), and that MIDI runs both ways.");
         return;
     }
     char         path[1100];

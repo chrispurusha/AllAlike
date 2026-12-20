@@ -76,7 +76,8 @@ silent and the program does not leave them free (§8).
 ## §14 Output Level
 The program's Output Level (0-127) scales the voice linearly, Level / 83.2 against the level that plays at unity.
 Measured on the reference 2026-12-15 (A58, OSC 1 alone): 127, 126, 120, 100, 84 and 64 give -37.4, -37.4, -37.9,
--39.5, -41.0 and -43.3 dB - 20 log10 of the ratio to within 0.1 dB. The skeleton had made 127 play as 84, 3.6 dB
+-39.5, -41.0 and -43.3 dB - 20 log10 of the ratio to within 0.1 dB. The Z1 agrees (2026-12-20, a plain sawtooth at
+Level 127, 100, 80, 60, 40 and 20): ours within 0.05 dB at every one. The skeleton had made 127 play as 84, 3.6 dB
 down, which left every program at 127 that much quiet.
 
 ## §15
@@ -141,6 +142,21 @@ ceiling as here (+49 steps above Cutoff 50); near the floor the Z1 closes a litt
 measured: the LFO and Mod.Source take the same unit on trust. The cutoff is set again every 195 samples, as the instrument does, so its glide (filter
 notes §2) runs the same way. Resonance modulation is not here yet.
 
+## §23a Key tracking moves the cutoff in semitones (2026-12-20)
+§23's key tracking was measured at Cutoff 50, where the table (filter notes §5) climbs a semitone a step, so adding
+it as Cutoff steps and adding it as semitones were the same there. Near the table's floor they are not. Touch
+FingerBass runs its filters in parallel, Filter 2 a low-pass at Cutoff 3 and Resonance 47 tracking from key 48 at
+Higher Intensity 51 (13.2 a key at key 60), placed so its peak carries the fundamental. On the Z1 (flat amp, Filter 1
+open) the program sounds as it does with the tracking off and Filter 2 at a fixed Cutoff 19, and not as at Cutoff 16:
+the fundamental -20 dB at 19 and with the tracking, -30 at 16, -28 at 3. Cutoff 3 through the table is 0x29;
+2^(13.2/12) times that lands between steps 18 and 19, where 3 + 13.2 steps lands at 16.2. So the tracking scales the
+cutoff after the table (`filter_keys()`), while the EG, the LFO and the sources still add steps before it (filter
+notes §11, measured near the floor). The fundamental went from 10 dB under the Z1's to within 1 dB of the program with
+its filters open.
+
+Over the bank (key 60) three programs move: DigiDitty (138)'s 4th-6th harmonics from +4..+6 dB to +2..+3, 072 and 242
+by under 0.5 dB at their own pitch.
+
 ## §24
 Filter 2, the routing and Amp 1/2, read from the instrument's filter program and its words. The mixer's Output2 is
 Filter 2's input in PARA. The routing only changes which signal each stage takes: SERI1 is Output1 -> Filter 1 ->
@@ -156,6 +172,18 @@ Each Amp's gain is the square of a product, clamped to 0..1, of:
 - its Mod.EG's value times its Int. (zero for a negative Int.);
 - for Mod.Source, 1 - c(1 - s) for c >= 0, 1 - |c| s for c < 0;
 - key tracking, 1 + i k / 10.7 for k keys above High Key (or below Low Key) at intensity i as a fraction.
+
+A negative key tracking bends off that line as it nears zero (2026-12-20): a plain saw, Amp 1 High Key 60 at Higher
+Int. -8, -15 and -30, keys 60-127. The loss depends on u = |i| k / 10.7 alone, as before, and is (1 - u / 1.1335)^1.06
+of the gain (`AMP_FOOT`, `AMP_BEND`): within 0.33 dB of all nineteen takes, where the straight line was 3.9 dB rms and
+6-12 dB too deep from u = 0.8, and silent at u = 1 where the Z1 is 42 dB down. It also gives the earlier -99 points
+(12.3 dB down at 6 keys, silent from 12). Frozen Planet, X Out There and the VPM leads, faded early or silenced at
+the top keys, were this.
+
+A Mod.Source of Off leaves the gain alone whatever its Int. (2026-12-20): a plain saw with Amp 1's Mod.Source Off at
+Int. 99 plays at full level on the Z1, the same as a full source, where it was read as a source at 0 and played
+40 dB down. Note Linear, Note Exp and Note Split High and Low through the same Amp at Int. 99 matched the sources'
+laws here (§55, §66) within 1.5 dB at keys 0-120.
 
 The key tracking was read as 1 + i k / 64 until 2026-12-18 and is six times steeper on the Z1. A noise-fed Resonance band
 through Amp 1 alone at key 60, High Key 60 - k: at -99 the Z1 is 12.3 dB down at 6 keys and silent from 12; at -50 silent
@@ -174,6 +202,8 @@ The Standard oscillator's Wave Form moves by LFO Intensity times the selected LF
 in 99ths, rounded to a whole step and clipped at +-99 with the rest - the reference's form word holds exactly those
 steps (A000: 47 + 81 x a Step Triangle LFO 4 gives 74, 99, 74, 20, -34, 20 per cycle). It is worked out with the
 other modulation, every millisecond.
+On the Z1 (2026-12-20, a sawtooth's Wave Form moved by a key-synced triangle LFO at Intensity 99): the level swings
+between -30.4 and -36.5 dB, ours with it to 0.5 dB at every fifth of a second over three seconds, slow and fast.
 
 ## §26
 An LFO's Amplitude Mod (2026-12-15) scales the LFO by the source term the instrument uses for an Amp and for EG
@@ -240,6 +270,14 @@ each take put the Z1's v at our 0.975 v - 4.3, and with the new words the wavefo
 in the wrong places (0.66-0.85). Above Shape 40 the outer keys pull apart a little in opposite directions - the fit
 wants a slightly lower drive on key 48 and a higher one on key 72, as if the oscillator reached the shaper a few
 per cent louder up the keyboard; not modelled. CLIP is unchanged: its takes already matched.
+
+The Z1's CLIP table (2026-12-20). Its Shape 0 word is 2048, the same as the Reed's shaper (§60), not
+4272: Shape 0 drives CLIP at 1.0, so a sawtooth at Input 99 (half scale) passes unclipped. The takes that had matched
+were all at Shape 25 and above, where the drive saturates whichever floor it starts from. A plain sawtooth through
+the shaper at Input 99, Balance 99 in thirteen programs whose leftover Shape was 0, 13, 25, 34, 50 or 99 had ours
+loud by 6.2-7.0 dB at Shape 0, 1.2 at 13 and under 1 dB above; with 2048 every one is within 0.3 dB (one at 1.0),
+the fit over all six Shapes 0.24 dB rms. The top stays at full scale. A sawtooth through it at Shape 0, 5, 10, 20 and
+35 then lands within 0.2 dB at each (4272 had 6.2 dB loud at 0, 2.4 at 10).
 
 ## §30 The mixer's Feedback (2026-12-15)
 The Feedback level feeds the voice's own last output sample (after the Amps, before the effects) back into the
@@ -317,7 +355,15 @@ detune that beats at the same rate up the keyboard.
 ## §38 Pitch Slope and the limits (2026-12-16)
 Between Low Key and High Key the oscillator follows the keys. Below Low Key it moves `Lower Slope / 50` semitones a key
 (50 is normal, 0 holds the pitch, negative turns the keyboard round), and above High Key `Higher Slope / 50`. The
-instrument's pitch words stop at 60 semitones below and 68 above C4, which the plug-in keeps (8.2 Hz to 13.3 kHz).
+instrument's pitch words were read as stopping at 60 semitones below and 68 above C4 (8.2 Hz to 13.3 kHz). Neither is a
+stop. There is no bottom above 1 Hz (§72). Past 13283.6 Hz a pitch drops an octave and plays exactly as the octave
+below does (2026-12-20): a plain saw at 4' over keys 112-127 holds its pitch to 12546 Hz (key 115) and plays 6646 Hz at
+key 116, rising again to 12546 at 127; Semi Tone +1 to +12 on key 127 at 8' the same. The levels with the fold land
+within 1 dB of all twenty-one takes; held at the top they were a semitone off and up to 4 dB quiet (`pitch_in_range()`).
+The top is key 127 itself, 12544 Hz (`PITCH_TOP_HZ` half a cent above it), not 13.3 kHz: on key 127 Analog Lead's OSC 2, a
+cent and its Frequency Offset above OSC 1, plays 6281 Hz, and Comb Flute Pad's upper Unison voice drops the same way
+(Unison off, it is gone). With the top there both land within 1 dB at key 127, partial by partial, where they were
+12-13 dB quiet.
 
 ## §39 Scales (2026-12-16)
 Scale Type 0 is equal temperament; 1-8 are twelve-note tables read off the pitch words at key C (types 1-2 two
@@ -448,7 +494,8 @@ Filter type 5 runs a second band-pass beside the filter's own, on the same input
 itself plays a BPF; the second band has its own Input Trim, Cutoff, Resonance, key tracking and intensities (the
 "B" fields), and takes them on the first band's sources: its EG and Mod1/Mod2 intensities act on the sources Filter's
 own cutoff modulation names, with no LFO of its own. INIT 2BPF and -24dB 2BPF land within 1-3 dB of the Z1
-(2026-12-18, once the type was read right, z1Filter §3); TALK-4BPF, both filters 2BPF, sits 3-7 dB loud.
+(2026-12-18, once the type was read right, z1Filter §3); TALK-4BPF, both filters 2BPF, sits 3-7 dB loud. Each band plays on its own law, not the BPF's (z1Filter notes §14,
+2026-12-20).
 
 ## §51 The noise generator's filter
 The noise generator passes its own filter (Type, Cutoff with two modulation sources in Cutoff steps, Resonance, Input
@@ -655,6 +702,14 @@ Pluck fed back through a one-pole low-pass at 8.2 kHz, 0.49 (B / 99) of it: 1 / 
 their order does not matter. Harmonics has no amount of its own: it acts only through its modulation, and is not
 played yet (pluckOsc notes §15).
 
+Every Reed also passes a first-order high-pass at 168.6 Hz (`REED_LOW_CUT`) after its shaper, whatever its HPF is set
+to (2026-12-20). On the Z1 a Reed falls toward the low keys, by frequency and not by key: Wind Evolves' reed alone, its
+filters open, was 19 dB under ours at 16 Hz, 14 at 33, 8 at 65, 3 at 131 and level at 262, whichever harmonic sat
+there, at Pressure EG 70 to 99 and with its LFO, PEQ, shaper and noise each switched off. Fitted on the fundamentals of
+those takes (keys 12-84), within 1.5 dB rms; the 2nd-order fit was twice as far out. With it, and the types' levels of
+reedOsc notes §10, the reed alone lands within 1 dB from key 12 to 84, where it was 7-17 dB loud below key 48 and 37 at
+key 0.
+
 ## §61 The master's phase when the other oscillator is Sync, Cross or Ring (2026-12-17)
 
 A Sync oscillator follows the other oscillator's phase (z1ModOsc notes §4). When that other oscillator is itself a
@@ -724,7 +779,8 @@ repeats. A unison voice past the first still draws its own (§59).
 
 It decides some programs' fundamental: Gamut and Glowing Nights put the Sub at OSC 2's pitch, and over eight draws
 the 262 Hz band runs from -27 dB (the first draw after start-up, the bank renders' own) to -5 against the Z1's
-take (2026-12-19). Compare such programs over several draws, not one.
+take (2026-12-19). Compare such programs over several draws, not one. Over twelve draws (2026-12-20) the early
+level of either runs from -13 to -2 dB against the Z1's take, median -3, and the late from -7 to -1, median -2.
 
 ## §68 A note's start, mono and poly alike (2026-12-19)
 A voice that starts a note does three things, in this order, whether it is a poly voice or the mono voice restarting:
@@ -816,3 +872,20 @@ Ensemble), which no Z1 program sets and which left every program at Percussive, 
 Two Standard saws mixed at 70 each (near full scale together) on the Z1 also fall silent for about 40 ms every
 0.204 s, at any detune; at 40 each, or one alone, they do not. Not modelled; see todo.
 
+
+## §72 The bottom of the pitch range (2026-12-20)
+The oscillators that have no delay line - Standard, Sub, VPM and the rest - keep falling with the key to the bottom
+of the MIDI range on the Z1: a Standard saw at Octave -1 repeats at the key's own period at keys 6 and 12, 2.9 and
+4.1 Hz. Until now every pitch was held at 8.177 Hz (key 0's pitch), so a program an octave down played its lowest
+twelve keys on one pitch. The floor is now 1 Hz (`PITCH_BOTTOM_HZ`), below anything measured.
+
+The models built on delay lines each end differently, read from takes of each model alone (OSC 2, the Sub and the
+Noise switched off) at keys 0, 6, 12, 18 and 24:
+- the Pluck folds up an octave below 8.1775 Hz (`MODEL_BOTTOM_HZ`, its `PERIOD_TOP` of 5869.757 words at 48 kHz,
+  `model_fold()`): on the Z1 key 0 of Digital Dulcimer sounds the same partials as key 12, and key 6 as key 18;
+- the Comb holds its period at 4096 words, 11.72 Hz (`COMB_BOTTOM_HZ`): ACID Rain plays 11.72 Hz at keys 0-18 and
+  16.35 Hz at key 24;
+- the Reed follows the key down to 11.56 Hz and is silent at 8.18 Hz (Wind Evolves); it is not folded or held here;
+- the Brass is folded like the Pluck, which comes closer than following the key (the Z1 near 12.5 Hz at keys 6 and
+  18, ours 11.75); its takes are uneven and it is not settled;
+- the Bowed takes show no clear period at these keys and it follows the key as before.

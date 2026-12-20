@@ -204,6 +204,7 @@ static void action_panel_help(int index) {
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
+               "Osc Reset (GLOBAL page, PLUG-IN): ON starts every retriggered note's oscillators at the same phase, a voice still sounding too, for a bass that starts the same each time; OFF, the default, as the Prophecy.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/prophalike-log, then reload the plug-in; the log is "
                "/tmp/prophalike.log.");
 }

@@ -30,6 +30,8 @@
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibDeclick.h"
+#include "synthlibCcIn.h"
 #include "p2Dco.h"
 #include "p2Drive.h"
 #include "p2Arp.h"
@@ -45,7 +47,6 @@
 #include "synthlibPanelView.h"
 #include "prefs.h"
 #include "p2Prefs.h"
-#include "synthlibCcIn.h"
 #endif
 
 // touch /tmp/pulse2alike-log, read /tmp/pulse2alike.log - see SynthLib's plugin/synthlibLog.h.
@@ -199,8 +200,13 @@ enum {
 
 // notes §21: unison - 8 oscillators, detune × 1.25 / 256 semitone apart, symmetric about the note
 #define UNISON_OSCS              (8)
-#define UNISON_SPACING           (1.25) // 1/256-semitone units per step of Unison Detune
-#define UNISON_VOICE_GAIN        (0.27) // each oscillator, so the eight sum near the measured level (notes §21)
+#define UNISON_SPACING           (1.25)               // 1/256-semitone units per step of Unison Detune
+#define UNISON_VOICE_GAIN        (0.27)               // each oscillator, so the eight sum near the measured level (notes §21)
+#define UNISON_RESET_SPREAD      (0.6180339887498949) // notes §76: the unison oscillators' starts, a golden-ratio step apart
+#define CLICK_UNISON             (3)                  // notes §76: declicks 0-2 are osc 1-3
+#define CLICK_PARA               (4)
+#define CLICK_COUNT              (5)
+#define CLICK_HEARD_VCA          (1e-3)   // notes §76: below this (-60 dB, over the closed VCA's leak) a jump is left undeclicked
 
 // notes §12: a paraphonic voice - one pulse (PARA-8) or two (PARA-4), fading on its own into the shared filter
 #define PARA_VOICES_MAX          (8)
@@ -264,6 +270,7 @@ typedef struct tP2Plugin_ {
     tP2Dco             dco[DCO_COUNT];
     tP2Voice           voice[PARA_VOICES_MAX];
     tP2Dco             unison[UNISON_OSCS]; // notes §21
+    tSynthLibDeclick   click[CLICK_COUNT];  // notes §76: Osc Reset's jumps, per oscillator path
     tP2Drive           drive;
     tP2Arp             arp;                 // notes §32
     double             arpTicks;            // its own clock, when no host is playing
@@ -501,6 +508,46 @@ static void set_voice_pitch(tP2Plugin * p, tP2Voice * v) {
                eP2ShapePulse, rate);
 }
 
+// notes §76: Osc Reset - a new note starts the oscillators at fixed phases, each jump declicked
+static bool osc_reset_on(const tP2Plugin * p) {
+    return plain_int(p, kP2ParamOscReset) != 0;
+}
+
+static void init_clicks(tP2Plugin * p) {
+    for (int k = 0; k < CLICK_COUNT; k++) {
+        synthlib_declick_init(&p->click[k], p->sampleRate * p->oversample, SYNTHLIB_DECLICK_SECONDS);
+    }
+}
+
+// notes §76: the paths not sounding (osc 3's always runs) go on at 0, so a reset that brings one in starts from silence
+static void idle_clicks(tP2Plugin * p, unsigned sounding) {
+    for (int k = 0; k < CLICK_COUNT; k++) {
+        if ((k != 2) && !(sounding & (1u << k))) {
+            (void)synthlib_declick_run(&p->click[k], 0.0);
+        }
+    }
+}
+
+static void reset_oscillators(tP2Plugin * p) {
+    bool heard = p->vca > CLICK_HEARD_VCA;
+
+    for (int i = 0; i < DCO_COUNT; i++) {
+        p2_dco_reset(&p->dco[i], 0.0);
+
+        if (heard) {
+            synthlib_declick_mark(&p->click[i]);
+        }
+    }
+
+    for (int i = 0; i < UNISON_OSCS; i++) {
+        p2_dco_reset(&p->unison[i], fmod(i * UNISON_RESET_SPREAD, 1.0));
+    }
+
+    if (heard) {
+        synthlib_declick_mark(&p->click[CLICK_UNISON]);
+    }
+}
+
 // notes §12: the same note again reuses its voice; otherwise a free one, otherwise the most recent is stolen
 static void para_note_on(tP2Plugin * p, int note, int count) {
     tP2Voice * pick = NULL;
@@ -530,6 +577,14 @@ static void para_note_on(tP2Plugin * p, int note, int count) {
     pick->held  = true;
     pick->order = ++p->voiceClock;
     set_voice_pitch(p, pick);
+
+    if (osc_reset_on(p)) {   // notes §76
+        if (((pick->fade > 0.0) || (pick->fade2 > 0.0)) && (p->vca > CLICK_HEARD_VCA)) {
+            synthlib_declick_mark(&p->click[CLICK_PARA]);
+        }
+        p2_dco_reset(&pick->a, 0.0);
+        p2_dco_reset(&pick->b, 0.0);
+    }
 }
 
 static void para_note_off(tP2Plugin * p, int note) {
@@ -717,6 +772,7 @@ static void apply_oversample(tP2Plugin * p) {
     memset(p->history, 0, sizeof(p->history));
     p2_filter_init(&p->filter, p->sampleRate * p->oversample);
     p2_drive_init(&p->drive, p->sampleRate * p->oversample);
+    init_clicks(p);
     update_dcos(p);
 }
 
@@ -1048,6 +1104,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
 
     p->oversample          = 1 << plain_int(p, kP2ParamOversample);
     build_decimator(p);
+    init_clicks(p);
     p2_presets_load();
     p->startPreset         = true;
     p2_filter_init(&p->filter, p->sampleRate * p->oversample);
@@ -1184,6 +1241,7 @@ static void p2_prepare(void * inst, const tSynthLibSetup * setup) {
     p->glidePitch = (int64_t)KEYTRACK_REFERENCE_NOTE * 256;
     update_filter(p);
     update_dcos(p);
+    init_clicks(p);
 }
 
 static void p2_reset(void * inst) {
@@ -1239,7 +1297,7 @@ static void remove_note(tP2Plugin * p, uint8_t note) {
 // notes §3
 // notes §11: SNG1/SNG2 trigger on a fresh note only (no other key held), RET1-3 on every new note and RET1/RET2 also
 // on a return to a held key; SNG2 and RET2 restart from zero, the others from wherever the envelope is
-static void triggers(tP2Plugin * p, bool first, bool returning);
+static bool triggers(tP2Plugin * p, bool first, bool returning);
 
 static bool trigger(tP2Env * e, int mode, bool fresh, bool returning) {
     if (((mode <= 1) && !fresh) || (returning && (mode != 2) && (mode != 3))) {
@@ -1281,11 +1339,15 @@ static void play_note_on(tP2Plugin * p, uint8_t note, float velocity) {
     if (para_voices(p) > 0) {
         para_note_on(p, note, para_voices(p));
     }
-    triggers(p, first, false);
+
+    if (triggers(p, first, false) && osc_reset_on(p)) {   // notes §76: a note the amp envelope starts again
+        reset_oscillators(p);
+    }
 }
 
-// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1
-static void triggers(tP2Plugin * p, bool first, bool returning) {
+// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1;
+// true when the amp envelope was triggered
+static bool triggers(tP2Plugin * p, bool first, bool returning) {
     if (trigger(&p->filterEnv, plain_int(p, kP2ParamEnvFTrigger), first, returning)) {
         p->lfo2Wait = LFO2_DELAY_MS_PER_STEP2 * 0.001 * plain(p, kP2ParamLfo2Delay) * plain(p, kP2ParamLfo2Delay);
 
@@ -1297,7 +1359,7 @@ static void triggers(tP2Plugin * p, bool first, bool returning) {
             p2_lfo_note(&p->lfo1, (tP2LfoPhase)plain_int(p, kP2ParamLfo1Phase));
         }
     }
-    trigger(&p->ampEnv, plain_int(p, kP2ParamEnvATrigger), first, returning);
+    return trigger(&p->ampEnv, plain_int(p, kP2ParamEnvATrigger), first, returning);
 }
 
 // notes §17: the sounding key let go with others held - back to the newest of them; NORM, FNGR and FNOFF glide there
@@ -1766,7 +1828,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
         for (int o = 0; o < p->oversample; o++) {
             // notes §8: X3-PWM gates osc 2 with osc 3's square, X1-PWM with one at half osc 1's rate
             double gate2   = (shape2 == SHAPE_X3PWM) ? -p2_dco_gate(&p->dco[2], false) : ((shape2 == SHAPE_X1PWM) ? -p2_dco_gate(&p->dco[0], true) : 1.0);
-            double osc3    = p2_dco_next(&p->dco[2]);
+            double osc3    = synthlib_declick_run(&p->click[2], p2_dco_next(&p->dco[2]));   // notes §76
 
             // notes §65: osc 3 EXT is the side-chain (its DCO runs on for its sync and gates), interpolated to the rate
             if (shape3 == 3) {
@@ -1824,14 +1886,17 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     sum += p2_dco_next(&p->unison[u]);
                 }
 
-                osc += mix1 * level1 * UNISON_VOICE_GAIN * sum;   // notes §8: osc 2 is not there in unison
+                osc += synthlib_declick_run(&p->click[CLICK_UNISON], mix1 * level1 * UNISON_VOICE_GAIN * sum);   // notes §8: osc 2 is not there in unison
                 p2_dco_next(&p->dco[1]);
 
                 if (shape2 == SHAPE_X1PWM) {
                     p2_dco_next(&p->dco[0]);          // osc 1's timer still runs for X1-PWM's gate
                 }
+                idle_clicks(p, 1u << CLICK_UNISON);
             } else if (voices == 0) {
-                osc += osc_stage(p, 0, mix1 * level1 * p2_dco_next(&p->dco[0]), evenHp) + osc_stage(p, 1, mix2 * amp2 * gate2 * p2_dco_next(&p->dco[1]), evenHp);
+                osc += osc_stage(p, 0, synthlib_declick_run(&p->click[0], mix1 * level1 * p2_dco_next(&p->dco[0])), evenHp)
+                       + osc_stage(p, 1, synthlib_declick_run(&p->click[1], mix2 * amp2 * gate2 * p2_dco_next(&p->dco[1])), evenHp);
+                idle_clicks(p, 3u);
             } else {
                 // notes §12: PARA-8 one pulse per voice, PARA-4 two; each fades on its own
                 double paraSum = 0.0;
@@ -1852,7 +1917,8 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     }
                 }
 
-                p->paraLp += paraLp * (paraSum - p->paraLp);              // notes §58
+                p->paraLp += paraLp * (synthlib_declick_run(&p->click[CLICK_PARA], paraSum) - p->paraLp);   // notes §58
+                idle_clicks(p, 1u << CLICK_PARA);
                 osc       += p->paraLp;
             }
             // notes §6: oscillators and filter run all the time; the amp envelope is the VCA, after the filter
@@ -1997,14 +2063,14 @@ static void p2_set_param(void * inst, uint32_t id, double normalized);
 
 // notes §75: the instrument's CC map - each controller sets one sound byte to its value (0xFF: none)
 static const uint8_t kCcSoundByte[SYNTHLIB_CC_IN_COUNT] = {
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 22, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 24, 25,
-    26, 27, 30, 31, 32, 33, 0xFF, 0xFF, 18, 19, 20, 21, 0xFF, 29, 0xFF, 35,
-    0xFF, 0xFF, 0, 1, 8, 9, 6, 7, 10, 16, 14, 15, 12, 5, 11, 17,
-    51, 45, 42, 46, 44, 47, 0xFF, 0xFF, 43, 52, 53, 50, 0xFF, 0xFF, 23, 0xFF,
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 2, 3, 13, 4, 28, 34, 48, 49, 0xFF, 36,
-    37, 38, 39, 41, 87, 88, 89, 106, 107, 0xFF, 66, 67, 68, 69, 70, 71,
-    72, 73, 74, 75, 76, 77, 78, 79, 80, 85, 86, 0xFF, 54, 55, 56, 57,
-    58, 59, 60, 61, 62, 63, 64, 65
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF,   22, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,   24,   25,
+    26,     27,   30,   31,   32,   33, 0xFF, 0xFF,   18,   19,   20,   21, 0xFF,   29, 0xFF,   35,
+    0xFF, 0xFF,    0,    1,    8,    9,    6,    7,   10,   16,   14,   15,   12,    5,   11,   17,
+    51,     45,   42,   46,   44,   47, 0xFF, 0xFF,   43,   52,   53,   50, 0xFF, 0xFF,   23, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,    2,    3,   13,    4,   28,   34,   48,   49, 0xFF,   36,
+    37,     38,   39,   41,   87,   88,   89,  106,  107, 0xFF,   66,   67,   68,   69,   70,   71,
+    72,     73,   74,   75,   76,   77,   78,   79,   80,   85,   86, 0xFF,   54,   55,   56,   57,
+    58,     59,   60,   61,   62,   63,   64, 65
 };
 
 static int cc_translate(void * inst, const double * values, int control, int value, uint32_t ids[], double normalized[]) {
@@ -2014,12 +2080,12 @@ static int cc_translate(void * inst, const double * values, int control, int val
     if ((control < 0) || (control >= SYNTHLIB_CC_IN_COUNT) || (kCcSoundByte[control] == 0xFF)) {
         return 0;
     }
-    const tP2SoundByte * b = &gP2SoundBytes[kCcSoundByte[control]];
+    const tP2SoundByte * b    = &gP2SoundBytes[kCcSoundByte[control]];
 
     if (b->paramId == P2_SOUND_BYTE_UNUSED) {
         return 0;
     }
-    double span = gP2Params[b->paramId].plainMax - gP2Params[b->paramId].plainMin;
+    double               span = gP2Params[b->paramId].plainMax - gP2Params[b->paramId].plainMin;
 
     if (span <= 0.0) {
         return 0;
@@ -2369,7 +2435,6 @@ static void p2_set_param(void * inst, uint32_t id, double normalized) {
     if (synthlib_cc_in_set(&gCcIn, &p->ccState, p, p->param, id, normalized, p2_set_param)) {   // notes §75
         return;
     }
-
     p->mainQuiet = 0;   // notes §70
 
     if ((id == kP2ParamSustain) && (normalized < 0.5) && (p->param[id] >= 0.5)) {

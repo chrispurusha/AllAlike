@@ -106,6 +106,7 @@ typedef struct {
     double           shaped[2];                             // notes §29: each wave shaper's last output
     double           stageLow, stageBand, peqX[2], peqY[2]; // notes §60: the model stages' high-pass and peaking band,
     double           shelfX, shelfY, boostLp;               // the Pluck's Low EQ and Low Boost
+    double           reedLowX, reedLowY;                    // notes §60: the Reed's fixed first-order high-pass
     float            pickHist[2048];                        // notes §60: its pickup's history, the longest comb at 192 kHz
     int              pickAt;
     double           lastOut;                               // notes §30: the voice's last output, the mixer's Feedback

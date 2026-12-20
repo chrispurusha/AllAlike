@@ -154,6 +154,16 @@ void vy_dco_restart(tVyDco * dco) {
     dco->held  = false;
 }
 
+// notes §15
+void vy_dco_reset(tVyDco * dco, double phase) {
+    dco->phase    = phase + dco->increment;   // a sample on: an edge at `phase` already made, not half made
+    dco->phase   -= (dco->phase >= 1.0) ? 1.0 : 0.0;
+    dco->cycle    = 0;
+    dco->held     = false;
+    dco->syncHold = false;
+    dco->wrapped  = false;
+}
+
 float vy_dco_next(tVyDco * dco) {
     // notes §8: a held slave sits at the end of its cycle - for a pulse, just past its edge
     double t  = dco->held ? ((dco->shape == eVyShapePulse) ? 0.0 : 0.999999) : (dco->phase + dco->readOffset);

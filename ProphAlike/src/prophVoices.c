@@ -89,15 +89,27 @@ typedef struct {
     bool   reso;
 } tShaperWords;
 
+#define CLEAN_FACTOR    (4)        // notes §17
+
 void proph_voices_init(tProphVoices * v) {
     memset(v, 0, sizeof(*v));
     v->limit    = 24;
     v->rate     = PROPH_ENGINE_HZ;
     v->lastNote = -1;
     proph_edge_build(v->edge);
+
+    for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {   // notes §49
+        tProphVoice * vc = &v->voice[i];
+
+        for (int o = 0; o < PROPH_OSCS; o++) {
+            synthlib_declick_init(&vc->declick[o], v->rate, SYNTHLIB_DECLICK_SECONDS);
+            synthlib_declick_init(&vc->declickFast[o], v->rate * CLEAN_FACTOR, SYNTHLIB_DECLICK_SECONDS);
+        }
+
+        synthlib_declick_init(&vc->subDeclick, v->rate, SYNTHLIB_DECLICK_SECONDS);
+    }
 }
 
-#define CLEAN_FACTOR      (4)      // notes §17
 #define BYPASS_GAIN       (0.360)  // notes §20: 0.771 of the open filter's level
 #define FREE_LFO_START    (0.5)    // notes §15: a free LFO restarts half a cycle in when a note finds no voice sounding
 #define LFO_TO_LEVEL      (0.5)    // notes §19: an LFO moves a level half as far as the wheel
@@ -610,7 +622,7 @@ static bool voice_silent(const tProphVoice * vc) {
 
 // notes §8, §48: what a voice starting from silence starts afresh; a sounding voice's run on
 static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
-    if (!sound->oscsFree) {
+    if (!sound->oscsFree || sound->oscReset) {   // notes §49: Osc Reset whatever Osc Trigger says
         memset(vc->phase, 0, sizeof(vc->phase));
         proph_std_osc_reset(&vc->std);
         proph_std_osc_reset(&vc->std2);
@@ -626,6 +638,20 @@ static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
     proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
 }
 
+// notes §49: Osc Reset - a sounding voice's oscillator phases back to where a voice from silence starts them; levels,
+// glides and the low-pass's history run on, and the declicks take out the jump
+static void oscs_restart(tProphVoice * vc) {
+    memset(vc->phase, 0, sizeof(vc->phase));
+    proph_std_osc_restart(&vc->std);
+    proph_std_osc_restart(&vc->std2);
+    proph_mod_osc_restart(&vc->mod);
+    proph_sub_osc_reset(&vc->sub);
+    proph_vpm_osc_restart(&vc->vpm[0]);
+    proph_vpm_osc_restart(&vc->vpm[1]);
+    vc->vpmOther   = 0.0;
+    vc->oscRestart = true;
+}
+
 // notes §48: the physical models' strike, once the note's pitch is set
 static void models_strike(const tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
     vc->reedTicks  = 0.0;   // reedOsc notes §9: the first words land as the note starts
@@ -639,6 +665,8 @@ static void models_strike(const tProphVoices * v, const tProphSound * sound, tPr
             if (sound->combOn[c]) {
                 proph_comb_osc_prime(&vc->comb[c], &sound->comb[c], vc->increment[c], v->fixedPoint);
             }
+        } else if (sound->oscReset && sound->combOn[c]) {   // notes §49
+            proph_comb_osc_restart(&vc->comb[c], &sound->comb[c], vc->increment[c]);
         }
     }
 
@@ -690,6 +718,8 @@ static void mono_play(tProphVoices * v, const tProphSound * sound, uint8_t note,
 
         if (silent) {
             models_from_silence(sound, vc);
+        } else if (sound->oscReset) {   // notes §49
+            oscs_restart(vc);
         }
     }
     set_pitch(vc, sound, v->rate);
@@ -770,14 +800,16 @@ void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t n
     }
     bool fromSilence = voice_silent(pick);   // notes §45: before this note wakes it
 
-    pick->active     = true;
-    pick->gate       = true;
+    pick->active   = true;
+    pick->gate     = true;
     start_glide(v, sound, pick, note, false, velocity);
-    pick->note       = note;     // notes §12a: after the glide has read the note it was on
-    pick->velocity   = velocity;
+    pick->note     = note;       // notes §12a: after the glide has read the note it was on
+    pick->velocity = velocity;
 
     if (fromSilence) {
         models_from_silence(sound, pick);
+    } else if (sound->oscReset) {   // notes §49
+        oscs_restart(pick);
     }
     random_pitch(v, sound, pick);
     set_pitch(pick, sound, v->rate);
@@ -1168,8 +1200,12 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         double              fmDN       = sound->fmNoise ? (FM_DEPTH * pow(noiseLevel * 128.0, 2.0)) : 0.0;
         bool                fm         = (fmD13 != 0.0) || (fmD23 != 0.0) || (fmDN != 0.0);
 
-        fmD13 *= (sound->osc[0].shape == eTiOscSquare) ? 1.0 : FM_SAW;
-        fmD23 *= (sound->osc[1].shape == eTiOscSquare) ? 1.0 : FM_SAW;
+        fmD13         *= (sound->osc[0].shape == eTiOscSquare) ? 1.0 : FM_SAW;
+        fmD23         *= (sound->osc[1].shape == eTiOscSquare) ? 1.0 : FM_SAW;
+
+        bool                mark       = vc->oscRestart;   // notes §49: the first sample after Osc Reset
+
+        vc->oscRestart = false;
 
         for (uint32_t f = 0; f < frames; f++) {
             double mix      = 0.0;
@@ -1189,11 +1225,14 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             }
 
             for (int o = 0; o < PROPH_OSCS; o++) {
-                const tProphOscSound * os  = &sound->osc[o];
+                const tProphOscSound * os   = &sound->osc[o];
 
-                double                 wid = fmin(2.0, fmax(0.0, width[o]));
+                double                 wid  = fmin(2.0, fmax(0.0, width[o]));
 
-                bool                   fm3 = fm && (o == 2); // notes §18: Osc 3 is the one modulated
+                bool                   fm3  = fm && (o == 2); // notes §18: Osc 3 is the one modulated
+
+                bool                   jump = mark;           // notes §49: a phase this sample restarted, at the engine's rate
+                bool                   fast = false;          // declicked at four times the rate instead
 
                 if ((o == 1) && sound->modOn) {   // modOsc notes §4: OSC 2 only, at the host's rate
                     tProphModOscInputs in = {wave[0], sync_master(vc, sound, wave[0], v->fixedPoint), vc->lastFiltered, noiseNow};
@@ -1205,39 +1244,50 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                     wave[o] = v->fixedPoint ? proph_vpm_osc_fixed(&vc->vpm[o], &vpmWords[o], other) : proph_vpm_osc_float(&vc->vpm[o], &vpmWords[o], other);
                 } else if ((o == 1) && (sound->brassOn || sound->pluckOn || sound->reedOn)) { // notes §44: one oscillator, OSC 2 silent
                     wave[o] = 0.0;
+                    jump    = false;
                 } else if ((o == 0) && sound->brassOn) {                                      // brassOsc notes §1: the program itself, in both modes
                     wave[o] = proph_brass_osc_fixed(&vc->brass, &brassWords);
+                    jump    = false;
                 } else if ((o == 0) && sound->pluckOn) {                                      // pluckOsc notes §1: at the host's rate in both modes
                     wave[o] = v->fixedPoint ? proph_pluck_osc_fixed(&vc->pluck, &vc->pluckWords) : proph_pluck_osc_float(&vc->pluck, &vc->pluckWords);
+                    jump    = false;
                 } else if ((o == 0) && sound->reedOn) {                                       // reedOsc notes §1: at the host's rate in both modes
                     wave[o] = v->fixedPoint ? proph_reed_osc_fixed(&vc->reed, &vc->reedWords) : proph_reed_osc_float(&vc->reed, &vc->reedWords);
+                    jump    = false;
                 } else if ((o < 2) && sound->combOn[o]) {                                     // combOsc notes §8: at the host's rate in both modes
                     wave[o] = v->fixedPoint ? proph_comb_osc_fixed(&vc->comb[o], &combWords[o]) : proph_comb_osc_float(&vc->comb[o], &combWords[o]);
+                    jump    = false;                                                          // notes §49: its input's step rings through the lines
                 } else if (v->clean) {                                                        // notes §17: the same law at four times the rate, then the low-pass back down
                     double * h = vc->cleanHist[o];
 
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
-                        if (o == 0) {   // OSC 1, the Standard oscillator
-                            h[(vc->cleanAt + k) % PROPH_CLEAN_TAPS] = v->fixedPoint ? proph_std_osc_fixed(&vc->std, &stdQuarter) : proph_std_osc_float(&vc->std, &stdQuarter);
-                            continue;
+                        uint32_t at = (vc->cleanAt + k) % PROPH_CLEAN_TAPS;
+                        double   s;
+
+                        if (o == 0) {                           // OSC 1, the Standard oscillator
+                            s = v->fixedPoint ? proph_std_osc_fixed(&vc->std, &stdQuarter) : proph_std_osc_float(&vc->std, &stdQuarter);
+                        } else if ((o == 1) && sound->std2On) { // notes §33
+                            s = v->fixedPoint ? proph_std_osc_fixed(&vc->std2, &std2Quarter) : proph_std_osc_float(&vc->std2, &std2Quarter);
+                        } else {
+                            s             = proph_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
+                            double sub = vc->increment[o];
+
+                            if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output
+                                sub = fmin(fmax(sub * (1.0 + (fmD13 * vc->cleanHist[0][at]) + (fmD23 * vc->cleanHist[1][at]) + (fmDN * noiseNow)), -1.0), 1.0);
+                            }
+                            vc->phase[o] += sub / CLEAN_FACTOR;
+                            vc->phase[o] -= (vc->phase[o] >= 1.0) ? 2.0 : 0.0;
+                            vc->phase[o] += (vc->phase[o] < -1.0) ? 2.0 : 0.0;   // a step through zero runs backwards
                         }
 
-                        if ((o == 1) && sound->std2On) {   // notes §33
-                            h[(vc->cleanAt + k) % PROPH_CLEAN_TAPS] = v->fixedPoint ? proph_std_osc_fixed(&vc->std2, &std2Quarter) : proph_std_osc_float(&vc->std2, &std2Quarter);
-                            continue;
+                        if (mark && (k == 0)) {   // notes §49: declicked before the low-pass, at its rate
+                            synthlib_declick_mark(&vc->declickFast[o]);
                         }
-                        h[(vc->cleanAt + k) % PROPH_CLEAN_TAPS] = proph_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
-                        double sub = vc->increment[o];
-
-                        if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output
-                            uint32_t at = (vc->cleanAt + k) % PROPH_CLEAN_TAPS;
-
-                            sub = fmin(fmax(sub * (1.0 + (fmD13 * vc->cleanHist[0][at]) + (fmD23 * vc->cleanHist[1][at]) + (fmDN * noiseNow)), -1.0), 1.0);
-                        }
-                        vc->phase[o]                           += sub / CLEAN_FACTOR;
-                        vc->phase[o]                           -= (vc->phase[o] >= 1.0) ? 2.0 : 0.0;
-                        vc->phase[o]                           += (vc->phase[o] < -1.0) ? 2.0 : 0.0; // a step through zero runs backwards
+                        h[at] = synthlib_declick_run(&vc->declickFast[o], s);
                     }
+
+                    jump    = false;
+                    fast    = true;
 
                     double   y    = 0.0;
                     uint32_t at   = (vc->cleanAt + CLEAN_FACTOR) % PROPH_CLEAN_TAPS; // the oldest sample
@@ -1273,6 +1323,15 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                     }
                 }
 
+                if (jump) {   // notes §49
+                    synthlib_declick_mark(&vc->declick[o]);
+                }
+                wave[o] = synthlib_declick_run(&vc->declick[o], wave[o]);
+
+                if (!fast) {   // so its last sample is never stale
+                    (void)synthlib_declick_run(&vc->declickFast[o], wave[o]);
+                }
+
                 if (o >= 2) {
                     mix += wave[o] * oscLevel[o];
                 }
@@ -1289,8 +1348,13 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             if ((subLevel > 0.0) || (subLevel2 > 0.0)) {   // notes §21
                 double subNow = v->fixedPoint ? proph_sub_osc_fixed(&vc->sub, &subWords) : proph_sub_osc_float(&vc->sub, &subWords);
 
-                mix  += subLevel * subNow;
-                mix2 += subLevel2 * subNow;
+                if (mark) {   // notes §49
+                    synthlib_declick_mark(&vc->subDeclick);
+                }
+                subNow = synthlib_declick_run(&vc->subDeclick, subNow);
+
+                mix   += subLevel * subNow;
+                mix2  += subLevel2 * subNow;
             }
             double around = 0.0;   // notes §20: Filter OSCs Bypass
 
@@ -1328,6 +1392,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             vc->lastOut      = clamp_word(y / FILTER_OUT);
 
             out[f]          += (float)(y * gain);
+            mark             = false;
         }
 
         if (((vc->ampEg.stage == eProphModEgDone) || (vc->ampEg.stage == eProphModEgIdle)) && (vc->ampGain[0] <= 0.0) && (vc->ampGain[1] <= 0.0)) {   // notes §24

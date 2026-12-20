@@ -151,6 +151,16 @@ void p2_dco_restart(tP2Dco * dco) {
     dco->held  = false;
 }
 
+// notes §13
+void p2_dco_reset(tP2Dco * dco, double phase) {
+    dco->phase    = phase + dco->increment;   // a sample on: an edge at `phase` already made, not half made
+    dco->phase   -= (dco->phase >= 1.0) ? 1.0 : 0.0;
+    dco->cycle    = 0;
+    dco->held     = false;
+    dco->syncHold = false;
+    dco->wrapped  = false;
+}
+
 float p2_dco_next(tP2Dco * dco) {
     // notes §8: a held slave sits at the end of its cycle - for a pulse, just past its edge
     double t  = dco->held ? ((dco->shape == eP2ShapePulse) ? 0.0 : 0.999999) : (dco->phase + dco->readOffset);

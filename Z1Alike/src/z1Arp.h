@@ -100,6 +100,8 @@ typedef struct {
     double          cursor;  // every step before this has played
     int64_t         base;    // the grid step a user pattern's step 1 fell on (notes §7)
     bool            restart; // Key Sync: the next step starts the pattern again
+    bool            fresh;   // notes §4: switched on, the first keys wrap within one octave
+    bool            cleared; // notes §4: new keys cleared the latched ones, as after a pause
     uint32_t        place;   // fixed patterns: the position counter (notes §4)
     uint16_t        random;  // notes §6
     uint32_t        noise;   // notes §12

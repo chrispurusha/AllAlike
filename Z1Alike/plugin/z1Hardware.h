@@ -23,11 +23,12 @@ void z1_hardware_release(int * lock);
 int z1_hardware_port_count(void);
 bool z1_hardware_port_name(int index, char * out, size_t len);
 
-// Placeholder interface only: these methods are inert until Prophecy hardware control is implemented.
+// notes §2: only the edit buffer is ever addressed, so no stored program can change. device is the Z1's global
+// MIDI channel, 0..15.
 tZ1HardwareResult z1_hardware_send_main(const uint8_t single[Z1_SINGLE_LENGTH], const char * port, uint8_t device);
 tZ1HardwareResult z1_hardware_send_extension(const uint8_t single[Z1_SINGLE_LENGTH], const char * port, uint8_t device);
 
-// Placeholder interface for future hardware backup support.
+// notes §3: every program, A000 to B127, asked for one at a time; done when the last has come.
 typedef enum {
     eZ1ReadIdle,
     eZ1ReadWaiting,      // asked, nothing yet
@@ -45,7 +46,7 @@ void z1_hardware_read_stop(void);
 // Any thread. channel 0..15
 void z1_hardware_short(const char * port, uint8_t status, uint8_t data1, uint8_t data2);
 
-// Placeholder interface for future instrument identification.
+// notes §4: ask the instrument on this port who it is; its global channel arrives through z1_hardware_identified()
 tZ1HardwareResult z1_hardware_identify_start(const char * port);
 int z1_hardware_identified(void);   // the ID once it has come (then -1 again), -1 meanwhile
 

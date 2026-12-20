@@ -257,6 +257,9 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "Same Note (with Voices above 1): Piano, the default, gives a key struck again its own voice back, as a piano's "
     "damper does - the better choice with a sustain pedal, where repeated notes would otherwise pile up and use every "
     "voice. Stack lets each strike ring on and takes another voice.\n\n"
+    "Osc Reset (off by default): On starts the three oscillators together at the same place on every note the amp "
+    "envelope starts again, a note still sounding too (the jump softened over about a millisecond), so each note "
+    "begins alike; Off lets them run free, as on the instrument.\n\n"
     "Tune (420-460 Hz) and Transpose (+-24) shift every sound. A new instance starts at 440 and 0.\n\n"
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/voyalike-log, reload "
     "the plug-in, read /tmp/voyalike.log.",

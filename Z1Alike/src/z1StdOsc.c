@@ -67,26 +67,51 @@ static int32_t fraction16(double v) {   // a 0..99 control in 32767ths, toward z
     return (int32_t)((v < 0.0) ? -floor(-v * 32767.0 / 99.0) : floor(v * 32767.0 / 99.0));
 }
 
-static int32_t form16(double v) {   // notes §6: Wave Form in hundredths, so 50 is exactly a half
+static int32_t form16(double v) {   // notes §6: Wave Form in hundredths, so 50 is exactly a half; 99 is full scale
+    if (fabs(v) >= 99.0) {
+        return (v < 0.0) ? -32767 : 32767;
+    }
     return (int32_t)((v < 0.0) ? -floor(-v * 32767.0 / 100.0) : floor(v * 32767.0 / 100.0));
 }
 
 #define EDGE_FLOOR_STEP     (3380.0) // notes §9: the Z1's Edge 0 and 1
 #define EDGE_FLOOR_POWER    (0.29)
+#define EDGE_TOP_WORD       (36.0)   // notes §11: the table's floor at EDGE_TOP_AT, halving an octave up
+#define EDGE_TOP_AT         (111.0)
+#define EDGE_BASE_WORD      (27386.0) // notes §12: the Standard oscillator's edge word under its Edge, base + scale x table^rise
+#define EDGE_BASE_SCALE     (353.8)
+#define EDGE_BASE_RISE      (1.16)
 
 static int32_t edge_step(int e) {   // Edge's 16-bit scale, in two straight halves meeting at a half
     e = (e < 1) ? 1 : ((e > 99) ? 99 : e);
     return (e == 50) ? 32768 : ((662 * e) - ((e < 50) ? 2 : 4));
 }
 
-int32_t z1_std_osc_edge_word(double edge, double increment) {   // notes §2
-    double inc  = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
-    double note = round(100.0 * (60.0 + (12.0 * log2(inc / NOTE_60_INC)))) / 100.0;
+static double edge_note(double increment) {   // notes §2: the edge table's note, to the cent
+    double inc = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
+
+    return round(100.0 * (60.0 + (12.0 * log2(inc / NOTE_60_INC)))) / 100.0;
+}
+
+static double edge_table(double note) {   // notes §11: the table, held at its top line past where it runs out
+    int at = (int)fmin(127.0, fmax(0.0, ceil(note)));
+
+    return fmax((double)kEdge[at], EDGE_TOP_WORD * pow(2.0, -(ceil(note) - EDGE_TOP_AT) / 12.0));
+}
+
+int32_t z1_std_osc_edge_word(double edge, double increment) {   // notes §2; the Ring, Cross and Sync oscillators' law
+    double h    = edge_table(edge_note(increment));
+    double step = fmax(edge_step((int)lround(edge)), EDGE_FLOOR_STEP * pow(h / 32768.0, EDGE_FLOOR_POWER));   // notes §9
+
+    return (int32_t)(h * step);
+}
+
+static int32_t std_edge_word(double edge, double increment) {   // notes §12
+    double note = edge_note(increment);
     int    at   = (int)fmin(127.0, fmax(0.0, ceil(note)));
+    double step = (lround(edge) < 1) ? 0.0 : edge_step((int)lround(edge));
 
-    double step = fmax(edge_step((int)lround(edge)), EDGE_FLOOR_STEP * pow(kEdge[at] / 32768.0, EDGE_FLOOR_POWER));   // notes §9
-
-    return (int32_t)(kEdge[at] * step);
+    return (int32_t)fmin(2147483647.0, (edge_table(note) * step) + EDGE_BASE_WORD + (EDGE_BASE_SCALE * pow((double)kEdge[at], EDGE_BASE_RISE)));
 }
 
 tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * s, double increment) {
@@ -97,7 +122,7 @@ tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * s, double increment) {
     tZ1StdOscWords w;
 
     w.inc       = (int32_t)lround(inc);
-    w.edge      = z1_std_osc_edge_word(s->edge, increment);
+    w.edge      = std_edge_word(s->edge, increment);
     w.half      = s->pulse ? MINUS_HALF : HALF;
     w.sine      = word16((int32_t)lround(ramp * HAND_SINE * hand / 4.0));   // at a quarter, read x4
     w.sineLevel = word16((int32_t)lround(SINE_GAIN * fraction16(fmin(99.0, fmax(0.0, s->sineLevel)))));

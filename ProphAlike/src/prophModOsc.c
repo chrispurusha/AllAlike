@@ -241,3 +241,8 @@ double proph_mod_osc_float(tProphModOsc * o, const tProphModOscWords * w, const 
 void proph_mod_osc_reset(tProphModOsc * o) {
     memset(o, 0, sizeof(*o));
 }
+
+void proph_mod_osc_restart(tProphModOsc * o) {
+    o->last  = o->syncPhase = o->crossPhase = o->ringPhase = 0;
+    o->flast = o->fsyncPhase = o->fcrossPhase = o->fringPhase = 0.0;
+}

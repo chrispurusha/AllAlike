@@ -168,8 +168,8 @@ const tSynthLibParam     gZ1Params[kZ1ParamCount] = {
     {kZ1ParamLfo1Fade,                             "LFO 1 Fade",                                      "Fade",      eSynthLibUnitIndexed,   0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kZ1ParamLfo2Fade,                             "LFO 2 Fade",                                      "Fade",      eSynthLibUnitIndexed,   0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kZ1ParamHwLink,                               "Link Hardware",                                   "Link",      eSynthLibUnitIndexed,   0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kZ1ParamHwChannel,                            "Hardware MIDI Channel",                           "Channel",   eSynthLibUnitGeneric,   1.0,          16.0,                         6.0 / 15.0,                15, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kZ1ParamHwDevice,                             "Hardware Device ID",                              "Device",    eSynthLibUnitGeneric,   0.0,         127.0,                        6.0 / 127.0,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kZ1ParamHwChannel,                            "Hardware MIDI Channel (unused)",                  "Unused",    eSynthLibUnitGeneric,   1.0,          16.0,                         6.0 / 15.0,                15, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kZ1ParamHwDevice,                             "Hardware MIDI Channel",                           "Channel",   eSynthLibUnitGeneric,   1.0,          16.0,                                0.0,                15, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamPan,                                  "Pan",                                             "Pan",       eSynthLibUnitGeneric,   0.0,         127.0,                       64.0 / 127.0,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamPanSpeed,                             "Pan Speed",                                       "Speed",     eSynthLibUnitGeneric,   0.0,         127.0,                       34.0 / 127.0,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamPanDepth,                             "Pan Depth",                                       "Depth",     eSynthLibUnitGeneric,   0.0,         127.0,                                0.0,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -705,8 +705,7 @@ static const tZ1Section  kLevelsPage[]      = {
 };
 static const tZ1Control  kHardware[]        = {
     {kZ1ParamHwLink,    "Link",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
-    {kZ1ParamHwChannel, "Channel", eSynthLibControlDial,    15, 1.0, 1.0, NULL, NULL,   {0, 0, 0}},
-    {kZ1ParamHwDevice,  "Device",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kZ1ParamHwDevice,  "Channel", eSynthLibControlDial,    15, 1.0, 1.0, NULL, NULL,   {0, 0, 0}},   // z1Hardware notes §2
 };
 static const tZ1Control  kPan[]             = {
     {kZ1ParamPan,        "Pan",     eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},

@@ -71,4 +71,7 @@ double proph_mod_osc_float(tProphModOsc * o, const tProphModOscWords * w, const 
 
 void proph_mod_osc_reset(tProphModOsc * o);
 
+// voices notes §49: Osc Reset - the phases and Sync's last master sample back to a note's start; the depth glides on
+void proph_mod_osc_restart(tProphModOsc * o);
+
 #endif // __PROPH_MOD_OSC_H__

@@ -61,6 +61,16 @@ static const tResonanceLaw kNoiseLaw        = {   // z1Voices notes §51
     {0xC3D70A3E,0xD1EB851F, 0xDF000000, 0xEA000000, 0xF3000000, 0xFAE147AE, 0xFD800000, 0xFF000000, 0xFFA00000, 0xFFE00000, 0xFFF2E48F},
 };
 
+// notes §14: each band of a 2 Band Pass, the Z1's - no lift, a damping that falls faster and a gain that falls with it,
+// over Z1_BAND_LEVEL (the voice puts that back on the two bands' sum)
+static const tResonanceLaw kBandLaw         = {
+    1.893 * 1.276,
+    90.0,
+    {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
+    {0x7B439581, 0x6C49BA5E, 0x5AE147AE, 0x478D4FDF, 0x383126E9, 0x2CAC0831, 0x228F5C29, 0x1D70A3D7, 0x149BA5E3, 0x10E56042, 0x0E147AE1},
+    {0xB6C8B439, 0xCB645A1D, 0xDA1CAC08, 0xE954C986, 0xF2786C22, 0xF7F2E48F, 0xFBEDFA44, 0xFE147AE1, 0xFF34D6A1, 0xFFCBE61D, 0xFFF62B6B},
+};
+
 #define CUTOFF_CEILING    (9067.0)              // notes §11: the highest target modulation reaches
 #define NOISE_CEILING     (7000.0)              // z1Voices notes §51: the noise filter's, below the table's top
 #define NOTCH_LOW         ((int32_t)0x80000001) // notes §4: the low-pass taken from the notch at -1
@@ -139,8 +149,8 @@ static double cutoff_base(double c) {
     return (c >= 99.0) ? (kCutoffBase[99] * pow(2.0, (c - 99.0) / 12.0)) : (kCutoffBase[i] + ((kCutoffBase[i + 1] - kCutoffBase[i]) * (c - i)));
 }
 
-static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * law, uint32_t type, double cutoff, double steps, double resonance, double trim) {
-    double  base = cutoff_base(cutoff + steps);   // notes §5, §11: modulation adds Cutoff steps, through the table
+static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * law, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim) {
+    double  base = cutoff_base(cutoff + steps) * pow(2.0, keys / 12.0);   // notes §5, §11: modulation adds Cutoff steps, through the table; key tracking semitones
     base          = fmin((law == &kNoiseLaw) ? NOISE_CEILING : CUTOFF_CEILING, fmax(law->least, floor(base)));
     double  r    = fmin(99.0, fmax(0.0, resonance));
     int32_t t    = (int32_t)fmin(32767.0, lround(base * law->scale * table11(law->lift, r)));
@@ -169,12 +179,16 @@ static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * la
     }
 }
 
-void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
-    set_by_law(f, s, &kFilterLaw, type, cutoff, steps, resonance, trim);
+void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim) {
+    set_by_law(f, s, &kFilterLaw, type, cutoff, steps, keys, resonance, trim);
+}
+
+void z1_filter_set_band(tZ1Filter * f, tZ1FilterSet * s, double cutoff, double steps, double keys, double resonance, double trim) {   // notes §14
+    set_by_law(f, s, &kBandLaw, Z1_FILTER_BPF, cutoff, steps, keys, resonance, trim);
 }
 
 void z1_filter_set_noise(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
-    set_by_law(f, s, &kNoiseLaw, type, cutoff, steps, resonance, trim);
+    set_by_law(f, s, &kNoiseLaw, type, cutoff, steps, 0.0, resonance, trim);
 }
 
 void z1_filter_reset(tZ1Filter * f) {

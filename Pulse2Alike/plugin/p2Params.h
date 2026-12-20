@@ -155,6 +155,7 @@ enum {
     kP2ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (p2Plugin notes §75); appended
     kP2ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
     kP2ParamCcInLast = kP2ParamCcIn + 119,
+    kP2ParamOscReset,   // GLOBAL: a new note starts the oscillators at one phase (p2Plugin notes §76); appended
     kP2ParamCount
 };
 

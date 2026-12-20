@@ -2,6 +2,7 @@
 
 Built, not yet checked against the instrument or in a host. Confirmed → delete the line; failed → move it to `todo.md`.
 
+- Osc Reset (GLOBAL > PLUG-IN, plugin notes §76, 2026-12-19): try by ear in a host - repeated notes start alike and without a click (a saw, a synced osc 2, unison, PARA-4, Voices 4 with Piano), Off as before
 - Dial values in their units (plugin notes §74, 2026-12-16): Detune, Cutoff, envelope times, LFO speeds, Volume and the rest read sensibly on the panel, while dragging, and in the host's parameter list; Cutoff's Hz near where the filter whistles
 - The engine sleeps (plugin notes §70): after a long silence the next note starts cleanly (no click, no stale glide or filter sweep), with Hiss on it never sleeps, EXT IN audio wakes it, the arpeggiator keeps time; MPC idle CPU near zero (2026-12-08)
 - Load Preset / Open Patch / Init in a host (AU and VST3), notes held: one clean fade to the new sound, no old sound returning and no values arriving after

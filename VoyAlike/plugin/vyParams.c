@@ -326,6 +326,7 @@ const tSynthLibParam     gVyParams[kVyParamCount] = {
     {kVyParamPgmShape1Value,  "PGM Shaping 1 Value",       "Shp1 Val",   eSynthLibUnitGeneric,     0.0, 131071.0,  0.50391, 131071, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamPgmShape2Source, "PGM Shaping 2 Source",      "Shp2 Src",   eSynthLibUnitIndexed,     0.0,     42.0,      0.0,     42, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamPgmShape2Value,  "PGM Shaping 2 Value",       "Shp2 Val",   eSynthLibUnitGeneric,     0.0, 131071.0,  0.50391, 131071, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kVyParamOscReset,        "Osc Reset",                 "Osc Reset",  eSynthLibUnitIndexed,     0.0,      1.0,      0.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -649,6 +650,7 @@ const char * const * vy_param_names(uint32_t id) {
         case kVyParamHeadroom: return kNamesHeadroom;
 
         case kVyParamAftertouch:
+        case kVyParamOscReset:
         case kVyParamReceiveCc: return kNamesHiss;   // OFF, ON
 
         default: return NULL;
@@ -733,6 +735,7 @@ static const tVyControl  kSection25[]         = { // ../Docs/panel-layout.md
     {                 0, NULL,         eSynthLibControlGap,     0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},  // Anti-alias's place: Oversample does its job
     {kVyParamHeadroom,   "Headroom",   eSynthLibControlDial,    7, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
     {kVyParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kVyParamOscReset,   "Osc Reset",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kVyParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
     {kVyParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
     {kVyParamThump,      "Thump",      eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},

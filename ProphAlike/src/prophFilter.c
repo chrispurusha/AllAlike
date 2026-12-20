@@ -124,7 +124,7 @@ static double cutoff_base(double c) {
 void proph_filter_set(tProphFilter * f, tProphFilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim) {
     double  base = cutoff_base(cutoff);   // notes §5
 
-    if (steps != 0.0) {   // notes §11: modulation scales the cutoff's own value, a semitone a step, and closes it below a floor
+    if (steps != 0.0) {                                                                                               // notes §11: modulation scales the cutoff's own value, a semitone a step, and closes it below a floor
         double at = (cutoff < 1.0) ? (MOD_BASE_AT_0 + ((kCutoffBase[1] - MOD_BASE_AT_0) * fmax(0.0, cutoff))) : base; // continuous past 0
 
         base = at * pow(2.0, steps / 12.0);

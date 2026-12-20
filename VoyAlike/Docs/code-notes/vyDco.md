@@ -87,3 +87,11 @@ A Voyager oscillator (`voyager` set) takes its rate straight from the pitch, 440
 counted in clock ticks: the Voyager's are VCOs, and the DCO's lowest pitch (note -36, the clamp in
 vy_dco_period_ticks) held osc 3's LO range an octave too high at its bottom - 32' LO played 1.02 Hz where the
 Voyager plays 0.51-0.55 (vyPlugin notes §87). The long-period and flip anomalies stay the Pulse 2's.
+
+## 15. A reset (Osc Reset, 2026-12-19)
+`vy_dco_reset()` puts an oscillator one sample past a given phase, as a new note's first cycle; the same as
+Pulse2Alike's. One sample past, because phase 0 is the main edge: started exactly there, the first sample is the
+edge half made, and a declick taking its jump from that half value lets the other half through as a step; a sample
+on, the edge is made and the whole jump is the reset's. The cycle count goes back to 0 and a synced slave is neither
+held nor about to hold (`held`, `syncHold`, `wrapped` cleared). It leaves the toggle flip (§12), which belongs to the
+period and not the note, and the Voyager's Wave state (§13). Only vyPlugin's Osc Reset calls it (vyPlugin notes §126).

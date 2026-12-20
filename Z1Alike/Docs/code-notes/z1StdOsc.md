@@ -41,6 +41,13 @@ Saw, pulse, sine and Wave Form 50 match the Z1's in shape and within 0.3 dB in l
 triangle has the Z1's shape but is 0.4-0.7 dB quiet, and Wave Form +99 and a pulse at 90 are still off in their
 harmonics (rms 31 and 16 dB).
 
+Wave Form +-99 is full scale (2026-12-20). A sawtooth and a pulse through the shaper's thru at Wave Form -99 to +99
+on the Z1: at +-99 its saw is an exact octave (odd harmonics at -110 dB) and its pulse silent, a width of nothing,
+where v/100 left the odd harmonics 40 dB up and the pulse at -61 dB. In between v/100 stays: v/99 throughout put a
+pulse at 90 0.8 dB further off. With 99 at full scale every setting from -75 to +90 is within 0.3 dB of the Z1, the
+waveform folded on its period at 0.993-0.999; the saw at +-99 is 1.0 dB quiet. At Edge 0 the thru is 0.5-0.7 dB
+quiet at every Wave Form (at Edge 99 it is exact), not modelled.
+
 ## §7 Triangle Phase Shift (2026-12-18)
 The Triangle Phase Shift (-99..99, stored signed after the Sine Level) turns the sine against the saw: 50 is a quarter
 cycle (exactly a half of the half cycle, as the Z1's other levels), 99 nearly a half, a positive value backwards.
@@ -82,3 +89,25 @@ opposite phase to its fundamental. The sine's word is held at a quarter and read
 passes 1. Fitted on the 1st, 3rd and 5th harmonics at keys 74-100, all within 2 dB; the 3rd fixes how much the
 triangle gives up (the parabolic sine carries a 3rd of its own), the fundamental the sine. The Prophecy's law
 handed the share across 64 semitones from note 84 and left the fundamental near -34 dB.
+
+## §11 The top of the edge table (2026-12-20)
+Indexed six semitones above the key, the per-note table (§2) falls to 0 at its note 126, so a saw went quiet from key
+110 and silent from key 119. The Z1's does not: a plain saw at Edge 99 loses 7 dB of its fundamental from key 104 to
+127, at Edge 30 12 dB, and the edge words that give those levels sit on a line, about 36 at the table's note 111 and
+halving every octave above it, past the table's end. The table is held at that line where it falls below it
+(`EDGE_TOP_WORD`, `EDGE_TOP_AT`, the note no longer clamped at 127 for it), which it does from about note 113 (key
+107). Over keys 104-127 at Edge 99 and 104-126 at Edge 30 the fundamental then lands within 0.9 dB, rms 0.44.
+
+## §12 The Standard oscillator's edge, a table and a base (2026-12-20)
+The floor of §9 is a maximum, so Edge 0 and Edge 1 played alike, and toward the top both fell away: at keys 90-126
+Edge 0's fundamental ended 12 dB under the Z1's and Edge 1's 14 dB, Edge 5's 4. The Z1 keeps Edge 1 about 3 dB above
+Edge 0 at every key, and its Edge 0 levels off from key 118. What it does is add: the word is the table times Edge's
+step (§2), and Edge 0 has no step of its own, plus a base `EDGE_BASE_WORD + EDGE_BASE_SCALE x table^EDGE_BASE_RISE` on
+the bare table, 27386 + 353.8 x table^1.16, which at the top, where the table is spent, leaves the constant. Fitted on
+the 1st, 2nd and 3rd harmonics below 14 kHz of a plain saw at Edge 0, 1, 5 and 20 (keys 36-88 and 90-126) and the Edge
+30 and 99 takes of §11; the fundamental then lands within 0.7 dB rms at Edge 0 (was 5.7), 0.4 at Edge 1 (7.4), 0.5 at
+Edge 5 (2.1), and Edge 20, 30 and 99 within 1 dB as before. Edge 5's 2nd harmonic at keys 88-116, some 30 dB under the
+fundamental, comes out 2-8 dB loud, as Edge 30's and 99's already did there; the Z1's output is flat to 22 kHz, so it is
+the shape of the edge and not a filter. Over the factory programs at key 60 ten moved closer and one (168) 2 dB further
+in its harmonics; ANALOG INIT's top keys, 6-8 dB quiet, are within 1 dB. The Ring, Cross and Sync oscillators keep §9's
+law (`z1_std_osc_edge_word()`) until they are measured against this one.

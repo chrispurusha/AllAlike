@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibDeclick.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -251,8 +252,13 @@ enum {
 
 // notes §21: unison - 8 oscillators, detune × 1.25 / 256 semitone apart, symmetric about the note
 #define UNISON_OSCS               (8)
-#define UNISON_SPACING            (1.25) // 1/256-semitone units per step of Unison Detune
-#define UNISON_VOICE_GAIN         (0.27) // each oscillator, so the eight sum near the measured level (notes §21)
+#define UNISON_SPACING            (1.25)               // 1/256-semitone units per step of Unison Detune
+#define UNISON_VOICE_GAIN         (0.27)               // each oscillator, so the eight sum near the measured level (notes §21)
+#define UNISON_RESET_SPREAD       (0.6180339887498949) // notes §126: the unison oscillators' starts, a golden-ratio step apart
+#define CLICK_UNISON              (3)                  // notes §126: declicks 0-2 are osc 1-3
+#define CLICK_PARA                (4)
+#define CLICK_COUNT               (5)
+#define CLICK_HEARD_VCA           (1e-3)               // notes §126: below this a jump is left undeclicked
 
 // notes §12: a paraphonic voice - one pulse (PARA-8) or two (PARA-4), fading on its own into the shared filter
 #define PARA_VOICES_MAX           (8)
@@ -326,6 +332,7 @@ typedef struct tVyPlugin_ {
     tVyDco             dco[DCO_COUNT];
     tVyVoice           voice[PARA_VOICES_MAX];
     tVyDco             unison[UNISON_OSCS]; // notes §21
+    tSynthLibDeclick   click[CLICK_COUNT];  // notes §126: Osc Reset's jumps, per oscillator path
     tVyDrive           drive;
     tVyArp             arp;                 // notes §32
     double             arpTicks;            // its own clock, when no host is playing
@@ -693,6 +700,54 @@ static void set_voice_pitch(tVyPlugin * p, tVyVoice * v) {
 }
 
 // notes §12: the same note again reuses its voice; otherwise a free one, otherwise the most recent is stolen
+// notes §126: Osc Reset - a new note starts the oscillators at fixed phases, each jump declicked
+static bool osc_reset_on(const tVyPlugin * p) {
+    return plain_int(p, kVyParamOscReset) != 0;
+}
+
+static void init_clicks(tVyPlugin * p) {
+    for (int k = 0; k < CLICK_COUNT; k++) {
+        synthlib_declick_init(&p->click[k], p->sampleRate * p->oversample, SYNTHLIB_DECLICK_SECONDS);
+    }
+}
+
+// notes §126: the paths not sounding (osc 3's always runs) go on at 0, so a reset that brings one in starts from silence
+static void idle_clicks(tVyPlugin * p, unsigned sounding) {
+    for (int k = 0; k < CLICK_COUNT; k++) {
+        if ((k != 2) && !(sounding & (1u << k))) {
+            (void)synthlib_declick_run(&p->click[k], 0.0);
+        }
+    }
+}
+
+// notes §126: an oscillator's sample through its declick; the busses read the declicked value too
+static double declicked(tVyPlugin * p, int k, double raw) {
+    double out = synthlib_declick_run(&p->click[k], raw);
+
+    p->dco[k].lastOut += out - raw;
+    return out;
+}
+
+static void reset_oscillators(tVyPlugin * p) {
+    bool heard = p->vca > CLICK_HEARD_VCA;
+
+    for (int i = 0; i < DCO_COUNT; i++) {
+        vy_dco_reset(&p->dco[i], 0.0);
+
+        if (heard) {
+            synthlib_declick_mark(&p->click[i]);
+        }
+    }
+
+    for (int i = 0; i < UNISON_OSCS; i++) {
+        vy_dco_reset(&p->unison[i], fmod(i * UNISON_RESET_SPREAD, 1.0));
+    }
+
+    if (heard) {
+        synthlib_declick_mark(&p->click[CLICK_UNISON]);
+    }
+}
+
 static void para_note_on(tVyPlugin * p, int note, int count) {
     tVyVoice * pick = NULL;
 
@@ -721,6 +776,14 @@ static void para_note_on(tVyPlugin * p, int note, int count) {
     pick->held  = true;
     pick->order = ++p->voiceClock;
     set_voice_pitch(p, pick);
+
+    if (osc_reset_on(p)) {   // notes §126
+        if (((pick->fade > 0.0) || (pick->fade2 > 0.0)) && (p->vca > CLICK_HEARD_VCA)) {
+            synthlib_declick_mark(&p->click[CLICK_PARA]);
+        }
+        vy_dco_reset(&pick->a, 0.0);
+        vy_dco_reset(&pick->b, 0.0);
+    }
 }
 
 static void para_note_off(tVyPlugin * p, int note) {
@@ -960,6 +1023,7 @@ static void apply_oversample(tVyPlugin * p) {
     }
     p->oversample = factor;
     build_decimator(p);
+    init_clicks(p);
     memset(p->history, 0, sizeof(p->history));
     memset(p->historyB, 0, sizeof(p->historyB));
     vy_filter_init(&p->filter, p->sampleRate * p->oversample);
@@ -2091,6 +2155,7 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
     vy_filter_init(&p->filterB, p->sampleRate * p->oversample);
     vy_drive_init(&p->drive, p->sampleRate * p->oversample);
     vy_drive_init(&p->driveB, p->sampleRate * p->oversample);
+    init_clicks(p);   // notes §126
     glide_controls(p, true);
     p->cutoffNow           = p->cutoffTarget = p->cutoff;
     p->lastNote            = KEYTRACK_REFERENCE_NOTE;
@@ -2234,6 +2299,7 @@ static void vy_prepare(void * inst, const tSynthLibSetup * setup) {
     vy_filter_init(&p->filterB, p->sampleRate * p->oversample);
     vy_drive_init(&p->drive, p->sampleRate * p->oversample);
     vy_drive_init(&p->driveB, p->sampleRate * p->oversample);
+    init_clicks(p);   // notes §126
     glide_controls(p, true);
     p->cutoffNow  = p->cutoffTarget = p->cutoff;
     p->lastNote   = KEYTRACK_REFERENCE_NOTE;
@@ -2297,7 +2363,7 @@ static void remove_note(tVyPlugin * p, uint8_t note) {
 // notes §3
 // notes §11: SNG1/SNG2 trigger on a fresh note only (no other key held), RET1-3 on every new note and RET1/RET2 also
 // on a return to a held key; SNG2 and RET2 restart from zero, the others from wherever the envelope is
-static void triggers(tVyPlugin * p, bool first, bool returning);
+static bool triggers(tVyPlugin * p, bool first, bool returning);
 static bool arp_on(const tVyPlugin * p);
 
 static bool trigger(tVyEnv * e, int mode, bool fresh, bool returning) {
@@ -2344,11 +2410,15 @@ static void play_note_on(tVyPlugin * p, uint8_t note, float velocity) {
     if (para_voices(p) > 0) {
         para_note_on(p, note, para_voices(p));
     }
-    triggers(p, first, false);
+
+    if (triggers(p, first, false) && osc_reset_on(p)) {   // notes §126: a note the amp envelope starts again
+        reset_oscillators(p);
+    }
 }
 
-// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1
-static void triggers(tVyPlugin * p, bool first, bool returning) {
+// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1;
+// true when the amp envelope was triggered
+static bool triggers(tVyPlugin * p, bool first, bool returning) {
     int sync = plain_int(p, kVyParamLfoSync);
 
     // notes §79: KB sync restarts the LFO at every key, Env Gate at a new gate; it starts at the bottom, rising
@@ -2368,7 +2438,7 @@ static void triggers(tVyPlugin * p, bool first, bool returning) {
             vy_lfo_note(&p->lfo1, (tVyLfoPhase)plain_int(p, kVyParamLfo1Phase));
         }
     }
-    trigger(&p->ampEnv, plain_int(p, kVyParamEnvATrigger), first, returning);
+    return trigger(&p->ampEnv, plain_int(p, kVyParamEnvATrigger), first, returning);
 }
 
 // notes §17: the sounding key let go with others held - back to the newest of them; NORM, FNGR and FNOFF glide there
@@ -2900,7 +2970,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
 
             p->dco[2].increment  = busses ? fmin(0.45, inc3 * p->audioPitch3) : inc3;
             p->osc3At            = p->dco[2].phase;
-            double osc3    = vy_dco_next(&p->dco[2]);
+            double osc3    = declicked(p, 2, vy_dco_next(&p->dco[2]));   // notes §126
 
             p->osc3Level         = osc3 + p->dco[2].vco.over;
             osc3                += audio_wave_level(p, 2, mixHp);
@@ -2973,12 +3043,13 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     sum += vy_dco_next(&p->unison[u]);
                 }
 
-                osc += mix1 * level1 * UNISON_VOICE_GAIN * sum;   // notes §8: osc 2 is not there in unison
+                osc += synthlib_declick_run(&p->click[CLICK_UNISON], mix1 * level1 * UNISON_VOICE_GAIN * sum);   // notes §8: osc 2 is not there in unison
                 vy_dco_next(&p->dco[1]);
 
                 if (shape2 == SHAPE_X1PWM) {
                     vy_dco_next(&p->dco[0]);          // osc 1's timer still runs for X1-PWM's gate
                 }
+                idle_clicks(p, 1u << CLICK_UNISON);
             } else if (voices == 0) {
                 double inc  = p->dco[0].increment;
 
@@ -2987,7 +3058,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
 
                     p->dco[0].increment = fmax(0.0, inc * (FM_31_REST - (FM_31_DEPTH * v) + (FM_31_BEND * v * v)));
                 }
-                double out1 = vy_dco_next(&p->dco[0]) + audio_wave_level(p, 0, mixHp);
+                double out1 = declicked(p, 0, vy_dco_next(&p->dco[0])) + audio_wave_level(p, 0, mixHp);
 
                 p->dco[0].increment = inc;
 
@@ -2995,9 +3066,10 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     vy_dco_restart(&p->dco[1]);
                     p->dco[1].phase = fmin(0.999999, p->dco[0].phase * p->dco[1].increment / p->dco[0].increment);
                 }
-                double out2 = vy_dco_next(&p->dco[1]) + audio_wave_level(p, 1, mixHp);
+                double out2 = declicked(p, 1, vy_dco_next(&p->dco[1])) + audio_wave_level(p, 1, mixHp);
 
                 osc                += osc_stage(p, 0, mix1 * level1 * out1, evenHp) + osc_stage(p, 1, mix2 * amp2 * gate2 * out2, evenHp);
+                idle_clicks(p, 3u);
             } else {
                 // notes §12: PARA-8 one pulse per voice, PARA-4 two; each fades on its own
                 double paraSum = 0.0;
@@ -3018,7 +3090,8 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                     }
                 }
 
-                p->paraLp += paraLp * (paraSum - p->paraLp);              // notes §58
+                p->paraLp += paraLp * (synthlib_declick_run(&p->click[CLICK_PARA], paraSum) - p->paraLp);   // notes §58
+                idle_clicks(p, 1u << CLICK_PARA);
                 osc       += p->paraLp;
             }
             p->dco[0].increment = inc1;   // notes §115: the tick's own rates again

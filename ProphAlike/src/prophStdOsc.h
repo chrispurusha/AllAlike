@@ -61,4 +61,7 @@ double proph_std_osc_float(tProphStdOsc * o, const tProphStdOscWords * w);
 // the phase both arithmetics start a note from
 void proph_std_osc_reset(tProphStdOsc * o);
 
+// voices notes §49: Osc Reset - the phase alone back to a note's start; Wave Form's glide runs on
+void proph_std_osc_restart(tProphStdOsc * o);
+
 #endif // __PROPH_STD_OSC_H__

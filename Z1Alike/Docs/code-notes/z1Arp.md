@@ -15,8 +15,8 @@ monophonic), which this plug-in had inherited.
 
 ## §1 What it is set by
 The program's settings (z1Patch notes §20): Arp on/off, the pattern, Resolution, Octaves 1-4, Latch, Key Sync,
-Keyboard and the Gate and Velocity knobs. With Prog Arp on, loading a program sets them, as the Z1 does with its
-Program Auto Arpeggio setting on. Everything else belongs to the pattern (§2): Sort, the scan zone, Gate, Velocity,
+Keyboard and the Gate and Velocity knobs. With Prog Arp on, loading a program sets them, as the manual says the Z1
+does with its Program Auto Arpeggio setting on (selected over MIDI, it did not: §11). Everything else belongs to the pattern (§2): Sort, the scan zone, Gate, Velocity,
 Swing, and for a user pattern its Length, Type, Octave Motion and 36 steps. The ARP page edits the selected pattern in
 place; the Step dial picks which step the Pitch, Gate, Velocity, Flam and Tone controls show. The 20 records are saved
 with the instance, not as parameters. Speed is not used: the tempo is always the host's.
@@ -37,11 +37,15 @@ tempo; with Key Sync on, a key after all were let go starts it again there.
 
 ## §4 UP, DOWN, ALT1, ALT2
 The keys in the order played, or sorted upward with Sort on, then the same an octave up for each further octave: m =
-keys x octaves places. A counter moves one place each step: UP plays place p mod m, DOWN m - 1 - (p mod m), ALT1 up and
-back without repeating the ends, ALT2 up and back repeating them. Over steps with no keys held the counter alternates
-between two places (traced), so after a pause UP's first note is the second key on an odd step from the song's start
-and the third on an even one (with two keys: the second, then the first). Where UP goes when keys are added or let go
-while it plays is not settled: the counter is the closest model found. DOWN, ALT1 and ALT2 are from the manual.
+keys x octaves places. A place p moves one each step and wraps to 0 at the end of the pattern's cycle - m places for
+UP and DOWN, 2(m - 1) for ALT1, 2m for ALT2 - counted over the keys held at that step, so when keys are added or let go
+the pattern carries on from the same place in the new list. UP plays place p, DOWN m - 1 - p, ALT1 up and back without
+repeating the ends, ALT2 up and back repeating them. Over steps with no keys held p is the step's parity from the
+song's start, so after a pause UP's first note is the second key on an odd step and the third on an even one (with
+two keys: the second, then the first). New keys that clear the latched ones start it the same way. Just switched on,
+the first keys wrap at the number of keys rather than at m: UP and DOWN play within their first octave (DOWN its top
+one) until p first wraps, then over every octave; ALT1 and ALT2 only on their first step. All traced on the Z1, at one
+to four octaves and with two to four keys (§11).
 
 ## §5 User patterns
 The step is the grid step counted from the song's start (or from where Key Sync restarted it, §7), modulo the Length.
@@ -51,8 +55,9 @@ octave: Octave Motion UP moves up one octave each pass of the pattern, DOWN down
 octave at once. From the manual; the fixed patterns' octaves are traced only at one octave.
 
 ## §6 RANDOM
-A 16-bit shift register, x = (x << 1) | parity(x & 0x8805), seeded 0x55AA when the arpeggiator is switched on; each step
-shifts it and plays place x mod m of §4. The Z1's own order is not traced.
+A 16-bit shift register, x = (x << 1) | parity(x & 0x8805), seeded 0x55AA once and not again when the arpeggiator is
+switched on; each step shifts it and plays place x mod m of §4, repeats allowed. The Z1 plays a different order each
+time it is switched on (traced), so its own generator cannot be compared note for note.
 
 ## §7 Keys, Latch, Key Sync, Keyboard
 Keys outside the pattern's scan zone are not taken (traced). With Latch, keys let go stay until a key goes down after
@@ -62,33 +67,46 @@ Keyboard: the keys the arpeggiator takes sound as played too. Keys held when the
 taken. Notes still sounding when the keys go up play out their gates.
 
 ## §8 The Gate and Velocity knobs
-Each is -127..127, 0 at 12 o'clock, where the pattern's own value plays (the manual). The plug-in moves the value part
-of the way to its top or bottom: v + k (top - v) / 127 for k > 0, v + k (v - bottom) / 127 for k < 0, in integers;
-gate 0-100, velocity 1-127. The law is not traced. A legato step is left alone.
+Each is -127..127, 0 at 12 o'clock, where the pattern's own value plays (the manual). The value moves part of the way
+to its top or bottom: v + k (top - v) / 127 for k > 0, v + k (v - bottom) / 127 for k < 0, in integers; velocity 1-127,
+gate 0-200 %: turned up, the Gate knob lengthens a note to twice its step. Traced through the Z1's CC 15 and 14, where
+64 is 12 o'clock and k = (CC - 64) x 127 / 63: the gate at every point of a sweep, the velocity within one. A legato
+step is left alone.
 
 ## §9 Gate and legato
 The Z1 counts 96 units a quarter note. A note lasts floor(units to the next step's onset x Gate / 100) units, the next
 step's swing included, and ends on the first clock from there (traced at 1-99 %). Gate 0 still sounds a sliver of a
-quarter of a clock; 100 is legato, ending just after the next note starts, and the next note at the same pitch carries
-it on rather than playing again (traced). Velocity 1-127 plays that velocity, KEY the key's own (traced). In a user
+quarter of a clock; 100 is legato, ending just after the next note starts; over 100 (the Gate knob, §8) the note runs
+on past the next onset. A note at the pitch of one still sounding plays again: the Z1 sends the new note-on, then the
+old note's note-off; the plug-in ends the old note at the onset and plays the new one (traced, fixed and step gates).
+Velocity 1-127 plays that velocity, KEY the key's own (traced). In a user
 pattern with Gate STEP: a step gate of OFF plays nothing, and LGAT holds the note until the same Tone plays again or
 the pattern returns to its beginning (the manual), when it is played again.
 
 ## §10 Flam
 A step with several Tones plays them one after another, from Tone 0 up for a plus value and from the top down for a
-minus one. The manual does not give the spacing: the plug-in delays the j-th note by j x |Flam| % of a step, in
-96ths, and keeps each note's length.
+minus one. The plug-in delays the j-th note by j x |Flam| % of a step, in 96ths, and keeps each note's length. On MIDI
+clock the Z1 sounds a flammed note only on a clock, so the spacing shows only to a clock: there even a Flam of 2 puts
+the later notes a clock behind, and a minus Flam delays the first note by a clock too. The exact law is not settled.
 
 ## §11 What was traced on the Z1 (2026-12-20)
-The Z1 ran on MIDI clock with Start sent, and every note it sent was taken with its clock. Settled: the grid (§3),
-the gate law and legato (§9), swing - every second step from the song's start moves by Swing % of a step, in 96ths,
-later for a plus value (+25 at eighths: 3 clocks) - Velocity, Sort, the scan zone, and UP over held keys and after a
-pause (§4). Under MIDI clock the Z1 took arpeggiator on and off from its NRPN but not the pattern, octave, resolution
-or knob controllers, and selecting a program did not apply its arpeggiator settings, so the other patterns, octaves
-and user patterns could not be traced: they are built from the manual.
+The Z1 ran on MIDI clock with Start sent, and every note it sent was taken with its clock. Under MIDI clock it takes
+its arpeggiator NRPNs (on and off, pattern, octaves, latch) - the pattern and octaves from the next time it is
+switched on - and CC 9, 14 and 15 at once; selecting a program does not apply the program's arpeggiator settings, even
+with Program Auto Arpeggio on. Settled before: the grid (§3), the gate law and legato (§9), swing - every second step
+from the song's start moves by Swing % of a step, in 96ths, later for a plus value (+25 at eighths: 3 clocks) -
+Velocity, Sort, the scan zone, and UP over held keys and after a pause (§4). Then 150 runs played the same keys into
+the Z1 and into this arpeggiator: UP, DOWN, ALT1 and ALT2 at one to four octaves with two to four keys, every
+resolution, both knob laws, Latch, keys added and let go while UP plays, and the 15 factory user patterns with one,
+three and five keys and at two octaves. All play the Z1's notes at its velocities, but RANDOM (§6), within one for a
+few velocity knob settings (§8), and the factory pattern Cutting test, whose LGAT steps with large flams the Z1 plays
+with notes missing in a way its record does not explain. The rest is the Z1's MIDI clock: it sounds a note only on a
+clock, so a swung step or a flammed note between clocks sounds on the next one (§10); the notes of a chord go out one
+after another over up to a clock; and UP and DOWN sound a clock after their step (§12).
 
 ## §12 Timing
 The plug-in plays every note exactly on its clock. The Z1 does not: off its MIDI output at 120 BPM, its note-ons come
 3.3 ms after the clock, and about a quarter of them 3 ms later still, with no pattern found; its note-offs come 3.1 ms
-after; each varies by about +-0.4 ms. Timing (ARP page) adds that back: LATENCY the fixed part, JITTER the varying
-part, BOTH the two. EXACT is the default.
+after; each varies by about +-0.4 ms. UP and DOWN come a whole clock later than that, at 60 BPM as at 120 (§11).
+Timing (ARP page) adds that back: LATENCY the fixed part, UP and DOWN's clock included, JITTER the varying part, BOTH
+the two. EXACT is the default.

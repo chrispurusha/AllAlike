@@ -230,6 +230,7 @@ enum {
     kVyParamPgmShape1Value,
     kVyParamPgmShape2Source,
     kVyParamPgmShape2Value,
+    kVyParamOscReset,        // GLOBAL: a new note starts the oscillators at one phase (vyPlugin notes §126); appended
     kVyParamCount
 };
 

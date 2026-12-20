@@ -37,6 +37,9 @@ A 16-bit phase steps every 4.096 ms, 244.14 times a second, by the Frequency's (
 up; 1-5, too slow to see a whole cycle in a note, were fitted to part of one and are good to about 15%. The 150-199
 entries, and 99-149, are the ones this engine had from the start; the Z1's lower settings run slower, and its tick
 0.8% slower, than those first values.
+Settings 3 and 6 were read again over whole cycles (2026-12-20, a TRI LFO through a sine's pitch for 8 s, the note
+5.5 s after the program): 6 is step 36 (0.1341 Hz, a triangle fitted to 0.1 cent rms), 3 is step 20 (its one turn
+in 8 s read at 6's depth), each one more than before.
 Each tick keeps the phase it had, adds the step and moves a sum of exactly 0x8000 on to 0x8001, then works out the
 wave (§4) - the wave is the instrument's tick by tick, not interpolated. Key Sync on starts the phase at 0 with the
 tick before marked 0x8000, and that first tick holds the phase at 0. Mode OFF never ticks: the LFO keeps the value it
@@ -120,6 +123,8 @@ makes room for itself: `wave x (1 - |o|) + o`, clipped, then x the fade level. C
 With control c (-99..+99) and velocity v (0..1), the whole EG is scaled, from the key going down, by
 `1 - (c/99)(1 - v)` for c >= 0 (full size at the hardest key) and `1 - (|c|/99) v` for c < 0 (full size at the
 softest). Checked at five velocities and five settings.
+On the Z1 too (2026-12-20): the Amp EG on a plain sawtooth at velocity 100, control -99, -50, 0, +50, +91 and +99,
+within 0.1 dB at every one, and the same at velocity 40.
 
 ## §8 Velocity Control of the times
 
@@ -179,3 +184,8 @@ step; the frequency modulation of §3a does not act on a synced LFO. Everything 
 An LFO's Key Sync is Off, by Timbre or by Voice. `z1_mod_lfo_start()` restarts the wave only for by Voice;
 `z1_mod_lfo_sync()` restarts it for the caller, which handles by Timbre across the voices (z1Voices §58). The delay
 and fade start again with every note whatever the setting.
+
+Where a synced wave starts was checked on the Z1 (2026-12-20): LFO 1 by Voice at Frequency 0, so it holds its first
+value, read through a sine's pitch at a fixed intensity, for each of the 18 waves a program can choose. The 15 that
+draw nothing start where the Z1's do, to 0.4 cents in 237. TRI Random and RANDOM 4 draw a new value with every note on
+the Z1 as here, and Vector follows the vector position.

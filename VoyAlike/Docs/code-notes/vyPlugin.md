@@ -1442,3 +1442,40 @@ SAW (the Voyager's Wave then shapes the oscillator), keytracking on, MIX, no syn
 velocity, no loop, the arpeggiator off. The Voyager's own routes to the same places stay: Pan, Drive and the LFO's
 rate as bus and touch destinations, velocity through the buses and the Pot Maps. The parameters stay, so a project
 that set one still loads; it plays as the Voyager would.
+
+## 126. Osc Reset (2026-12-19)
+GLOBAL > PLUG-IN > Osc Reset, after Aftertouch; Off by default. Off is the Voyager, whose oscillators run free, and
+renders bit-identical to the build before it (14 renders: saw, sync, Voices 4, unison, paraphonic, 1x oversampling,
+filter open and closed). It is a plug-in setting, not part of a sound: its id is the last one.
+
+**When.** On a note the amp envelope triggers (`triggers()` returns it), so a legato note never resets; a Same Note
+Piano restrike resets that voice. A paraphonic voice's oscillators start when that voice is given a note
+(`para_note_on()`).
+
+**What.** `reset_oscillators()` puts osc 1-3 at phase 0 together (vyDco notes §15): osc 3's start is the edge that
+restarts a synced osc 2, so the slave's first cycle is a normal synced one. The unison oscillators start a
+golden-ratio step apart (`UNISON_RESET_SPREAD`: 0, 0.618, 0.236, ...), the same every note but not in step, so the
+stack is not one loud pulse at the start. Noise, the busses and the filter are left alone.
+
+**Declick.** Each oscillator path runs through SynthLib's `synthlibDeclick.h` at the oversampled rate, made again
+when the rate or the oversampling changes: osc 1 and osc 2 as they enter the mix, osc 3's output, the unison sum and
+the paraphonic sum (`click[]`). `declicked()` also moves the oscillator's `lastOut` by the same amount, so the busses
+that read it (FM, the mod busses) see the value that is heard. A path not sounding runs at 0 (`idle_clicks()`), so
+a path a reset brings in starts from silence. A jump is marked only by a reset and only while the VCA is above -60 dB
+(`CLICK_HEARD_VCA`): from silence the jump is not heard.
+
+**Measured** (offline, 48 kHz, note 48 struck five times 0.45 s apart with Amp Release 100, so each lands in the
+last one's tail; HF is the energy above 8 kHz in the 2 ms after the note, against a steady 2 ms):
+
+| | HF Off / On / On undeclicked |
+|---|---|
+| saw | +22.5 / +23.4 / +29.3 dB |
+| saw, filter open | +6.0 / +2.8 / +9.1 dB |
+| Voices 4, Same Note Piano, filter open | +6.0 / +2.8 / +9.1 dB |
+| 1x oversampling, filter open | +9.0 / +6.4 / +12.8 dB |
+| osc 3 synced to osc 2, filter open | +7.2 / +9.5 / +6.3 dB |
+
+With osc 3 synced, On has more HF than undeclicked; it is the saw's own edge, which the reset puts at the note's
+start (phase 0 is the edge), not a jump. On's largest step there is 0.032 against the wave's own 0.060, and taking
+the `lastOut` correction out changes nothing. The same note twice from silence: its first 50 ms differ by -20.3 dB
+On against -3.4 dB Off; in a saw's tail by -19.6 to -45.7 dB On against +3.3 to +4.8 dB Off.

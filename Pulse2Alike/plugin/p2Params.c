@@ -216,8 +216,9 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamThump,           "Thump",                "Thump",      eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamHeadroom,        "Headroom",             "Head",       eSynthLibUnitIndexed,     0.0,   7.0, HEAD_DEF,   7, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamAftertouch,      "Aftertouch",           "Aftertouch", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kP2ParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kP2ParamReceiveCc,       "Receive CCs",          "CC In",      eSynthLibUnitIndexed,     0.0,   1.0,      0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     SYNTHLIB_CC_IN_ROWS(kP2ParamCcIn),   // SynthLib synthlibCcIn notes §1
+    {kP2ParamOscReset,        "Osc Reset",            "Osc Reset",  eSynthLibUnitIndexed,     0.0,   1.0,      0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -453,6 +454,7 @@ const char * const * p2_param_names(uint32_t id) {
         case kP2ParamHeadroom: return kNamesHeadroom;
 
         case kP2ParamReceiveCc:
+        case kP2ParamOscReset:
         case kP2ParamAftertouch: return kNamesHiss;   // OFF, ON
 
         default: return NULL;
@@ -607,6 +609,7 @@ static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
     {                 0, NULL,         eSynthLibControlGap,     0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},  // Anti-alias's place: Oversample does its job
     {kP2ParamHeadroom,   "Headroom",   eSynthLibControlDial,    7, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
     {kP2ParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kP2ParamOscReset,   "Osc Reset",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
     {kP2ParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
     {kP2ParamHiss,       "Hiss",       eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
@@ -616,7 +619,7 @@ static const char *const kNamesChannel[]    = {"1", "2", "3", "4", "5", "6", "7"
 static const tP2Control  kHardware[]        = {
     {kP2ParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
     {kP2ParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kNamesChannel, {0, 0, 0}},
-    {kP2ParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kNamesHiss, {0, 0, 0}},   // p2Plugin notes §75
+    {kP2ParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,    {0, 0, 0}}, // p2Plugin notes §75
 };
 // Draw notes §19: the envelopes as drawn - each stage's time, the level it goes to, and its curve
 #define ENV_MAX_SECONDS    (20.0)

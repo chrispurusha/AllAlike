@@ -38,6 +38,7 @@ the measurements on the hardware. Keep measurement findings in this document or 
   Cutoff target at all 100 steps, the 128-sample cutoff glide, Resonance as damping plus input-gain compensation plus a
   cutoff lift (known at 0, 10 .. 90, 99), the gain and damping glides.
 - **Maths** (FLOAT/FIXED, Global, per instance) and the existing Anti-alias switch.
+- **Osc Reset** (OFF/ON, Global, per instance, 2026-12-19): ON restarts a retriggered voice's oscillator phases, sounding or not, declicked (`code-notes/prophVoices.md` §49); OFF, the default, as the Prophecy.
 - Engine at 48 kHz, the instrument's voice rate.
 - Panel pages OSC, FILTER, AMP EG, GLOBAL with the Prophecy's own control names and ranges.
 

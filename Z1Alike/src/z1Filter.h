@@ -48,8 +48,13 @@ typedef struct {
 
 // cutoff and resonance in the panel's 0..99 (cutoff fractions allowed, for modulation)
 // steps: the modulation, in Cutoff steps on top of Cutoff (notes §11)
-void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
+void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim);
 // notes §13: the same for the noise generator's own filter, which has its own resonance law
+#define Z1_BAND_LEVEL    (1.2) // notes §14: a 2 Band Pass's two bands' sum, times this
+
+// notes §14: one band of a 2 Band Pass, which plays as a band-pass on its own law
+void z1_filter_set_band(tZ1Filter * f, tZ1FilterSet * s, double cutoff, double steps, double keys, double resonance, double trim);
+
 void z1_filter_set_noise(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
 void z1_filter_reset(tZ1Filter * f);
 // one sample; x and the result in -1..1 of the instrument's full scale

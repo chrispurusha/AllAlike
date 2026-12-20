@@ -67,6 +67,7 @@ double vy_dco_pulse_fraction(int32_t width);   // notes §4: of the cycle the pu
 void vy_dco_set(tVyDco * dco, int32_t pitch, int32_t width, tVyShape shape, double sampleRate);
 float vy_dco_next(tVyDco * dco);
 void vy_dco_restart(tVyDco * dco);                    // the master's edge: start a new cycle now
+void vy_dco_reset(tVyDco * dco, double phase);        // notes §15: a new note's start, every cycle's state with it
 float vy_dco_gate(const tVyDco * dco, bool halfRate); // notes §9: a 50 % square on its edges, now
 
 #endif // __P2_DCO_H__

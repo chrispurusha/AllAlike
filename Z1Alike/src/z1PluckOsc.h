@@ -64,6 +64,7 @@ typedef struct {
     double  touchMix, touchAge;    // notes §15: the Harmonics' second read of line A, and how much of it
     double  back;                  // notes §17d: the near-end round trip, samples
     double  reflect;               // notes §17b: the push less its near-end reflection, into the string
+    double  pole;                  // notes §17e, §17k: the strike's high-pass, slower with line B's end the nearer
 } tZ1PluckOscWords;
 
 typedef struct {

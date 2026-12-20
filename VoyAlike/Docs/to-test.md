@@ -1,6 +1,7 @@
 # VoyAlike - to test
 
 Built, not yet checked against the instrument.
+- Osc Reset (GLOBAL > PLUG-IN, vyPlugin notes §126, 2026-12-19): try by ear in a host - repeated notes in a tail start alike and without a click (a saw, osc 3 synced, unison, paraphonic, Voices 4 with Piano); Off unchanged
 - The filter (design §5.5): play VoyAlike against the Voyager with the same cutoff and resonance, External in, filter swept and at full resonance
 - Undo and redo (2026-12-16, SynthLib synthlibUndo notes): Edit menu after File, and the circular-arrow buttons at the menu bar's right end (anticlockwise Undo, clockwise Redo, grey when there is nothing, drawn pushed in while held and acting on the release); a dial drag, a double-click to default, a list choice, a preset or patch loaded and a name typed are each one step, named ("Undo Cutoff", "Undo Load Preset", "Undo Rename"); undoing puts the values and the name back and the host's own undo and automation see each value as an edit; Cmd-Z / Shift-Cmd-Z where the host passes the keys (not in Live)
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once

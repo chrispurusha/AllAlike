@@ -285,3 +285,16 @@ void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, d
         (void)(fixedPoint ? proph_comb_osc_fixed(o, &w) : proph_comb_osc_float(o, &w));
     }
 }
+
+void proph_comb_osc_restart(tProphCombOsc * o, const tProphCombOscSound * sound, double increment) {
+    tProphCombOscWords w = proph_comb_osc_words(sound, increment, 0, 0);
+
+    o->phase  = 0;
+    o->fphase = 0.0;
+
+    for (int i = 0; i < REST_FRAMES; i++) {   // the same steps as prime's, so the same rounding
+        o->phase   = wrap((int64_t)o->phase + w.inc);
+        o->fphase += w.inc / Q31;
+        o->fphase -= (o->fphase >= 1.0) ? 2.0 : 0.0;
+    }
+}

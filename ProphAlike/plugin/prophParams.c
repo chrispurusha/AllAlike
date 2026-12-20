@@ -277,6 +277,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamArpStepGate,      "Arp Step Gate",           "Step Gate", eSynthLibUnitPercent,   0.0,            100.0,                     0.8,                  100, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_NO_SAVE                                                 },
     {kProphParamArpStepOffset,    "Arp Step Offset",         "Offset",    eSynthLibUnitPercent, -49.0,             49.0,                     0.5,                   98, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_NO_SAVE                                                 },
     {kProphParamAmpStartFrom,     "Amp Start",               "Amp Start", eSynthLibUnitIndexed,   0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamOscReset,         "Osc Reset",               "Osc Reset", eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 
@@ -354,6 +355,7 @@ static const tProphControl kVoices[]      = {
     {kProphParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
     {kProphParamArithmetic,   "Maths",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
     {kProphParamHeadroom,     "Headroom",   eSynthLibControlDial,                      7, 0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
+    {kProphParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},  // voices notes §49
     {kProphParamTails,        "Tails",      eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
     {kProphParamAmpStartFrom, "Amp Start",  eSynthLibControlChoice,                    1, 0.0, 1.0, NULL, kAmpStart,   {0, 0, 0}},
 };
@@ -889,6 +891,7 @@ void proph_controls_sound(const double * v, tProphSound * sound) {
     sound->pedal          = v[kProphParamSustainPedal] >= 0.5;
     sound->piano          = v[kProphParamSameNote] >= 0.5;
     sound->ampFromCurrent = v[kProphParamAmpStartFrom] >= 0.5;                                                                  // voices notes §47
+    sound->oscReset       = v[kProphParamOscReset] >= 0.5;                                                                      // voices notes §49
     sound->mono           = (v[kProphParamPolyMode] > 0.5) || (lround(v[kProphParamVoiceLimit] * (PROPH_MAX_VOICES - 1)) == 0); // notes §23
     sound->fm13           = v[kProphParamFm13] > 0.5;                                                                           // prophVoices notes §18
     sound->oneShot        = v[kProphParamOneShot] > 0.5;                                                                        // prophEnvelope notes §9

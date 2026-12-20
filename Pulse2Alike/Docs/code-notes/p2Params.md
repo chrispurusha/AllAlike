@@ -18,3 +18,14 @@ instrument's full lists.
 Oscillators, Filter, Amp, Envelopes, LFOs, Mod, Arp and Global, as design §6 sets out. The plug-in's own
 settings (oversampling, Anomalies) are on Global. Many parameters are not yet connected to the engine:
 they are shown and saved now, and come alive as each part is built.
+
+## 3. Hand-edited since the generator fell behind
+`tools/gen_params.py` has not kept up: Same Note, Headroom, Aftertouch, Receive CCs, the GLOBAL page's sections and
+Osc Reset are in `p2Params.c/.h` only, so rerunning it would lose them. Until it is brought up to date, edit the
+output by hand, and append new ids after the last (`kP2ParamOscReset`, 2026-12-19, is after the CC In rows).
+
+## 4. Osc Reset (2026-12-19)
+OFF / ON, OFF by default, a list like Hiss and Thump: a new note starts the oscillators at fixed phases (p2Plugin
+notes §76). On the GLOBAL page's PLUG-IN section after Aftertouch, before the plug-in's own (AllAlike's `Docs/panel-layout.md`).
+The tenth control there makes PLUG-IN 580 units wide, so HARDWARE no longer fits beside it and starts the second
+row, ahead of PERFORMANCE (both fit there, 596 of 748).

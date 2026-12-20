@@ -564,6 +564,38 @@ from 2.8/3.4 to 1.8/1.9. Over the 14 factory Pluck programs from 3.1/3.3/4.3 to 
 -1.9/-4.8, Touch FingerBass -4.7 to -2.8, Korgiami -4.3 to -2.8, E.&Syn Bass -2.6 to -0.5), over the 19 added Pluck
 presets from 2.4/4.2/8.0 to 2.5/3.3/9.1.
 
+## §17k The strike's high-pass eases at the far end (2026-12-20)
+With the strike near line B's end (String Position 87 to 99) the Z1's fundamental was 4-12 dB stronger than here
+against the next harmonics, the more so the lower the key: Boost Bass (Position 90, at 130 Hz) 10 dB, the plain Pluck
+at Position 99 8.5 dB at key 60 and 12 at key 48, Fat Fingers moved to Position 99 5 dB. The levels of its Low EQ and
+Low Boost matched the Z1's exactly, and Damping, Dispersion and Amp EG moved nothing, so the gap is in the strike.
+Taking §17e's high-pass away put those within 1 dB but left Position 50, where it was measured, 8-12 dB loud in its
+fundamental at keys 36-48; and Fat Fingers as it is (Position 87, Inharmonicity 50) and New Wood Bs (82, swept
+towards the middle by EG1) wanted it whole. What separates them is how far line A outruns line B and the allpasses:
+Inharmonicity 0 at Position 87 wants the high-pass eased, Inharmonicity 50 does not; at Position 99 every
+Inharmonicity up to 67 wants it eased, 85 not.
+
+So the high-pass's time constant moves from 0.72 ms to `FAR_TAU` (3 ms) as line A less line B and four times the
+allpasses' delay goes from `FAR_FROM` (0.52) to 0.63 of the string. The strike's gain stays (0.8 there fitted Boost
+Bass's level but lost on the other takes). Over the 465 Pluck takes (every Curve, edge, Position, key, Curve velocity,
+Inharmonicity, Loss and Decay, and the programs' settings taken away one at a time) the cost went from 3.37 to 3.29:
+Inharmonicity 1.3/0.7 to 1.0/0.4 dB early/late, Fat Fingers' Loss takes' fundamental -4 to -1 dB, Twin Peaks' and
+Fat Fingers' variants 1.8-2.0 to 1.5-1.8. Over the 13 bank programs' first six harmonics the mean gap went from 5.05
+to 5.14 dB: Boost Bass's fundamental -4 to -1, its 2nd-6th 2-3 dB louder; Touch FingerBass -14 to -13.
+
+Tried and left: the high-pass only as line A outruns line B (Fat Fingers and New Wood Bs 5 dB loud); the high-pass
+taken away there rather than slowed; set where the strike finds it rather than followed (no change).
+
+## §17l The same at line A's end (2026-12-20)
+At String Position 0 the Z1's strike showed the same tilt against ours: the fundamental 8-14 dB under the Z1's, the
+2nd 5-8, the 7th to 10th 2-5 dB over (the Curve sweep and the single edges, keys 48-72). §17k's rule is now
+mirrored: the high-pass eases as either side outruns the other, line B counted with four times the allpasses' delay,
+so a strike near line A's end eases it as one near line B's does, and Position 25, where §17e measured the fast
+high-pass, keeps it (line B leads by 0.46 of the string there). At Position 0 the fundamental went from -12.6, -10.6
+and -8.3 dB at keys 48, 60 and 72 to -5.5, -6.7 and -7.4, the 2nd from -5 to -3; the Pluck takes' cost held at
+3.29 and the bank Pluck programs at 5.06 (Digital Dulcimer a shade closer). What is left at Position 0 is a level
+gap (taking the high-pass away entirely leaves it at -3.4, -5.7 and -7.2), not the strike's filter.
+
 ## §18 Inharmonicity's mod (2026-12-18)
 Its mod source and intensity add to the Amount in its own units, as the key track does: by a constant source at
 full, +50 sounds as Amount 50 and +99 as 99, partial for partial at keys 48 and 60, on the Z1 and here alike. In the

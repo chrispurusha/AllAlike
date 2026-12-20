@@ -78,4 +78,7 @@ double proph_vpm_osc_float(tProphVpmOsc * o, const tProphVpmOscWords * w, double
 
 void proph_vpm_osc_reset(tProphVpmOsc * o);
 
+// voices notes §49: Osc Reset - both phases and the feedback's last sample back to a note's start; the levels glide on
+void proph_vpm_osc_restart(tProphVpmOsc * o);
+
 #endif // __PROPH_VPM_OSC_H__

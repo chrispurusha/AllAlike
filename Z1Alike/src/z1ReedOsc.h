@@ -56,6 +56,7 @@ typedef struct {
     int32_t table[17];             // notes §4: the instrument type's words
     int32_t pressure, noise, filter, reed, noiseLpf;
     int32_t whole[2], fraction[2]; // the two taps
+    double  gain;                  // notes §10: the type's level at the output
 } tZ1ReedOscWords;
 
 typedef struct {

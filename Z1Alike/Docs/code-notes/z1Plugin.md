@@ -37,9 +37,12 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
-## §14
-
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+## §14 Link
+With Link on, the instrument follows the sound: the panel's sync builds the current sound as a Single, and when it
+differs from the last one sent, sends it whole to the Z1's edit buffer (z1Hardware notes §2), at most every 0.5 s, so a
+dial being turned reaches the Z1 two times a second and its final position always does. A whole program is 666 bytes, a
+fifth of a second of MIDI, so sending each change as its own parameter message would gain little. Bend, wheel, pedal
+and notes reach the Z1 from the host with the notes, not from Link.
 
 ## §15
 

@@ -30,7 +30,7 @@
 #define EPSILON        (1e-6)
 #define UNITS          (4.0)     // notes §9: the instrument counts 96 a quarter note, four a clock
 #define TONE_NONE      (-1)
-#define TONE_LEGATO    (-2)      // a gate of 100: tied into the next note
+#define GATE_TOP       (200)     // notes §8: the Gate knob lengthens a note to twice its step
 #define ON_MS          (3.3)     // notes §12: the instrument's timing off its MIDI output
 #define OFF_MS         (3.1)
 #define LATE_MS        (3.0)
@@ -588,17 +588,20 @@ static double noise(tZ1Arp * a) {
 
 // notes §12: how late the instrument would send it
 static double lateness(tZ1Arp * a, const tZ1ArpSettings * s, bool on) {
-    double ms = 0.0;
+    double ms     = 0.0;
+
+    double clocks = 0.0;
 
     if ((s->timing & 1) != 0) {
-        ms += on ? ON_MS : OFF_MS;
+        ms    += on ? ON_MS : OFF_MS;
+        clocks = ((s->pattern == eUp) || (s->pattern == eDown)) ? 1.0 : 0.0;   // UP and DOWN a clock after their step
     }
 
     if ((s->timing & 2) != 0) {
         ms += (on && (noise(a) < LATE_SHARE)) ? LATE_MS : 0.0;
         ms += (noise(a) - 0.5) * SPREAD_MS;
     }
-    return fmax(0.0, ms) * s->ticksPerMs;
+    return clocks + (fmax(0.0, ms) * s->ticksPerMs);
 }
 
 static void schedule(tZ1Arp * a, const tZ1ArpSettings * s, int note, int velocity, int tone, double on, double off) {
@@ -618,16 +621,11 @@ static void schedule(tZ1Arp * a, const tZ1ArpSettings * s, int note, int velocit
     }
 }
 
-// notes §9: a note at its onset - tied to a note of a gate of 100 at the same pitch still sounding, else played
+// notes §9: a note at its onset - one at the same pitch still sounding is ended and played again
 static void sound_note(tZ1Arp * a, const tZ1ArpScheduled * n, tZ1ArpEmit emit, void * user) {
     for (int i = 0; i < a->pendingCount; i++) {
         if ((a->pendingNote[i] == n->note) && (a->pendingOff[i] > n->on)) {
-            if (a->pendingTone[i] == TONE_LEGATO) {
-                a->pendingOff[i]  = fmax(n->off, n->on + SLIVER);
-                a->pendingTone[i] = (int8_t)n->tone;
-                return;
-            }
-            emit(user, n->on, n->note, 0);   // still sounding from a flam: ended, then played again
+            emit(user, n->on, n->note, 0);
             pending_remove(a, i);
             break;
         }
@@ -640,13 +638,13 @@ static void sound_note(tZ1Arp * a, const tZ1ArpScheduled * n, tZ1ArpEmit emit, v
 // notes §9: when a note with this gate ends - a share of the time to the next onset, in the instrument's units,
 // at the first clock from there
 static double note_off(const tZ1Arp * a, double on, double next, int gate) {
-    if (gate >= 100) {
+    if (gate == 100) {
         return next + TIE_TICKS;
     }
     double units = floor(((next - on) * UNITS * gate / 100.0) + EPSILON);
     double off   = a->origin + ceil((on - a->origin) + (units / UNITS) - EPSILON);
 
-    off = fmin(off, next);
+    off = (gate < 100) ? fmin(off, next) : off;
     return (off < (on + SLIVER)) ? (on + SLIVER) : off;
 }
 
@@ -695,7 +693,7 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
     }
 
     if (!legato) {
-        gate = knob((gate > 100) ? 100 : gate, s->gateKnob, 0, 100);
+        gate = knob((gate > 100) ? 100 : gate, s->gateKnob, 0, GATE_TOP);
     }
 
     for (int i = 0; i < Z1_ARP_TONES; i++) {
@@ -720,7 +718,7 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
             int note   = keys[k] + pitch + (12 * octave);
 
             if ((note >= 0) && (note <= 127) && (velocity >= 1)) {
-                schedule(a, s, note, (velocity > 127) ? 127 : velocity, legato ? tone : ((gate >= 100) ? TONE_LEGATO : TONE_NONE), at, off);
+                schedule(a, s, note, (velocity > 127) ? 127 : velocity, legato ? tone : TONE_NONE, at, off);
             }
 
             if (motion != eOctParallel) {
@@ -731,45 +729,58 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
 }
 
 // notes §4, §6: a fixed pattern's step - one key of the keys repeated an octave up for each octave
-static void preset_step(tZ1Arp * a, const tZ1ArpSettings * s, double on, double next, int n,
+static void preset_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on, double next, int n,
                         const uint8_t * keys, const uint8_t * velocities) {
     if (n == 0) {
-        a->place = (a->place + 1u) % 2u;   // notes §4: over steps with no keys the place alternates
+        a->place = (uint32_t)(g & 1);   // notes §4: over steps with no keys the place alternates
         return;
+    }
+
+    if (a->cleared) {
+        a->place   = (uint32_t)((g + 1) & 1);
+        a->cleared = false;
     }
 
     if (a->restart) {   // notes §7: Key Sync - the first note is the pattern's first
         a->place   = UINT32_MAX;
         a->restart = false;
     }
-    a->place++;
-    int      octaves = (s->octaves < 1) ? 1 : ((s->octaves > 4) ? 4 : s->octaves);
-    uint32_t m       = (uint32_t)(n * octaves);
+    int      octaves   = (s->octaves < 1) ? 1 : ((s->octaves > 4) ? 4 : s->octaves);
+    uint32_t m         = (uint32_t)(n * octaves);
+    uint32_t cycle     = (s->pattern == eAlt1) ? ((m > 1u) ? (2u * (m - 1u)) : 1u) : ((s->pattern == eAlt2) ? (2u * m) : m);
     uint32_t i;
+
+    bool     wrapsOnce = (s->pattern == eUp) || (s->pattern == eDown);
+    uint32_t wrap      = a->fresh ? (uint32_t)n : cycle;
+
+    a->place++;
+
+    if (a->place >= wrap) {   // notes §4: the place is kept within the keys held now
+        a->place = 0u;
+        a->fresh = false;
+    }
+    a->fresh = a->fresh && wrapsOnce;
 
     switch (s->pattern) {
         case eDown:
-            i         = m - 1u - (a->place % m);
+            i         = m - 1u - a->place;
             break;
 
         case eAlt1:
-            i         = (uint32_t)bounce((int)(a->place % ((m > 1u) ? (2u * (m - 1u)) : 1u)), (int)m);
+            i         = (uint32_t)bounce((int)a->place, (int)m);
             break;
 
         case eAlt2:
-        {
-            uint32_t q = a->place % (2u * m);
-
-            i = (q < m) ? q : ((2u * m) - 1u - q);
+            i         = (a->place < m) ? a->place : ((2u * m) - 1u - a->place);
             break;
-        }
+
         case eRandom:
             a->random = random_next(a->random);
             i         = a->random % m;
             break;
 
         default:
-            i         = a->place % m;
+            i         = a->place;
     }
     int k        = (int)(i % (uint32_t)n);
     int note     = keys[k] + (12 * (int)(i / (uint32_t)n));
@@ -777,10 +788,10 @@ static void preset_step(tZ1Arp * a, const tZ1ArpSettings * s, double on, double 
     int gate     = s->record[kZ1ArpGate];
     int velocity = knob(note_velocity(velMode, velocities[k], velMode), s->velocityKnob, 1, 127);
 
-    gate = knob((gate > 100) ? 100 : gate, s->gateKnob, 0, 100);
+    gate = knob((gate > 100) ? 100 : gate, s->gateKnob, 0, GATE_TOP);
 
     if ((note <= 127) && (velocity >= 1)) {
-        schedule(a, s, note, (velocity > 127) ? 127 : velocity, (gate >= 100) ? TONE_LEGATO : TONE_NONE, on, note_off(a, on, next, gate));
+        schedule(a, s, note, (velocity > 127) ? 127 : velocity, TONE_NONE, on, note_off(a, on, next, gate));
     }
 }
 
@@ -793,15 +804,18 @@ static void play_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g) {
     if (user_pattern(s)) {
         user_step(a, s, g, on, next, n, keys, velocities);
     } else {
-        preset_step(a, s, on, next, n, keys, velocities);
+        preset_step(a, s, g, on, next, n, keys, velocities);
     }
     a->cursor = on + EPSILON;
 }
 
 void z1_arp_reset(tZ1Arp * a, double now) {
+    uint16_t random = a->random;
+
     memset(a, 0, sizeof(*a));
-    a->random = RANDOM_SEED;   // notes §6: once, when the arpeggiator is switched on
-    a->place  = 1u;            // notes §4
+    a->random = (random != 0) ? random : RANDOM_SEED; // notes §6: seeded once, not again at each switch on
+    a->place  = 1u;                                   // notes §4
+    a->fresh  = true;
     a->noise  = 0x9E3779B9u;
     a->cursor = now;
 }
@@ -854,6 +868,7 @@ void z1_arp_key(tZ1Arp * a, const tZ1ArpSettings * s, int note, int velocity, bo
     }
 
     if (!any_held(a)) {   // notes §7: a key after all were let go clears what Latch kept, and Key Sync restarts
+        a->cleared  = a->keyCount > 0;
         a->keyCount = 0;
 
         if (s->keySync) {

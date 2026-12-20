@@ -184,3 +184,8 @@ double proph_std_osc_float(tProphStdOsc * o, const tProphStdOscWords * w) {
 void proph_std_osc_reset(tProphStdOsc * o) {
     memset(o, 0, sizeof(*o));
 }
+
+void proph_std_osc_restart(tProphStdOsc * o) {
+    o->phase  = 0;
+    o->fphase = 0.0;
+}

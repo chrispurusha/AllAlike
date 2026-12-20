@@ -311,6 +311,7 @@ The instrument's DCOs never reset, so two of them slightly detuned (P001: osc 3 
 1.8 s) start a note anywhere in their beat. Each instance starts its oscillators at its own phases, as the
 instrument would be. P001's "darker sustain" in the comparison was its beat caught at a different point (the
 instrument's dip at 0.56 s, the plug-in's at 0.9 s), not a fault.
+Osc Reset (§76), off by default, starts them at fixed phases instead.
 
 ## 36. The oscillator level law, as the engine needs it
 ((Level − 11.41) / (127 − 11.41))^0.979. The instrument's own law, read off its output, is ((Level − 12.6) / 114.4)^0.864;
@@ -761,3 +762,52 @@ plug-in: the instrument takes every sound parameter on its own controller, the v
 value, so each controller lands as that byte of a sound dump would (`kCcSoundByte`, the instrument's CC map). Control X
 still takes its controller first. A move from the instrument is sent back with the sound when Link is On, as any edit
 is.
+
+## 76. Osc Reset (2026-12-19)
+GLOBAL > PLUG-IN > Osc Reset, Off by default; Off is the instrument, its oscillators free-running (§35), and renders
+bit-identical to the build before it (14 renders, float output: saw, sync, Voices 4, unison, PARA-8, X1-/X3-PWM, 1x/2x
+oversampling, filter open and closed). It is a plug-in setting, not part of a sound (its id is past Receive CCs).
+
+**When.** On a note the amp envelope triggers (`triggers()` returns it): every note with RET1-3, a note from no key
+held with SNG1/SNG2, so a legato note under SNG never resets and a return to a held key never does. A Piano restrike
+of a sounding voice resets that voice's engine; the arpeggiator's notes follow the same rule.
+
+**What.** `reset_oscillators()` puts osc 1-3 at phase 0 together (p2Dco notes §13, a sample on, so the main edge is
+made rather than half made): osc 3's start is the edge that restarts a synced osc 2, so the slave's first cycle is a
+normal synced one, and the X1-PWM half-rate gate and APW start on their first cycle. The eight unison oscillators
+start at fixed places a golden-ratio step apart (0, 0.618, 0.236, ...), the same every note but not in step, so
+the stack is not one loud pulse at the start. A paraphonic voice's pulse(s) start at 0 when that voice is given
+a note (`para_note_on()`), whether or not the amp envelope triggers. Noise, osc 3's EXT and FB, and the pulse flip
+are left alone.
+
+**Declick.** Each oscillator path runs through SynthLib's `synthlibDeclick.h` at the oversampled rate, re-made
+when the rate or the oversampling changes: osc 1's and osc 2's terms as they enter the mix (osc 2's after its
+X-PWM gate, so a gate that jumps is softened too), osc 3's output (before EXT replaces it, so its routings see the
+softened value), the unison sum and the paraphonic sum. A path not sounding runs at 0, so one a reset brings in
+starts from silence. The declick is marked only by a reset, and only when the VCA is over -60 dB
+(`CLICK_HEARD_VCA`, above the closed VCA's leak): from silence the jump is hidden and a declick would only make
+each note's first millisecond depend on the last one's.
+
+**Measured** (offline, 48 kHz, 4x oversampling unless said, note 48 struck five times 0.45 s apart, Amp Release
+100 so each lands in the last one's tail; numbers are the four in-tail notes; steps against the waveform's own
+largest step in a steady window 100-200 ms in; HF is the energy above 8 kHz in the 2 ms after the note against the
+steady window):
+
+| | largest step within 2 ms, Off / On / On undeclicked | steady largest | HF in 2 ms, Off / On / On undeclicked |
+|---|---|---|---|
+| saw, filter open | 0.274 / 0.262 / 0.377 | 0.563 | -11.5 / -22.6 / -6.9 dB |
+| triangle, filter open | 0.009 / 0.012 / 0.307 | 0.009 | +3.8 / +20.9 / +54.4 dB |
+| sync saw, filter open | 0.135 / 0.372 / 0.409 | 0.406 | -11.2 / +1.2 / +6.8 dB |
+| X3-PWM, filter open | 0.236 / 0.151 / 0.308 | 0.369 | -10.7 / -33.1 / -19.1 dB |
+| Voices 4 Piano, filter open (the key gets its voice back, so as mono) | 0.194 / 0.186 / 0.266 | 0.398 | -11.5 / -22.6 / -6.9 dB |
+| PARA-4, wide pulses | 0.061 / 0.059 / 0.094 | 0.065 | -0.3 / -6.3 / +2.0 dB |
+
+Undeclicked, the reset is a step up to the full swing of the wave (33 times the triangle's own largest step);
+declicked, no note's step is above the wave's own. The triangle, which has no edge of its own, shows what is left:
+the declick's corner, +17 dB of HF over Off against a wave with almost none, 33 dB under the undeclicked step. The
+synced saw starts with the slave's own wrap 0.6 ms in (it reads 0.88 round its cycle, §22), which is the HF On has
+over Off there - the wave's edge, not the reset's.
+
+Repeatability: the same note from silence at 0.1 s and 3.11 s, first 50 ms, difference against level: Off +1.8 dB
+(free phases), On -25.0 dB. Struck in the tail (saw, triangle, sync, Voices 4), note 2 against notes 3-5: Off +1.8 to +6.0 dB, On -13 to -38 dB
+(what is left is the declick's first millisecond, the control tick's phase and the noise floor).

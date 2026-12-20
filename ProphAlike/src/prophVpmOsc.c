@@ -247,3 +247,8 @@ double proph_vpm_osc_float(tProphVpmOsc * o, const tProphVpmOscWords * w, double
 void proph_vpm_osc_reset(tProphVpmOsc * o) {
     memset(o, 0, sizeof(*o));
 }
+
+void proph_vpm_osc_restart(tProphVpmOsc * o) {
+    o->carrierPhase  = o->modulatorPhase = o->out = 0;
+    o->fcarrierPhase = o->fmodulatorPhase = o->fout = 0.0;
+}

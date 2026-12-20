@@ -81,6 +81,8 @@ Velocity[Soft] at velocity 127 (a full source). Cutoff 0 plus 5, 10, 15, 20, 30 
 where 15, 10, 5, 15 and 5 do - all fourteen within 0.36 semitone. The same law gives section §23's closing near the
 floor in the voices' notes exactly (Cutoff 50 at -40 and -45 is step 10 and 5 of the table, 53 and 44 words).
 
+Key tracking alone does not add steps: it scales the cutoff after the table, in semitones (z1Voices notes §23a).
+
 This is not the Prophecy's law, which scales the Cutoff's own value in pitch (base(Cutoff) x 2^(m/12), Cutoff 0
 counting as 36.6 once modulated, closed below 37.4) and which Z1Alike played until 2026-12-19. The two agree above
 step 10, where the table is a semitone a step, and part below it: from Cutoff 0 the Prophecy's law opened 3.5-4.2
@@ -111,3 +113,20 @@ a little under one up to Resonance 50 and falls from there to 0.06 at 99; the da
 round figures fitted to the noise at Cutoff 99, not read off words, and are assumed at the other settings. One more
 difference is its floor: the voice filters close when modulation takes the sum to step 0 (§11), but the noise filter's
 target never goes below 14, so modulating its Cutoff down darkens the noise but never shuts it off.
+
+## §14. A 2 Band Pass's bands
+Each band of a 2 Band Pass (z1Voices notes §50) is the same structure and arithmetic as the others (§4-§8), but not
+the BPF at the same settings: a third tResonanceLaw (`kBandLaw`). Measured on the Z1 (2026-12-20): white noise
+through Filter 1, band A alone (band B's Input Trim at 0), band B alone and both, against the plain BPF, at Cutoff
+15 to 65 and Resonance 0 to 99, each take fitted with the structure's own response. Against the BPF's law (§12), a band
+- has no lift: its cutoff does not rise with Resonance, and at Resonance 0 it sits 1.276 times the BPF's (`kBandLaw`'s
+  scale, 4.2 semitones);
+- damps less at every Resonance, more so as it rises (0.57 of full at 0, 0.11 at 50, 0.016 at 80);
+- takes an input gain that falls with Resonance from the first step, to about a tenth at 99; the two bands' sum is
+  then raised by `Z1_BAND_LEVEL` (1.2), the level of a band at Resonance 0 against the BPF's;
+- never goes below 90 of the table (about Cutoff 18), where the BPF closes at 0.
+The bands, A, B and both, land within about 1 dB of the Z1 in level and shape (rms 0.4-2.2 dB over the passband) from
+Cutoff 15 to 65 at Resonance 0 to 70, at Input Trim 45 as at 99. At Resonance 85 and 99 the level holds within 2.5 dB but
+the shape at low cutoffs (Cutoff 30) does not: the Z1's band there is broader than any SVF fits. The plain BPF is
+unchanged. Over the 15 factory programs using a 2 Band Pass, the summed gap at key 60 falls from 174 to 144 dB.
+

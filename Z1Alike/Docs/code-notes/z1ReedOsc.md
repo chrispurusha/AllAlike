@@ -187,6 +187,16 @@ Where it stands (FIXED; FLOAT within 0.1 dB of level, and within 2.4 dB of harmo
   before: SoftSax1's pressure law, and their LFO wave, a triangle, read as a square);
 - the levels above are a first note's; a note soon after another plays quieter on the Z1 (§11).
 
+Each type has a level of its own (`level`, dB) since the voice's fixed high-pass came in (z1Voices notes §60,
+2026-12-20). The types had been fitted without it, so their levels leant with the key - 4 to 9 dB loud at key 36
+against 60-84 on all but HardSax1 - and the fit had settled a compromise; with the high-pass most sat at one offset
+across keys 36-84, about 3 dB under the Z1 (DblReed1 7, ReedSynth 15, Harmonica1 4 over), which `level` takes up: the
+median gap over keys 48-84 at Pressure EG 99. Every type then lands within about 1 dB at keys 36-84, except HardSax1,
+still 14 dB quiet at key 36 and 3.5 loud at 84, and Ocarina, silent on the Z1 at Shape 0. DoubleReed2, silent here
+before, now speaks within 2 dB. At Pressure EG 70 most types run 1-5 dB quieter than at 99 against the Z1 (Shakuhachi
+10, Harmonica2 10), their pressure laws still to do. Over the factory programs at key 60 the change is small either way
+(6 closer, 8 further, by 0.5 dB each on average).
+
 SoftSax1's pressure law, refitted (2026-12-18) to a sweep of Pressure EG Intensity 55, 60, 65, 70, 75, 80, 85, 90
 and 99: the Z1's level moves only 2-3 dB over that whole range at keys 60 and 72, where the first fit, a power of
 1.45, fell 5 dB. Full pressure 0.355 and power 0.88 put every one of them within 1.6 dB, the harmonic shape within
@@ -253,3 +263,24 @@ start at Period 0.96) both kept a filter-led pitch; the first is now HardSax2's 
 dynamic and offset takes, the held-pressure steps most of the gain) with its pitch trimmed, which leaves Deep Forest 253
 (pitch and pressure both on LFO1) 13 dB loud late. A reed whose pitch the bore holds needs a structure change - the
 bore's Period near the note and the filter's pull weaker - not another row.
+
+## §14 The reed's speaking threshold (2026-12-20)
+
+Below a breath pressure of about 0.3 the Z1's reed does not speak at all, and up to about 0.45 it speaks late or
+quietly; ours spoke from 0.1, 20-40 dB too early. Pressure EG Intensity 10-99 on two programs with their pressure
+modulation off: on HardSax2 (Deep Forest) the Z1 is silent at 10 and 20, unsteady at 30 (one take -68 dB, the next
+silent) and speaking at 40; on SoftSax1 (Wind Evolves) silent to 30, and at 40 silent for the first half second and
+-29 dB after. Ours played -55 dB at 10 and -42 at 20 on the first.
+
+The clean takes of every type at 45, 70 and 99 (§10) never went below 45, where ours already fell silent with the Z1
+on types 2 and 10-16 and spoke with it, within about 2 dB, on the others.
+
+`SPEAK_LOW` (0.30) and `SPEAK_FULL` (0.45) fade the pressure word in between them along a smoothstep, so nothing
+fitted at 45 and above moves. Both sweeps then land silent where the Z1 is, within 2 dB at 40 and above on HardSax2
+(+3.9 before at 40), and the three SoftSax1 programs whose reed an LFO moves (B020, B051, B179), 3-6 dB quiet early
+before (§10), come within 3 dB. Pressure from a modulator counts the same as from the EG: LFO 1 held at +1 through
+Pressure Mod2 at 40, 60, 80 and 99 plays within 2 dB of the EG at those values.
+
+Deep Forest itself (B253) stays 12-15 dB loud: its pressure is LFO 1, whose rate LFO 2 moves, and LFO 2 is the
+Vector wave, which follows the vector position; the Z1's own two takes flutter at 8.7 and 5.4 Hz.
+

@@ -1,6 +1,7 @@
 # Nl3Alike todo
 
 ## First
+- Dual Sine restarts its phases on every note, a sounding voice too (dual_restart) - a naked step; declick or restart from silence only. An Osc Reset option would need the same declick (voices notes §34 removed a ticking restart) (`../../Docs/osc-reset-survey.md`)
 - Controls that do nothing to the sound (each tested at both ends, 2026-11-22; their values load, save and write back to programs):
   - LFO 1 and 2 Clock and Divisor: the divisor's table to be measured, as the arpeggiator's was (arp notes §2)
   - LFO 1 and 2 Mono

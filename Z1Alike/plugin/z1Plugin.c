@@ -1989,7 +1989,7 @@ static void hardware_link(tZ1Plugin * t, void * user) {
         return;
     }
     uint8_t single[Z1_SINGLE_LENGTH];
-    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kZ1ParamHwDevice) * 127.0);
+    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kZ1ParamHwDevice) * 15.0);
 
     if (t->hwExtensionDue) {
         if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
@@ -2099,8 +2099,8 @@ static void z1_panel_sync(void * user) {
     int         id = z1_hardware_identified();    // hardware notes §4
 
     if (id >= 0) {
-        z1_set_param(user, kZ1ParamHwDevice, (double)id / 127.0);
-        synthlib_plugin_param_edited(user, kZ1ParamHwDevice, (double)id / 127.0);
+        z1_set_param(user, kZ1ParamHwDevice, (double)id / 15.0);   // hardware notes §4: the Z1's global channel
+        synthlib_plugin_param_edited(user, kZ1ParamHwDevice, (double)id / 15.0);
     }
 
     // another instance's store shows within a second

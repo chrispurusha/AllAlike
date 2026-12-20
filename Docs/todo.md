@@ -16,9 +16,21 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Import no longer replaces the presets: becomes "Replace All Presets..." (confirmed, the presets file backed up first) once the browse folder exists
 - Add Banks / Move / Remove Bank (owner 2026-12-11): BUILT 12-11 in TiAlike, Sn2Alike, Nl3Alike and ProphAlike through SynthLib's presetBanks (banks past the instrument's run on AA, AB ... or 9, 10 ..., up to 128); Pulse2Alike left as it is for now (owner 12-11: needs thought - P001-P500 has no banks). Still open: skip sounds identical apart from their address
 
+## Oscillator reset (owner 2026-12-19)
+
+- Osc Reset through SynthLib's declick (`synthlibDeclick.h`): BUILT 2026-12-19 in Pulse2Alike, VoyAlike, ProphAlike and Z1Alike (survey §5); still to do: Sn2Alike's restrike, TiAlike's Init Phase on a Piano restrike, Nl3Alike's Dual Sine - survey and order in `osc-reset-survey.md`; each product's item is in its own todo
+
 ## Controllers, every Alike
 
 - Performance controllers per frame (owner 11-16): BUILT 11-16 in Nl3Alike (wheel, bend, pressure), Sn2Alike (wheel, bend), TiAlike (bend through Sostenuto), UltraAlike (bend, wheel, pedal) - SynthLib synthlibCtlPoints.h; Pulse2Alike still takes a block's last value (its engines render a whole block each - the loop needs splitting at the points); each instrument's own smoothing measured only for the NL3 (8 steps over 6.5 ms)
+
+## Host on/off (owner 2026-12-20), every Alike
+- Switched off and on by the host, CPU to a minimum and no clicks. BUILT 2026-12-20 in SynthLib's VST3 wrapper (synthlibPluginVst3.cpp notes §14): a 10 ms fade-in when process() comes back after a pause or setActive/setProcessing(true), silenceFlags on all-zero buses, the calls logged. Each Alike gets it on its next build; rebuild each and check a device switched off and on in Live for a click
+- Confirm what Live sends when a device is switched off (reported: it just stops calling process()) - touch /tmp/<name>-log, switch it off and on, read /tmp/<name>.log
+- The same fade-in in the AU wrapper (synthlibPluginAu.c), after its pending multi-bus changes land
+- A bypass parameter (VST3 kIsBypass) on every Alike for hosts with a bypass button (Bitwig, Cubase, Reaper): a few ms fade-out, then no render and silence reported until it comes back; adds a parameter to each - owner's call
+- ModAlike (an effect): bypass as a short crossfade to the dry input, not a cut; its AU bypass cuts at once today
+- Idle when silent: an instrument with no voice sounding and its effects' tails gone skips its render and reports silence, which most hosts never switch off; each engine's tail test differs (delays, reverbs)
 
 ## The look (owner 2026-12-11), every Alike and G2Alike; drawn in SynthLib so all share it
 - Design for alternatives: a new kind of dial, button, meter etc. is added as another drawing beside the old (as Classic / Shaded Look are), never by replacing one

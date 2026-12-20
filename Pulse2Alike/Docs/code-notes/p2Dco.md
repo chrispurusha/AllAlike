@@ -75,3 +75,14 @@ p2_dco_set does the same with Anomalies on: entering the ordinary range from the
 the AC-coupled mix). Only the plain pulse: APW, osc 3's square and its triangle (seen stepped when flipped) are not
 yet done.
 
+
+## 13. A reset (Osc Reset, 2026-12-19)
+`p2_dco_reset()` puts an oscillator one sample past a given phase, as a new note's first cycle. One sample past,
+because phase 0 is the main edge: started exactly there, the first sample is poly_blep's half-made edge (§5), and a
+declick taking its jump from that half value lets the other half through as a step and then drags a full step's
+offset after it (a 5 ms dip on PARA-8, 2026-12-19); a sample on, the edge is made and the whole jump is the reset's.
+The APW and half-rate gate count (`cycle`) goes back to 0, so the first cycle is the plain one, and a synced slave is
+neither held nor about to hold (`held`, `syncHold`, `wrapped` cleared; the caller works `syncHold` out again before
+the slave's next sample). It leaves the pulse's edge filter (`edgeState`, §11) to carry on, so the edge stays soft
+across the jump, and the toggle flip (`flipped`, §12), which is the period's business, not the note's. Only
+p2Plugin's Osc Reset calls it (p2Plugin notes §76).

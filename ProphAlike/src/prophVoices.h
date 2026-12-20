@@ -34,6 +34,7 @@
 #include "prophModOsc.h"
 #include "prophSubOsc.h"
 #include "prophModulators.h"
+#include "synthlibDeclick.h"
 
 #define PROPH_OSCS            (3)
 #define PROPH_CLEAN_TAPS      (48)   // notes §17: the low-pass back from four times the rate
@@ -100,6 +101,10 @@ typedef struct {
     double              lfoAge;                               // seconds since the note began
     double              lfoSemis[PROPH_OSCS];
     uint64_t            started;                              // for stealing the oldest
+    tSynthLibDeclick    declick[PROPH_OSCS];                  // notes §49: Osc Reset's jump, each oscillator at the engine's rate
+    tSynthLibDeclick    declickFast[PROPH_OSCS];              // and at four times it, before the low-pass
+    tSynthLibDeclick    subDeclick;
+    bool                oscRestart;                           // notes §49: the next sample marks the declicks
 } tProphVoice;
 
 // notes §24: Amp 1 or Amp 2
@@ -249,6 +254,7 @@ typedef struct {
     uint32_t            smoothDirection;                                   // 0 Up, 1 Down, 2 Both
     bool                piano;                                             // notes §21: Same Note Piano
     bool                ampFromCurrent;                                    // notes §47: a retriggered amp EG starts where it is
+    bool                oscReset;                                          // notes §49: a retriggered voice's oscillators restart, sounding or not
     tProphModEgSound    eg[PROPH_MOD_EGS];                                 // modulators notes
     tProphModLfoSound   modLfo[PROPH_MOD_LFOS];
     tProphPitchMod      pitchMod[2];                                       // notes §22: OSC 1, OSC 2

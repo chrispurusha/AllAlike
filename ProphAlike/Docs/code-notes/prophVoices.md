@@ -335,3 +335,43 @@ strike, an emptied and primed Comb from silence, the Brass bore at the new pitch
 a Comb was never primed, the Brass bore never took the new pitch, and the other models carried their state over from
 whatever played last. A legato note that does not restart (§42) still strikes nothing. Found by Z1Alike, whose voice
 code is this one's, where the same gap was closed the same day.
+
+## §49 Osc Reset (GLOBAL, 2026-12-19)
+A plug-in setting, OFF by default. OFF is §8 exactly: a voice from silence restarts its oscillators (unless Osc
+Trigger is ENSEMBLE), a sounding voice runs on, as the Prophecy does; OFF renders byte-identical to the code before
+the switch (40 renders: 10 OSC Sets, Anti-alias On and Off, FLOAT and FIXED, repeated notes into tails and a chord).
+ON (the owner, for bass that starts the same every time): every note that restarts a voice - a poly note, a Same Note
+PIANO restrike, a stolen voice, a mono retrigger, but not a legato note (§42) - starts its oscillators' phases where a
+voice from silence starts them, sounding or not, and whatever Osc Trigger says.
+
+What it restarts (`oscs_restart()`): the Standard oscillators' phases (`proph_std_osc_restart()`, Wave Form's glide runs
+on), the skeleton oscillators' `phase[]`, the MOD oscillator's Sync, Cross and Ring phases and Sync's last master sample
+(so Sync follows OSC 1 from its new start; the depth glides on), the sub, both VPM oscillators' carrier and modulator
+phases and their feedback's last sample, with OSC 2's sample OSC 1 hears, and a Comb's input wave, set to where a primed
+comb leaves it (combOsc notes §7). What it leaves: every level and glide (`form`, the VPM levels and shape, MOD depth,
+their `started` flags), the Comb's delay lines, the Reed, Pluck and Brass (their strike is §48's either way), the
+filters, the envelopes and the low-pass's history (§17): clearing that history on a sounding voice cuts its output
+off, so it is cleared from silence only, as before.
+
+The restart is a jump mid-cycle, so each oscillator's output runs through SynthLib's declick (`synthlibDeclick.h`),
+marked only by a restart this switch made: at four times the rate before the low-pass for the oversampled Standard and
+skeleton oscillators (Anti-alias On), at the engine's rate for the rest, and on the sub. The physical models are never
+marked. Every declick runs on every sample, the unused one too, so none holds a stale last sample.
+
+Measured 2026-12-19 on the Init Program (OSC 1 a saw, Amp Release 70, effects bypassed), the same key struck every
+0.35 s for 0.25 s, so each note lands in the last one's release at 50-85% of a held note's level, Anti-alias On, at
+48 kHz; ON-without-declick is a build with the marks removed. Key 24 with Osc 1 Octave -2 (about 262 Hz):
+
+| | largest step within 2 ms of the note | energy above 8 kHz in the 2 ms after it, against a steady 2 ms |
+|---|---|---|
+| OFF | 0.031 | +3.9 dB |
+| ON | 0.031 | -2.2 dB |
+| ON without the declick | 0.049 | +15.0 dB |
+
+The wave's own largest step is 0.045-0.063 (its edge), its median 0.0008. At key 12 (about 135 Hz) the same order:
++2.6, -5.0 and +4.4 dB. The step to phase 0 lands the saw at its middle, so it is never more than half the wave's own
+edge, and with Anti-alias On the low-pass softens it too: what is left is a broadband tick 13-17 dB above the wave,
+which the declick takes out. The same note into a tail at 0.550 s and at 0.587 s: its first 50 ms correlate 0.81 ON
+against -0.11 OFF at 262 Hz (0.97 against -0.26 at 135 Hz); with the level matched they differ by -4.7 dB ON against
+0.0 dB OFF (-8.4 against -0.5). What still differs ON is the old note's tail under the new one and the amp, which
+starts from wherever the release had reached (§47).

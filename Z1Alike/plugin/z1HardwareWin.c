@@ -1,5 +1,5 @@
 /*
- * Z1Alike - Hardware link placeholder: all hardware sends are disabled until the Prophecy protocol is modelled.
+ * Z1Alike - the link to a Z1, inert on Windows until it has a MIDI layer (z1Hardware.c is the macOS one).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The Windows build compiles this in place of z1Hardware.c; both provide the same inert placeholder interface.
+// The Windows build compiles this in place of z1Hardware.c, whose CoreMIDI has no Windows counterpart yet.
 // The claim always succeeds: with nothing sent, two instances cannot fight over the instrument.
 
 #include <stdio.h>
