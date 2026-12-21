@@ -1,8 +1,8 @@
 # AllAlike
 
-Reproductions of synthesizers and their effects, and a sample player, as VST3 and Audio Unit plug-ins, each built on
-[SynthLib](https://github.com/chrispurusha/SynthLib); and Roland synthesizers and drum machines simulated as circuits,
-not yet plug-ins.
+Reproductions of synthesizers, drum machines and their effects, and a sample player, as VST3 and Audio Unit plug-ins
+for macOS and Windows, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
+(2026-12-21).
 
 **This page describes the code in this repository as it stands (2026-12-21), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
@@ -112,17 +112,35 @@ Global tab (punch, clip, EQ, saturation, level); `.oneshot` presets and Prev/Nex
 **Not yet:** a 909 kick (listed, silent) and the other drum voices; a category browser; OGG; samples kept inside the
 project.
 
-## Circuit voices, not plug-ins yet
+## Roland reproductions, simulated as circuits
 
-Roland instruments simulated from their service notes, part by part, sample by sample, with SynthLib's circuit solver.
+Roland instruments simulated from their service notes - the schematics and parts lists run as circuits, part by part,
+sample by sample, by SynthLib's circuit solver - each a plug-in with its own panel, sequencer and effects. No factory
+sounds or kits yet; your own are saved through each plug-in's preset bar.
 
-- [101Alike](101Alike/) - inspired by the SH-101. The voice: modulator, pitch and portamento, VCO, sub-oscillator,
-  noise, mixer, VCF, envelope and VCA. To come: the plug-in (panel, arpeggiator, sequencer).
-- [303Alike](303Alike/) - inspired by the TB-303. The voice: VCO, filter, envelopes, accent and slide. To come: the
-  plug-in (panel, sequencer).
-- [808Alike](808Alike/) - inspired by the TR-808. Every voice. To come: the plug-in (mixer, panel, sequencer).
-- [909Alike](909Alike/) - inspired by the TR-909. Bass drum, snare, toms, rim shot and hand clap, and the hats' and
-  cymbals' analogue stages (they play sample memories the caller supplies; none is in the repo). To come: the plug-in.
+### [303Alike](303Alike/) - inspired by the Roland TB-303
+
+**In the code:** the voice (VCO, filter, envelopes, accent and slide) with Condition, VCF Trim and Smooth Cutoff; a
+step sequencer with patterns A-H, chaining, a root note and a randomizer with density controls; drive (Drive, Fuzz,
+Overdrive, Distortion, Metal, Compressor) and delay effects; a GLOBAL tab.
+
+### [101Alike](101Alike/) - inspired by the Roland SH-101
+
+**In the code:** the voice (modulator, pitch and portamento, VCO, sub-oscillator, noise, mixer, VCF, envelope, VCA),
+with the VCF's envelope shared with the VCA as on the original or its own; the arpeggio and its scatter on an ARP tab;
+the sequencer shared with 303Alike; Tone, Crusher, Delay and Reverb on EXTRAS; a GLOBAL tab.
+
+### [808Alike](808Alike/) - inspired by the Roland TR-808
+
+**In the code:** every voice (bass drum, snare with Rev 1 / Rev 2, toms and congas, rim shot and claves, hand clap and
+maracas, cowbell, cymbal, hats), each with level, pan, Gain (drive) and its own output; Accent; a step sequencer with a
+randomizer that can be limited to chosen drums.
+
+### [909Alike](909Alike/) - inspired by the Roland TR-909
+
+**In the code:** bass drum, snare, toms, rim shot and hand clap simulated; the hats', crash's and ride's analogue
+stages playing sample memories you supply (none is in the repo); per-voice level, pan, Gain and outputs; Accent; the
+same sequencer and randomizer as 808Alike.
 
 What each one is missing, and what needs more work: [Docs/feature-status.md](Docs/feature-status.md).
 
