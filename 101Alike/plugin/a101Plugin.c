@@ -41,6 +41,10 @@
 #include "monoRand.h"
 #include "monoSeqTab.h"
 #include "sh101Circuit.h"
+#include "fxTone.h"
+#include "fxCrusher.h"
+#include "fxDelay.h"
+#include "fxReverb.h"
 
 #ifndef A101_VERSION_STRING
 #define A101_VERSION_STRING     "0.0.0"
@@ -59,6 +63,8 @@
 #define VEL_VCF_RANGE           (0.2)    // notes §12: the VCF's slider at most this far down, at the softest note
 #define VEL_VCA_DB              (30.0)   // notes §12: and the level this far down
 #define A101_STATE_MAGIC        "A1S2"   // notes §8: the pattern; the wrapper saves the parameters
+#define ACCENT_VELOCITY         (100)    // notes §13: a note harder than this is accented
+#define SLIDE303_S              (0.022)  // notes §13: a TB-303's slide, R93 x C35
 
 static const uint8_t gProcessorUid[16]  = {0xE3, 0x0A, 0x83, 0x09, 0x9B, 0xF1, 0x46, 0x1E, 0x9A, 0x99, 0xFD, 0xD7, 0x38, 0x2C, 0x02, 0x60};
 static const uint8_t gControllerUid[16] = {0xB7, 0x53, 0xB6, 0x85, 0x8D, 0x74, 0x48, 0x75, 0xAE, 0x99, 0xE8, 0x76, 0xB8, 0x67, 0xB4, 0x18};
@@ -109,6 +115,29 @@ enum {
     kPedal,                                     // the sustain pedal, holding as HOLD does
     kVelVcf,                                    // notes §12: ours, Off as the instrument has none
     kVelVca,
+    kSeqOn,                                     // notes §6: ours, the sequencer plays in place of the arpeggio
+    kSlide303,                                  // notes §13: ours, a TB-303's slide and accent
+    kAccent303,
+    kVelEnv,                                    // notes §12: velocity to the VCF's envelope
+    kBendRange,                                 // notes §14: GLOBAL's
+    kMasterTune,
+    kOscReset,
+    kVcfEnvMode,                                // notes §15: ours, the VCF's own ADSR
+    kFAttack,
+    kFDecay,
+    kFSustain,
+    kFRelease,
+    kScatterType,                               // notes §16: ours
+    kScatterDepth,
+    kArpOn,                                     // notes §10: the ARPEGGIO switch's on, kArpMode its type
+    kR196,                                      // notes §9: where R196 sits
+    kAmpTone,                                   // notes §17: the effects, on SynthLib's fx modules
+    kCrusher,
+    kReverb,
+    kDelayLevel,
+    kDelayTime,
+    kDelaySync,
+    kEffects,                                   // GLOBAL's: Off is the voice alone
     kParamCount
 };
 
@@ -125,39 +154,39 @@ enum {   // notes §2: the PORTAMENTO switch
 #define PART(i, t)    {kPart0 + (i), "Part " t, t, eSynthLibUnitGeneric, 0.0, 1.0, 0.5, 200, NONE, 0}
 
 static const tSynthLibParam gParams[kParamCount] = {   // defaults: the voice's resting panel, Porta Mode Auto
-    {kModRate,    "LFO Rate",        "Rate",       eSynthLibUnitGeneric,   0.0, 10.0,                             0.5, 100, NONE,                                                                  0},
-    {kModWave,    "LFO Waveform",    "LFO Wave",   eSynthLibUnitIndexed,   0.0,  3.0,                             0.0,   3, NONE,                     LIST                                          },
-    {kVcoMod,     "VCO Mod",         "VCO Mod",    eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kRange,      "VCO Range",       "Range",      eSynthLibUnitIndexed,   0.0,  3.0,                       1.0 / 3.0,   3, NONE,                     LIST                                          },
-    {kPulseWidth, "Pulse Width",     "PW",         eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kPwmSource,  "PW Source",       "PW Src",     eSynthLibUnitIndexed,   0.0,  2.0,                             0.5,   2, NONE,                     LIST                                          },
-    {kMixPulse,   "Pulse Level",     "Pulse",      eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kMixSaw,     "Saw Level",       "Saw",        eSynthLibUnitGeneric,   0.0, 10.0,                             1.0, 100, NONE,                                                                  0},
-    {kMixSub,     "Sub Level",       "Sub",        eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kSubMode,    "Sub Mode",        "Sub Mode",   eSynthLibUnitIndexed,   0.0,  2.0,                             0.0,   2, NONE,                     LIST                                          },
-    {kMixNoise,   "Noise Level",     "Noise",      eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kVcfFreq,    "VCF Freq",        "Freq",       eSynthLibUnitGeneric,   0.0, 10.0,                             0.6, 100, NONE,                                                                  0},
-    {kVcfRes,     "VCF Res",         "Res",        eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kVcfEnv,     "VCF Env",         "Env",        eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kVcfMod,     "VCF Mod",         "Mod",        eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kVcfKybd,    "VCF Kybd",        "Kybd",       eSynthLibUnitGeneric,   0.0, 10.0,                             0.5, 100, NONE,                                                                  0},
-    {kVcaMode,    "VCA Mode",        "VCA",        eSynthLibUnitIndexed,   0.0,  1.0,                             1.0,   1, NONE,                     LIST                                          },
-    {kEnvTrig,    "Env Trigger",     "Trigger",    eSynthLibUnitIndexed,   0.0,  2.0,                             0.0,   2, NONE,                     LIST                                          },
-    {kAttack,     "Attack",          "A",          eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kDecay,      "Decay",           "D",          eSynthLibUnitGeneric,   0.0, 10.0,                             0.4, 100, NONE,                                                                  0},
-    {kSustain,    "Sustain",         "S",          eSynthLibUnitGeneric,   0.0, 10.0,                             0.6, 100, NONE,                                                                  0},
-    {kRelease,    "Release",         "R",          eSynthLibUnitGeneric,   0.0, 10.0,                             0.2, 100, NONE,                                                                  0},
-    {kTune,       "Tune",            "Tune",       eSynthLibUnitGeneric, -64.0, 64.0,                             0.5, 128, NONE,                                                                  0},
-    {kPortamento, "Portamento",      "Porta",      eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kPortaMode,  "Portamento Mode", "Porta Mode", eSynthLibUnitIndexed,   0.0,  2.0,                             1.0,   2, NONE,                     LIST                                          },
-    {kTranspose,  "Transpose",       "Transpose",  eSynthLibUnitIndexed,   0.0,  2.0,                             0.5,   2, NONE,                     LIST                                          },
-    {kBendVco,    "Bender VCO",      "Bend VCO",   eSynthLibUnitGeneric,   0.0, 10.0,                             1.0, 100, NONE,                                                                  0},
-    {kBendVcf,    "Bender VCF",      "Bend VCF",   eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kLfoMod,     "Bender LFO Mod",  "LFO Mod",    eSynthLibUnitGeneric,   0.0, 10.0,                             0.5, 100, NONE,                                                                  0},
-    {kVolume,     "Volume",          "Volume",     eSynthLibUnitGeneric,   0.0, 10.0,                             0.9, 100, NONE,                                                                  0},
-    {kHeadroom,   "Headroom",        "Head",       eSynthLibUnitIndexed,   0.0,  7.0, SYNTHLIB_HEADROOM_DEFAULT / 7.0,   7, NONE,                     LIST                                          },
-    {kBend,       "Pitch Bend",      "Bend",       eSynthLibUnitGeneric,   0.0,  1.0,                             0.5,   0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kModWheel,   "Mod Wheel",       "Wheel",      eSynthLibUnitGeneric,   0.0,  1.0,                             0.0,   0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP },
+    {kModRate,      "LFO Rate",         "Rate",       eSynthLibUnitGeneric,     0.0,  10.0,                             0.5, 100, NONE,                                                                  0},
+    {kModWave,      "LFO Waveform",     "LFO Wave",   eSynthLibUnitIndexed,     0.0,   3.0,                             0.0,   3, NONE,                     LIST                                          },
+    {kVcoMod,       "VCO Mod",          "VCO Mod",    eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kRange,        "VCO Range",        "Range",      eSynthLibUnitIndexed,     0.0,   3.0,                       1.0 / 3.0,   3, NONE,                     LIST                                          },
+    {kPulseWidth,   "Pulse Width",      "PW",         eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kPwmSource,    "PW Source",        "PW Src",     eSynthLibUnitIndexed,     0.0,   2.0,                             0.5,   2, NONE,                     LIST                                          },
+    {kMixPulse,     "Pulse Level",      "Pulse",      eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kMixSaw,       "Saw Level",        "Saw",        eSynthLibUnitGeneric,     0.0,  10.0,                             1.0, 100, NONE,                                                                  0},
+    {kMixSub,       "Sub Level",        "Sub",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kSubMode,      "Sub Mode",         "Sub Mode",   eSynthLibUnitIndexed,     0.0,   2.0,                             0.0,   2, NONE,                     LIST                                          },
+    {kMixNoise,     "Noise Level",      "Noise",      eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kVcfFreq,      "VCF Freq",         "Freq",       eSynthLibUnitGeneric,     0.0,  10.0,                             0.6, 100, NONE,                                                                  0},
+    {kVcfRes,       "VCF Res",          "Res",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kVcfEnv,       "VCF Env",          "Env",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kVcfMod,       "VCF Mod",          "Mod",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kVcfKybd,      "VCF Kybd",         "Kybd",       eSynthLibUnitGeneric,     0.0,  10.0,                             0.5, 100, NONE,                                                                  0},
+    {kVcaMode,      "VCA Mode",         "VCA",        eSynthLibUnitIndexed,     0.0,   1.0,                             1.0,   1, NONE,                     LIST                                          },
+    {kEnvTrig,      "Env Trigger",      "Trigger",    eSynthLibUnitIndexed,     0.0,   2.0,                             0.0,   2, NONE,                     LIST                                          },
+    {kAttack,       "Attack",           "A",          eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kDecay,        "Decay",            "D",          eSynthLibUnitGeneric,     0.0,  10.0,                             0.4, 100, NONE,                                                                  0},
+    {kSustain,      "Sustain",          "S",          eSynthLibUnitGeneric,     0.0,  10.0,                             0.6, 100, NONE,                                                                  0},
+    {kRelease,      "Release",          "R",          eSynthLibUnitGeneric,     0.0,  10.0,                             0.2, 100, NONE,                                                                  0},
+    {kTune,         "Tune",             "Tune",       eSynthLibUnitGeneric,   -64.0,  64.0,                             0.5, 128, NONE,                                                                  0},
+    {kPortamento,   "Portamento",       "Porta",      eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kPortaMode,    "Portamento Mode",  "Porta Mode", eSynthLibUnitIndexed,     0.0,   2.0,                             1.0,   2, NONE,                     LIST                                          },
+    {kTranspose,    "Transpose",        "Transpose",  eSynthLibUnitIndexed,     0.0,   2.0,                             0.5,   2, NONE,                     LIST                                          },
+    {kBendVco,      "Bender VCO",       "Bend VCO",   eSynthLibUnitGeneric,     0.0,  10.0,                             1.0, 100, NONE,                                                                  0},
+    {kBendVcf,      "Bender VCF",       "Bend VCF",   eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kLfoMod,       "Bender LFO Mod",   "LFO Mod",    eSynthLibUnitGeneric,     0.0,  10.0,                             0.5, 100, NONE,                                                                  0},
+    {kVolume,       "Volume",           "Volume",     eSynthLibUnitGeneric,     0.0,  10.0,                             0.9, 100, NONE,                                                                  0},
+    {kHeadroom,     "Headroom",         "Head",       eSynthLibUnitIndexed,     0.0,   7.0, SYNTHLIB_HEADROOM_DEFAULT / 7.0,   7, NONE,                     LIST                                          },
+    {kBend,         "Pitch Bend",       "Bend",       eSynthLibUnitGeneric,     0.0,   1.0,                             0.5,   0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kModWheel,     "Mod Wheel",        "Wheel",      eSynthLibUnitGeneric,     0.0,   1.0,                             0.0,   0, SYNTHLIB_MIDI_MOD_WHEEL,  SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_PICKUP },
     {
         kProgram, "Program", "Program", eSynthLibUnitGeneric, 0.0, 127.0, 0.0, 127, NONE,
         SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE
@@ -167,12 +196,35 @@ static const tSynthLibParam gParams[kParamCount] = {   // defaults: the voice's 
     PART(eShcC48, "C48"), PART(eShcC47, "C47"), PART(eShcC50, "C50"), PART(eShcC51, "C51"), PART(eShcR130, "R130"),
     PART(eShcC59, "C59"), PART(eShcR148, "R148"), PART(eShcR141, "R141"), PART(eShcR164, "R164"), PART(eShcVr22, "VR22"),
     PART(eShcVr23, "VR23"), PART(eShcVr25, "VR25"),
-    {kArpMode,    "Arpeggio",        "Arp",        eSynthLibUnitIndexed,   0.0,  3.0,                             0.0,   3, NONE,                     LIST                                          },
-    {kArpRate,    "Arpeggio Rate",   "Arp Rate",   eSynthLibUnitIndexed,   0.0,  5.0,                             0.6,   5, NONE,                     LIST                                          },
-    {kHold,       "Hold",            "Hold",       eSynthLibUnitIndexed,   0.0,  1.0,                             0.0,   1, NONE,                     LIST                                          },
-    {kPedal,      "Sustain Pedal",   "Pedal",      eSynthLibUnitGeneric,   0.0,  1.0,                             0.0,   0, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kVelVcf,     "Velocity VCF",    "Vel VCF",    eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
-    {kVelVca,     "Velocity VCA",    "Vel VCA",    eSynthLibUnitGeneric,   0.0, 10.0,                             0.0, 100, NONE,                                                                  0},
+    {kArpMode,      "Arpeggio Type",    "Arp Type",   eSynthLibUnitIndexed,     0.0,   5.0,                             0.0,   5, NONE,                     LIST                                          },
+    {kArpRate,      "Arpeggio Rate",    "Arp Rate",   eSynthLibUnitIndexed,     0.0,   5.0,                             0.6,   5, NONE,                     LIST                                          },
+    {kHold,         "Hold",             "Hold",       eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kPedal,        "Sustain Pedal",    "Pedal",      eSynthLibUnitGeneric,     0.0,   1.0,                             0.0,   0, SYNTHLIB_MIDI_SUSTAIN,    SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {kVelVcf,       "Velocity VCF",     "Vel VCF",    eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kVelVca,       "Velocity VCA",     "Vel VCA",    eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kSeqOn,        "Seq On",           "Seq",        eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kSlide303,     "303 Slide",        "Slide",      eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kAccent303,    "303 Accent",       "Accent",     eSynthLibUnitPercent,     0.0, 100.0,                             0.0, 100, NONE,                                                                  0},
+    {kVelEnv,       "Velocity VCF Env", "Vel Env",    eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kBendRange,    "Bend Range",       "Bend",       eSynthLibUnitSemitones,   1.0,  24.0,                     11.0 / 23.0,  23, NONE,                                                                  0},
+    {kMasterTune,   "Master Tune",      "Master",     eSynthLibUnitHertz,     420.0, 460.0,                             0.5, 400, NONE,                                                                  0},
+    {kOscReset,     "Osc Reset",        "Osc Reset",  eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kVcfEnvMode,   "VCF Env Mode",     "F Env",      eSynthLibUnitIndexed,     0.0,   1.0,                             1.0,   1, NONE,                     LIST                                          },
+    {kFAttack,      "VCF Attack",       "F A",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.0, 100, NONE,                                                                  0},
+    {kFDecay,       "VCF Decay",        "F D",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.4, 100, NONE,                                                                  0},
+    {kFSustain,     "VCF Sustain",      "F S",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.6, 100, NONE,                                                                  0},
+    {kFRelease,     "VCF Release",      "F R",        eSynthLibUnitGeneric,     0.0,  10.0,                             0.2, 100, NONE,                                                                  0},
+    {kScatterType,  "Scatter",          "Scatter",    eSynthLibUnitIndexed,     0.0,   5.0,                             0.0,   5, NONE,                     LIST                                          },
+    {kScatterDepth, "Scatter Depth",    "Scat Dep",   eSynthLibUnitPercent,     0.0, 100.0,                             0.5, 100, NONE,                                                                  0},
+    {kArpOn,        "Arpeggio",         "Arp",        eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kR196,         "Circuit R196",     "R196",       eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kAmpTone,      "Amp Tone",         "Tone",       eSynthLibUnitGeneric,     0.0, 255.0,                   128.0 / 255.0, 255, NONE,                                                                  0},
+    {kCrusher,      "Crusher",          "Crusher",    eSynthLibUnitGeneric,     0.0, 255.0,                             0.0, 255, NONE,                                                                  0},
+    {kReverb,       "Reverb",           "Reverb",     eSynthLibUnitGeneric,     0.0, 255.0,                             0.0, 255, NONE,                                                                  0},
+    {kDelayLevel,   "Delay",            "Delay",      eSynthLibUnitGeneric,     0.0, 255.0,                             0.0, 255, NONE,                                                                  0},
+    {kDelayTime,    "Delay Time",       "Dly Time",   eSynthLibUnitGeneric,     0.0, 255.0,                   128.0 / 255.0, 255, NONE,                                                                  0},
+    {kDelaySync,    "Delay Sync",       "Dly Sync",   eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
+    {kEffects,      "Effects",          "Effects",    eSynthLibUnitIndexed,     0.0,   1.0,                             1.0,   1, NONE,                     LIST                                          },
 };
 
 _Static_assert(eShcParts == 12, "a parameter for each of the circuit's parts");
@@ -185,8 +237,13 @@ static const char *const    kVcaNames[2]       = {"Gate", "Env"};
 static const char *const    kTrigNames[3]      = {"Gate+Trig", "Gate", "LFO"};
 static const char *const    kPortaNames[3]     = {"On", "Off", "Auto"};
 static const char *const    kTransposeNames[3] = {"L", "M", "H"};
-static const char *const    kHeadroomNames[8]  = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};
+static const char *const    kHeadroomNames[8]  = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 static const char *const    kOffOnNames[2]     = {"Off", "On"};
+static const char *const    kFEnvNames[2]      = {"Shared", "Own"};
+static const char *const    kArpTypeNames[6]   = {"Up", "U&D", "Down", "Up 2 Oct", "U&D 2 Oct", "Down 2 Oct"};   // notes §10
+static const char *const    kR196Names[2]      = {"Drawn", "Board"};
+
+#define FX_CHUNK    (256)   // notes §17: the effects run on blocks of this many samples at most
 
 // ---- The voice - notes §1, §2 ----------------------------------------------------------------------------------
 
@@ -219,6 +276,13 @@ typedef struct {
     tMseqPlug      sp;                     // notes §6
     tMrand         rand;                   // the editor's
     tArp           arp;                    // notes §10
+    tFxTone        tone;                   // notes §17
+    tFxCrusher     crusher;
+    tFxDelay       delay;
+    tFxReverb      reverb;
+    bool           delayOk, reverbOk;      // their lines were allocated
+    double         tempo;                  // the host's, kept when it stops
+    float          dry[FX_CHUNK];
 } t101;
 
 static double norm(const t101 * s, int id) {
@@ -263,7 +327,7 @@ static void read_panel(t101 * s) {                                              
         .noise      = (float)norm(s,                      kMixNoise),
         .freq       = (float)((freq < 0.0) ? 0.0 : freq),
         .res        = (float)norm(s,                      kVcfRes),
-        .env        = (float)norm(s,                      kVcfEnv),
+        .env        = (float)(norm(s,                     kVcfEnv) * (1.0 - norm(s, kVelEnv) * (1.0 - s->velocity))),// notes §12
         .mod        = (float)norm(s,                      kVcfMod),
         .kybd       = (float)norm(s,                      kVcfKybd),
         .vcaMode    = pick(s,                             kVcaMode),
@@ -278,9 +342,17 @@ static void read_panel(t101 * s) {                                              
         .bendVcf    = (float)norm(s,                      kBendVcf),
         .lfoMod     = (float)norm(s,                      kLfoMod),
         .transpose  = pick(s,                             kTranspose),
+        .vcfOwnEnv  = pick(s,                             kVcfEnvMode) == 1,   // notes §15
+        .fAttack    = (float)norm(s,                      kFAttack),
+        .fDecay     = (float)norm(s,                      kFDecay),
+        .fSustain   = (float)norm(s,                      kFSustain),
+        .fRelease   = (float)norm(s,                      kFRelease),
     };
 
     sh101v_panel(&s->voice, &p);
+    sh101v_tuning(&s->voice, 420.0 + norm(s, kMasterTune) * 40.0, 1.0 + norm(s, kBendRange) * 23.0); // notes §14
+    sh101v_osc_reset(&s->voice, pick(s, kOscReset) == 1);
+    s->voice.c.r196Board = (pick(s, kR196) == 1);                                                    // notes §9
     sh101v_bend(&s->voice, (float)(norm(s, kBend) * 2.0 - 1.0));
     sh101v_mod_wheel(&s->voice, (float)norm(s, kModWheel));
     apply_parts(s);
@@ -304,6 +376,70 @@ static void set_rate(t101 * s, double rate) {
 
     apply_parts(s);
     sllv_init(&s->levels, rate);
+    fx_tone_set_rate(&s->tone, rate);   // notes §17: at the host's rate, after the voice's decimation
+    fx_crusher_set_rate(&s->crusher, rate);
+
+    if (s->delayOk) {
+        s->delayOk = fx_delay_set_rate(&s->delay, rate);
+    }
+
+    if (s->reverbOk) {
+        s->reverbOk = fx_reverb_set_rate(&s->reverb, rate);
+    }
+}
+
+static int knob255(const t101 * s, int id) {
+    return (int)lround(norm(s, id) * 255.0);
+}
+
+static void read_effects(t101 * s, const tSynthLibTransport * transport) {   // notes §17
+    if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
+        s->tempo = transport->tempo;
+    }
+    fx_tone_set(&s->tone, knob255(s, kAmpTone));
+    fx_crusher_set(&s->crusher, knob255(s, kCrusher));
+
+    if (s->delayOk) {
+        fx_delay_set_tempo(&s->delay, s->tempo);
+        fx_delay_set(&s->delay, eFxDelayEcho, knob255(s, kDelayTime), knob255(s, kDelayLevel), pick(s, kDelaySync) == 1);
+    }
+
+    if (s->reverbOk) {
+        fx_reverb_set(&s->reverb, knob255(s, kReverb));
+    }
+}
+
+static void effects(t101 * s, float ** out, uint32_t numOut, uint32_t at, uint32_t n) {   // notes §17: out[0] holds each sample's gain
+    float * l = out[0] + at;
+    float * r = (numOut > 1u) ? out[1] + at : NULL;
+    float   right[FX_CHUNK];
+
+    fx_tone_process(&s->tone, s->dry, (int)n);
+    fx_crusher_process(&s->crusher, s->dry, (int)n);
+
+    for (uint32_t k = 0; k < n; k++) {
+        s->dry[k] *= l[k];
+    }
+
+    if (s->delayOk) {
+        fx_delay_process(&s->delay, s->dry, l, right, (int)n);
+    } else {
+        memcpy(l, s->dry, n * sizeof(float));
+    }
+
+    if (s->reverbOk) {   // it hears the echoes
+        fx_reverb_process(&s->reverb, l, l, right, (int)n);
+    } else {
+        memcpy(right, l, n * sizeof(float));
+    }
+
+    for (uint32_t k = 0; k < n; k++) {
+        l[k] = isfinite(l[k]) ? l[k] : 0.0f;
+
+        if (r != NULL) {
+            r[k] = isfinite(right[k]) ? right[k] : 0.0f;
+        }
+    }
 }
 
 static bool glides(const t101 * s, bool legato) {   // notes §2
@@ -312,10 +448,20 @@ static bool glides(const t101 * s, bool legato) {   // notes §2
     return (mode == ePortaOn) || ((mode == ePortaAuto) && legato);
 }
 
+static bool slide303(const t101 * s) {
+    return pick(s, kSlide303) == 1;
+}
+
 static void voice_on(t101 * s, uint8_t note, uint8_t velocity, bool legato, bool glide) {
     s->velocity = (velocity - 1) / 126.0;
     read_panel(s);
-    sh101v_note_on(&s->voice, note, legato, glide);
+    sh101v_accent(&s->voice, norm(s, kAccent303), velocity > ACCENT_VELOCITY);   // notes §13
+
+    if (slide303(s) && legato) {   // notes §13: a TB-303's slide, the envelopes running on
+        sh101v_slide(&s->voice, note, SLIDE303_S);
+    } else {
+        sh101v_note_on(&s->voice, note, legato, glide && !slide303(s));
+    }
     sllv_note(&s->levels, note, true);
 }
 
@@ -369,7 +515,9 @@ static void key_off(t101 * s, uint8_t note) {
 
             if (s->heldCount == 0) {
                 voice_off(s, note);
-            } else if (last) {   // back to the key still held, as a legato note
+            } else if (last && slide303(s)) {   // back to the key still held, as a legato note
+                sh101v_slide(&s->voice, s->held[s->heldCount - 1], SLIDE303_S);
+            } else if (last) {
                 sh101v_note_on(&s->voice, s->held[s->heldCount - 1], true, glides(s, true));
             }
             return;
@@ -390,11 +538,13 @@ static void release_sustained(t101 * s) {   // HOLD let go: the keys already up 
 #define COUNT(a)    ((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 static const uint32_t kSoundIds[]   = {
-    kModRate,    kModWave,    kVcoMod,    kRange,      kPulseWidth, kPwmSource, kMixPulse,  kMixSaw,    kMixSub,    kSubMode,
-    kMixNoise,   kVcfFreq,    kVcfRes,    kVcfEnv,     kVcfMod,     kVcfKybd,   kVcaMode,   kEnvTrig,   kAttack,    kDecay,
-    kSustain,    kRelease,    kTune,      kPortamento, kPortaMode,  kTranspose, kBendVco,   kBendVcf,   kLfoMod,    kVolume,
-    kPart0,      kPart0 + 1,  kPart0 + 2, kPart0 + 3,  kPart0 + 4,  kPart0 + 5, kPart0 + 6, kPart0 + 7, kPart0 + 8, kPart0 + 9,
-    kPart0 + 10, kPart0 + 11, kArpMode,   kArpRate,    kVelVcf,     kVelVca,
+    kModRate,    kModWave,    kVcoMod,    kRange,      kPulseWidth,  kPwmSource,    kMixPulse,  kMixSaw,    kMixSub,    kSubMode,
+    kMixNoise,   kVcfFreq,    kVcfRes,    kVcfEnv,     kVcfMod,      kVcfKybd,      kVcaMode,   kEnvTrig,   kAttack,    kDecay,
+    kSustain,    kRelease,    kTune,      kPortamento, kPortaMode,   kTranspose,    kBendVco,   kBendVcf,   kLfoMod,    kVolume,
+    kPart0,      kPart0 + 1,  kPart0 + 2, kPart0 + 3,  kPart0 + 4,   kPart0 + 5,    kPart0 + 6, kPart0 + 7, kPart0 + 8, kPart0 + 9,
+    kPart0 + 10, kPart0 + 11, kArpMode,   kArpRate,    kVelVcf,      kVelVca,       kSlide303,  kAccent303, kVelEnv,    kVcfEnvMode,
+    kFAttack,    kFDecay,     kFSustain,  kFRelease,   kScatterType, kScatterDepth, kArpOn,     kR196,
+    kAmpTone,    kCrusher,    kReverb,    kDelayLevel, kDelayTime,   kDelaySync,
 };
 static const uint32_t kPatternIds[] = {
     SEQ(eMseqPStep),        SEQ(eMseqPSwing),       SEQ(eMseqPMode),         SEQ(eMseqPTranspose),    RAND(eMrandRoot),
@@ -423,6 +573,15 @@ static const tSlpDesc gPatterns     = {
     pattern_clear, pattern_read,          pattern_write
 };
 
+static tSynthLibParam gOpening[kParamCount];   // notes §18: gParams, opening on the first presets
+static bool           gOpenSound;
+
+__attribute__((constructor)) static void opening_defaults(void) {
+    memcpy(gOpening, gParams, sizeof(gParams));
+    gOpenSound = slp_opening(&gSounds, gOpening, NULL);
+    slp_opening(&gPatterns, gOpening, NULL);
+}
+
 // ---- Lifecycle -------------------------------------------------------------------------------------------------
 
 static void * a101_create(const tSynthLibPluginDesc * desc) {
@@ -436,10 +595,16 @@ static void * a101_create(const tSynthLibPluginDesc * desc) {
     synthlib_panel_ui_prefs_init("101Alike");
 
     for (int id = 0; id < kParamCount; id++) {
-        atomic_store(&s->value[id], gParams[id].defaultNormalized);
+        atomic_store(&s->value[id], gOpening[id].defaultNormalized);
     }
 
     s->velocity = 1.0;
+    s->tempo    = 120.0;
+    fx_tone_init(&s->tone, 44100.0);
+    fx_crusher_init(&s->crusher, 44100.0);
+    s->delayOk  = fx_delay_init(&s->delay, 44100.0, 4.0);   // notes §17: off the audio thread
+    fx_delay_set_voice(&s->delay, eFxDelayVoiceMono);
+    s->reverbOk = fx_reverb_init(&s->reverb, 44100.0);
     set_rate(s, 44100.0);
     read_panel(s);
     mseqp_init(&s->sp);
@@ -447,6 +612,9 @@ static void * a101_create(const tSynthLibPluginDesc * desc) {
     arp_init(&s->arp);
     slp_join(&gSounds);
     slp_join(&gPatterns);
+    atomic_store(&s->presetSlot, gOpenSound ? 1 : 0);   // notes §18
+    atomic_store(&s->patternSlot, slp_opening(&gPatterns, NULL, mseqp_lock(&s->sp)) ? 1 : 0);
+    mseqp_unlock(&s->sp, true);
     return s;
 }
 
@@ -456,6 +624,8 @@ static void a101_destroy(void * inst) {
     slp_leave(&gSounds);
     slp_leave(&gPatterns);
     mseqp_free(&s->sp);
+    fx_delay_free(&s->delay);
+    fx_reverb_free(&s->reverb);
     free(inst);
 }
 
@@ -484,6 +654,16 @@ static void a101_reset(void * inst) {
     sh101v_note_off(&s->voice);
     mseqp_reset(&s->sp);
     arp_reset(&s->arp);
+    fx_tone_reset(&s->tone);
+    fx_crusher_reset(&s->crusher);
+
+    if (s->delayOk) {
+        fx_delay_reset(&s->delay);
+    }
+
+    if (s->reverbOk) {
+        fx_reverb_reset(&s->reverb);
+    }
 }
 
 // ---- Notes and audio -------------------------------------------------------------------------------------------
@@ -530,6 +710,11 @@ static void recall_program(t101 * s) {   // notes §7: on the audio thread, the 
 
 static void run_sequencer(t101 * s, uint32_t frames, const tSynthLibTransport * transport) {   // notes §6
     tMseqKnobs k;
+
+    if (pick(s, kSeqOn) == 0) {   // notes §6: the sequencer is off: no steps, no keys taken
+        s->sp.seq.evCount = 0;
+        return;
+    }
     int        keys = (norm(s, SEQ(eMseqPKeys)) >= 0.5) ? eMseqKeysTranspose : eMseqKeysPlay;
     bool       ctrl = norm(s, SEQ(eMseqPControl)) >= 0.5;
     int        root = (int)lround(norm(s, RAND(eMrandRoot)) * 127.0);
@@ -549,8 +734,11 @@ static void run_sequencer(t101 * s, uint32_t frames, const tSynthLibTransport * 
 }
 
 static void run_arpeggio(t101 * s, uint32_t frames, const tSynthLibTransport * transport) {   // notes §10
-    int  mode = pick(s, kArpMode);
+    int  type = ((pick(s, kSeqOn) == 1) || (pick(s, kArpOn) == 0)) ? -1 : pick(s, kArpMode);  // notes §6: the sequencer has the voice
+    int  mode = (type < 0) ? eArpOff : eArpUp + type % 3;                                     // notes §10: the last three over two octaves
     bool hold = (norm(s, kHold) >= 0.5) || (norm(s, kPedal) >= 0.5);
+
+    arp_shape(&s->arp, (type >= 3) ? 2 : 1, pick(s, kScatterType), norm(s, kScatterDepth));
 
     if (s->holding && !hold) {
         release_sustained(s);
@@ -603,8 +791,8 @@ static void arp_event(t101 * s, const tArpEvent * e) {
 
 static void a101_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
-    t101 * s      = (t101 *)inst;
-    int    ev = 0, sv = 0, av = 0;
+    t101 *   s      = (t101 *)inst;
+    int      ev = 0, sv = 0, av = 0;
 
     (void)in;
     (void)numIn;
@@ -617,9 +805,15 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
     read_panel(s);
     run_sequencer(s, frames, transport);
     run_arpeggio(s, frames, transport);
-    double vol    = norm(s, kVolume);
-    float  level  = OUT_SCALE * (float)((pow(100.0, vol) - 1.0) / 99.0) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
-    float  target = level * velocity_gain(s);
+    double   vol    = norm(s, kVolume);
+    float    level  = OUT_SCALE * (float)((pow(100.0, vol) - 1.0) / 99.0) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
+    float    target = level * velocity_gain(s);
+    bool     fx     = (pick(s, kEffects) == 1);
+    uint32_t start  = 0u;  // notes §17: the first sample of the chunk the effects have not yet had
+
+    if (fx) {
+        read_effects(s, transport);
+    }
 
     for (uint32_t i = 0; i < frames; i++) {
         bool  noted = false;
@@ -651,6 +845,17 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
             y = sh101v_sample(&s->voice);
         }
         s->gainNow += 0.001f * (target - s->gainNow);   // notes §4
+
+        if (fx) {   // notes §17: Tone and Crusher hear the voice at full Volume; the Level follows them
+            s->dry[i - start] = isfinite(y) ? y * OUT_SCALE : 0.0f;
+            out[0][i]         = s->gainNow / OUT_SCALE;
+
+            if ((i + 1u - start == FX_CHUNK) || (i + 1u == frames)) {
+                effects(s, out, numOut, start, i + 1u - start);
+                start = i + 1u;
+            }
+            continue;
+        }
         y          *= s->gainNow;
         y           = isfinite(y) ? y : 0.0f;
         out[0][i]   = y;
@@ -715,11 +920,29 @@ static const char * const * list_names(uint32_t id) {
 
         case kHeadroom:   return kHeadroomNames;
 
-        case kArpMode:    return kArpModeNames;
+        case kArpMode:    return kArpTypeNames;
 
         case kArpRate:    return kArpRateNames;
 
         case kHold:       return kOffOnNames;
+
+        case kSeqOn:      return kOffOnNames;
+
+        case kSlide303:   return kOffOnNames;
+
+        case kOscReset:   return kOffOnNames;
+
+        case kDelaySync:  return kOffOnNames;
+
+        case kEffects:    return kOffOnNames;
+
+        case kArpOn:      return kOffOnNames;
+
+        case kR196:       return kR196Names;
+
+        case kVcfEnvMode: return kFEnvNames;
+
+        case kScatterType: return kScatterNames;
 
         default:          return NULL;
     }
@@ -748,11 +971,44 @@ static bool part_text(uint32_t id, double n, char * out, size_t len) {   // note
     return true;
 }
 
+static bool delay_time_text(bool sync, double n, char * out, size_t len) {   // notes §17: as fxDelay reads Time
+    int t = (int)lround(n * 255.0);
+
+    if (sync) {
+        snprintf(out, len, "%s", fx_delay_sync_name(t));
+    } else {
+        snprintf(out, len, "%.0f ms", fx_delay_time_ms(t));
+    }
+    return true;
+}
+
 static bool param_text(uint32_t id, double n, char * out, size_t len) {
     const char *const * names = list_names(id);
 
     if (id >= kParamCount) {
         return false;
+    }
+
+    switch (id) {   // notes §17: the panel's 0..255
+        case kAmpTone:
+        {
+            double t = fx_tone_display((int)lround(n * 255.0));
+
+            snprintf(out, len, (t == 0.0) ? "%.0f" : "%+.0f", t);
+            return true;
+        }
+
+        case kCrusher:
+        case kReverb:
+        case kDelayLevel:
+            snprintf(out, len, "%ld", lround(n * 255.0));
+            return true;
+
+        case kDelayTime:
+            return delay_time_text(false, n, out, len);
+
+        default:
+            break;
     }
 
     if ((id >= kSeqFirst) && (id < kRandFirst)) {
@@ -792,8 +1048,27 @@ static bool param_text(uint32_t id, double n, char * out, size_t len) {
             }
             return true;
 
+        case kBendRange:
+            snprintf(out, len, "%.0f st", 1.0 + n * 23.0);
+            return true;
+
+        case kMasterTune:
+            snprintf(out, len, "%.1f Hz", 420.0 + n * 40.0);
+            return true;
+
+        case kAccent303:
+        case kScatterDepth:
+
+            if ((id == kAccent303) && (n <= 0.0)) {
+                snprintf(out, len, "Off");
+            } else {
+                snprintf(out, len, "%.0f %%", n * 100.0);
+            }
+            return true;
+
         case kVelVcf:
         case kVelVca:
+        case kVelEnv:
 
             if (n <= 0.0) {
                 snprintf(out, len, "Off");
@@ -819,11 +1094,17 @@ static bool param_text(uint32_t id, double n, char * out, size_t len) {
 
 static bool a101_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double normalized, char * out, size_t len) {
     (void)desc;
-    (void)inst;
+
+    if ((id == kDelayTime) && (inst != NULL)) {
+        return delay_time_text(norm((const t101 *)inst, kDelaySync) >= 0.5, normalized, out, len);
+    }
     return param_text(id, normalized, out, len);
 }
 
 static bool a101_panel_units(uint32_t id, const double * values, char * out, size_t len) {
+    if (id == kDelayTime) {
+        return delay_time_text(values[kDelaySync] >= 0.5, values[id], out, len);
+    }
     return param_text(id, values[id], out, len);
 }
 
@@ -848,124 +1129,165 @@ static void a101_set_state(void * inst, const void * data, size_t len) {
 #define PART_DIAL(i, label)         {kPart0 + (i), label, eSynthLibControlDial, 200, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
 #define GAP    {0, "", eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
 
-static const tSynthLibControl kArpControls[]    = {
-    CHOICE(kArpMode, "Arpeggio", kArpModeNames), CHOICE(kArpRate, "Rate", kArpRateNames), CHOICE(kHold, "Hold", kOffOnNames),
+#define TOGGLE(id, label)           {id, label, eSynthLibControlToggle, 1, 0.0, 1.0, NULL, kOffOnNames, {0, 0, 0}}
+
+static const tSynthLibControl kArpControls[]     = {  // notes §5: Arpeggio, Type, Step, Hold
+    TOGGLE(kArpOn, "Arpeggio"), CHOICE(kArpMode, "Type", kArpTypeNames), CHOICE(kArpRate, "Step", kArpRateNames), TOGGLE(kHold, "Hold"),
 };
-static const tSynthLibControl kModControls[]    = {
-    SLIDE(kModRate, "Rate"), CHOICE(kModWave, "Wave", kModWaveNames),
+static const tSynthLibControl kModControls[]     = {
+    SLIDE(kModRate, "Rate"), CHOICE(kModWave, "Wave", kModWaveNames), CHOICE(kEnvTrig, "Env Trig", kTrigNames),
 };
-static const tSynthLibControl kVcoControls[]    = {
-    SLIDE(kVcoMod, "Mod"), CHOICE(kRange, "Range", kRangeNames), SLIDE(kPulseWidth, "PW"), CHOICE(kPwmSource, "PW Src", kPwmNames),
+static const tSynthLibControl kVcoControls[]     = {
+    SLIDE(kVcoMod, "Mod"), CHOICE(kRange, "Range", kRangeNames), SLIDE(kPulseWidth, "PW"), CHOICE(kPwmSource, "PW Mod", kPwmNames),
 };
-static const tSynthLibControl kMixControls[]    = {
-    SLIDE(kMixPulse, "Pulse"), SLIDE(kMixSaw, "Saw"), SLIDE(kMixSub, "Sub"), CHOICE(kSubMode, "Sub Mode", kSubNames), SLIDE(kMixNoise, "Noise"),
+static const tSynthLibControl kMixControls[]     = {
+    SLIDE(kMixPulse, "Square"), SLIDE(kMixSaw, "Saw"), SLIDE(kMixSub, "Sub Osc"), CHOICE(kSubMode, "Sub Type", kSubNames), SLIDE(kMixNoise, "Noise"),
 };
-static const tSynthLibControl kVcfControls[]    = {
+static const tSynthLibControl kVcfControls[]     = {
     SLIDE(kVcfFreq, "Freq"), SLIDE(kVcfRes, "Res"), SLIDE(kVcfEnv, "Env"), SLIDE(kVcfMod, "Mod"), SLIDE(kVcfKybd, "Kybd"),
 };
-static const tSynthLibControl kVcaControls[]    = {
-    CHOICE(kVcaMode, "Mode", kVcaNames),
+static const tSynthLibControl kFEnvControls[]    = {  // notes §15: ours; Shared is the hardware's one envelope
+    CHOICE(kVcfEnvMode, "Env", kFEnvNames), SLIDE(kFAttack, "A"), SLIDE(kFDecay, "D"), SLIDE(kFSustain, "S"), SLIDE(kFRelease, "R"),
 };
-static const tSynthLibControl kEnvControls[]    = {
-    CHOICE(kEnvTrig, "Trigger", kTrigNames), SLIDE(kAttack, "A"), SLIDE(kDecay, "D"), SLIDE(kSustain, "S"), SLIDE(kRelease, "R"),
+static const tSynthLibControl kVcaControls[]     = {  // the hardware's ENV, the VCA's and (Shared) the VCF's
+    CHOICE(kVcaMode, "Mode", kVcaNames), SLIDE(kAttack, "A"), SLIDE(kDecay, "D"), SLIDE(kSustain, "S"), SLIDE(kRelease, "R"),
 };
-static const tSynthLibControl kCtrlControls[]   = {
-    {kTune, "Tune", eSynthLibControlDial, 128, -64.0, 1.0, "%+.0f ct", NULL, {0, 0, 0}},
-    SLIDE(kPortamento, "Porta"), CHOICE(kPortaMode, "Porta Mode", kPortaNames), CHOICE(kTranspose, "Transpose", kTransposeNames),
-    SLIDE(kBendVco, "Bend VCO"), SLIDE(kBendVcf, "Bend VCF"), SLIDE(kLfoMod, "LFO Mod"),
+static const tSynthLibControl kPortaControls[]   = {
+    CHOICE(kPortaMode, "Mode", kPortaNames), SLIDE(kPortamento, "Time"),
 };
-static const tSynthLibControl kVelControls[]    = {      // ours, not the panel's
-    SLIDE(kVelVcf, "Vel VCF"), SLIDE(kVelVca, "Vel VCA"),
-};
-static const tSynthLibControl kPluginControls[] = {
-    {kHeadroom, "Headroom", eSynthLibControlDial, 7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
-};
-static const tSynthLibControl kOutputControls[] = {
+static const tSynthLibControl kOutputControls[]  = {
     SLIDE(kVolume, "Volume"),
 };
-
-static const tSynthLibControl kSeqControls[]    = {      // notes §6
-    CHOICE(SEQ(eMseqPSync),    "Sync",      kMseqOffOn),
-    CHOICE(SEQ(eMseqPStep),    "Step",      kMseqStepNames),
-    {SEQ(eMseqPSwing),         "Swing",     eSynthLibControlDial,   25,  50.0, 1.0, "%.0f %%",  NULL, {0, 0, 0}},
-    CHOICE(SEQ(eMseqPMode),    "Mode",      kMseqModeNames),
-    CHOICE(SEQ(eMseqPKeys),    "Keys",      kMseqKeysNames),
-    CHOICE(SEQ(eMseqPControl), "Ctrl Keys", kMseqOffOn),
-    {SEQ(eMseqPTranspose),     "Transpose", eSynthLibControlDial,   48, -24.0, 1.0, "%+.0f st", NULL, {0, 0, 0}},
-    {SEQ(eMseqPTranspose),     "",          eSynthLibControlCustom, 48, -24.0, 1.0, NULL,       NULL, {0, 0, 0}},
+static const tSynthLibControl kScatterControls[] = {     // notes §16: ours
+    {kScatterType,  "Type",  eSynthLibControlChoice,   5, 0.0, 1.0, NULL,      kScatterNames, {kArpOn, 1, 1}},
+    {kScatterDepth, "Depth", eSynthLibControlDial,   100, 0.0, 1.0, "%.0f %%", NULL,          {kArpOn, 1, 1}},
 };
-static const tSynthLibControl kScaleControls[]  = {
+static const tSynthLibControl kTb303Controls[]   = {     // notes §13: ours
+    TOGGLE(kSlide303, "Slide"), AMOUNT(kAccent303, "Accent"),
+};
+static const tSynthLibControl kVelControls[]     = {     // notes §12: ours, not the panel's
+    SLIDE(kVelVcf, "VCF Freq"), SLIDE(kVelEnv, "VCF Env"), SLIDE(kVelVca, "VCA"),
+};
+static const tSynthLibControl kPluginControls[]  = {     // notes §14: GLOBAL
+    {kHeadroom, "Headroom", eSynthLibControlDial, 7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
+    TOGGLE(kOscReset, "Osc Reset"),
+    TOGGLE(kEffects, "Effects"),
+};
+#define FX255(id, label)    {id, label, eSynthLibControlDial, 255, 0.0, 1.0, "%.0f", NULL, {kEffects, 1, 1}}
+static const tSynthLibControl kAmpControls[]     = {     // notes §17
+    FX255(kAmpTone, "Tone"),
+};
+static const tSynthLibControl kFxControls[]      = {
+    FX255(kCrusher, "Crusher"), FX255(kReverb,          "Reverb"), FX255(kDelayLevel, "Delay"), FX255(kDelayTime, "Time"),
+    {kDelaySync,    "Sync",     eSynthLibControlToggle,         1,               0.0,      1.0, NULL,             kOffOnNames,{kEffects, 1, 1}},
+};
+static const tSynthLibControl kPlayControls[]    = {     // the bend range, then the hardware's bender and TRANSPOSE
+    {kBendRange, "Bend", eSynthLibControlDial, 23, 1.0, 1.0, "%.0f st", NULL, {0, 0, 0}},
+    SLIDE(kBendVco, "Bend VCO"), SLIDE(kBendVcf, "Bend VCF"), SLIDE(kLfoMod, "LFO Mod"), CHOICE(kTranspose, "Transpose", kTransposeNames),
+    TOGGLE(SEQ(eMseqPControl), "Ctrl Keys"),   // notes §14: keys that steer the sequencer
+};
+static const tSynthLibControl kTuneControls[]    = {
+    {kMasterTune, "Master", eSynthLibControlDial, 400, 420.0, 0.1, "%.1f Hz",  NULL, {0, 0, 0}},
+    {kTune,       "Tune",   eSynthLibControlDial, 128, -64.0, 1.0, "%+.0f ct", NULL, {0, 0, 0}},
+};
+
+static const tSynthLibControl kSeqControls[]     = {     // notes §6
+    TOGGLE(kSeqOn,          "Seq"),
+    CHOICE(SEQ(eMseqPSync), "Sync",     kMseqOffOn),
+    CHOICE(SEQ(eMseqPStep), "Scale",    kMseqStepNames),
+    {SEQ(eMseqPSwing),      "Shuffle",  eSynthLibControlDial,    25,  50.0, 1.0, "%.0f %%",  NULL, {0, 0, 0}},
+    CHOICE(SEQ(eMseqPMode), "Mode",     kMseqModeNames),
+    CHOICE(SEQ(eMseqPKeys), "Keys",     kMseqKeysNames),
+    {SEQ(eMseqPTranspose),  "Transpose",eSynthLibControlDial,    48, -24.0, 1.0, "%+.0f st", NULL, {0, 0, 0}},
+    {SEQ(eMseqPTranspose),  "",         eSynthLibControlCustom,  48, -24.0, 1.0, NULL,       NULL, {0, 0, 0}},
+};
+static const tSynthLibControl kScaleControls[]   = {
     NOTE(RAND(eMrandRoot), "Root"),  NOTE(RAND(eMrandLow),   "Low Key"), NOTE(RAND(eMrandHigh), "High Key"),
     {RAND(eMrandScale0),   "Preset", eSynthLibControlCustom,          1,                   0.0,         1.0,NULL,NULL, {0, 0, 0}},
 };
-static const tSynthLibControl kRandControls[]   = {
+static const tSynthLibControl kRandControls[]    = {
     AMOUNT(RAND(eMrandDensity), "Density"), AMOUNT(RAND(eMrandAccent), "Accent"), AMOUNT(RAND(eMrandSlide),  "Slide"),
     AMOUNT(RAND(eMrandTie),     "Ties"),    AMOUNT(RAND(eMrandOctave), "Octave"), AMOUNT(RAND(eMrandSpread), "Spread"),
 };
-static const tSynthLibControl kPartsControls[]  = {
+static const tSynthLibControl kPartsControls[]   = {
     CHOICE(RAND(eMrandUsePitch),  "Pitch",  kMseqOffOn), CHOICE(RAND(eMrandUseGate),  "Gate",  kMseqOffOn),
     CHOICE(RAND(eMrandUseAccent), "Accent", kMseqOffOn), CHOICE(RAND(eMrandUseSlide), "Slide", kMseqOffOn),
 };
-static const tSynthLibControl kKeysControls[]   = {GAP, GAP, GAP, GAP};      // the scale's keyboard, drawn by monoSeqTab
+static const tSynthLibControl kKeysControls[]    = {GAP, GAP, GAP, GAP};     // the scale's keyboard, drawn by monoSeqTab
 
-static const tSynthLibControl kBoardControls[]  = {
+static const tSynthLibControl kBoardControls[]   = {
     {kPart0, "Parts", eSynthLibControlCustom, 1, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
-static const tSynthLibControl kFilterParts[]    = {
+static const tSynthLibControl kFilterParts[]     = {
     PART_DIAL(eShcC48, "C48"), PART_DIAL(eShcC47, "C47"), PART_DIAL(eShcC50, "C50"), PART_DIAL(eShcC51, "C51"), PART_DIAL(eShcR130, "R130"),
 };
-static const tSynthLibControl kEnvParts[]       = {
-    PART_DIAL(eShcC59,  "C59"),  PART_DIAL(eShcR148, "R148"), PART_DIAL(eShcR141, "R141"), PART_DIAL(eShcR164, "R164"),
-    PART_DIAL(eShcVr22, "VR22"), PART_DIAL(eShcVr23, "VR23"), PART_DIAL(eShcVr25, "VR25"),
+static const tSynthLibControl kEnvParts[]        = {
+    PART_DIAL(eShcC59,  "C59"),    PART_DIAL(eShcR148,     "R148"),   PART_DIAL(eShcR141, "R141"),   PART_DIAL(eShcR164, "R164"),
+    PART_DIAL(eShcVr22, "VR22 A"), PART_DIAL(eShcVr23,     "VR23 D"), PART_DIAL(eShcVr25, "VR25 R"),
+    {kR196,             "R196",    eSynthLibControlChoice,         1,                0.0,       1.0, NULL,               kR196Names,{kVcaMode, 1, 1}}, // notes §9: only S6 at ENV hears it
 };
 
-#define COLOUR_ARP     {0.90, 0.45, 0.35}
-#define COLOUR_MOD     {0.75, 0.55, 0.90}
-#define COLOUR_VCO     {0.95, 0.80, 0.35}
-#define COLOUR_MIX     {0.60, 0.85, 0.40}
-#define COLOUR_VCF     {0.90, 0.60, 0.30}
-#define COLOUR_VCA     {0.40, 0.70, 0.90}
-#define COLOUR_ENV     {0.40, 0.70, 0.90}
-#define COLOUR_CTRL    {0.85, 0.85, 0.85}
-#define COLOUR_SEQ     {0.55, 0.85, 0.55}
-#define COLOUR_RAND    {0.90, 0.45, 0.35}
-#define COLOUR_KEYS    {0.95, 0.80, 0.35}
-#define DIM_VCF        {0.54, 0.36, 0.18}   // notes §9: the panel's colours x 0.6
-#define DIM_ENV        {0.24, 0.42, 0.54}
-#define DIM_CTRL       {0.51, 0.51, 0.51}
+#define COLOUR_ARP      {0.60, 0.85, 0.55}  // notes §5
+#define COLOUR_MOD      {0.55, 0.75, 0.95}
+#define COLOUR_VCO      {0.95, 0.80, 0.35}
+#define COLOUR_MIX      {0.85, 0.70, 0.45}
+#define COLOUR_VCF      {0.90, 0.60, 0.30}
+#define COLOUR_VCA      {0.95, 0.50, 0.40}
+#define COLOUR_PORTA    {0.75, 0.55, 0.90}
+#define COLOUR_SEQ      {0.60, 0.85, 0.55}
+#define COLOUR_RAND     {0.90, 0.45, 0.35}
+#define COLOUR_KEYS     {0.95, 0.80, 0.35}
+#define DIM_VCF         {0.54, 0.36, 0.18}  // notes §9: the panel's colours x 0.6
+#define DIM_VCA         {0.57, 0.30, 0.24}
+#define DIM_VOICE       {0.45, 0.33, 0.54}
 
-static const tSynthLibSection kMainPage[]       = {    // notes §5: the panel's order, Volume last
-    {"ARPEGGIO",     COLOUR_ARP,         kArpControls,    COUNT(kArpControls),    false, {0, 0, 0}, NULL},
-    {"MODULATOR",    COLOUR_MOD,         kModControls,    COUNT(kModControls),    false, {0, 0, 0}, NULL},
-    {"VCO",          COLOUR_VCO,         kVcoControls,    COUNT(kVcoControls),    false, {0, 0, 0}, NULL},
-    {"SOURCE MIXER", COLOUR_MIX,         kMixControls,    COUNT(kMixControls),    false, {0, 0, 0}, NULL},
-    {"VCF",          COLOUR_VCF,         kVcfControls,    COUNT(kVcfControls),    true,  {0, 0, 0}, NULL},
-    {"VCA",          COLOUR_VCA,         kVcaControls,    COUNT(kVcaControls),    false, {0, 0, 0}, NULL},
-    {"ENV",          COLOUR_ENV,         kEnvControls,    COUNT(kEnvControls),    false, {0, 0, 0}, NULL},
-    {"CONTROLLER",   COLOUR_CTRL,        kCtrlControls,   COUNT(kCtrlControls),   true,  {0, 0, 0}, NULL},
-    {"VELOCITY",     COLOUR_CTRL,        kVelControls,    COUNT(kVelControls),    false, {0, 0, 0}, NULL},
-    {"PLUG-IN",      RGB_SECTION_PLUGIN, kPluginControls, COUNT(kPluginControls), false, {0, 0, 0}, NULL},
-    {"OUTPUT",       RGB_SECTION_OUTPUT, kOutputControls, COUNT(kOutputControls), false, {0, 0, 0}, NULL},
+static const tSynthLibSection kMainPage[]        = {   // notes §5: the sections in the order the signal meets them
+    {"MODULATOR",    COLOUR_MOD,   kModControls,    COUNT(kModControls),    false, {0, 0, 0}, NULL},
+    {"VCO",          COLOUR_VCO,   kVcoControls,    COUNT(kVcoControls),    false, {0, 0, 0}, NULL},
+    {"SOURCE MIXER", COLOUR_MIX,   kMixControls,    COUNT(kMixControls),    false, {0, 0, 0}, NULL},
+    {"VCF",          COLOUR_VCF,   kVcfControls,    COUNT(kVcfControls),    true,  {0, 0, 0}, NULL},
+    {"VCF ENV",      COLOUR_VCF,   kFEnvControls,   COUNT(kFEnvControls),   false, {0, 0, 0}, NULL},
+    {"VCA",          COLOUR_VCA,   kVcaControls,    COUNT(kVcaControls),    true,  {0, 0, 0}, NULL},
+    {"PORTAMENTO",   COLOUR_PORTA, kPortaControls,  COUNT(kPortaControls),  false, {0, 0, 0}, NULL},
+    {"OUTPUT",       COLOUR_MIX,   kOutputControls, COUNT(kOutputControls), false, {0, 0, 0}, NULL},
 };
-static const tSynthLibSection kSeqPage[]        = {    // notes §6
+static const tSynthLibSection kArpPage[]         = {   // notes §5: the arpeggio on a tab of its own
+    {"ARPEGGIO", COLOUR_ARP, kArpControls,     COUNT(kArpControls),     false, {0, 0, 0}, NULL},
+    {"SCATTER",  COLOUR_ARP, kScatterControls, COUNT(kScatterControls), false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kExtrasPage[]      = {   // notes §5: ours, beside the panel's, then the amp and effects
+    {"TB-303",   COLOUR_VCF, kTb303Controls, COUNT(kTb303Controls), false, {0, 0, 0}, NULL},
+    {"VELOCITY", COLOUR_VCA, kVelControls,   COUNT(kVelControls),   false, {0, 0, 0}, NULL},
+    {"AMP",      COLOUR_VCA, kAmpControls,   COUNT(kAmpControls),   false, {0, 0, 0}, NULL},       // notes §17
+    {"EFFECTS",  COLOUR_MOD, kFxControls,    COUNT(kFxControls),    false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kGlobalPage[]      = {   // notes §14
+    {"PLUG-IN", RGB_SECTION_PLUGIN, kPluginControls, COUNT(kPluginControls), false, {0, 0, 0}, NULL},
+    {"PLAY",    COLOUR_MOD,         kPlayControls,   COUNT(kPlayControls),   false, {0, 0, 0}, NULL},
+    {"TUNING",  COLOUR_VCO,         kTuneControls,   COUNT(kTuneControls),   false, {0, 0, 0}, NULL},
+};
+static const tSynthLibSection kSeqPage[]         = {   // notes §6
     {"SEQUENCER",   COLOUR_SEQ,  kSeqControls,   COUNT(kSeqControls),   false, {0, 0, 0}, NULL},
+    {"RANDOMIZE",   COLOUR_RAND, kRandControls,  COUNT(kRandControls),  false, {0, 0, 0}, NULL},
+    {"RANDOMIZES",  COLOUR_RAND, kPartsControls, COUNT(kPartsControls), true,  {0, 0, 0}, NULL},
     {"SCALE",       COLOUR_KEYS, kScaleControls, COUNT(kScaleControls), false, {0, 0, 0}, NULL},
-    {"RANDOMIZER",  COLOUR_RAND, kRandControls,  COUNT(kRandControls),  true,  {0, 0, 0}, NULL},
-    {"RANDOMIZES",  COLOUR_RAND, kPartsControls, COUNT(kPartsControls), false, {0, 0, 0}, NULL},
     {"SCALE NOTES", COLOUR_KEYS, kKeysControls,  COUNT(kKeysControls),  false, {0, 0, 0}, NULL},
 };
-static const tSynthLibSection kCircuitPage[]    = {    // notes §9: the signal's order
-    {"BOARD",       DIM_CTRL, kBoardControls, COUNT(kBoardControls), false, {0, 0, 0}, NULL},
-    {"VCF AND VCA", DIM_VCF,  kFilterParts,   COUNT(kFilterParts),   false, {0, 0, 0}, NULL},
-    {"ENV",         DIM_ENV,  kEnvParts,      COUNT(kEnvParts),      true,  {0, 0, 0}, NULL},
+static const tSynthLibSection kCircuitPage[]     = {   // notes §9: the signal's order
+    {"VOICE",           DIM_VOICE, kBoardControls, COUNT(kBoardControls), false, {0, 0, 0}, NULL},
+    {"VCF: IR3109",     DIM_VCF,   kFilterParts,   COUNT(kFilterParts),   false, {0, 0, 0}, NULL},
+    {"ENVELOPES: ADSR", DIM_VCA,   kEnvParts,      COUNT(kEnvParts),      true,  {0, 0, 0}, NULL},
 };
-static const tSynthLibPage    kPages[]          = {
+static const tSynthLibPage    kPages[]           = {
     {"101",     kMainPage,    COUNT(kMainPage)   },
+    {"ARP",     kArpPage,     COUNT(kArpPage)    },
     {"SEQ",     kSeqPage,     COUNT(kSeqPage)    },
+    {"EXTRAS",  kExtrasPage,  COUNT(kExtrasPage) },
     {"CIRCUIT", kCircuitPage, COUNT(kCircuitPage)},
+    {"GLOBAL",  kGlobalPage,  COUNT(kGlobalPage) },
 };
 
-#define SEQ_PAGE         (1)     // kPages' SEQ
+#define SEQ_PAGE         (2)     // kPages' SEQ
 #define A101_CANVAS_W    (900.0)
 #define A101_CANVAS_H    (532.0) // the title, the preset rows, the tabs, three rows of controls or SEQ's pattern
 #define TAB_Y            (58.0)
@@ -1019,7 +1341,9 @@ static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra)
     mseqp_unlock(&((t101 *)user)->sp, true);
 }
 
-static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
+#define BAR_X    (416.0)   // notes §5: clear of the sixth tab
+
+static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, BAR_X};
 
 // The sequencer's tab - notes §6
 
@@ -1091,6 +1415,45 @@ static bool release_control(void * user, const tSynthLibControl * c, double x, d
     return true;
 }
 
+static bool panel_lit(void * user, uint32_t id, const double * v) {   // notes §5: what does nothing as set is grey
+    (void)user;
+
+    switch (id) {
+        case kPortamento:
+            return (lround(v[kPortaMode] * 2.0) != ePortaOff) && (v[kSlide303] < 0.5);
+
+        case kPortaMode:
+            return v[kSlide303] < 0.5;
+
+        case kArpOn:
+        case kArpMode:
+        case kArpRate:
+            return v[kSeqOn] < 0.5;
+
+        case kFAttack:
+        case kFDecay:
+        case kFSustain:
+        case kFRelease:
+            return v[kVcfEnvMode] >= 0.5;
+
+        case kScatterDepth:
+            return v[kScatterType] > 0.0;
+
+        case kDelayTime:
+        case kDelaySync:
+            return (v[kEffects] >= 0.5) && (v[kDelayLevel] > 0.0);
+
+        case kAmpTone:
+        case kCrusher:
+        case kReverb:
+        case kDelayLevel:
+            return v[kEffects] >= 0.5;
+
+        default:
+            return true;
+    }
+}
+
 static const tSynthLibPanelUi gPanelUi = {
     .product     = "101Alike",
     .canvasWidth = A101_CANVAS_W,
@@ -1103,6 +1466,7 @@ static const tSynthLibPanelUi gPanelUi = {
     .tick        = a101_update_tick,
     .hooks       = {
         .units          = a101_panel_units,
+        .lit            = panel_lit,
         .drawBefore     = draw_before,
         .drawHeading    = mseqt_heading,
         .drawAfter      = mseqt_draw,
@@ -1121,7 +1485,7 @@ static void a101_panel_init(void) {
     mseqt_init(&kTab);
 
     for (uint32_t i = 0; i < kParamCount; i++) {
-        synthlib_panel_ui_set_default(gParams[i].id, gParams[i].defaultNormalized);
+        synthlib_panel_ui_set_default(gOpening[i].id, gOpening[i].defaultNormalized);
     }
 }
 
@@ -1175,6 +1539,7 @@ static const tSynthLibPluginDesc gDescriptor = {
 
     .isInstrument       = true,
     .wantsMidiIn        = true,   // without it Live refuses an instrument: "no valid event input bus"
+    .wantsTransport     = true,   // notes §6, §10: the sequencer and the arpeggio follow the host
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = NULL,
     .numInputs          =                             0,
@@ -1189,7 +1554,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .auVersion          = A101_AU_VERSION,
     .auBundleId         = A101_AU_BUNDLE_ID,
 
-    .params             = gParams,
+    .params             = gOpening,
     .numParams          = kParamCount,
 
     .editorDefaultWidth = A101_CANVAS_W,

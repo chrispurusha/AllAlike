@@ -40,28 +40,42 @@ The voice's output is 1.0 at 3 V on IC15 (sh101Circuit.md §19): the saw alone p
 with RES full near 2.3. It is scaled by 0.8, by Volume (an audio-taper law, `(100^x - 1) / 99`, -4 dB at its
 default of 9) and by Headroom (SynthLib's eight steps, -6 dB by default). With the defaults a note peaks around
 -22 dBFS; the loudest panel at full Volume reaches about +1 dBFS at the default Headroom, which is what Headroom is
-for. Volume moves through a one-pole of about 20 ms. Both channels carry the same mono signal.
+for. Volume moves through a one-pole of about 20 ms. Both channels carry the same mono signal until the reverb
+(§17) makes them differ.
 
 ## 5. The panel
 
-SynthLib's panel (`synthlibPanelUi`) on a 900 x 532 canvas, with the preset rows, the meters and three tabs:
+SynthLib's panel (`synthlibPanelUi`) on a 900 x 532 canvas, with the preset rows, the meters and six tabs:
 
-- 101: in the SH-101's order, ARPEGGIO, MODULATOR, VCO, SOURCE MIXER on the first row; VCF, VCA, ENV on the second;
-  the controller's TUNE, PORTAMENTO (and its switch), TRANSPOSE and the bender's VCO, VCF and LFO MOD on the third,
-  then VELOCITY (ours), Headroom and Volume last. The room left at the end of the second row is kept for effects.
-- SEQ: the sequencer and randomizer, as 303Alike's (a303Plugin.md §6, monoSeqTab.md).
-- CIRCUIT: the parts (§9).
+- 101: in the SH-101's order, MODULATOR (Rate, Wave, Env Trig), VCO (Mod, Range, PW, PW Mod), SOURCE MIXER (Square,
+  Saw, Sub Osc, Sub Type, Noise) on the first row; VCF (Freq, Res, Env, Mod, Kybd) and VCF ENV (§15) on the second;
+  VCA (Mode and the instrument's ENV, A D S R), PORTAMENTO (Mode, Time) and OUTPUT (Volume, last) on the third.
+- ARP: ARPEGGIO (Arpeggio, Type, Step, Hold) and SCATTER (Type, Depth) (§10, §16).
+- SEQ: the sequencer and randomizer, as 303Alike's (a303Plugin.md §5, §6, SynthLib monoSeqTab.c.md), with Seq (§6)
+  first.
+- EXTRAS: TB-303 (§13), VELOCITY (§12), AMP and EFFECTS (§17).
+- CIRCUIT: VOICE (BOARD), VCF: IR3109 and ENVELOPES: ADSR with R196 (§9).
+- GLOBAL: PLUG-IN (Headroom, Osc Reset, Effects), PLAY (Bend Range, the bender's Bend VCO, Bend VCF and LFO Mod,
+  TRANSPOSE, Ctrl Keys), TUNING (Master, Tune) (§14).
+
+Two-option controls are toggles. A control that does nothing as set is grey (`panel_lit`): the PORTAMENTO Time when
+its Mode is Off or TB-303 Slide is on, the Mode when Slide is on; the arpeggio's controls when Seq is on; VCF ENV's
+ADSR when it is Shared; Scatter's Depth when its Type is Off; the effects when Effects is Off, and Delay Time and
+Sync while the Delay is 0. The preset rows start at x 416 (`BAR_X`), clear of the sixth tab.
 
 ## 6. The sequencer
 
-monoSeq.c and monoRand.c, compiled from `../303Alike/plugin/` (monoSeq.md, monoRand.md), with the same parameters,
+SynthLib's monoSeq.c and monoRand.c (their notes monoSeq.c.md, monoRand.c.md), with the same parameters,
 tab and key handling as 303Alike (a303Plugin.md §6). The SH-101 voice has no accent and no slide input, so:
 
 - a step's slide is the voice's legato glide: `sh101v_note_on()` with legato and glide, at the Porta slider's time
   (a slide at Porta 0 is a legato change of pitch, no new attack);
-- a step's accent is its velocity, 120 against 90 for the others (monoSeq.md §8), so it is heard only through Vel
+- a step's accent is its velocity, 120 against 90 for the others (SynthLib monoSeq.c.md §8), so it is heard only through Vel
   VCF and Vel VCA (§12);
 - other notes glide as PORTAMENTO's switch says for a fresh note (On glides, Auto and Off do not).
+
+Seq, first on the SEQ tab, gives the sequencer the voice. Off (the default), the sequencer is silent whatever its
+Sync and START say, and the keys and the arpeggio play; On, it plays and the arpeggio is off (its controls grey).
 
 ## 7. Presets
 
@@ -73,15 +87,23 @@ amounts and the parts; Patterns hold the sequencer's and the pattern. No factory
 The parameters are saved by the wrapper; the blob is the pattern under the magic `A1S2`. A project from before
 (`A1S1`) opens with a cleared pattern.
 
+Since 2026-12-21 the arpeggio is two parameters, the Arpeggio switch and its Type, where it was one list (Off, Up,
+Up&Down, Down). A project saved before opens with the arpeggio off and its old entry read as a Type; few users,
+so it is not converted.
+
 ## 9. The circuit's parts
 
-As 303Alike's (a303Plugin.md §9), for `eShcPart` (sh101Circuit.md §2): VCF AND VCA (the IR3109's C48, C47, C50, C51,
-and R130 into the VCA) and ENV (C59, R148, R141, R164, VR22, VR23, VR25), a quarter to four times the board's value,
-shown in pF, nF, uF, ohm, kohm or Mohm. They are handed to the voice again after the rate changes.
+As 303Alike's (a303Plugin.md §9), for `eShcPart` (sh101Circuit.md §2): VCF: IR3109 (C48, C47, C50, C51, and R130
+into the VCA) and ENVELOPES: ADSR (C59, R148, R141, R164, VR22 A, VR23 D, VR25 R), a quarter to four times the
+board's value, shown in pF, nF, uF, ohm, kohm or Mohm. They are handed to the voice again after the rate changes.
+
+R196 (Drawn or Board) says where R196 sits (sh101Circuit.md §8); Drawn, the schematic's, is the default. It matters
+only with the VCA's Mode at ENV and is grey otherwise.
 
 ## 10. The arpeggio and Hold
 
-a101Arp.c (a101Arp.md). Each block, after the sequencer has taken its keys, every remaining key is told to the
+a101Arp.c (a101Arp.md). Arpeggio switches it on; Type is Up, U&D, Down, or one of the three over two octaves
+(a101Arp.md §1), Step its rate. Each block, after the sequencer has taken its keys, every remaining key is told to the
 arpeggio; with Arpeggio on the keys stop there and the arpeggio's notes play the voice (as fresh notes, through
 PORTAMENTO's switch), each on its sample. With it Off the keys play the voice directly and Hold latches them: a key
 let go while Hold is on is remembered and released when Hold is let go, or played again.
@@ -102,4 +124,62 @@ to 1 (127):
   applied as the note starts, through the panel's 3 ms smoothing.
 - Vel VCA lowers the output by `amount x 30 dB x (1 - v)`, through Volume's 20 ms one-pole.
 
-Full velocity plays as if both were Off. The last note's velocity holds until the next note.
+- Vel VCF Env (VELOCITY's VCF Env) scales the VCF's Env slider by `1 - amount x (1 - v)`, 0 to 10 on the panel.
+
+Full velocity plays as if all three were Off. The last note's velocity holds until the next note.
+
+## 13. TB-303
+
+Two of a TB-303's habits, ours, Off at first:
+
+- Slide: a key pressed while another is held glides to its pitch in a TB-303's slide time (22 ms, R93 x C35) and
+  does not attack again; a key on its own plays as usual, and letting a key go back to one still held slides there
+  too. PORTAMENTO is grey while it is on, since the slide replaces it.
+- Accent: a note with velocity over 100 is accented: the voice's accent (sh101Circuit.md §25) opens the filter by
+  up to 1.5 octaves along a sweep that rises in 47 ms and falls in 250 ms, and lifts the level by up to 6 dB. The
+  knob is how much.
+
+A sequenced step's accent (velocity 120) is heard through Accent, too.
+
+## 14. GLOBAL
+
+Headroom (§4); Osc Reset, which starts the VCO's cycle afresh on a note played from silence (sh101Circuit.md §23);
+Effects (§17); Bend Range, 1 to 24 semitones, 12 at first, the hardware's reach with Bend VCO at 10 (sh101Circuit.md
+§22); the bender's Bend VCO, Bend VCF and LFO Mod, TRANSPOSE and Ctrl Keys, which were on the 101 tab's CONTROLLER;
+Master, A from 420 to 460 Hz, 440 at first; and Tune, the instrument's own fine tune.
+
+## 15. VCF ENV
+
+The SH-101 has one envelope, for the VCA and the VCF together. VCF ENV is ours: Shared (the default) is the
+instrument; Own gives the VCF an ADSR of its own (sh101Circuit.md §21), A 0, D 4, S 6, R 2 at first, and leaves the
+instrument's for the VCA and the pulse width.
+
+## 16. Scatter
+
+ARP's SCATTER varies the arpeggio's rhythm (a101Arp.md §5): Type Off, Rests, Octaves, Ratchet, Accents or Long, and
+Depth, how many of every eight steps it touches, half at first.
+
+## 17. The effects
+
+SynthLib's `fxTone`, `fxCrusher`, `fxDelay` (as `eFxDelayVoiceMono`, the echo type) and `fxReverb` (SynthLib
+fxModules.md), on EXTRAS as AMP (Tone) and EFFECTS (Crusher, Reverb, Delay, Time, Sync), every knob 0..255. The order
+is the voice, Tone, Crusher, the Volume (with velocity and Headroom), the Delay, and the Reverb, which hears the
+echoes. They run at the host's rate, after the voice's decimation (§3), on chunks of at most 256 samples; the delay's
+and the reverb's lines are allocated when the instance is made and reallocated in `prepare`, never on the audio
+thread. The delay's tempo is the host's, kept when the host stops (120 at first).
+
+Tone and Crusher hear the voice at full Volume; the Crusher counts its 128 steps from 1.0 there. Tone shows -127 to
++127, 0 flat. Delay Time shows milliseconds, or a note value with Sync On.
+
+None adds latency. Defaults: Tone 0 (flat), Crusher, Reverb and Delay 0, Time 128 (201 ms), Sync Off, Effects On.
+With everything at 0 the output is the voice to within 1e-7 of its peak; Effects Off skips them all and is the voice
+bit for bit as before the effects were added (both checked against the earlier build).
+
+## 18. Opening on the first preset (2026-12-21)
+
+A new instance opens on each list's first preset (owner): the plug-in has no factory presets, so the first is slot 1
+of the user's own file, when there is one (SynthLib `synthlibPresets.c.md` §5). At load, `slp_opening` writes the
+sound's (or kit's) values into the defaults of a copy of the parameter table, which the wrapper is given, so a host's
+generic panel and a reset agree with what the instance opens on; at create it loads that pattern into the
+sequencer. The slot shown starts at 1 then, else none. A host restoring a saved project replaces it all, as before.
+With no presets stored, nothing changes.

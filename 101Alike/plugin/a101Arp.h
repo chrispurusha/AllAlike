@@ -44,6 +44,16 @@ enum {   // notes §2: a step's length
     eArpRates
 };
 
+enum {   // notes §5: ours, a rhythm laid over the order
+    eScatterOff,
+    eScatterRests,
+    eScatterOctaves,
+    eScatterRatchet,
+    eScatterAccents,
+    eScatterLong,
+    eScatters
+};
+
 #define ARP_KEYS      (16)
 #define ARP_EVENTS    (128)
 
@@ -64,6 +74,11 @@ typedef struct {
     bool      sounding;
     uint8_t   note;
     double    nextAt, offAt;                  // in the clock's quarter notes
+    double    retrigAt;                       // notes §5: a ratchet's second note, INFINITY none
+    uint8_t   retrigVel;
+    int       octaves;                        // notes §1: 1 or 2
+    int       scatter;                        // eScatter*
+    int       scatterSteps;                   // notes §5: of every eight, how many it touches
     double    tempo, bps;                     // quarter notes a sample
     bool      hostWas;
     double    expect;                         // the clock at the block's end
@@ -79,11 +94,13 @@ typedef struct {
 
 extern const char *const kArpModeNames[eArpModes];
 extern const char *const kArpRateNames[eArpRates];
+extern const char *const kScatterNames[eScatters];
 
 void arp_init(tArp * a);
 void arp_begin(tArp * a, int mode, int rate, bool hold, const tSynthLibTransport * tr, double sampleRate, uint32_t frames);
+void arp_shape(tArp * a, int octaves, int scatter, double depth); // notes §1, §5: before arp_begin
 void arp_key(tArp * a, uint8_t note, uint8_t velocity, bool on, uint32_t sample);
-void arp_end(tArp * a, uint32_t frames);   // ev[] are the block's notes
+void arp_end(tArp * a, uint32_t frames);                          // ev[] are the block's notes
 void arp_reset(tArp * a);
 
 #endif // A101_ARP_H

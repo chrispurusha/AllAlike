@@ -158,6 +158,10 @@ static const struct {
 #define TH1_R                (1e3)
 #define EXPO_V               (0.019)                     // the IR3109: volts at pin 9 an octave
 #define TRIG_S               (1e-3)                      // notes §18: TRIG's pulse
+#define ACCENT_UP_S          (0.047)                     // notes §25: ours, the sweep's charge (a TB-303's C13 x R46)
+#define ACCENT_DOWN_S        (0.25)                      // and its fall, slow enough for accents in a row to build
+#define ACCENT_VCF_OCT       (1.5)                       // the sweep's reach at full Accent
+#define ACCENT_VCA           (1.0)                       // the VCA's rise at the ENV's peak: x2, +6 dB
 
 double sh101c_board(eShcPart part) {
     return kParts[part].value;
@@ -555,11 +559,13 @@ void sh101v_panel(tSh101Voice * v, const tSh101Panel * panel) {
     kcv_target(v);
     v->c.vcaEnv = (panel->vcaMode == eShvVcaEnv);
 
-    for (int e = 0; e < 2; e++) {
-        sh101c_pot(&v->c, e, eShcAttack, panel->attack, false);
-        sh101c_pot(&v->c, e, eShcDecay, panel->decay, false);
-        sh101c_pot(&v->c, e, eShcSustain, panel->sustain, false);
-        sh101c_pot(&v->c, e, eShcRelease, panel->release, false);
+    for (int e = 0; e < 2; e++) {   // notes §21: env[0] the VCF's own when asked
+        bool own = (e == 0) && panel->vcfOwnEnv;
+
+        sh101c_pot(&v->c, e, eShcAttack, own ? panel->fAttack : panel->attack, false);
+        sh101c_pot(&v->c, e, eShcDecay, own ? panel->fDecay : panel->decay, false);
+        sh101c_pot(&v->c, e, eShcSustain, own ? panel->fSustain : panel->sustain, false);
+        sh101c_pot(&v->c, e, eShcRelease, own ? panel->fRelease : panel->release, false);
     }
 }
 
@@ -597,23 +603,27 @@ static double lfo_noise_rest(void) {   // notes §9: C60's node at DC, R173 and 
 void sh101v_init(tSh101Voice * v, double rate) {
     memset(v, 0, sizeof(*v));
     sh101c_init(&v->c, rate);
-    v->rate       = rate;
-    v->a4         = A4_HZ;
-    v->bendVolts  = BEND_V;
-    v->smoothK    = 1.0 - exp(-v->c.dt / SMOOTH_S);
-    v->glideOffK  = 1.0 - exp(-v->c.dt / (TR1_ON_R * C10_F));
-    v->kNoise1    = one_pole(tr22_pole(), v->c.dt);
-    v->kNoise2    = one_pole(1.0 / (2.0 * M_PI * R86_R * C32_F), v->c.dt);
-    v->kLfoHp     = one_pole(1.0 / (2.0 * M_PI * C61_F * (1.0 / (1.0 / R173_R + 1.0 / R174_R + 1.0 / (R172_R + R188_R)))), v->c.dt);
-    v->kLfoLp     = one_pole(1.0 / (2.0 * M_PI * C60_F * (R172_R * R188_R / (R172_R + R188_R))), v->c.dt);
-    v->kC35       = one_pole(1.0 / (2.0 * M_PI * R89_R * C35_F), v->c.dt);
-    v->kC37       = 1.0 - exp(-v->c.dt / (C37_F * R96_R * pwm_trim() / (R96_R + pwm_trim())));
-    v->key        = KEY_AT_0V + 24;
-    v->tri        = LFO_LOW_V;
-    v->randomV    = BUS_V;
-    v->rng        = 0x2545f491u;
-    v->lfoNoiseLp = lfo_noise_rest();
-    v->v5         = 2.5;
+    v->rate        = rate;
+    v->a4          = A4_HZ;
+    v->bendVolts   = BEND_V;
+    v->smoothK     = 1.0 - exp(-v->c.dt / SMOOTH_S);
+    v->glideOffK   = 1.0 - exp(-v->c.dt / (TR1_ON_R * C10_F));
+    v->kNoise1     = one_pole(tr22_pole(), v->c.dt);
+    v->kNoise2     = one_pole(1.0 / (2.0 * M_PI * R86_R * C32_F), v->c.dt);
+    v->kLfoHp      = one_pole(1.0 / (2.0 * M_PI * C61_F * (1.0 / (1.0 / R173_R + 1.0 / R174_R + 1.0 / (R172_R + R188_R)))), v->c.dt);
+    v->kLfoLp      = one_pole(1.0 / (2.0 * M_PI * C60_F * (R172_R * R188_R / (R172_R + R188_R))), v->c.dt);
+    v->kC35        = one_pole(1.0 / (2.0 * M_PI * R89_R * C35_F), v->c.dt);
+    v->kC37        = 1.0 - exp(-v->c.dt / (C37_F * R96_R * pwm_trim() / (R96_R + pwm_trim())));
+    v->key         = KEY_AT_0V + 24;
+    v->bendScale   = 1.0;
+    v->accentGain  = 1.0;
+    v->kAccentUp   = 1.0 - exp(-v->c.dt / ACCENT_UP_S);
+    v->kAccentDown = 1.0 - exp(-v->c.dt / ACCENT_DOWN_S);
+    v->tri         = LFO_LOW_V;
+    v->randomV     = BUS_V;
+    v->rng         = 0x2545f491u;
+    v->lfoNoiseLp  = lfo_noise_rest();
+    v->v5          = 2.5;
 
     double      sum = 0.0; // notes §14: the noise's level, from its shaping's own response
 
@@ -623,8 +633,8 @@ void sh101v_init(tSh101Voice * v, double rate) {
         sum += y * y;
     }
 
-    v->noiseGain  = NOISE_RMS_V / sqrt(sum / 3.0);  // white of -1..1 has a variance of 1/3
-    v->noiseLp1   = v->noiseLp2 = 0.0;
+    v->noiseGain   = NOISE_RMS_V / sqrt(sum / 3.0); // white of -1..1 has a variance of 1/3
+    v->noiseLp1    = v->noiseLp2 = 0.0;
 
     tSh101Panel p   = {
         .rate    =              0.5f, .wave    = eShvTriangle, .range   = eShv8, .pwmSource = eShvPwmManual, .saw     =             1.0f,
@@ -633,8 +643,8 @@ void sh101v_init(tSh101Voice * v, double rate) {
     };
 
     sh101v_panel(v, &p);
-    v->now        = v->target;
-    v->kcv        = v->kcvTarget;
+    v->now         = v->target;
+    v->kcv         = v->kcvTarget;
 
     for (int e = 0; e < 2; e++) {
         for (int k = 0; k < 4; k++) {
@@ -643,11 +653,28 @@ void sh101v_init(tSh101Voice * v, double rate) {
     }
 }
 
+static double vco_current(const tSh101Voice * v);
+static void blep_add(tSh101Voice * v, double frac, double jump);
+
+static void reset_vco(tSh101Voice * v) {   // notes §23: the saw from its foot, the dividers cleared, the step band-limited
+    double before = vco_current(v);
+
+    v->phase     = 0.0;
+    v->pulseHigh = false;
+    v->q1        = false;
+    v->q2        = false;
+    blep_add(v, 1e-9, vco_current(v) - before);
+}
+
 void sh101v_note_on(tSh101Voice * v, int key, bool legato, bool glide) {   // notes §11, §18
     bool fresh = !legato || !v->gate;
 
-    v->key   = key;
-    v->glide = glide;
+    if (!v->gate && v->oscReset) {
+        reset_vco(v);
+    }
+    v->key      = key;
+    v->glide    = glide;
+    v->slideTau = 0.0;
     kcv_target(v);
 
     if (fresh && (v->panel.envTrig == eShvTrigLfo)) {   // notes §18: CLK RST, the LFO from its foot
@@ -658,11 +685,32 @@ void sh101v_note_on(tSh101Voice * v, int key, bool legato, bool glide) {   // no
     if (v->gate && (!legato || (v->panel.envTrig == eShvTrigGateTrig))) {
         v->trigLeft = (int)lrint(TRIG_S * v->rate);
     }
-    v->gate  = true;
+    v->gate     = true;
 }
 
 void sh101v_note_off(tSh101Voice * v) {
     v->gate = false;
+}
+
+void sh101v_tuning(tSh101Voice * v, double a4Hz, double bendSemitones) {   // notes §22
+    v->a4        = a4Hz;
+    v->bendScale = bendSemitones / 12.0;
+}
+
+void sh101v_osc_reset(tSh101Voice * v, bool on) {
+    v->oscReset = on;
+}
+
+void sh101v_slide(tSh101Voice * v, int key, double seconds) {   // notes §24
+    v->key      = key;
+    v->glide    = true;
+    v->slideTau = seconds;
+    kcv_target(v);
+}
+
+void sh101v_accent(tSh101Voice * v, double amount, bool on) {   // notes §25
+    v->accentAmount = amount;
+    v->accentOn     = on && (amount > 0.0);
 }
 
 void sh101v_bend(tSh101Voice * v, float lever) {
@@ -740,6 +788,10 @@ static double sub_current(const tSh101Voice * v) {   // notes §12: S5's contact
     return v->now.iSub[state];
 }
 
+static double vco_current(const tSh101Voice * v) {   // the mixer's current from the VCO as it stands
+    return v->now.gSaw * (10.0 * v->phase - BUS_V) + v->now.iPulse[v->pulseHigh] + sub_current(v);
+}
+
 static double vco_step(tSh101Voice * v, double octaves) {   // notes §12: the CEM3340's saw and pulse, IC17's sub; the mixer's current
     double inc   = fmin(v->a4 * exp2(octaves) * v->c.dt, 0.45);
     double w     = fmin(fmax(v->v5 / 5.0, 0.0), 1.0);
@@ -795,14 +847,15 @@ float sh101v_sample(tSh101Voice * v) {   // notes §10
     double   lever  = v->bend * v->bendVolts;                                                                 // notes §11: IC3b's
     bool     gate   = v->gate && (v->trigLeft == 0) && ((v->panel.envTrig != eShvTrigLfo) || !v->squareHigh); // notes §18
 
-    v->trigLeft -= (v->trigLeft > 0);
+    v->trigLeft    -= (v->trigLeft > 0);
     double   envV   = v->c.envPeakV * sh101c_envelope(&v->c, 1, gate ? 1.0f : 0.0f);
+    double   fEnvV  = v->panel.vcfOwnEnv ? v->c.envPeakV * sh101c_envelope(&v->c, 0, gate ? 1.0f : 0.0f) : envV; // notes §21
 
-    double   tau    = v->now.glideTau;                             // notes §11: VR2 and C10, or TR1 across VR2
+    double   tau    = (v->slideTau > 0.0) ? v->slideTau : v->now.glideTau;                                       // notes §11: VR2 and C10, or TR1 across VR2; §24
     double   k      = !v->glide ? v->glideOffK : ((tau > 1e-7) ? 1.0 - exp(-v->c.dt / tau) : 1.0);
 
     follow(&v->kcv, v->kcvTarget, k);
-    follow(&v->ic12b, v->now.vcoMod * lfo + v->now.bendVco * lever + v->now.gripVco * grip, v->kC35);
+    follow(&v->ic12b, v->now.vcoMod * lfo + v->now.bendVco * lever * v->bendScale + v->now.gripVco * grip, v->kC35);
 
     double   top    = v->now.pwmTop + v->now.pwmLfo * v->tri + v->now.pwmEnv * envV; // notes §13: VR12, TR25, R96 and C37
     double   v5     = (BUS_V + v->now.pwmSlider * (top - BUS_V) - TR25_VBE) * pwm_trim() / (R96_R + pwm_trim());
@@ -811,17 +864,24 @@ float sh101v_sample(tSh101Voice * v) {   // notes §10
 
     double   i      = vco_step(v, v->kcv + (v->panel.range - eShv8) - A4_CV + v->now.tuneOct + v->ic12b); // notes §12
 
-    v->blep[2]  += i;
-    i            = v->blep[0] + v->now.gNoise * noise;
+    v->blep[2]     += i;
+    i               = v->blep[0] + v->now.gNoise * noise;
     memmove(v->blep, v->blep + 1, 3 * sizeof(double));
-    v->blep[3]   = 0.0;
+    v->blep[3]      = 0.0;
     follow(&v->c45, i, 1.0 - exp(-v->now.gMixer * v->c.dt / C45_F)); // notes §15: C45 into pin 2
 
-    double   v18    = v->now.vcfBase + v->now.vcfEnv * envV + v->now.vcfMod * lfo + v->now.vcfKybd * v->kcv +
+    double   v18    = v->now.vcfBase + v->now.vcfEnv * fEnvV + v->now.vcfMod * lfo + v->now.vcfKybd * v->kcv +
                       v->now.vcfBend * lever + v->now.vcfGrip * grip;  // notes §17
 
-    v18          = fmin(fmax(v18, IC18_LOW_V - BUS_V), RAIL14_V - IC18_LOW_V - BUS_V);
-    float    f      = sh101c_filter(&v->c, (float)(R114_R * (i - v->c45)), -pin9_share() * v18 / EXPO_V, v->panel.res);
+    v18             = fmin(fmax(v18, IC18_LOW_V - BUS_V), RAIL14_V - IC18_LOW_V - BUS_V);
+    double   level  = envV / v->c.envPeakV;                                // notes §25: the accent rides the ENV
+    double   aim    = v->accentOn ? level : 0.0;
 
-    return sh101c_vca(&v->c, f, v->gate ? 1.0f : 0.0f);                // notes §8, §19
+    v->accentSweep += (aim - v->accentSweep) * ((aim > v->accentSweep) ? v->kAccentUp : v->kAccentDown);
+    v->accentGain   = 1.0 + v->accentAmount * (v->accentOn ? ACCENT_VCA * level : 0.0);
+
+    float    f      = sh101c_filter(&v->c, (float)(R114_R * (i - v->c45)),
+                                    -pin9_share() * v18 / EXPO_V + v->accentAmount * ACCENT_VCF_OCT * v->accentSweep, v->panel.res);
+
+    return (float)(v->accentGain * sh101c_vca(&v->c, f, v->gate ? 1.0f : 0.0f));   // notes §8, §19, §25
 }

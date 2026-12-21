@@ -161,6 +161,8 @@ typedef struct {   // notes §10: the panel, in the signal's order; pots 0..1 as
     float bendVcf;
     float lfoMod;
     int   transpose;
+    bool  vcfOwnEnv;  // notes §21: ours - the VCF's own ADSR in place of the ENV
+    float fAttack, fDecay, fSustain, fRelease;
 } tSh101Panel;
 
 typedef struct {                              // notes §10: the pots and switches, as the circuit uses them
@@ -201,6 +203,12 @@ typedef struct {
     double        c45;                                          // notes §15: C45's charge, as the current it has taken
     double        blep[4];                                      // notes §12: the mixer's current, two samples behind
     int           trigLeft;                                     // notes §18: samples of TRIG still to run
+    double        bendScale;                                    // notes §22: the lever's pitch over the board's octave
+    bool          oscReset;                                     // notes §23
+    double        slideTau;                                     // notes §24: a slide's glide, seconds; 0 the portamento's
+    double        accentAmount, accentGain, accentSweep;        // notes §25
+    bool          accentOn;
+    double        kAccentUp, kAccentDown;
 } tSh101Voice;
 
 void sh101v_init(tSh101Voice * v, double rate);                         // notes §10: 96 kHz is the voice's rate
@@ -209,6 +217,10 @@ void sh101v_note_on(tSh101Voice * v, int key, bool legato, bool glide); // notes
 void sh101v_note_off(tSh101Voice * v);                                  // the gate falls; the CV stays
 void sh101v_bend(tSh101Voice * v, float lever);                         // notes §16: -1..1
 void sh101v_mod_wheel(tSh101Voice * v, float amount);                   // notes §16: the bender's LFO MOD, 0..1
+void sh101v_tuning(tSh101Voice * v, double a4Hz, double bendSemitones); // notes §22: Master Tune, Bend Range
+void sh101v_osc_reset(tSh101Voice * v, bool on);                        // notes §23: a note from silence starts the VCO afresh
+void sh101v_slide(tSh101Voice * v, int key, double seconds);            // notes §24: glide to key, the envelopes left running
+void sh101v_accent(tSh101Voice * v, double amount, bool on);            // notes §25: ours, the next note's accent
 float sh101v_sample(tSh101Voice * v);                                   // notes §19: 1.0 is 3 V at IC15's pin 8
 
 #endif // SH101_CIRCUIT_H

@@ -31,6 +31,53 @@ does; while the circuit's open hat rings, a closed hat plays live so that the ci
 
 ## 4. The mix
 
-Each voice is scaled by its Level and Pan and either summed into Main or written to its own stereo output. Pan is a
-balance law, 0 dB both sides at the middle. The mix is 6 dB under the circuits' own scale (`MIX_TRIM`), so that a hit at
-full Accent stays under full scale with every Level at 0 dB.
+Each voice, after its Gain (§7), is scaled by its Level and Pan and either summed into Main or written to its own
+stereo output. Pan is a balance law, 0 dB both sides at the middle. The mix is at the circuits' own scale; GLOBAL's
+Headroom, -6 dB by default as in every Alike (owner, 2026-12-21; until then a fixed 6 dB trim here and Headroom at 0 dB), keeps a hit at
+full Accent under full scale with every Level at 0 dB.
+
+## 5. Meters
+
+`x8_render()` also writes, when given a buffer, each voice's stereo pair after its Level and Pan, whether it goes to
+Main or to its own output. The plug-in meters those pairs (x8Plugin.md §5); nothing else reads them.
+
+## 6. Tune, Decay and the CIRCUIT parts (2026-12-21)
+
+The extras and the CIRCUIT tab reach the circuits through three calls, each passing on only a change:
+
+- `x8_tune()`: a voice run faster or slower than the engine's clock, ratio 0.5 to 2 (an octave either way). The voice's
+  circuit is stepped `ratio` times a frame on average, and the frame reads between its last two samples (linear
+  interpolation). Pitch and length move together, as a tape's would; the circuit's own laws are untouched. The noise
+  the circuit hears is stepped once a frame, so a voice run faster hears it held for its extra samples.
+- `x8_decay()`: `tr808c_decay()`, a factor on the parts that set a voice's decay (tr808Circuit.md §13 and the hats').
+- `x8_parts()`: the CIRCUIT dials, through `tr808c_part()` as ratios to the board's values, or for the snare through
+  `tr808c_snare()` as its whole set of values (its board is chosen in the plug-in).
+
+All three go into the voice's settings row (`ROW_TUNE`, `ROW_DECAY`, `ROW_PARTS`), so each changes the voice's
+signature and its sample sets are made again; the worker applies them to the shadow circuit before each render, and a
+render is made at the same ratio through the same interpolation as a live hit. A change of rate re-applies them to the
+new circuits.
+
+Events are kept in time order as they arrive, since the host's notes and the sequencer's meet in one block.
+
+## 7. Gain: a drive per voice (2026-12-21)
+
+Each voice goes through SynthLib's `fxVoiceDrive` (its notes, `SynthLib/Docs/code-notes/fxModules.md`, section
+fxVoiceDrive) before its Level and Pan: the plug-in's Gain (x8Plugin.md §13), a gain into a soft ceiling. It runs at the
+circuits' rate, on the voice's sum of live circuit and set, before the half-band filter, so the harmonics the ceiling
+makes above the host's half rate are filtered on the way down rather than folded back. Its anti-alias form is on.
+
+**The ceiling** is 2.0 in the voice's own units: what reaches the main output as full scale with the voice's Level at
+0 dB, centre pan, Volume at 0 dB and Headroom at its default -6 dB. A normal hit (velocity up to 100) peaks
+under 0.9 (the rim shot 0.84, the others 0.13 to 0.50), under the knee (0.7 of the ceiling), so Gain's middle leaves it alone; turning Gain up
+drives it into the ceiling. The ceiling sits after the sets, so moving Gain makes no new renders.
+
+**Not the module's suggested value.** The module's notes give a ceiling that comes out at 0.351 of full scale with
+Level at the top; with this mix (Level's top +6 dB, Headroom 0 dB) that is 0.175 in the voice's units, below
+the normal peak of every drum but the hats (0.36 to 0.84), so Gain's middle would already flatten them, by
+6 dB on the bass drum.
+
+**What its middle still changes.** With anti-alias on, the stage averages each pair of samples even where the curve is
+straight (the first-order antiderivative form), a gentle top cut at the circuits' rate: about -0.2 dB from 5 to
+10 kHz, -0.7 dB to 15 kHz and -1.4 dB to 20 kHz, and a quarter of a host sample's delay. With it off, Gain's middle
+leaves every hit sample for sample as it was, bar those that pass the knee: the accented rim shot (3.27 to 2.0) and, barely, the accented high tom (1.49).

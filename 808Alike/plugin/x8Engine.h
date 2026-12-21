@@ -22,15 +22,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "fxVoiceDrive.h"
 #include "halfband.h"
 #include "sampleSets.h"
 #include "tr808Circuit.h"
 
-#define X8_VOICES    (11)   // BD, SD, LT, MT, HT, RS, CP, CH, OH, CY, CB: tr808Circuit's numbers
+#define X8_VOICES    (11) // BD, SD, LT, MT, HT, RS, CP, CH, OH, CY, CB: tr808Circuit's numbers
 #define X8_EVENTS    (256)
-#define X8_PARTS     (10)   // notes §6: the most parts a voice's CIRCUIT dials reach
+#define X8_PARTS     (10) // notes §6: the most parts a voice's CIRCUIT dials reach
 
-typedef struct {   // notes §6: a voice run faster or slower than the host's clock
+typedef struct {          // notes §6: a voice run faster or slower than the host's clock
     double ratio, phase;
     float  prev, cur;
 } tX8Vari;
@@ -45,6 +46,8 @@ typedef struct {
     tX8Vari       vari[X8_VOICES];                 // notes §6: the Tune extras
     double        decay[X8_VOICES];                // the Decay extras' factors
     double        part[X8_VOICES][X8_PARTS];       // and the parts' values: the snare's own, the others' ratios
+    tFxVoiceDrive drive[X8_VOICES];                // notes §7: each voice's Gain, before its Level
+    int           gain[X8_VOICES];                 // the panel's 0..255
     float         gainL[X8_VOICES], gainR[X8_VOICES];
     uint16_t      own;                             // voices sent to their own outputs
     struct {
@@ -67,6 +70,7 @@ uint32_t x8_latency(const tX8Engine * e);                                 // hos
 void x8_knobs(tX8Engine * e, int voice, double a, double b, double c);    // tr808c_knobs()'s, 0..1
 void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own); // pan 0..1, 0.5 the middle
 void x8_accent(tX8Engine * e, double accent);
+void x8_gain(tX8Engine * e, int voice, int gain);                         // notes §7: the panel's 0..255, 128 unity
 void x8_sample_sets(tX8Engine * e, bool on);
 void x8_tune(tX8Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
 void x8_decay(tX8Engine * e, int voice, double factor);                   // tr808c_decay()'s

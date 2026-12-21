@@ -36,10 +36,10 @@ PRODUCTS=(
     "ProphAlike|PROPH|An instrument inspired by the Korg Prophecy. Work in progress: the whole voice and the effects are built and its programs play, many still differing from a Prophecy."
     "Z1Alike|Z1|An instrument inspired by the Korg Z1. Incomplete and approximate, and may never be exact: fitted to measurements of a Z1, not built from Korg's own design. Loads Z1 programs, and EXB-MOSS programs from a Triton or Karma .PCG; every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted to the Z1."
     "VoyAlike|VYA|A reproduction inspired by the Moog Voyager. Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads Voyager presets."
-    "808Alike|X8|A drum machine inspired by the Roland TR-808, every voice simulated from its service notes. Alpha: no sequencer yet."
-    "909Alike|X9|A drum machine inspired by the Roland TR-909, every voice simulated from its service notes; the hats and cymbals need your own sample ROMs (see its Help). Alpha: no sequencer yet."
-    "303Alike|A303|A bass line inspired by the Roland TB-303, its voice simulated from the service notes. Alpha: no sequencer yet."
-    "101Alike|A101|A monosynth inspired by the Roland SH-101, its voice simulated from the service notes. Alpha: no arpeggiator or sequencer yet."
+    "808Alike|X8|A drum machine inspired by the Roland TR-808, every voice simulated from its service notes. Step sequencer with a randomizer. Alpha."
+    "909Alike|X9|A drum machine inspired by the Roland TR-909, every voice simulated from its service notes; the hats and cymbals need your own sample ROMs (see its Help). Step sequencer with a randomizer. Alpha."
+    "303Alike|A303|A bass line inspired by the Roland TB-303, its voice simulated from the service notes. Step sequencer with a randomizer. Alpha."
+    "101Alike|A101|A monosynth inspired by the Roland SH-101, its voice simulated from the service notes. Arpeggio, and a step sequencer with a randomizer. Alpha."
 )
 
 WORK=$(mktemp -d)   # never on a host's VST3 search path, and never a working build/ directory

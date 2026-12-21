@@ -178,3 +178,11 @@ as built and +25 / +21.5 / +20 dB with 1 / 2 / 5 ms; at CUTOFF 0, each note's st
 the rest of the note goes from 6.1 dB (median) to about 2 dB from 2 ms. The same softening on the MEG's rise changed
 nothing measurable and blunted the sweep's start, so the MEG charges as the board's.
 
+
+## 11. TM3 (2026-12-21)
+
+The cutoff converter's input resistance is R73 (100 kohm) in series with TM3, the trimmer the service notes set the
+cutoff with. Its trimmed value is taken as 63 kohm, which is what the converter's calibration (§6) assumed as a
+single 163 kohm; the two are now separate so the trimmer can move (`tb303c_tm3()`, a303Plugin.md §12). The
+calibration is computed with TM3 at its trim, so the voice plays as before until the trimmer is moved. The split
+of 163 kohm into 100 + 63 is ours, to be checked against a board.

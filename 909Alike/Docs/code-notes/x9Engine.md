@@ -31,9 +31,10 @@ cymbal is rendered alone, so one played from a set takes that 1.6 dB while the o
 
 ## 4. The mix
 
-Each voice is scaled by its Level and Pan and either summed into Main or written to its own stereo output. Pan is a
-balance law, 0 dB both sides at the middle. The mix is 6 dB under the circuits' own scale (`MIX_TRIM`), so that a hit at
-full Accent stays under full scale with every Level at 0 dB.
+Each voice, after its Gain (§8), is scaled by its Level and Pan and either summed into Main or written to its own
+stereo output. Pan is a balance law, 0 dB both sides at the middle. The mix is at the circuits' own scale; GLOBAL's
+Headroom, -6 dB by default as in every Alike (owner, 2026-12-21; until then a fixed 6 dB trim here and Headroom at 0 dB), keeps a hit at
+full Accent under full scale with every Level at 0 dB.
 
 ## 5. The sample ROMs
 
@@ -42,3 +43,46 @@ the first instance looks in `~/Library/Application Support/909Alike/Samples/` fo
 `hn61256p__c42.ic62` (crash) and `hn61256p__c44.ic54` (ride), then for any 32 KB file whose name holds c43, c42 or c44.
 A dump's byte holds the code in its top six bits; the file's order is the counter's. A missing ROM leaves its voice
 silent, and the panel says so (x9Plugin.md §5).
+
+## 6. Tune, Decay and the CIRCUIT parts (2026-12-21)
+
+The extras and the CIRCUIT tab reach the circuits through three calls, each passing on only a change:
+
+- `x9_tune()`: the rim shot and clap run faster or slower than the engine's clock, ratio 0.5 to 2, as 808Alike's
+  (its x8Engine.md §6): stepped `ratio` times a frame on average and read between their last two samples. The hats
+  and cymbals are tuned by their sample clock instead (`tr909c_clock()`, tr909Circuit.md §5), which is how their
+  pitch is set on the board; the ratio is kept beside the parts so a new circuit gets it back.
+- `x9_decay()`: `tr909c_decay()` for the crash and ride (tr909Metal.md §11).
+- `x9_parts()`: the CIRCUIT dials as ratios to the board's values, through `tr909c_bd_parts()`, `_sd_parts()`,
+  `_tom_parts()` and `_rs_parts()`.
+
+All three go into the voice's settings row, so each changes the voice's signature and its sample sets are made again;
+the worker applies them to the shadow circuit before each render. A change of rate re-applies them to the new
+circuits. Events are kept in time order as they arrive, since the host's notes and the sequencer's meet in one block.
+
+## 7. Meters
+
+`x9_render()` also writes, when given a buffer, each voice's stereo pair after its Level and Pan, whether it goes to
+Main or to its own output. The plug-in meters those pairs (x9Plugin.md §6).
+
+## 8. Gain: a drive per voice (2026-12-21)
+
+Each voice goes through SynthLib's `fxVoiceDrive` (its notes, `SynthLib/Docs/code-notes/fxModules.md`, section
+fxVoiceDrive) before its Level and Pan: the plug-in's Gain (x9Plugin.md §12), a gain into a soft ceiling. It runs at the
+circuits' rate, on the voice's sum of live circuit and set, before the half-band filter, so the harmonics the ceiling
+makes above the host's half rate are filtered on the way down rather than folded back. Its anti-alias form is on.
+
+**The ceiling** is 2.0 in the voice's own units: what reaches the main output as full scale with the voice's Level at
+0 dB, centre pan, Volume at 0 dB and Headroom at its default -6 dB. A normal hit (velocity up to 100) peaks
+under 1.2 (the clap 1.12, the others 0.12 to 0.64), under the knee (0.7 of the ceiling), so Gain's middle leaves it alone; turning Gain up
+drives it into the ceiling. The ceiling sits after the sets, so moving Gain makes no new renders.
+
+**Not the module's suggested value.** The module's notes give a ceiling that comes out at 0.351 of full scale with
+Level at the top; with this mix (Level's top +6 dB, Headroom 0 dB) that is 0.175 in the voice's units, below
+the normal peak of every drum but the hats and cymbals (0.51 to 1.12), so Gain's middle would already flatten
+them, by 10 dB on the bass drum.
+
+**What its middle still changes.** With anti-alias on, the stage averages each pair of samples even where the curve is
+straight (the first-order antiderivative form), a gentle top cut at the circuits' rate: about -0.2 dB from 5 to
+10 kHz, -0.7 dB to 15 kHz and -1.4 dB to 20 kHz, and a quarter of a host sample's delay. With it off, Gain's middle
+leaves every hit sample for sample as it was, bar those that pass the knee: the accented clap (1.94 to 1.73).

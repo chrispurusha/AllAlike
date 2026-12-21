@@ -157,3 +157,11 @@ Every knob at half travel and a normal hit unless said.
 
 `tr909metal_stop()` silences a circuit at once: RUN low, asleep, the jack at 0. It stands for a new hit on the hats
 played some other way (a render made ahead), whose counter restart would have cut the ringing hat as quickly.
+
+## 11. Decay (2026-12-21)
+
+The crash's and ride's envelope is the counter's top six bits (§5), so its length is fixed by the clock. The Decay
+extra stretches it: with factor f the envelope's code is count / (512 f) in place of count / 512, so the same 64 steps
+take f times as long, capped at the last code. Longer than the board's (f > 1) the sample memory runs out first, so
+over the last eighth of the memory the code is pushed on towards the end, and the cymbal still fades to nothing before
+the counter stops. At f = 1 it is the board's law exactly. `tr909metal_decay()` sets f; 1 is the board's.

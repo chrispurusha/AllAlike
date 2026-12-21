@@ -100,9 +100,6 @@ SOURCES=(
     "$HERE/plugin/a101Plugin.c"
     "$HERE/plugin/a101Menu.c"
     "$HERE/plugin/a101Arp.c"
-    "$HERE/../303Alike/plugin/monoSeq.c"
-    "$HERE/../303Alike/plugin/monoRand.c"
-    "$HERE/../303Alike/plugin/monoSeqTab.c"
 )
 
 
@@ -123,7 +120,7 @@ if [ -n "${SYNTHLIB_RELEASE_BUILD:-}" ]; then DEFS+=(-DSYNTHLIB_RELEASE_BUILD=1)
 
 # glfw for its HEADERS ONLY - SynthLib's key and mouse constants come from them. freetype is real: the panel
 # draws its text with it, linked statically below.
-INCLUDES=(-I"$HERE/plugin" -I"$HERE/../303Alike/plugin" -I"$SL/src" -I"$SL/audio" -I"$SL/plugin" -I"$HERE/src"
+INCLUDES=(-I"$HERE/plugin" -I"$SL/src" -I"$SL/audio" -I"$SL/plugin" -I"$HERE/src"
           -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include")
 
 ARCHS=(-arch arm64 -arch x86_64)

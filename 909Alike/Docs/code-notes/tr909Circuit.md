@@ -82,7 +82,8 @@ CLOSED line as the last hit left it. A closed hit on a ringing open hat restarts
 the choke. Both DECAY pots reach both hats, as on the board. The crash and ride share their accent latch
 (`tr909metal_pair()`). Their sample memories are the caller's: `tr909c_metal_rom()` hands each its 6-bit codes, and
 without them they are silent. Their pitch is their sample clock, so `tr909c_clock()` takes a tune (`tr909c_clocked()`
-says which voices) rather than the voice being resampled.
+says which voices) rather than the voice being resampled. `tr909c_decay()` lengthens or shortens the crash's and ride's
+envelope (tr909Metal.md §11).
 
 The accent's range above a normal hit (code 21) is narrowed for these four, `METAL_ACCENT` 0.39: the anti-log pair as
 drawn gives about +20 dB at code 63 over code 21, a hit 12 dB louder than any other voice's full accent, and clipping.

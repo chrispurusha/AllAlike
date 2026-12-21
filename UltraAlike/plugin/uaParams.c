@@ -21,7 +21,7 @@
 // id, title, short title, unit, plain min, plain max, default (normalized), steps, MIDI, flags
 // the MPC build's Headroom is 0 dB (AllAlike do-mpc)
 #ifndef ALIKE_HEADROOM_DEFAULT
-#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#define ALIKE_HEADROOM_DEFAULT    (5.0 / 7.0)
 #endif
 #define HEAD_DEF                  ALIKE_HEADROOM_DEFAULT
 

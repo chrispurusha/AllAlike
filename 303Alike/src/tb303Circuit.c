@@ -96,7 +96,8 @@ static const struct {
 #define VQ9_V                (REF_V / 2.0 + VBE)                              // notes §8: Q9's emitter, R64 R65 halving the bus
 #define VR3_R                (50e3)
 #define R47_R                (10e3)
-#define R73_TM3_R            (100e3 + 63e3)                                   // R73 and TM3 near its trim
+#define R73_R                (100e3)                                          // notes §11: R73; TM3 is separate
+#define TM3_TRIM_R           (63e3)
 #define R61_R                (10e3)
 #define VR5_R                (50e3)
 #define R63_R                (220e3)
@@ -184,6 +185,15 @@ void tb303c_init(tTb303Circuit * c, double rate) {
 
     board_reset(c);
     c->noise = 0x9e3779b9u;
+    c->tm3   = TM3_TRIM_R;
+}
+
+double tb303c_tm3_trim(void) {
+    return TM3_TRIM_R;
+}
+
+void tb303c_tm3(tTb303Circuit * c, double ohms) {   // notes §11
+    c->tm3 = fmax(ohms, 0.0);
 }
 
 void tb303c_part(tTb303Circuit * c, eTbcPart part, double value) {
@@ -462,20 +472,20 @@ static double ladder(tTb303Circuit * c, double x, double hz, double k) {   // no
     return c->v[3];
 }
 
-static double cutoff_current(double u) {   // notes §8: VR3's wiper through R73 and TM3 into Q10's emitter
+static double cutoff_current(double u, double tm3) {   // notes §8: VR3's wiper through R73 and TM3 into Q10's emitter
     double a = audio_taper(u), up = R47_R + a * VR3_R, total = R47_R + VR3_R;
     double vw = VQ9_V + (VCA_RAIL - VQ9_V) * up / total, rth = up * (total - up) / total;
 
-    return fmax(vw - VQ9_V - VBE, 1e-3) / (R73_TM3_R + rth);
+    return fmax(vw - VQ9_V - VBE, 1e-3) / (R73_R + tm3 + rth);
 }
 
 static double converter_octaves(const tTb303Circuit * c, double envMod, double venv) { // notes §8: Q10 Q11, the cutoff current scaled at their base node
     double up = R61_R + envMod * VR5_R, total = R61_R + VR5_R;                         // envMod is VR5's wiper along its track
     double v5 = (venv - VQ9_V) * up / total, re = R63_R + up * (total - up) / total;
     double d    = (v5 / re + c->sweepW / (R72 + R71_R)) / (1.0 / R71_R + 1.0 / re + 1.0 / (R72 + R71_R));
-    double iLad = fmin(cutoff_current(c->in[0]) * exp(d / VT), LADDER_MAX_A);
+    double iLad = fmin(cutoff_current(c->in[0], c->tm3) * exp(d / VT), LADDER_MAX_A);
 
-    return CUTOFF_MID_OCT + log2(iLad / cutoff_current(0.5));
+    return CUTOFF_MID_OCT + log2(iLad / cutoff_current(0.5, TM3_TRIM_R));   // notes §11: the calibration is at TM3's trim
 }
 
 static double loaded_wiper(const tTb303Circuit * c) {   // notes §8: VR4A's wiper, its Thevenin into R99 and R122

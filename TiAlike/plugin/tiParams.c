@@ -29,7 +29,7 @@
 #include "tiVoices.h"
 
 #ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
-#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#define ALIKE_HEADROOM_DEFAULT    (5.0 / 7.0)
 #endif
 
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
@@ -371,7 +371,7 @@ static const char *const kRoutings[]                    = {"SER4", "SER6", "PAR4
 static const char *const kOffOn[]                       = {"OFF", "ON"};
 static const char *const kArithmetic[]                  = {"FLOAT", "FIXED"};
 static const char *const kSameNote[]                    = {"STACK", "PIANO"};
-static const char *const kHeadroom[]                    = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
+static const char *const kHeadroom[]                    = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kPressureModes[]               = {"CHANNEL", "POLY", "MPE"};
 static const char *const kModels[]                      = {"CLASSIC", "HYPER", "WAVE", "PWM", "GRAIN", "GRAIN+", "FORMANT", "FORM+"};
 static const char *const kUnison[]                      = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};

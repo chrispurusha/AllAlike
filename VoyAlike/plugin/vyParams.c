@@ -25,7 +25,7 @@
 #include "synthlibDefs.h"
 
 #ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
-#define ALIKE_HEADROOM_DEFAULT    (4.0 / 7.0) // -12 dB: vyPlugin notes §19
+#define ALIKE_HEADROOM_DEFAULT    (3.0 / 7.0) // -12 dB: vyPlugin notes §19
 #endif
 #define HEAD_DEF                  ALIKE_HEADROOM_DEFAULT
 
@@ -119,7 +119,7 @@ static const char *const kNamesArpAccent[]        = {"OFF", "LFO1", "LFO1*MODW",
 static const char *const kNamesHiss[]             = {"OFF", "ON"};
 static const char *const kNamesHwLink[]           = {"OFF", "ON"};
 static const char *const kNamesThump[]            = {"OFF", "ON"};
-static const char *const kNamesHeadroom[]         = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
+static const char *const kNamesHeadroom[]         = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kNamesSameNote[]         = {"STACK", "PIANO"};
 
 const tSynthLibParam     gVyParams[kVyParamCount] = {

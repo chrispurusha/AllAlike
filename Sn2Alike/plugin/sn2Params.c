@@ -26,7 +26,7 @@
 #include "sn2Voices.h"
 
 #ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
-#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#define ALIKE_HEADROOM_DEFAULT    (5.0 / 7.0)
 #endif
 
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
@@ -379,7 +379,7 @@ static const char *const kPolyModes[]       = {"Poly", "Mono"};
 static const char *const kEnvTriggers[]     = {"Retrigger", "Legato"};
 static const char *const kAntiAlias[]       = {"OFF", "ON"};
 static const char *const kArithmetic[]      = {"FLOAT", "FIXED"};
-static const char *const kHeadroom[]        = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
+static const char *const kHeadroom[]        = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kSameNote[]        = {"STACK", "PIANO"};
 static const tSn2Control kVoices[]          = {
     {kSn2ParamVoiceLimit, "Voices",     eSynthLibControlDial,   SN2_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,        {0, 0, 0}},    // ../Docs/panel-layout.md

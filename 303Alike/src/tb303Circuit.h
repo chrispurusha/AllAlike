@@ -62,6 +62,7 @@ typedef struct {
     double   accentVca, sweepN, sweepC, q21In, otaLp[2], v41, v42, vbe32, v72, gateV, fbX[3], q8E, c10V, c17S, sweepW;
     double   softTau, vcaCtl; // notes §10: the VCA control's rise time constant (0 off), and the control after it
     double   iMeg;            // notes §9: C62's discharge current, the last sample's
+    double   tm3;             // notes §11: the cutoff's trimmer, ohms
     uint32_t noise;
     bool     started;
 } tTb303Circuit;
@@ -72,5 +73,7 @@ void tb303c_init(tTb303Circuit * c, double rate);
 void tb303c_part(tTb303Circuit * c, eTbcPart part, double value);
 float tb303c_sample(tTb303Circuit * c, const tTbcIn * in); // one sample at the engine's rate
 void tb303c_soft(tTb303Circuit * c, double seconds);       // notes §10: the VCA opens over about this long; 0 as the board
+double tb303c_tm3_trim(void);                              // notes §11: TM3 as the service notes trim it, ohms
+void tb303c_tm3(tTb303Circuit * c, double ohms);           // the VCF Trim: TM3's resistance
 
 #endif // TB303_CIRCUIT_H

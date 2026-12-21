@@ -28,7 +28,7 @@
 #include "synthlibDefs.h"
 
 #ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
-#define ALIKE_HEADROOM_DEFAULT    (2.0 / 7.0)
+#define ALIKE_HEADROOM_DEFAULT    (5.0 / 7.0)
 #endif
 
 #ifndef ALIKE_ANTIALIAS_DEFAULT   // the MPC build: Off (AllAlike tools/do-mpc)
@@ -535,7 +535,7 @@ const uint32_t           gNl3FieldCount      = sizeof(gNl3Fields) / sizeof(gNl3F
 // notes §4: the names of each switch's positions
 static const char *const kChoiceArithmetic[] = {"FLOAT", "FIXED"};
 static const char *const kChoiceAliasing[]   = {"OFF", "ON"};
-static const char *const kChoiceHeadroom[]   = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};   // SynthLib synthlibHeadroom.h notes §1
+static const char *const kChoiceHeadroom[]   = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};   // SynthLib synthlibHeadroom.h notes §1
 static const char *const kChoiceSameNote[]   = {"STACK", "PIANO"};
 static const char *const kChoiceWave[]       = {"SAW", "PULSE", "TRI", "SINE", "NOISE", "DUAL SINE"};
 static const char *const kChoiceOffon[]      = {"OFF", "ON"};

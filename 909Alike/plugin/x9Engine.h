@@ -22,15 +22,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "fxVoiceDrive.h"
 #include "halfband.h"
 #include "sampleSets.h"
 #include "tr909Circuit.h"
 
-#define X9_VOICES    (11)   // BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD: tr909Circuit's numbers
+#define X9_VOICES    (11) // BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD: tr909Circuit's numbers
 #define X9_EVENTS    (256)
-#define X9_PARTS     (4)   // notes §6: the most parts a voice's CIRCUIT dials reach
+#define X9_PARTS     (4)  // notes §6: the most parts a voice's CIRCUIT dials reach
 
-typedef struct {   // notes §6: a voice run faster or slower than the host's clock
+typedef struct {          // notes §6: a voice run faster or slower than the host's clock
     double ratio, phase;
     float  prev, cur;
 } tX9Vari;
@@ -41,12 +42,14 @@ typedef struct {
     int           over;
     tHalfband     hb[X9_VOICES];
     double        knob[X9_VOICES][3];
-    double        accent;                // 0..1: how far over a normal step full velocity reaches
-    tX9Vari       vari[X9_VOICES];       // notes §6: the Tune extras, or a hat's clock
-    double        decay[X9_VOICES];      // the Decay extras' factors
-    double        part[X9_VOICES][X9_PARTS];   // and the parts' ratios to the board's
+    double        accent;                    // 0..1: how far over a normal step full velocity reaches
+    tX9Vari       vari[X9_VOICES];           // notes §6: the Tune extras, or a hat's clock
+    double        decay[X9_VOICES];          // the Decay extras' factors
+    double        part[X9_VOICES][X9_PARTS]; // and the parts' ratios to the board's
+    tFxVoiceDrive drive[X9_VOICES];          // notes §8: each voice's Gain, before its Level
+    int           gain[X9_VOICES];           // the panel's 0..255
     float         gainL[X9_VOICES], gainR[X9_VOICES];
-    uint16_t      own;                   // voices sent to their own outputs
+    uint16_t      own;                       // voices sent to their own outputs
     struct {
         uint32_t offset;
         uint8_t  key, velocity;
@@ -69,6 +72,7 @@ uint32_t x9_latency(const tX9Engine * e);                                 // hos
 void x9_knobs(tX9Engine * e, int voice, double a, double b, double c);    // tr909c_knobs()'s, 0..1
 void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own); // pan 0..1, 0.5 the middle
 void x9_accent(tX9Engine * e, double accent);
+void x9_gain(tX9Engine * e, int voice, int gain);                         // notes §8: the panel's 0..255, 128 unity
 void x9_sample_sets(tX9Engine * e, bool on);
 void x9_tune(tX9Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
 void x9_decay(tX9Engine * e, int voice, double factor);                   // the cymbals'

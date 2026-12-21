@@ -15,6 +15,7 @@
  */
 // Notes: Docs/code-notes/x9Plugin.md - "// notes §k" refers there.
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -27,6 +28,7 @@
 #include "utilsGraphics.h"
 
 #include "synthlibPresetBar.h"
+#include "buttonPress.h"
 #include "drumSeqGrid.h"
 
 #include "x9Plugin.h"
@@ -38,34 +40,34 @@
 #define COUNT(a)           ((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 #define KNOB(id, label)    {id, label, eSynthLibControlDial, 255, 0.0, 1.0, "%.0f", NULL, {0, 0, 0}}
-#define MIX(id)            KNOB(id ## Level, "Level"), KNOB(id ## Pan, "Pan")   // notes §1: after the drum's own knobs
+#define MIX(id)            KNOB(id ## Gain, "Gain"), KNOB(id ## Level, "Level"), KNOB(id ## Pan, "Pan")   // notes §1, §12: after the drum's own knobs
 
 // ---- The panel - notes §1 ---------------------------------------------------------------------------------------
 
-static const tSynthLibControl kBd[]            = {KNOB(kBdTune, "Tune"), KNOB(kBdAttack, "Attack"), KNOB(kBdDecay, "Decay"), MIX(kBd)};
-static const tSynthLibControl kSd[]            = {KNOB(kSdTune, "Tune"), KNOB(kSdTone, "Tone"), KNOB(kSdSnappy, "Snappy"), MIX(kSd)};
-static const tSynthLibControl kLt[]            = {KNOB(kLtTune, "Tune"), KNOB(kLtDecay, "Decay"), MIX(kLt)};
-static const tSynthLibControl kMt[]            = {KNOB(kMtTune, "Tune"), KNOB(kMtDecay, "Decay"), MIX(kMt)};
-static const tSynthLibControl kHt[]            = {KNOB(kHtTune, "Tune"), KNOB(kHtDecay, "Decay"), MIX(kHt)};
-static const tSynthLibControl kRs[]            = {KNOB(kRsTune, "Tune"), MIX(kRs)};   // notes §1: the extras darker
-static const tSynthLibControl kCp[]            = {KNOB(kCpTune, "Tune"), MIX(kCp)};
-static const tSynthLibControl kCh[]            = {KNOB(kChTune, "Tune"), KNOB(kChDecay, "Decay"), MIX(kCh)};
-static const tSynthLibControl kOh[]            = {KNOB(kOhTune, "Tune"), KNOB(kOhDecay, "Decay"), MIX(kOh)};
-static const tSynthLibControl kCr[]            = {KNOB(kCrTune, "Tune"), KNOB(kCrDecay, "Decay"), MIX(kCr)};
-static const tSynthLibControl kRd[]            = {KNOB(kRdTune, "Tune"), KNOB(kRdDecay, "Decay"), MIX(kRd)};
-static const tSynthLibControl kMaster[]        = {KNOB(kAccent, "Accent"), KNOB(kVolume, "Volume")};
+static const tSynthLibControl kBd[]                  = {KNOB(kBdTune, "Tune"), KNOB(kBdAttack, "Attack"), KNOB(kBdDecay, "Decay"), MIX(kBd)};
+static const tSynthLibControl kSd[]                  = {KNOB(kSdTune, "Tune"), KNOB(kSdTone, "Tone"), KNOB(kSdSnappy, "Snappy"), MIX(kSd)};
+static const tSynthLibControl kLt[]                  = {KNOB(kLtTune, "Tune"), KNOB(kLtDecay, "Decay"), MIX(kLt)};
+static const tSynthLibControl kMt[]                  = {KNOB(kMtTune, "Tune"), KNOB(kMtDecay, "Decay"), MIX(kMt)};
+static const tSynthLibControl kHt[]                  = {KNOB(kHtTune, "Tune"), KNOB(kHtDecay, "Decay"), MIX(kHt)};
+static const tSynthLibControl kRs[]                  = {KNOB(kRsTune, "Tune"), MIX(kRs)}; // notes §1: the extras darker
+static const tSynthLibControl kCp[]                  = {KNOB(kCpTune, "Tune"), MIX(kCp)};
+static const tSynthLibControl kCh[]                  = {KNOB(kChTune, "Tune"), KNOB(kChDecay, "Decay"), MIX(kCh)};
+static const tSynthLibControl kOh[]                  = {KNOB(kOhTune, "Tune"), KNOB(kOhDecay, "Decay"), MIX(kOh)};
+static const tSynthLibControl kCr[]                  = {KNOB(kCrTune, "Tune"), KNOB(kCrDecay, "Decay"), MIX(kCr)};
+static const tSynthLibControl kRd[]                  = {KNOB(kRdTune, "Tune"), KNOB(kRdDecay, "Decay"), MIX(kRd)};
+static const tSynthLibControl kMaster[]              = {KNOB(kAccent, "Accent"), KNOB(kVolume, "Volume")};
 
 #define OUT(id, label)    {id, label, eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOutNames, {0, 0, 0}}
 
-static const char *const      kOutNames[]      = {"MAIN", "OWN"};
-static const tSynthLibControl kOutputs[]       = {   // notes §3
+static const char *const      kOutNames[]            = {"MAIN", "OWN"};
+static const tSynthLibControl kOutputs[]             = { // notes §3
     OUT(kBdOut, "BD"), OUT(kSdOut, "SD"), OUT(kLtOut, "LT"), OUT(kMtOut, "MT"),    OUT(kHtOut, "HT"),   OUT(kRsOut, "RS"),
     OUT(kCpOut, "CP"), OUT(kChOut, "CH"), OUT(kOhOut, "OH"), OUT(kCrOut, "CRASH"), OUT(kRdOut, "RIDE"),
 };
 
-static const char *const      kHeadroomNames[] = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};
-static const char *const      kSetNames[]      = {"Off", "On"};
-static const tSynthLibControl kGlobal[]        = {
+static const char *const      kHeadroomNames[]       = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
+static const char *const      kSetNames[]            = {"Off", "On"};
+static const tSynthLibControl kGlobal[]              = {
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
 };
@@ -75,57 +77,59 @@ static const tSynthLibControl kGlobal[]        = {
 #define COLOUR_METAL     {0.55, 0.75, 0.90}
 #define COLOUR_MASTER    {0.80, 0.80, 0.80}
 
-static const tSynthLibSection kVoices[]        = { // notes §1: the TR-909's panel order
+static const tSynthLibSection kVoices[]              = { // notes §1: the TR-909's panel order, four rows
     {"BASS DRUM",  COLOUR_DRUM,   kBd,     COUNT(kBd),     false, {0, 0, 0}, NULL},
-    {"SNARE DRUM", COLOUR_DRUM,   kSd,     COUNT(kSd),     false, {0, 0, 0}, NULL},
+    {"SNARE DRUM", COLOUR_DRUM,   kSd,     COUNT(kSd),     true,  {0, 0, 0}, NULL},
     {"LOW TOM",    COLOUR_TOM,    kLt,     COUNT(kLt),     false, {0, 0, 0}, NULL},
     {"MID TOM",    COLOUR_TOM,    kMt,     COUNT(kMt),     false, {0, 0, 0}, NULL},
     {"HI TOM",     COLOUR_TOM,    kHt,     COUNT(kHt),     true,  {0, 0, 0}, NULL},
     {"RIM SHOT",   COLOUR_DRUM,   kRs,     COUNT(kRs),     false, {0, 0, 0}, NULL},
     {"HAND CLAP",  COLOUR_DRUM,   kCp,     COUNT(kCp),     false, {0, 0, 0}, NULL},
-    {"CLOSED HAT", COLOUR_METAL,  kCh,     COUNT(kCh),     true,  {0, 0, 0}, NULL},
-    {"OPEN HAT",   COLOUR_METAL,  kOh,     COUNT(kOh),     false, {0, 0, 0}, NULL},
+    {"CLOSED HAT", COLOUR_METAL,  kCh,     COUNT(kCh),     false, {0, 0, 0}, NULL},
+    {"OPEN HAT",   COLOUR_METAL,  kOh,     COUNT(kOh),     true,  {0, 0, 0}, NULL},
     {"CRASH",      COLOUR_METAL,  kCr,     COUNT(kCr),     false, {0, 0, 0}, NULL},
     {"RIDE",       COLOUR_METAL,  kRd,     COUNT(kRd),     false, {0, 0, 0}, NULL},
     {"MASTER",     COLOUR_MASTER, kMaster, COUNT(kMaster), false, {0, 0, 0}, NULL},
 };
-static const tSynthLibSection kGlobals[]       = {
+static const tSynthLibSection kGlobals[]             = {
     {"OUTPUTS", COLOUR_MASTER,      kOutputs, COUNT(kOutputs), true,  {0, 0, 0}, NULL},
     {"PLUG-IN", RGB_SECTION_PLUGIN, kGlobal,  COUNT(kGlobal),  false, {0, 0, 0}, NULL},
 };
 #define PLAIN(id, label, steps, lo, step)    {id, label, eSynthLibControlDial, steps, lo, step, "%.0f", NULL, {0, 0, 0}}
 
-static const char *const      kOffOn[]         = {"OFF", "ON"};
-static const char *const      kScales[]        = {"1/16", "1/32", "1/8T", "1/16T"};
-static const tSynthLibControl kSequencer[]     = {   // notes §8
+static const char *const      kOffOn[]               = {"OFF", "ON"};
+static const char *const      kScales[]              = {"1/16", "1/32", "1/8T", "1/16T"};
+static const tSynthLibControl kSequencer[]           = { // notes §8
     {kSeqSync,  "Sync",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn,  {0, 0, 0}},
     {kSeqScale, "Scale", eSynthLibControlChoice, 3, 0.0, 1.0, NULL, kScales, {0, 0, 0}},
     PLAIN(kSeqShuffle, "Shuffle", 25, 50.0, 1.0), PLAIN(kSeqFlam, "Flam", 45, 5.0, 1.0), PLAIN(kSeqAccent, "Accent", 100, 0.0, 1.0),
 };
-static const tSynthLibControl kRandomize[]     = {   // notes §9: GEN and MOD's
+static const tSynthLibControl kRandomize[]           = { // notes §9: GEN and MOD's
     PLAIN(kRndDensity, "Density", 100, 0.0, 1.0), PLAIN(kRndVariation, "Variation", 100, 0.0, 1.0),
     PLAIN(kRndAccents, "Accents", 100, 0.0, 1.0), PLAIN(kRndSoft,      "Soft",      100, 0.0, 1.0),
     PLAIN(kRndRolls,   "Rolls",   100, 0.0, 1.0),
 };
-static const tSynthLibSection kSeqPage[]       = {
-    {"SEQUENCER", COLOUR_MASTER,      kSequencer, COUNT(kSequencer), false, {0, 0, 0}, NULL},
-    {"RANDOMIZE", {0.90, 0.45, 0.35}, kRandomize, COUNT(kRandomize), false, {0, 0, 0}, NULL},
+static const tSynthLibSection kSeqPage[]             = {
+    {"SEQUENCER", COLOUR_MASTER, kSequencer, COUNT(kSequencer), false,      {0, 0, 0}, NULL},
+    {"RANDOMIZE", {0.90,               0.45,             0.35}, kRandomize, COUNT(kRandomize), false,{0, 0, 0}, NULL},
 };
-static const tSynthLibControl kBdParts[]       = {KNOB(kBdC14, "C14"), KNOB(kBdC14 + 1, "R59"), KNOB(kBdC14 + 2, "C9"), KNOB(kBdC14 + 3, "C8")};
-static const tSynthLibControl kSdParts[]       = {KNOB(kBdC14 + 4, "C69"), KNOB(kBdC14 + 5, "C71")};
-static const tSynthLibControl kLtParts[]       = {KNOB(kBdC14 + 6, "C18"), KNOB(kBdC14 + 7, "C19"), KNOB(kBdC14 + 8, "C20")};
-static const tSynthLibControl kMtParts[]       = {KNOB(kBdC14 + 9, "C32"), KNOB(kBdC14 + 10, "C33"), KNOB(kBdC14 + 11, "C34")};
-static const tSynthLibControl kHtParts[]       = {KNOB(kBdC14 + 12, "C97"), KNOB(kBdC14 + 13, "C102"), KNOB(kBdC14 + 14, "C103")};
-static const tSynthLibControl kRsParts[]       = {KNOB(kBdC14 + 15, "C112"), KNOB(kBdC14 + 16, "C115"), KNOB(kBdC14 + 17, "C117")};
-static const tSynthLibSection kCircuit[]       = {   // notes §11
-    {"BASS DRUM: VCO, ENV",  COLOUR_DRUM, kBdParts, COUNT(kBdParts), false, {0, 0, 0}, NULL},
-    {"SNARE DRUM: VCOS",           COLOUR_DRUM, kSdParts, COUNT(kSdParts), false, {0, 0, 0}, NULL},
-    {"RIM SHOT: RESONATORS",       COLOUR_DRUM, kRsParts, COUNT(kRsParts), false, {0, 0, 0}, NULL},
-    {"LOW TOM: VCOS",  COLOUR_TOM,  kLtParts, COUNT(kLtParts), true,  {0, 0, 0}, NULL},
-    {"MID TOM: VCOS",  COLOUR_TOM,  kMtParts, COUNT(kMtParts), false, {0, 0, 0}, NULL},
-    {"HI TOM: VCOS",   COLOUR_TOM,  kHtParts, COUNT(kHtParts), false, {0, 0, 0}, NULL},
+#define BOARD(drum)    {kCircuitReset, "Reset", eSynthLibControlCustom, 1, 0.0, 1.0, NULL, (const char *const[]){"BOARD", drum}, {0, 0, 0}} // notes §11
+
+static const tSynthLibControl kBdParts[]             = {BOARD("BD"), KNOB(kBdC14, "C14"), KNOB(kBdC14 + 1, "R59"), KNOB(kBdC14 + 2, "C9"), KNOB(kBdC14 + 3, "C8")};
+static const tSynthLibControl kSdParts[]             = {BOARD("SD"), KNOB(kBdC14 + 4, "C69"), KNOB(kBdC14 + 5, "C71")};
+static const tSynthLibControl kLtParts[]             = {BOARD("LT"), KNOB(kBdC14 + 6, "C18"), KNOB(kBdC14 + 7, "C19"), KNOB(kBdC14 + 8, "C20")};
+static const tSynthLibControl kMtParts[]             = {BOARD("MT"), KNOB(kBdC14 + 9, "C32"), KNOB(kBdC14 + 10, "C33"), KNOB(kBdC14 + 11, "C34")};
+static const tSynthLibControl kHtParts[]             = {BOARD("HT"), KNOB(kBdC14 + 12, "C97"), KNOB(kBdC14 + 13, "C102"), KNOB(kBdC14 + 14, "C103")};
+static const tSynthLibControl kRsParts[]             = {BOARD("RS"), KNOB(kBdC14 + 15, "C112"), KNOB(kBdC14 + 16, "C115"), KNOB(kBdC14 + 17, "C117")};
+static const tSynthLibSection kCircuit[]             = { // notes §11
+    {"BASS DRUM: VCO, ENVELOPES", COLOUR_DRUM, kBdParts, COUNT(kBdParts), false, {0, 0, 0}, NULL},
+    {"SNARE: VCOS",               COLOUR_DRUM, kSdParts, COUNT(kSdParts), false, {0, 0, 0}, NULL},
+    {"RIM SHOT: BRIDGED-T",       COLOUR_DRUM, kRsParts, COUNT(kRsParts), false, {0, 0, 0}, NULL},
+    {"LOW TOM: VCOS",             COLOUR_TOM,  kLtParts, COUNT(kLtParts), true,  {0, 0, 0}, NULL},
+    {"MID TOM: VCOS",             COLOUR_TOM,  kMtParts, COUNT(kMtParts), false, {0, 0, 0}, NULL},
+    {"HI TOM: VCOS",              COLOUR_TOM,  kHtParts, COUNT(kHtParts), false, {0, 0, 0}, NULL},
 };
-static const tSynthLibPage    kPages[]         = {
+static const tSynthLibPage    kPages[]               = {
     {"909",     kVoices,  COUNT(kVoices) },
     {"SEQ",     kSeqPage, COUNT(kSeqPage)},
     {"CIRCUIT", kCircuit, COUNT(kCircuit)},
@@ -134,19 +138,22 @@ static const tSynthLibPage    kPages[]         = {
 
 // ---- The SEQ tab - notes §8 ------------------------------------------------------------------------------------
 
-static const char *const kTrackNames[X9_TRACKS] = {
+static const char *const      kTrackNames[X9_TRACKS] = {
     "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM SHOT", "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CRASH", "RIDE",
 };
-static const eDrRole     kRoles[X9_TRACKS]      = {
+static const eDrRole          kRoles[X9_TRACKS]      = {
     eDrKick, eDrSnare, eDrTom, eDrTom, eDrTom, eDrRim, eDrClap, eDrClosedHat, eDrOpenHat, eDrCrash, eDrRide,
 };
-static const uint8_t     kClipKeys[X9_TRACKS]   = X9_TRACK_KEYS;
-static const tDsGrid     kGrid                  = {
+static const uint8_t          kClipKeys[X9_TRACKS]   = X9_TRACK_KEYS;
+static const tDsGrid          kGrid                  = {
     kTrackNames, X9_TRACKS, X9_CANVAS_W, X9_CANVAS_H, 1u, kRoles, kRndDensity, kMute0, kClipKeys, "909Alike", x9_seq, x9_rand,
 };
 
 static tRgb panel_colour(uint32_t paramId, tRgb colour) {   // notes §1: the extras darker
-    return ((paramId >= kRsTune) && (paramId <= kRdDecay)) ? (tRgb){colour.red * 0.6, colour.green * 0.6, colour.blue * 0.6} : colour;
+    return ((paramId >= kRsTune) && (paramId <= kRdDecay)) ? (tRgb){
+        colour.red * 0.6, colour.green * 0.6, colour.blue * 0.6
+    }
+                                                                                                                             : colour;
 }
 
 static void draw_top(void * user) {   // notes §5, §6: the meters, the preset bar; no sample ROMs, no hats or cymbals
@@ -168,6 +175,67 @@ static void draw_beside(void * user, uint32_t paramId, tRectangle column) {   //
 
 static bool panel_units(uint32_t paramId, const double * values, char * out, size_t len) {
     return x9_dial_text(paramId, values[paramId], out, len);
+}
+
+// ---- CIRCUIT's BOARD buttons - notes §11 ----------------------------------------------------------------------
+
+#define RESET_H       (14.0)                                        // the tabs' height and text
+#define RESET_STEP    (RESET_H + (2.0 * DRAW_BUTTON_MARGIN) + 6.0)  // a button and the tabs' gap
+
+static tRectangle reset_rect(double x, double w, tRectangle dial) { // in the dial's place
+    return (tRectangle){{
+                            x, dial.coord.y + (dial.size.h / 2.0) - (RESET_STEP / 2.0) + DRAW_BUTTON_MARGIN
+                        }, {
+                            w - 12.0, RESET_H
+                        }
+    };
+}
+
+static void drum_parts(const tSynthLibControl * c, uint32_t * first, uint32_t * last) {   // a button's parts
+    static const struct {
+        const char * drum;
+        uint32_t     first, last;
+    } kDrums[] = {{"BD", kBdC14,     kBdC14 + 3 }, {"SD", kBdC14 + 4,  kBdC14 + 5 }, {"LT", kBdC14 + 6,  kBdC14 + 8},
+                  {"MT", kBdC14 + 9, kBdC14 + 11}, {"HT", kBdC14 + 12, kBdC14 + 14}, {"RS", kBdC14 + 15, kPartLast }};
+
+    *first = 1;
+    *last  = 0;
+
+    for (size_t i = 0; i < sizeof(kDrums) / sizeof(kDrums[0]); i++) {
+        if (strcmp(c->names[1], kDrums[i].drum) == 0) {
+            *first = kDrums[i].first;
+            *last  = kDrums[i].last;
+        }
+    }
+}
+
+static void draw_reset(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tRgb colour) {   // lit while every part is the board's
+    uint32_t first, last;
+    bool     board = true;
+
+    drum_parts(c, &first, &last);
+
+    for (uint32_t id = first; id <= last; id++) {
+        board = board && (lround(synthlib_plugin_param_value(user, id) * 255.0) == 128);
+    }
+
+    synthlib_panel_ui_fitted_button(reset_rect(x, w, dial), c->names[0], board ? colour : synthlib_button_off_colour(colour), (tRgb){0.0, 0.0, 0.0});
+}
+
+static bool release_reset(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tCoord at) {
+    tRectangle r = reset_rect(x, w, dial);
+    uint32_t   first, last;
+
+    if ((at.x < r.coord.x) || (at.x > r.coord.x + r.size.w) || (at.y < r.coord.y) || (at.y > r.coord.y + r.size.h)) {
+        return false;
+    }
+    drum_parts(c, &first, &last);
+
+    for (uint32_t id = first; id <= last; id++) {
+        synthlib_panel_ui_edit(user, id, 128.0 / 255.0);
+    }
+
+    return true;
 }
 
 // ---- The preset bar - notes §7 ---------------------------------------------------------------------------------
@@ -192,14 +260,14 @@ static void bar_set_current(void * user, const tSlpDesc * d, int slot) {
 
 static void bar_read_extra(void * user, const tSlpDesc * d, void * extra) {
     (void)d;
-    memcpy(extra, dsp_lock(x9_seq(user)), sizeof(tDsPattern));
-    dsp_unlock(x9_seq(user), false);
+    memcpy(extra, dsq_lock(x9_seq(user)), sizeof(tDsPattern));
+    dsq_unlock(x9_seq(user), false);
 }
 
 static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra) {
     (void)d;
-    memcpy(dsp_lock(x9_seq(user)), extra, sizeof(tDsPattern));
-    dsp_unlock(x9_seq(user), true);
+    memcpy(dsq_lock(x9_seq(user)), extra, sizeof(tDsPattern));
+    dsq_unlock(x9_seq(user), true);
 }
 
 static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
@@ -242,11 +310,12 @@ static void action_panel_help(int index) {
                "909Alike plays every drum from circuits simulated from the TR-909's service notes: its schematics "
                "and parts, run sample by sample. The hats and cymbals are circuits too, around the sample memories "
                "the TR-909 reads; see Sample ROMs.\n\n"
-               "909: each drum's own knobs, then its Level and Pan; MASTER's Accent and Volume last. The knobs read "
+               "909: each drum's own knobs, then its Gain, Level and Pan; MASTER's Accent and Volume last. The knobs read "
                "0 to 10 as the TR-909's are marked. Level is 0 dB at about seven tenths of its travel. The hats are "
                "one circuit, as on the TR-909: either hat cuts the other, and both Decay knobs reach both hats.\n\n"
-               "Keys follow the General MIDI drum map: 36 the bass drum, 38 the snare, 37 the rim shot, 39 the clap, "
-               "41/45/48 the toms, 42 and 46 the hats, 49 the crash and 51 the ride. Velocity is each hit's level up "
+               "Keys follow the General MIDI drum map: 36 and 35 the bass drum, 38 and 40 the snare, 37 the rim shot, "
+               "39 the clap, 41/43, 45/47 and 48/50 the toms, 42 and 44 the closed hat, 46 the open hat, 49 the crash "
+               "(52, 55 and 57 too) and 51 the ride (53 and 59 too). Velocity is each hit's level up "
                "to 100, a normal step; above it the hit is accented, by as much as Accent says at 127.\n\n"
                "GLOBAL: OUTPUTS sends a drum to its own output in place of the main mix, after its Level and Pan "
                "and before the Volume; a host that does not read that output keeps the drum in the mix. Headroom "
@@ -273,12 +342,18 @@ static void action_rom_help(int index) {
 
 static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
     (void)index;
-    show_alert("Circuit, Presets, Meters",
+    show_alert("Gain, Circuit, Presets, Meters",
+               "Gain, on the 909 tab, drives each drum into a soft ceiling before its Level: at 0.0 dB, the "
+               "middle, a normal hit plays as it is; turned up, the hit grows louder until its peaks reach the "
+               "ceiling (full scale at the main output with Level at 0 dB), then rounds and flattens them. The "
+               "dial's dB are the drive's own scale: the gain is twice that, up to about +40 dB. Moving Gain makes "
+               "no new Sample Sets renders: it acts on them as on the circuit.\n\n"
                "The darker knobs on the 909 tab are additions: Tune on the rim shot, clap and hats (an octave either "
                "way; the hats by their clock) and Decay on the crash and ride (a quarter to four times as long).\n\n"
                "CIRCUIT: the parts that set each drum's pitch and shape, named and valued as in the service notes; "
-               "turn one to fit a different value, a quarter to four times the board's.\n\n"
-                              "The preset bar: Kit saves and loads the drums' sound; Pat the pattern. A host's program change loads "
+               "turn one to fit a different value, a quarter to four times the board's, the dial's middle. Each "
+               "drum's BOARD is lit while all its parts are the board's, and a click puts them back.\n\n"
+               "The preset bar: Kit saves and loads the drums' sound; Pat the pattern. A host's program change loads "
                "that Kit. Presets has the same commands.\n\n"
                "The meters top right show the main output; CLIP lights for a while when it reaches full scale. "
                "On GLOBAL, each drum's meter is under its MAIN/OWN.\n\n"
@@ -313,7 +388,7 @@ static void open_help_menu(tCoord anchor) {
         "The Panel...", (tRgb)RGB_GREY_3, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
+        "Gain, Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
         "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
@@ -355,14 +430,16 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .pageCount   = COUNT(kPages),
     .menuBar     = kMenuBar,
     .hooks       = {
-        .units      = panel_units,
-        .drawBefore = draw_top,
-        .drawBeside = draw_beside,
-        .colour     = panel_colour,
-        .drawAfter  = draw_grid,
-        .press      = press_top,
-        .release    = release_top,
-        .key        = key_top,
+        .units          = panel_units,
+        .drawBefore     = draw_top,
+        .drawBeside     = draw_beside,
+        .colour         = panel_colour,
+        .drawAfter      = draw_grid,
+        .drawControl    = draw_reset,
+        .releaseControl = release_reset,
+        .press          = press_top,
+        .release        = release_top,
+        .key            = key_top,
     },
 };
 

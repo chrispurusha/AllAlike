@@ -2,7 +2,7 @@
 
 - R35 and R31 (the MODULATOR's thresholds) are not printed: 47k taken (sh101Circuit.md §9); confirm on a board
 - VR15's bottom: drawn on the bus; on ground the 2 OCT pulse sub would be about 4 dB louder (sh101Circuit.md §12)
-- R196: as drawn or on S6's ENV contact (sh101Circuit.md §8)
+- R196: as drawn or on S6's ENV contact (sh101Circuit.md §8); a CIRCUIT switch since 12-21, Drawn by default
 - ENV GEN's rail: 14.4 V taken from the drawn symbol (sh101Circuit.md §7)
 - ENV LFO trigger: which half of the square opens the gate (sh101Circuit.md §18)
 - The ENV slider's depth into the VCF, 10 octaves at full as drawn; check against a board (sh101Circuit.md §17)
@@ -13,10 +13,14 @@
 - Factory sounds and patterns of our own (both preset lists open empty)
 - Hear the voice against a real SH-101 if one is to hand
 - VCF MOD depth: check VR20's law and R191 (±4.9 octaves at full with the triangle, notes §17) and the resonance under fast cutoff modulation; a resonant lead with deep VCF MOD is where it shows
-- Help (owner 2026-12-21): the panel's Help menu has Playing, The Panel, The Arpeggio, The Sequencer and The Randomizer; still to come, a user's guide: each control, presets, the sequencer; shared layout across 101Alike, 303Alike, 808Alike and 909Alike
+- Help (owner 2026-12-21): the panel's Help menu has Playing, The Panel, The Arpeggio, The Sequencer, The Randomizer and The Effects; still to come, a user's guide: each control, presets, the sequencer; shared layout across 101Alike, 303Alike, 808Alike and 909Alike
 - Anti-alias switch (every Alike's standing order): Off would run the voice at the host's rate with no latency; check the voice at 44.1/48 kHz first
 - Hear the plug-in in a host: portamento modes, ENV triggers, the bender and mod wheel depths, the output level
 - Hear the arpeggio, Hold and the sustain pedal in a host; the first note at once versus waiting for the grid (a101Arp.md §2)
-- Sequencer accent on the 101: velocity 120 heard only through Vel VCF / Vel VCA, both Off by default - decide whether accent should open them by itself
+- Sequencer accent on the 101: velocity 120 heard through VELOCITY and TB-303 Accent, all Off by default - decide whether accent should open them by itself
+- Key priority: last note (ours) or lowest note first, as some describe the instrument - decide
+- TB-303 Slide/Accent laws (a101Plugin.md §13) and Scatter's step order (a101Arp.md §5) are first guesses; tune by ear
+- Effects: hear Tone, Crusher, Delay and Reverb in a host
+- Anti-alias switch: the VCO is band-limited and the voice runs at twice the rate below 88.2 kHz, so there is no aliasing to switch; revisit if the filter's tanh is heard
 - Velocity laws (a101Plugin.md §12): 2 on the Freq scale and 30 dB at full amount are first guesses; tune by ear
 - The SH-101's own sequencer (100 notes, key-transpose) is not reproduced; ours is 303Alike's

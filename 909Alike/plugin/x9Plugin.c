@@ -27,6 +27,7 @@
 #include "synthlibLevels.h"
 #include "x9Plugin.h"
 #include "x9Engine.h"
+#include "fxVoiceDrive.h"
 
 #define DIAL(id, title, shortTitle, at) \
    {id, title, shortTitle, eSynthLibUnitGeneric, 0.0, 255.0, (at) / 255.0, 255, SYNTHLIB_MIDI_NONE, 0}
@@ -35,46 +36,55 @@
 #define UNITY    (180)   // notes §2: a Level's 0 dB
 #define PLAIN(id, title, shortTitle, unit, lo, hi, at, flags) \
    {id, title, shortTitle, unit, lo, hi, ((at) - (lo)) / ((hi) - (lo)), (int32_t)((hi) - (lo)), SYNTHLIB_MIDI_NONE, flags}
-#define RND(id, title, at)          PLAIN(id, "Random " title, title, eSynthLibUnitPercent, 0.0, 100.0, at, 0)
-#define MUTE(n, what)               LIST(kMute0 + n, "Mute " what, "Mute", 1, 0), LIST(kSolo0 + n, "Solo " what, "Solo", 1, 0)
-#define PART(n, voice, title)       DIAL(kBdC14 + n, voice " " title, title, 128)
+#define RND(id, title, at)       PLAIN(id, "Random " title, title, eSynthLibUnitPercent, 0.0, 100.0, at, 0)
+#define MUTE(n, what)            LIST(kMute0 + n, "Mute " what, "Mute", 1, 0), LIST(kSolo0 + n, "Solo " what, "Solo", 1, 0)
+#define PART(n, voice, title)    DIAL(kBdC14 + n, voice " " title, title, 128)
 
 static const tSynthLibParam gParams[kParamCount] = {
-    DIAL(kBdTune,   "BD Tune",  "Tune",       128), DIAL(kBdAttack, "BD Attack",      "Attack",        128), DIAL(kBdDecay,  "BD Decay",  "Decay",         128), DIAL(kBdLevel, "BD Level", "Level", UNITY),      DIAL(kBdPan, "BD Pan", "Pan", 128),
-    DIAL(kSdTune,   "SD Tune",  "Tune",       128), DIAL(kSdTone,   "SD Tone",        "Tone",          128), DIAL(kSdSnappy, "SD Snappy", "Snappy",        128), DIAL(kSdLevel, "SD Level", "Level", UNITY),      DIAL(kSdPan, "SD Pan", "Pan", 128),
-    DIAL(kLtTune,   "LT Tune",  "Tune",       128), DIAL(kLtDecay,  "LT Decay",       "Decay",         128), DIAL(kLtLevel,  "LT Level",  "Level",     UNITY),   DIAL(kLtPan,   "LT Pan",   "Pan",          128),
-    DIAL(kMtTune,   "MT Tune",  "Tune",       128), DIAL(kMtDecay,  "MT Decay",       "Decay",         128), DIAL(kMtLevel,  "MT Level",  "Level",     UNITY),   DIAL(kMtPan,   "MT Pan",   "Pan",          128),
-    DIAL(kHtTune,   "HT Tune",  "Tune",       128), DIAL(kHtDecay,  "HT Decay",       "Decay",         128), DIAL(kHtLevel,  "HT Level",  "Level",     UNITY),   DIAL(kHtPan,   "HT Pan",   "Pan",          128),
-    DIAL(kRsLevel,  "RS Level", "Level",    UNITY), DIAL(kRsPan,    "RS Pan",         "Pan",           128),
-    DIAL(kCpLevel,  "CP Level", "Level",    UNITY), DIAL(kCpPan,    "CP Pan",         "Pan",           128),
-    DIAL(kChDecay,  "CH Decay", "Decay",      128), DIAL(kChLevel,  "CH Level",       "Level",       UNITY), DIAL(kChPan,    "CH Pan",    "Pan",           128),
-    DIAL(kOhDecay,  "OH Decay", "Decay",      128), DIAL(kOhLevel,  "OH Level",       "Level",       UNITY), DIAL(kOhPan,    "OH Pan",    "Pan",           128),
-    DIAL(kCrTune,   "CR Tune",  "Tune",       128), DIAL(kCrLevel,  "CR Level",       "Level",       UNITY), DIAL(kCrPan,    "CR Pan",    "Pan",           128),
-    DIAL(kRdTune,   "RD Tune",  "Tune",       128), DIAL(kRdLevel,  "RD Level",       "Level",       UNITY), DIAL(kRdPan,    "RD Pan",    "Pan",           128),
-    DIAL(kAccent,   "Accent",   "Accent",     128), DIAL(kVolume,   "Volume",         "Volume",      UNITY),
-    LIST(kBdOut,    "BD Out",   "Out",           1,             0), LIST(kSdOut,      "SD Out",      "Out",               1,          0), LIST(kLtOut, "LT Out", "Out",                  1,      0), LIST(kMtOut, "MT Out",    "Out",        1,   0),LIST(kHtOut,"HT Out", "Out", 1, 0), LIST(kRsOut, "RS Out", "Out", 1, 0), LIST(kCpOut, "CP Out", "Out", 1, 0), LIST(kChOut, "CH Out", "Out", 1, 0), LIST(kOhOut, "OH Out", "Out", 1, 0), LIST(kCrOut, "CR Out", "Out", 1, 0), LIST(kRdOut, "RD Out", "Out", 1, 0),
-    LIST(kHeadroom, "Headroom", "Headroom",      7,             0), LIST(kSampleSets, "Sample Sets", "Sets",              1,          1),
-    PLAIN(kProgram, "Program", "Program", eSynthLibUnitGeneric, 0.0, 127.0, 0.0, SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE),
-    LIST(kSeqSync, "Seq Sync", "Sync", 1, 1), LIST(kSeqScale, "Seq Scale", "Scale", 3, 0),
-    PLAIN(kSeqShuffle, "Seq Shuffle", "Shuffle", eSynthLibUnitPercent, 50.0, 75.0, 50.0, 0),
-    PLAIN(kSeqFlam, "Seq Flam", "Flam", eSynthLibUnitMilliseconds, 5.0, 50.0, 20.0, 0),
-    PLAIN(kSeqAccent, "Seq Accent", "Accent", eSynthLibUnitPercent, 0.0, 100.0, 100.0, 0),
-    RND(kRndDensity, "Density", 50), RND(kRndVariation, "Variation", 30), RND(kRndAccents, "Accents", 30),
-    RND(kRndSoft, "Soft", 25), RND(kRndRolls, "Rolls", 15),
-    PLAIN(kRndTargets, "Random Targets", "Targets", eSynthLibUnitGeneric, 0.0, 4095.0, 4095.0, SYNTHLIB_PARAM_HIDDEN),
-    MUTE(0, "Bass Drum"), MUTE(1, "Snare Drum"), MUTE(2, "Low Tom"), MUTE(3, "Mid Tom"), MUTE(4, "Hi Tom"),
-    MUTE(5, "Rim Shot"), MUTE(6, "Hand Clap"), MUTE(7, "Closed Hat"), MUTE(8, "Open Hat"), MUTE(9, "Crash"),
-    MUTE(10, "Ride"),
-    DIAL(kRsTune,   "RS Tune",  "Tune",       128), DIAL(kCpTune,   "CP Tune",        "Tune",          128),
-    DIAL(kChTune,   "CH Tune",  "Tune",       128), DIAL(kOhTune,   "OH Tune",        "Tune",          128),
-    DIAL(kCrDecay,  "CR Decay", "Decay",      128), DIAL(kRdDecay,  "RD Decay",       "Decay",         128),
-    PART(0, "BD", "C14"), PART(1, "BD", "R59"), PART(2, "BD", "C9"), PART(3, "BD", "C8"),
-    PART(4, "SD", "C69"), PART(5, "SD", "C71"),
-    PART(6, "LT", "C18"), PART(7, "LT", "C19"), PART(8, "LT", "C20"),
-    PART(9, "MT", "C32"), PART(10, "MT", "C33"), PART(11, "MT", "C34"),
-    PART(12, "HT", "C97"), PART(13, "HT", "C102"), PART(14, "HT", "C103"),
-    PART(15, "RS", "C112"), PART(16, "RS", "C115"), PART(17, "RS", "C117"),
+    DIAL(kBdTune,        "BD Tune",        "Tune",                          128), DIAL(kBdAttack,             "BD Attack",      "Attack",                                                                            128), DIAL(kBdDecay,  "BD Decay",  "Decay",         128), DIAL(kBdLevel, "BD Level", "Level", UNITY),      DIAL(kBdPan, "BD Pan", "Pan", 128),
+    DIAL(kSdTune,        "SD Tune",        "Tune",                          128), DIAL(kSdTone,               "SD Tone",        "Tone",                                                                              128), DIAL(kSdSnappy, "SD Snappy", "Snappy",        128), DIAL(kSdLevel, "SD Level", "Level", UNITY),      DIAL(kSdPan, "SD Pan", "Pan", 128),
+    DIAL(kLtTune,        "LT Tune",        "Tune",                          128), DIAL(kLtDecay,              "LT Decay",       "Decay",                                                                             128), DIAL(kLtLevel,  "LT Level",  "Level",     UNITY),   DIAL(kLtPan,   "LT Pan",   "Pan",          128),
+    DIAL(kMtTune,        "MT Tune",        "Tune",                          128), DIAL(kMtDecay,              "MT Decay",       "Decay",                                                                             128), DIAL(kMtLevel,  "MT Level",  "Level",     UNITY),   DIAL(kMtPan,   "MT Pan",   "Pan",          128),
+    DIAL(kHtTune,        "HT Tune",        "Tune",                          128), DIAL(kHtDecay,              "HT Decay",       "Decay",                                                                             128), DIAL(kHtLevel,  "HT Level",  "Level",     UNITY),   DIAL(kHtPan,   "HT Pan",   "Pan",          128),
+    DIAL(kRsLevel,       "RS Level",       "Level",    UNITY),                    DIAL(kRsPan,                "RS Pan",         "Pan",                                                                               128),
+    DIAL(kCpLevel,       "CP Level",       "Level",    UNITY),                    DIAL(kCpPan,                "CP Pan",         "Pan",                                                                               128),
+    DIAL(kChDecay,       "CH Decay",       "Decay",                         128), DIAL(kChLevel,              "CH Level",       "Level",         UNITY),                                                                   DIAL(kChPan,    "CH Pan",    "Pan",           128),
+    DIAL(kOhDecay,       "OH Decay",       "Decay",                         128), DIAL(kOhLevel,              "OH Level",       "Level",         UNITY),                                                                   DIAL(kOhPan,    "OH Pan",    "Pan",           128),
+    DIAL(kCrTune,        "CR Tune",        "Tune",                          128), DIAL(kCrLevel,              "CR Level",       "Level",         UNITY),                                                                   DIAL(kCrPan,    "CR Pan",    "Pan",           128),
+    DIAL(kRdTune,        "RD Tune",        "Tune",                          128), DIAL(kRdLevel,              "RD Level",       "Level",         UNITY),                                                                   DIAL(kRdPan,    "RD Pan",    "Pan",           128),
+    DIAL(kAccent,        "Accent",         "Accent",                        128), DIAL(kVolume,               "Volume",         "Volume",        UNITY),
+    LIST(kBdOut,         "BD Out",         "Out",                              1,                         0), LIST(kSdOut,      "SD Out",        "Out",                                                                                 1,          0), LIST(kLtOut, "LT Out", "Out",                  1,      0), LIST(kMtOut, "MT Out",    "Out",        1,   0),LIST(kHtOut,"HT Out", "Out", 1, 0), LIST(kRsOut, "RS Out", "Out", 1, 0), LIST(kCpOut, "CP Out", "Out", 1, 0), LIST(kChOut, "CH Out", "Out", 1, 0), LIST(kOhOut, "OH Out", "Out", 1, 0), LIST(kCrOut, "CR Out", "Out", 1, 0), LIST(kRdOut, "RD Out", "Out", 1, 0),
+    LIST(kHeadroom,      "Headroom",       "Headroom",                         7, SYNTHLIB_HEADROOM_DEFAULT), LIST(kSampleSets, "Sample Sets",   "Sets",                                                                                1,          1),
+    PLAIN(kProgram,      "Program",        "Program",  eSynthLibUnitGeneric,                             0.0,            127.0,             0.0, SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE),
+    LIST(kSeqSync,       "Seq Sync",       "Sync",                             1,                         1), LIST(kSeqScale,   "Seq Scale",     "Scale",                                                                               3,          0),
+    PLAIN(kSeqShuffle,   "Seq Shuffle",    "Shuffle",  eSynthLibUnitPercent,                            50.0,             75.0,            50.0,                                                                       0),
+    PLAIN(kSeqFlam,      "Seq Flam",       "Flam",     eSynthLibUnitMilliseconds,                        5.0,             50.0,            20.0,                                                                       0),
+    PLAIN(kSeqAccent,    "Seq Accent",     "Accent",   eSynthLibUnitPercent,                             0.0,            100.0,           100.0,                                                                       0),
+    RND(kRndDensity,     "Density",               50), RND(kRndVariation,         "Variation",                             30), RND(kRndAccents, "Accents",                                                                           30),
+    RND(kRndSoft,        "Soft",                  25), RND(kRndRolls,             "Rolls",                                 15),
+    PLAIN(kRndTargets,   "Random Targets", "Targets",  eSynthLibUnitGeneric,                             0.0,           4095.0,          4095.0, SYNTHLIB_PARAM_HIDDEN),
+    MUTE(0,              "Bass Drum"),     MUTE(1,     "Snare Drum"),             MUTE(2,                     "Low Tom"),       MUTE(3,          "Mid Tom"),                                                               MUTE(4,         "Hi Tom"),
+    MUTE(5,              "Rim Shot"),      MUTE(6,     "Hand Clap"),              MUTE(7,                     "Closed Hat"),    MUTE(8,          "Open Hat"),                                                              MUTE(9,         "Crash"),
+    MUTE(10,             "Ride"),
+    DIAL(kRsTune,        "RS Tune",        "Tune",                          128), DIAL(kCpTune,               "CP Tune",        "Tune",                                                                              128),
+    DIAL(kChTune,        "CH Tune",        "Tune",                          128), DIAL(kOhTune,               "OH Tune",        "Tune",                                                                              128),
+    DIAL(kCrDecay,       "CR Decay",       "Decay",                         128), DIAL(kRdDecay,              "RD Decay",       "Decay",                                                                             128),
+    PART(0,              "BD",             "C14"),     PART(1,                    "BD",                       "R59"),           PART(2,          "BD",                                                                     "C9"),          PART(3,      "BD",        "C8"),
+    PART(4,              "SD",             "C69"),     PART(5,                    "SD",                       "C71"),
+    PART(6,              "LT",             "C18"),     PART(7,                    "LT",                       "C19"),           PART(8,          "LT",                                                                     "C20"),
+    PART(9,              "MT",             "C32"),     PART(10,                   "MT",                       "C33"),           PART(11,         "MT",                                                                     "C34"),
+    PART(12,             "HT",             "C97"),     PART(13,                   "HT",                       "C102"),          PART(14,         "HT",                                                                     "C103"),
+    PART(15,             "RS",             "C112"),    PART(16,                   "RS",                       "C115"),          PART(17,         "RS",                                                                     "C117"),
+    PLAIN(kCircuitReset, "Circuit Reset",  "Reset",    eSynthLibUnitGeneric,                             0.0,              1.0,             0.0, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE),
+    DIAL(kBdGain,        "BD Gain",        "Gain",                          128), DIAL(kSdGain,               "SD Gain",        "Gain",                                                                              128),
+    DIAL(kLtGain,        "LT Gain",        "Gain",                          128), DIAL(kMtGain,               "MT Gain",        "Gain",                                                                              128),
+    DIAL(kHtGain,        "HT Gain",        "Gain",                          128), DIAL(kRsGain,               "RS Gain",        "Gain",                                                                              128),
+    DIAL(kCpGain,        "CP Gain",        "Gain",                          128), DIAL(kChGain,               "CH Gain",        "Gain",                                                                              128),
+    DIAL(kOhGain,        "OH Gain",        "Gain",                          128), DIAL(kCrGain,               "CR Gain",        "Gain",                                                                              128),
+    DIAL(kRdGain,        "RD Gain",        "Gain",                          128),
 };
+
+_Static_assert(kRdGain - kBdGain == X9_VOICES - 1, "a Gain per voice");
 
 // ---- The extras and the parts - notes §10, §11 -------------------------------------------------------------------
 
@@ -83,18 +93,18 @@ typedef struct {
     bool tune;   // else Decay
 } tExtra;
 
-static const tExtra kExtras[] = {
+static const tExtra         kExtras[]      = {
     {kRsTune, 5, true}, {kCpTune, 6, true}, {kChTune, 7, true}, {kOhTune, 8, true}, {kCrDecay, 9, false}, {kRdDecay, 10, false},
 };
 
 // notes §11: the service notes' values, farads and ohms, in the order of the dials
-static const double kBoard[18] = {
-    0.033e-6, 47e3, 0.33e-6, 0.33e-6,   // BD C14 R59 C9 C8
-    0.01e-6, 6800e-12,                  // SD C69 C71
-    22e-9, 33e-9, 12e-9, 18e-9, 27e-9, 10e-9, 15e-9, 22e-9, 8.2e-9,   // the toms' VCO1, VCO2, VCO3
-    0.01e-6, 0.027e-6, 0.0047e-6,       // RS C112 C115 C117
+static const double         kBoard[18]     = {
+    0.033e-6,     47e3, 0.33e-6,0.33e-6, // BD C14 R59 C9 C8
+    0.01e-6,  6800e-12,                                                // SD C69 C71
+    22e-9,       33e-9,   12e-9,18e-9, 27e-9, 10e-9, 15e-9, 22e-9, 8.2e-9, // the toms' VCO1, VCO2, VCO3
+    0.01e-6,  0.027e-6,0.0047e-6,       // RS C112 C115 C117
 };
-static const int8_t kPartVoice[18] = {0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5};
+static const int8_t         kPartVoice[18] = {0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5};
 
 static double dial_octaves(double n) {   // -1 at 0, 0 at 128, +1 at 255
     double v = n * 255.0;
@@ -118,7 +128,7 @@ typedef struct {   // a voice's parameters: its knobs as tr909c_knobs() takes th
     int a, b, c, level, pan, out;
 } tVoiceParams;
 
-static const tVoiceParams   kVoice[X9_VOICES] = {
+static const tVoiceParams kVoice[X9_VOICES] = {
     {kBdTune,  kBdAttack, kBdDecay,  kBdLevel, kBdPan, kBdOut},
     {kSdTune,  kSdTone,   kSdSnappy, kSdLevel, kSdPan, kSdOut},
     {kLtTune,  kLtDecay,         -1, kLtLevel, kLtPan, kLtOut},
@@ -147,7 +157,7 @@ typedef struct {
     atomic_int      presetSlot[2];                          // 1-based, 0 none
 } tX9Synth;
 
-static const uint8_t kTrackKeys[X9_TRACKS] = X9_TRACK_KEYS;
+static const uint8_t      kTrackKeys[X9_TRACKS] = X9_TRACK_KEYS;
 
 tSlLevels * x9_levels(void * inst) {
     return &((tX9Synth *)inst)->levels;
@@ -190,14 +200,17 @@ static void pattern_write(const void * extra, FILE * f) {
     dseq_write(extra, f);
 }
 
-static tSlpDesc gLists[2] = {
-    {"909Alike", "Kit Presets.txt",     "Kit",     gParams, kParamCount, gKitIds,     0, NULL, 0, 0, NULL, NULL, NULL},
+static tSlpDesc       gLists[2]     = {
+    {"909Alike", "Kit Presets.txt",     "Kit",     gParams, kParamCount, gKitIds,     0, NULL, 0,                  0, NULL,          NULL,         NULL         },
     {"909Alike", "Pattern Presets.txt", "Pattern", gParams, kParamCount, kPatternIds, 4, NULL, 0, sizeof(tDsPattern), pattern_clear, pattern_read, pattern_write},
 };
 
 static bool in_kit(uint32_t id) {   // the sound: not the routing, the sequencer's, the plug-in's own
-    return (id <= kVolume) || ((id >= kRsTune) && (id <= kPartLast));
+    return (id <= kVolume) || ((id >= kRsTune) && (id <= kPartLast)) || ((id >= kBdGain) && (id <= kRdGain));
 }
+
+static tSynthLibParam gOpening[kParamCount];   // notes §13: gParams, opening on the first presets
+static bool           gOpenKit;
 
 __attribute__((constructor)) static void kit_ids(void) {
     uint32_t n = 0;
@@ -209,6 +222,9 @@ __attribute__((constructor)) static void kit_ids(void) {
     }
 
     gLists[0].idCount = n;
+    memcpy(gOpening, gParams, sizeof(gParams));   // notes §13: a new instance opens on each list's first preset
+    gOpenKit          = slp_opening(&gLists[0], gOpening, NULL);
+    slp_opening(&gLists[1], gOpening, NULL);
 }
 
 const tSlpDesc * x9_presets(int list) {
@@ -251,10 +267,13 @@ static void * x9_create(const tSynthLibPluginDesc * desc) {
 
     s->rateOk = true;
     levels_init(s, 48000.0);
-    dsp_init(&s->seq, X9_TRACKS);
+    dsq_init(&s->seq, X9_TRACKS);
     drand_init(&s->rand, (uint32_t)(uintptr_t)s ^ (uint32_t)time(NULL));
     slp_join(&gLists[0]);
     slp_join(&gLists[1]);
+    atomic_store(&s->presetSlot[0], gOpenKit ? 1 : 0);   // notes §13
+    atomic_store(&s->presetSlot[1], slp_opening(&gLists[1], NULL, dsq_lock(&s->seq)) ? 1 : 0);
+    dsq_unlock(&s->seq, true);
     return s;
 }
 
@@ -263,7 +282,7 @@ static void x9_destroy(void * inst) {
 
     slp_leave(&gLists[0]);
     slp_leave(&gLists[1]);
-    dsp_free(&s->seq);
+    dsq_free(&s->seq);
     x9_free(&s->engine);
     free(s);
 }
@@ -285,7 +304,7 @@ static void x9_note_on(void * inst, uint8_t channel, uint8_t note, float velocit
 
     (void)channel;
 
-    if (dsp_key(&((tX9Synth *)inst)->seq, note, sampleOffset)) {   // notes §8: the sequencer's own keys
+    if (dsq_key(&((tX9Synth *)inst)->seq, note, sampleOffset)) {   // notes §8: the sequencer's own keys
         return;
     }
     x9_note(&((tX9Synth *)inst)->engine, note, (uint8_t)((v < 1) ? 1 : ((v > 127) ? 127 : v)), sampleOffset);
@@ -349,7 +368,7 @@ static void circuit_block(tX9Synth * s) {   // notes §10, §11: the engine pass
 static void sequencer_block(tX9Synth * s, const tSynthLibTransport * tr, uint32_t frames) {   // notes §8
     tDsEvent ev[DSEQ_EVENTS];
     uint16_t mutes = 0, solos = 0;
-    tDsKnobs k     = {
+    tDsKnobs k = {
         list_value(s, kSeqScale), 50.0 + 25.0 * value(s, kSeqShuffle), 5.0 + 45.0 * value(s, kSeqFlam), value(s, kSeqAccent), 0
     };
 
@@ -359,7 +378,7 @@ static void sequencer_block(tX9Synth * s, const tSynthLibTransport * tr, uint32_
     }
 
     k.silent = dseq_silent(mutes, solos);
-    int n = dsp_block(&s->seq, tr, list_value(s, kSeqSync) == 1, &k, frames, s->engine.hostRate, ev, DSEQ_EVENTS);
+    int      n = dsq_block(&s->seq, tr, list_value(s, kSeqSync) == 1, &k, frames, s->engine.hostRate, ev, DSEQ_EVENTS);
 
     for (int i = 0; i < n; i++) {
         x9_note(&s->engine, kTrackKeys[ev[i].track], ev[i].velocity, ev[i].offset);
@@ -388,6 +407,7 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
         const tVoiceParams * p = &kVoice[v];
 
         x9_knobs(&s->engine, v, value(s, p->a), value(s, p->b), value(s, p->c));
+        x9_gain(&s->engine, v, (int)lround(value(s, kBdGain + v) * 255.0));   // notes §12
         x9_mix(&s->engine, v, level_gain(value(s, p->level)), value(s, p->pan), list_value(s, p->out) == 1);
         own[2 * v]     = (3u + 2u * (uint32_t)v < numOut) ? out[2 + 2 * v] : NULL;
         own[2 * v + 1] = (3u + 2u * (uint32_t)v < numOut) ? out[3 + 2 * v] : NULL;
@@ -405,7 +425,7 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 
     x9_render(&s->engine, out[0], out[1], own, (frames <= METER_FRAMES) ? meter : NULL, frames);
-    float      gain               = (float)level_gain(value(s, kVolume)) * synthlib_headroom_gain(list_value(s, kHeadroom));
+    float      gain = (float)level_gain(value(s, kVolume)) * synthlib_headroom_gain(list_value(s, kHeadroom));
 
     for (uint32_t c = 0; (gain != 1.0f) && (c < numOut); c++) {
         for (uint32_t i = 0; (out[c] != NULL) && (i < frames); i++) {
@@ -438,13 +458,13 @@ static void x9_set_param(void * inst, uint32_t id, double normalized) {
 }
 
 static size_t x9_get_state(void * inst, void * out, size_t len) {   // notes §8: the pattern; the wrapper saves the parameters
-    return dsp_get_state(&((tX9Synth *)inst)->seq, out, len);
+    return dsq_get_state(&((tX9Synth *)inst)->seq, out, len);
 }
 
 static void x9_set_state(void * inst, const void * data, size_t len) {
     atomic_store(&((tX9Synth *)inst)->presetSlot[0], 0);   // notes §7: a saved state may be anything
     atomic_store(&((tX9Synth *)inst)->presetSlot[1], 0);
-    dsp_set_state(&((tX9Synth *)inst)->seq, data, len);
+    dsq_set_state(&((tX9Synth *)inst)->seq, data, len);
 }
 
 static double x9_get_param(void * inst, uint32_t id) {
@@ -492,6 +512,15 @@ bool x9_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §
         return true;
     }
 
+    if ((id >= kBdGain) && (id <= kRdGain)) {   // notes §12
+        if (v == 0) {
+            snprintf(out, len, "-inf dB");
+        } else {
+            snprintf(out, len, (v == 128) ? "%.1f dB" : "%+.1f dB", fx_voice_drive_display_db((int)v));
+        }
+        return true;
+    }
+
     for (uint32_t e = 0; e < sizeof(kExtras) / sizeof(kExtras[0]); e++) {   // notes §10
         if ((int)id == kExtras[e].id) {
             if (kExtras[e].tune) {
@@ -526,7 +555,7 @@ bool x9_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §
 }
 
 static bool x9_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double n, char * out, size_t len) {
-    static const char *const kHeadroomText[] = {"0 dB", "-3 dB", "-6 dB", "-9 dB", "-12 dB", "-18 dB", "-24 dB", "-30 dB"};
+    static const char *const kHeadroomText[] = {"-30 dB", "-24 dB", "-18 dB", "-12 dB", "-9 dB", "-6 dB", "-3 dB", "0 dB"};
 
     (void)desc;
     (void)inst;
@@ -602,7 +631,7 @@ static const tSynthLibPluginDesc gDescriptor             = {
     .auManufacturer     = 'CPur',
     .auVersion          = X9_AU_VERSION,
     .auBundleId         = "com.chrispurusha.allalike.909alike.au",
-    .params             = gParams,
+    .params             = gOpening,
     .numParams          = kParamCount,
     .editorDefaultWidth = X9_CANVAS_W,
     .editorMinWidth     = X9_CANVAS_W * 0.6,

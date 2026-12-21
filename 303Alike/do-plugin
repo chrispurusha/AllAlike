@@ -99,9 +99,6 @@ SOURCES=(
     "$HERE/src/tb303Circuit.c"
     "$HERE/plugin/a303Plugin.c"
     "$HERE/plugin/a303Menu.c"
-    "$HERE/plugin/monoSeq.c"
-    "$HERE/plugin/monoRand.c"
-    "$HERE/plugin/monoSeqTab.c"
 )
 
 

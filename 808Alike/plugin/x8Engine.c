@@ -34,9 +34,9 @@
 #define SET_VARIANTS    (8)
 #define NORMAL_V        (4.0)               // notes §2: a normal step's trigger
 #define ACCENT_V        (10.0)              // what full Accent adds at velocity 127
-#define MIX_TRIM        (0.5)               // notes §4: -6 dB, so a hit at full Accent stays under full scale
 #define OPEN_HAT        (8)
 #define CLOSED_HAT      (7)
+#define CEILING         (2.0)               // notes §7: voice units; full scale at the main output by default
 
 typedef struct tX8Shadow {                  // notes §3: the worker's circuit, given what the live one was
     tTr808Circuit c;
@@ -130,17 +130,19 @@ static int worker_render(void * ctx, int v, int alt, int velocity, float * out, 
         }
         sh->sig[v] = sig;
     }
-    bool        a  = (alt != 0) && (v >= 2) && (v <= 6);
-    int         n  = 0;
+    bool a = (alt != 0) && (v >= 2) && (v <= 6);
+    int  n = 0;
 
-    sh->vari[v] = (tX8Vari){(set & CIN_TUNE) ? row[ROW_TUNE] : 1.0, 0.0, 0.0f, 0.0f};
+    sh->vari[v] = (tX8Vari){
+        (set & CIN_TUNE) ? row[ROW_TUNE] : 1.0, 0.0, 0.0f, 0.0f
+    };
     tr808c_hit(&sh->c, v, gate_volts(velocity, (set & CIN_ACCENT) ? row[3] : 0.5), a);
 
     while ((n < max) && tr808c_awake(&sh->c, v, a)) {
         tr808c_frame(&sh->c);
         out[n++] = vari_sample(&sh->c, &sh->vari[v], v);
     }
-    *sigOut = sig;
+    *sigOut     = sig;
     return n;
 }
 
@@ -210,9 +212,16 @@ static bool start(tX8Engine * e, double hostRate) {   // notes §1
 
     for (int v = 0; v < X8_VOICES; v++) {
         hb_reset(&e->hb[v]);
+        fx_voice_drive_init(&e->drive[v], e->rate);   // notes §7
+        fx_voice_drive_set_ceiling(&e->drive[v], CEILING);
+        fx_voice_drive_set_antialias(&e->drive[v], true);
+        fx_voice_drive_set(&e->drive[v], e->gain[v]);
+        fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
         tr808c_decay(&e->circuit, v, e->decay[v]);
-        e->vari[v] = (tX8Vari){e->vari[v].ratio, 0.0, 0.0f, 0.0f};
+        e->vari[v] = (tX8Vari){
+            e->vari[v].ratio, 0.0, 0.0f, 0.0f
+        };
 
         if (x8_part_count(v) > 0) {
             apply_parts(&e->circuit, v, e->part[v]);
@@ -237,8 +246,11 @@ bool x8_init(tX8Engine * e, double hostRate) {
 
     for (int v = 0; v < X8_VOICES; v++) {
         e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
-        e->gainL[v]   = e->gainR[v] = (float)MIX_TRIM;
-        e->vari[v]    = (tX8Vari){1.0, 0.0, 0.0f, 0.0f};
+        e->gainL[v]   = e->gainR[v] = 1.0f;
+        e->gain[v]    = 128;
+        e->vari[v]    = (tX8Vari){
+            1.0, 0.0, 0.0f, 0.0f
+        };
         e->decay[v]   = 1.0;
 
         for (int i = 0; i < x8_part_count(v); i++) {
@@ -287,8 +299,8 @@ void x8_knobs(tX8Engine * e, int voice, double a, double b, double c) {
 }
 
 void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
-    e->gainL[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * (1.0 - pan)));
-    e->gainR[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * pan));
+    e->gainL[voice] = (float)(gain * fmin(1.0, 2.0 * (1.0 - pan)));
+    e->gainR[voice] = (float)(gain * fmin(1.0, 2.0 * pan));
     e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
 }
 
@@ -301,6 +313,14 @@ void x8_accent(tX8Engine * e, double accent) {
     for (int v = 0; v < X8_VOICES; v++) {
         sset_row_put(&e->cin[v], 3, &accent, 1, CIN_ACCENT);
     }
+}
+
+void x8_gain(tX8Engine * e, int voice, int gain) {   // notes §7: after the sets, so not in the settings row
+    if ((voice < 0) || (voice >= X8_VOICES) || (gain == e->gain[voice])) {
+        return;
+    }
+    e->gain[voice] = gain;
+    fx_voice_drive_set(&e->drive[voice], gain);
 }
 
 void x8_sample_sets(tX8Engine * e, bool on) {
@@ -343,7 +363,6 @@ void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
             e->event[at] = e->event[at - 1];
             at--;
         }
-
         e->event[at].offset   = offset;
         e->event[at].key      = key;
         e->event[at].velocity = velocity;
@@ -374,6 +393,7 @@ static void one_sample(tX8Engine * e, float out[X8_VOICES]) {
 
     for (int v = 0; v < X8_VOICES; v++) {
         out[v] = vari_sample(&e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §7: live and set alike, at the circuits' rate
     }
 }
 

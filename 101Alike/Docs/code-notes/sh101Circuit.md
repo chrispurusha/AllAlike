@@ -330,3 +330,35 @@ An offline harness renders the voice and checks it; the numbers are in the secti
   subnormal anywhere in the voice's state (the envelope's release, the diodes' node and every one-pole follower snap
   to their targets);
 - cost: about 2-2.7 % of one core of the development Mac at 96 kHz (210-280 ns a sample).
+
+## 21. The VCF's own envelope (2026-12-21)
+
+Ours. The voice has two envelope circuits, `env[0]` and `env[1]` (§7); the instrument drives both from the ENV
+sliders. With `vcfOwnEnv` set, `env[0]` takes the panel's `fAttack`..`fRelease` instead and drives the VCF's ENV
+input alone; `env[1]` keeps the ENV sliders for the VCA and the pulse width's ENV source. Both are the same circuit
+with the same law, so Own with the same settings as the ENV plays as Shared.
+
+## 22. Master Tune and Bend Range
+
+`sh101v_tuning()`: A's frequency (440 Hz on the board) and the bender's reach. The lever's swing at full Bend VCO
+is the board's octave (§16: 1 V into 1 V/oct); `bendScale = semitones / 12` scales it, so 12 is the hardware.
+
+## 23. Osc Reset
+
+Ours. With it on, a note that starts from silence (no gate held) resets the VCO: the saw from its foot, the pulse
+low and the sub-oscillator's dividers cleared, so every such note starts on the same phase. The jump from where the
+waveform was is band-limited like any other edge (§12), so the reset does not click beyond the step itself. A
+legato note keeps the phase.
+
+## 24. A slide
+
+`sh101v_slide()`: the voice glides to a key over a time of its own (`slideTau`) without new gate or trigger, the
+envelopes left running. It replaces the portamento's time for that one move; the next `sh101v_note_on()` returns
+to the portamento's.
+
+## 25. Accent
+
+Ours, for 101Alike's TB-303 Accent. `sh101v_accent()` sets the next note's amount and whether it is accented. An
+accented note charges a sweep towards the ENV's level, rising in 47 ms and falling in 250 ms (a TB-303's accent
+sweep, roughly), which adds up to `amount x 1.5` octaves to the VCF's control, and lifts the output by
+`1 + amount x level` (up to 6 dB at the ENV's peak). An unaccented note lets the sweep fall.

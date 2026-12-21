@@ -45,25 +45,29 @@ The voice's own output (tb303Circuit.md §8) peaks near 0.19 with the knobs at n
 Env Mod and Accent full on an accented note. It is scaled by 1.8, by Volume (an "A" law like Env Mod's, -4 dB at
 its default of 9) and by Headroom (SynthLib's eight steps, -6 dB by default). With everything at its default a note
 peaks around -20 dBFS; the loudest settings at full Volume reach about -1 dBFS at the default Headroom. Volume
-moves through a one-pole of about 20 ms so it does not click. Both channels carry the same mono signal.
+moves through a one-pole of about 20 ms so it does not click. With the effects off both channels carry the same
+mono signal; DELAY's stereo types make them differ (§15).
 
 ## 5. The panel
 
-SynthLib's panel (`synthlibPanelUi`) on a 900 x 532 canvas, with the preset rows, the meters and three tabs:
+SynthLib's panel (`synthlibPanelUi`) on a 900 x 532 canvas, with the preset rows, the meters and four tabs:
 
-- 303: the TB-303's own knobs in its order, Tuning and Waveform (VCO), then Cutoff, Resonance, Env Mod, Decay and
-  Accent (VCF); Soft Attack and Bend Range are this plug-in's own, in EXTRAS. The second row has PLUG-IN (Headroom)
-  and OUTPUT (Volume, last); the room left of them is kept for DRIVE and DELAY.
-- SEQ: the sequencer's and randomizer's controls (§6) over the pattern editor (monoSeqTab.md).
-- CIRCUIT: the parts (§9).
+- 303: the TB-303's own knobs in its order: VCO (Wave, Tuning), VCF (Cutoff, Resonance, Env Mod, Decay, Accent),
+  VCA (Volume). The second row: CONDITION (Condition, VCF Trim, Soft Attack, §12, §14), DRIVE and DELAY (§15).
+- SEQ: SEQUENCER and RANDOMIZE, then RANDOMIZES, SCALE and SCALE NOTES, over the pattern editor (§6, SynthLib
+  monoSeqTab.c.md).
+- CIRCUIT: VOICE (BOARD) and the parts (§9).
+- GLOBAL: PLUG-IN (Headroom, Smooth, Effects), PLAY (Bend Range, Ctrl Keys), TUNING (Master) (§11).
+
+Two-option controls are toggles. Ctrl Keys is on GLOBAL so the SEQUENCER row has room for RANDOMIZE beside it.
 
 ## 6. The sequencer
 
-monoSeq.c (monoSeq.md) runs inside process(): its parameters are a block from `kSeqFirst` (monoSeq.md §9), the
-randomizer's from `kRandFirst` (monoRand.md §1). Each block, before the voice is run:
+monoSeq.c (SynthLib monoSeq.c.md) runs inside process(): its parameters are a block from `kSeqFirst` (SynthLib monoSeq.c.md §9), the
+randomizer's from `kRandFirst` (SynthLib monoRand.c.md §1). Each block, before the voice is run:
 
 - the host's notes are offered to the sequencer (`mseqp_key`): control keys and transposing keys stop there
-  (monoSeq.md §6); the rest go to the voice as in §2;
+  (SynthLib monoSeq.c.md §6); the rest go to the voice as in §2;
 - the sequencer's events and the keys' are merged, each on its own sample.
 
 A step's note-on is `play_note` with the step's accent as the voice's `accentOn` and the step's slide as its
@@ -76,7 +80,7 @@ SynthLib's preset store (`synthlibPresets`) with two lists, shown as two rows at
 
 - Sounds (`Presets.txt`): the 303 tab's parameters and the circuit's parts.
 - Patterns (`Pattern Presets.txt`): Step, Swing, Mode, Transpose, Root, Low Key, High Key and the scale, with the
-  pattern itself as the preset's extra (monoSeq.md §7).
+  pattern itself as the preset's extra (SynthLib monoSeq.c.md §7).
 
 There is no factory content: both lists open empty and fill as the user stores. A host's program change sets the
 hidden Program parameter; a change (not the host re-sending the same value) asks the audio thread to recall that
@@ -85,8 +89,10 @@ the rows to show; loading a saved state forgets it, as the state may be anything
 
 ## 8. The saved state
 
-The parameters are saved by the wrapper. The plug-in's own blob is the pattern (monoSeq.md §6) under the magic
-`A3S2`; a project saved before the sequencer (`A3S1`) opens with a cleared pattern.
+The parameters are saved by the wrapper. The plug-in's own blob is the pattern (SynthLib monoSeq.c.md §6) under the magic
+`A3S2`; a project saved before the sequencer (`A3S1`) opens with a cleared pattern. Since 2026-12-21 the blob starts
+with the unit (§14): `A3U1` and its seed, eight bytes little-endian, then the pattern's blob as before. A blob without
+`A3U1` is the pattern alone, and the instance keeps the unit it was created as.
 
 ## 9. The circuit's parts
 
@@ -106,3 +112,77 @@ all of them again after the rate changes, since `tb303c_init` starts from the bo
 SynthLib's levels (`synthlibLevels`): the output's peak meters, a scope and a CLIP lamp drawn beside the title,
 written from the main output after Volume and Headroom; the note the voice plays is passed along so the scope can
 lock to its period.
+
+## 11. GLOBAL
+
+The settings that are the plug-in's rather than the instrument's: Headroom (§4); Smooth (§13); Effects (§15); Bend
+Range, the pitch bend's reach, 0 to 12 semitones, 2 at first; Ctrl Keys, the sequencer's control keys (SynthLib
+monoSeq.c.md §6); and Master, the pitch of A, 420 to 460 Hz in 0.1 Hz steps, 440 at first, given to the voice as
+`master = log2(Master / 440)` octaves.
+
+## 12. VCF Trim
+
+TM3 is the trimmer in the cutoff converter's input, in series with R73 (tb303Circuit.md §11). VCF Trim sets its
+resistance, 0 to 100 kohm, 63 kohm as trimmed. The converter's calibration (tb303Circuit.md §6) is taken with TM3
+at its trim, so the default plays exactly as before; less resistance passes more current and raises the cutoff,
+more lowers it.
+
+## 13. Smooth Cutoff
+
+Off: the Cutoff the voice is given is the dial's, rounded to its hundred steps, at once. On (the default): the
+dial moves in a thousand steps and the voice follows it through a one-pole of 30 ms, updated once a block, so a
+swept Cutoff glides instead of stepping. A rate change, a preset and a state load set it at once.
+
+## 14. Condition
+
+Each instance is a unit of its own: a 64-bit seed drawn when it is created (from its address, the time and the
+clock) and saved in the state (§8). From the seed, through splitmix64 and a Gaussian of sigma 1 halved and clamped
+to -1..1, comes one deviation per part and four more: the pitch's offset, the cutoff's, the resonance's and the
+square's width.
+
+Condition, 0 to 100 %, scales them all; 0 (shown "New") is the board exactly. At a Condition c, each part is
+
+    value = dial value x (1 + c x tolerance x deviation)
+
+with tolerances of 20 % for the pots, 5 % for resistors, 10 % for capacitors and 20 % for electrolytics (1 uF and
+up), and the voice is given:
+
+- a pitch offset of up to 25 cents, and a slow drift of up to 8 cents (an Ornstein-Uhlenbeck walk with an 8 s
+  time constant, its own random stream);
+- a cutoff offset of up to a quarter octave and a resonance offset of up to 0.06;
+- a square wider by up to 8 %;
+- a little hiss, 1e-3 at full.
+
+The deviations are fixed, so moving Condition back and forth goes through the same unit's wear; the seed is never
+redrawn after creation.
+
+## 15. The effects
+
+SynthLib's `fxDrive` and `fxDelay` (SynthLib fxModules.md) as DRIVE (Type, Tone, Depth) and DELAY (Type, Time,
+Level, Sync), every knob 0..255. The order is the voice, the drive (mono), the Volume and Headroom, then the delay
+(mono in, stereo out). Both run at the host's rate, after the voice's decimation (§3), on chunks of at most 256
+samples; the delay's lines are allocated when the instance is made and reallocated in `prepare`, never on the
+audio thread. The delay's tempo is the host's, kept when the host stops (120 at first).
+
+The drive hears the voice at full Volume. Its unit (fxModules.md §R4) is an output whose note-36 saw with the filter
+open peaks near 0.49; ours peaks at 0.627 there, so the input scale is the module's default times 0.49/0.627.
+
+The drive's anti-aliasing is on, and it adds `fx_drive_latency()` samples, 15; the plug-in reports them with the
+voice's own while Effects is On and calls `latency_changed` when the switch moves. Measured, the drive's delay is
+nearer 14.5 samples than 15 (the best alignment lies between 14 and 15; the spectrum is unchanged to 0.01 dB), so
+with Effects On and Depth 0 the output is the voice delayed, not bit-identical. Effects Off skips both modules and
+is the voice exactly as before the effects were added (checked bit for bit against the earlier build).
+
+Not on the panel: the drive's Anti-alias (on) and the delay's Smooth (on).
+
+Defaults: Overdrive, Tone 128 (flat), Depth 0; Delay, Time 128 (201 ms), Level 0, Sync Off; Effects On. Delay Time
+shows milliseconds, a note value with Sync On, or a rate in hertz for the chorus types.
+
+## 16. Opening on the first preset (2026-12-21)
+
+A new instance opens on each list's first preset (owner): the plug-in has no factory presets, so the first is slot 1
+of the user's own file, when there is one (SynthLib `synthlibPresets.c.md` §5). At load, `slp_opening` writes the
+sound's (or kit's) values into the defaults of a copy of the parameter table, which the wrapper is given, so a host's
+generic panel and a reset agree with what the instance opens on; at create it loads that pattern into the
+sequencer. The slot shown starts at 1 then, else none. A host restoring a saved project replaces it all, as before.
+With no presets stored, nothing changes.

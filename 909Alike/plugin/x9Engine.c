@@ -38,11 +38,11 @@
 #define SET_VARIANTS    (8)
 #define NORMAL_GATE     (12.25)             // notes §2: a normal step's, code 21
 #define TOP_GATE        (36.5)              // the accent DAC's top, code 63
-#define MIX_TRIM        (0.5)               // notes §4: -6 dB, so a hit at full Accent stays under full scale
 #define PAIR_GAIN       (1.2023f)           // notes §3: +1.6 dB on a cymbal while the other runs (tr909Metal.md §6)
 #define CLOSED_HAT      (7)
 #define OPEN_HAT        (8)
 #define ROM_LENGTH      (32768)
+#define CEILING         (2.0)               // notes §8: voice units; full scale at the main output by default
 
 typedef struct tX9Shadow {                  // notes §3: the worker's circuit, given what the live one was
     tTr909Circuit c;
@@ -224,7 +224,7 @@ static int worker_render(void * ctx, int v, int alt, int velocity, float * out, 
         }
         sh->sig[v] = sig;
     }
-    int         n  = 0;
+    int n = 0;
 
     apply_tune(&sh->c, &sh->vari[v], v, (set & CIN_TUNE) ? row[ROW_TUNE] : 1.0);
     sh->vari[v].phase = 0.0;
@@ -235,7 +235,7 @@ static int worker_render(void * ctx, int v, int alt, int velocity, float * out, 
         tr909c_frame(&sh->c);
         out[n++] = vari_sample(&sh->c, &sh->vari[v], v);
     }
-    *sigOut = sig;
+    *sigOut           = sig;
     return n;
 }
 
@@ -316,9 +316,16 @@ static bool start(tX9Engine * e, double hostRate) {   // notes §1
         double ratio = tr909c_clocked(v) ? e->part[v][0] : e->vari[v].ratio;
 
         hb_reset(&e->hb[v]);
+        fx_voice_drive_init(&e->drive[v], e->rate);   // notes §8
+        fx_voice_drive_set_ceiling(&e->drive[v], CEILING);
+        fx_voice_drive_set_antialias(&e->drive[v], true);
+        fx_voice_drive_set(&e->drive[v], e->gain[v]);
+        fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
         tr909c_decay(&e->circuit, v, e->decay[v]);
-        e->vari[v] = (tX9Vari){1.0, 0.0, 0.0f, 0.0f};
+        e->vari[v] = (tX9Vari){
+            1.0, 0.0, 0.0f, 0.0f
+        };
         apply_tune(&e->circuit, &e->vari[v], v, ratio);
 
         if (x9_part_count(v) > 0) {
@@ -338,8 +345,11 @@ bool x9_init(tX9Engine * e, double hostRate) {
 
     for (int v = 0; v < X9_VOICES; v++) {
         e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
-        e->gainL[v]   = e->gainR[v] = (float)MIX_TRIM;
-        e->vari[v]    = (tX9Vari){1.0, 0.0, 0.0f, 0.0f};
+        e->gainL[v]   = e->gainR[v] = 1.0f;
+        e->gain[v]    = 128;
+        e->vari[v]    = (tX9Vari){
+            1.0, 0.0, 0.0f, 0.0f
+        };
         e->decay[v]   = 1.0;
 
         for (int i = 0; i < X9_PARTS; i++) {
@@ -390,8 +400,8 @@ void x9_knobs(tX9Engine * e, int voice, double a, double b, double c) {
 }
 
 void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
-    e->gainL[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * (1.0 - pan)));
-    e->gainR[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * pan));
+    e->gainL[voice] = (float)(gain * fmin(1.0, 2.0 * (1.0 - pan)));
+    e->gainR[voice] = (float)(gain * fmin(1.0, 2.0 * pan));
     e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
 }
 
@@ -404,6 +414,14 @@ void x9_accent(tX9Engine * e, double accent) {
     for (int v = 0; v < X9_VOICES; v++) {
         sset_row_put(&e->cin[v], 3, &accent, 1, CIN_ACCENT);
     }
+}
+
+void x9_gain(tX9Engine * e, int voice, int gain) {   // notes §8: after the sets, so not in the settings row
+    if ((voice < 0) || (voice >= X9_VOICES) || (gain == e->gain[voice])) {
+        return;
+    }
+    e->gain[voice] = gain;
+    fx_voice_drive_set(&e->drive[voice], gain);
 }
 
 void x9_sample_sets(tX9Engine * e, bool on) {
@@ -452,7 +470,6 @@ void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
             e->event[at] = e->event[at - 1];
             at--;
         }
-
         e->event[at].offset   = offset;
         e->event[at].key      = key;
         e->event[at].velocity = velocity;
@@ -485,6 +502,7 @@ static void one_sample(tX9Engine * e, float out[X9_VOICES]) {
 
     for (int v = 0; v < X9_VOICES; v++) {
         out[v] = vari_sample(&e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §8: live and set alike, at the circuits' rate
     }
 }
 

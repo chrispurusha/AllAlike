@@ -60,15 +60,6 @@ if [[ "$OUT_DIR" != "$DEFAULT_OUT_DIR" ]] && [[ $INSTALL -eq 1 ]]; then
 fi
 
 PLUGIN_NAME="808Alike"
-SOURCES=(
-    "$HERE/src/tr808Circuit.c"
-    "$HERE/plugin/x8Engine.c"
-    "$HERE/plugin/x8Plugin.c"
-    "$HERE/plugin/x8Editor.c"
-    "$HERE/plugin/drumSeq.c"       # staged here for SynthLib; 909Alike compiles these from here too
-    "$HERE/plugin/drumRand.c"
-    "$HERE/plugin/drumSeqGrid.c"
-)
 X8_VERSION="${X8_VERSION:-$(<$HERE/../VERSION)}"   # AllAlike's version (../VERSION) unless given
 
 # The Audio Unit wants the same version as a number, 0xMMMMmmbb - worked out here and passed to the
@@ -76,6 +67,12 @@ X8_VERSION="${X8_VERSION:-$(<$HERE/../VERSION)}"   # AllAlike's version (../VERS
 VERSION_CORE="${X8_VERSION%%-*}"
 VERSION_PARTS=(${(s:.:)VERSION_CORE})
 AU_VERSION=$(( (${VERSION_PARTS[1]:-0} << 16) | (${VERSION_PARTS[2]:-0} << 8) | ${VERSION_PARTS[3]:-0} ))
+SOURCES=(
+    "$HERE/src/tr808Circuit.c"
+    "$HERE/plugin/x8Engine.c"
+    "$HERE/plugin/x8Plugin.c"
+    "$HERE/plugin/x8Editor.c"
+)
 
 # THESE MUST MATCH plugin/x8Plugin.c - the bundle identifier especially, which the wrapper
 # looks its own bundle up by to find the editor's view class. The view class is global to the process, so each has

@@ -93,10 +93,10 @@ enum {   // new ones at the end: a saved project names them by number
     kRndAccents,
     kRndSoft,
     kRndRolls,
-    kRndTargets,   // hidden: a bit a track, then the accent row
-    kMute0,        // notes §8: a voice's, in the engine's order
-    kSolo0 = kMute0 + 11,
-    kRsTune = kSolo0 + 11,   // notes §10: the extras
+    kRndTargets,           // hidden: a bit a track, then the accent row
+    kMute0,                // notes §8: a voice's, in the engine's order
+    kSolo0  = kMute0 + 11,
+    kRsTune = kSolo0 + 11, // notes §10: the extras
     kCpTune,
     kChTune,
     kOhTune,
@@ -104,13 +104,25 @@ enum {   // new ones at the end: a saved project names them by number
     kRdDecay,
     kBdC14,        // notes §11: the CIRCUIT tab, in the engine's voice order
     kPartLast = kBdC14 + 17,
+    kCircuitReset, // notes §11: hidden, never saved: what CIRCUIT's BOARD buttons are drawn for
+    kBdGain,       // notes §12: each voice's Gain, in the engine's voice order
+    kSdGain,
+    kLtGain,
+    kMtGain,
+    kHtGain,
+    kRsGain,
+    kCpGain,
+    kChGain,
+    kOhGain,
+    kCrGain,
+    kRdGain,
     kParamCount
 };
 
-#define X9_CANVAS_W    (1220.0)
-#define X9_CANVAS_H    (720.0)
-#define X9_TRACKS      (11)
-#define X9_TRACK_KEYS  {36, 38, 41, 45, 48, 37, 39, 42, 46, 49, 51}   // notes §8: each voice's own key, the clip's too
+#define X9_CANVAS_W      (1220.0)
+#define X9_CANVAS_H      (720.0)
+#define X9_TRACKS        (11)
+#define X9_TRACK_KEYS    {36, 38, 41, 45, 48, 37, 39, 42, 46, 49, 51} // notes §8: each voice's own key, the clip's too
 
 tSlLevels * x9_levels(void * inst);                                     // notes §6
 tSynthLibLevels * x9_own_levels(void * inst, int voice);
