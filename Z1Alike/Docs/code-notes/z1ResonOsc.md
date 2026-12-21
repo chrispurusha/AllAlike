@@ -116,3 +116,17 @@ alike too (two +5.3 and +6.0, four +12.0 and +12.1), and band 1's Level is linea
 Resonance 90, noise-fed, the Z1 sums less: bands 3 and 4 together +0.4 dB over one, 1 and 4 +4.0, all four at 99,
 80, 60, 40 +2.7 against our +9.0 (program 200, its Resonance alone). Not explained; a noise-fed band at Resonance 90
 wanders about 2 dB over these 3 s takes, which does not cover it.
+
+## §7 A modulated band moves in whole harmonics (2026-12-20)
+Harmonics modulation moves a band from harmonic to harmonic, never between them: the sum of the setting and its
+modulation is rounded. Fed by the noise, a band's centre is the pitch it sounds, so this shows directly. Palawan MP
+(A011, OSC 1 alone) has band 2 on harmonic 8 moved by LFO2 (RANDOM 4) at intensity 1; on the Z1 it sits on harmonic 8
+and steps to 7 or 9 for 80-160 ms at a time, and the energy on the harmonics stands 17.3 dB over that midway between
+them. Gliding, ours had 10.4 and its 1050 Hz partial 18-21 dB short (the tone heard as missing); rounded, 18.9 and
+within 4-10 dB, the rest being where the random draws fall (the register's seed is not the Z1's). The same measure on
+Sunflower (200, four bands swept at 4-10) is 55.6 dB on the Z1, 55.1 rounded and 33.0 gliding; on 202 16.2, 14.0 and
+11.3. The intensity is in harmonics as the dial reads (-15..15).
+
+Twelve factory programs move. 202's late bands went from 3.5 to 1.8 dB off; 200 now runs 10 dB loud late where it was
++2.3, its bands landing on the same harmonics at Resonance 90 and summing as §6 found they do not on the Z1; 183's late
+bands went from 4.3 to 6.3 dB off (its bands follow OSC 2's pitch, which the measure above does not).

@@ -42,6 +42,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Waves drawn for the oscillators, and LFO shapes, in the Alikes
 
 ## Panels, every Alike
+- A CONTROL tab on every Alike (owner 2026-12-21): the standard controllers (mod wheel, control wheel, bend, pressure, pedals) and every other controller the instrument itself has, in one place, in the same layout and names across all of them
 - Undo and redo of a file dropped on a panel (SynthLib synthlibUndo notes §7)
 - Receive CCs (owner 2026-12-16): the instrument's own controllers moving the plug-in, a HARDWARE On/Off. BUILT 12-16 in VoyAlike, Pulse2Alike, Nl3Alike, TiAlike and Sn2Alike on SynthLib synthlibCcIn; Sn2Alike's NRPN knobs wait for the NRPN table (record the panel's output); ProphAlike and Z1Alike: the instruments send panel edits as SysEx, which a VST3 host does not pass - needs a SysEx path
 - A small live oscilloscope on each Alike (owner 2026-11-22; 12-11: single cycles, at the end of the chain but before delay and reverb, maybe G2Alike too, in the new look): the output, steady on a rising zero crossing near the lowest sounding note's period; fed by a lock-free tap of the last few blocks, drawn only while the panel is visible. One shared piece for all. BUILT 2026-12-12 on all five (SynthLib synthlibTap + meterView): the voices before the effects; G2Alike BUILT 12-12 too (top bar, the output, cycle found without a note)

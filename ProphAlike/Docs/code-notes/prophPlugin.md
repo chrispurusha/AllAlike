@@ -20,7 +20,10 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 ## §6
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+A load hands the host the parameters the new sound carries as edits, so the host's undo and automation see the
+change of sound. Only those whose value changes: ProphAlike has close to 600 program parameters, most of them in the
+blocks of the oscillator models a sound does not use, and a host takes each edit on its own - sending all of them
+made Next visibly slow (2026-12-21, as Z1Alike, Nl3Alike, Sn2Alike and TiAlike since 2026-12-18).
 
 ## §7
 

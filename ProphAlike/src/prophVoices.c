@@ -192,6 +192,19 @@ static double lfo_amplitude(const tProphVoice * vc, const tProphSound * sound, c
     return a / 32768.0;
 }
 
+// LFO 1-4 of a voice, sounding or not (notes §50)
+static void lfos_advance(tProphVoice * vc, const tProphSound * sound, double ms) {
+    for (int l = 0; l < PROPH_MOD_LFOS; l++) {
+        const tProphModLfoSound * f = &sound->modLfo[l];   // modulators notes §3a: Frequency modulation
+        int32_t                   m = proph_mod_lfo_key_track(f->keyTrack, (double)vc->note)
+                                      + ((mod_source(vc, sound, 17) * proph_mod_word(f->freqCc1) * 2) >> 16)
+                                      + ((f->freqSource ? mod_source(vc, sound, f->freqSource) : 0) * proph_mod_word(f->freqIntensity) * 2 >> 16);
+
+        proph_mod_lfo_advance(&vc->modLfo[l], f, ms, (m > 0x7FFF) ? 0x7FFF : ((m < -0x7FFF) ? -0x7FFF : m));
+        vc->modLfo[l].value *= lfo_amplitude(vc, sound, &sound->modLfo[l]);
+    }
+}
+
 // notes §22
 static void modulators_advance(tProphVoice * vc, const tProphSound * sound, double ms) {
     for (int e = 0; e < PROPH_MOD_EGS; e++) {
@@ -203,16 +216,7 @@ static void modulators_advance(tProphVoice * vc, const tProphSound * sound, doub
     }
     proph_mod_eg_advance(&vc->ampEg, &sound->ampEg, ms);
     proph_mod_eg_advance(&vc->pitchEg, &sound->pitchEg, ms);
-
-    for (int l = 0; l < PROPH_MOD_LFOS; l++) {
-        const tProphModLfoSound * f = &sound->modLfo[l];   // modulators notes §3a: Frequency modulation
-        int32_t                   m = proph_mod_lfo_key_track(f->keyTrack, (double)vc->note)
-                                      + ((mod_source(vc, sound, 17) * proph_mod_word(f->freqCc1) * 2) >> 16)
-                                      + ((f->freqSource ? mod_source(vc, sound, f->freqSource) : 0) * proph_mod_word(f->freqIntensity) * 2 >> 16);
-
-        proph_mod_lfo_advance(&vc->modLfo[l], f, ms, (m > 0x7FFF) ? 0x7FFF : ((m < -0x7FFF) ? -0x7FFF : m));
-        vc->modLfo[l].value *= lfo_amplitude(vc, sound, &sound->modLfo[l]);
-    }
+    lfos_advance(vc, sound, ms);
 
     for (int o = 0; o < 2; o++) {
         const tProphPitchMod * m   = &sound->pitchMod[o];
@@ -627,13 +631,13 @@ static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
         proph_std_osc_reset(&vc->std);
         proph_std_osc_reset(&vc->std2);
         memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
+        proph_sub_osc_reset(&vc->sub);                      // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
+        proph_mod_osc_reset(&vc->mod);
+        proph_vpm_osc_reset(&vc->vpm[0]);
+        proph_vpm_osc_reset(&vc->vpm[1]);
+        vc->vpmOther = 0.0;
     }
-    proph_mod_osc_reset(&vc->mod);
-    proph_sub_osc_reset(&vc->sub);
     vc->lastFiltered = 0.0;
-    proph_vpm_osc_reset(&vc->vpm[0]);
-    proph_vpm_osc_reset(&vc->vpm[1]);
-    vc->vpmOther     = 0.0;
     proph_reed_osc_reset(&vc->reed);
     proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
 }
@@ -872,6 +876,28 @@ void proph_voices_carry(tProphVoices * to, const tProphVoices * from) {
     memcpy((char *)to + at, (const char *)from + at, sizeof(*to) - at);
 }
 
+// notes §50: a program arriving restarts every LFO that Key Sync does not
+void proph_voices_program_arrived(tProphVoices * v, const tProphSound * sound) {
+    for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
+        for (int l = 0; l < PROPH_MOD_LFOS; l++) {
+            if (!sound->modLfo[l].keySync) {
+                v->voice[i].modLfo[l].phase    = 0;
+                v->voice[i].modLfo[l].previous = 0x8000u;
+                v->voice[i].modLfo[l].ticks    = 0.0;
+            }
+        }
+    }
+}
+
+// notes §50: nothing sounding, but the LFOs run on
+void proph_voices_idle(tProphVoices * v, const tProphSound * sound, double ms) {
+    for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
+        if (!v->voice[i].active) {
+            lfos_advance(&v->voice[i], sound, ms);
+        }
+    }
+}
+
 void proph_voices_all_off(tProphVoices * v) {
     v->heldCount = 0;
     memset(v->pedalled, 0, sizeof(v->pedalled));
@@ -1037,6 +1063,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         tProphVoice * vc    = &v->voice[i];
 
         if (!vc->active) {
+            lfos_advance(vc, sound, 1000.0 * frames / v->rate);   // notes §50: a silent voice's LFOs run on
             continue;
         }
         double        lfoCut;
@@ -1369,8 +1396,10 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             mix             += fbLevel * vc->lastOut; // notes §30
             mix2            += fbLevel2 * vc->lastOut;
 
-            double f1     = (FILTER_OUT * proph_filter_process(&vc->filter, &vc->filterSet, mix * FILTER_IN, v->fixedPoint)) + (around * BYPASS_GAIN);
-            double f2     = FILTER_OUT * proph_filter_process(&vc->filter2, &vc->filter2Set, ((sound->routing == 2) ? mix2 * FILTER_IN : f1 / FILTER_OUT), v->fixedPoint);
+            double out1   = clamp_word(mix * FILTER_IN);    // notes §30: each mixer output is stored saturated
+            double out2   = clamp_word(mix2 * FILTER_IN);
+            double f1     = (FILTER_OUT * proph_filter_process(&vc->filter, &vc->filterSet, out1, v->fixedPoint)) + (around * BYPASS_GAIN);
+            double f2     = FILTER_OUT * proph_filter_process(&vc->filter2, &vc->filter2Set, ((sound->routing == 2) ? out2 : f1 / FILTER_OUT), v->fixedPoint);
             double a1, a2;   // notes §24: SERI1 F1 -> F2 to Amp 1, Output2 to Amp 2; SERI2 Amp 2 hears F1; PARA side by side
 
             for (int k = 0; k < 2; k++) {
@@ -1383,7 +1412,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             }
 
             a1               = (sound->routing == 2) ? f1 : f2;
-            a2               = (sound->routing == 0) ? (mix2 * FILTER_IN * FILTER_OUT) : ((sound->routing == 1) ? f1 : f2);
+            a2               = (sound->routing == 0) ? (out2 * FILTER_OUT) : ((sound->routing == 1) ? f1 : f2);
 
             double y      = (a1 * vc->ampGain[0]) + (a2 * vc->ampGain[1]);
 

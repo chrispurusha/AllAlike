@@ -32,6 +32,7 @@ static const double kDecayToMinus40Db[17] = {
 };
 #define VCA_LAW_POWER         (0.97) // notes §7
 #define DECAY_BELOW_TARGET    (0.04) // notes §7: a decay heads this far below its sustain, and stops there
+#define ATTACK_AIM            (3.7)  // notes §8: the attack heads for this, and is cut at 1
 
 // notes §2, §7: the envelope levels at which the VCA reaches -1 dB and -40 dB, which turn the times measured at the
 // output into the generator's own
@@ -125,9 +126,10 @@ double vy_env_step(tVyEnv * e, double dt, double attack, double decay, double su
     switch (e->stage) {
         case eVyEnvAttack:
         {
-            double full = vy_env_attack_seconds(attack) / E_AT_MINUS_1_DB; // a linear ramp from 0 to 1
+            // notes §8: an exponential from 0 towards ATTACK_AIM, reaching -1 dB at the output in the table's time
+            double tau = vy_env_attack_seconds(attack) / log(ATTACK_AIM / (ATTACK_AIM - E_AT_MINUS_1_DB));
 
-            e->level += dt / full;
+            e->level += (ATTACK_AIM - e->level) * (1.0 - exp(-dt / tau));
 
             if (e->level >= 1.0) {
                 e->level = 1.0;

@@ -40,7 +40,7 @@ One line per item.
 ## Candidates to try against the captures (2026-12-21), most likely first
 - Bus sources: every source passes one soft limit before the amount - tanh(k s)/tanh(k), k about 1.27, fits the envelope curve of vyPlugin notes §100 (rms 0.0075 against 0.0092 for the power law); apply it to the LFO, S&H, osc 3, touch and On as well and recheck On's 1.70 and kOsc3Bus's bow - unsettled: the envelope curve alone fits the power law nearly as well, and On's 1.70 against the triangle's peak would need k about 0.9 if the triangle swings half of On
 - Osc 1 and osc 2 as PGM bus sources: take osc 3's bus voltage (kOsc3Bus) at their own Wave - the same stage gives all three
-- Envelopes: the stages are not straight ramps - the release fits a straight exponential within 0.1-0.4 dB and the VCA is near linear (vyEnv notes §7) - so try one slew for every stage, dE/dt proportional to tanh((target - E)/w), w about 0.35 of full, the attack aimed at 1.19 and cut at 1 (its bend: 0.79 against 0.78 measured, vyVoyager notes §10), in place of DECAY_BELOW_TARGET; the dial times must be refitted with it
+- Envelopes: the attack is now an exponential aimed at 3.7 (vyEnv notes §8); DECAY_BELOW_TARGET may be the same circuit's offset - check a decay's last few dB against a take before touching it
 - Smoothed S&H: its two-pole lag follows the LFO rate (the same rate current sets both), so the fixed 50 ms of vyPlugin notes §79 should scale with 1/LFO rate - check with smoothed S&H takes at two LFO rates
 - Osc wave: the triangle's tip rounding (vyVco notes §3) is a soft limit on the whole shape after the fold - try tanh on the cycle in place of u - k u^3; osc 3's lopsided triangle is this instrument's trim, not a law
 

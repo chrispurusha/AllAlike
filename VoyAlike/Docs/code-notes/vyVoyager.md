@@ -74,7 +74,7 @@ Read on the Voyager with osc 1 at full level and the filter open, the gain taken
 Attack: the time to -1 dB is 8.1, 10.5, 28, 90, 298 and 992 ms at 2048, 4096, 6144, 8192, 10240 and 12288 - x3.3
 for every 2048 from 6144 up, 89.6 ms at 8192. The engine is now within 6% of each from 2048 up. The Voyager's rise
 bends over a little near the top (at 8192 it climbs 0.0109 a millisecond from 0.1 to 0.25, 0.0085 from 0.75 to
--1 dB); the engine's ramp is straight, so its half-way point comes 5% late there.
+-1 dB); the engine's ramp was straight, so its half-way point came 5% late there - an exponential since 2026-12-21 (vyEnv notes §8).
 
 Release with the switch off: it still follows the Release dial, on a law of its own - a time constant of 2.2, 3.2,
 5.1, 8.3, 13.3, 21.4, 34.4, 55.3 and 89 ms at 0, 2048, ... 16383, x1.61 for every 2048 from 2048 up. That is the

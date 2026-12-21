@@ -365,7 +365,10 @@ void vy_patch_init_dump(int number, uint8_t dump[VY_DUMP_LENGTH]) {
 static void slot_write(int number, const uint8_t dump[VY_DUMP_LENGTH]) {
     int     i                     = number - 1;
     double  values[kVyParamCount] = {0};
+    double  empty[kVyParamCount]  = {0};
+    char    emptyName[VY_SOUND_NAME_LENGTH + 1];
     uint8_t init[VY_DUMP_LENGTH];
+    bool    stored;
 
     atomic_fetch_add(&gGeneration[i], 1);
     memcpy(gCache[i], dump, VY_DUMP_LENGTH);
@@ -375,8 +378,16 @@ static void slot_write(int number, const uint8_t dump[VY_DUMP_LENGTH]) {
         gCacheName[i][k] = '\0';           // the dump pads it
     }
 
+    // notes §10: an INIT is not a stored sound, whatever parameters were added since it was written
     vy_patch_init_dump(number, init);
-    atomic_store(&gStored[i], memcmp(dump + 7, init + 7, VY_DUMP_LENGTH - 9) != 0);   // notes §10
+    (void)vy_patch_from_syx(init, VY_DUMP_LENGTH, empty, emptyName);
+    stored = strcmp(gCacheName[i], emptyName) != 0;
+
+    for (uint32_t id = 0; !stored && (id < kVyParamCount); id++) {
+        stored = vy_patch_carries(id) && (values[id] != empty[id]);
+    }
+
+    atomic_store(&gStored[i], stored);
     atomic_fetch_add(&gGeneration[i], 1);
 }
 

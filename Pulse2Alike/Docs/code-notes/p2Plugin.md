@@ -371,7 +371,7 @@ Left: the instrument's small overshoot right at each jump, and level 32's top oc
 ## 41. Link: the instrument following the sound
 With Link on, the editor's frame (`p2_panel_sync`, so only while this instance's editor is open, never on the audio
 thread) compares every sound parameter with what the instrument was last given. A change to one the instrument
-takes by CC goes as that CC, on the Pulse 2 MIDI Channel setting - the value is the parameter's sound byte, as the
+takes by CC goes as that CC, on the Hardware MIDI Channel setting - the value is the parameter's sound byte, as the
 measurement rig sends it; a change to one without (the mod matrix, LFOs, bend range, arp steps), or more than 8 at
 once (a new sound), sends the whole sound as one edit-buffer dump, at most every 0.1 s. Switching Link on sends the
 sound. A sound from a preset (Load Preset, Prev/Next, a program change) is also sent as its bank select

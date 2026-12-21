@@ -114,7 +114,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamReverbDamp,       "Reverb HF Damp",          "Damp",      eSynthLibUnitGeneric,   0.0,            127.0,            18.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamReverbType,       "Reverb Type",             "Type",      eSynthLibUnitIndexed,   0.0,             15.0,              9.0 / 15.0,                   15, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamEffectsOrder,     "Effects Order",           "Order",     eSynthLibUnitIndexed,   0.0,             18.0,                     0.0,                   18, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kProphParamOscTrigger,       "Osc Trigger",             "Trigger",   eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamOscTrigger,       "Osc Trigger",             "Trigger",   eSynthLibUnitIndexed,   0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamDistLevel,        "Distortion Level",        "Level",     eSynthLibUnitGeneric,   0.0,            127.0,                     0.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamDistComp,         "Distortion Compensation", "Comp",      eSynthLibUnitGeneric,   0.0,            127.0,           112.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamDistOutput,       "Distortion Output",       "Output",    eSynthLibUnitGeneric,   0.0,            127.0,            64.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -167,8 +167,8 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamLfo1Fade,         "LFO 1 Fade",              "Fade",      eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamLfo2Fade,         "LFO 2 Fade",              "Fade",      eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamHwLink,           "Link Hardware",           "Link",      eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kProphParamHwChannel,        "Hardware MIDI Channel",   "Channel",   eSynthLibUnitGeneric,   1.0,             16.0,              6.0 / 15.0,                   15, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kProphParamHwDevice,         "Hardware Device ID",      "Device",    eSynthLibUnitGeneric,   0.0,            127.0,             6.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kProphParamHwChannel,        "Hardware MIDI Channel (unused)", "Unused",    eSynthLibUnitGeneric,   1.0,             16.0,              6.0 / 15.0,                   15, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kProphParamHwDevice,         "Hardware MIDI Channel",   "Channel",   eSynthLibUnitGeneric,   1.0,             16.0,                     0.0,                   15, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPan,              "Pan",                     "Pan",       eSynthLibUnitGeneric,   0.0,            127.0,            64.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPanSpeed,         "Pan Speed",               "Speed",     eSynthLibUnitGeneric,   0.0,            127.0,            34.0 / 127.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamPanDepth,         "Pan Depth",               "Depth",     eSynthLibUnitGeneric,   0.0,            127.0,                     0.0,                  127, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -278,6 +278,7 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamArpStepOffset,    "Arp Step Offset",         "Offset",    eSynthLibUnitPercent, -49.0,             49.0,                     0.5,                   98, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_NO_SAVE                                                 },
     {kProphParamAmpStartFrom,     "Amp Start",               "Amp Start", eSynthLibUnitIndexed,   0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kProphParamOscReset,         "Osc Reset",               "Osc Reset", eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamReceiveCc,        "Receive Panel Edits",     "CC In",     eSynthLibUnitIndexed,   0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 
@@ -371,6 +372,7 @@ static const tProphControl kMixer[]       = {
 };
 static const char *const   kChorusTypes[] = {"QUAD", "CHORUS", "PHASER"};
 static const char *const   kOffOn[]       = {"OFF", "ON"};
+static const char *const   kChannels[]    = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tProphControl kChorus[]      = {
     {kProphParamChorusType,     "Type",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kChorusTypes, {0, 0, 0}},
     {kProphParamChorusSend,     "Send",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
@@ -623,8 +625,8 @@ static const tProphSection kLevelsPage[]      = {
 };
 static const tProphControl kHardware[]        = {
     {kProphParamHwLink,    "Link",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
-    {kProphParamHwChannel, "Channel", eSynthLibControlDial,    15, 1.0, 1.0, NULL, NULL,   {0, 0, 0}},
-    {kProphParamHwDevice,  "Device",  eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},
+    {kProphParamHwDevice,  "Channel", eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},   // hardware notes §2
+    {kProphParamReceiveCc, "CC In",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},   // hardware notes §5
 };
 static const tProphControl kPan[]             = {
     {kProphParamPan,        "Pan",     eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},

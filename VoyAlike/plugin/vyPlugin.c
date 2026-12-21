@@ -2052,7 +2052,7 @@ static void control_tick(tVyPlugin * p, double dt) {
                        + (envF * (((plain(p, kVyParamFilterEnvAmount) - 64.0 + p->mod[eModVcfEnvAmount]) * ENV_CUTOFF_PER_UNIT)
                                   + ((plain(p, kVyParamFilterVelocity) - 64.0) * p->velocity * 127.0 / 128.0)))
                        + p->mod[eModCutoff]
-                       + (((plain(p, kVyParamFilterKeytrack) - 64.0) / 32.0) * KEYTRACK_STEPS_PER_NOTE * (note - KEYTRACK_REFERENCE_NOTE));
+                       + (((plain(p, kVyParamFilterKeytrack) - 64.0) / 32.0) * KEYTRACK_STEPS_PER_NOTE * (((double)p->glidePitch / 256.0) - KEYTRACK_REFERENCE_NOTE));   // notes §80a
 
     if (!p->audioCutoff) {                                                  // notes §115: else held to its range with the bus in it
         p->cutoffTarget = fmin(CUTOFF_SUM_TOP, fmax(0.0, p->cutoffTarget)); // notes §86

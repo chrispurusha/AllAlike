@@ -136,7 +136,7 @@ static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[PROPH_
     }
 
     if (korg_message(m, len, BANK_DUMP)) {
-        for (size_t at = 6; at <= 7; at++) {   // notes §2: the bank's header is not confirmed; take the start that splits evenly
+        for (size_t at = 6; at <= 8; at++) {   // notes §2: take the start that splits evenly; 8 for one program
             size_t made = unpack(m + at, len - at - 1, programs, sizeof(programs));
 
             if ((made >= PROGRAM_BYTES) && ((made % PROGRAM_BYTES) == 0)) {

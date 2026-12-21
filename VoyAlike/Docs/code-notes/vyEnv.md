@@ -85,3 +85,15 @@ Sections 1-6 are the Pulse 2's, from which the generator came. The Voyager's (de
 - **The attack has no 75 ms floor** in the presets (design §9).
 The dial still means the time to -40 dB at the output with sustain 0, so the tables and their readouts stand.
 Found by the preset A/B: P020 Velocity Temple Bells fell 38 dB in 1.9 s on the Voyager and 19 dB in the plug-in.
+
+## 8. The attack is an exponential, cut at full (2026-12-21)
+The Voyager's attack is not a straight ramp: it is an exponential heading for about 3.7 times the level it stops at
+(ATTACK_AIM), cut off at full - so it slows a little towards the top. Fitted to the attack takes in envelope terms
+(gain through the inverse of the VCA law, §7; `thump-2026-12-17/g-a-att*`): aimed at 3.64-3.76 at Attack 10240 and
+12288 it fits within 0.002 of full rms, where a straight ramp is 0.010 out and a slew aimed just above full (a tanh of
+the distance) 0.004. The table still sets the time to -1 dB; the time constant follows from it. Against the takes,
+the times to 0.1, 0.25, 0.5 and 0.75 of the held level, as fractions of the time to -1 dB, now agree within 0.004
+(0.084/0.235/0.512/0.815 against the Voyager's 0.088/0.241/0.516/0.816 at 12288; the straight ramp gave
+0.095/0.262/0.546/0.833). The plug-in's -1 dB lands 2-3% early at 10240 and 12288, as it did before. A retrigger
+continues the same curve from wherever the level is.
+

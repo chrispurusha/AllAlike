@@ -69,7 +69,10 @@ Voyager's own panel dump, with its full 14 bits, replaces this when VoyAlike rea
 ## 10. The Voyager's presets and Stored slots (2026-12-16)
 Presets 1-128 are the Voyager's own, read once from the sounds folder (vyVoyager notes §2) and kept at full
 resolution beside the dump cache. A slot the user Stores in the plug-in is a Pulse-format dump in sounds.syx, and
-plays instead of the Voyager's; a slot still INIT there is not a stored one. Program changes and the panel read the
+plays instead of the Voyager's; a slot still INIT there is not a stored one. A slot is INIT when its name and every value it carries are
+INIT's, compared as decoded sounds: comparing the bytes (until 2026-12-21) took every INIT written before a parameter
+was added for a stored sound, since the dump's parameter count and length moved, and all 128 INITs then played in
+place of the Voyager's presets. Program changes and the panel read the
 full-resolution values; the comparisons that mark a sound edited use dumps made from them. Import, Export and the
 hardware backup are still the Pulse 2's and are to be redone for the Voyager.
 

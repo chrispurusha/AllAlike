@@ -89,6 +89,14 @@ step 10, where the table is a semitone a step, and part below it: from Cutoff 0 
 semitones further than the Z1 (Res. round Bass 083, Cutoff 0 opened by EG1 and Velocity[Medium] under Resonance 82,
 sat 12 dB loud with its peak on the second harmonic instead of between the first two).
 
+## §11a. Key tracking scales the ceiling too (2026-12-20)
+The ceiling (§11) is reached before key tracking, not after it: a cutoff modulated past the top is held at 0x236B,
+and a key below the Low Key still lowers it from there. Digital Dulcimer (A005) runs Filter 1 as LPF at Cutoff 99 with
+EG2 at +62, which takes the sum far past the top, and tracks -14 below key 76; at key 60 that is 4.5 semitones down.
+With the tracking applied first and the ceiling last, ours sat at the ceiling whatever the tracking, and A005 was 15-21
+dB over the Z1 at 8-16 kHz throughout the note (its takes with the noise off and the loss modulation off, so only the
+filter was left); with the ceiling first it is within 3 dB there. No other factory program moves at key 60.
+
 ## §12. The Z1's own constants
 The structure (§4) is the Prophecy's, but the Z1 sets it differently. Measured on the Z1 itself (2026-12-16): an INIT
 program playing a plain saw at key 36 through Filter 1 alone, every tenth Cutoff step at Resonance 0, 50 and 99 as

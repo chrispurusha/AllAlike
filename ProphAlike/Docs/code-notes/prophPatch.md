@@ -10,7 +10,7 @@ A Single is the instrument's current-program dump, exactly as it sends it:
 The message carries no program number, so a Single has no address. Files are written in the same form, on channel 1.
 
 ## §2 Reading files
-A `.syx` or `.mid` may hold any number of program dumps. A bank dump (`4C`) is split into its 535-byte programs. Its header is not confirmed yet, so the reader takes whichever start, 6 or 7, unpacks to a whole number of programs. No bank dump has been read yet.
+A `.syx` or `.mid` may hold any number of program dumps. A bank dump (`4C`) is split into its 535-byte programs. The reader takes whichever start, 6, 7 or 8, unpacks to a whole number of programs. One program asked for with `1C <bank> <program> 00` comes back as `4C <bank> <program> 00` and then the packed program, which starts at 8 (confirmed on the reference, 2026-12-21; Read from Hardware saves these, prophHardware notes §3). A whole bank's header is not confirmed yet.
 
 ## §3 What a program sets
 Only what the engine models is carried; every other parameter keeps its value.

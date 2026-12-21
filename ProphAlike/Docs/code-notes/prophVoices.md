@@ -19,8 +19,18 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
 ## §8 When the oscillators restart
-A note on a silent voice (§45) starts its oscillators afresh: the Standard oscillators' phases from zero (unless
-Osc Trigger is Free), and the Mod, Sub, VPM and Reed oscillators reset. A note on a voice still sounding - a retrigger,
+The Prophecy's Standard oscillators and its Sub never restart: they run on through silence, so a note comes in at
+whatever phase they have reached (2026-12-21, on the reference: OSC 1 alone, then the Sub alone, six notes from digital
+silence at irregular gaps; each note's phase fits one oscillator running on at coherence 1.000, against 0.42 and 0.64
+for a restart at each note; A21 0.94 against 0.34). The instrument has no setting for it: none of a program's 562 fields restarts an oscillator (Common Trigger Mode retriggers the envelopes). Osc Trigger ENSEMBLE, the default since then, is that (owner 2026-12-21: the default is whatever the instrument does). PERCUSS,
+the default before, starts them afresh on a silent voice (§45), as Osc Reset (§49) does on every note. The A21
+reading below, three notes from silence at one phase, was its notes' spacing, not a restart.
+The MOD and VPM oscillators run free as well. Their phases are words of the oscillator program that only the
+program itself steps; at a note-on the host writes each model's increments, levels and shape words and never a phase
+(reference, OSC Sets 1, 3 and 7, three notes each: the Standard's C30 and C34-C3A, the MOD's D7/E6/EB steps, D9/DA
+and E2, the VPM's C90/C93, C97, C9A/C9D and CA0; the Standard's own phase, C31, is never written). Their level glides
+carry on from where they were too. With PERCUSS a note on a silent voice starts the Standard, Sub, MOD and VPM
+oscillators from zero; whichever the setting, the Reed and Pluck reset (§48 strikes them). A note on a voice still sounding - a retrigger,
 or a new note in a release - leaves every oscillator running where it is. Measured on the reference 2026-12-16 with
 A21 (two sines): three notes from silence start at the same phase (0.99), and notes into a sounding release do not
 (-0.38, -0.85), while the amp still dips as its A.EG restarts from Start Level. Restarting a sounding voice's
@@ -187,6 +197,12 @@ where an oscillator's is x/4, so at 99 it is four times as loud as an oscillator
 input reads a data word that is never written: data addresses move one place each sample, so it is the output
 word stored a sample earlier. Checked on A58 (OSC 1 alone, Filter 1 LPF and THRU, Feedback 0, 50, 99): every step
 moves both sides by the same amount, the harmonics within a few dB. Its level modulation: §31.
+
+Where it saturates (the filter program's mixer and output stages, read 2026-12-21): each of the mixer's two outputs is
+summed wide and stored saturated, so a filter, and SERI1's Amp 2, hears a word clipped at full scale; each filter's
+output is stored saturated; the two Amps' products are then summed wide and stored saturated once, and that one word
+is both the voice's output and the Feedback tap. Ours clamps the mixer outputs ahead of both filter paths (the
+fixed-point filter used to be the only one that did) and clamps the summed Amps once.
 
 ## §31 The mixer's levels and their modulation (2026-12-15)
 Five inputs (OSC 1, OSC 2, Sub, Noise, Feedback) each reach Output1 and Output2 through a level of its own with a
@@ -375,3 +391,19 @@ which the declick takes out. The same note into a tail at 0.550 s and at 0.587 s
 against -0.11 OFF at 262 Hz (0.97 against -0.26 at 135 Hz); with the level matched they differ by -4.7 dB ON against
 0.0 dB OFF (-8.4 against -0.5). What still differs ON is the old note's tail under the new one and the amp, which
 starts from wherever the release had reached (§47).
+
+## §50 LFOs between notes and across programs (2026-12-21)
+LFO 1-4 with Key Sync off run on whether a voice sounds or not: a silent voice's LFOs advance with the rest while
+the engine renders, and `proph_voices_idle()` advances them while the plug-in sleeps (plugin notes §21). Until
+2026-12-21 only a sounding voice's LFOs moved, so a note after a rest took up the LFO where the last one had left it.
+On the reference (one voice, a TRI LFO on OSC 1's pitch, Frequency 60, a period of 0.49 s) a note after 0.37 s and
+after 0.81 s of silence came in on the free-running phase, within 1 and 10 ms.
+A program arriving restarts every LFO that Key Sync does not, at the start a Key Sync note gives
+(`proph_voices_program_arrived()`, called as a load clears the old sound). The same reference sound sent back to it
+as a current-program dump in the middle of a rest moved the LFO's phase by a third of a period. On the reference the
+restart lands 0.07-0.2 s after the dump begins, within the 0.2 s a 619-byte dump takes over MIDI; a plug-in's program
+arrives at once, so the restart is at the load. (The Z1 does the same, Z1Alike voices notes §58.)
+Checked on a render of ours (the same sound, the LFO read off the pitch): a note after 0.37 s and after 3 s of
+silence, the second with the plug-in asleep, came in within 8 and 18 ms of the free-running phase, and a program change
+in the middle of a rest put the next note's LFO 0.22 s, nearly half a period, off it, its first peak a quarter period
+after the load. A program change to the program already playing loads nothing, so it moves nothing.

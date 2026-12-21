@@ -228,6 +228,21 @@ quiet after a second to 5. Elsewhere nothing moved.
 A track that takes Damping past the top is one point: Damping 88 with a track of +87 at key 84 falls 70.7 dB a second
 on the Z1, as it does with no track (68.8), where here the loss reaches the top and the note stops at once.
 
+## §12d The low end of the Damping dial (2026-12-20)
+§12's law was fitted from Damping 40 up. Below it the Z1's string never loses as little as the law said: Digital
+Dulcimer (A005: Position 72, Damping 43 with its modulation off, key 60) taken at Damping 43, 30, 20, 12, 5 and 0 sounds,
+by its 1-16 kHz bands early and late, as ours did at 46, 38, 30, 20, 14 and 8. `low_loss_lifted()` adds 0.09 to the
+loss (Damping 9) up to 0.30 and fades that to nothing at 0.45, after the tracks and the modulation are summed; each
+take now matches ours at its own setting (within one step of the sweep, rms 4.7-8.0 dB over the bands, as before at
+the best match). The whole program with its Velocity[Soft] -32 on the Damping (velocity 60, 100 and 127), which takes
+the sum to about 0.1, had been 7-13 dB bright at 4-8 kHz late in the note; it is now within 2-5 at velocity 100 and 127, and 6-10 dark at
+60 (it was 2-7 bright there), so the Velocity[Soft] law or the Damping's modulation scale is not settled.
+
+Of the factory programs only 005, 045, 085, 115 and 219 move. 045's 2 kHz band late went from +5.5 to -1.4 dB; 115's
+and 219's from -8 and -17 to -11 and -20 (both were already short there, and 219 runs 9-11 dB loud for another reason).
+Still open in A005: the attack noise, about 8 dB over the Z1's at 2-4 kHz in the first 60 ms, and the 500 Hz band
+8-11 dB short while the noise is on (with it off it is within 3).
+
 ## §13 The Z1's excitation (2026-12-18)
 Three of the host's laws differ on the Z1, each read off the instrument's own Pluck with one control moved at a time:
 

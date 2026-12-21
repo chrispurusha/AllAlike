@@ -116,8 +116,8 @@ add('ArpAccent','Arp Accent Control','Accent',0,24,0,'list',SRC)
 # the instrument's own hiss (p2Plugin notes §38); appended so no saved parameter is renumbered
 add('Hiss','Hiss','Hiss',0,1,0,'list',OFFON)
 # notes §41 (p2Plugin): the instrument's edit buffer kept in step with the sound, and its MIDI channel for the CCs
-add('HwLink','Link to Pulse 2','Link',0,1,0,'list',OFFON)
-add('HwChannel','Pulse 2 MIDI Channel','Channel',1,16,1)
+add('HwLink','Link Hardware','Link',0,1,0,'list',OFFON)
+add('HwChannel','Hardware MIDI Channel','Channel',1,16,1)
 # the instrument's global Master Tune and Transpose (p2Plugin notes §59)
 add('MasterTune','Master Tune','Tune',420,460,440)
 add('Transpose','Transpose','Transp',-24,24,0)

@@ -150,8 +150,9 @@ static double cutoff_base(double c) {
 }
 
 static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * law, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim) {
-    double  base = cutoff_base(cutoff + steps) * pow(2.0, keys / 12.0);   // notes §5, §11: modulation adds Cutoff steps, through the table; key tracking semitones
-    base          = fmin((law == &kNoiseLaw) ? NOISE_CEILING : CUTOFF_CEILING, fmax(law->least, floor(base)));
+    double  top  = (law == &kNoiseLaw) ? NOISE_CEILING : CUTOFF_CEILING;
+    double  base = fmin(top, cutoff_base(cutoff + steps)) * pow(2.0, keys / 12.0);   // notes §5, §11, §11a: modulation adds steps through the table to the ceiling; key tracking semitones after
+    base          = fmin(top, fmax(law->least, floor(base)));
     double  r    = fmin(99.0, fmax(0.0, resonance));
     int32_t t    = (int32_t)fmin(32767.0, lround(base * law->scale * table11(law->lift, r)));
 

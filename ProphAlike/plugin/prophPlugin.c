@@ -136,6 +136,7 @@ typedef struct {
     // notes §14: the link to the instrument
     int                hwLock;
     bool               hwSent, hwExtensionDue;
+    double             hwFollowedAt;   // hardware notes §5: when the instrument's own edit last came in
     double             hwSentAt;
     uint8_t            hwLast[PROPH_SINGLE_LENGTH];
     _Atomic bool       startPreset;  // notes: a new instance plays A000
@@ -387,12 +388,14 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
     if (atomic_exchange(&t->clearEffects, false)) {
         proph_effects_reset(&t->effects);  // notes §15
         proph_voices_all_off(t->voices);   // the old sound's notes stop too, rather than playing on in the new one
+        proph_voices_program_arrived(t->voices, sound);   // voices notes §50
     }
 
     while (frames > 0) {
         uint32_t      chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
         if (asleep(t)) {                                          // notes §21
+            proph_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate);   // voices notes §50
             memset(outL, 0, chunk * sizeof(float));
             synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §21: the scope empties rather than holding its last trace
             synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
@@ -1489,7 +1492,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
         snprintf(out, len, "%s", (step > 0) ? "Key" : "Free");
     } else if ((id == kProphParamLfo1Fade) || (id == kProphParamLfo2Fade)) {
         snprintf(out, len, "%s", (step > 0) ? "Out" : "In");
-    } else if ((id == kProphParamHwLink) || (id == kProphParamPanEffects)) {
+    } else if ((id == kProphParamHwLink) || (id == kProphParamPanEffects) || (id == kProphParamReceiveCc)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if (id == kProphParamHwChannel) {
         snprintf(out, len, "%ld", step + 1);
@@ -1548,7 +1551,7 @@ static void proph_load_single(void * user, const uint8_t * single, const char * 
     // later - a block or more on VST3, and on an Audio Unit only once the main thread is free - so
     // waiting for them let the fade open on half the old sound and half the new.
     for (uint32_t id = 0; id < kProphParamCount; id++) {
-        if (sound_param(id)) {
+        if (sound_param(id) && (values[id] != t->values[id])) {   // notes §6: only what changes - each one is an edit to the host
             t->values[id] = values[id];
             synthlib_plugin_param_edited(user, id, values[id]);
         }
@@ -1683,6 +1686,7 @@ static bool preset_edited(tProphPlugin * t, void * user) {
 
 #define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
 #define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
+#define LINK_FOLLOW_SECONDS (1.0)    // hardware notes §5: how long the host has to take an incoming edit
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
 
@@ -1693,9 +1697,31 @@ static double now_seconds(void) {
     return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
 }
 
+// hardware notes §5: the instrument's program after its panel moved - what changed, as edits, not a program change
+static void follow_single(tProphPlugin * t, void * user, const uint8_t single[PROPH_SINGLE_LENGTH]) {
+    double values[kProphParamCount];
+
+    current_values(user, values);
+    proph_patch_from_single(single, values);
+
+    for (uint32_t id = 0; id < kProphParamCount; id++) {
+        if (sound_param(id) && (values[id] != synthlib_plugin_param_value(user, id))) {
+            proph_set_param(user, id, values[id]);
+            synthlib_plugin_param_edited(user, id, values[id]);
+        }
+    }
+
+    memcpy(t->base, single, PROPH_SINGLE_LENGTH);
+    t->haveBase     = true;
+    t->hwSent       = true;
+    t->hwFollowedAt = now_seconds();
+    memcpy(t->hwLast, single, PROPH_SINGLE_LENGTH);
+}
+
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tProphPlugin * t, void * user) {
     if (synthlib_plugin_param_value(user, kProphParamHwLink) < 0.5) {
+        (void)proph_hardware_follow(NULL, 0, false, NULL);
         proph_hardware_release(&t->hwLock);
         t->hwSent         = false;
         t->hwExtensionDue = false;
@@ -1711,7 +1737,7 @@ static void hardware_link(tProphPlugin * t, void * user) {
         return;
     }
     uint8_t single[PROPH_SINGLE_LENGTH];
-    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kProphParamHwDevice) * 127.0);
+    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kProphParamHwDevice) * 15.0);   // hardware notes §2: the global channel
 
     if (t->hwExtensionDue) {
         if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
@@ -1720,7 +1746,17 @@ static void hardware_link(tProphPlugin * t, void * user) {
         }
         return;
     }
+    if (proph_hardware_follow(proph_hw_port(), device, synthlib_plugin_param_value(user, kProphParamReceiveCc) >= 0.5, single)) {
+        follow_single(t, user, single);
+        return;
+    }
+
     current_single(user, single);
+
+    if ((now_seconds() - t->hwFollowedAt) < LINK_FOLLOW_SECONDS) {
+        memcpy(t->hwLast, single, PROPH_SINGLE_LENGTH);   // hardware notes §5: the instrument's own edit is not sent back to it
+        return;
+    }
 
     if ((!t->hwSent || (memcmp(single, t->hwLast, PROPH_SINGLE_LENGTH) != 0)) && ((now_seconds() - t->hwSentAt) >= LINK_MIN_SECONDS)) {
         tProphHardwareResult r = proph_hardware_send_main(single, proph_hw_port(), device);
@@ -1820,8 +1856,8 @@ static void proph_panel_sync(void * user) {
     int            id = proph_hardware_identified(); // hardware notes §4
 
     if (id >= 0) {
-        proph_set_param(user, kProphParamHwDevice, (double)id / 127.0);
-        synthlib_plugin_param_edited(user, kProphParamHwDevice, (double)id / 127.0);
+        proph_set_param(user, kProphParamHwDevice, (double)id / 15.0);   // hardware notes §4: the Prophecy's global channel
+        synthlib_plugin_param_edited(user, kProphParamHwDevice, (double)id / 15.0);
     }
 
     // another instance's store shows within a second

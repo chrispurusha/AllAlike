@@ -565,7 +565,7 @@ void proph_draw_read_hardware(void) {
         show_alert("Read from Hardware", "Choose the instrument's output in the MIDI menu first.");
         return;
     }
-    tProphHardwareResult r = proph_hardware_read_start(proph_hw_port(), (uint8_t)lround(gValue[kProphParamHwDevice] * 127.0));
+    tProphHardwareResult r = proph_hardware_read_start(proph_hw_port(), (uint8_t)lround(gValue[kProphParamHwDevice] * 15.0));
 
     if (r != eProphHardwareSent) {
         proph_hardware_read_stop();

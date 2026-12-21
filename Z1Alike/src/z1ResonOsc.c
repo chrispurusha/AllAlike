@@ -77,7 +77,7 @@ tZ1ResonOscWords z1_reson_osc_words(const tZ1ResonOscSound * s, double increment
 
     for (int b = 0; b < Z1_RESON_BANDS; b++) {
         const tZ1ResonBand * d  = &s->band[b];
-        double               h  = clampd(d->harmonics + moved(d->harmonicsAmount, harmonicsMods[b]), 0.0, TOP_HARMONIC);
+        double               h  = clampd(round(d->harmonics + moved(d->harmonicsAmount, harmonicsMods[b])), 0.0, TOP_HARMONIC);   // notes §7: whole harmonics
         double               r  = d->resonance + moved(s->resonanceAmount, resonanceMod);
         double               q  = band_q(r);
         double               hz = warped(toneHz * (h + 1.0 + (d->fine / FINE_SPAN)));

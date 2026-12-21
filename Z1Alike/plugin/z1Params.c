@@ -457,6 +457,7 @@ static const tZ1Control  kMixer[]           = {
 };
 static const char *const kChorusTypes[]     = {"QUAD", "CHORUS", "PHASER"};
 static const char *const kOffOn[]           = {"OFF", "ON"};
+static const char *const kChannels[]        = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tZ1Control  kChorus[]          = {
     {kZ1ParamChorusType,     "Type",  eSynthLibControlChoice,   2,   0.0, 1.0, NULL, kChorusTypes, {0, 0, 0}},
     {kZ1ParamChorusSend,     "Send",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
@@ -705,7 +706,7 @@ static const tZ1Section  kLevelsPage[]      = {
 };
 static const tZ1Control  kHardware[]        = {
     {kZ1ParamHwLink,    "Link",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
-    {kZ1ParamHwDevice,  "Channel", eSynthLibControlDial,    15, 1.0, 1.0, NULL, NULL,   {0, 0, 0}},   // z1Hardware notes §2
+    {kZ1ParamHwDevice,  "Channel", eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},   // z1Hardware notes §2
 };
 static const tZ1Control  kPan[]             = {
     {kZ1ParamPan,        "Pan",     eSynthLibControlDial,   127, 0.0, 1.0, NULL, NULL,   {0, 0, 0}},

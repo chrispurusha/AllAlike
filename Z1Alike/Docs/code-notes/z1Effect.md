@@ -77,10 +77,28 @@ factory program 025 (Manual 90, Depth 30) past -1, where the stages' pole reache
 rate; with the swing only upwards nothing needs the old stop at -0.9, and -0.998 only keeps Manual 99 off DC.
 
 ## §7 Ensemble
-Three taps a side, their LFOs a third of a cycle apart, Speed setting the slow rate and Shimmer adding a faster,
-smaller wobble; Depth scales both. Each tap at half the input: at Balance 50 on noise the Z1 is 0.6 dB under the dry
-sound and its sides correlate 0.82, and so does the engine. The rates and swings are still guesses: noise takes do not
-show them.
+Measured 2026-12-21 with a sawtooth at key 12 through it (an edge every 61 ms, so each period shows the dry edge and
+every tap after it), Speed, Depth, Shimmer and Balance one at a time.
+
+Three taps on one line fed by the sum of both sides. Each moves on a triangle, the three a quarter of a cycle apart;
+the first is on the left, the third on the right and the middle one on both. The delays run from 958 frames
+(19.96 ms, on a whole sample: at Depth 0 a noise take keeps all its treble, which a fractional tap would dull) up by
+Depth's swing:
+
+- the rate is (Speed + 1) x 0.005 Hz: 0.005 Hz at 0, 0.255 at 50, 0.50 at 99;
+- the swing is three straight runs, 0.0442 ms a step to Depth 40, 0.0895 to 80, 0.363 to 99: 1.76, 5.34 and
+  12.2 ms, each within about 0.1 ms of the takes from 25 to 99;
+- Shimmer adds a sine to each tap, a quarter of its cycle apart like the triangles, at 23.3 times the triangle's
+  rate (read from the edges' wander, aliased by the period: 5.94 Hz at Speed 50, 11.7 at 99), lengthening the
+  delay by up to 2 x 0.0287 of Depth's swing at Shimmer 99 (0.35 ms either way at Depth 99) and in proportion below.
+  At Depth 0 it does nothing.
+
+The pitch it puts on a held note is the triangle's slope, a steady few cents: 11 at Speed 50 and Depth 99, 7.5 at
+Speed 80 and Depth 80. Each tap is 0.70 of the sound: at Balance 100 the Z1 is 2.97 dB over the dry sound at Depth 0
+(the taps together) and the engine 2.97, at Depth 99 on noise -2.6 and -2.5, the sides correlating 0.50 on both.
+
+Until 2026-12-21 this was guessed: a sine at 0.2-6 Hz swinging 3 ms and a 0.5 ms Shimmer at 7.3 times it, which put
+a warble of near a semitone on a held note at the factory programs' settings.
 
 ## §8 Delay and Multitap
 The line is 65536 frames a side, room for 680 ms at 48 kHz. Delay: one line a side, Low and High Damp inside the

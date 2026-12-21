@@ -350,6 +350,8 @@ void proph_voices_set_fixed(tProphVoices * v, bool fixedPoint);
 void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t note, float velocity);
 void proph_voices_note_off(tProphVoices * v, const tProphSound * sound, uint8_t note);
 void proph_voices_all_off(tProphVoices * v);
+void proph_voices_program_arrived(tProphVoices * v, const tProphSound * sound); // notes §50: a program arriving
+void proph_voices_idle(tProphVoices * v, const tProphSound * sound, double ms);   // notes §50: LFOs run while the engine sleeps
 void proph_voices_carry(tProphVoices * to, const tProphVoices * from);      // notes §46
 void proph_voices_release_all(tProphVoices * v, const tProphSound * sound); // notes §22: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied

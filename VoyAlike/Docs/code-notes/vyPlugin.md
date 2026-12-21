@@ -845,6 +845,14 @@ approach by approach: 0.66-0.79 semitones at 12288-16383 (0.7-1.0 at the faster 
 cycles), the same width at every Rate, and the last few semitones within 0.001-0.01 of a semitone rms where the
 straight line was 0.06-0.08 out. Rendered at 16383 the plug-in now fits 0.67 and 102 ms.
 
+## 80a. The filter's key tracking glides too (2026-12-21)
+The filter's KB Amount follows the glided pitch, not the key: on the owner's Voyager the key-tracking input of the
+filter is fed from the keyboard voltage after the glide, a change Moog made to the analogue board, standard on later
+Voyagers and fitted to earlier ones. Without it a long glide slides the oscillators while the filter's tracking
+jumps to the new key. Rendered with the filter self-oscillating, KB Amount 96 and Glide Rate full, its pitch now
+slides 11.6 semitones over 2 s for a 12-semitone glide, easing in as the oscillators do (§80). Not yet checked
+against a take.
+
 ## 81. Pot Maps (2026-12-16)
 Four routings stored in every preset: a source (a performance control or a panel dial) through a direction and an
 amount (Off, 25, 50, 100%) to a destination, from the same list of 40. MOD 1 is the Pedal bus's control - the pedal

@@ -1,5 +1,5 @@
 /*
- * ProphAlike - Hardware link placeholder: all hardware sends are disabled until the Prophecy protocol is modelled.
+ * ProphAlike - the link to a Prophecy, inert on Windows until it has a MIDI layer (prophHardware.c is the macOS one).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The Windows build compiles this in place of prophHardware.c; both provide the same inert placeholder interface.
+// The Windows build compiles this in place of prophHardware.c, whose CoreMIDI has no Windows counterpart yet.
 // The claim always succeeds: with nothing sent, two instances cannot fight over the instrument.
 
 #include <stdio.h>
@@ -97,4 +97,12 @@ tProphHardwareResult proph_hardware_identify_start(const char * port) {
 
 int proph_hardware_identified(void) {
     return -1;
+}
+
+bool proph_hardware_follow(const char * port, uint8_t device, bool on, uint8_t single[PROPH_SINGLE_LENGTH]) {
+    (void)port;
+    (void)device;
+    (void)on;
+    (void)single;
+    return false;
 }

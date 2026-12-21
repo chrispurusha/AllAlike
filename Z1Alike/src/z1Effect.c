@@ -41,6 +41,11 @@
 #define ROOM_DAMP         (0.08)       // and High Damp 99's low-pass coefficients, in the loop and on the way in
 #define ROOM_IN_DAMP      (0.8)
 #define PRE_HIGH_HZ       (4000.0)
+#define ENS_FLOOR         (958.0)       // notes §7: the Ensemble's shortest delay, 19.96 ms on a whole sample
+#define ENS_HZ_STEP       (0.005)       // its triangle's rate a step of Speed + 1
+#define ENS_SHIM_RATE     (23.3)        // Shimmer's sine against the triangle's rate
+#define ENS_SHIM_SHARE    (0.0287)      // and its swing against Depth's, at Shimmer 99
+#define ENS_TAP_LEVEL     (0.70)
 
 typedef struct {
     double b0, b1, b2, a1, a2;
@@ -280,31 +285,40 @@ static void phaser(tZ1EffectState * st, const double * set, const double * src, 
 }
 
 // notes §7: Ensemble: three taps a side, their LFOs a third of a cycle apart, Shimmer a faster wobble on top
+// notes §7: Depth's swing in ms, three straight runs
+static double ensemble_swing_ms(double depth) {
+    return (0.0442 * fmin(depth, 40.0)) + (0.0895 * fmin(fmax(depth - 40.0, 0.0), 40.0)) + (0.363 * fmax(depth - 80.0, 0.0));
+}
+
+static double triangle(double phase) {
+    double p = 2.0 * (phase - floor(phase));
+
+    return (p < 1.0) ? p : (2.0 - p);
+}
+
+// notes §7: three taps a quarter of a triangle apart, the middle one on both sides
 static void ensemble(tZ1EffectState * st, const double * set, const double * src, double * l, double * r) {
     double speed = moved(set[0], set[2], src[1], 0.0, 99.0);
-    double depth = moved(set[4], set[6], src[5], 0.0, 99.0) / 99.0;
-    double hz    = 0.2 + (5.8 * speed / 99.0);
-    double swing = 3.0 * FX_HZ / 1000.0 * depth;
-    double sh    = 0.5 * FX_HZ / 1000.0 * fraction(set[3]);
-    double base  = 9.0 * FX_HZ / 1000.0;
-    double x = 0.5 * (*l + *r), out[2] = {0.0, 0.0};
+    double depth = moved(set[4], set[6], src[5], 0.0, 99.0);
+    double hz    = ENS_HZ_STEP * (speed + 1.0);
+    double swing = ensemble_swing_ms(depth) * FX_HZ / 1000.0;
+    double sh    = ENS_SHIM_SHARE * swing * fraction(set[3]);
+    double base  = ENS_FLOOR;
+    double x = 0.5 * (*l + *r), y[3];
 
     st->phase                                               = fmod(st->phase + (hz / FX_HZ), 1.0);
-    st->phase2                                              = fmod(st->phase2 + ((hz * 7.3) / FX_HZ), 1.0);
+    st->phase2                                              = fmod(st->phase2 + ((hz * ENS_SHIM_RATE) / FX_HZ), 1.0);
     st->modLine[0][st->modWrite & (Z1_EFFECT_MOD_LINE - 1)] = (float)x;
 
     for (int k = 0; k < 3; k++) {
-        for (int c = 0; c < 2; c++) {
-            double p = st->phase + ((k + (0.5 * c)) / 3.0);
-            double d = base + (swing * 0.5 * (1.0 + sin(2.0 * M_PI * p))) + (sh * sin(2.0 * M_PI * (st->phase2 + (k / 3.0))));
+        double d = base + (swing * triangle(st->phase + (0.25 * k))) + (sh * (1.0 + sin(2.0 * M_PI * (st->phase2 + (0.25 * k)))));
 
-            out[c] += 0.5 * tap(st->modLine[0], st->modWrite, Z1_EFFECT_MOD_LINE - 1, d);   // notes §7: the Z1's level
-        }
+        y[k] = ENS_TAP_LEVEL * tap(st->modLine[0], st->modWrite, Z1_EFFECT_MOD_LINE - 1, d);
     }
 
     st->modWrite++;
-    *l                                                      = out[0];
-    *r                                                      = out[1];
+    *l                                                      = y[0] + y[1];
+    *r                                                      = y[1] + y[2];
 }
 
 // notes §8: Delay: one line a side, Low and High Damp inside the loop

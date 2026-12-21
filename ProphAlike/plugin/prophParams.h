@@ -248,6 +248,7 @@ enum {
     kProphParamArpStepOffset,
     kProphParamAmpStartFrom,     // voices notes §47: GLOBAL, a retriggered amp EG starts where it is
     kProphParamOscReset,         // voices notes §49: GLOBAL, a retriggered voice's oscillators restart, sounding or not
+    kProphParamReceiveCc,        // HARDWARE: the instrument's panel edits move the plug-in (hardware notes §5)
     kProphParamCount
 };
 
