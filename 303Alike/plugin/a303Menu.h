@@ -4,6 +4,6 @@
 
 #include "menuBar.h"
 
-extern const tMenuBarItem gA303MenuBar[];   // Controls is SynthLib's (synthlibPanelUi.h), Help 303Alike's
+extern const tMenuBarItem gA303MenuBar[];   // Presets and Controls are SynthLib's, Help 303Alike's
 
 #endif // __A303_MENU_H__

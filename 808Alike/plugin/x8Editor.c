@@ -24,6 +24,8 @@
 #include "alertDialog.h"
 #include "synthlibPanelUi.h"
 #include "synthlibPanelView.h"
+#include "synthlibPresetBar.h"
+#include "drumSeqGrid.h"
 
 #include "x8Plugin.h"
 
@@ -38,16 +40,16 @@
 // ---- The panel - notes §1 ---------------------------------------------------------------------------------------
 
 static const tSynthLibControl kBd[]            = {KNOB(kBdTune, "Tune"), KNOB(kBdTone, "Tone"), KNOB(kBdDecay, "Decay"), MIX(kBd)};
-static const tSynthLibControl kSd[]            = {KNOB(kSdTone, "Tone"), KNOB(kSdSnappy, "Snappy"), MIX(kSd)};
-static const tSynthLibControl kLt[]            = {KNOB(kLtTuning, "Tuning"), MIX(kLt)};
-static const tSynthLibControl kMt[]            = {KNOB(kMtTuning, "Tuning"), MIX(kMt)};
-static const tSynthLibControl kHt[]            = {KNOB(kHtTuning, "Tuning"), MIX(kHt)};
-static const tSynthLibControl kRs[]            = {MIX(kRs)};
-static const tSynthLibControl kCp[]            = {MIX(kCp)};
+static const tSynthLibControl kSd[]            = {KNOB(kSdTune, "Tune"), KNOB(kSdTone, "Tone"), KNOB(kSdSnappy, "Snappy"), MIX(kSd)};   // notes §1: the extras darker
+static const tSynthLibControl kLt[]            = {KNOB(kLtTuning, "Tuning"), KNOB(kLtDecay, "Decay"), MIX(kLt)};
+static const tSynthLibControl kMt[]            = {KNOB(kMtTuning, "Tuning"), KNOB(kMtDecay, "Decay"), MIX(kMt)};
+static const tSynthLibControl kHt[]            = {KNOB(kHtTuning, "Tuning"), KNOB(kHtDecay, "Decay"), MIX(kHt)};
+static const tSynthLibControl kRs[]            = {KNOB(kRsTune, "Tune"), MIX(kRs)};
+static const tSynthLibControl kCp[]            = {KNOB(kCpTune, "Tune"), MIX(kCp)};
 static const tSynthLibControl kCb[]            = {MIX(kCb)};
 static const tSynthLibControl kCy[]            = {KNOB(kCyTone, "Tone"), KNOB(kCyDecay, "Decay"), MIX(kCy)};
-static const tSynthLibControl kOh[]            = {KNOB(kOhDecay, "Decay"), MIX(kOh)};
-static const tSynthLibControl kCh[]            = {MIX(kCh)};
+static const tSynthLibControl kOh[]            = {KNOB(kOhTune, "Tune"), KNOB(kOhDecay, "Decay"), MIX(kOh)};
+static const tSynthLibControl kCh[]            = {KNOB(kChTune, "Tune"), KNOB(kChDecay, "Decay"), MIX(kCh)};
 static const tSynthLibControl kMaster[]        = {KNOB(kAccent, "Accent"), KNOB(kVolume, "Volume")};
 
 #define OUT(id, label)    {id, label, eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOutNames, {0, 0, 0}}
@@ -75,11 +77,11 @@ static const tSynthLibSection kVoices[]        = { // notes §1: the TR-808's pa
     {"SNARE DRUM",    COLOUR_DRUM,   kSd,     COUNT(kSd),     false, {0, 0, 0}, NULL},
     {"LOW TOM/CONGA", COLOUR_TOM,    kLt,     COUNT(kLt),     false, {0, 0, 0}, NULL},
     {"MID TOM/CONGA", COLOUR_TOM,    kMt,     COUNT(kMt),     false, {0, 0, 0}, NULL},
-    {"HI TOM/CONGA",  COLOUR_TOM,    kHt,     COUNT(kHt),     false, {0, 0, 0}, NULL},
-    {"RIM/CLAVES",    COLOUR_DRUM,   kRs,     COUNT(kRs),     true,  {0, 0, 0}, NULL},
+    {"HI TOM/CONGA",  COLOUR_TOM,    kHt,     COUNT(kHt),     true,  {0, 0, 0}, NULL},
+    {"RIM/CLAVES",    COLOUR_DRUM,   kRs,     COUNT(kRs),     false, {0, 0, 0}, NULL},
     {"CLAP/MARACAS",  COLOUR_DRUM,   kCp,     COUNT(kCp),     false, {0, 0, 0}, NULL},
     {"COWBELL",       COLOUR_METAL,  kCb,     COUNT(kCb),     false, {0, 0, 0}, NULL},
-    {"CYMBAL",        COLOUR_METAL,  kCy,     COUNT(kCy),     false, {0, 0, 0}, NULL},
+    {"CYMBAL",        COLOUR_METAL,  kCy,     COUNT(kCy),     true,  {0, 0, 0}, NULL},
     {"OPEN HAT",      COLOUR_METAL,  kOh,     COUNT(kOh),     false, {0, 0, 0}, NULL},
     {"CLOSED HAT",    COLOUR_METAL,  kCh,     COUNT(kCh),     false, {0, 0, 0}, NULL},
     {"MASTER",        COLOUR_MASTER, kMaster, COUNT(kMaster), false, {0, 0, 0}, NULL},
@@ -88,13 +90,154 @@ static const tSynthLibSection kGlobals[]       = {
     {"OUTPUTS", COLOUR_MASTER,      kOutputs, COUNT(kOutputs), true,  {0, 0, 0}, NULL},
     {"PLUG-IN", RGB_SECTION_PLUGIN, kGlobal,  COUNT(kGlobal),  false, {0, 0, 0}, NULL},
 };
-static const tSynthLibPage    kPages[]         = {
-    {"808",    kVoices,  COUNT(kVoices) },
-    {"GLOBAL", kGlobals, COUNT(kGlobals)},
+#define PLAIN(id, label, steps, lo, step)    {id, label, eSynthLibControlDial, steps, lo, step, "%.0f", NULL, {0, 0, 0}}
+
+static const char *const      kOffOn[]         = {"OFF", "ON"};
+static const char *const      kScales[]        = {"1/16", "1/32", "1/8T", "1/16T"};
+static const tSynthLibControl kSequencer[]     = {   // notes §5
+    {kSeqSync,  "Sync",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn,  {0, 0, 0}},
+    {kSeqScale, "Scale", eSynthLibControlChoice, 3, 0.0, 1.0, NULL, kScales, {0, 0, 0}},
+    PLAIN(kSeqShuffle, "Shuffle", 25, 50.0, 1.0), PLAIN(kSeqFlam, "Flam", 45, 5.0, 1.0), PLAIN(kSeqAccent, "Accent", 100, 0.0, 1.0),
+};
+static const tSynthLibControl kRandomize[]     = {   // notes §6: GEN and MOD's
+    PLAIN(kRndDensity, "Density", 100, 0.0, 1.0), PLAIN(kRndVariation, "Variation", 100, 0.0, 1.0),
+    PLAIN(kRndAccents, "Accents", 100, 0.0, 1.0), PLAIN(kRndSoft,      "Soft",      100, 0.0, 1.0),
+    PLAIN(kRndRolls,   "Rolls",   100, 0.0, 1.0),
+};
+static const tSynthLibSection kSeqPage[]       = {
+    {"SEQUENCER", COLOUR_MASTER,      kSequencer, COUNT(kSequencer), false, {0, 0, 0}, NULL},
+    {"RANDOMIZE", {0.90, 0.45, 0.35}, kRandomize, COUNT(kRandomize), false, {0, 0, 0}, NULL},
 };
 
+#define PART(n, label)    KNOB(n, label)
+
+static const char *const      kBoards[]        = {"REV 2", "REV 1"};
+static const tSynthLibControl kSdLower[]       = {PART(kSdC58, "C58"), PART(kSdC58 + 1, "C59"), PART(kSdC58 + 3, "R197"), PART(kSdC58 + 2, "R196")};
+static const tSynthLibControl kSdUpper[]       = {PART(kSdC58 + 4, "C60"), PART(kSdC58 + 5, "C61"), PART(kSdC58 + 7, "R198"), PART(kSdC58 + 6, "R195")};
+static const tSynthLibControl kSdFeed[]        = {
+    {kSdBoard, "Board", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kBoards, {0, 0, 0}}, PART(kSdC58 + 8, "R191"), PART(kSdC58 + 9, "R200"),
+};
+static const tSynthLibControl kBdParts[]       = {PART(kBdC41, "C41"), PART(kBdC41 + 1, "C42"), PART(kBdC41 + 2, "R167"), PART(kBdC41 + 3, "R166")};
+static const tSynthLibControl kLtParts[]       = {PART(kBdC41 + 4, "C76"), PART(kBdC41 + 5, "C78"), PART(kBdC41 + 6, "R228")};
+static const tSynthLibControl kMtParts[]       = {PART(kBdC41 + 7, "C90"), PART(kBdC41 + 8, "C92"), PART(kBdC41 + 9, "R257")};
+static const tSynthLibControl kHtParts[]       = {PART(kBdC41 + 10, "C103"), PART(kBdC41 + 11, "C105"), PART(kBdC41 + 12, "R284")};
+static const tSynthLibControl kRsParts[]       = {PART(kBdC41 + 13, "C116"), PART(kBdC41 + 14, "C115"), PART(kBdC41 + 15, "R316"), PART(kBdC41 + 16, "R315")};
+static const tSynthLibControl kCbParts[]       = {PART(kBdC41 + 17, "C6"), PART(kBdC41 + 18, "R44"), PART(kBdC41 + 19, "C5"), PART(kBdC41 + 20, "R45")};
+static const tSynthLibSection kCircuit[]       = {   // notes §7
+    {"BASS DRUM: BRIDGED-T",   COLOUR_DRUM,  kBdParts, COUNT(kBdParts), false, {0, 0, 0}, NULL},
+    {"SNARE: LOWER RESONATOR", COLOUR_DRUM,  kSdLower, COUNT(kSdLower), false, {0, 0, 0}, NULL},
+    {"SNARE: UPPER RESONATOR", COLOUR_DRUM,  kSdUpper, COUNT(kSdUpper), false, {0, 0, 0}, NULL},
+    {"SNARE: BOARD, TRIGGER",  COLOUR_DRUM,  kSdFeed,  COUNT(kSdFeed),  false, {0, 0, 0}, NULL},
+    {"LOW TOM: BRIDGED-T",     COLOUR_TOM,   kLtParts, COUNT(kLtParts), true,  {0, 0, 0}, NULL},
+    {"MID TOM: BRIDGED-T",     COLOUR_TOM,   kMtParts, COUNT(kMtParts), false, {0, 0, 0}, NULL},
+    {"HI TOM: BRIDGED-T",      COLOUR_TOM,   kHtParts, COUNT(kHtParts), false, {0, 0, 0}, NULL},
+    {"RIM SHOT: BRIDGED-T",    COLOUR_DRUM,  kRsParts, COUNT(kRsParts), true,  {0, 0, 0}, NULL},
+    {"COWBELL: OSCILLATORS",   COLOUR_METAL, kCbParts, COUNT(kCbParts), false, {0, 0, 0}, NULL},
+};
+static const tSynthLibPage    kPages[]         = {
+    {"808",     kVoices,  COUNT(kVoices) },
+    {"SEQ",     kSeqPage, COUNT(kSeqPage)},
+    {"CIRCUIT", kCircuit, COUNT(kCircuit)},
+    {"GLOBAL",  kGlobals, COUNT(kGlobals)},
+};
+
+// ---- The SEQ tab - notes §5 ------------------------------------------------------------------------------------
+
+static const char *const kTrackNames[X8_TRACKS] = {
+    "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM SHOT", "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CYMBAL", "COWBELL",
+};
+static const eDrRole     kRoles[X8_TRACKS]      = {
+    eDrKick, eDrSnare, eDrTom, eDrTom, eDrTom, eDrRim, eDrClap, eDrClosedHat, eDrOpenHat, eDrCrash, eDrCowbell,
+};
+static const uint8_t     kClipKeys[X8_TRACKS]   = X8_TRACK_KEYS;
+static const tDsGrid     kGrid                  = {
+    kTrackNames, X8_TRACKS, X8_CANVAS_W, X8_CANVAS_H, 1u, kRoles, kRndDensity, kMute0, kClipKeys, "808Alike", x8_seq, x8_rand,
+};
+
+static tRgb panel_colour(uint32_t paramId, tRgb colour) {   // notes §1: the extras darker
+    return ((paramId >= kSdTune) && (paramId <= kHtDecay)) ? (tRgb){colour.red * 0.6, colour.green * 0.6, colour.blue * 0.6} : colour;
+}
+
 static bool panel_units(uint32_t paramId, const double * values, char * out, size_t len) {
+    if ((paramId >= kSdC58) && (paramId <= kCbR45)) {   // notes §7: the board chosen
+        return x8_part_text(paramId, values[paramId], values[kSdBoard] >= 0.5, out, len);
+    }
     return x8_dial_text(paramId, values[paramId], out, len);
+}
+
+static void draw_levels(void * user) {   // x8Plugin.md §5
+    sllv_draw(x8_levels(user), "808Alike", X8_CANVAS_W);
+    slpb_draw(user);
+}
+
+// ---- The preset bar - notes §8 ---------------------------------------------------------------------------------
+
+static const tSlpDesc * bar_list(void * user) {   // the first row: the kits
+    (void)user;
+    return x8_presets(0);
+}
+
+static const tSlpDesc * bar_second(void * user) {   // the second: the patterns
+    (void)user;
+    return x8_presets(1);
+}
+
+static int bar_current(void * user, const tSlpDesc * d) {
+    return x8_preset_slot(user, d == x8_presets(1));
+}
+
+static void bar_set_current(void * user, const tSlpDesc * d, int slot) {
+    x8_set_preset_slot(user, d == x8_presets(1), slot);
+}
+
+static void bar_read_extra(void * user, const tSlpDesc * d, void * extra) {
+    (void)d;
+    memcpy(extra, dsp_lock(x8_seq(user)), sizeof(tDsPattern));
+    dsp_unlock(x8_seq(user), false);
+}
+
+static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra) {
+    (void)d;
+    memcpy(dsp_lock(x8_seq(user)), extra, sizeof(tDsPattern));
+    dsp_unlock(x8_seq(user), true);
+}
+
+static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
+
+static bool press_top(void * user, tCoord at) {
+    return slpb_press(user, at) || dsg_press(&kGrid, user, at);
+}
+
+static bool release_top(void * user, const void * held, tCoord at) {
+    return slpb_release(user, held, at) || dsg_release(&kGrid, user, held, at);
+}
+
+static bool key_top(void * user, int glfwKey, unsigned int codepoint) {
+    return slpb_key(user, glfwKey, codepoint);
+}
+
+static void draw_grid(void * user) {
+    dsg_draw(&kGrid, user);
+}
+
+static bool context_grid(void * user, double x, double y) {   // drumSeqGrid.md §6: a variation's menu
+    return dsg_context(&kGrid, user, (tCoord){x, y});
+}
+
+static bool drag_grid(void * user, double x, double y, char * path, size_t len) {   // notes §5: the pattern as a clip
+    int        slot = x8_preset_slot(user, 1);
+    tSlpPreset p;
+
+    if ((slot < 1) || (slp_get(x8_presets(1), slot - 1, true, &p, NULL) == eSlpEmpty) || (p.name[0] == 0)) {
+        snprintf(p.name, sizeof(p.name), "Pattern");
+    }
+    return dsg_drag(&kGrid, user, (tCoord){x, y}, p.name, path, len);
+}
+
+static void draw_beside(void * user, uint32_t paramId, tRectangle column) {   // a voice's meters under its MAIN/OWN
+    if ((paramId >= kBdOut) && (paramId <= kCbOut)) {
+        sllv_pair_draw(x8_own_levels(user, (int)(paramId - kBdOut)), (tRectangle){{column.coord.x, column.coord.y + 46.0}, {column.size.w - 6.0, 28.0}});
+    }
 }
 
 // ---- The menu bar ----------------------------------------------------------------------------------------------
@@ -145,6 +288,7 @@ static void open_help_menu(tCoord anchor) {
 }
 
 static const tMenuBarItem          kMenuBar[] = {
+    {"Presets",  slpb_open_menu                      },
     {"Controls", synthlib_panel_ui_open_controls_menu},
     {"Help",     open_help_menu                      },
     {NULL,       NULL                                },
@@ -162,7 +306,14 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .pageCount   = COUNT(kPages),
     .menuBar     = kMenuBar,
     .hooks       = {
-        .units   = panel_units,
+        .units      = panel_units,
+        .drawBefore = draw_levels,
+        .drawBeside = draw_beside,
+        .colour     = panel_colour,
+        .drawAfter  = draw_grid,
+        .press      = press_top,
+        .release    = release_top,
+        .key        = key_top,
     },
 };
 
@@ -170,6 +321,7 @@ static const tSynthLibPluginDesc * gDesc;   // the defaults a double-click retur
 
 static void panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
+    slpb_init(&kBar);
 
     for (uint32_t i = 0; (gDesc != NULL) && (i < gDesc->numParams); i++) {
         synthlib_panel_ui_set_default(gDesc->params[i].id, gDesc->params[i].defaultNormalized);
@@ -190,6 +342,8 @@ static const tSynthLibPanel        gPanel = {
     .key          = synthlib_panel_ui_key,
     .pointer      = synthlib_panel_ui_pointer,
     .menuActive   = synthlib_panel_ui_menu_active,
+    .dragOut      = drag_grid,
+    .contextPress = context_grid,
 };
 
 void * x8_editor_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

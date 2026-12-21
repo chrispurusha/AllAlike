@@ -23,6 +23,10 @@
 #include <stdint.h>
 
 #include "synthlibPlugin.h"
+#include "synthlibLevels.h"
+#include "synthlibPresets.h"
+#include "drumSeq.h"
+#include "drumRand.h"
 
 enum {   // new ones at the end: a saved project names them by number
     kBdTune,
@@ -73,12 +77,49 @@ enum {   // new ones at the end: a saved project names them by number
     kCbOut,
     kHeadroom,
     kSampleSets,
+    kProgram,      // notes §7: hidden, a host's program change
+    kSeqSync,      // notes §8: the sequencer
+    kSeqScale,
+    kSeqShuffle,
+    kSeqFlam,
+    kSeqAccent,
+    kRndDensity,   // notes §9: the randomizer
+    kRndVariation,
+    kRndAccents,
+    kRndSoft,
+    kRndRolls,
+    kRndTargets,   // hidden: a bit a track, then the accent row
+    kMute0,        // notes §8: a voice's, in the engine's order
+    kSolo0 = kMute0 + 11,
+    kSdTune = kSolo0 + 11,   // notes §10: the extras
+    kRsTune,
+    kCpTune,
+    kChTune,
+    kOhTune,
+    kChDecay,
+    kLtDecay,
+    kMtDecay,
+    kHtDecay,
+    kSdBoard,      // notes §11: the CIRCUIT tab
+    kSdC58,        // the snare's ten parts, in eTcSdPart's order
+    kBdC41 = kSdC58 + 10,   // then the others, in eTcPart's
+    kCbR45 = kBdC41 + 20,
     kParamCount
 };
 
 #define X8_CANVAS_W    (1220.0)
-#define X8_CANVAS_H    (360.0)
+#define X8_CANVAS_H    (720.0)
+#define X8_TRACKS      (11)
+#define X8_TRACK_KEYS  {36, 38, 41, 45, 48, 37, 39, 42, 46, 49, 56}   // notes §8: each voice's own key, the clip's too
 
+tSlLevels * x8_levels(void * inst);                                     // notes §5
+tSynthLibLevels * x8_own_levels(void * inst, int voice);
+tDsPlug * x8_seq(void * inst);                                          // notes §8
+tDrRand * x8_rand(void * inst);                                         // notes §9
+const tSlpDesc * x8_presets(int list);                            // notes §7: 0 the kits, 1 the patterns
+int x8_preset_slot(void * inst, int list);
+void x8_set_preset_slot(void * inst, int list, int slot);
+bool x8_part_text(uint32_t id, double normalized, bool rev1, char * out, size_t len);   // notes §11
 bool x8_dial_text(uint32_t id, double normalized, char * out, size_t len);   // notes §2
 void * x8_editor_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height);
 

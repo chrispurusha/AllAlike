@@ -20,9 +20,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "synthlibPlugin.h"
 #include "synthlibHeadroom.h"
+#include "synthlibLevels.h"
 #include "x8Plugin.h"
 #include "x8Engine.h"
 
@@ -31,6 +33,10 @@
 #define LIST(id, title, shortTitle, steps, at) \
    {id, title, shortTitle, eSynthLibUnitIndexed, 0.0, (double)(steps), (double)(at) / (steps), steps, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}
 #define UNITY    (180)   // notes §2: a Level's 0 dB
+#define PLAIN(id, title, shortTitle, unit, lo, hi, at, flags) \
+   {id, title, shortTitle, unit, lo, hi, ((at) - (lo)) / ((hi) - (lo)), (int32_t)((hi) - (lo)), SYNTHLIB_MIDI_NONE, flags}
+#define RND(id, title, at)          PLAIN(id, "Random " title, title, eSynthLibUnitPercent, 0.0, 100.0, at, 0)
+#define MUTE(n, what)               LIST(kMute0 + n, "Mute " what, "Mute", 1, 0), LIST(kSolo0 + n, "Solo " what, "Solo", 1, 0)
 
 static const tSynthLibParam gParams[kParamCount] = {
     DIAL(kBdTune,   "BD Tune",   "Tune",       128), DIAL(kBdTone,   "BD Tone",        "Tone",          128), DIAL(kBdDecay, "BD Decay", "Decay",         128),
@@ -53,7 +59,97 @@ static const tSynthLibParam gParams[kParamCount] = {
     LIST(kCpOut,    "CP Out",    "Out",           1,             0), LIST(kChOut,      "CH Out",      "Out",              1,         0), LIST(kOhOut, "OH Out","Out",  1, 0),
     LIST(kCyOut,    "CY Out",    "Out",           1,             0), LIST(kCbOut,      "CB Out",      "Out",              1,         0),
     LIST(kHeadroom, "Headroom",  "Headroom",      7,             0), LIST(kSampleSets, "Sample Sets", "Sets",             1,         1),
+    PLAIN(kProgram, "Program", "Program", eSynthLibUnitGeneric, 0.0, 127.0, 0.0, SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE),
+    LIST(kSeqSync, "Seq Sync", "Sync", 1, 1), LIST(kSeqScale, "Seq Scale", "Scale", 3, 0),
+    PLAIN(kSeqShuffle, "Seq Shuffle", "Shuffle", eSynthLibUnitPercent, 50.0, 75.0, 50.0, 0),
+    PLAIN(kSeqFlam, "Seq Flam", "Flam", eSynthLibUnitMilliseconds, 5.0, 50.0, 20.0, 0),
+    PLAIN(kSeqAccent, "Seq Accent", "Accent", eSynthLibUnitPercent, 0.0, 100.0, 100.0, 0),
+    RND(kRndDensity, "Density", 50), RND(kRndVariation, "Variation", 30), RND(kRndAccents, "Accents", 30),
+    RND(kRndSoft, "Soft", 25), RND(kRndRolls, "Rolls", 15),
+    PLAIN(kRndTargets, "Random Targets", "Targets", eSynthLibUnitGeneric, 0.0, 4095.0, 4095.0, SYNTHLIB_PARAM_HIDDEN),
+    MUTE(0, "Bass Drum"), MUTE(1, "Snare Drum"), MUTE(2, "Low Tom"), MUTE(3, "Mid Tom"), MUTE(4, "Hi Tom"),
+    MUTE(5, "Rim Shot"), MUTE(6, "Hand Clap"), MUTE(7, "Closed Hat"), MUTE(8, "Open Hat"), MUTE(9, "Cymbal"),
+    MUTE(10, "Cowbell"),
+    DIAL(kSdTune,   "SD Tune",   "Tune",       128), DIAL(kRsTune,   "RS Tune",        "Tune",          128),
+    DIAL(kCpTune,   "CP Tune",   "Tune",       128), DIAL(kChTune,   "CH Tune",        "Tune",          128),
+    DIAL(kOhTune,   "OH Tune",   "Tune",       128), DIAL(kChDecay,  "CH Decay",       "Decay",         128),
+    DIAL(kLtDecay,  "LT Decay",  "Decay",      128), DIAL(kMtDecay,  "MT Decay",       "Decay",         128),
+    DIAL(kHtDecay,  "HT Decay",  "Decay",      128),
+    LIST(kSdBoard,  "SD Board",  "Board",        1,             0),
+    DIAL(kSdC58 + 0, "SD C58", "C58", 128), DIAL(kSdC58 + 1, "SD C59", "C59", 128), DIAL(kSdC58 + 2, "SD R196", "R196", 128),
+    DIAL(kSdC58 + 3, "SD R197", "R197", 128), DIAL(kSdC58 + 4, "SD C60", "C60", 128), DIAL(kSdC58 + 5, "SD C61", "C61", 128),
+    DIAL(kSdC58 + 6, "SD R195", "R195", 128), DIAL(kSdC58 + 7, "SD R198", "R198", 128), DIAL(kSdC58 + 8, "SD R191", "R191", 128),
+    DIAL(kSdC58 + 9, "SD R200", "R200", 128),
+    DIAL(kBdC41 + 0, "BD C41", "C41", 128), DIAL(kBdC41 + 1, "BD C42", "C42", 128), DIAL(kBdC41 + 2, "BD R167", "R167", 128),
+    DIAL(kBdC41 + 3, "BD R166", "R166", 128), DIAL(kBdC41 + 4, "LT C76", "C76", 128), DIAL(kBdC41 + 5, "LT C78", "C78", 128),
+    DIAL(kBdC41 + 6, "LT R228", "R228", 128), DIAL(kBdC41 + 7, "MT C90", "C90", 128), DIAL(kBdC41 + 8, "MT C92", "C92", 128),
+    DIAL(kBdC41 + 9, "MT R257", "R257", 128), DIAL(kBdC41 + 10, "HT C103", "C103", 128), DIAL(kBdC41 + 11, "HT C105", "C105", 128),
+    DIAL(kBdC41 + 12, "HT R284", "R284", 128), DIAL(kBdC41 + 13, "RS C116", "C116", 128), DIAL(kBdC41 + 14, "RS C115", "C115", 128),
+    DIAL(kBdC41 + 15, "RS R316", "R316", 128), DIAL(kBdC41 + 16, "RS R315", "R315", 128), DIAL(kBdC41 + 17, "CB C6", "C6", 128),
+    DIAL(kBdC41 + 18, "CB R44", "R44", 128), DIAL(kBdC41 + 19, "CB C5", "C5", 128), DIAL(kBdC41 + 20, "CB R45", "R45", 128),
 };
+
+_Static_assert(kCbR45 == kBdC41 + eTcParts - 1, "the CIRCUIT dials follow eTcPart");
+_Static_assert(kParamCount <= 128 + 64, "the table");
+
+// ---- The extras and the parts - notes §10, §11 -------------------------------------------------------------------
+
+typedef struct {
+    int  id, voice;
+    bool tune;   // else Decay
+} tExtra;
+
+static const tExtra kExtras[] = {
+    {kSdTune,  1, true }, {kRsTune,  5, true }, {kCpTune,  6, true }, {kChTune, 7, true}, {kOhTune, 8, true},
+    {kChDecay, 7, false}, {kLtDecay, 2, false}, {kMtDecay, 3, false}, {kHtDecay, 4, false},
+};
+
+// notes §11: the service notes' values, farads and ohms; the snare's REV 2 board, then what REV 1 has in their place
+static const double kSdRev2[eTcSdParts] = {0.056e-6, 0.027e-6, 680.0, 820e3, 0.0068e-6, 0.015e-6, 2.2e3, 1e6, 10e3, 0.0};
+static const double kSdRev1[eTcSdParts] = {0.027e-6, 0.027e-6, 680.0, 820e3, 0.0068e-6, 0.0068e-6, 2.2e3, 1e6, 8.2e3, 47e3};
+static const double kBoard[eTcParts]    = {
+    0.015e-6, 0.015e-6, 1e6, 6.8e3,                  // BD C41 C42 R167 R166
+    0.056e-6, 0.012e-6, 820e3, 0.027e-6, 0.012e-6, 820e3, 0.027e-6, 0.0056e-6, 820e3,   // the toms' C, C, R
+    0.0047e-6, 0.0047e-6, 1e6, 5.6e3,                // RS C116 C115 R316 R315
+    0.022e-6, 150e3, 0.018e-6, 100e3,                // CB C6 R44 C5 R45
+};
+static const int8_t kPartVoice[eTcParts] = {0, 0, 0, 0, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 10, 10, 10, 10};
+
+static double dial_octaves(double n) {   // -1 at 0, 0 at 128, +1 at 255
+    double v = n * 255.0;
+
+    return (v < 128.0) ? (v - 128.0) / 128.0 : (v - 128.0) / 127.0;
+}
+
+static double sd_part(int i, double n, int board) {   // notes §11: R200, 0 on REV 2, moves by up to 47k either way
+    double base = (board == 1) ? kSdRev1[i] : kSdRev2[i];
+
+    return (i == eTcSdR200) ? fmax(0.0, base + 47e3 * dial_octaves(n)) : base * pow(4.0, dial_octaves(n));
+}
+
+static bool is_part(uint32_t id) {
+    return (id >= kSdC58) && (id <= kCbR45);
+}
+
+static double part_value(uint32_t id, double n, int board) {   // what the dial puts in the circuit
+    return (id < kBdC41) ? sd_part((int)(id - kSdC58), n, board) : kBoard[id - kBdC41] * pow(4.0, dial_octaves(n));
+}
+
+static const char * part_name(uint32_t id) {
+    return gParams[id].shortTitle;
+}
+
+static void part_text(uint32_t id, double value, char * out, size_t len) {   // farads in uF, ohms in k and M
+    if (part_name(id)[0] == 'C') {
+        snprintf(out, len, "%.3g uF", value * 1e6);
+    } else if (value >= 1e6) {
+        snprintf(out, len, "%.3g M", value / 1e6);
+    } else if (value >= 1e3) {
+        snprintf(out, len, "%.3g k", value / 1e3);
+    } else {
+        snprintf(out, len, "%.3g ohm", value);
+    }
+}
 
 typedef struct {   // a voice's parameters: its knobs as tr808c_knobs() takes them (-1 none), its mix
     int a, b, c, level, pan, out;
@@ -73,11 +169,96 @@ static const tVoiceParams   kVoice[X8_VOICES] = {
     {       -1,        -1,      -1, kCbLevel, kCbPan, kCbOut},
 };
 
+#define METER_FRAMES    (4096)
+
 typedef struct {
-    tX8Engine      engine;
-    _Atomic double values[kParamCount];
-    bool           rateOk;
+    tX8Engine       engine;
+    _Atomic double  values[kParamCount];
+    bool            rateOk;
+    tSlLevels       levels;                                 // notes §5: the main output
+    tSynthLibLevels own[X8_VOICES];                         // and each voice's
+    float           meterBuf[2 * X8_VOICES][METER_FRAMES];
+    tDsPlug         seq;                                    // notes §8
+    tDrRand         rand;                                   // notes §9: the editor's
+    atomic_int      recall;                                 // notes §7: a program change's slot + 1, 0 none
+    atomic_int      presetSlot[2];                          // 1-based, 0 none
 } tX8Synth;
+
+static const uint8_t kTrackKeys[X8_TRACKS] = X8_TRACK_KEYS;
+
+tDsPlug * x8_seq(void * inst) {
+    return &((tX8Synth *)inst)->seq;
+}
+
+tDrRand * x8_rand(void * inst) {
+    return &((tX8Synth *)inst)->rand;
+}
+
+// ---- Presets - notes §7 ------------------------------------------------------------------------------------------
+
+static uint32_t       gKitIds[kParamCount];
+static const uint32_t kPatternIds[] = {kSeqScale, kSeqShuffle, kSeqFlam, kSeqAccent};
+
+static void pattern_clear(void * extra) {
+    dseq_clear(extra);
+}
+
+static bool pattern_read(void * extra, const char * line) {
+    return dseq_read_line(extra, line);
+}
+
+static void pattern_write(const void * extra, FILE * f) {
+    dseq_write(extra, f);
+}
+
+static tSlpDesc gLists[2] = {
+    {"808Alike", "Kit Presets.txt",     "Kit",     gParams, kParamCount, gKitIds,     0, NULL, 0, 0, NULL, NULL, NULL},
+    {"808Alike", "Pattern Presets.txt", "Pattern", gParams, kParamCount, kPatternIds, 4, NULL, 0, sizeof(tDsPattern), pattern_clear, pattern_read, pattern_write},
+};
+
+static bool in_kit(uint32_t id) {   // the sound: not the routing, the sequencer's, the plug-in's own
+    return (id <= kVolume) || ((id >= kSdTune) && (id <= kCbR45));
+}
+
+__attribute__((constructor)) static void kit_ids(void) {
+    uint32_t n = 0;
+
+    for (uint32_t id = 0; id < kParamCount; id++) {
+        if (in_kit(id)) {
+            gKitIds[n++] = id;
+        }
+    }
+
+    gLists[0].idCount = n;
+}
+
+const tSlpDesc * x8_presets(int list) {
+    return &gLists[(list == 1) ? 1 : 0];
+}
+
+int x8_preset_slot(void * inst, int list) {
+    return atomic_load(&((tX8Synth *)inst)->presetSlot[list & 1]);
+}
+
+void x8_set_preset_slot(void * inst, int list, int slot) {
+    atomic_store(&((tX8Synth *)inst)->presetSlot[list & 1], slot);
+}
+
+tSlLevels * x8_levels(void * inst) {
+    return &((tX8Synth *)inst)->levels;
+}
+
+tSynthLibLevels * x8_own_levels(void * inst, int voice) {
+    return &((tX8Synth *)inst)->own[voice];
+}
+
+static void levels_init(tX8Synth * s, double rate) {
+    sllv_init(&s->levels, rate);
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        synthlib_tap_init(&s->own[v].tap, rate);
+    }
+}
 
 static double value(tX8Synth * s, int id) {
     return (id < 0) ? 0.5 : atomic_load(&s->values[id]);
@@ -106,12 +287,22 @@ static void * x8_create(const tSynthLibPluginDesc * desc) {
     }
 
     s->rateOk = true;
+    levels_init(s, 48000.0);
+    dsp_init(&s->seq, X8_TRACKS);
+    drand_init(&s->rand, (uint32_t)(uintptr_t)s ^ (uint32_t)time(NULL));
+    atomic_store(&s->presetSlot[0], 0);
+    atomic_store(&s->presetSlot[1], 0);
+    slp_join(&gLists[0]);
+    slp_join(&gLists[1]);
     return s;
 }
 
 static void x8_destroy(void * inst) {
     tX8Synth * s = (tX8Synth *)inst;
 
+    slp_leave(&gLists[0]);
+    slp_leave(&gLists[1]);
+    dsp_free(&s->seq);
     x8_free(&s->engine);
     free(s);
 }
@@ -125,12 +316,17 @@ static void x8_set_sample_rate(void * inst, double sampleRate) {   // not on the
 
     s->rateOk = x8_set_rate(&s->engine, sampleRate);
     synthlib_plugin_latency_changed(s);
+    levels_init(s, sampleRate);
 }
 
 static void x8_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     long v = lroundf(velocity * 127.0f);
 
     (void)channel;
+
+    if (dsp_key(&((tX8Synth *)inst)->seq, note, sampleOffset)) {   // notes §8: the sequencer's own keys
+        return;
+    }
     x8_note(&((tX8Synth *)inst)->engine, note, (uint8_t)((v < 1) ? 1 : ((v > 127) ? 127 : v)), sampleOffset);
 }
 
@@ -142,13 +338,84 @@ static void x8_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
     (void)sampleOffset;   // every voice runs its own course
 }
 
+static void x8_set_param(void * inst, uint32_t id, double normalized);
+
+static void recall_program(tX8Synth * s) {   // notes §7
+    int    recall = atomic_load(&s->recall);
+    double now[kParamCount];
+
+    if (recall <= 0) {
+        return;
+    }
+
+    for (int i = 0; i < kParamCount; i++) {
+        now[i] = atomic_load(&s->values[i]);
+    }
+
+    if (slp_recall(&gLists[0], recall - 1, s, x8_set_param, now)) {
+        atomic_store(&s->recall, 0);
+        atomic_store(&s->presetSlot[0], recall);
+    }
+}
+
+static void circuit_block(tX8Synth * s) {   // notes §10, §11: the engine passes on only what changed
+    double part[X8_VOICES][X8_PARTS];
+    int    board = list_value(s, kSdBoard);
+
+    for (uint32_t e = 0; e < sizeof(kExtras) / sizeof(kExtras[0]); e++) {
+        double x = dial_octaves(value(s, kExtras[e].id));
+
+        if (kExtras[e].tune) {
+            x8_tune(&s->engine, kExtras[e].voice, pow(2.0, x));
+        } else {
+            x8_decay(&s->engine, kExtras[e].voice, pow(4.0, x));
+        }
+    }
+
+    for (int i = 0; i < eTcSdParts; i++) {
+        part[1][i] = part_value((uint32_t)(kSdC58 + i), value(s, kSdC58 + i), board);
+    }
+
+    for (int i = 0, at = 0; i < eTcParts; i++) {
+        int v = kPartVoice[i];
+
+        at          = ((i > 0) && (kPartVoice[i - 1] == v)) ? at + 1 : 0;
+        part[v][at] = pow(4.0, dial_octaves(value(s, kBdC41 + i)));   // a ratio over the board's
+    }
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        if (x8_part_count(v) > 0) {
+            x8_parts(&s->engine, v, part[v]);
+        }
+    }
+}
+
+static void sequencer_block(tX8Synth * s, const tSynthLibTransport * tr, uint32_t frames) {   // notes §8
+    tDsEvent ev[DSEQ_EVENTS];
+    uint16_t mutes = 0, solos = 0;
+    tDsKnobs k     = {
+        list_value(s, kSeqScale), 50.0 + 25.0 * value(s, kSeqShuffle), 5.0 + 45.0 * value(s, kSeqFlam), value(s, kSeqAccent), 0
+    };
+
+    for (int i = 0; i < X8_TRACKS; i++) {
+        mutes |= (uint16_t)((value(s, kMute0 + i) >= 0.5) << i);
+        solos |= (uint16_t)((value(s, kSolo0 + i) >= 0.5) << i);
+    }
+
+    k.silent = dseq_silent(mutes, solos);
+    int n = dsp_block(&s->seq, tr, list_value(s, kSeqSync) == 1, &k, frames, s->engine.hostRate, ev, DSEQ_EVENTS);
+
+    for (int i = 0; i < n; i++) {
+        x8_note(&s->engine, kTrackKeys[ev[i].track], ev[i].velocity, ev[i].offset);
+    }
+}
+
 static void x8_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut, uint32_t frames,
                        const tSynthLibTransport * transport) {
     tX8Synth * s                  = (tX8Synth *)inst;
 
     (void)in;
     (void)numIn;
-    (void)transport;
 
     if ((numOut < 2) || !s->rateOk) {
         for (uint32_t c = 0; c < numOut; c++) {
@@ -172,7 +439,16 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     x8_accent(&s->engine, value(s, kAccent));
     x8_sample_sets(&s->engine, list_value(s, kSampleSets) == 1);
-    x8_render(&s->engine, out[0], out[1], own, frames);
+    recall_program(s);
+    circuit_block(s);
+    sequencer_block(s, transport, frames);
+    float *    meter[2 * X8_VOICES];   // notes §5
+
+    for (int c = 0; c < 2 * X8_VOICES; c++) {
+        meter[c] = s->meterBuf[c];
+    }
+
+    x8_render(&s->engine, out[0], out[1], own, (frames <= METER_FRAMES) ? meter : NULL, frames);
     float      gain               = (float)level_gain(value(s, kVolume)) * synthlib_headroom_gain(list_value(s, kHeadroom));
 
     for (uint32_t c = 0; (gain != 1.0f) && (c < numOut); c++) {
@@ -180,12 +456,39 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
             out[c][i] *= gain;
         }
     }
+
+    sllv_write(&s->levels, out[0], out[1], frames);   // notes §5: what leaves by the main output
+
+    for (int v = 0; (v < X8_VOICES) && (frames <= METER_FRAMES); v++) {   // and what each voice sends, to its own or the mix
+        for (uint32_t i = 0; (gain != 1.0f) && (i < frames); i++) {
+            meter[2 * v][i]     *= gain;
+            meter[2 * v + 1][i] *= gain;
+        }
+
+        synthlib_tap_write(&s->own[v].tap, meter[2 * v], meter[2 * v + 1], frames);
+    }
 }
 
 static void x8_set_param(void * inst, uint32_t id, double normalized) {
-    if (id < kParamCount) {
-        atomic_store(&((tX8Synth *)inst)->values[id], normalized);
+    tX8Synth * s = (tX8Synth *)inst;
+
+    if ((id == kProgram) && (normalized != atomic_load(&s->values[kProgram]))) {   // notes §7: a change, not a re-send
+        atomic_store(&s->recall, (int)lround(normalized * 127.0) + 1);
     }
+
+    if (id < kParamCount) {
+        atomic_store(&s->values[id], normalized);
+    }
+}
+
+static size_t x8_get_state(void * inst, void * out, size_t len) {   // notes §8: the pattern; the wrapper saves the parameters
+    return dsp_get_state(&((tX8Synth *)inst)->seq, out, len);
+}
+
+static void x8_set_state(void * inst, const void * data, size_t len) {
+    atomic_store(&((tX8Synth *)inst)->presetSlot[0], 0);   // notes §7: a saved state may be anything
+    atomic_store(&((tX8Synth *)inst)->presetSlot[1], 0);
+    dsp_set_state(&((tX8Synth *)inst)->seq, data, len);
 }
 
 static double x8_get_param(void * inst, uint32_t id) {
@@ -196,6 +499,14 @@ static void x8_param_points(void * inst, uint32_t id, const tSynthLibParamPoint 
     if (count > 0u) {
         x8_set_param(inst, id, points[count - 1].value);
     }
+}
+
+bool x8_part_text(uint32_t id, double n, bool rev1, char * out, size_t len) {   // notes §11
+    if (!is_part(id)) {
+        return false;
+    }
+    part_text(id, part_value(id, n, rev1 ? 1 : 0), out, len);
+    return true;
 }
 
 bool x8_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §2
@@ -233,6 +544,32 @@ bool x8_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §
         return true;
     }
 
+    for (uint32_t e = 0; e < sizeof(kExtras) / sizeof(kExtras[0]); e++) {   // notes §10
+        if ((int)id == kExtras[e].id) {
+            if (kExtras[e].tune) {
+                snprintf(out, len, "%+.1f st", 12.0 * dial_octaves(n));
+            } else {
+                snprintf(out, len, "x%.2f", pow(4.0, dial_octaves(n)));
+            }
+            return true;
+        }
+    }
+
+    if (is_part(id)) {   // notes §11: REV 2's values; the panel shows the board chosen
+        part_text(id, part_value(id, n, 0), out, len);
+        return true;
+    }
+
+    if ((id >= kSeqShuffle) && (id <= kRndRolls) && (id != kSeqFlam)) {
+        snprintf(out, len, "%.0f %%", gParams[id].plainMin + n * (gParams[id].plainMax - gParams[id].plainMin));
+        return true;
+    }
+
+    if (id == kSeqFlam) {
+        snprintf(out, len, "%.0f ms", 5.0 + 45.0 * n);
+        return true;
+    }
+
     if (id < kAccent) {   // the drums' own knobs, 0 to 10 as the panel marks them
         snprintf(out, len, "%.1f", n * 10.0);
         return true;
@@ -255,8 +592,25 @@ static bool x8_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
-    if (id == kSampleSets) {
+    if ((id == kSampleSets) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X8_TRACKS))) {
         snprintf(out, len, "%s", (n >= 0.5) ? "On" : "Off");
+        return true;
+    }
+
+    if (id == kSeqScale) {
+        static const char *const kScaleText[] = {"1/16", "1/32", "1/8T", "1/16T"};
+
+        snprintf(out, len, "%s", kScaleText[lround(n * 3.0) & 3]);
+        return true;
+    }
+
+    if (id == kSdBoard) {
+        snprintf(out, len, "%s", (n >= 0.5) ? "Rev 1" : "Rev 2");
+        return true;
+    }
+
+    if ((id == kProgram) || (id == kRndTargets)) {
+        snprintf(out, len, "%ld", lround(n * gParams[id].plainMax));
         return true;
     }
 
@@ -292,6 +646,7 @@ static const tSynthLibPluginDesc gDescriptor             = {
     .version            = X8_VERSION_STRING,
     .isInstrument       = true,
     .wantsMidiIn        = true,   // without it Live refuses an instrument: "no valid event input bus"
+    .wantsTransport     = true,   // notes §8: the sequencer follows the host
     .vst3SubCategory    = "Instrument|Drum",
     .inputs             = NULL,
     .numInputs          =                                       0,
@@ -322,6 +677,8 @@ static const tSynthLibPluginDesc gDescriptor             = {
         .setParam       = x8_set_param,
         .getParam       = x8_get_param,
         .paramText      = x8_param_text,
+        .getState       = x8_get_state,
+        .setState       = x8_set_state,
         .createView     = x8_editor_create_view,
     }
 };

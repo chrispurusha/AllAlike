@@ -65,6 +65,9 @@ SOURCES=(
     "$HERE/plugin/x8Engine.c"
     "$HERE/plugin/x8Plugin.c"
     "$HERE/plugin/x8Editor.c"
+    "$HERE/plugin/drumSeq.c"       # staged here for SynthLib; 909Alike compiles these from here too
+    "$HERE/plugin/drumRand.c"
+    "$HERE/plugin/drumSeqGrid.c"
 )
 X8_VERSION="${X8_VERSION:-$(<$HERE/../VERSION)}"   # AllAlike's version (../VERSION) unless given
 

@@ -4,6 +4,6 @@
 
 #include "menuBar.h"
 
-extern const tMenuBarItem gA101MenuBar[];   // Controls is SynthLib's (synthlibPanelUi.h), Help 101Alike's
+extern const tMenuBarItem gA101MenuBar[];   // Presets and Controls are SynthLib's, Help 101Alike's
 
 #endif // __A101_MENU_H__

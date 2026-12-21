@@ -28,6 +28,12 @@
 
 #define X8_VOICES    (11)   // BD, SD, LT, MT, HT, RS, CP, CH, OH, CY, CB: tr808Circuit's numbers
 #define X8_EVENTS    (256)
+#define X8_PARTS     (10)   // notes §6: the most parts a voice's CIRCUIT dials reach
+
+typedef struct {   // notes §6: a voice run faster or slower than the host's clock
+    double ratio, phase;
+    float  prev, cur;
+} tX8Vari;
 
 typedef struct {
     tTr808Circuit circuit;
@@ -36,6 +42,9 @@ typedef struct {
     tHalfband     hb[X8_VOICES];
     double        knob[X8_VOICES][3];              // what tr808c_knobs() was last given
     double        accent;                          // 0..1: how far over a normal step full velocity reaches
+    tX8Vari       vari[X8_VOICES];                 // notes §6: the Tune extras
+    double        decay[X8_VOICES];                // the Decay extras' factors
+    double        part[X8_VOICES][X8_PARTS];       // and the parts' values: the snare's own, the others' ratios
     float         gainL[X8_VOICES], gainR[X8_VOICES];
     uint16_t      own;                             // voices sent to their own outputs
     struct {
@@ -59,8 +68,13 @@ void x8_knobs(tX8Engine * e, int voice, double a, double b, double c);    // tr8
 void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own); // pan 0..1, 0.5 the middle
 void x8_accent(tX8Engine * e, double accent);
 void x8_sample_sets(tX8Engine * e, bool on);
+void x8_tune(tX8Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
+void x8_decay(tX8Engine * e, int voice, double factor);                   // tr808c_decay()'s
+void x8_parts(tX8Engine * e, int voice, const double * values);           // the snare's values, the others' ratios
+int x8_part_count(int voice);                                             // how many x8_parts() takes, 0 none
 void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset);
-void x8_render(tX8Engine * e, float * left, float * right, float *const * own, uint32_t frames); // own: a pair per voice, or NULLs
+// own: a pair per voice, or NULLs; meter: the same, every voice's after its Level and Pan, or NULL. notes §5
+void x8_render(tX8Engine * e, float * left, float * right, float *const * own, float *const * meter, uint32_t frames);
 int x8_key_voice(uint8_t key, bool * alternate);                                                 // notes §2: -1 for a key that plays nothing
 
 #endif // X8_ENGINE_H
