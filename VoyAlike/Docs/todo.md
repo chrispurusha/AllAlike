@@ -37,6 +37,16 @@ One line per item.
 - The PGM sources noise, smoothed S&H, osc 1 and osc 2: their bus scale is unmeasured (On and the envelopes are, vyPlugin notes §100)
 - The preset A/B (private tools): rerun the bank and the blame after each change; the worst left are in the private rank file
 
+## Candidates to try against the captures (2026-12-21), most likely first
+- 3-1 FM: osc 3's voltage reaches osc 1 through a one-pole low-pass near 106 Hz and an AC coupling near 1.7 Hz - the law in vyPlugin notes §101 was read with osc 3 at 2 Hz, where neither shows; try them on presets 59 and 128 (osc 3 at audio rate)
+- Bus sources: every source passes one soft limit before the amount - tanh(k s)/tanh(k), k about 1.27, fits the envelope curve of vyPlugin notes §100 (rms 0.0075 against 0.0092 for the power law); apply it to the LFO, S&H, osc 3, touch and On as well and recheck On's 1.70 and kOsc3Bus's bow
+- Osc 1 and osc 2 as PGM bus sources: take osc 3's bus voltage (kOsc3Bus) at their own Wave - the same stage gives all three
+- Envelopes: before changing the law, check the shape of a decay and a release in envelope terms (the take's gain through the inverse of the VCA curve, vyPlugin notes §15): the envelope's charging stage works on a third of the distance to its target, so each stage should be a straight ramp that rounds off only in its last tenth of a volt - if the takes agree, the attack's bend (vyVoyager notes §10) lies in the VCA curve, not the envelope, and DECAY_BELOW_TARGET may be a ramp in disguise
+- Smoothed S&H: its two-pole lag follows the LFO rate (the same rate current sets both), so the fixed 50 ms of vyPlugin notes §79 should scale with 1/LFO rate - check with smoothed S&H takes at two LFO rates
+- Noise colour: the fitted sections (vyPlugin notes §97) should flatten above about 5 kHz; check the 9.4 kHz pole against a take to 20 kHz
+- Glide: the last semitone or so eases in exponentially rather than stopping dead (vyPlugin notes §80)
+- Osc wave: the triangle's tip rounding (vyVco notes §3) is a soft limit on the whole shape after the fold - try tanh on the cycle in place of u - k u^3; osc 3's lopsided triangle is this instrument's trim, not a law
+
 ## Off the Pulse 2 (owner 2026-12-17: the Voyager's own mechanisms wherever the Pulse 2's are still there), in order
 - Bus into WAVE: the On source reads 87 dial units on the Voyager, the bank's LFO and osc 3 sounds prefer 63.5 - find which source level is off; whether modulation stops short of Wave's top (vyPlugin notes §104)
 - Spacing bus at full amount: the Voyager goes 280 cents past the dial's top, the plug-in does not (notes §104)
@@ -55,6 +65,7 @@ One line per item.
 - 1-2 Sync's restart is not band-limited (vyPlugin notes §101)
 - 1-2 Sync and 3-1 FM switches on the panel (the parameters exist, appended)
 - Replace the inherited engine part by part: filter and oscillators done (design §5, §7)
+- IDEA (owner 2026-12-21): an Analogue filter option, the Voyager's ladder filters by circuit emulation, beside today's fitted ladder; the same file as G2Alike's engine-only Voyager filter module (G2AlikeMaths, as ModAlike uses it), checked against the captures
 - 14-bit dials beyond Cutoff, Resonance and Wave as each law is measured
 - Panel: the Voyager's sections (Oscillators, Mixer, Filters, Envelopes, Modulation)
 - Presets: built 12-16 (design §12). Still to do: carry the mod busses, Spacing, poles, Ext In once the plug-in has them (vyVoyager notes §5); redo Import/Export/backup for Voyager dumps (vyPatch notes §10); measure Filter Env Amount polarity and KB Amount law
