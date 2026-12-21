@@ -939,7 +939,7 @@ static void cp_env(tTr808Circuit * c, double trig, double data) {   // notes §1
     double       iabc      = fmax(pc_node(e, eQ) + B2_V, 0.0) / 450.0;
     double       out       = iabc * tanh(-pc_node(&c->cp.c, bP2) / (2.0 * OTA_VT)) * OTA_LOAD_R;
 
-    c->cp.c.input[2] = white_noise(c);
+    c->cp.c.input[2] = c->noiseNow;
     c->cp.c.input[3] = fmin(fmax(out, -OPAMP_SAT_V), OPAMP_SAT_V);
 }
 
@@ -2149,7 +2149,7 @@ static double one_sample(tTr808Circuit * c, int voice, tTcVoice * v) {
     if (v == &c->cl) {   // notes §24
         cl_mute(v);
     } else if (v == &c->ma) {
-        v->c.input[2] = white_noise(c);
+        v->c.input[2] = c->noiseNow;
     } else if (voice == 10) {
         v->c.input[2] = osc_square(&c->cbPhase[0], osc_hz(c, 0), c->rate);
         v->c.input[3] = osc_square(&c->cbPhase[1], osc_hz(c, 1), c->rate);
@@ -2164,9 +2164,9 @@ static double one_sample(tTr808Circuit * c, int voice, tTcVoice * v) {
     } else if (voice == 5) {
         rs_mute(v);
     } else if (voice >= 2) {
-        v->c.input[2] = white_noise(c);
+        v->c.input[2] = c->noiseNow;
     } else if (voice == 1) {
-        v->c.input[2] = white_noise(c);
+        v->c.input[2] = c->noiseNow;
     }
 
     if ((trig != v->c.input[0]) || (data != v->c.input[1])) {   // notes §3: an edge is a breakpoint
@@ -2187,6 +2187,10 @@ static double one_sample(tTr808Circuit * c, int voice, tTcVoice * v) {
     double scale = (voice == 10) ? CB_OUT : (voice == 9) ? CY_OUT : (voice == 8) ? OH_OUT : (voice == 7) ? CH_OUT : (voice == 6) ? CP_OUT : (voice == 5) ? RS_OUT : (voice >= 2) ? TOM_OUT : ((voice == 1) ? SD_OUT : BD_OUT);
 
     return scale * v->gain * out;
+}
+
+void tr808c_frame(tTr808Circuit * c) {   // notes §26: one noise source for every voice, stepped once a sample
+    c->noiseNow = white_noise(c);
 }
 
 bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate) {   // notes §25

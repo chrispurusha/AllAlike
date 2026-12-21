@@ -97,8 +97,9 @@ typedef struct {
     double     sdTone, sdSnappy;         // 0..1
     uint32_t   seed;                     // notes §10: the white noise
     double     noise, noisePole, noiseScale;
+    double     noiseNow;                 // notes §26: this sample's, the same for every voice
     double     rate;
-    double     knob[8];   // the voice's knobs, 0..1
+    double     knob[8];                  // the voice's knobs, 0..1
     double     ratio[eTcParts];
 } tTr808Circuit;
 
@@ -110,6 +111,7 @@ void tr808c_decay(tTr808Circuit * c, int voice, double factor);                 
 void tr808c_knobs(tTr808Circuit * c, int voice, double tune, double decay, double tone);
 void tr808c_part(tTr808Circuit * c, eTcPart part, double ratio);                 // a part's value over the board's
 void tr808c_snare(tTr808Circuit * c, const double part[eTcSdParts]);             // notes §9
-bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate);                  // notes §25: still sounding
+void tr808c_frame(tTr808Circuit * c);                                            // notes §26: once a sample, before any voice
+bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate);                 // notes §25: still sounding
 float tr808c_sample(tTr808Circuit * c, int voice);                               // one 96 kHz sample, at the mixer's scale
 #endif

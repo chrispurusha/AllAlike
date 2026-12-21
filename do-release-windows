@@ -36,7 +36,7 @@ PRODUCTS=(
     "UltraAlike|An instrument inspired by the E-mu Ultra samplers: plays .E4B, .exb, SFZ, WAV and AIFF. Alpha."
     "OneShot|A layered sample player: four samples, with key ranges and an envelope, filter and saturation each. Work in progress."
     "ModAlike|A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix. Work in progress."
-    "ProphAlike|An instrument inspired by the Korg Prophecy. Early: its Filter 1 is built, the rest a placeholder."
+    "ProphAlike|An instrument inspired by the Korg Prophecy. Work in progress: the whole voice and the effects are built and its programs play, many still differing from a Prophecy."
     "Z1Alike|An instrument inspired by the Korg Z1. Incomplete and approximate, and may never be exact: fitted to measurements of a Z1, not built from Korg's own design. Loads Z1 programs, and EXB-MOSS programs from a Triton or Karma .PCG; every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted to the Z1."
     "VoyAlike|A reproduction inspired by the Moog Voyager. Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads Voyager presets."
 )

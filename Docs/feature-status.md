@@ -1,7 +1,7 @@
 # Feature status
 
 Where each plug-in stands: what is **missing**, what is **built but needs more work**, and what is **built but not
-yet checked** in a host or against the instrument. Updated 2026-12-14. This overview covers every plug-in; detailed
+yet checked** in a host or against the instrument. Updated 2026-12-21. This overview covers every plug-in; detailed
 per-product status is summarized below and the working lists remain in each product's `Docs/`.
 
 This is a summary for planning. The working lists stay in each plug-in's `Docs/todo.md` (one line per item) and
@@ -17,13 +17,25 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; lowpass filters, envelopes, LFOs and most cords since 2026-12-13 | One preset or loose sample per instance |
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
-| ProphAlike | Early: Filter 1 exact; the oscillators and the rest placeholders | Instrument placeholder |
-| Z1Alike | Early, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
+| ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
+| Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
+| 101Alike, 303Alike, 808Alike, 909Alike | Started 2026-12-21: circuit voices simulated from the service notes; not plug-ins yet | - |
 
 ## Across all of them
 
-Built across them this week (2026-12-14):
+Built across them since 2026-12-14:
+
+- **Osc Reset** (2026-12-19, SynthLib `synthlibDeclick.h`): an option to start the oscillators together on each note,
+  the jump softened, in Pulse2Alike, VoyAlike, ProphAlike and Z1Alike; Sn2Alike, TiAlike and Nl3Alike to follow.
+- **Switched off and on by the host** (2026-12-20, the VST3 wrapper): a 10 ms fade-in when processing resumes, and
+  silence reported while it is; the Audio Unit to follow.
+- **Receive CCs** (2026-12-16): the instrument's own controllers move the plug-in, a HARDWARE On/Off - VoyAlike,
+  Pulse2Alike, Nl3Alike, TiAlike and Sn2Alike; ProphAlike and Z1Alike send their panel edits as SysEx, which a VST3
+  host does not pass.
+- **VoyAlike in the builds and releases** (2026-12-21): `do-plugins`, `do-release` and the Windows zip.
+
+Built 2026-12-14:
 
 - **Asleep when silent**: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop the engine 3 s after the output falls below
   -100 dB with no voice or tail left (TiAlike: nor its arpeggiator running), and a fresh instance starts asleep; Pulse2Alike
@@ -37,10 +49,10 @@ Built across them this week (2026-12-14):
 
 Missing everywhere, or built in one and wanted in the others:
 
-- **Level meters at stages** (oscillators, filter, effects, output), to watch gain staging. G2Alike has them; none of the Alikes do.
+- **Level meters at stages** (oscillators, filter, effects), to watch gain staging. G2Alike has them; the Alikes meter the voices and the output (2026-12-12), not yet each stage.
 - **External audio into the voices.** Pulse2Alike's osc 3 EXT is built (side-chain, 2026-11-06); Sn2Alike's Audio In oscillators (they play as a Saw); G2Alike's side-chain input is the model.
 - **Named drop-downs** for modulation sources and destinations, waves and other numbered choices: TiAlike has them; Sn2Alike to follow.
-- **Value text in real units** where the laws are known: BUILT in Sn2Alike, Nl3Alike and TiAlike, while dragging too (2026-11-22); the other panels show raw values.
+- **Value text in real units** where the laws are known: BUILT in Sn2Alike, Nl3Alike and TiAlike, while dragging too (2026-11-22), and in Pulse2Alike and ModAlike (2026-12-16); the other panels show raw values where the law is not yet known.
   Where a raw number means nothing to a player, a dial shows text or the converted value instead (CT 2026-11-08):
   a time in ms or s, a rate in Hz, a division as 1/16, an amount in semitones, Off/On at a switch-like extreme.
   A dial that moves between waves names them (CT 2026-11-08): TiAlike's Shape as the selected wave, Saw at 64 and
@@ -104,7 +116,7 @@ Missing everywhere, or built in one and wanted in the others:
   pedals, breath and aftertouch go back to their rest position whenever a project or state loads, in every Alike, so a
   wheel left up in a saved project cannot carry into the next session (it did in Nl3Alike, 1:4).
 - **Performance controllers at their own frame** (2026-11-16, SynthLib `synthlibCtlPoints.h`): a fast wheel, bend or pressure is played point by point, not once a host block (3-10 ms in Live). Built in Nl3Alike, Sn2Alike, TiAlike and UltraAlike; Pulse2Alike to follow. Nl3Alike also steps to each new wheel value as its instrument does.
-- **Windows releases** (2026-11-14): `./do-release` builds the Windows half too, one `.zip` with an `x64` and an `arm64` folder of all six plug-ins (Nl3Alike, OneShot and ModAlike added; ModAlike's engine library now builds for Windows). Untested on Windows.
+- **Windows releases** (2026-11-14): `./do-release` builds the Windows half too, one `.zip` with an `x64` and an `arm64` folder of every plug-in in `do-plugins` (Nl3Alike, OneShot and ModAlike added then, ProphAlike, Z1Alike and VoyAlike since; ModAlike's engine library builds for Windows). Untested on Windows.
 - **Panel pages, in common** (CT 2026-11-06): OSC, FILTER, AMP, ENV, LFO, MOD, then the instrument's own pages (ARP, TABLES beside OSC, the effects), GLOBAL always last. Short names as on the instruments' panels; a new Alike follows the same.
 - **The panel code** (`p2Draw.c`, copied as `tiDraw.c` and `sn2Draw.c`) is three near-copies: a fix in one probably belongs in all three until it moves into SynthLib.
 
@@ -120,7 +132,7 @@ Missing everywhere, or built in one and wanted in the others:
 - **Osc 3 routings.** LEVEL2 1.5-4 dB loud below osc 2 Level 101; the VCF, DRIVE and FB depths are guesses beyond what was measured; FB alone does not sing as the instrument's does.
 - **Envelopes and VCA.** Short filter-envelope attacks; the first ~4 ms of a note over a release; the release tail 3-4 dB low at low volume. The thump was refitted through the QU-24 (2026-11-09: P017's start, notch and
   tail now the instrument's shape), scaled by filter type, and has a Thump setting to switch it off; its filter-envelope
-  part (0-1 dB) is not modelled, and other near-DC constants fitted through the Fireface want the same recheck.
+  part (0-1 dB) is not modelled, and other near-DC constants fitted through the earlier audio interface want the same recheck.
 - **Voice modes.** Unison and PARA-8 levels refitted (2026-11-09): every unison case within 0.4 dB of the instrument,
   PARA-8 within 0.1 dB, which settles P017-P019's levels; PARA-4's voice gain unchecked.
 - **Modulation.** The source and target lists match the instrument's; CONTROL-X is built (2026-11-06). The math sources (M-DELAY, M-SMOOTH, M-PRODUCT/MIN/MAX) want captures; the less-used targets want spot checks; Amp Velocity's law away from 64 and 127.
@@ -288,6 +300,46 @@ switch. Tried in Ableton Live (owner, 2026-11-22); the checks still to do are in
 
 ## ProphAlike
 
-An instrument inspired by the Korg Prophecy. **Built** (2026-11-21): Filter 1 in all its types, word for word in fixed
-point and to -95 dB in floating point. **Placeholder**: the oscillator, the amp envelope's times, patch handling and the hardware controls. See
-`ProphAlike/Docs/design.md` and `ProphAlike/Docs/to-test.md`.
+An instrument inspired by the Korg Prophecy, its programs read and played. **Built** (2026-12-15 to 21): Filter 1 in
+all its types, word for word in fixed point and to -95 dB in floating point; Filter 2, the filter routing and both
+amps; every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer with its
+wave shapers, noise and feedback; EG 1-4, LFO 1-4, the Amp and Pitch EGs; the pitch section (bender, After Touch bend,
+offsets, scales, portamento); the effects; the arpeggiator; controllers read from the host; Add Banks.
+
+**Needs more work** - a bank-wide A/B of all 128 programs ranks what is off (`ProphAlike/Docs/todo.md`): EG and LFO
+details (key-tracked times, resonance modulation, Output2's modulation); the Amp EG's segment curves; Brass and Reed
+starts on some programs (B088, B083 20 dB quiet); Pluck spectra on a few programs of the extra banks; the delay's
+feedback on A001; pitch bend moving the filters' key tracking; the Performance Editor knobs.
+
+**Built, not yet checked** - `ProphAlike/Docs/to-test.md`: the arpeggiator in a host, the mod wheel picked up after a
+reopen, effect balance and resonance following the wheel.
+
+## Z1Alike
+
+An instrument inspired by the Korg Z1, measured on a Z1 (started 2026-12-16 from ProphAlike, which shares its
+oscillator models, filters and modulators). **Built**: every oscillator type in either slot (Standard, Comb, VPM,
+Resonance, Ring, Cross, Sync, Organ, Electric Piano, Brass, Reed, Plucked String, Bowed String) and the sub; the
+mixer; both filters; the envelopes and LFOs; Unison; the effects - every insert type and the master effects, each
+fitted on the Z1 (the Ensemble measured 2026-12-21); the arpeggiator, traced on the Z1; Z1 programs and EXB-MOSS
+`.PCG` programs load; a hardware link.
+
+**Needs more work** - `Z1Alike/Docs/todo.md`: 178 of the 256 factory programs within 3 dB of the Z1 at key 60; the
+rest by part - Reed pitch and pressure, Resonance bands near the top, Cross on Cross, oscillator start phases where two
+sound at one pitch; the arpeggiator's flams; the owner's A/B list.
+
+**Built, not yet checked** - `Z1Alike/Docs/to-test.md`.
+
+## VoyAlike
+
+A reproduction inspired by the Moog Voyager, measured through its external audio input (started 2026-12-16 from
+Pulse2Alike's skeleton). **Built**: the three oscillators, the filter and its keyboard tracking (following the glide),
+the envelopes (the attack measured 2026-12-21), glide, the busses' pitch depth, the Voyager's 128 presets and added
+banks of All Presets Dumps, Link and Receive CCs, Thump and Anomalies.
+
+**Needs more work** - `VoyAlike/Docs/todo.md`: the busses' other depths, the LFO's amount and S&H, the filter envelope's
+own times, osc 3's triangle and 3-1 FM, the filter's other modes, the dials as the Voyager's continuous controls.
+
+## 101Alike, 303Alike, 808Alike, 909Alike
+
+Started 2026-12-21: the voices of the SH-101, TB-303, TR-808 and TR-909 as circuits, simulated from the service notes
+with SynthLib's circuit solver. Not plug-ins yet; each folder has its `Docs/todo.md`.

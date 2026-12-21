@@ -414,3 +414,11 @@ the claves 5 %, the maracas 7 %.
 `tr808c_awake()` answers whether a voice (or, with `alternate`, the claves, maracas or conga on its key) is still
 sounding: whether `tr808c_sample()` would do any work for it. A caller rendering a hit ahead of time runs the voice until
 it falls asleep, and one that plays such renders can tell whether the circuit's own voice is still ringing.
+
+## 26. One noise source, stepped once a sample (2026-12-21)
+
+The board has one white-noise generator feeding the snare, toms, clap and maracas. Until 2026-12-21 each voice that drew
+noise stepped the generator and its R130/C202 pole itself, so when two or three of them sounded together the pole ran
+two or three times a sample and the noise each heard came out brighter and different from a voice heard alone. Now
+`tr808c_frame()` steps it once a sample, before the voices, and each voice reads `noiseNow`, as the 909's circuit does
+(`tr909Circuit.md` §1). A caller must call it once a sample while any voice may sound, or the noise stands still.
