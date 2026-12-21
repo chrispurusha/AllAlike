@@ -1,0 +1,422 @@
+/*
+ * 909Alike - the engine: the circuit voices, their mixer and outputs, and their sample sets.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/x9Engine.md - "// notes §k" refers there.
+
+#include <ctype.h>
+#include <dirent.h>
+#include <math.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "x9Engine.h"
+
+#define CIN_KNOBS       (1u)
+#define CIN_ACCENT      (2u)
+#define SET_SECONDS     (10)                // the longest hit a set holds
+#define SET_BUDGET      ((size_t)256 << 20) // bytes of sets held at most
+#define SET_VARIANTS    (8)
+#define NORMAL_GATE     (12.25)             // notes §2: a normal step's, code 21
+#define TOP_GATE        (36.5)              // the accent DAC's top, code 63
+#define MIX_TRIM        (0.5)               // notes §4: -6 dB, so a hit at full Accent stays under full scale
+#define PAIR_GAIN       (1.2023f)           // notes §3: +1.6 dB on a cymbal while the other runs (tr909Metal.md §6)
+#define CLOSED_HAT      (7)
+#define OPEN_HAT        (8)
+#define ROM_LENGTH      (32768)
+
+typedef struct tX9Shadow {                  // notes §3: the worker's circuit, given what the live one was
+    tTr909Circuit c;
+    uint32_t      sig[X9_VOICES];
+} tX9Shadow;
+
+// ---- The sample ROMs - notes §5 ---------------------------------------------------------------------------------
+
+static uint8_t           gRom[3][ROM_LENGTH]; // hats, crash, ride: 6-bit codes
+static bool              gRomFound[3];
+static pthread_once_t    gRomOnce        = PTHREAD_ONCE_INIT;
+static const char *const kRomNames[3][2] = {{"hn61256p__c43.ic69", "c43"}, {"hn61256p__c42.ic62", "c42"}, {"hn61256p__c44.ic54", "c44"}};
+
+static bool rom_read(const char * path, uint8_t * codes) {
+    FILE *  f = fopen(path, "rb");
+    uint8_t raw[ROM_LENGTH + 1];
+    size_t  n = 0;
+
+    if (f != NULL) {
+        n = fread(raw, 1, sizeof(raw), f);
+        fclose(f);
+    }
+
+    if (n != ROM_LENGTH) {   // a dump of one HN61256P is 32 KB exactly
+        return false;
+    }
+
+    for (int i = 0; i < ROM_LENGTH; i++) {
+        codes[i] = raw[i] >> 2;   // notes §5: the six bits the latch takes
+    }
+
+    return true;
+}
+
+static bool name_has(const char * name, const char * part) {
+    char low[256];
+    int  i = 0;
+
+    for ( ; (name[i] != 0) && (i < 255); i++) {
+        low[i] = (char)tolower((unsigned char)name[i]);
+    }
+
+    low[i] = 0;
+    return strstr(low, part) != NULL;
+}
+
+static void rom_load_once(void) {
+    const char * home = getenv("HOME");
+    char         dir[1024], path[1400];
+
+    if (home == NULL) {
+        return;
+    }
+    snprintf(dir, sizeof(dir), "%s/Library/Application Support/909Alike/Samples", home);
+
+    for (int r = 0; r < 3; r++) {   // the dump's own name first
+        snprintf(path, sizeof(path), "%s/%s", dir, kRomNames[r][0]);
+        gRomFound[r] = rom_read(path, gRom[r]);
+    }
+
+    DIR *        d    = opendir(dir);
+
+    for (struct dirent * f = (d != NULL) ? readdir(d) : NULL; f != NULL; f = readdir(d)) {   // then any 32 KB file naming its chip
+        for (int r = 0; r < 3; r++) {
+            if (!gRomFound[r] && (f->d_name[0] != '.') && name_has(f->d_name, kRomNames[r][1])) {
+                snprintf(path, sizeof(path), "%s/%s", dir, f->d_name);
+                gRomFound[r] = rom_read(path, gRom[r]);
+            }
+        }
+    }
+
+    if (d != NULL) {
+        closedir(d);
+    }
+}
+
+bool x9_rom_load(void) {
+    pthread_once(&gRomOnce, rom_load_once);
+    return x9_rom_found();
+}
+
+bool x9_rom_found(void) {
+    return gRomFound[0] && gRomFound[1] && gRomFound[2];
+}
+
+static void rom_give(tTr909Circuit * c) {   // a missing ROM leaves its voice silent
+    tr909c_metal_rom(c, gRomFound[0] ? gRom[0] : NULL, gRomFound[1] ? gRom[1] : NULL, gRomFound[2] ? gRom[2] : NULL, ROM_LENGTH);
+}
+
+// ---- Keys and velocity - notes §2 -------------------------------------------------------------------------------
+
+static const int8_t kKeys[128] = {   // General MIDI's drum map, voice + 1
+    [35] = 1, [36] = 1, [37] = 6, [38] =  2, [39] =  7, [40] =  2, [41] =  3, [43] =  3, [45] =  4, [47] =  4, [48] = 5, [50] = 5,
+    [42] = 8, [44] = 8, [46] = 9, [49] = 10, [52] = 10, [55] = 10, [57] = 10, [51] = 11, [53] = 11, [59] = 11,
+};
+
+int x9_key_voice(uint8_t key) {
+    return (key < 128) ? kKeys[key] - 1 : -1;
+}
+
+static double gate_of(int velocity, double accent) {
+    double v = (double)((velocity < 1) ? 1 : ((velocity > 127) ? 127 : velocity));
+
+    return (v <= 100.0) ? NORMAL_GATE * v / 100.0 : NORMAL_GATE + (TOP_GATE - NORMAL_GATE) * accent * (v - 100.0) / 27.0;
+}
+
+// ---- Sample sets - notes §3 -------------------------------------------------------------------------------------
+
+static uint32_t worker_sig(void * ctx, int v) {
+    return sset_row_sig(&((tX9Engine *)ctx)->cin[v]);
+}
+
+static int worker_render(void * ctx, int v, int alt, int velocity, float * out, int max, uint32_t * sigOut) {
+    tX9Engine * e  = ctx;
+    tX9Shadow * sh = e->shadow;
+    uint32_t    set, sig;
+    double      row[SSET_ROW];
+
+    (void)alt;
+
+    if (!sset_row_read(&e->cin[v], &set, &sig, row)) {
+        *sigOut = 0u;
+        return 0;
+    }
+
+    if (sh->sig[v] != sig) {
+        if (set & CIN_KNOBS) {
+            tr909c_knobs(&sh->c, v, row[0], row[1], row[2]);
+        }
+        sh->sig[v] = sig;
+    }
+    int         n  = 0;
+
+    tr909c_hit(&sh->c, v, gate_of(velocity, (set & CIN_ACCENT) ? row[3] : 0.5));
+
+    while ((n < max) && tr909c_awake(&sh->c, v)) {
+        tr909c_frame(&sh->c);
+        out[n++] = tr909c_sample(&sh->c, v);
+    }
+    *sigOut = sig;
+    return n;
+}
+
+static void sets_free(tX9Engine * e) {
+    sset_free(e->sets);   // its worker first
+    e->sets   = NULL;
+    free(e->shadow);
+    e->shadow = NULL;
+}
+
+static bool sets_make(tX9Engine * e) {
+    e->shadow = calloc(1, sizeof(tX9Shadow));
+
+    if (e->shadow == NULL) {
+        return false;
+    }
+    tr909c_init(&e->shadow->c, e->rate);
+    rom_give(&e->shadow->c);
+    e->sets   = sset_create(X9_VOICES, SET_VARIANTS, SET_SECONDS * (int)e->rate, SET_BUDGET, worker_sig, worker_render, e);
+    return e->sets != NULL;
+}
+
+static bool sampled_hit(tX9Engine * e, int voice, uint8_t velocity) {
+    if ((e->sets == NULL) || !sset_enabled(e->sets)) {
+        return false;
+    }
+
+    if (!sset_sound_start(e->sets, &e->sound[voice], voice, 0, velocity, e->cin[voice].sig, e->retrigFade)) {
+        return false;
+    }
+
+    if ((voice == CLOSED_HAT) || (voice == OPEN_HAT)) {   // the circuit's hats, if they ring, cut as its restart would
+        tr909c_stop(&e->circuit, voice);
+    }
+    e->playing |= (uint16_t)(1u << voice);
+    return true;
+}
+
+static float plays(tX9Engine * e, int v) {
+    bool  more = false;
+    float out  = sset_sound_step(e->sets, &e->sound[v], &more);
+
+    if (!more) {
+        e->playing &= (uint16_t) ~(1u << v);
+    }
+
+    if ((v == 9) || (v == 10)) {   // rendered alone, but on the board the other's network lifts the shared accent
+        int other = 19 - v;
+
+        if ((e->playing & (1u << other)) || tr909c_awake(&e->circuit, other)) {
+            out *= PAIR_GAIN;
+        }
+    }
+    return out;
+}
+
+// ---- Set-up -----------------------------------------------------------------------------------------------------
+
+static void apply_knobs(tX9Engine * e, int v) {
+    sset_row_put(&e->cin[v], 0, e->knob[v], 3, CIN_KNOBS);
+
+    if ((v == CLOSED_HAT) || (v == OPEN_HAT)) {   // one hats circuit: both hats are given it
+        sset_row_put(&e->cin[15 - v], 0, e->knob[v], 3, CIN_KNOBS);
+        memcpy(e->knob[15 - v], e->knob[v], sizeof(e->knob[v]));
+    }
+    tr909c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+}
+
+static bool start(tX9Engine * e, double hostRate) {   // notes §1
+    e->hostRate   = hostRate;
+    e->over       = (hostRate < 80000.0) ? 2 : 1;
+    e->rate       = hostRate * e->over;
+    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
+    tr909c_init(&e->circuit, e->rate);
+    rom_give(&e->circuit);
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        hb_reset(&e->hb[v]);
+        apply_knobs(e, v);
+    }
+
+    memset(e->sound, 0, sizeof(e->sound));
+    e->playing    = 0;
+    e->eventCount = 0;
+    return sets_make(e);
+}
+
+bool x9_init(tX9Engine * e, double hostRate) {
+    memset(e, 0, sizeof(*e));
+    x9_rom_load();
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
+        e->gainL[v]   = e->gainR[v] = (float)MIX_TRIM;
+    }
+
+    e->accent = 0.5;
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        sset_row_put(&e->cin[v], 3, &e->accent, 1, CIN_ACCENT);
+    }
+
+    return start(e, hostRate);
+}
+
+bool x9_set_rate(tX9Engine * e, double hostRate) {   // not on the audio thread
+    bool on = (e->sets != NULL) && sset_enabled(e->sets);
+
+    if (hostRate == e->hostRate) {
+        return true;
+    }
+    sets_free(e);
+
+    if (!start(e, hostRate)) {
+        return false;
+    }
+    sset_enable(e->sets, on);
+    return true;
+}
+
+void x9_free(tX9Engine * e) {
+    sets_free(e);
+}
+
+uint32_t x9_latency(const tX9Engine * e) {
+    return (e->over == 2) ? HALFBAND_LATENCY : 0u;
+}
+
+void x9_knobs(tX9Engine * e, int voice, double a, double b, double c) {
+    if ((voice < 0) || (voice >= X9_VOICES) || ((e->knob[voice][0] == a) && (e->knob[voice][1] == b) && (e->knob[voice][2] == c))) {
+        return;
+    }
+    e->knob[voice][0] = a;
+    e->knob[voice][1] = b;
+    e->knob[voice][2] = c;
+    apply_knobs(e, voice);
+}
+
+void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
+    e->gainL[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * (1.0 - pan)));
+    e->gainR[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * pan));
+    e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
+}
+
+void x9_accent(tX9Engine * e, double accent) {
+    if (accent == e->accent) {
+        return;
+    }
+    e->accent = accent;
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        sset_row_put(&e->cin[v], 3, &accent, 1, CIN_ACCENT);
+    }
+}
+
+void x9_sample_sets(tX9Engine * e, bool on) {
+    sset_enable(e->sets, on);
+}
+
+void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {
+    if ((velocity != 0) && (e->eventCount < X9_EVENTS)) {   // a note off does nothing: every voice runs its own course
+        e->event[e->eventCount].offset   = offset;
+        e->event[e->eventCount].key      = key;
+        e->event[e->eventCount].velocity = velocity;
+        e->eventCount++;
+    }
+}
+
+// ---- Rendering --------------------------------------------------------------------------------------------------
+
+static void play(tX9Engine * e, uint8_t key, uint8_t velocity) {
+    int voice = x9_key_voice(key);
+
+    if (voice < 0) {
+        return;
+    }
+
+    if ((voice == CLOSED_HAT) || (voice == OPEN_HAT)) {   // one hats circuit: either hit stops the other
+        int other = 15 - voice;
+
+        sset_sound_cut(e->sets, &e->sound[other]);
+        e->playing &= (uint16_t) ~(1u << other);
+    }
+
+    if (!sampled_hit(e, voice, velocity)) {
+        tr909c_hit(&e->circuit, voice, gate_of(velocity, e->accent));
+    }
+}
+
+static void one_sample(tX9Engine * e, float out[X9_VOICES]) {
+    tr909c_frame(&e->circuit);
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        out[v] = tr909c_sample(&e->circuit, v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+    }
+}
+
+void x9_render(tX9Engine * e, float * left, float * right, float *const * own, uint32_t frames) {
+    int next = 0;
+
+    sset_block(e->sets, true);   // a hit taken from a set lies inside a block
+
+    for (uint32_t i = 0; i < frames; i++) {
+        float a[X9_VOICES], b[X9_VOICES], l = 0.0f, r = 0.0f;
+
+        while ((next < e->eventCount) && (e->event[next].offset <= i)) {
+            play(e, e->event[next].key, e->event[next].velocity);
+            next++;
+        }
+        one_sample(e, a);
+
+        if (e->over == 2) {
+            one_sample(e, b);
+        }
+
+        for (int v = 0; v < X9_VOICES; v++) {
+            float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
+            float xl = x * e->gainL[v], xr = x * e->gainR[v];
+
+            if ((e->own & (1u << v)) && (own[2 * v] != NULL) && (own[2 * v + 1] != NULL)) {
+                own[2 * v][i]     = xl;
+                own[2 * v + 1][i] = xr;
+            } else {
+                l += xl;
+                r += xr;
+
+                if ((own[2 * v] != NULL) && (own[2 * v + 1] != NULL)) {
+                    own[2 * v][i] = own[2 * v + 1][i] = 0.0f;
+                }
+            }
+        }
+
+        left[i]  = l;
+        right[i] = r;
+    }
+
+    while (next < e->eventCount) {   // an offset past the block
+        play(e, e->event[next].key, e->event[next].velocity);
+        next++;
+    }
+    e->eventCount = 0;
+    sset_block(e->sets, false);
+}

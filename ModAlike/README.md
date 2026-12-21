@@ -36,4 +36,6 @@ Horizontal dragging, remembered between sessions. Lists open a menu of their val
 
 Dials read the modules' own 0-127, with their defaults. Latency is reported to the host, and follows Rate and the host's rate.
 
+Not yet: Wide for the Chorus, switching effects without a click, and presets of its own (the host saves its state).
+
 GPLv3. See [LICENSE](LICENSE).

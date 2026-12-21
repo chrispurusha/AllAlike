@@ -16,12 +16,14 @@ parameters again.
 
 WHAT TO EXPECT
 
-Pulse2Alike, TiAlike, Sn2Alike and Nl3Alike are betas. UltraAlike is an alpha: it plays banks (.E4B, .exb), SFZ and
+Pulse2Alike, TiAlike and Sn2Alike are betas; Nl3Alike is out of beta. UltraAlike is an alpha: it plays banks (.E4B, .exb), SFZ and
 loose samples, and now has its filter (the lowpasses; the other Z-plane types not yet), filter and auxiliary
 envelopes, LFOs and most of the modulation cords; its saved projects may not survive an update.
-OneShot and ModAlike are usable but work in progress. ProphAlike has its first filter and little else.
-Z1Alike is new and early: it loads and saves Z1 programs, and plays them with the Z1's Standard and VPM oscillators
-and the rest of ProphAlike's voice; it ships with no programs.
+OneShot and ModAlike are usable but work in progress. ProphAlike is a work in progress: the whole voice and the
+effects are built and its programs play, many still differing from a Prophecy. Z1Alike is a work in progress,
+incomplete and approximate: every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted
+to a Z1, and it loads Z1 programs and EXB-MOSS programs from a Triton or Karma .PCG. VoyAlike is new and early:
+oscillators, filter, envelopes and glide fitted to a Voyager, and it loads the Voyager's presets.
 
 Sn2Alike sounds different from 1.0.9, and closer to the instrument: the EQ, Distortion and dry level now follow
 measurements of it, so most sounds with effects on have more bass. FLOAT (the default) is the fast one; FIXED
@@ -37,7 +39,7 @@ after their last sound and start again with the next note, so a project with man
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
 the sound unchanged.
 
-In every plug-in, holding Shift while dragging a dial moves it a quarter as far. Sn2Alike, Nl3Alike and TiAlike
-show their dials in units (dB, ms, Hz, semitones) where that is known, and the plain number where it is not.
+In every plug-in, holding Shift while dragging a dial moves it a quarter as far. Sn2Alike, Nl3Alike, TiAlike,
+Pulse2Alike and ModAlike show their dials in units (dB, ms, Hz, semitones) where that is known, and the plain number where it is not.
 
 Known problems and everything missing: Docs/feature-status.md at https://github.com/chrispurusha/AllAlike

@@ -20,7 +20,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
-| 101Alike, 303Alike, 808Alike, 909Alike | Started 2026-12-21: circuit voices simulated from the service notes; not plug-ins yet | - |
+| 101Alike, 303Alike, 808Alike, 909Alike | Alpha plug-ins since 2026-12-21: circuit voices simulated from the service notes; no sequencers yet | - |
 
 ## Across all of them
 
@@ -342,4 +342,12 @@ own times, osc 3's triangle and 3-1 FM, the filter's other modes, the dials as t
 ## 101Alike, 303Alike, 808Alike, 909Alike
 
 Started 2026-12-21: the voices of the SH-101, TB-303, TR-808 and TR-909 as circuits, simulated from the service notes
-with SynthLib's circuit solver. Not plug-ins yet; each folder has its `Docs/todo.md`.
+with SynthLib's circuit solver. Alpha plug-ins (VST3 + AU, and Windows VST3) since 2026-12-21, played from the host; each folder
+has its `Docs/todo.md`.
+
+| | Built (2026-12-21) | Missing |
+|---|---|---|
+| 101Alike | The whole voice: modulator, pitch and portamento, VCO and sub-oscillator, noise, mixer, VCF and its control, envelope and its triggers, VCA; the plug-in: the panel in signal order, bend and the mod wheel as the bender lever | The arpeggiator and sequencer; presets; some parts not printed in the service notes (its todo) |
+| 303Alike | The voice: VCO, ladder filter, envelopes, accent, slide; a soft attack for the note start; the plug-in: the panel, slide from held keys, accent from velocity | The sequencer; presets; effects of our own |
+| 808Alike | Every voice, the congas (the toms' switch), claves and maracas; one noise source, as on the board; a query for whether a voice still sounds; the plug-in: Level, Pan and an output per voice, Accent from velocity, Sample Sets (under 3 % of a core on a busy pattern) | The sequencer; kits of our own |
+| 909Alike | Every voice: bass drum, snare, toms, rim shot, clap, and the hats, crash and ride (clocks, counters, 6-bit D/As, envelopes, filters); the plug-in: Level, Pan and an output per voice, Accent from velocity, Sample Sets (under 3 % of a core on a busy pattern), the user's own sample ROMs from a folder, with a notice without them | The sequencer; kits of our own; samples of our own for users without ROM dumps |

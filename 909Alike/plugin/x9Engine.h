@@ -1,0 +1,68 @@
+/*
+ * 909Alike - the engine: the circuit voices, their mixer and outputs, and their sample sets.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/x9Engine.md - "// notes §k" refers there.
+
+#ifndef X9_ENGINE_H
+#define X9_ENGINE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "halfband.h"
+#include "sampleSets.h"
+#include "tr909Circuit.h"
+
+#define X9_VOICES    (11)   // BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD: tr909Circuit's numbers
+#define X9_EVENTS    (256)
+
+typedef struct {
+    tTr909Circuit circuit;
+    double        hostRate, rate;        // notes §1: the circuits run at rate, 1 or 2 times the host's
+    int           over;
+    tHalfband     hb[X9_VOICES];
+    double        knob[X9_VOICES][3];
+    double        accent;                // 0..1: how far over a normal step full velocity reaches
+    float         gainL[X9_VOICES], gainR[X9_VOICES];
+    uint16_t      own;                   // voices sent to their own outputs
+    struct {
+        uint32_t offset;
+        uint8_t  key, velocity;
+    }                  event[X9_EVENTS];
+    int                eventCount;
+    tSsetRow           cin[X9_VOICES];   // notes §3: the sample sets
+    tSset *            sets;
+    struct tX9Shadow * shadow;
+    tSsetSound         sound[X9_VOICES];
+    uint16_t           playing;
+    float              retrigFade;
+} tX9Engine;
+
+bool x9_rom_load(void);                                                   // notes §5: the user's own sample ROMs, once a process; true if all three were found
+bool x9_rom_found(void);
+bool x9_init(tX9Engine * e, double hostRate);                             // not on the audio thread
+bool x9_set_rate(tX9Engine * e, double hostRate);                         // nor this
+void x9_free(tX9Engine * e);
+uint32_t x9_latency(const tX9Engine * e);                                 // host samples
+void x9_knobs(tX9Engine * e, int voice, double a, double b, double c);    // tr909c_knobs()'s, 0..1
+void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own); // pan 0..1, 0.5 the middle
+void x9_accent(tX9Engine * e, double accent);
+void x9_sample_sets(tX9Engine * e, bool on);
+void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset);
+void x9_render(tX9Engine * e, float * left, float * right, float *const * own, uint32_t frames); // own: a pair per voice, or NULLs
+int x9_key_voice(uint8_t key);                                                                   // notes §2: -1 for a key that plays nothing
+
+#endif // X9_ENGINE_H

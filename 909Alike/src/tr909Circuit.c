@@ -522,6 +522,47 @@ void tr909c_frame(tTr909Circuit * c) {                                          
     c->hatsOut  = tr909metal_awake(&c->hats) ? tr909metal_step(&c->hats) : 0.0; // notes §5: one jack for both hats
 }
 
+void tr909c_stop(tTr909Circuit * c, int voice) {   // notes §6
+    if ((voice == 7) || (voice == 8)) {
+        tr909metal_stop(&c->hats);
+        c->hatsOut = 0.0;
+    }
+}
+
+bool tr909c_awake(const tTr909Circuit * c, int voice) {   // notes §6
+    if ((voice == 7) || (voice == 8)) {
+        return tr909metal_awake(&c->hats) && (tr909metal_closed(&c->hats) == (voice == 7));
+    }
+
+    switch (voice) {
+        case 0:
+            return c->bd.awake;
+
+        case 1:
+            return tr909sd_awake(&c->sd);
+
+        case 2:
+        case 3:
+        case 4:
+            return tr909tom_awake(&c->tom[voice - 2]);
+
+        case 5:
+            return tr909rs_awake(&c->rs);
+
+        case 6:
+            return tr909cp_awake(&c->cp);
+
+        case 9:
+            return tr909metal_awake(&c->crash);
+
+        case 10:
+            return tr909metal_awake(&c->ride);
+
+        default:
+            return false;
+    }
+}
+
 float tr909c_sample(tTr909Circuit * c, int voice) {
     double noise = c->noiseNow;
 

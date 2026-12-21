@@ -36,7 +36,7 @@
 #define C115_F         (0.027e-6)
 #define C117_F         (0.0047e-6)
 #define RS_OUT         (0.0928)                         // notes §6
-#define CP_OUT         (0.4527)
+#define CP_OUT         (0.5256)                         // notes §6, §7
 #define RS_SOFT        (0.76)                           // notes §4: under a normal step, a softer hit's level law
 #define CP_FLOOR       (0.245)
 #define CMP_ON_R       (50.0)                           // notes §3: AN6912, an open collector at 0.15-0.2 V
@@ -46,6 +46,9 @@
 #define OTA_VT         (0.02585)
 #define OTA_PIN1_R     (450.0)                          // notes §3: the BA662's control pin over -15 V
 #define CP_TM          (0.24)                           // notes §3: the ADJUSTMENT
+#define CP_C65_F       (0.39e-6)                        // notes §7: the electrolytics as real units measure
+#define CP_C57_F       (0.38e-6)
+#define CP_Q37_BR      (2.0)                            // notes §7: Q37's reverse gain, from real units' tail
 #define CP_RESTART     (3)                              // notes §5: samples solved by backward Euler after a step
 
 static void npn(tPcCircuit * c, int e, bool selected) { // notes §1: 2SC2603; (S) the VCAs' selected ones
@@ -367,7 +370,7 @@ static void cp_build(tTcClap * p, double rate) {   // notes §3: the hand clap, 
     p->cmp[2] = pc_add(c, ePcR, eOc, eNB15, 0, CMP_ON_R);    // c: 7+ -5 V, 6- the window
     pc_add(c, ePcR, eOc, 0, 0, 82e3);
     diode(c, pc_add(c, ePcDiode, eOc, eE1, 0, 0.0));
-    pc_add(c, ePcC, eE1, 0, 0, 0.47e-6);
+    pc_add(c, ePcC, eE1, 0, 0, CP_C65_F);
     pc_add(c, ePcR, eE1, eDp, 0, 1e6);
     pc_add(c, ePcC, eOd, eDp, 0, 220e-12);
     p->cmp[3] = pc_add(c, ePcR, eOd, eNB15, 0, CMP_ON_R);    // d: 11+ C65 through R225, 10- the window's divider
@@ -411,10 +414,10 @@ static void cp_build(tTcClap * p, double rate) {   // notes §3: the hand clap, 
     // the reverb: C55, R204, C57, R205 and R203 onto Q37's collector
     pc_add(c, ePcC, nO26b, nC55, 0, 0.47e-6);
     pc_add(c, ePcR, nC55, nR1, 0, 1e3);
-    pc_add(c, ePcC, nR1, 0, 0, 0.47e-6);
+    pc_add(c, ePcC, nR1, 0, 0, CP_C57_F);
     pc_add(c, ePcR, nR1, nQ37c, 0, 3.3e3);
     pc_add(c, ePcR, nQ37c, 0, 0, 47.0);
-    npn(c, pc_add(c, ePcNpn, nQ37c, nQ37b, nSj, 0), true);
+    pc_model(c, pc_add(c, ePcNpn, nQ37c, nQ37b, nSj, 0), 1.1e-14, 1.0, 350.0, CP_Q37_BR);
 
     // IC28a with LEVEL (VR20 50k B) at full, R518, C507 and the jack's two 12k
     pc_add(c, ePcOpamp, 0, nSj, nO28, OPAMP_SAT_V);

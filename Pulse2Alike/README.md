@@ -6,6 +6,14 @@ The analogue parts are modelled from captures of a real Pulse 2: the oscillator 
 filter (LP24 / LP12 / BP12 / HP12), and the drive and VCA. Captures are taken through the instrument's
 external input and MIDI control.
 
+In the code: three oscillators with every wave and voice mode (Unison, Unison APW, PARA-8 and PARA-4), osc 2's sync,
+osc 3's routings (MIX, LEVEL2, VCF, DRIVE) and an external side-chain input as EXT; the filter's four types; Drive
+(Tube, Fuzz); two looping envelopes, two LFOs and the eight-slot mod matrix with its maths sources; glide; the
+arpeggiator on the host's tempo; extra voices (1-32); oversampling 1x-4x. 500 presets and `.syx` sounds, program
+changes, Link to a Pulse 2 and Store to a Pulse 2 slot, Receive CCs. Not yet: Arp Pattern (on the panel, does nothing),
+the CV OUT modulation target, restoring presets to the instrument; Tube and Fuzz are not yet close. See
+[`Docs/todo.md`](Docs/todo.md).
+
 ## Working with LLMs
 
 Development started as a solo project. As the project has evolved, I've recently incorporated LLM-assisted development into the workflow, using it as a tool for research, coding, debugging, and experimentation.

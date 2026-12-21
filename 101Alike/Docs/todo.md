@@ -1,6 +1,6 @@
 # 101Alike - to do
 
-- The plug-in: the voice in a SynthLib plug-in (VST3 + AU), the panel in the SH-101's order, the arpeggiator and the step sequencer; new plug-in ids
+- The arpeggiator (UP, U&D, DOWN), the step sequencer and HOLD in the plug-in, on the host's tempo
 - R35 and R31 (the MODULATOR's thresholds) are not printed: 47k taken (sh101Circuit.md §9); confirm on a board
 - VR15's bottom: drawn on the bus; on ground the 2 OCT pulse sub would be about 4 dB louder (sh101Circuit.md §12)
 - R196: as drawn or on S6's ENV contact (sh101Circuit.md §8)
@@ -14,4 +14,7 @@
 - Factory patches of our own
 - Hear the voice against a real SH-101 if one is to hand
 - VCF MOD depth: check VR20's law and R191 (±4.9 octaves at full with the triangle, notes §17) and the resonance under fast cutoff modulation; a resonant lead with deep VCF MOD is where it shows
-- Help (owner 2026-12-21): a user's guide for the plug-in: what each tab and control does, DSP/Analogue where it applies, presets, the sequencer, outputs; shared layout across the four Roland plug-ins
+- Help (owner 2026-12-21): the panel's Help menu has Playing and The Panel; still to come, a user's guide: each control, presets, the sequencer; shared layout across 101Alike, 303Alike, 808Alike and 909Alike
+- Presets: a program list of our own (the parameters are the whole state today)
+- Anti-alias switch (every Alike's standing order): Off would run the voice at the host's rate with no latency; check the voice at 44.1/48 kHz first
+- Hear the plug-in in a host: portamento modes, ENV triggers, the bender and mod wheel depths, the output level

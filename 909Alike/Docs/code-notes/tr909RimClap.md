@@ -56,7 +56,7 @@ Three parts, solved in this order every sample; what one takes from a later one 
 - **env**: IC29, an AN6912 quad, as four switches. R219/R217/R214 4.7k make -5 V and -10 V. (a) compares n4 with
   -10 V and empties C62 0.027u (R229 1M), which (b) compares with -5 V: while C62 recharges, (b) holds the "window"
   node low; R227 2.7k, R228 5.6k, C64 0.001u (D55) kick Q86's base through R226 68k at each of (b)'s falling edges. (c),
-  comparing the window with -5 V, lets R220 82k charge C65 0.47u through D54 while the window is low; (d) compares C65 (through R225 1M,
+  comparing the window with -5 V, lets R220 82k charge C65 (0.47u printed, 0.39u built: §7) through D54 while the window is low; (d) compares C65 (through R225 1M,
   C63 220p) with the window's divider and, R222 10k, R221 18k, drives Q86's base too. Q86 slams C65 towards -15 V
   through R223 330 and, through R224, swings Q38: each slam is a tooth of the clap.
 - **sound**: the noise into IC26b's multiple-feedback band-pass (R208 47k, R209 10k, C42/C43 0.0047u, R207 150k);
@@ -80,7 +80,7 @@ in the same sample.
 (LEVEL at centre, a plug in the jack). Measured as the mean over 16 noise phases, the tap at 0.24 of its track from
 -15 V gives 1.94 V p-p (0.242: 2.02). The setting is steep: the teeth's height moves several dB for each 0.01.
 
-**As built**, a normal hit (8 noise phases): teeth at 0, 12.8, 25.4 and 31.6 ms, the fourth 3 dB under the first; the
+**As drawn** (before §7), a normal hit (8 noise phases): teeth at 0, 12.8, 25.4 and 31.6 ms, the fourth 3 dB under the first; the
 fourth is a partial slam, because C64/R226's kick (about 76 us) is shorter than R223 C65 (155 us), as drawn. The tail
 after the teeth decays with a 121 ms time constant; -20/-40/-60 dB at 194/546/1213 ms. The teeth stand 9.6 dB over the
 tail (0-35 ms against 60-120 ms). Its strongest band in the teeth is 600 Hz-2.4 kHz, 1.0 kHz at the peak; in the tail
@@ -117,10 +117,33 @@ tail (0-35 ms against 60-120 ms). Its strongest band in the teeth is 600 Hz-2.4 
 
 ## 6. Level and cost
 
-`RS_OUT` 0.0928 and `CP_OUT` 0.4527 scale the jack's volts to the mixer's: a normal hit's rms over its first 50 ms
+`RS_OUT` 0.0928 and `CP_OUT` 0.5256 (0.4527 before §7) scale the jack's volts to the mixer's: a normal hit's rms over its first 50 ms
 is then -16.4 dBFS (the rim shot) and -19.7 dBFS (the clap). The clap's peak varies with the noise: 1.1-2.1 at full
 accent.
 
 Cost at 96 kHz, a hit every 500 ms: the rim shot 3.1 % of a core (1.05 Newton iterations a sample), the clap 5.7 %
 (gate 1.06, env 1.01, sound 1.77). A minute of random hits, gates and part dials stays finite, under 46 iterations
 in any sample.
+
+## 7. Parts as real units have them (2026-12-21)
+
+Published recordings of three TR-909s agree with one another and not with the drawn values: their teeth come at about
+0.2 / 10.6 / 21.9 / 32.4 ms, a normal clap falls 20 / 40 / 60 dB in about 106 / 381 / 690 ms, and the pulses stand
+about 15 dB over the tail (rms 0-35 ms over 60-120 ms). As drawn, the model gave 0.3 / 13.2 / 25.8 / 32.0 ms, 198 / 557
+/ 1004 ms and 9 dB: a clap much longer than any unit's. Three values change, none of them a wire:
+
+- **C65 0.39u** (`CP_C65_F`, printed 0.47u): the teeth after the first scale with it (R220 || 485k times C65); 0.39u, an
+  electrolytic 17 % low, puts them at 0.3 / 11.5 / 22.7 / 32.0 ms. The fourth is the window's end (R229 C62), so it
+  does not move.
+- **C57 0.38u** (`CP_C57_F`, printed 0.47u): the reverb's low-pass (R204 C57) at the band's 960 Hz, its level up
+  against the pulses; again an electrolytic's tolerance.
+- **Q37's reverse gain 2** (`CP_Q37_BR`, 6.5 for the other selected transistors). The tail's length is Q37's: its base
+  current is C61's voltage less V_BE, and how fast that VCA shuts follows its reverse gain, which the data sheet does not
+  give. At 6.5 the tail ran 198 ms to -20 dB; at 2 it runs 88 (2.5: 120, 1: 61), with the pulses 16.5 dB over it.
+
+TM stays at the service notes' adjustment (0.24, §3): with these parts 0.27-0.30 lifts the pulses 20-24 dB over the
+tail. `CP_OUT` rose 1.3 dB to keep a normal hit's first 50 ms where it was (§6).
+
+Still apart from the units: the fourth tooth is 9 dB under the second and third where theirs is level with them (C64
+and R226's kick, about 70 us, ends before Q86 has taken C65 down; Q86's gain at 500 changes nothing), and over code 21
+the accent rises 2 dB less than theirs.

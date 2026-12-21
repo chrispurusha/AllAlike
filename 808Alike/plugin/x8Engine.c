@@ -1,0 +1,320 @@
+/*
+ * 808Alike - the engine: the circuit voices, their mixer and outputs, and their sample sets.
+ *
+ * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>.
+ */
+// Notes: Docs/code-notes/x8Engine.md - "// notes §k" refers there.
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "x8Engine.h"
+
+#define CIN_KNOBS       (1u)
+#define CIN_ACCENT      (2u)
+#define SET_SECONDS     (10)                // the longest hit a set holds
+#define SET_BUDGET      ((size_t)256 << 20) // bytes of sets held at most
+#define SET_VARIANTS    (8)
+#define NORMAL_V        (4.0)               // notes §2: a normal step's trigger
+#define ACCENT_V        (10.0)              // what full Accent adds at velocity 127
+#define MIX_TRIM        (0.5)               // notes §4: -6 dB, so a hit at full Accent stays under full scale
+#define OPEN_HAT        (8)
+#define CLOSED_HAT      (7)
+
+typedef struct tX8Shadow {                  // notes §3: the worker's circuit, given what the live one was
+    tTr808Circuit c;
+    uint32_t      sig[X8_VOICES];
+} tX8Shadow;
+
+static const int8_t kKeys[128][2] = {       // notes §2: General MIDI's drum map, voice + 1 and alternate
+    [35] = { 1, 0}, [36] = { 1, 0}, [37] = { 6, 0}, [38] = { 2, 0}, [39] = { 7, 0}, [40] = { 2, 0},
+    [41] = { 3, 0}, [43] = { 3, 0}, [45] = { 4, 0}, [47] = { 4, 0}, [48] = { 5, 0}, [50] = { 5, 0},
+    [42] = { 8, 0}, [44] = { 8, 0}, [46] = { 9, 0}, [49] = {10, 0}, [51] = {10, 0}, [52] = {10, 0},
+    [55] = {10, 0}, [57] = {10, 0}, [56] = {11, 0},
+    [62] = { 5, 1}, [63] = { 4, 1}, [64] = { 3, 1}, [75] = { 6, 1}, [70] = { 7, 1},
+};
+
+int x8_key_voice(uint8_t key, bool * alternate) {
+    int voice = (key < 128) ? kKeys[key][0] - 1 : -1;
+
+    *alternate = (voice >= 0) && (kKeys[key][1] != 0);
+    return voice;
+}
+
+static double gate_volts(int velocity, double accent) {   // notes §2
+    double v = (double)((velocity < 1) ? 1 : ((velocity > 127) ? 127 : velocity));
+
+    return (v <= 100.0) ? NORMAL_V * v / 100.0 : NORMAL_V + ACCENT_V * accent * (v - 100.0) / 27.0;
+}
+
+// ---- Sample sets - notes §3 -------------------------------------------------------------------------------------
+
+static uint32_t worker_sig(void * ctx, int v) {
+    return sset_row_sig(&((tX8Engine *)ctx)->cin[v]);
+}
+
+static int worker_render(void * ctx, int v, int alt, int velocity, float * out, int max, uint32_t * sigOut) {
+    tX8Engine * e  = ctx;
+    tX8Shadow * sh = e->shadow;
+    uint32_t    set, sig;
+    double      row[SSET_ROW];
+
+    if (!sset_row_read(&e->cin[v], &set, &sig, row)) {
+        *sigOut = 0u;
+        return 0;
+    }
+
+    if (sh->sig[v] != sig) {
+        if (set & CIN_KNOBS) {
+            tr808c_knobs(&sh->c, v, row[0], row[1], row[2]);
+        }
+        sh->sig[v] = sig;
+    }
+    bool        a  = (alt != 0) && (v >= 2) && (v <= 6);
+    int         n  = 0;
+
+    tr808c_hit(&sh->c, v, gate_volts(velocity, (set & CIN_ACCENT) ? row[3] : 0.5), a);
+
+    while ((n < max) && tr808c_awake(&sh->c, v, a)) {
+        tr808c_frame(&sh->c);
+        out[n++] = tr808c_sample(&sh->c, v);
+    }
+    *sigOut = sig;
+    return n;
+}
+
+static void sets_free(tX8Engine * e) {
+    sset_free(e->sets);   // its worker first
+    e->sets   = NULL;
+    free(e->shadow);
+    e->shadow = NULL;
+}
+
+static bool sets_make(tX8Engine * e) {
+    e->shadow = calloc(1, sizeof(tX8Shadow));
+
+    if (e->shadow == NULL) {
+        return false;
+    }
+    tr808c_init(&e->shadow->c, e->rate);
+    e->sets   = sset_create(X8_VOICES, SET_VARIANTS, SET_SECONDS * (int)e->rate, SET_BUDGET, worker_sig, worker_render, e);
+    return e->sets != NULL;
+}
+
+static int sound_of(int voice, bool alternate) {   // the claves and maracas sound beside the rim shot and clap
+    return (alternate && ((voice == 5) || (voice == 6))) ? 1 : 0;
+}
+
+static bool sampled_hit(tX8Engine * e, int voice, bool alternate, uint8_t velocity) {
+    if ((e->sets == NULL) || !sset_enabled(e->sets)) {
+        return false;
+    }
+
+    if ((voice == CLOSED_HAT) && tr808c_awake(&e->circuit, OPEN_HAT, false)) {
+        return false;   // the circuit's open hat rings: its own closed hat chokes it
+    }
+
+    if (!sset_sound_start(e->sets, &e->sound[voice][sound_of(voice, alternate)], voice, alternate ? 1 : 0, velocity,
+                          e->cin[voice].sig, e->retrigFade)) {
+        return false;
+    }
+    e->playing |= (uint16_t)(1u << voice);
+    return true;
+}
+
+static float plays(tX8Engine * e, int v) {
+    bool  more = false;
+    float out  = sset_sound_step(e->sets, &e->sound[v][0], &more) + sset_sound_step(e->sets, &e->sound[v][1], &more);
+
+    if (!more) {
+        e->playing &= (uint16_t) ~(1u << v);
+    }
+    return out;
+}
+
+// ---- Set-up -----------------------------------------------------------------------------------------------------
+
+static void apply_knobs(tX8Engine * e, int v) {
+    sset_row_put(&e->cin[v], 0, e->knob[v], 3, CIN_KNOBS);
+    tr808c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+}
+
+static bool start(tX8Engine * e, double hostRate) {   // notes §1
+    e->hostRate   = hostRate;
+    e->over       = (hostRate < 80000.0) ? 2 : 1;
+    e->rate       = hostRate * e->over;
+    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
+    e->chokeFade  = (float)pow(1e-3, 1.0 / (0.150 * e->rate));   // the closed hat on the open: -60 dB in 150 ms
+    tr808c_init(&e->circuit, e->rate);
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        hb_reset(&e->hb[v]);
+        apply_knobs(e, v);
+    }
+
+    memset(e->sound, 0, sizeof(e->sound));
+    e->playing    = 0;
+    e->eventCount = 0;
+    return sets_make(e);
+}
+
+bool x8_init(tX8Engine * e, double hostRate) {
+    memset(e, 0, sizeof(*e));
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
+        e->gainL[v]   = e->gainR[v] = (float)MIX_TRIM;
+    }
+
+    e->accent = 0.5;
+    x8_accent(e, 0.5);
+    return start(e, hostRate);
+}
+
+bool x8_set_rate(tX8Engine * e, double hostRate) {   // not on the audio thread
+    bool on = (e->sets != NULL) && sset_enabled(e->sets);
+
+    if (hostRate == e->hostRate) {
+        return true;
+    }
+    sets_free(e);
+
+    if (!start(e, hostRate)) {
+        return false;
+    }
+    sset_enable(e->sets, on);
+    return true;
+}
+
+void x8_free(tX8Engine * e) {
+    sets_free(e);
+}
+
+uint32_t x8_latency(const tX8Engine * e) {
+    return (e->over == 2) ? HALFBAND_LATENCY : 0u;
+}
+
+void x8_knobs(tX8Engine * e, int voice, double a, double b, double c) {
+    if ((voice < 0) || (voice >= X8_VOICES) || ((e->knob[voice][0] == a) && (e->knob[voice][1] == b) && (e->knob[voice][2] == c))) {
+        return;
+    }
+    e->knob[voice][0] = a;
+    e->knob[voice][1] = b;
+    e->knob[voice][2] = c;
+    apply_knobs(e, voice);
+}
+
+void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
+    e->gainL[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * (1.0 - pan)));
+    e->gainR[voice] = (float)(MIX_TRIM * gain * fmin(1.0, 2.0 * pan));
+    e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
+}
+
+void x8_accent(tX8Engine * e, double accent) {
+    if ((accent == e->accent) && (e->cin[0].sig != 0)) {
+        return;
+    }
+    e->accent = accent;
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        sset_row_put(&e->cin[v], 3, &accent, 1, CIN_ACCENT);
+    }
+}
+
+void x8_sample_sets(tX8Engine * e, bool on) {
+    sset_enable(e->sets, on);
+}
+
+void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {
+    if ((velocity != 0) && (e->eventCount < X8_EVENTS)) {   // a note off does nothing: every voice runs its own course
+        e->event[e->eventCount].offset   = offset;
+        e->event[e->eventCount].key      = key;
+        e->event[e->eventCount].velocity = velocity;
+        e->eventCount++;
+    }
+}
+
+// ---- Rendering --------------------------------------------------------------------------------------------------
+
+static void play(tX8Engine * e, uint8_t key, uint8_t velocity) {
+    bool alternate;
+    int  voice = x8_key_voice(key, &alternate);
+
+    if (voice < 0) {
+        return;
+    }
+
+    if (voice == CLOSED_HAT) {   // it chokes an open hat played from a set
+        sset_sound_fade(&e->sound[OPEN_HAT][0], e->chokeFade);
+    }
+
+    if (!sampled_hit(e, voice, alternate, velocity)) {
+        tr808c_hit(&e->circuit, voice, gate_volts(velocity, e->accent), alternate);
+    }
+}
+
+static void one_sample(tX8Engine * e, float out[X8_VOICES]) {
+    tr808c_frame(&e->circuit);
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        out[v] = tr808c_sample(&e->circuit, v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+    }
+}
+
+void x8_render(tX8Engine * e, float * left, float * right, float *const * own, uint32_t frames) {
+    int next = 0;
+
+    sset_block(e->sets, true);   // a hit taken from a set lies inside a block
+
+    for (uint32_t i = 0; i < frames; i++) {
+        float a[X8_VOICES], b[X8_VOICES], l = 0.0f, r = 0.0f;
+
+        while ((next < e->eventCount) && (e->event[next].offset <= i)) {
+            play(e, e->event[next].key, e->event[next].velocity);
+            next++;
+        }
+        one_sample(e, a);
+
+        if (e->over == 2) {
+            one_sample(e, b);
+        }
+
+        for (int v = 0; v < X8_VOICES; v++) {
+            float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
+            float xl = x * e->gainL[v], xr = x * e->gainR[v];
+
+            if ((e->own & (1u << v)) && (own[2 * v] != NULL) && (own[2 * v + 1] != NULL)) {
+                own[2 * v][i]     = xl;
+                own[2 * v + 1][i] = xr;
+            } else {
+                l += xl;
+                r += xr;
+
+                if ((own[2 * v] != NULL) && (own[2 * v + 1] != NULL)) {
+                    own[2 * v][i] = own[2 * v + 1][i] = 0.0f;
+                }
+            }
+        }
+
+        left[i]  = l;
+        right[i] = r;
+    }
+
+    while (next < e->eventCount) {   // an offset past the block
+        play(e, e->event[next].key, e->event[next].velocity);
+        next++;
+    }
+    e->eventCount = 0;
+    sset_block(e->sets, false);
+}

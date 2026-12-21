@@ -2,8 +2,10 @@
 
 A layered sample player as a VST3 and Audio Unit instrument, built on SynthLib (macOS, arm64 + x86_64).
 
-Four samples per instance, held in memory, each with its own key range. Meant for drum and percussion hits - one instance per
-pad in a Drum Rack, with ordinary effect plug-ins after it.
+Four layers per instance, each with its own key range: a sample held in memory, a Body (a kick body synthesised from
+its own controls) or a Drum (an analogue drum voice simulated part by part - the 808 kick so far; the 909 kick is
+listed but not built). Meant for drum and percussion hits - one instance per pad in a Drum Rack, with ordinary effect
+plug-ins after it. Not yet: the other drum voices, a category browser, OGG, and keeping the sample inside the project.
 
 ```
 ./do-plugin              # both formats, installed to /Library/Audio/Plug-Ins/VST3 and .../Components

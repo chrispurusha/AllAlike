@@ -395,6 +395,12 @@ double tr909metal_step(tTcMetal * m) {
     return m->out * v;
 }
 
+void tr909metal_stop(tTcMetal * m) {   // notes §10
+    m->running = false;
+    m->awake   = false;
+    m->out     = 0.0;
+}
+
 bool tr909metal_awake(const tTcMetal * m) {
     return m->awake;
 }

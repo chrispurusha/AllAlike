@@ -12,6 +12,9 @@ their kin), to be a SynthLib plug-in (VST3 + AU) like the other Alikes.
 
 Prev and Next step through a bank's presets and on into the folder's next bank. Zones by key and velocity, loops, release
 samples, level and pan play; the amplifier envelope and, with Anti-alias Off, the interpolation are the E5000's, measured.
-Still to come: filters, LFOs, the modulation cords and crossfades. See `Docs/design.md` and `Docs/todo.md`.
+The 2-, 4- and 6-pole lowpass filters, the filter and auxiliary envelopes, two LFOs and eighteen modulation cords a
+voice play too; voice limit, stealing, sustain and bend. Still to come: the other Z-plane filter types, key and velocity
+crossfades, the Solo modes (all play mono), glide and chorus, and the cord sources VEnv, noise, MIDI A-L, clocks and
+function generators. See `Docs/design.md` and `Docs/todo.md`.
 
 GPLv3. See [LICENSE](../LICENSE).

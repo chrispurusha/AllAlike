@@ -57,6 +57,8 @@ bool tr909c_has(int voice);
 void tr909c_hit(tTr909Circuit * c, int voice, double gate);                                                              // notes §3: the hit's gate, 0 to 36.5
 void tr909c_knobs(tTr909Circuit * c, int voice, double a, double b, double third);                                       // 0..1: BD Tune, Attack, Decay; SD Tune, Tone, Snappy; a tom's Tune, Decay
 void tr909c_frame(tTr909Circuit * c);                                                                                    // notes §1: once a sample, before any voice
+void tr909c_stop(tTr909Circuit * c, int voice);                                                                          // notes §6: the hats silent at once
+bool tr909c_awake(const tTr909Circuit * c, int voice);                                                                   // notes §6: still sounding
 float tr909c_sample(tTr909Circuit * c, int voice);
 void tr909c_sd_parts(tTr909Circuit * c, double c69, double c71);                                                         // tr909Snare.md: ratios to the board's
 void tr909c_tom_parts(tTr909Circuit * c, int which, double vco1, double vco2, double vco3);                              // tr909Tom.md: 0 low, 1 mid, 2 high

@@ -77,6 +77,7 @@ void tr909metal_clock(tTcMetal * m, double ratio);                        // not
 void tr909metal_pair(tTcMetal * crash, tTcMetal * ride);                  // notes §6: one accent latch for both cymbals
 void tr909metal_hit(tTcMetal * m, double gate, bool closed);              // notes §6: gate 0 to 36.5; closed for a closed hat
 double tr909metal_step(tTcMetal * m);                                     // one sample at the output's scale (notes §8)
+void tr909metal_stop(tTcMetal * m);                                       // notes §10: silent at once, as a new hit's restart leaves it
 bool tr909metal_awake(const tTcMetal * m);
 bool tr909metal_closed(const tTcMetal * m);                               // the hats' CLOSED line, as the last hit left it
 

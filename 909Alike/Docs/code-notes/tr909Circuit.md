@@ -87,3 +87,12 @@ says which voices) rather than the voice being resampled.
 The accent's range above a normal hit (code 21) is narrowed for these four, `METAL_ACCENT` 0.39: the anti-log pair as
 drawn gives about +20 dB at code 63 over code 21, a hit 12 dB louder than any other voice's full accent, and clipping.
 Narrowed, code 63 is about +8 dB. Below code 21 the circuit is untouched.
+
+## 6. Asking whether a voice still sounds (2026-12-21)
+
+`tr909c_awake()` answers whether a voice is still sounding. For the closed and open hat it answers for the one the hats
+circuit is playing (its CLOSED line), since they are one circuit. A caller rendering a hit ahead of time runs the voice
+until it sleeps, calling `tr909c_frame()` before each sample as the engine does.
+
+`tr909c_stop()` silences the hats at once (`tr909Metal.md` §10), for a caller that plays a hat some other way: on the
+board any hat's hit restarts the counter and cuts the one ringing.

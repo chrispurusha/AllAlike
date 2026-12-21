@@ -152,3 +152,8 @@ Every knob at half travel and a normal hit unless said.
   1.3 closed, 1.5-1.7 open; crash 1.4-2.0 and ride 1.8-2.1, their pedestal included (it passes their 0.72 Hz
   coupling).
 - Cost: 0.8-0.9 % of a core per circuit with a hit every 500 ms (80-90 ns a sample awake).
+
+## 10. Stopping (2026-12-21)
+
+`tr909metal_stop()` silences a circuit at once: RUN low, asleep, the jack at 0. It stands for a new hit on the hats
+played some other way (a render made ahead), whose counter restart would have cut the ringing hat as quickly.

@@ -197,9 +197,9 @@ static void action_about(int index) {
 static void action_panel_help(int index) {
     (void)index;
     show_alert("The Panel",
-               "A work in progress: the filter (low and high pass at 12 and 24 dB) and the Saw are the instrument's own; the rest "
-               "plays through an interim engine for now. Maths (GLOBAL page) chooses floating point or the instrument's "
-               "fixed-point arithmetic.\n\n"
+               "Every oscillator, Osc Mod type, filter mode, envelope, LFO, morph group and the arpeggiator play, measured on the "
+               "instrument; a few panel controls do nothing yet (the README lists them). Maths (GLOBAL page) chooses floating "
+               "point or the instrument's fixed-point arithmetic, for the stages that have it.\n\n"
                "Patches: < Prev and Next > step through the presets, 1:1-8:128 and any banks added after them, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
                "Singles, choosing one when it holds several. The name beside them edits on a click. A Single keeps "
                "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (9:, 10: and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
