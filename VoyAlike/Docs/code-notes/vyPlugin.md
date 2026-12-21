@@ -838,6 +838,13 @@ the slope of the LFO's rate law. Fitted: 123.6 st/s x 2^(-1.06 (v - 8192) / 2048
 for the pitch tracker and follow the same law. The plug-in moves its pitch that far each control tick, carrying the
 fraction, and stops on the note. Rendered at 8192, 12288 and 16383 it glides at 122.8, 28.3 and 6.5 st/s.
 
+**It eases in (2026-12-21).** The last semitone or so is not a straight line: the rate is the law above times
+tanh(distance / 0.67 semitones) (GLIDE_EASE_SEMITONES), so the pitch slides in exponentially with a time constant of
+0.67 / rate - 104 ms at 16383, 50 ms at 14336, 25 ms at 12288. Fitted to the same takes (`glidelaw-2026-12-16`)
+approach by approach: 0.66-0.79 semitones at 12288-16383 (0.7-1.0 at the faster Rates, where the tracker has fewer
+cycles), the same width at every Rate, and the last few semitones within 0.001-0.01 of a semitone rms where the
+straight line was 0.06-0.08 out. Rendered at 16383 the plug-in now fits 0.67 and 102 ms.
+
 ## 81. Pot Maps (2026-12-16)
 Four routings stored in every preset: a source (a performance control or a panel dial) through a direction and an
 amount (Off, 25, 50, 100%) to a destination, from the same list of 40. MOD 1 is the Pedal bus's control - the pedal
@@ -1138,6 +1145,9 @@ the same voltage osc 3 gives the busses (§115), not from its centred signal: os
 14336): each wave alone fits 0.75-0.92 at rest and 1.09-1.33 per unit, to 0.003-0.03 of a cycle, and 0.96 is where presets
 59 and 128, with osc 3 at audio rate, agree best (0.78 to 0.90 and 0.67 to 0.87 on the waveform score). Osc 1 does stop
 for part of the cycle, as the Voyager's does. Its level in the mixer does not matter.
+A one-pole low-pass on that voltage was tried (2026-12-21) at 50, 106, 200 and 400 Hz: presets 59 (osc 1 alone, as
+it is and with the filter open) and 128 each score worse the lower the corner (P059 osc 1 0.74 with none, 0.56 at 50 Hz;
+P128 0.91 against 0.82), so osc 1 follows osc 3's voltage unfiltered.
 
 ## 102. The VCA overshoots a fast rise (2026-12-17)
 At a fast attack the Voyager's gain goes past its level and comes back: 1.17 of the held level at 4-6 ms after the

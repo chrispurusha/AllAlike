@@ -85,6 +85,7 @@ static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0
 // notes §79: the busses' depths at full amount - pitch measured (design §10), the rest the dial's half range until measured
 #define GLIDE_SEMITONES_PER_S_AT_8192    (123.6) // notes §80
 #define GLIDE_OCTAVES_PER_2048           (1.06)
+#define GLIDE_EASE_SEMITONES             (0.67)  // notes §80: the rate is that law x tanh(distance / this)
 #define BUS_PITCH_SEMITONES              (47.8)  // notes §79: peak, at full amount above the dead zone
 #define BUS_SHAPE_LEAST                  (0.433) // notes §116: a shaping's gain - the least, how fast it grows, its limit
 #define BUS_SHAPE_RATE                   (1.778)
@@ -1150,10 +1151,11 @@ static double lowest_note(const tVyPlugin * p) {
 // notes §80: the Voyager glides at a constant rate in pitch, halving every 1.06 x 2048 steps of the Rate
 static void glide_step(tVyPlugin * p, double dt) {
     int64_t target = (int64_t)llround(p->lastNote * 256.0);
-    double  v      = fmin(16383.0, fmax(0.0, (plain(p, kVyParamGlideRate) + p->mod[eModGlideRate]) * (16383.0 / 127.0)));
-    double  units  = (GLIDE_SEMITONES_PER_S_AT_8192 * pow(2.0, -GLIDE_OCTAVES_PER_2048 * (v - 8192.0) / 2048.0) * 256.0 * dt) + p->glideCarry;
-    int64_t step   = (int64_t)units;
     int64_t gap    = target - p->glidePitch;
+    double  v      = fmin(16383.0, fmax(0.0, (plain(p, kVyParamGlideRate) + p->mod[eModGlideRate]) * (16383.0 / 127.0)));
+    double  ease   = tanh((double)llabs(gap) / (256.0 * GLIDE_EASE_SEMITONES));
+    double  units  = (GLIDE_SEMITONES_PER_S_AT_8192 * pow(2.0, -GLIDE_OCTAVES_PER_2048 * (v - 8192.0) / 2048.0) * 256.0 * dt * ease) + p->glideCarry;
+    int64_t step   = (int64_t)units;
 
     p->glideCarry = units - (double)step;
 
