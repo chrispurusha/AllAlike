@@ -65,8 +65,8 @@ void tr909c_tom_parts(tTr909Circuit * c, int which, double vco1, double vco2, do
 void tr909c_rs_parts(tTr909Circuit * c, double c112, double c115, double c117);                                          // tr909RimClap.md §2: ratios to the board's
 void tr909c_metal_rom(tTr909Circuit * c, const uint8_t * hats, const uint8_t * crash, const uint8_t * ride, int length); // tr909Metal.md §3: 6-bit codes, NULL silent
 void tr909c_clock(tTr909Circuit * c, int voice, double ratio);                                                           // notes §5: voices 7-10, the sample clock's trim
-bool tr909c_clocked(int voice);
-void tr909c_decay(tTr909Circuit * c, int voice, double factor);                                                          // tr909Metal.md §11: voices 9 and 10                                                                                          // notes §5: tuned by its clock, not resampled
+bool tr909c_clocked(int voice);                                                                                         // notes §5: tuned by its clock, not resampled
+void tr909c_decay(tTr909Circuit * c, int voice, double factor);                                                          // tr909Metal.md §11: voices 9 and 10
 void tr909c_bd_parts(tTr909Circuit * c, double c14, double r59, double c9, double c8);                                   // notes §2: ratios to the board's
 
 #endif

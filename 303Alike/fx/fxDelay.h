@@ -35,6 +35,11 @@ typedef enum {
 
 #define FX_DELAY_SYNC_VALUES    (16)
 
+typedef enum {
+    eFxDelayVoiceBass,     // the bass synthesizer's delay section (the default)
+    eFxDelayVoiceMono      // the mono synthesizer's echo: more repeats, darker (notes §D8)
+} eFxDelayVoice;
+
 typedef struct {
     // settings
     double       rate, maxSeconds;
@@ -43,6 +48,8 @@ typedef struct {
     bool         sync;
     double       tempo;
     bool         smooth;        // notes §D6: glide the echo time instead of jumping
+    eFxDelayVoice voice;
+    float        loopGain, wetScale;
     // echo
     float *      echo;          // one line, power-of-two size
     uint32_t     echoMask, echoAt;
@@ -57,7 +64,6 @@ typedef struct {
     float        mix, mixTarget, mixGlide;
     float        depth, depthTarget;
     float        flangeFb;
-    tFxOnePole   flangeDamp;
 } tFxDelay;
 
 bool fx_delay_init(tFxDelay * d, double rate, double maxSeconds);   // allocates; not on the audio thread
@@ -67,6 +73,7 @@ void fx_delay_reset(tFxDelay * d);
 void fx_delay_set(tFxDelay * d, eFxDelayType type, int time, int level, bool sync);
 void fx_delay_set_tempo(tFxDelay * d, double bpm);
 void fx_delay_set_smooth(tFxDelay * d, bool smooth);
+void fx_delay_set_voice(tFxDelay * d, eFxDelayVoice voice);
 void fx_delay_process(tFxDelay * d, const float * in, float * outL, float * outR, int frames);   // dry included
 
 double fx_delay_time_ms(int time);                                           // the panel's Time as ms, unsynced

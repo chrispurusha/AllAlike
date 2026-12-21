@@ -69,14 +69,14 @@ static bool              gClipFull;
 static void *            gMenuUser;             // the variation menu's, till an entry is chosen
 static int               gMenuVar;
 static char              gMenuText[4][24];
-static const char *      gMenuNames[4] = {gMenuText[0], gMenuText[1], gMenuText[2], gMenuText[3]};
+static const char *      gMenuNames[4]    = {gMenuText[0], gMenuText[1], gMenuText[2], gMenuText[3]};
 static const char *      gScaleNames[MRAND_SCALES];
-static int               gEditVariation;        // the editor's, shared by every instance in the process
-static int               gView;                 // notes §4: 1, 2, 4 or 8 side by side; 0 not yet read from the prefs
+static int               gEditVariation;                       // the editor's, shared by every instance in the process
+static int               gView;                                // notes §4: 1, 2, 4 or 8 side by side; 0 not yet read from the prefs
 static int               gSelLo = -1, gSelHi = -1, gSelAnchor; // notes §4: the steps selected, v * 16 + step
-static double            gKeysX = -1.0, gKeysY; // the scale keyboard's place, found while drawing
-static int               gKeyHeld = -1;
-static tSlHold           gHold;                 // notes §6: the button pressed
+static double            gKeysX = -1.0, gKeysY;                // the scale keyboard's place, found while drawing
+static int               gKeyHeld         = -1;
+static tSlHold           gHold;                                // notes §6: the button pressed
 
 void mseqt_init(const tMseqTab * t) {
     gTab = t;
@@ -249,15 +249,21 @@ void mseqt_heading(void * user, const tSynthLibSection * s, double x, double y) 
 }
 
 static tRgb fade(tRgb c, double f) {
-    return (tRgb){c.red * f, c.green * f, c.blue * f};
+    return (tRgb){
+        c.red * f, c.green * f, c.blue * f
+    };
 }
 
 static void draw_cell(const tMseqVar * v, int st, int row, tRectangle c, double small, bool narrow) {
     const tRgb        orange = {0.92, 0.55, 0.25}, tie = {0.70, 0.45, 0.25}, red = {0.85, 0.22, 0.16}, blue = {0.40, 0.70, 0.90};
     const tMseqStep * step   = &v->step[st];
     double            f      = (st >= v->last) ? 0.35 : 1.0;
-    tRgb              back   = (st / 4 % 2 == 0) ? (tRgb){0.15, 0.15, 0.16}
-                                                 : (tRgb){0.12, 0.12, 0.13};
+    tRgb              back   = (st / 4 % 2 == 0) ? (tRgb){
+        0.15, 0.15, 0.16
+    }
+                                                 : (tRgb){
+        0.12, 0.12, 0.13
+    };
     bool              on     = (row == eRowGate) ? (step->gate != eMseqRest) : (row == eRowAccent) ? step->accent : (row == eRowSlide) ? step->slide : false;
     tRgb              colour = (row == eRowAccent) ? red : (row == eRowSlide) ? blue : ((step->gate == eMseqTie) ? tie : orange);
     char              s[8];
@@ -306,9 +312,9 @@ void mseqt_draw(void * user) {   // notes §1
     mseqp_unlock(sp, false);
     mseqp_now(sp, &running, &nowStep, &nowVar);
 
-    int    first  = first_variation(), cols = MSEQ_STEPS * gView;
-    bool   narrow = cell_w() - GAP < 16.0;
-    double small  = (gView > 4) ? 8.0 : (gView > 1) ? 9.0 : 11.0;
+    int          first = first_variation(), cols = MSEQ_STEPS * gView;
+    bool         narrow = cell_w() - GAP < 16.0;
+    double       small  = (gView > 4) ? 8.0 : (gView > 1) ? 9.0 : 11.0;
 
     button(start_rect(), running ? "STOP" : "START", running, (tRgb){0.4, 0.8, 0.4});
     head_label(100.0, HEAD_Y, "EDIT");
@@ -378,7 +384,7 @@ void mseqt_draw(void * user) {   // notes §1
 
         for (int col = 0; col < cols; col++) {
             int        var = first + col / MSEQ_STEPS, st = col % MSEQ_STEPS;
-            tRectangle c   = cell(row, col);
+            tRectangle c = cell(row, col);
 
             draw_cell(&p.var[var], st, row, c, small, narrow);
 
@@ -457,8 +463,8 @@ bool mseqt_context(void * user, tCoord at) {   // notes §5
 }
 
 static void randomize(void * user, int kind) {   // notes §6: on the editor's thread, into the editor's copy
-    tMseqPlug *    sp = gTab->seq(user);
-    tMrand *       r  = gTab->rand(user);
+    tMseqPlug *    sp      = gTab->seq(user);
+    tMrand *       r       = gTab->rand(user);
     tMrandSettings set;
     tMseqPattern * p;
     bool           changed = true;
@@ -508,7 +514,7 @@ static bool press_step(void * user, tMseqPlug * sp, tCoord at) {   // a click ed
             if (shift_modifier_held()) {
                 select_to(var * MSEQ_STEPS + st);
             } else {
-                gEditVariation                 = var;
+                gEditVariation                = var;
                 mseqp_lock(sp)->var[var].last = (uint8_t)(st + 1);
                 mseqp_unlock(sp, true);
             }
@@ -707,6 +713,7 @@ bool mseqt_draw_control(void * user, const tSynthLibControl * c, double x, doubl
         for (int b = 0; b < 4; b++) {
             synthlib_panel_ui_fitted_button(transpose_rect(b, x, w, dial), kTransposeButtons[b].text, colour, (tRgb){0.0, 0.0, 0.0});
         }
+
         return true;
     }
 

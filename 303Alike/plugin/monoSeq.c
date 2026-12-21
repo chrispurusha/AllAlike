@@ -32,6 +32,7 @@ void mseq_var_clear(tMseqVar * v) {
     for (int i = 0; i < MSEQ_STEPS; i++) {
         v->step[i].note = MSEQ_NOTE_CLEAR;
     }
+
     v->last = MSEQ_STEPS;
 }
 
@@ -41,6 +42,7 @@ void mseq_pattern_clear(tMseqPattern * p) {
     for (int v = 0; v < MSEQ_VARIATIONS; v++) {
         mseq_var_clear(&p->var[v]);
     }
+
     p->chain = 1;
 }
 
@@ -61,6 +63,7 @@ void mseq_pattern_write(const tMseqPattern * p, FILE * f) {   // notes §7
 
             fprintf(f, " %d%c%s%s", s->note, kGate[(s->gate > eMseqTie) ? 0 : s->gate], s->accent ? "a" : "", s->slide ? "s" : "");
         }
+
         fprintf(f, "\n");
     }
 }
@@ -71,11 +74,11 @@ bool mseq_pattern_read_line(tMseqPattern * p, const char * line) {
     const char * at;
     tMseqVar *   v;
 
-    if ((strncmp(line, "seq ", 4) != 0) || (sscanf(line + 4, "%c %d %d%n", &letter, &last, &play, &used) != 3) ||
-        (letter < 'A') || (letter >= 'A' + MSEQ_VARIATIONS)) {
+    if (  (strncmp(line, "seq ", 4) != 0) || (sscanf(line + 4, "%c %d %d%n", &letter, &last, &play, &used) != 3)
+       || (letter < 'A') || (letter >= 'A' + MSEQ_VARIATIONS)) {
         return false;
     }
-    v       = &p->var[letter - 'A'];
+    v        = &p->var[letter - 'A'];
 
     if (letter == 'A') {   // the first line: the chain is the lines' own
         p->chain = 0;
@@ -110,7 +113,7 @@ bool mseq_pattern_read_line(tMseqPattern * p, const char * line) {
             }
         }
 
-        at = end;
+        at         = end;
     }
 
     return true;
@@ -118,10 +121,10 @@ bool mseq_pattern_read_line(tMseqPattern * p, const char * line) {
 
 // ---- The parameters - notes §9 ----------------------------------------------------------------------------------
 
-const char *const kMseqOffOn[2]                    = {"Off", "On"};
-const char *const kMseqStepNames[eMseqStepCount]   = {"1/8", "1/8T", "1/16", "1/16T", "1/32"};
-const char *const kMseqModeNames[eMseqModes]       = {"Forward", "Reverse", "Ping-pong", "Random"};
-const char *const kMseqKeysNames[2]                = {"Play", "Transpose"};
+const char *const kMseqOffOn[2]                  = {"Off", "On"};
+const char *const kMseqStepNames[eMseqStepCount] = {"1/8", "1/8T", "1/16", "1/16T", "1/32"};
+const char *const kMseqModeNames[eMseqModes]     = {"Forward", "Reverse", "Ping-pong", "Random"};
+const char *const kMseqKeysNames[2]              = {"Play", "Transpose"};
 
 static int pick(double n, int top) {
     long v = lround(n * top);
@@ -217,6 +220,7 @@ static tPos locate(const tMseq * s, const tMseqPattern * p, int64_t g) {   // as
     for (int v = 0; v < MSEQ_VARIATIONS; v++) {
         total += ((chain >> v) & 1u) ? length_of(p, v) : 0;
     }
+
     at.cycle = floor_div(g, total);
     r        = g - at.cycle * total;
 
@@ -296,7 +300,9 @@ static int order(const tMseq * s, const tMseqPattern * p, tPos at, int64_t g) { 
 
 void mseq_init(tMseq * s) {
     memset(s, 0, sizeof(*s));
-    s->knobs     = (tMseqKnobs){eMseqStep16, 0.5, eMseqForward, 0};
+    s->knobs     = (tMseqKnobs){
+        eMseqStep16, 0.5, eMseqForward, 0
+    };
     s->beats     = mseq_step_beats(eMseqStep16);
     s->tempo     = 120.0;
     s->force     = -1;
@@ -352,8 +358,8 @@ static void play_step(tMseq * s, const tMseqPattern * p, int64_t g, uint32_t at)
         s->note     = (uint8_t)note;
         s->sounding = true;
     }
-    s->offAt   = off;
-    s->slideOn = st->slide && (nx->gate == eMseqNote);
+    s->offAt     = off;
+    s->slideOn   = st->slide && (nx->gate == eMseqNote);
 }
 
 static void relocate(tMseq * s, double ppq, uint32_t at, bool silence) {
@@ -368,11 +374,11 @@ static void run_span(tMseq * s, const tMseqPattern * p, uint32_t a, uint32_t b, 
     double last = (double)(b - 1 - a);
 
     while (s->evCount < MSEQ_EVENTS - 2) {
-        double tStep = s->running ? step_start(s, s->next) : INFINITY;
-        double tOff  = s->sounding ? s->offAt : INFINITY;
-        bool   isOff = tOff <= tStep;
-        double t     = isOff ? tOff : tStep;
-        double n;
+        double   tStep = s->running ? step_start(s, s->next) : INFINITY;
+        double   tOff  = s->sounding ? s->offAt : INFINITY;
+        bool     isOff = tOff <= tStep;
+        double   t     = isOff ? tOff : tStep;
+        double   n;
 
         if (!isfinite(t)) {
             break;
@@ -382,7 +388,7 @@ static void run_span(tMseq * s, const tMseqPattern * p, uint32_t a, uint32_t b, 
         if (n > last) {
             break;
         }
-        uint32_t at  = a + (uint32_t)((n < 0.0) ? 0.0 : n);
+        uint32_t at    = a + (uint32_t)((n < 0.0) ? 0.0 : n);
 
         if (isOff) {
             gate_off(s, at);
@@ -394,22 +400,22 @@ static void run_span(tMseq * s, const tMseqPattern * p, uint32_t a, uint32_t b, 
 }
 
 void mseq_begin(tMseq * s, const tMseqPattern * p, const tMseqKnobs * k, const tSynthLibTransport * tr, double rate, uint32_t frames, bool sync) {
-    bool    host  = (tr != NULL) && tr->valid && tr->playing && tr->musicTimeValid;
-    double  beats = mseq_step_beats(k->stepLength);
-    int     moved = (beats != s->beats) ? 1 : 0;
-    
+    bool   host  = (tr != NULL) && tr->valid && tr->playing && tr->musicTimeValid;
+    double beats = mseq_step_beats(k->stepLength);
+    int    moved = (beats != s->beats) ? 1 : 0;
+
     (void)p;
 
     if ((tr != NULL) && tr->valid && tr->tempoValid && (tr->tempo > 0.0)) {
         s->tempo = tr->tempo;   // the host's always; the last it gave once it stops
     }
-    s->knobs     = *k;
+    s->knobs       = *k;
     s->knobs.swing = (k->swing < 0.5) ? 0.5 : ((k->swing > 0.75) ? 0.75 : k->swing);
-    s->beats     = beats;
-    s->bps       = s->tempo / 60.0 / ((rate > 0.0) ? rate : 48000.0);
-    s->evCount   = 0;
-    s->segCount     = 1;
-    s->cursor    = 0;
+    s->beats       = beats;
+    s->bps         = s->tempo / 60.0 / ((rate > 0.0) ? rate : 48000.0);
+    s->evCount     = 0;
+    s->segCount    = 1;
+    s->cursor      = 0;
 
     if (host) {
         double p0   = tr->projectTimeMusic;
@@ -422,15 +428,19 @@ void mseq_begin(tMseq * s, const tMseqPattern * p, const tMseqKnobs * k, const t
             jump = 2;
         }
         s->freeRun = false;
-        s->seg[0]  = (tMseqSeg){0, p0, jump};
+        s->seg[0]  = (tMseqSeg){
+            0, p0, jump
+        };
 
-        if (tr->cycleActive && tr->cycleValid && (tr->cycleEndMusic > tr->cycleStartMusic) && (p0 < tr->cycleEndMusic) &&
-            (p0 + frames * s->bps > tr->cycleEndMusic)) {   // notes §2: a loop that wraps inside the block
+        if (  tr->cycleActive && tr->cycleValid && (tr->cycleEndMusic > tr->cycleStartMusic) && (p0 < tr->cycleEndMusic)
+           && (p0 + frames * s->bps > tr->cycleEndMusic)) { // notes §2: a loop that wraps inside the block
             double n = ceil((tr->cycleEndMusic - p0) / s->bps - SAMPLE_SLOP);
 
             if ((n > 0.0) && (n < frames)) {
-                s->seg[1] = (tMseqSeg){(uint32_t)n, tr->cycleStartMusic + (p0 + n * s->bps - tr->cycleEndMusic), 2};
-                s->segCount  = 2;
+                s->seg[1]   = (tMseqSeg){
+                    (uint32_t)n, tr->cycleStartMusic + (p0 + n * s->bps - tr->cycleEndMusic), 2
+                };
+                s->segCount = 2;
             }
         }
         s->expect  = s->seg[s->segCount - 1].ppq + (frames - s->seg[s->segCount - 1].from) * s->bps;
@@ -447,7 +457,9 @@ void mseq_begin(tMseq * s, const tMseqPattern * p, const tMseqKnobs * k, const t
         }
     }
     s->hostWas = false;
-    s->seg[0]  = (tMseqSeg){0, s->freePpq, moved};
+    s->seg[0]  = (tMseqSeg){
+        0, s->freePpq, moved
+    };
 
     if (!s->freeRun) {
         s->running = false;
@@ -455,7 +467,7 @@ void mseq_begin(tMseq * s, const tMseqPattern * p, const tMseqKnobs * k, const t
 }
 
 static double ppq_at(tMseq * s, uint32_t sample) {
-        int     i = s->segCount - 1;
+    int i = s->segCount - 1;
 
     while ((i > 0) && (s->seg[i].from > sample)) {
         i--;
@@ -464,15 +476,14 @@ static double ppq_at(tMseq * s, uint32_t sample) {
 }
 
 void mseq_run_to(tMseq * s, const tMseqPattern * p, uint32_t sample) {
-    
     while (s->cursor < sample) {
-        int      i   = s->segCount - 1;
+        int      i = s->segCount - 1;
         uint32_t end;
 
         while ((i > 0) && (s->seg[i].from > s->cursor)) {
             i--;
         }
-        end = ((i + 1 < s->segCount) && (s->seg[i + 1].from < sample)) ? s->seg[i + 1].from : sample;
+        end       = ((i + 1 < s->segCount) && (s->seg[i + 1].from < sample)) ? s->seg[i + 1].from : sample;
 
         if ((s->seg[i].jump != 0) && (s->cursor == s->seg[i].from)) {
             relocate(s, s->seg[i].ppq, s->cursor, s->seg[i].jump == 2);
@@ -490,7 +501,6 @@ void mseq_end(tMseq * s, uint32_t frames) {
 }
 
 void mseq_start(tMseq * s, const tMseqPattern * p, uint32_t sample) {   // notes §5
-    
     mseq_run_to(s, p, sample);
 
     if (s->hostWas) {   // in time with the host: from the next step
@@ -499,12 +509,14 @@ void mseq_start(tMseq * s, const tMseqPattern * p, uint32_t sample) {   // notes
         return;
     }
     gate_off(s, sample);
-    s->running = true;
-    s->freeRun = true;
-    s->segCount   = 1;
-    s->seg[0]  = (tMseqSeg){sample, 0.0, 0};
-    s->have    = false;
-    s->next    = 0;
+    s->running  = true;
+    s->freeRun  = true;
+    s->segCount = 1;
+    s->seg[0]   = (tMseqSeg){
+        sample, 0.0, 0
+    };
+    s->have     = false;
+    s->next     = 0;
 }
 
 void mseq_stop(tMseq * s, uint32_t sample) {
@@ -574,6 +586,7 @@ void mseqp_begin(tMseqPlug * p, const tMseqKnobs * k, const tSynthLibTransport *
     if (atomic_exchange(&p->forceReq, 0) != 0) {
         mseq_force(&p->seq, -1);
     }
+
     if (keysMode != eMseqKeysTranspose) {   // back to playing: the pattern as written
         p->keyTranspose = 0;
     }
@@ -656,6 +669,7 @@ void mseqp_set_state(tMseqPlug * p, const char magic[4], const void * data, size
     for (int v = 0; v < MSEQ_VARIATIONS; v++) {
         s->var[v].last = (uint8_t)length_of(s, v);
     }
+
     mseqp_unlock(p, true);
 }
 
@@ -679,9 +693,10 @@ bool mseqp_write_clip(tMseqPlug * p, const tMseqKnobs * k, const char * path, co
     for (int v = 0; v < MSEQ_VARIATIONS; v++) {
         steps += ((pat.chain >> v) & 1u) ? (uint32_t)length_of(&pat, v) : 0u;
     }
-    steps *= (k->mode == eMseqPingPong) ? 2u : 1u;   // there and back
-    end    = (uint32_t)lround(steps * mseq_step_beats(k->stepLength) * MFW_PPQ);
-    end    = (end + MFW_PPQ - 1) / MFW_PPQ * MFW_PPQ;   // to a whole beat
+
+    steps    *= (k->mode == eMseqPingPong) ? 2u : 1u;    // there and back
+    end       = (uint32_t)lround(steps * mseq_step_beats(k->stepLength) * MFW_PPQ);
+    end       = (end + MFW_PPQ - 1) / MFW_PPQ * MFW_PPQ; // to a whole beat
     mseq_init(&q);
 
     for (tick = 0; tick < end; tick += MFW_PPQ) {   // a beat a block, one sample a tick
@@ -702,16 +717,22 @@ bool mseqp_write_clip(tMseqPlug * p, const tMseqKnobs * k, const char * path, co
 
             if (!x->on) {
                 if (held) {
-                    ev[n++] = (tMfwEvent){at, 0x80, note, 0};
+                    ev[n++] = (tMfwEvent){
+                        at, 0x80, note, 0
+                    };
                 }
                 held = false;
             } else if (x->slide && held && (x->note == note)) {
                 continue;   // a slide to the same note: one note on
             } else {
                 if (held) {   // a slide: the next note starts a tick before this one ends
-                    ev[n++] = (tMfwEvent){x->slide ? at + 1 : at, 0x80, note, 0};
+                    ev[n++] = (tMfwEvent){
+                        x->slide ? at + 1 : at, 0x80, note, 0
+                    };
                 }
-                ev[n++] = (tMfwEvent){at, 0x90, x->note, x->accent ? MSEQ_VEL_ACCENT : MSEQ_VEL_NORMAL};
+                ev[n++] = (tMfwEvent){
+                    at, 0x90, x->note, x->accent ? MSEQ_VEL_ACCENT : MSEQ_VEL_NORMAL
+                };
                 held    = true;
                 note    = x->note;
             }
@@ -719,7 +740,9 @@ bool mseqp_write_clip(tMseqPlug * p, const tMseqKnobs * k, const char * path, co
     }
 
     if (held && (n < CLIP_EVENTS)) {
-        ev[n++] = (tMfwEvent){end, 0x80, note, 0};
+        ev[n++] = (tMfwEvent){
+            end, 0x80, note, 0
+        };
     }
 
     for (size_t i = 0; i < n; i++) {

@@ -27,12 +27,12 @@
 
 #include "synthlibPlugin.h"
 
-#define MSEQ_STEPS          (16)
-#define MSEQ_VARIATIONS     (8)
-#define MSEQ_EVENTS         (128)   // a block's
-#define MSEQ_NOTE_CLEAR     (40)    // notes §1: a cleared step's note, E1
-#define MSEQ_VEL_NORMAL     (90)    // notes §8: a step's velocity, in a clip and to a voice that takes velocity
-#define MSEQ_VEL_ACCENT     (120)
+#define MSEQ_STEPS         (16)
+#define MSEQ_VARIATIONS    (8)
+#define MSEQ_EVENTS        (128)    // a block's
+#define MSEQ_NOTE_CLEAR    (40)     // notes §1: a cleared step's note, E1
+#define MSEQ_VEL_NORMAL    (90)     // notes §8: a step's velocity, in a clip and to a voice that takes velocity
+#define MSEQ_VEL_ACCENT    (120)
 
 enum {   // notes §1: a step's gate
     eMseqRest,
@@ -74,12 +74,12 @@ extern const char *const kMseqModeNames[eMseqModes];
 extern const char *const kMseqKeysNames[2];
 
 // notes §9: the rows of a plug-in's parameter table, ids f + eMseqP*
-#define MSEQ_PARAM_ROWS(f) \
-   {(f) + eMseqPSync, "Seq Sync", "Sync", eSynthLibUnitIndexed, 0.0, 1.0, 1.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, \
-   {(f) + eMseqPStep, "Seq Step", "Step", eSynthLibUnitIndexed, 0.0, 4.0, 0.5, 4, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, \
-   {(f) + eMseqPSwing, "Seq Swing", "Swing", eSynthLibUnitPercent, 50.0, 75.0, 0.0, 25, SYNTHLIB_MIDI_NONE, 0}, \
-   {(f) + eMseqPMode, "Seq Mode", "Mode", eSynthLibUnitIndexed, 0.0, 3.0, 0.0, 3, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, \
-   {(f) + eMseqPKeys, "Seq Keys", "Keys", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, \
+#define MSEQ_PARAM_ROWS(f)                                                                                                                  \
+   {(f) + eMseqPSync, "Seq Sync", "Sync", eSynthLibUnitIndexed, 0.0, 1.0, 1.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},                 \
+   {(f) + eMseqPStep, "Seq Step", "Step", eSynthLibUnitIndexed, 0.0, 4.0, 0.5, 4, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},                 \
+   {(f) + eMseqPSwing, "Seq Swing", "Swing", eSynthLibUnitPercent, 50.0, 75.0, 0.0, 25, SYNTHLIB_MIDI_NONE, 0},                             \
+   {(f) + eMseqPMode, "Seq Mode", "Mode", eSynthLibUnitIndexed, 0.0, 3.0, 0.0, 3, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},                 \
+   {(f) + eMseqPKeys, "Seq Keys", "Keys", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},                 \
    {(f) + eMseqPControl, "Seq Control Keys", "Ctrl Keys", eSynthLibUnitIndexed, 0.0, 1.0, 1.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, \
    {(f) + eMseqPTranspose, "Seq Transpose", "Transp", eSynthLibUnitSemitones, -24.0, 24.0, 0.5, 48, SYNTHLIB_MIDI_NONE, 0}
 
@@ -166,11 +166,11 @@ typedef struct {         // notes §2: the scheduler, on the audio thread
 void mseq_init(tMseq * s);
 // notes §2: once a block, before mseq_run_to. tr may be NULL. sync: the host's transport starts and stops it
 void mseq_begin(tMseq * s, const tMseqPattern * p, const tMseqKnobs * k, const tSynthLibTransport * tr, double rate, uint32_t frames, bool sync);
-void mseq_run_to(tMseq * s, const tMseqPattern * p, uint32_t sample);   // schedules up to the sample, not it
+void mseq_run_to(tMseq * s, const tMseqPattern * p, uint32_t sample); // schedules up to the sample, not it
 void mseq_end(tMseq * s, uint32_t frames);
-void mseq_start(tMseq * s, const tMseqPattern * p, uint32_t sample);   // notes §5: at that sample of the block
+void mseq_start(tMseq * s, const tMseqPattern * p, uint32_t sample);  // notes §5: at that sample of the block
 void mseq_stop(tMseq * s, uint32_t sample);
-void mseq_force(tMseq * s, int variation);                          // -1 back to the chain
+void mseq_force(tMseq * s, int variation);                            // -1 back to the chain
 
 // ---- The plug-in's side - notes §6 ------------------------------------------------------------------------------
 
@@ -180,18 +180,18 @@ enum {   // the host's keys
 };
 
 typedef struct {
-    tMseq          seq;          // the audio thread's
-    tMseqPattern   live;         // the audio thread's pattern
-    tMseqPattern   shown;        // the editor's and the saved state's, under lock
+    tMseq           seq;         // the audio thread's
+    tMseqPattern    live;        // the audio thread's pattern
+    tMseqPattern    shown;       // the editor's and the saved state's, under lock
     pthread_mutex_t lock;
-    atomic_bool    dirty;        // shown has changed since live was taken from it
-    atomic_int     play;         // the editor's START (1) or STOP (2), not yet taken
-    atomic_int     forceReq;     // the editor's PLAY: 1 back to the chain
-    atomic_bool    running;
-    atomic_int     shownStep, shownVar;
-    int            keyTranspose; // notes §6: the audio thread's, from the keys
-    int            lastKey;      // -1 none since the keys went to Transpose
-    double         tempo;        // the host's, the last it gave: for a clip
+    atomic_bool     dirty;       // shown has changed since live was taken from it
+    atomic_int      play;        // the editor's START (1) or STOP (2), not yet taken
+    atomic_int      forceReq;    // the editor's PLAY: 1 back to the chain
+    atomic_bool     running;
+    atomic_int      shownStep, shownVar;
+    int             keyTranspose; // notes §6: the audio thread's, from the keys
+    int             lastKey;      // -1 none since the keys went to Transpose
+    double          tempo;        // the host's, the last it gave: for a clip
 } tMseqPlug;
 
 void mseqp_init(tMseqPlug * p);

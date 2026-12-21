@@ -23,24 +23,26 @@
 
 #include "a101Arp.h"
 
-#define SAMPLE_SLOP     (1e-6)   // notes §3: a step this close to a sample's start is on that sample
-#define DEFAULT_TEMPO   (120.0)
+#define SAMPLE_SLOP      (1e-6)  // notes §3: a step this close to a sample's start is on that sample
+#define DEFAULT_TEMPO    (120.0)
 
-const char *const kArpModeNames[eArpModes] = {"Off", "Up", "Up&Down", "Down"};
-const char *const kArpRateNames[eArpRates] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+const char *const   kArpModeNames[eArpModes] = {"Off", "Up", "Up&Down", "Down"};
+const char *const   kArpRateNames[eArpRates] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 
-static const double kRateBeats[eArpRates] = {1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
+static const double kRateBeats[eArpRates]    = {1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
 
 void arp_init(tArp * a) {
     memset(a, 0, sizeof(*a));
     a->startEv = -1;
-    a->tempo = DEFAULT_TEMPO;
-    a->beats = 0.25;
+    a->tempo   = DEFAULT_TEMPO;
+    a->beats   = 0.25;
 }
 
 static void emit(tArp * a, uint32_t at, uint8_t note, uint8_t velocity, bool on) {
     if (a->evCount < ARP_EVENTS) {
-        a->ev[a->evCount++] = (tArpEvent){at, note, velocity, on};
+        a->ev[a->evCount++] = (tArpEvent){
+            at, note, velocity, on
+        };
     }
 }
 
@@ -85,6 +87,7 @@ static int ordered(const tArp * a, int step) {   // notes §1: the key index the
             lower = i;
         }
     }
+
     return lower;
 }
 
@@ -120,9 +123,9 @@ static void span(tArp * a, uint32_t from, uint32_t to, double p) {
         return;
     }
 
-    for (;;) {
-        bool   on = (a->keyCount > 0) && (a->mode != eArpOff);
-        double t;
+    for ( ; ;) {
+        bool     on = (a->keyCount > 0) && (a->mode != eArpOff);
+        double   t;
 
         if (on && (!a->sounding || (a->nextAt <= a->offAt))) {
             t = a->nextAt;
@@ -132,8 +135,8 @@ static void span(tArp * a, uint32_t from, uint32_t to, double p) {
         } else {
             return;
         }
-        double   n = ceil((t - p) / a->bps - SAMPLE_SLOP);
-        uint32_t s = (n <= 0.0) ? from : from + (uint32_t)n;
+        double   n  = ceil((t - p) / a->bps - SAMPLE_SLOP);
+        uint32_t s  = (n <= 0.0) ? from : from + (uint32_t)n;
 
         if (s >= to) {
             return;
@@ -183,13 +186,13 @@ void arp_begin(tArp * a, int mode, int rate, bool hold, const tSynthLibTransport
     if ((tr != NULL) && tr->valid && tr->tempoValid && (tr->tempo > 0.0)) {
         a->tempo = tr->tempo;
     }
-    a->bps      = a->tempo / 60.0 / ((sampleRate > 0.0) ? sampleRate : 48000.0);
-    a->evCount  = 0;
-    a->cursor   = 0;
-    a->startEv  = -1;
-    a->segCount = 1;
+    a->bps        = a->tempo / 60.0 / ((sampleRate > 0.0) ? sampleRate : 48000.0);
+    a->evCount    = 0;
+    a->cursor     = 0;
+    a->startEv    = -1;
+    a->segCount   = 1;
     a->segFrom[0] = 0;
-    a->mode     = mode;
+    a->mode       = mode;
 
     if (a->hold && !hold) {   // the keys let go while it held them go now
         for (int i = a->keyCount - 1; i >= 0; i--) {
@@ -198,7 +201,7 @@ void arp_begin(tArp * a, int mode, int rate, bool hold, const tSynthLibTransport
             }
         }
     }
-    a->hold = hold;
+    a->hold       = hold;
 
     if (host) {
         double p0   = tr->projectTimeMusic;
@@ -211,8 +214,8 @@ void arp_begin(tArp * a, int mode, int rate, bool hold, const tSynthLibTransport
             align(a, p0, a->expect);
         }
 
-        if (tr->cycleActive && tr->cycleValid && (tr->cycleEndMusic > tr->cycleStartMusic) && (p0 < tr->cycleEndMusic) &&
-            (p0 + frames * a->bps > tr->cycleEndMusic)) {
+        if (  tr->cycleActive && tr->cycleValid && (tr->cycleEndMusic > tr->cycleStartMusic) && (p0 < tr->cycleEndMusic)
+           && (p0 + frames * a->bps > tr->cycleEndMusic)) {
             double n = ceil((tr->cycleEndMusic - p0) / a->bps - SAMPLE_SLOP);
 
             if ((n > 0.0) && (n < frames)) {
@@ -278,7 +281,7 @@ void arp_key(tArp * a, uint8_t note, uint8_t velocity, bool on, uint32_t sample)
 
             a->ev[a->startEv].note     = a->key[k];
             a->ev[a->startEv].velocity = a->vel[k];
-            a->note = a->key[k];
+            a->note                    = a->key[k];
         }
         return;
     }

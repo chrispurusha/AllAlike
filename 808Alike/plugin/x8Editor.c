@@ -94,12 +94,12 @@ static const tSynthLibSection kGlobals[]       = {
 
 static const char *const      kOffOn[]         = {"OFF", "ON"};
 static const char *const      kScales[]        = {"1/16", "1/32", "1/8T", "1/16T"};
-static const tSynthLibControl kSequencer[]     = {   // notes §5
+static const tSynthLibControl kSequencer[]     = {   // notes §8
     {kSeqSync,  "Sync",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn,  {0, 0, 0}},
     {kSeqScale, "Scale", eSynthLibControlChoice, 3, 0.0, 1.0, NULL, kScales, {0, 0, 0}},
     PLAIN(kSeqShuffle, "Shuffle", 25, 50.0, 1.0), PLAIN(kSeqFlam, "Flam", 45, 5.0, 1.0), PLAIN(kSeqAccent, "Accent", 100, 0.0, 1.0),
 };
-static const tSynthLibControl kRandomize[]     = {   // notes §6: GEN and MOD's
+static const tSynthLibControl kRandomize[]     = {   // notes §9: GEN and MOD's
     PLAIN(kRndDensity, "Density", 100, 0.0, 1.0), PLAIN(kRndVariation, "Variation", 100, 0.0, 1.0),
     PLAIN(kRndAccents, "Accents", 100, 0.0, 1.0), PLAIN(kRndSoft,      "Soft",      100, 0.0, 1.0),
     PLAIN(kRndRolls,   "Rolls",   100, 0.0, 1.0),
@@ -123,7 +123,7 @@ static const tSynthLibControl kMtParts[]       = {PART(kBdC41 + 7, "C90"), PART(
 static const tSynthLibControl kHtParts[]       = {PART(kBdC41 + 10, "C103"), PART(kBdC41 + 11, "C105"), PART(kBdC41 + 12, "R284")};
 static const tSynthLibControl kRsParts[]       = {PART(kBdC41 + 13, "C116"), PART(kBdC41 + 14, "C115"), PART(kBdC41 + 15, "R316"), PART(kBdC41 + 16, "R315")};
 static const tSynthLibControl kCbParts[]       = {PART(kBdC41 + 17, "C6"), PART(kBdC41 + 18, "R44"), PART(kBdC41 + 19, "C5"), PART(kBdC41 + 20, "R45")};
-static const tSynthLibSection kCircuit[]       = {   // notes §7
+static const tSynthLibSection kCircuit[]       = {   // notes §11
     {"BASS DRUM: BRIDGED-T",   COLOUR_DRUM,  kBdParts, COUNT(kBdParts), false, {0, 0, 0}, NULL},
     {"SNARE: LOWER RESONATOR", COLOUR_DRUM,  kSdLower, COUNT(kSdLower), false, {0, 0, 0}, NULL},
     {"SNARE: UPPER RESONATOR", COLOUR_DRUM,  kSdUpper, COUNT(kSdUpper), false, {0, 0, 0}, NULL},
@@ -141,7 +141,7 @@ static const tSynthLibPage    kPages[]         = {
     {"GLOBAL",  kGlobals, COUNT(kGlobals)},
 };
 
-// ---- The SEQ tab - notes §5 ------------------------------------------------------------------------------------
+// ---- The SEQ tab - notes §8 ------------------------------------------------------------------------------------
 
 static const char *const kTrackNames[X8_TRACKS] = {
     "BASS DRUM", "SNARE DRUM", "LOW TOM", "MID TOM", "HI TOM", "RIM SHOT", "HAND CLAP", "CLOSED HAT", "OPEN HAT", "CYMBAL", "COWBELL",
@@ -159,7 +159,7 @@ static tRgb panel_colour(uint32_t paramId, tRgb colour) {   // notes §1: the ex
 }
 
 static bool panel_units(uint32_t paramId, const double * values, char * out, size_t len) {
-    if ((paramId >= kSdC58) && (paramId <= kCbR45)) {   // notes §7: the board chosen
+    if ((paramId >= kSdC58) && (paramId <= kCbR45)) {   // notes §11: the board chosen
         return x8_part_text(paramId, values[paramId], values[kSdBoard] >= 0.5, out, len);
     }
     return x8_dial_text(paramId, values[paramId], out, len);
@@ -170,7 +170,7 @@ static void draw_levels(void * user) {   // x8Plugin.md §5
     slpb_draw(user);
 }
 
-// ---- The preset bar - notes §8 ---------------------------------------------------------------------------------
+// ---- The preset bar - notes §7 ---------------------------------------------------------------------------------
 
 static const tSlpDesc * bar_list(void * user) {   // the first row: the kits
     (void)user;
@@ -224,7 +224,7 @@ static bool context_grid(void * user, double x, double y) {   // drumSeqGrid.md 
     return dsg_context(&kGrid, user, (tCoord){x, y});
 }
 
-static bool drag_grid(void * user, double x, double y, char * path, size_t len) {   // notes §5: the pattern as a clip
+static bool drag_grid(void * user, double x, double y, char * path, size_t len) {   // notes §8: the pattern as a clip
     int        slot = x8_preset_slot(user, 1);
     tSlpPreset p;
 
@@ -262,8 +262,38 @@ static void action_panel_help(int index) {
                "setting and velocity. A hit then plays one of those, picked at random and never the one just played, "
                "so a pattern still varies as the circuits do. Until a drum's renders are ready, and for a moment after "
                "its knobs or Accent move, the circuit itself plays, and fresh renders are made in the background. "
-               "The renders take memory (some tens of megabytes in a busy pattern). Off runs every hit live.\n\n"
+               "The renders take memory (some tens of megabytes in a busy pattern). Off runs every hit live.");
+}
+
+static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
+    (void)index;
+    show_alert("Circuit, Presets, Meters",
+               "The darker knobs on the 808 tab are additions: Tune on the snare, rim shot, clap and hats (an octave "
+               "either way, by playing the circuit faster or slower) and Decay on the closed hat and the toms (a "
+               "quarter to four times as long).\n\n"
+               "CIRCUIT: the parts that set each drum's pitch and shape, named and valued as in the service notes; "
+               "turn one to fit a different value, a quarter to four times the board's. SNARE: BOARD picks the "
+               "snare's board, REV 2 or the first, REV 1, whose resonators differ.\n\n"
+                              "The preset bar: Kit saves and loads the drums' sound (the 808 and CIRCUIT tabs; GLOBAL "
+               "stays as it is); Pat the pattern. A host's program change loads that Kit. Presets has the same commands.\n\n"
+               "The meters top right show the main output; CLIP lights for a while when it reaches full scale. "
+               "On GLOBAL, each drum's meter is under its MAIN/OWN.\n\n"
                "Dials drag; Controls sets how. A double-click returns a dial to its default.");
+}
+
+static void action_seq_help(int index) {   // notes §8
+    (void)index;
+    show_alert("The Sequencer", dsg_help(0));
+}
+
+static void action_edit_help(int index) {   // notes §8
+    (void)index;
+    show_alert("Editing a Pattern", dsg_help(1));
+}
+
+static void action_rand_help(int index) {   // notes §9
+    (void)index;
+    show_alert("The Randomizer", dsg_help(2));
 }
 
 static void action_about(int index) {
@@ -273,15 +303,27 @@ static void action_about(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[3];
+    static tMenuItem items[7];
 
     items[0] = (tMenuItem){
         "The Panel...", (tRgb)RGB_GREY_3, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+        "Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
+        "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
+    };
+    items[3] = (tMenuItem){
+        "Editing a Pattern...", (tRgb)RGB_GREY_3, action_edit_help, 0, NULL, 0, 0.0, NULL
+    };
+    items[4] = (tMenuItem){
+        "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
+    };
+    items[5] = (tMenuItem){
+        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[6] = (tMenuItem){
         NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
     };
     open_context_menu(anchor, items, 0, 0.0);

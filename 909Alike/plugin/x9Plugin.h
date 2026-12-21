@@ -23,6 +23,10 @@
 #include <stdint.h>
 
 #include "synthlibPlugin.h"
+#include "synthlibLevels.h"
+#include "synthlibPresets.h"
+#include "drumSeq.h"
+#include "drumRand.h"
 
 enum {   // new ones at the end: a saved project names them by number
     kBdTune,
@@ -78,12 +82,43 @@ enum {   // new ones at the end: a saved project names them by number
     kRdOut,
     kHeadroom,
     kSampleSets,
+    kProgram,      // notes §7: hidden, a host's program change
+    kSeqSync,      // notes §8: the sequencer
+    kSeqScale,
+    kSeqShuffle,
+    kSeqFlam,
+    kSeqAccent,
+    kRndDensity,   // notes §9: the randomizer
+    kRndVariation,
+    kRndAccents,
+    kRndSoft,
+    kRndRolls,
+    kRndTargets,   // hidden: a bit a track, then the accent row
+    kMute0,        // notes §8: a voice's, in the engine's order
+    kSolo0 = kMute0 + 11,
+    kRsTune = kSolo0 + 11,   // notes §10: the extras
+    kCpTune,
+    kChTune,
+    kOhTune,
+    kCrDecay,
+    kRdDecay,
+    kBdC14,        // notes §11: the CIRCUIT tab, in the engine's voice order
+    kPartLast = kBdC14 + 17,
     kParamCount
 };
 
 #define X9_CANVAS_W    (1220.0)
-#define X9_CANVAS_H    (470.0)
+#define X9_CANVAS_H    (720.0)
+#define X9_TRACKS      (11)
+#define X9_TRACK_KEYS  {36, 38, 41, 45, 48, 37, 39, 42, 46, 49, 51}   // notes §8: each voice's own key, the clip's too
 
+tSlLevels * x9_levels(void * inst);                                     // notes §6
+tSynthLibLevels * x9_own_levels(void * inst, int voice);
+tDsPlug * x9_seq(void * inst);                                          // notes §8
+tDrRand * x9_rand(void * inst);                                         // notes §9
+const tSlpDesc * x9_presets(int list);                                  // notes §7: 0 the kits, 1 the patterns
+int x9_preset_slot(void * inst, int list);
+void x9_set_preset_slot(void * inst, int list, int slot);
 bool x9_dial_text(uint32_t id, double normalized, char * out, size_t len);   // notes §2
 void * x9_editor_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height);
 

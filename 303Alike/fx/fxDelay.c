@@ -27,6 +27,10 @@
 #ifndef ECHO_LOOP_HP_HZ
 #define ECHO_LOOP_HP_HZ (56.0)
 #endif
+#define MONO_LOOP_GAIN (0.598)
+#define MONO_WET_LP_HZ (3145.0)
+#define MONO_WET_LP_Q  (0.705)
+#define MONO_WET_SCALE (0.955)
 #ifndef ECHO_WET_LP_HZ
 #define ECHO_WET_LP_HZ (3776.0)
 #endif
@@ -66,7 +70,10 @@
 #define FLANGER_CURVE (1.63)
 #endif
 #ifndef FLANGER_FEEDBACK
-#define FLANGER_FEEDBACK (0.70)
+#define FLANGER_FEEDBACK (0.78)
+#endif
+#ifndef FLANGER_DRY
+#define FLANGER_DRY (0.95)
 #endif
 #ifndef FLANGER_DAMP_HZ
 #define FLANGER_DAMP_HZ (12000.0)
@@ -160,10 +167,15 @@ static void update(tFxDelay * d) {
 
 static void set_filters(tFxDelay * d) {
     fx_one_pole_set(&d->loopHp, ECHO_LOOP_HP_HZ, d->rate);
-    fx_one_pole_set(&d->flangeDamp, FLANGER_DAMP_HZ, d->rate);
+    d->loopGain = (float)((d->voice == eFxDelayVoiceMono) ? MONO_LOOP_GAIN : ECHO_LOOP_GAIN);
+    d->wetScale = (float)((d->voice == eFxDelayVoiceMono) ? MONO_WET_SCALE : 1.0);
 
     for (int c = 0; c < 2; c++) {
-        fx_biquad_lowpass(&d->wetLp[c], ECHO_WET_LP_HZ, ECHO_WET_LP_Q, d->rate);
+        if (d->voice == eFxDelayVoiceMono) {
+            fx_biquad_lowpass(&d->wetLp[c], MONO_WET_LP_HZ, MONO_WET_LP_Q, d->rate);
+        } else {
+            fx_biquad_lowpass(&d->wetLp[c], ECHO_WET_LP_HZ, ECHO_WET_LP_Q, d->rate);
+        }
     }
     d->echoGlide = fx_glide_coef(TIME_GLIDE_MS, d->rate);
     d->mixGlide  = fx_glide_coef(MIX_GLIDE_MS, d->rate);
@@ -211,7 +223,6 @@ void fx_delay_reset(tFxDelay * d) {
     d->phase           = 0.0;
     d->echoChorusPhase = 0.0;
     d->loopHp.s        = 0.0f;
-    d->flangeDamp.s    = 0.0f;
     d->flangeFb        = 0.0f;
 
     for (int c = 0; c < 2; c++) {
@@ -242,18 +253,27 @@ void fx_delay_set_smooth(tFxDelay * d, bool smooth) {
     d->smooth = smooth;
 }
 
+void fx_delay_set_voice(tFxDelay * d, eFxDelayVoice voice) {
+    d->voice = voice;
+    update(d);
+}
+
 static inline float wet_lp(tFxDelay * d, int c, float x) {
     return fx_biquad(&d->wetLp[c], x);
+}
+
+static inline float mod_read(const tFxDelay * d, double at) {
+    return fx_read_cubic(d->mod, d->modMask, d->modAt, at);
 }
 
 static inline float chorus_tap(tFxDelay * d, double phase, float swingMs) {
     double ms = CHORUS_MIN_MS + swingMs * (1.0 + fx_triangle(phase));
 
-    return fx_read_cubic(d->mod, d->modMask, d->modAt, ms * 0.001 * d->rate);
+    return mod_read(d, ms * 0.001 * d->rate);
 }
 
 void fx_delay_process(tFxDelay * d, const float * in, float * outL, float * outR, int frames) {
-    const float level = (float)(d->level / 255.0);
+    const float level = (float)(d->level / 255.0) * d->wetScale;
 
     if (d->level == 0) {   // notes §D4: Level 0 is a bypass, and the lines keep running so a fade-in is clean
         for (int i = 0; i < frames; i++) {
@@ -286,7 +306,7 @@ void fx_delay_process(tFxDelay * d, const float * in, float * outL, float * outR
             case eFxDelayEcho:
             case eFxDelayEchoChorus: {
                 float tap = fx_read_cubic(d->echo, d->echoMask, d->echoAt, d->echoDelay);
-                float fb  = (float)ECHO_LOOP_GAIN * fx_one_pole_hp(&d->loopHp, tap);
+                float fb  = d->loopGain * fx_one_pole_hp(&d->loopHp, tap);
 
                 d->echoAt          = (d->echoAt + 1) & d->echoMask;
                 d->echo[d->echoAt] = x + fb;
@@ -312,7 +332,7 @@ void fx_delay_process(tFxDelay * d, const float * in, float * outL, float * outR
             case eFxDelayPingPong: {   // notes §D3: the right side hears the line at half the time
                 float tap  = fx_read_cubic(d->echo, d->echoMask, d->echoAt, d->echoDelay);
                 float half = fx_read_cubic(d->echo, d->echoMask, d->echoAt, fmaxf(1.0f, 0.5f * d->echoDelay));
-                float fb   = -(float)ECHO_LOOP_GAIN * fx_one_pole_hp(&d->loopHp, tap);
+                float fb   = -d->loopGain * fx_one_pole_hp(&d->loopHp, tap);
 
                 d->echoAt          = (d->echoAt + 1) & d->echoMask;
                 d->echo[d->echoAt] = x + fb;
@@ -347,15 +367,14 @@ void fx_delay_process(tFxDelay * d, const float * in, float * outL, float * outR
                 d->phase -= floor(d->phase);
                 double u  = 0.5 * (1.0 + fx_triangle(d->phase));
                 double ms = depth * (FLANGER_MIN_MS + (FLANGER_SPAN_MS * pow(u, FLANGER_CURVE)));
-                double at = fx_clamp(ms * 0.001 * d->rate, 1.0, (double)d->modMask - 4.0);
+                double at = fx_clamp((ms * 0.001 * d->rate) - 1.0, 1.0, (double)d->modMask - 4.0);
+                float  tap = mod_read(d, at);   // read before the write: the loop is exactly the tap's delay
 
+                d->flangeFb      = tap;
                 d->modAt         = (d->modAt + 1) & d->modMask;
                 d->mod[d->modAt] = x + (FLANGER_FEEDBACK * d->flangeFb);
-                float tap = fx_read_cubic(d->mod, d->modMask, d->modAt, at);
-
-                d->flangeFb = fx_one_pole_lp(&d->flangeDamp, tap);
-                l           = x + (mix * tap);
-                r           = l;
+                l = (x * (1.0f - (mix * (1.0f - (float)FLANGER_DRY)))) + (mix * tap);
+                r = l;
                 break;
             }
 

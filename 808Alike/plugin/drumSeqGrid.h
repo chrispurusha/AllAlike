@@ -42,6 +42,7 @@ bool dsg_press(const tDsGrid * grid, void * inst, tCoord at);                   
 bool dsg_release(const tDsGrid * grid, void * inst, const void * held, tCoord at);    // notes §7: its buttons act here
 bool dsg_context(const tDsGrid * grid, void * inst, tCoord at);                      // notes §6: the panel's contextPress
 // notes §4: the panel's dragOut - from DRAG MIDI, the pattern as a clip named after `name`
+const char * dsg_help(int topic);                                                    // notes §9: 0 the sequencer, 1 editing a pattern, 2 the randomizer
 bool dsg_drag(const tDsGrid * grid, void * inst, tCoord at, const char * name, char * path, size_t len);
 
 #endif // DRUM_SEQ_GRID_H

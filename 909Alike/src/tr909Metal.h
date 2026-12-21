@@ -74,8 +74,8 @@ typedef struct tTcMetal {
 void tr909metal_init(tTcMetal * m, int which, double rate);
 void tr909metal_rom(tTcMetal * m, const uint8_t * codes, int length);     // notes §3: 6-bit codes, NULL silent
 void tr909metal_knobs(tTcMetal * m, double first, double second);         // 0..1: hats CH DECAY, OH DECAY; cymbals TUNE, -
-void tr909metal_clock(tTcMetal * m, double ratio);
-void tr909metal_decay(tTcMetal * m, double factor);                       // notes §11: a cymbal's envelope, stretched                        // notes §2: the sample clock times this, 1 the board's
+void tr909metal_clock(tTcMetal * m, double ratio);                        // notes §2: the sample clock times this, 1 the board's
+void tr909metal_decay(tTcMetal * m, double factor);                       // notes §11: a cymbal's envelope, stretched
 void tr909metal_pair(tTcMetal * crash, tTcMetal * ride);                  // notes §6: one accent latch for both cymbals
 void tr909metal_hit(tTcMetal * m, double gate, bool closed);              // notes §6: gate 0 to 36.5; closed for a closed hat
 double tr909metal_step(tTcMetal * m);                                     // one sample at the output's scale (notes §8)

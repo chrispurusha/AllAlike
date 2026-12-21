@@ -39,12 +39,12 @@ typedef struct {                                       // notes §1: the product
 } tMseqTab;
 
 void mseqt_init(const tMseqTab * t);
-void mseqt_heading(void * user, const tSynthLibSection * s, double x, double y);   // the panel's drawHeading
-void mseqt_draw(void * user);                                                      // its drawAfter
-bool mseqt_press(void * user, tCoord at);                                          // its press: false not the tab's
-bool mseqt_release(void * user, const void * held, tCoord at);                     // notes §6: its buttons act here
-bool mseqt_context(void * user, tCoord at);                                        // notes §5: a variation's menu
-bool mseqt_drag(void * user, tCoord at, const char * name, char * path, size_t len);   // notes §3: DRAG MIDI
+void mseqt_heading(void * user, const tSynthLibSection * s, double x, double y);     // the panel's drawHeading
+void mseqt_draw(void * user);                                                        // its drawAfter
+bool mseqt_press(void * user, tCoord at);                                            // its press: false not the tab's
+bool mseqt_release(void * user, const void * held, tCoord at);                       // notes §6: its buttons act here
+bool mseqt_context(void * user, tCoord at);                                          // notes §5: a variation's menu
+bool mseqt_drag(void * user, tCoord at, const char * name, char * path, size_t len); // notes §3: DRAG MIDI
 // notes §7: the Custom controls - Transpose's buttons and the scale's preset list. false: not one of the tab's
 bool mseqt_draw_control(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tRgb colour);
 bool mseqt_press_control(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tCoord at);

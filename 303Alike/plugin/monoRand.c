@@ -151,10 +151,10 @@ static int pick_note(tMrandRng * g, const tNotes * a, const tMrandSettings * s) 
 // ---- GEN and MODIFY - notes §2, §3, §4 --------------------------------------------------------------------------
 
 static void push_undo(tMrand * r, const tMseqPattern * p, uint8_t mask) {
-    r->undoTop                     = (r->undoTop + 1) % MRAND_UNDO_DEPTH;
-    r->undo[r->undoTop].before     = *p;
-    r->undo[r->undoTop].mask       = mask;
-    r->undoCount                  += (r->undoCount < MRAND_UNDO_DEPTH) ? 1 : 0;
+    r->undoTop                 = (r->undoTop + 1) % MRAND_UNDO_DEPTH;
+    r->undo[r->undoTop].before = *p;
+    r->undo[r->undoTop].mask   = mask;
+    r->undoCount              += (r->undoCount < MRAND_UNDO_DEPTH) ? 1 : 0;
 }
 
 static void range(int v, int * lo, int * hi) {
@@ -171,6 +171,7 @@ static uint8_t mask_of(int lo, int hi) {
     for (int v = lo / MSEQ_STEPS; v <= hi / MSEQ_STEPS; v++) {
         m |= (uint8_t)(1u << v);
     }
+
     return m;
 }
 
@@ -249,7 +250,7 @@ bool mrand_undo(tMrand * r, tMseqPattern * p) {   // notes §4
     if (r->undoCount == 0) {
         return false;
     }
-    u = &r->undo[r->undoTop];
+    u          = &r->undo[r->undoTop];
 
     for (int v = 0; v < MSEQ_VARIATIONS; v++) {
         if ((u->mask >> v) & 1u) {
@@ -295,16 +296,16 @@ static const struct {
     const char * name;
     uint16_t     steps;   // from the root, bit 0 the root
 } kScales[MRAND_SCALES] = {
-    {"Chromatic",     0x0FFF},
-    {"Major",         0x0AB5},   // 0 2 4 5 7 9 11
-    {"Minor",         0x05AD},   // 0 2 3 5 7 8 10
-    {"Dorian",        0x06AD},   // 0 2 3 5 7 9 10
-    {"Phrygian",      0x05AB},   // 0 1 3 5 7 8 10
-    {"Mixolydian",    0x06B5},   // 0 2 4 5 7 9 10
-    {"Harmonic Min",  0x09AD},   // 0 2 3 5 7 8 11
-    {"Minor Penta",   0x04A9},   // 0 3 5 7 10
-    {"Major Penta",   0x0295},   // 0 2 4 7 9
-    {"Blues",         0x04E9},   // 0 3 5 6 7 10
+    {"Chromatic",    0x0FFF},
+    {"Major",        0x0AB5},    // 0 2 4 5 7 9 11
+    {"Minor",        0x05AD},    // 0 2 3 5 7 8 10
+    {"Dorian",       0x06AD},    // 0 2 3 5 7 9 10
+    {"Phrygian",     0x05AB},    // 0 1 3 5 7 8 10
+    {"Mixolydian",   0x06B5},    // 0 2 4 5 7 9 10
+    {"Harmonic Min", 0x09AD},    // 0 2 3 5 7 8 11
+    {"Minor Penta",  0x04A9},    // 0 3 5 7 10
+    {"Major Penta",  0x0295},    // 0 2 4 7 9
+    {"Blues",        0x04E9},    // 0 3 5 6 7 10
 };
 
 const char * mrand_scale_name(int scale) {

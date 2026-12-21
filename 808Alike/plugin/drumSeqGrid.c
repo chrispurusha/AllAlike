@@ -853,3 +853,45 @@ bool dsg_drag(const tDsGrid * grid, void * inst, tCoord at, const char * name, c
     snprintf(title, sizeof(title), "%s %s", grid->product, name);
     return mfw_temp_path(grid->product, title, path, len) && dsp_midi(grid->plug(inst), grid->keys, path, title);
 }
+
+static const char kHelpSequencer[] =   // notes §9
+    "The SEQ tab: a step sequencer, a row for each drum, sixteen steps to a variation and eight variations, A to H.\n\n"
+    "Sync On (the default) plays with the host: it starts and stops with the host's transport and puts every step on its "
+    "sample, at any tempo and sample rate, loops included. Off, or while the host is stopped, START runs it on its own "
+    "clock at the host's last tempo, and so do MIDI keys 22 (start) and 23 (stop).\n\n"
+    "EDIT picks the variation the grid shows; VIEW shows 1, 2, 4 or 8 side by side. PLAY picks the variations played: "
+    "a click adds or removes one, and they play in turn, A first. Keys 12 to 19 play A to H alone.\n\n"
+    "ENTER says what a click on a step does: NORMAL and SOFT set or clear a hit, ACCENT and FLAM add or take away their "
+    "mark, 1/2, 1/3 and 1/4 divide a step into that many hits (the same again makes it one), and LAST makes the step the row's "
+    "last, so each drum can loop its own length; on the TOTAL ACCENT row LAST sets every row's. A soft hit plays at "
+    "about two thirds of a normal one. An accent, the step's own or the TOTAL ACCENT row's, adds up to Accent's amount; "
+    "both together add all of it. A flam plays a quieter hit Flam milliseconds before the step.";
+
+static const char kHelpEditing[] =
+    "Scale sets a step's length: 1/16, 1/32, 1/8 triplet or 1/16 triplet. Shuffle (50 % straight, up to 75 %) delays "
+    "every second step of 1/16 and 1/32. Each row can have its own: SCALE and SHUFFLE right of the steps (PTN follows "
+    "the dials; the left half of SHUFFLE lowers it, the right half raises it). M mutes a row, S solos it.\n\n"
+    "Click a step number, or shift-click a step, to select a run of steps; ROT < and ROT > then turn just those, and without a "
+    "selection they turn the whole variation, each row round its own length. SELECT clears a selection, or selects "
+    "everything shown. A right-click on an EDIT or PLAY letter cuts, copies, pastes or clears that variation.\n\n"
+    "DRAG MIDI: drag it onto a host's track to get the pattern as a MIDI clip, each drum on its own key, the "
+    "variations played in turn.\n\n"
+    "The Pat row of the preset bar saves and loads patterns with Scale, Shuffle, Flam and Accent; the Kit row the "
+    "drums' sound. The pattern itself is saved with the host's project.";
+
+static const char kHelpRandomizer[] =
+    "GEN writes a new pattern into the variation shown (or into every variation a selection touches); MOD changes the "
+    "one there a little: hits move a step, drop out, turn soft or loud, gain or lose a roll. UNDO takes back GEN and "
+    "MOD, the last first, up to 32 variations' worth.\n\n"
+    "Each drum writes like itself: the kick on the beats, the snare and clap on two and four, the hats on the "
+    "eighths and sixteenths, the toms towards the end of the bar, the crash on the one.\n\n"
+    "RANDOMIZE's dials steer it. Density: how many hits. Variation: how far from each drum's usual places, until at "
+    "100 % any step is as likely as any other. Accents: how many accented steps, and how many on the TOTAL ACCENT row. "
+    "Soft: how many soft hits, more of them off the beat. Rolls: how many flams and divided steps.\n\n"
+    "GEN and MOD write only the drums whose lamp, left of the name, is lit: click a name to put it in or take it out, "
+    "shift-click to have it alone (and again for all). ALL and NONE set every lamp; the TOTAL ACCENT row has one too. "
+    "The choice is saved with the project.";
+
+const char * dsg_help(int topic) {
+    return (topic == 2) ? kHelpRandomizer : ((topic == 1) ? kHelpEditing : kHelpSequencer);
+}

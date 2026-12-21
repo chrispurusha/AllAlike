@@ -84,7 +84,7 @@ enum {
     kParamCount = kPart0 + eTbcParts
 };
 
-#define LIST          SYNTHLIB_PARAM_LIST
+#define LIST    SYNTHLIB_PARAM_LIST
 #define SEQ(k)        (kSeqFirst + (k))
 #define RAND(k)       (kRandFirst + (k))
 #define PART(i, t)    {kPart0 + (i), "Part " t, t, eSynthLibUnitGeneric, 0.0, 1.0, 0.5, 200, SYNTHLIB_MIDI_NONE, 0}
@@ -102,8 +102,10 @@ static const tSynthLibParam gParams[kParamCount] = {
     {kBendRange,  "Bend Range",  "Bend",     eSynthLibUnitSemitones,      0.0, 12.0,                      2.0 / 12.0,  12, SYNTHLIB_MIDI_NONE,                                                    0},
     {kHeadroom,   "Headroom",    "Head",     eSynthLibUnitIndexed,        0.0,  7.0, SYNTHLIB_HEADROOM_DEFAULT / 7.0,   7, SYNTHLIB_MIDI_NONE,       LIST                                          },
     {kBend,       "Pitch Bend",  "Bend",     eSynthLibUnitGeneric,        0.0,  1.0,                             0.5,   0, SYNTHLIB_MIDI_PITCH_BEND, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
-    {kProgram,    "Program",     "Program",  eSynthLibUnitGeneric,        0.0, 127.0,                            0.0, 127, SYNTHLIB_MIDI_NONE,
-     SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
+    {
+        kProgram, "Program", "Program", eSynthLibUnitGeneric, 0.0, 127.0, 0.0, 127, SYNTHLIB_MIDI_NONE,
+        SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE
+    },
     MSEQ_PARAM_ROWS(kSeqFirst),
     MRAND_PARAM_ROWS(kRandFirst),
     PART(eTbcC35, "C35"), PART(eTbcR93, "R93"), PART(eTbcC18, "C18"), PART(eTbcC19, "C19"), PART(eTbcC24, "C24"),
@@ -113,8 +115,8 @@ static const tSynthLibParam gParams[kParamCount] = {
 
 _Static_assert(eTbcParts == 15, "a parameter for each of the circuit's parts");
 
-static const char *const    kWaveNames[2]        = {"Saw", "Square"};
-static const char *const    kHeadroomNames[8]    = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};
+static const char *const    kWaveNames[2]     = {"Saw", "Square"};
+static const char *const    kHeadroomNames[8] = {"0 DB", "-3 DB", "-6 DB", "-9 DB", "-12 DB", "-18 DB", "-24 DB", "-30 DB"};
 
 // ---- The voice - notes §1, §2 ----------------------------------------------------------------------------------
 
@@ -135,15 +137,15 @@ typedef struct {
     int            eventCount;
     uint8_t        held[KEYS_HELD];
     int            heldCount;
-    int            lowLeft;      // internal samples the gate is held low before rising again
+    int            lowLeft;            // internal samples the gate is held low before rising again
     float          gainNow;
-    double         partNow[eTbcParts];   // notes §9: the values the circuit has, -1 not yet given
-    tSlLevels      levels;       // notes §10
-    atomic_int     presetSlot;   // notes §7: 1-based, 0 none
+    double         partNow[eTbcParts]; // notes §9: the values the circuit has, -1 not yet given
+    tSlLevels      levels;             // notes §10
+    atomic_int     presetSlot;         // notes §7: 1-based, 0 none
     atomic_int     patternSlot;
-    atomic_int     recall;       // a program change's slot + 1, 0 none
-    tMseqPlug      sp;           // notes §6
-    tMrand         rand;         // the editor's
+    atomic_int     recall;             // a program change's slot + 1, 0 none
+    tMseqPlug      sp;                 // notes §6
+    tMrand         rand;               // the editor's
 } t303;
 
 static double plain(const t303 * s, int id) {
@@ -277,14 +279,14 @@ static float internal_sample(t303 * s) {
 // ---- Presets - notes §7 ----------------------------------------------------------------------------------------
 
 static const uint32_t kSoundIds[]   = {
-    kTuning,     kWaveform,   kCutoff,     kResonance,  kEnvMod,      kDecay,       kAccent,      kVolume,      kSoftAttack, kBendRange,
-    kPart0,      kPart0 + 1,  kPart0 + 2,  kPart0 + 3,  kPart0 + 4,   kPart0 + 5,   kPart0 + 6,   kPart0 + 7,   kPart0 + 8,  kPart0 + 9,
+    kTuning,     kWaveform,   kCutoff,     kResonance,  kEnvMod,     kDecay,     kAccent,    kVolume,    kSoftAttack, kBendRange,
+    kPart0,      kPart0 + 1,  kPart0 + 2,  kPart0 + 3,  kPart0 + 4,  kPart0 + 5, kPart0 + 6, kPart0 + 7, kPart0 + 8,  kPart0 + 9,
     kPart0 + 10, kPart0 + 11, kPart0 + 12, kPart0 + 13, kPart0 + 14,
 };
 static const uint32_t kPatternIds[] = {
-    SEQ(eMseqPStep),       SEQ(eMseqPSwing),      SEQ(eMseqPMode),       SEQ(eMseqPTranspose),  RAND(eMrandRoot),
-    RAND(eMrandLow),       RAND(eMrandHigh),      RAND(eMrandScale0),    RAND(eMrandScale0 + 1), RAND(eMrandScale0 + 2),
-    RAND(eMrandScale0 + 3), RAND(eMrandScale0 + 4), RAND(eMrandScale0 + 5), RAND(eMrandScale0 + 6), RAND(eMrandScale0 + 7),
+    SEQ(eMseqPStep),        SEQ(eMseqPSwing),       SEQ(eMseqPMode),         SEQ(eMseqPTranspose),    RAND(eMrandRoot),
+    RAND(eMrandLow),        RAND(eMrandHigh),       RAND(eMrandScale0),      RAND(eMrandScale0 + 1),  RAND(eMrandScale0 + 2),
+    RAND(eMrandScale0 + 3), RAND(eMrandScale0 + 4), RAND(eMrandScale0 + 5),  RAND(eMrandScale0 + 6),  RAND(eMrandScale0 + 7),
     RAND(eMrandScale0 + 8), RAND(eMrandScale0 + 9), RAND(eMrandScale0 + 10), RAND(eMrandScale0 + 11),
 };
 
@@ -446,7 +448,7 @@ static void key_event(t303 * s, const tEvent * e) {
 
 static void a303_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
-    t303 *             s  = (t303 *)inst;
+    t303 *             s      = (t303 *)inst;
     int                ev = 0, sv = 0;
     const tMseqEvent * seq;
 
@@ -461,7 +463,7 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
     read_knobs(s);
     run_sequencer(s, frames, transport);
     seq = s->sp.seq.ev;
-    float target = OUT_SCALE * a_law(norm(s, kVolume)) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
+    float              target = OUT_SCALE * a_law(norm(s, kVolume)) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
 
     for (uint32_t i = 0; i < frames; i++) {
         while ((sv < s->sp.seq.evCount) && (seq[sv].offset <= i)) {
@@ -521,8 +523,8 @@ static double a303_get_param(void * inst, uint32_t id) {
 }
 
 static bool part_text(uint32_t id, double n, char * out, size_t len) {   // notes §9: in farads or ohms
-    int          i = (int)(id - kPart0);
-    double       x = part_value(i, n);
+    int          i    = (int)(id - kPart0);
+    double       x    = part_value(i, n);
     const char * name = tb303c_part_name((eTbcPart)i);
 
     if (name[0] == 'C') {
@@ -640,61 +642,61 @@ static void a303_set_state(void * inst, const void * data, size_t len) {
 #define AMOUNT(id, label)           {id, label, eSynthLibControlDial, 100, 0.0, 1.0, "%.0f %%", NULL, {0, 0, 0}}
 #define NOTE(id, label)             {id, label, eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
 #define PART_DIAL(i, label)         {kPart0 + (i), label, eSynthLibControlDial, 200, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
-#define GAP                         {0, "", eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
+#define GAP    {0, "", eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
 
-static const tSynthLibControl    kVcoControls[]    = {
+static const tSynthLibControl kVcoControls[]    = {
     {kTuning,   "Tuning", eSynthLibControlDial,   240, -12.0, 0.1, "%+.1f st", NULL,       {0, 0, 0}},
     {kWaveform, "Wave",   eSynthLibControlChoice,   1,   0.0, 1.0, NULL,       kWaveNames, {0, 0, 0}},
 };
-static const tSynthLibControl    kVcfControls[]    = {
+static const tSynthLibControl kVcfControls[]    = {
     KNOB(kCutoff, "Cutoff"), KNOB(kResonance, "Reso"), KNOB(kEnvMod, "Env Mod"), KNOB(kDecay, "Decay"), KNOB(kAccent, "Accent"),
 };
-static const tSynthLibControl    kExtraControls[]  = { // ours, not the panel's
+static const tSynthLibControl kExtraControls[]  = {    // ours, not the panel's
     {kSoftAttack, "Soft Atk", eSynthLibControlDial, 200, 0.0, 0.1, "%.1f ms", NULL, {0, 0, 0}},
     {kBendRange,  "Bend",     eSynthLibControlDial,  12, 0.0, 1.0, "%.0f st", NULL, {0, 0, 0}},
 };
-static const tSynthLibControl    kPluginControls[] = {
+static const tSynthLibControl kPluginControls[] = {
     {kHeadroom, "Headroom", eSynthLibControlDial, 7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
 };
-static const tSynthLibControl    kOutputControls[] = {
+static const tSynthLibControl kOutputControls[] = {
     KNOB(kVolume, "Volume"),
 };
 
-static const tSynthLibControl    kSeqControls[]    = {   // notes §6
-    CHOICE(SEQ(eMseqPSync),      "Sync",      kMseqOffOn),
-    CHOICE(SEQ(eMseqPStep),      "Step",      kMseqStepNames),
-    {SEQ(eMseqPSwing),     "Swing",     eSynthLibControlDial,   25,  50.0, 1.0, "%.0f %%",  NULL, {0, 0, 0}},
-    CHOICE(SEQ(eMseqPMode),      "Mode",      kMseqModeNames),
-    CHOICE(SEQ(eMseqPKeys),      "Keys",      kMseqKeysNames),
-    CHOICE(SEQ(eMseqPControl),   "Ctrl Keys", kMseqOffOn),
-    {SEQ(eMseqPTranspose), "Transpose", eSynthLibControlDial,   48, -24.0, 1.0, "%+.0f st", NULL, {0, 0, 0}},
-    {SEQ(eMseqPTranspose), "",          eSynthLibControlCustom, 48, -24.0, 1.0, NULL,       NULL, {0, 0, 0}},
+static const tSynthLibControl kSeqControls[]    = {      // notes §6
+    CHOICE(SEQ(eMseqPSync),    "Sync",      kMseqOffOn),
+    CHOICE(SEQ(eMseqPStep),    "Step",      kMseqStepNames),
+    {SEQ(eMseqPSwing),         "Swing",     eSynthLibControlDial,   25,  50.0, 1.0, "%.0f %%",  NULL, {0, 0, 0}},
+    CHOICE(SEQ(eMseqPMode),    "Mode",      kMseqModeNames),
+    CHOICE(SEQ(eMseqPKeys),    "Keys",      kMseqKeysNames),
+    CHOICE(SEQ(eMseqPControl), "Ctrl Keys", kMseqOffOn),
+    {SEQ(eMseqPTranspose),     "Transpose", eSynthLibControlDial,   48, -24.0, 1.0, "%+.0f st", NULL, {0, 0, 0}},
+    {SEQ(eMseqPTranspose),     "",          eSynthLibControlCustom, 48, -24.0, 1.0, NULL,       NULL, {0, 0, 0}},
 };
-static const tSynthLibControl    kScaleControls[]  = {
-    NOTE(RAND(eMrandRoot), "Root"), NOTE(RAND(eMrandLow), "Low Key"), NOTE(RAND(eMrandHigh), "High Key"),
-    {RAND(eMrandScale0), "Preset", eSynthLibControlCustom, 1, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+static const tSynthLibControl kScaleControls[]  = {
+    NOTE(RAND(eMrandRoot), "Root"),  NOTE(RAND(eMrandLow),   "Low Key"), NOTE(RAND(eMrandHigh), "High Key"),
+    {RAND(eMrandScale0),   "Preset", eSynthLibControlCustom,          1,                   0.0,         1.0,NULL,NULL, {0, 0, 0}},
 };
-static const tSynthLibControl    kRandControls[]   = {
-    AMOUNT(RAND(eMrandDensity), "Density"), AMOUNT(RAND(eMrandAccent), "Accent"), AMOUNT(RAND(eMrandSlide), "Slide"),
-    AMOUNT(RAND(eMrandTie), "Ties"), AMOUNT(RAND(eMrandOctave), "Octave"), AMOUNT(RAND(eMrandSpread), "Spread"),
+static const tSynthLibControl kRandControls[]   = {
+    AMOUNT(RAND(eMrandDensity), "Density"), AMOUNT(RAND(eMrandAccent), "Accent"), AMOUNT(RAND(eMrandSlide),  "Slide"),
+    AMOUNT(RAND(eMrandTie),     "Ties"),    AMOUNT(RAND(eMrandOctave), "Octave"), AMOUNT(RAND(eMrandSpread), "Spread"),
 };
-static const tSynthLibControl    kPartsControls[]  = {
-    CHOICE(RAND(eMrandUsePitch), "Pitch", kMseqOffOn), CHOICE(RAND(eMrandUseGate), "Gate", kMseqOffOn),
+static const tSynthLibControl kPartsControls[]  = {
+    CHOICE(RAND(eMrandUsePitch),  "Pitch",  kMseqOffOn), CHOICE(RAND(eMrandUseGate),  "Gate",  kMseqOffOn),
     CHOICE(RAND(eMrandUseAccent), "Accent", kMseqOffOn), CHOICE(RAND(eMrandUseSlide), "Slide", kMseqOffOn),
 };
-static const tSynthLibControl    kKeysControls[]   = {GAP, GAP, GAP, GAP};   // the scale's keyboard, drawn by monoSeqTab
+static const tSynthLibControl kKeysControls[]   = {GAP, GAP, GAP, GAP};      // the scale's keyboard, drawn by monoSeqTab
 
-static const tSynthLibControl    kBoardControls[]  = {
+static const tSynthLibControl kBoardControls[]  = {
     {kPart0, "Parts", eSynthLibControlCustom, 1, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
-static const tSynthLibControl    kSlideParts[]     = {PART_DIAL(eTbcC35, "C35"), PART_DIAL(eTbcR93, "R93")};
-static const tSynthLibControl    kLadderParts[]    = {
+static const tSynthLibControl kSlideParts[]     = {PART_DIAL(eTbcC35, "C35"), PART_DIAL(eTbcR93, "R93")};
+static const tSynthLibControl kLadderParts[]    = {
     PART_DIAL(eTbcC18, "C18"), PART_DIAL(eTbcC19, "C19"), PART_DIAL(eTbcC24, "C24"), PART_DIAL(eTbcC26, "C26"),
     PART_DIAL(eTbcC25, "C25"), PART_DIAL(eTbcVr4, "VR4"),
 };
-static const tSynthLibControl    kMegParts[]       = {PART_DIAL(eTbcC62, "C62"), PART_DIAL(eTbcR138, "R138"), PART_DIAL(eTbcVr6, "VR6")};
-static const tSynthLibControl    kAccentParts[]    = {PART_DIAL(eTbcC13, "C13"), PART_DIAL(eTbcR46, "R46")};
-static const tSynthLibControl    kVcaParts[]       = {PART_DIAL(eTbcC42, "C42"), PART_DIAL(eTbcR123, "R123")};
+static const tSynthLibControl kMegParts[]       = {PART_DIAL(eTbcC62, "C62"), PART_DIAL(eTbcR138, "R138"), PART_DIAL(eTbcVr6, "VR6")};
+static const tSynthLibControl kAccentParts[]    = {PART_DIAL(eTbcC13, "C13"), PART_DIAL(eTbcR46, "R46")};
+static const tSynthLibControl kVcaParts[]       = {PART_DIAL(eTbcC42, "C42"), PART_DIAL(eTbcR123, "R123")};
 
 #define COLOUR_VCO      {0.95, 0.80, 0.35}
 #define COLOUR_VCF      {0.90, 0.60, 0.30}
@@ -707,21 +709,21 @@ static const tSynthLibControl    kVcaParts[]       = {PART_DIAL(eTbcC42, "C42"),
 #define DIM_VCA         {0.51, 0.42, 0.27}
 #define DIM_EXTRA       {0.45, 0.33, 0.54}
 
-static const tSynthLibSection    kMainPage[]       = { // notes §5: the panel's order, Volume last
+static const tSynthLibSection kMainPage[]       = {    // notes §5: the panel's order, Volume last
     {"VCO",     COLOUR_VCO,         kVcoControls,    COUNT(kVcoControls),    false, {0, 0, 0}, NULL},
     {"VCF",     COLOUR_VCF,         kVcfControls,    COUNT(kVcfControls),    false, {0, 0, 0}, NULL},
     {"EXTRAS",  COLOUR_EXTRA,       kExtraControls,  COUNT(kExtraControls),  false, {0, 0, 0}, NULL},
     {"PLUG-IN", RGB_SECTION_PLUGIN, kPluginControls, COUNT(kPluginControls), true,  {0, 0, 0}, NULL},
     {"OUTPUT",  RGB_SECTION_OUTPUT, kOutputControls, COUNT(kOutputControls), false, {0, 0, 0}, NULL},
 };
-static const tSynthLibSection    kSeqPage[]        = { // notes §6
+static const tSynthLibSection kSeqPage[]        = {    // notes §6
     {"SEQUENCER",   COLOUR_SEQ,  kSeqControls,   COUNT(kSeqControls),   false, {0, 0, 0}, NULL},
     {"SCALE",       COLOUR_KEYS, kScaleControls, COUNT(kScaleControls), false, {0, 0, 0}, NULL},
     {"RANDOMIZER",  COLOUR_RAND, kRandControls,  COUNT(kRandControls),  true,  {0, 0, 0}, NULL},
     {"RANDOMIZES",  COLOUR_RAND, kPartsControls, COUNT(kPartsControls), false, {0, 0, 0}, NULL},
     {"SCALE NOTES", COLOUR_KEYS, kKeysControls,  COUNT(kKeysControls),  false, {0, 0, 0}, NULL},
 };
-static const tSynthLibSection    kCircuitPage[]    = { // notes §9: the signal's order
+static const tSynthLibSection kCircuitPage[]    = {    // notes §9: the signal's order
     {"BOARD",               DIM_EXTRA, kBoardControls, COUNT(kBoardControls), false, {0, 0, 0}, NULL},
     {"SLIDE",               DIM_VCO,   kSlideParts,    COUNT(kSlideParts),    false, {0, 0, 0}, NULL},
     {"VCF: LADDER",         DIM_VCF,   kLadderParts,   COUNT(kLadderParts),   false, {0, 0, 0}, NULL},
@@ -729,15 +731,15 @@ static const tSynthLibSection    kCircuitPage[]    = { // notes §9: the signal'
     {"ACCENT SWEEP",        DIM_VCF,   kAccentParts,   COUNT(kAccentParts),   false, {0, 0, 0}, NULL},
     {"VCA: ENVELOPE",       DIM_VCA,   kVcaParts,      COUNT(kVcaParts),      false, {0, 0, 0}, NULL},
 };
-static const tSynthLibPage       kPages[]          = {
+static const tSynthLibPage    kPages[]          = {
     {"303",     kMainPage,    COUNT(kMainPage)   },
     {"SEQ",     kSeqPage,     COUNT(kSeqPage)    },
     {"CIRCUIT", kCircuitPage, COUNT(kCircuitPage)},
 };
 
-#define SEQ_PAGE         (1)   // kPages' SEQ
+#define SEQ_PAGE         (1)     // kPages' SEQ
 #define A303_CANVAS_W    (900.0)
-#define A303_CANVAS_H    (532.0)   // the title, the preset rows, the tabs, two rows of controls and SEQ's pattern
+#define A303_CANVAS_H    (532.0) // the title, the preset rows, the tabs, two rows of controls and SEQ's pattern
 #define TAB_Y            (58.0)
 #define PAGE_Y           (90.0)
 
@@ -808,7 +810,7 @@ static void tab_knobs(void * user, tMseqKnobs * k) {
     mseq_knobs_from(k, v[SEQ(eMseqPStep)], v[SEQ(eMseqPSwing)], v[SEQ(eMseqPMode)], v[SEQ(eMseqPTranspose)]);
 }
 
-static const tMseqTab kTab = {
+static const tMseqTab    kTab = {
     SEQ_PAGE, A303_CANVAS_W, "303Alike", kRandFirst, SEQ(eMseqPTranspose), kKeysControls, tab_seq, tab_rand, tab_knobs
 };
 
@@ -849,8 +851,8 @@ static bool release_control(void * user, const tSynthLibControl * c, double x, d
         return true;
     }
 
-    if ((c->paramId != kPart0) || (c->kind != eSynthLibControlCustom) || (at.x < r.coord.x) || (at.x > r.coord.x + r.size.w) ||
-        (at.y < r.coord.y) || (at.y > r.coord.y + r.size.h)) {
+    if (  (c->paramId != kPart0) || (c->kind != eSynthLibControlCustom) || (at.x < r.coord.x) || (at.x > r.coord.x + r.size.w)
+       || (at.y < r.coord.y) || (at.y > r.coord.y + r.size.h)) {
         return false;
     }
 
@@ -861,7 +863,7 @@ static bool release_control(void * user, const tSynthLibControl * c, double x, d
     return true;
 }
 
-static const tSynthLibPanelUi    gPanelUi = {
+static const tSynthLibPanelUi gPanelUi = {
     .product     = "303Alike",
     .canvasWidth = A303_CANVAS_W,
     .tabsTop     = TAB_Y,
@@ -909,7 +911,7 @@ static bool drag_seq(void * user, double x, double y, char * path, size_t len) {
     return mseqt_drag(user, (tCoord){x, y}, p.name, path, len);
 }
 
-static const tSynthLibPanel      gPanel   = {
+static const tSynthLibPanel      gPanel = {
     .canvasWidth  = A303_CANVAS_W,
     .init         = a303_panel_init,
     .sync         = synthlib_panel_ui_sync,

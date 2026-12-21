@@ -20,6 +20,7 @@
 #define FX_FILTERS_H
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifndef FX_PI

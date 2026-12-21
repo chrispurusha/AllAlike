@@ -50,24 +50,24 @@ enum {   // notes §1: the parameters, in this order from the plug-in's first
 #define MRAND_ON(id, t)              {id, "Rand " t " On", t, eSynthLibUnitIndexed, 0.0, 1.0, 1.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}
 #define MRAND_NOTE(id, t, d)         {id, "Rand " t, t, eSynthLibUnitGeneric, 0.0, 127.0, (d) / 127.0, 127, SYNTHLIB_MIDI_NONE, 0}
 #define MRAND_KEY(f, n, t, d)        {(f) + eMrandScale0 + (n), "Rand Scale " t, t, eSynthLibUnitIndexed, 0.0, 1.0, d, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}
-#define MRAND_PARAM_ROWS(f) \
+#define MRAND_PARAM_ROWS(f)                                                                                                            \
    MRAND_NOTE((f) + eMrandRoot, "Root", 40), MRAND_NOTE((f) + eMrandLow, "Low Key", 28), MRAND_NOTE((f) + eMrandHigh, "High Key", 64), \
-   MRAND_AMOUNT((f) + eMrandDensity, "Density", "Density", 70), MRAND_AMOUNT((f) + eMrandAccent, "Accent", "Accent", 25), \
-   MRAND_AMOUNT((f) + eMrandSlide, "Slide", "Slide", 20), MRAND_AMOUNT((f) + eMrandTie, "Ties", "Ties", 10), \
-   MRAND_AMOUNT((f) + eMrandOctave, "Octave Jumps", "Octave", 15), MRAND_AMOUNT((f) + eMrandSpread, "Pitch Spread", "Spread", 40), \
-   MRAND_ON((f) + eMrandUsePitch, "Pitch"), MRAND_ON((f) + eMrandUseGate, "Gate"), MRAND_ON((f) + eMrandUseAccent, "Accent"), \
-   MRAND_ON((f) + eMrandUseSlide, "Slide"), \
-   MRAND_KEY(f, 0, "C", 1.0), MRAND_KEY(f, 1, "C#", 0.0), MRAND_KEY(f, 2, "D", 1.0), MRAND_KEY(f, 3, "D#", 0.0), \
-   MRAND_KEY(f, 4, "E", 1.0), MRAND_KEY(f, 5, "F", 0.0), MRAND_KEY(f, 6, "F#", 1.0), MRAND_KEY(f, 7, "G", 1.0), \
+   MRAND_AMOUNT((f) + eMrandDensity, "Density", "Density", 70), MRAND_AMOUNT((f) + eMrandAccent, "Accent", "Accent", 25),              \
+   MRAND_AMOUNT((f) + eMrandSlide, "Slide", "Slide", 20), MRAND_AMOUNT((f) + eMrandTie, "Ties", "Ties", 10),                           \
+   MRAND_AMOUNT((f) + eMrandOctave, "Octave Jumps", "Octave", 15), MRAND_AMOUNT((f) + eMrandSpread, "Pitch Spread", "Spread", 40),     \
+   MRAND_ON((f) + eMrandUsePitch, "Pitch"), MRAND_ON((f) + eMrandUseGate, "Gate"), MRAND_ON((f) + eMrandUseAccent, "Accent"),          \
+   MRAND_ON((f) + eMrandUseSlide, "Slide"),                                                                                            \
+   MRAND_KEY(f, 0, "C", 1.0), MRAND_KEY(f, 1, "C#", 0.0), MRAND_KEY(f, 2, "D", 1.0), MRAND_KEY(f, 3, "D#", 0.0),                       \
+   MRAND_KEY(f, 4, "E", 1.0), MRAND_KEY(f, 5, "F", 0.0), MRAND_KEY(f, 6, "F#", 1.0), MRAND_KEY(f, 7, "G", 1.0),                        \
    MRAND_KEY(f, 8, "G#", 0.0), MRAND_KEY(f, 9, "A", 1.0), MRAND_KEY(f, 10, "A#", 0.0), MRAND_KEY(f, 11, "B", 1.0)
 
 bool mrand_param_text(int which, double n, char * out, size_t len);   // which: eMrand*
 void mrand_note_name(int note, char * out, size_t len);               // notes §1: C3 is note 60
 
-typedef struct {   // notes §1
-    int      root, low, high;                         // MIDI notes
-    uint16_t scale;                                   // the pitch classes allowed, bit 0 C
-    double   density, accent, slide, tie, octave, spread;   // 0..1
+typedef struct {                                          // notes §1
+    int      root, low, high;                             // MIDI notes
+    uint16_t scale;                                       // the pitch classes allowed, bit 0 C
+    double   density, accent, slide, tie, octave, spread; // 0..1
     bool     usePitch, useGate, useAccent, useSlide;
 } tMrandSettings;
 
