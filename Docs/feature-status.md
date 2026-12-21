@@ -1,7 +1,7 @@
 # Feature status
 
 Where each plug-in stands: what is **missing**, what is **built but needs more work**, and what is **built but not
-yet checked** in a host or against the instrument. Updated 2026-12-14. This overview covers all eight plug-ins; detailed
+yet checked** in a host or against the instrument. Updated 2026-12-14. This overview covers every plug-in; detailed
 per-product status is summarized below and the working lists remain in each product's `Docs/`.
 
 This is a summary for planning. The working lists stay in each plug-in's `Docs/todo.md` (one line per item) and
@@ -18,7 +18,8 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Early: Filter 1 exact; the oscillators and the rest placeholders | Instrument placeholder |
-| Z1Alike | Early, incomplete and approximate (may never be exact without the instrument's own design): Standard, VPM, Resonance and Organ fitted, the other oscillators partly, E.Piano and Bowed String not; no effects or Unison | One program per instance |
+| Z1Alike | Early, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
+| VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
 
 ## Across all of them
 

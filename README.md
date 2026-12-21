@@ -12,7 +12,8 @@ Reproductions of synthesizers and their effects, and a sample player, as VST3 an
 | [UltraAlike](UltraAlike/) | A reproduction inspired by the E-mu Ultra samplers | Alpha: plays EOS `.E4B` and Emulator X `.exb` banks, SFZ instruments, and loose WAV and AIFF, with the E5000's envelope and interpolation, measured. Filters, LFOs and modulation to come |
 | [ModAlike](ModAlike/) | A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix | Beta (feature suggestions welcome) |
 | [ProphAlike](ProphAlike/) | An instrument inspired by the Korg Prophecy | Work in progress: the Prophecy's Filter 1 is built (exact in fixed point, to -95 dB in floating point); its oscillators and the rest are still placeholders |
-| [Z1Alike](Z1Alike/) | An instrument inspired by the Korg Z1 | Work in progress, incomplete and approximate (may never be exact): loads and saves Z1 programs; Standard, VPM, Resonance and Organ fitted to the Z1, the other oscillators partly, E.Piano and Bowed String not yet; no effects or Unison |
+| [Z1Alike](Z1Alike/) | An instrument inspired by the Korg Z1 | Work in progress, incomplete and approximate (may never be exact): loads and saves Z1 programs, and EXB-MOSS programs from a `.PCG`; every oscillator type, the effects, Unison and the arpeggiator, most of them fitted to the Z1 |
+| [VoyAlike](VoyAlike/) | A reproduction inspired by the Moog Voyager | Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads Voyager presets |
 | [OneShot](OneShot/) | A layered sample player (WAV and AIFF): four samples an instance, each with its key range, envelope, filter, saturation and time-stretch | Beta (feature suggestions welcome) |
 
 What each one is missing, and what needs more work: [Docs/feature-status.md](Docs/feature-status.md).

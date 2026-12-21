@@ -2189,6 +2189,12 @@ static double one_sample(tTr808Circuit * c, int voice, tTcVoice * v) {
     return scale * v->gain * out;
 }
 
+bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate) {   // notes §25
+    tTcVoice * v = ((voice == 5) && alternate) ? &c->cl : (((voice == 6) && alternate) ? &c->ma : voice_of(c, voice));
+
+    return (v != NULL) && v->awake;
+}
+
 float tr808c_sample(tTr808Circuit * c, int voice) {   // notes §24: the rim shot and claves, the clap and maracas, sound together
     double out = one_sample(c, voice, voice_of(c, voice));
 

@@ -30,17 +30,17 @@ open in columns of 8 rows (the 32 modulation targets as 4 columns), so a long li
 the lower row instead of scrolling.
 
 ## 4. Presets: Prev, Next, the label
-`< Prev` and `Next >` step through P001-P500 and wrap at both ends, as the instrument's own buttons do; from a sound
+`< Prev` and `Next >` step through every preset (P001-P128, then any added banks' 2:001 on) and wrap at both ends; from a sound
 opened as a numbered file (`004 Name.syx`) they step from its number; from any other (Init, an unnumbered file)
-Next goes to P001 and Prev to P500. `Load...` opens the Load Preset browser, as Presets > Load Preset... does.
+Next goes to P001 and Prev to the last. `Load...` opens the Load Preset browser, as Presets > Load Preset... does.
 A single `.syx` is opened from the File menu, in SynthLib's in-window file browser, starting in the current file's
-folder or `iCloud Drive/Patches/Pulse2`. Both browsers are modal and drawn last; while one is open every press,
+folder or `iCloud Drive/Patches/Voyager`. Both browsers are modal and drawn last; while one is open every press,
 release, hover and scroll is its own.
 
 After the name: the preset (`P012`, grey; `P012*`, white, once edited - vyPlugin notes §48), or the file's name
 when the sound came from a file, cut to what fits before the panel's right margin. Load Preset... and Store Preset to... choose the slot in SynthLib's bank browser,
-as SynthPatchLibEdit and G2Alike choose a bank location: 500 named rows numbered 1-500, sortable A-Z. They go in unbanked (bank 0, SynthLib bankBrowser.cpp notes §9);
-the instrument's banks of 100 matter only to program changes (vyPatch notes §3). A store is
+as SynthPatchLibEdit and G2Alike choose a bank location: a named row a preset, numbered, sortable A-Z. They go in unbanked (bank 0, SynthLib bankBrowser.cpp notes §9);
+the added banks matter only to program changes, through Bank Select (vyPatch notes §3). A store is
 always confirmed, naming what the slot holds now; so is Revert.
 
 The browsers also sort by category, under the Voyager's own 32 names (vyVoyager notes §16). Until 2026-12-17 the Pulse
@@ -84,12 +84,12 @@ sweep the siblings use). The panel view asks at each grab which kind of drag it 
 synthlibPanelView notes §12).
 
 ## 10. Import and export
-Presets > Import from File/Folder reads the sounds (vyPatch notes §7) and asks before replacing all 500, saying how
-many it found and that the rest become INIT; nothing is written unless confirmed. Export writes the 500 as they
+Presets > Import from File/Folder reads the sounds (vyPatch notes §7) and asks before replacing all 128, saying how
+many it found and that the rest become INIT; nothing is written unless confirmed. Export writes the 128 as they
 are, and reports only a failure.
 
 ## 11. Backup progress
-Pulse 2 > Backup Pulse 2 to Presets... asks first (all 500 replaced; nothing on the instrument changes), then shows
+Pulse2Alike's Backup to Presets, which no VoyAlike menu reaches (vyMenu notes §4), asked first (all 500 replaced; nothing on the instrument changes), then showed
 SynthPatchLibEdit's "Backing Up Bank" box over the panel: the sound being asked for, how many have answered, a bar. The
 menu offers Cancel Backup while it runs. The end says how many were read and how many are INIT.
 

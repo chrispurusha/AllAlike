@@ -9,9 +9,9 @@ Not affiliated with or endorsed by Korg.
 
 **What plays.** Each oscillator slot takes any of the Z1's oscillator types. Standard, VPM, Resonance and Organ are
 fitted to the Z1. Ring, Cross, Sync, Comb, Brass, Reed and Plucked String are ProphAlike's models with the Z1's
-settings, only partly checked against the Z1. Electric Piano is built and partly checked; Bowed String is not built yet and plays a plain saw. The filters, envelopes and LFOs are shared with
-[ProphAlike](../ProphAlike), the Z1's elder sibling, and only partly checked against the Z1. The effects and Unison
-are not built: every program plays dry. Z1 programs (`.syx`, `.mid`) load and save, and a Triton or Karma `.PCG`
+settings, only partly checked against the Z1. Electric Piano and Bowed String are built and partly checked. The filters, envelopes and LFOs are shared with
+[ProphAlike](../ProphAlike), the Z1's elder sibling, and partly checked against the Z1. The effects, Unison and the
+arpeggiator are built and fitted to the Z1. Z1 programs (`.syx`, `.mid`) load and save, and a Triton or Karma `.PCG`
 of EXB-MOSS programs loads too - Korg's own conversions of the Z1's preload and its ZSC01 card are free on its site. See [`Docs/design.md`](Docs/design.md)
 and [`Docs/todo.md`](Docs/todo.md).
 

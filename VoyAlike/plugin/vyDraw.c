@@ -214,7 +214,7 @@ static const char *const kCategoryNames[];
 static tBankBrowserItem  gSlotItems[];
 static int               gSlotCount;
 
-// notes §4, §15: Prev/Next step through P001-P500 in the order the Sort menu sets, and wrap; from a numbered file,
+// notes §4, §15: Prev/Next step through every preset in the order the Sort menu sets, and wrap; from a numbered file,
 // from its number; from any other, Next is the first and Prev the last
 static void step_patch(int direction) {
     static uint32_t order[VY_PRESETS_MAX];
@@ -451,8 +451,8 @@ static void confirm_import(int count, const char * from) {
         show_alert("Import Presets", message);
         return;
     }
-    snprintf(message, sizeof(message), "Replace all 500 presets with the %d sound%s in %s? Slots it has no sound for become INIT.",
-             count, (count == 1) ? "" : "s", from);
+    snprintf(message, sizeof(message), "Replace all %d presets with the %d sound%s in %s? Slots it has no sound for become INIT.",
+             VY_PATCH_SLOTS, count, (count == 1) ? "" : "s", from);
     show_confirm("Import Presets", message, "Replace", on_import_confirmed);
 }
 
@@ -491,7 +491,7 @@ static void on_export_folder_chosen(const char * path) {
     written = vy_presets_write_folder(path);
 
     if (written < VY_PATCH_SLOTS) {
-        snprintf(message, sizeof(message), "Wrote %d of 500 files to %s", written, path);
+        snprintf(message, sizeof(message), "Wrote %d of %d files to %s", written, VY_PATCH_SLOTS, path);
         show_alert("Export Presets", message);
     }
 }

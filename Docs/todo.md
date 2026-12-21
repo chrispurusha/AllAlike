@@ -4,6 +4,8 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Distribution
 
+- The Roland reproductions (owner 2026-12-21): 101Alike, 303Alike, 808Alike and 909Alike into `do-plugins`, `do-release`, `do-release-windows` and `tools/do-windows-plugin` (PRODUCTS, with a line each, and the README's table) once they are plug-ins - today each is its circuit voices only, with no `do-plugin`
+- ProphAlike's line in `do-release`, `do-release-windows` and the README still says only Filter 1 is built
 - MPC/Force plug-ins (CT 2026-11-14): inMusic's official SDK (MIT) is cloned at GitHub/mpc-plugin-builder-sdk - a VST2-ABI .so (arm32 for Live/X/One/Key/Force, arm64 for Live III/XL), MPC OS 3.10.1+, 44.1 kHz fixed, no GUI (UI from ui.json skins + 16 Q-Links), state as a chunk, glibc 2.31, a few % of one core per instance (10-40x slower than a laptop). Route: a SynthLib wrapper from tSynthLibPluginDesc to its mpc::Plugin, and ui.json generated from our page/section tables; candidates OneShot and Pulse2Alike (measure first), ModAlike only once SOUND_ENGINE_MAX_ENGINES is settable (the MPC checks free memory before loading)
 
 ## Presets and sound files

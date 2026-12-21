@@ -222,26 +222,43 @@ static uint8_t          gBank[VY_ADDED_BANKS][VY_VOYAGER_BANK_LENGTH];
 static char             gBankName[VY_ADDED_BANKS][VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
 static _Atomic int      gBanks;
 
-static int syx_name(const struct dirent * e) {
-    size_t n = strlen(e->d_name);
+#define MAX_BANK_FILES    (1024)
 
-    return (e->d_name[0] != '.') && (n > 4) && (strcasecmp(e->d_name + n - 4, ".syx") == 0);
+static int syx_name(const char * name) {
+    size_t n = strlen(name);
+
+    return (name[0] != '.') && (n > 4) && (strcasecmp(name + n - 4, ".syx") == 0);
+}
+
+static int by_name(const void * a, const void * b) {
+    return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
 static void banks_read(void) {
-    struct dirent ** list = NULL;
-    char             folder[2048];
-    int              files, banks = 0;
+    char *          list[MAX_BANK_FILES];
+    char            folder[2048];
+    int             files = 0, banks = 0;
+    DIR *           dir;
+    struct dirent * e;
 
     snprintf(folder, sizeof(folder), "%s/%s", vy_patch_sounds_folder(), BANKS_FOLDER);
-    files = scandir(folder, &list, syx_name, alphasort);
+
+    if ((dir = opendir(folder)) != NULL) {   // in name order, as scandir gave it; Windows has no scandir
+        while (((e = readdir(dir)) != NULL) && (files < MAX_BANK_FILES)) {
+            if (syx_name(e->d_name) && ((list[files] = strdup(e->d_name)) != NULL)) {
+                files++;
+            }
+        }
+        closedir(dir);
+        qsort(list, (size_t)files, sizeof(list[0]), by_name);
+    }
 
     for (int f = 0; f < files; f++) {
         char   path[2400];
         FILE * in;
         size_t len = 0;
 
-        snprintf(path, sizeof(path), "%s/%s", folder, list[f]->d_name);
+        snprintf(path, sizeof(path), "%s/%s", folder, list[f]);
 
         if ((banks < VY_ADDED_BANKS) && ((in = fopen(path, "rb")) != NULL)) {
             len  = fread(gBank[banks], 1, VY_VOYAGER_BANK_LENGTH, in);
@@ -261,7 +278,6 @@ static void banks_read(void) {
         free(list[f]);
     }
 
-    free(list);
     atomic_store_explicit(&gBanks, banks, memory_order_release);
 }
 

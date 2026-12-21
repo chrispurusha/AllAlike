@@ -110,5 +110,6 @@ void tr808c_decay(tTr808Circuit * c, int voice, double factor);                 
 void tr808c_knobs(tTr808Circuit * c, int voice, double tune, double decay, double tone);
 void tr808c_part(tTr808Circuit * c, eTcPart part, double ratio);                 // a part's value over the board's
 void tr808c_snare(tTr808Circuit * c, const double part[eTcSdParts]);             // notes §9
+bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate);                  // notes §25: still sounding
 float tr808c_sample(tTr808Circuit * c, int voice);                               // one 96 kHz sample, at the mixer's scale
 #endif

@@ -67,6 +67,5 @@ One line per item.
 - Panel: the Voyager's sections (Oscillators, Mixer, Filters, Envelopes, Modulation)
 - Presets: built 12-16 (design §12). Still to do: carry the mod busses, Spacing, poles, Ext In once the plug-in has them (vyVoyager notes §5); redo Import/Export/backup for Voyager dumps (vyPatch notes §10); measure Filter Env Amount polarity and KB Amount law
 - Hardware link to the Voyager over MIDI
-- Help text: still Pulse2Alike's
-- Add to AllAlike's do-plugins and do-release once it plays something of its own
+- Pulse2Alike leftovers no menu reaches: Store Sound to Slot and Backup to Presets (vyDraw.c, vyPlugin.c) still speak of 500 slots - remove, or rewrite for the Voyager's 128 if they come back (vyMenu notes §4)
 - Undo/Redo: bring in the shared Undo/Redo once it works in the other Alikes (owner 12-16)

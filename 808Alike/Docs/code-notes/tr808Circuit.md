@@ -408,3 +408,9 @@ soft-hit law (§3).
 The claves fall to -20 dB at 26 ms and -40 dB at 44 ms; the maracas to -20 dB at 27 ms, 38 ms accented. Across
 velocity the claves sit 1.5 dB under the rim shot (the table's 2.5 against 3 Vpp: 1.6). Cost with a hit every 250 ms:
 the claves 5 %, the maracas 7 %.
+
+## 25. Asking whether a voice still sounds (2026-12-21)
+
+`tr808c_awake()` answers whether a voice (or, with `alternate`, the claves, maracas or conga on its key) is still
+sounding: whether `tr808c_sample()` would do any work for it. A caller rendering a hit ahead of time runs the voice until
+it falls asleep, and one that plays such renders can tell whether the circuit's own voice is still ringing.

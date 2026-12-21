@@ -14,3 +14,4 @@
 - Factory patches of our own
 - Hear the voice against a real SH-101 if one is to hand
 - VCF MOD depth: check VR20's law and R191 (±4.9 octaves at full with the triangle, notes §17) and the resonance under fast cutoff modulation; a resonant lead with deep VCF MOD is where it shows
+- Help (owner 2026-12-21): a user's guide for the plug-in: what each tab and control does, DSP/Analogue where it applies, presets, the sequencer, outputs; shared layout across the four Roland plug-ins
