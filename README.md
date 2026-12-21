@@ -4,28 +4,125 @@ Reproductions of synthesizers and their effects, and a sample player, as VST3 an
 [SynthLib](https://github.com/chrispurusha/SynthLib); and Roland synthesizers and drum machines simulated as circuits,
 not yet plug-ins.
 
-| Plug-in | What it is | State |
-|---|---|---|
-| [Pulse2Alike](Pulse2Alike/) | A reproduction inspired by the Waldorf Pulse 2 | Beta |
-| [TiAlike](TiAlike/) | A reproduction inspired by the Access Virus TI | Beta |
-| [Sn2Alike](Sn2Alike/) | A reproduction inspired by the Novation Supernova II | Beta |
-| [Nl3Alike](Nl3Alike/) | A reproduction inspired by the Clavia Nord Lead 3 | Released (out of beta 2026-12-10): every oscillator waveform and Osc Mod type, every filter type and multi mode, the envelopes, LFOs, morphs, Unison, vibrato, glide, Chord Memory and the arpeggiator. A few controls do nothing yet |
-| [UltraAlike](UltraAlike/) | A reproduction inspired by the E-mu Ultra samplers | Alpha: plays EOS `.E4B` and Emulator X `.exb` banks, SFZ instruments, and loose WAV and AIFF, with the E5000's envelope and interpolation, measured; its lowpass filters, filter and auxiliary envelopes, LFOs and most of the modulation cords. The other Z-plane filter types to come |
-| [ModAlike](ModAlike/) | A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix | Beta (feature suggestions welcome) |
-| [ProphAlike](ProphAlike/) | An instrument inspired by the Korg Prophecy | Work in progress: the whole voice is built - every oscillator model, the mixer, both filters (Filter 1 exact in fixed point), envelopes, LFOs, pitch, effects and the arpeggiator - and its programs play, many still differing from a Prophecy |
-| [Z1Alike](Z1Alike/) | An instrument inspired by the Korg Z1 | Work in progress, incomplete and approximate (may never be exact): loads and saves Z1 programs, and EXB-MOSS programs from a `.PCG`; every oscillator type, the effects, Unison and the arpeggiator, most of them fitted to the Z1 |
-| [VoyAlike](VoyAlike/) | A reproduction inspired by the Moog Voyager | Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads the Voyager's presets and All Presets Dumps; the busses, LFO and the rest still to measure |
-| [OneShot](OneShot/) | A layered sample player (WAV and AIFF): four samples an instance, each with its key range, envelope, filter, saturation and time-stretch | Beta (feature suggestions welcome) |
+**This page describes the code in this repository as it stands (2026-12-21), which is usually ahead of the latest
+release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
 
-Simulated as circuits from the instruments' service notes, sample by sample (SynthLib's circuit solver); none is a
-plug-in yet:
+## Plug-ins
 
-| Folder | What it is | State |
-|---|---|---|
-| [101Alike](101Alike/) | A monophonic synthesizer inspired by the Roland SH-101 | The voice is built: modulator, VCO, sub-oscillator, noise, mixer, VCF, envelope and VCA. The plug-in around it to come |
-| [303Alike](303Alike/) | A bass line synthesizer inspired by the Roland TB-303 | The voice is built: VCO, filter, envelopes, accent and slide. The plug-in (panel, sequencer) to come |
-| [808Alike](808Alike/) | A drum machine inspired by the Roland TR-808 | Every voice is built. The plug-in (mixer, panel, sequencer) to come |
-| [909Alike](909Alike/) | A drum machine inspired by the Roland TR-909 | The analogue voices are built: bass drum, snare, toms, rim shot, hand clap, and the hats' and cymbals' analogue stages. The plug-in to come |
+### [Pulse2Alike](Pulse2Alike/) - inspired by the Waldorf Pulse 2
+
+**In the code:** three oscillators with every wave and voice mode (Unison, Unison APW, PARA-8 and PARA-4), osc 2's
+sync, osc 3's routings and an external side-chain input; the filter's four types; Drive (Tube, Fuzz); two looping
+envelopes, two LFOs and the eight-slot mod matrix with its maths sources; glide; the arpeggiator on the host's tempo;
+extra voices (1-32, each a whole engine); oversampling 1x-4x. 500 presets and `.syx` sounds, program changes, Link to a
+Pulse 2, Store to a Pulse 2 slot, Receive CCs.
+
+**Not yet:** Arp Pattern (on the panel, does nothing), the CV OUT target, restoring presets to the instrument; Tube and
+Fuzz drive not yet close.
+
+### [TiAlike](TiAlike/) - inspired by the Access Virus TI
+
+**In the code:** every oscillator model (Classic, HyperSaw, Wavetable, Wave PWM, Grain, Formant and their + forms), Osc 3,
+sub, noise, ring, sync and FM, and user wavetables from PPG, Serum-style and Waldorf files; both filters with the analog
+ladder modes, every routing and the saturation curves; four envelopes, three LFOs and the matrix; Poly, Mono and Hold,
+unison to 16, portamento and Smooth Mode; the arpeggiator; channel, poly and MPE pressure; Filter Bank, Distortion,
+Character, Phaser, Chorus, EQ, Delay (Classic, Tape, Pattern) and Reverb; the anti-alias switch; the instrument's fixed
+point for the envelopes and the filter's biquad. Singles and 23 banks of presets, Link, reading banks from a Virus TI
+(writing them built, untried), Receive CCs.
+
+**Not yet:** Chorus types other than Classic; most Character types (fixed curves); FM from the audio inputs; Arp>Matrix;
+the Vocoder, Atomizer and Multi mode; fixed point beyond the envelopes and biquad.
+
+### [Sn2Alike](Sn2Alike/) - inspired by the Novation Supernova II
+
+**In the code:** three oscillators (Saw, Square, Double Saw) with width, Soften, sync, skew and formant width, two ring
+modulators, noise and FM; all twelve filter types at 12, 18 and 24 dB with overdrive; three envelopes, two LFOs with
+tempo sync and the modulation routes; poly and mono, unison 2-8, glide; the arpeggiator with its pattern banks; Chorus,
+Delay, Reverb, Distortion, EQ and auto-pan in every effects order; floating point or the instrument's own fixed-point
+arithmetic (Maths); the anti-alias switch. Programs as `.syx` and `.mid`, banks A-L and added banks, Read from
+Hardware, Link, Receive CCs.
+
+**Not yet:** the Phaser (plays as a chorus), the comb, Pan Type, the gated reverbs' gates, aftertouch, the audio-input
+oscillators, Performances; FLOAT and FIXED still differ on a few programs.
+
+### [Nl3Alike](Nl3Alike/) - inspired by the Clavia Nord Lead 3
+
+**In the code:** Saw, Pulse, Triangle, Sine, Noise and Dual Sine with sync; all six Osc Mod types; every filter type and
+the six multi modes; the amp, filter and mod envelopes; two LFOs, each to twelve destinations; the four morph groups;
+vibrato; unison, mono and legato, glide, Chord Memory; the arpeggiator with Sub and Mask; the instrument's fixed point
+for the oscillators and filter; the anti-alias switch. Programs read and written byte for byte, eight banks and added
+banks, Read from Hardware, Link, Receive CCs.
+
+**Not yet:** LFO Clock, Divisor and Mono, Transpose and the arpeggiator's Keyboard Sync (on the panel, do nothing); the
+LFOs' Smooth and Special waves (play as Random and Triangle); Mono's note priority outside the arpeggiator; Chord Memory
+in Mono; fixed point for DM, DIST and RM.
+
+### [ProphAlike](ProphAlike/) - inspired by the Korg Prophecy
+
+**In the code:** every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer
+with its wave shapers, noise and feedback; both filters and their routing (Filter 1 exact in fixed point); the
+envelopes, LFOs and pitch section; the effects; the arpeggiator. The Prophecy's programs load and play.
+
+**Not yet:** many programs still differ from a Prophecy, some a lot - EG and LFO details, the Amp EG's curves, Brass and
+Reed starts, the Performance Editor knobs ([ProphAlike/Docs/todo.md](ProphAlike/Docs/todo.md)).
+
+### [Z1Alike](Z1Alike/) - inspired by the Korg Z1
+
+**In the code:** every oscillator type in either slot (Standard, Comb, VPM, Resonance, Ring, Cross, Sync, Organ,
+Electric Piano, Brass, Reed, Plucked String, Bowed String) and the sub; the mixer, both filters, envelopes and LFOs;
+Unison; every insert and master effect; the arpeggiator. Z1 programs (`.syx`, `.mid`) load and save, and EXB-MOSS
+programs load from a Triton or Karma `.PCG`; a hardware link.
+
+**Not yet:** fitted to measurements of a Z1, not built from Korg's design, so approximate and may never be exact; about
+seven in ten factory programs are within 3 dB of a Z1 ([Z1Alike/Docs/todo.md](Z1Alike/Docs/todo.md)).
+
+### [VoyAlike](VoyAlike/) - inspired by the Moog Voyager
+
+**In the code:** three oscillators, the filter and its keyboard tracking (following the glide), the envelopes and
+glide, fitted to a Voyager; the LFO and modulation busses; the Voyager's 128 presets and added banks from All Presets
+Dumps; Link and Receive CCs.
+
+**Not yet:** the busses' depths other than pitch, the LFO's amount and S&H, the filter's other modes, osc 3's triangle
+and 3-1 FM - built but still to measure.
+
+### [UltraAlike](UltraAlike/) - inspired by the E-mu Ultra samplers
+
+**In the code:** EOS `.E4B` and Emulator X `.exb` banks, SFZ instruments, WAV and AIFF; zones by key and velocity with
+loops and release samples; the E5000's amp envelope and interpolation, measured; 2-, 4- and 6-pole lowpass filters;
+filter and auxiliary envelopes, two LFOs and eighteen cords a voice; voice limit, stealing, sustain and bend.
+
+**Not yet:** the other Z-plane filter types; key and velocity crossfades; the Solo modes (all play mono), glide and
+chorus; the cord sources VEnv, noise, MIDI A-L, clocks and function generators.
+
+### [ModAlike](ModAlike/) - a Phaser, Chorus and Flanger effect
+
+**In the code:** one effect at a time, each keeping its settings; Stereo Linked, Wide (an LFO offset) and Mid/Side;
+the Chorus's input in stereo or mono; Mix with the dry path aligned; Output; engine rate 96 kHz or the host's;
+floating or fixed point; an output stage and anti-alias.
+
+**Not yet:** Wide for the Chorus; switching effects without a click; presets.
+
+### [OneShot](OneShot/) - a layered sample and drum player
+
+**In the code:** four layers, each a sample (WAV, AIFF), a Body (a synthesised kick body with six drive modes) or a Drum
+(an 808-style kick simulated as a circuit), with key ranges; AHR and AHDSR envelopes with curves; One Shot or Gate, Mono
+or Poly, Reverse; trim with snap to zero crossings; low and high cuts; saturation; time-stretch with tempo sync; a
+Global tab (punch, clip, EQ, saturation, level); `.oneshot` presets and Prev/Next through a folder.
+
+**Not yet:** a 909 kick (listed, silent) and the other drum voices; a category browser; OGG; samples kept inside the
+project.
+
+## Circuit voices, not plug-ins yet
+
+Roland instruments simulated from their service notes, part by part, sample by sample, with SynthLib's circuit solver.
+
+- [101Alike](101Alike/) - inspired by the SH-101. The voice: modulator, pitch and portamento, VCO, sub-oscillator,
+  noise, mixer, VCF, envelope and VCA. To come: the plug-in (panel, arpeggiator, sequencer).
+- [303Alike](303Alike/) - inspired by the TB-303. The voice: VCO, filter, envelopes, accent and slide. To come: the
+  plug-in (panel, sequencer).
+- [808Alike](808Alike/) - inspired by the TR-808. Every voice. To come: the plug-in (mixer, panel, sequencer).
+- [909Alike](909Alike/) - inspired by the TR-909. Bass drum, snare, toms, rim shot and hand clap, and the hats' and
+  cymbals' analogue stages (they play sample memories the caller supplies; none is in the repo). To come: the plug-in.
 
 What each one is missing, and what needs more work: [Docs/feature-status.md](Docs/feature-status.md).
 
