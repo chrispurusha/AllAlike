@@ -454,6 +454,14 @@ void tr909c_clock(tTr909Circuit * c, int voice, double ratio) {   // notes §5
     }
 }
 
+void tr909c_decay(tTr909Circuit * c, int voice, double factor) {
+    if (voice == 9) {
+        tr909metal_decay(&c->crash, factor);
+    } else if (voice == 10) {
+        tr909metal_decay(&c->ride, factor);
+    }
+}
+
 bool tr909c_has(int voice) {   // notes §5
     return (voice >= 0) && (voice <= 10);
 }

@@ -245,6 +245,20 @@ static double vca_solve(tTcMetal * m, int code, double * in) {
     return ie;
 }
 
+static int envelope_code(const tTcMetal * m) {   // notes §5, §11: the address's top six bits, or as far on as Decay says
+    if (m->decay == 1.0) {
+        return (m->count >> 9) & 63;
+    }
+    double e    = m->count / (512.0 * m->decay);
+    double fade = (m->decay > 1.0) ? 63.0 * (m->count - 0.875 * m->end) / (0.125 * m->end) : 0.0;
+
+    return (int)fmin(63.0, fmax(e, fade));
+}
+
+void tr909metal_decay(tTcMetal * m, double factor) {
+    m->decay = (factor > 0.0) ? factor : 1.0;
+}
+
 // ---- The counter - notes §3 -------------------------------------------------------------------------------------
 
 static int rom_code(const tTcMetal * m) {
@@ -261,6 +275,7 @@ void tr909metal_init(tTcMetal * m, int which, double rate) {
     m->rate       = rate;
     m->dt         = 1.0 / rate;
     m->clockRatio = 1.0;
+    m->decay      = 1.0;
     m->knob[0]    = m->knob[1] = 0.5;
     m->code       = 32;   // notes §3: at rest the latch holds a region's last code
     m->vC135      = VDD_V;
@@ -344,7 +359,7 @@ double tr909metal_step(tTcMetal * m) {
         }
         iEnv = (VDD_V - m->vC135) / R453_R;
     } else {
-        int e = m->running ? ((m->count >> 9) & 63) : 0;
+        int e = m->running ? envelope_code(m) : 0;
 
         iEnv = (VDD_V - m->daV[e]) / (m->envR + m->daR);
     }
