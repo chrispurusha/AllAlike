@@ -26,8 +26,6 @@
 
 #define Z1_BRASS_MEMORY    (16384) // notes §1: the two bore lines' words
 #define Z1_BRASS_TYPES     (6)     // notes §8: the Z1's instrument types
-#define Z1_BRASS_MODELS    (4)     // notes §8: the bore models they are played on
-#define Z1_BRASS_KEYS      (85)    // notes §3: keys 24..108
 
 // The Brass oscillator's controls, in the panel's units
 typedef struct {
@@ -40,7 +38,7 @@ typedef struct {
     double pressureLfoAmount;                   // -99..99
     int    pressureSource;
     double pressureAmount;                      // -99..99
-    int    pressureSource2;     // the Z1's Pressure Mod2
+    int    pressureSource2;                     // the Z1's Pressure Mod2
     double pressureAmount2;
     double lip;                                 // 0..99
     int    lipSource;
@@ -60,15 +58,14 @@ typedef struct {
 typedef struct {
     int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf;
     int32_t type[8];   // notes §3: the instrument type's words
-    double  gain;      // notes §8: the type's level by key
+    double  gain;      // notes §8: the type's level
 } tZ1BrassOscWords;
 
 typedef struct {
     tZ1Dsp  dsp;
     int32_t memory[Z1_BRASS_MEMORY];
     double  ratio;     // notes §3: the length's fraction of the period, chosen as the note starts
-    int     key;
-    bool    primed;    // notes §6: has run on the rest words since it became a Brass
+    bool    primed;    // notes §6: its bore emptied since it became a Brass
 } tZ1BrassOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
@@ -79,9 +76,6 @@ double z1_brass_osc_fixed(tZ1BrassOsc * o, const tZ1BrassOscWords * w);
 
 // notes §3: a note starts; the bore's lines cross over when its length jumps to another partial
 void z1_brass_osc_start(tZ1BrassOsc * o, const tZ1BrassOscSound * sound, double increment);
-void z1_brass_osc_reset(tZ1BrassOsc * o);
-
-// notes §6: the program loaded - run the bore on the words the instrument leaves between notes
-void z1_brass_osc_prime(tZ1BrassOsc * o, const tZ1BrassOscSound * sound);
+void z1_brass_osc_reset(tZ1BrassOsc * o);   // notes §6: an empty bore
 
 #endif // __Z1_BRASS_OSC_H__

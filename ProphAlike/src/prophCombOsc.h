@@ -77,7 +77,7 @@ double proph_comb_osc_float(tProphCombOsc * o, const tProphCombOscWords * w);
 void proph_comb_osc_reset(tProphCombOsc * o);
 
 // notes §7: run the comb on the program's rest words, as the instrument's runs between notes
-void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint);
+void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint, uint32_t * budget);
 
 // voices notes §49: Osc Reset - the input wave's phase to where a primed comb leaves it; the lines ring on
 void proph_comb_osc_restart(tProphCombOsc * o, const tProphCombOscSound * sound, double increment);

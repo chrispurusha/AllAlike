@@ -249,3 +249,27 @@ deadZone; then at Drive 0/16/32/64/96/127 gainDb, trimDb, topDb):
     {-5.86, 1.24, 5.25, 9.85, 12.01, 14.10}  {9.09, 7.11, 6.30, 6.00, 6.02, 6.04}  {-4.01, 1.68, 2.72, 2.05, 1.95, 1.86}
 The shelf cannot be the instrument's: its gain on noise is flat. That tones want one and noise does not suggests
 the gain depends on level or crest rather than on frequency - still to find.
+
+## 15. TUBE's ceilings move (2026-12-22)
+The averaged cycles at three pitches (notes 48, 72, 84) say what §14 left open. After each edge the output creeps to its
+ceiling and then holds it to the next edge; the ceiling is about a third higher at note 48 than at 84; and yet noise
+too quiet to clip passes flat. A shelf after the clipper cannot do all three. A clipper whose ceilings drift towards a
+part of its own output can: they move only while it clips.
+`y = ceiling + clip(u - ceiling)`, the ceiling following `y x follow`, faster up (2.4 kHz) than down (22 Hz), and a
+coupling after it (31 Hz). The shelf is open for TUBE.
+Fitted to the triangle sweep at three pitches and the EXT IN sines at 100 Hz to 3 kHz together. Mean waveform error
+against §14: triangles 12.4 -> 5.9 %, sines 14.0 -> 7.8 %. Not fitted: noise at Drive 64 and 127 within 2.3 dB in every
+band where it was 3.4; two tones 3.2/5.3/7.5 -> 2.5/3.6/8.3 dB (tones, even, odd products). Twelve factory sounds with
+TUBE: third octaves 5.2/5.9 -> 4.7/4.9 dB (attack, sustain).
+Worse: the harmonics of loud low sines (300 Hz at -10 dBFS 6.4 -> 8.0 dB), the odd products by 0.8 dB, P029's attack.
+
+FUZZ was fitted the same way, with and without §11's dead zone. Its cycles improve (Drive 0 from 17-21 % to 9-12 %),
+but the real sounds get worse, since quiet sustains sink: P003 another 7 dB, third octaves 4.0/5.1 -> 4.7/6.5 dB. So
+FUZZ stays as §11 left it, its ceilings still.
+
+A second try put the quiet one-tone and two-tone takes (-48 to -30 dBFS, Drive 0/17/64) into the fit at 2.5 times the
+weight, from six starts. The quiet tones improve (23 -> 15 % at Drive 0) and the seven factory sounds with FUZZ get worse
+again whichever start: third octaves 4.0/5.1 -> 4.6-4.8/5.9-6.2 dB (attack, sustain). So moving ceilings are not
+FUZZ's mechanism, and better cycles do not make better sounds with this model: do not fit it to the same takes again.
+
+What only Drive and the curve decide is worked out when they change, not every sample.

@@ -933,6 +933,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = PROPH_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kProphParamCount,
     .envSeconds  = proph_env_view_seconds,
     .envLevel    = proph_env_view_level,

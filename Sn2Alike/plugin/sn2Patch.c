@@ -51,6 +51,8 @@
 #define DEVICE              (0x01)
 #define OSC_SQUARE          (0)
 #define OSC_SAW             (1)
+#define OSC_IN_1            (2)
+#define OSC_IN_2            (3)
 #define OSC_DOUBLE_SAW      (4)
 
 #define MAX_FILE_BYTES      (16 * 1024 * 1024)
@@ -65,242 +67,290 @@ static const struct {
     uint8_t  mask;
     int8_t   stored;  // notes §7: the byte's value at parameter value 0
 }                    kCarried[] = {
-    {kSn2ParamCutoff,           MAIN(211), 0x7F,   0},
-    {kSn2ParamResonance,        MAIN(221), 0x7F,   0},
-    {kSn2ParamFilterType,       MAIN(207), 0x7F,   3},
-    {kSn2ParamFilterSlope,      MAIN(208), 0x7F,   0},
-    {kSn2ParamOscSoften,        MAIN(35),  0x7F,   0},
-    {kSn2ParamOscLevel,         MAIN(124), 0x7F,   0},
-    {kSn2ParamVolume,           MAIN(236), 0x7F,   0},
-    {kSn2ParamOsc2Soften,       MAIN(69),  0x7F,   0},
-    {kSn2ParamOsc2Width,        MAIN(75),  0x7F,   0},
-    {kSn2ParamOsc2Level,        MAIN(130), 0x7F,   0},
-    {kSn2ParamOsc3Soften,       MAIN(103), 0x7F,   0},
-    {kSn2ParamOscSync,          MAIN(47),  0x7F,   0},
-    {kSn2ParamOsc2Sync,         MAIN(81),  0x7F,   0},
-    {kSn2ParamOsc3Sync,         MAIN(115), 0x7F,   0},
-    {kSn2ParamOsc1SyncEnv2,     MAIN(49),  0x7F,   0},
-    {kSn2ParamOsc2SyncEnv2,     MAIN(83),  0x7F,   0},
-    {kSn2ParamOsc3SyncEnv2,     MAIN(117), 0x7F,   0},
-    {kSn2ParamOsc1SyncLfo1,     MAIN(51),  0x7F,   0},
-    {kSn2ParamOsc2SyncLfo1,     MAIN(85),  0x7F,   0},
-    {kSn2ParamOsc3SyncLfo1,     MAIN(119), 0x7F,   0},
-    {kSn2ParamOsc1SyncLfo2,     MAIN(52),  0x7F,   0},
-    {kSn2ParamOsc2SyncLfo2,     MAIN(86),  0x7F,   0},
-    {kSn2ParamOsc3SyncLfo2,     MAIN(120), 0x7F,   0},
-    {kSn2ParamOsc1PitchEnv2,    MAIN(29),  0x7F,   0},
-    {kSn2ParamOsc2PitchEnv2,    MAIN(63),  0x7F,   0},
-    {kSn2ParamOsc3PitchEnv2,    MAIN(97),  0x7F,   0},
-    {kSn2ParamOsc1PitchEnv3,    MAIN(30),  0x7F,   0},
-    {kSn2ParamOsc2PitchEnv3,    MAIN(64),  0x7F,   0},
-    {kSn2ParamOsc3PitchEnv3,    MAIN(98),  0x7F,   0},
-    {kSn2ParamOsc1SyncSkew,     MAIN(54),  0x7F,   0},
-    {kSn2ParamOsc2SyncSkew,     MAIN(88),  0x7F,   0},
-    {kSn2ParamOsc3SyncSkew,     MAIN(122), 0x7F,   0},
-    {kSn2ParamOsc1SyncFormant,  MAIN(55),  0x7F,   0},
-    {kSn2ParamOsc2SyncFormant,  MAIN(89),  0x7F,   0},
-    {kSn2ParamOsc3SyncFormant,  MAIN(123), 0x7F,   0},
-    {kSn2ParamOsc1SyncEnv3,     MAIN(50),  0x7F,   0},
-    {kSn2ParamOsc2SyncEnv3,     MAIN(84),  0x7F,   0},
-    {kSn2ParamOsc3SyncEnv3,     MAIN(118), 0x7F,   0},
-    {kSn2ParamOsc1SyncWheel,    MAIN(48),  0x7F,   0},
-    {kSn2ParamOsc2SyncWheel,    MAIN(82),  0x7F,   0},
-    {kSn2ParamOsc3SyncWheel,    MAIN(116), 0x7F,   0},
-    {kSn2ParamOsc1SoftenEnv2,   MAIN(37),  0x7F,   0},
-    {kSn2ParamOsc1HardEnv3,     MAIN(38),  0x7F,   0},
-    {kSn2ParamOsc1HardLfo1,     MAIN(39),  0x7F,   0},
-    {kSn2ParamOsc1HardLfo2,     MAIN(40),  0x7F,   0},
-    {kSn2ParamOsc1HardWheel,    MAIN(36),  0x7F,   0},
-    {kSn2ParamOsc2SoftenEnv2,   MAIN(71),  0x7F,   0},
-    {kSn2ParamOsc2HardEnv3,     MAIN(72),  0x7F,   0},
-    {kSn2ParamOsc2HardLfo1,     MAIN(73),  0x7F,   0},
-    {kSn2ParamOsc2HardLfo2,     MAIN(74),  0x7F,   0},
-    {kSn2ParamOsc2HardWheel,    MAIN(70),  0x7F,   0},
-    {kSn2ParamOsc3SoftenEnv2,   MAIN(105), 0x7F,   0},
-    {kSn2ParamOsc3HardEnv3,     MAIN(106), 0x7F,   0},
-    {kSn2ParamOsc3HardLfo1,     MAIN(107), 0x7F,   0},
-    {kSn2ParamOsc3HardLfo2,     MAIN(108), 0x7F,   0},
-    {kSn2ParamOsc3HardWheel,    MAIN(104), 0x7F,   0},
-    {kSn2ParamResEnv2,          MAIN(224), 0x7F,   0},
-    {kSn2ParamResEnv3,          MAIN(225), 0x7F,   0},
-    {kSn2ParamResLfo1,          MAIN(226), 0x7F,   0},
-    {kSn2ParamResLfo2,          MAIN(227), 0x7F,   0},
-    {kSn2ParamEnv2Delay,        MAIN(193), 0x7F,   0},
-    {kSn2ParamEnv3Delay,        MAIN(187), 0x7F,   0},
-    {kSn2ParamLfo1Sync,         MAIN(167), 0x7F,   0},
-    {kSn2ParamLfo2Sync,         MAIN(177), 0x7F,   0},
-    {kSn2ParamOsc1WidthWheel,   MAIN(42),  0x7F,   0},
-    {kSn2ParamOsc1WidthEnv2,    MAIN(43),  0x7F,   0},
-    {kSn2ParamOsc1WidthEnv3,    MAIN(44),  0x7F,   0},
-    {kSn2ParamOsc2WidthWheel,   MAIN(76),  0x7F,   0},
-    {kSn2ParamOsc2WidthEnv2,    MAIN(77),  0x7F,   0},
-    {kSn2ParamOsc2WidthEnv3,    MAIN(78),  0x7F,   0},
-    {kSn2ParamOsc3WidthWheel,   MAIN(110), 0x7F,   0},
-    {kSn2ParamOsc3WidthEnv2,    MAIN(111), 0x7F,   0},
-    {kSn2ParamOsc3WidthEnv3,    MAIN(112), 0x7F,   0},
-    {kSn2ParamArpBank,          MAIN(240), 0x7F,  76},   // sn2Arp notes §1: the values are a list's, from where it starts
-    {kSn2ParamArpPattern,       MAIN(241), 0x7F,   0},
-    {kSn2ParamArpVelocity,      MAIN(242), 0x7F,  86},
-    {kSn2ParamArpFill,          MAIN(244), 0x7F, 122},
-    {kSn2ParamArpQuantise,      MAIN(245), 0x7F,  81},
-    {kSn2ParamArpOctaves,       MAIN(246), 0x07,   1},
-    {kSn2ParamArpLatch,         MAIN(247), 0x7F,   0},
-    {kSn2ParamArpLatchType,     MAIN(248), 0x7F,  79},
-    {kSn2ParamArpSync,          MAIN(252), 0x7F,   0},
-    {kSn2ParamArpGate,          MAIN(253), 0x03,   0},
-    {kSn2ParamAmpKeyTime,       EXTRA(4),  0x7F,   0},
-    {kSn2ParamEnv2KeyTime,      EXTRA(5),  0x7F,   0},
-    {kSn2ParamEnv3KeyTime,      EXTRA(6),  0x7F,   0},
-    {kSn2ParamAmpRepeats,       EXTRA(13), 0x7F,   0},
-    {kSn2ParamEnv2Repeats,      EXTRA(14), 0x7F,   0},
-    {kSn2ParamEnv3Repeats,      EXTRA(15), 0x7F,   0},
-    {kSn2ParamLfo1Soften,       EXTRA(0),  0x7F,   0},
-    {kSn2ParamLfo2Soften,       EXTRA(1),  0x7F,   0},
-    {kSn2ParamOsc1KeySync,      MAIN(53),  0x7F,   0},
-    {kSn2ParamOsc2KeySync,      MAIN(87),  0x7F,   0},
-    {kSn2ParamOsc3KeySync,      MAIN(121), 0x7F,   0},
-    {kSn2ParamUnisonDetune,     EXTRA(2),  0x7F,   0},
-    {kSn2ParamNoiseHardEnv2,    MAIN(203), 0x7F,   0},
-    {kSn2ParamNoiseHardEnv3,    MAIN(204), 0x7F,   0},
-    {kSn2ParamNoiseHardLfo1,    MAIN(205), 0x7F,   0},
-    {kSn2ParamNoiseHardLfo2,    MAIN(206), 0x7F,   0},
-    {kSn2ParamNoiseHardWheel,   MAIN(202), 0x7F,   0},
-    {kSn2ParamOsc3Width,        MAIN(109), 0x7F,   0},
-    {kSn2ParamOsc3Level,        MAIN(136), 0x7F,   0},
-    {kSn2ParamOsc1Octave,       MAIN(23),  0x7F,  30},
-    {kSn2ParamOsc1Semitone,     MAIN(24),  0x7F,  45},
-    {kSn2ParamOsc1Fine,         MAIN(25),  0x7F,   0},
-    {kSn2ParamOsc2Octave,       MAIN(57),  0x7F,  35},
-    {kSn2ParamOsc2Semitone,     MAIN(58),  0x7F,  70},
-    {kSn2ParamOsc2Fine,         MAIN(59),  0x7F,   0},
-    {kSn2ParamOsc3Octave,       MAIN(91),  0x7F,  40},
-    {kSn2ParamOsc3Semitone,     MAIN(92),  0x7F,  95},
-    {kSn2ParamOsc3Fine,         MAIN(93),  0x7F,   0},
-    {kSn2ParamFilterTrack,      MAIN(220), 0x7F,   0},
-    {kSn2ParamFilterDrive,      MAIN(210), 0x7F,   0},
-    {kSn2ParamAmpVelocity,      MAIN(198), 0x7F,   0},
-    {kSn2ParamEnv2Attack,       MAIN(188), 0x7F,   0},
-    {kSn2ParamEnv2Decay,        MAIN(189), 0x7F,   0},
-    {kSn2ParamEnv2Sustain,      MAIN(190), 0x7F,   0},
-    {kSn2ParamEnv2Release,      MAIN(191), 0x7F,   0},
-    {kSn2ParamEnv2Velocity,     MAIN(192), 0x7F,   0},
-    {kSn2ParamEnv2Cutoff,       MAIN(214), 0x7F,   0},
-    {kSn2ParamEnv3Attack,       MAIN(182), 0x7F,   0},
-    {kSn2ParamEnv3Decay,        MAIN(183), 0x7F,   0},
-    {kSn2ParamEnv3Sustain,      MAIN(184), 0x7F,   0},
-    {kSn2ParamEnv3Release,      MAIN(185), 0x7F,   0},
-    {kSn2ParamEnv3Velocity,     MAIN(186), 0x7F,   0},
-    {kSn2ParamEnv3Cutoff,       MAIN(215), 0x7F,   0},
-    {kSn2ParamNoiseLevel,       MAIN(154), 0x7F,   0},
-    {kSn2ParamNoiseSoften,      MAIN(201), 0x7F,   0},
-    {kSn2ParamRing13,           MAIN(142), 0x7F,   0},
-    {kSn2ParamRing23,           MAIN(148), 0x7F,   0},
-    {kSn2ParamFilterQ,          MAIN(230), 0x7F,   0},
-    {kSn2ParamEffectsDry,       MAIN(260), 0x7F,   0},
-    {kSn2ParamChorusSend,       MAIN(270), 0x7F,   0},
-    {kSn2ParamChorusSpeed,      MAIN(272), 0x7F,   0},
-    {kSn2ParamChorusDepth,      MAIN(273), 0x7F,   0},
-    {kSn2ParamChorusFeedback,   MAIN(274), 0x7F,   0},
-    {kSn2ParamChorusType,       MAIN(275), 0x03,   0},
-    {kSn2ParamDelaySend,        MAIN(276), 0x7F,   0},
-    {kSn2ParamDelayTime,        MAIN(278), 0x7F,   0},
-    {kSn2ParamDelayFeedback,    MAIN(279), 0x7F,   0},
-    {kSn2ParamDelayDamp,        MAIN(280), 0x7F,   0},
-    {kSn2ParamDelayRatio,       MAIN(281), 0x7F,  96},
-    {kSn2ParamDelayWidth,       MAIN(282), 0x7F,   0},
-    {kSn2ParamDelaySync,        MAIN(283), 0x7F,   0},
-    {kSn2ParamGlideTime,        MAIN(231), 0x7F,   0},
-    {kSn2ParamGlideType,        MAIN(232), 0x7F,  42},
-    {kSn2ParamGlideStyle,       MAIN(233), 0x7F, 120},
-    {kSn2ParamGlideCurve,       MAIN(234), 0x7F, 122},
-    {kSn2ParamReverbSend,       MAIN(265), 0x7F,   0},
-    {kSn2ParamReverbDecay,      MAIN(267), 0x7F,   0},
-    {kSn2ParamReverbDamp,       MAIN(268), 0x7F,   0},
-    {kSn2ParamOscTrigger,       MAIN(237), 0x01,   0},
-    {kSn2ParamDistLevel,        MAIN(254), 0x7F,   0},
-    {kSn2ParamDistComp,         EXTRA(59), 0x7F,   0},
-    {kSn2ParamDistOutput,       EXTRA(58), 0x7F,   0},
-    {kSn2ParamEqBass,           MAIN(256), 0x7F,   0},
-    {kSn2ParamEqTreble,         MAIN(257), 0x7F,   0},
-    {kSn2ParamPulseWidth,       MAIN(41),  0x7F,   0},
-    {kSn2ParamAmpAttack,        MAIN(194), 0x7F,   0},
-    {kSn2ParamAmpDecay,         MAIN(195), 0x7F,   0},
-    {kSn2ParamAmpSustain,       MAIN(196), 0x7F,   0},
-    {kSn2ParamAmpRelease,       MAIN(197), 0x7F,   0},
-    {kSn2ParamFilterWidth,      EXTRA(7),  0x7F,   0},   // sn2Filter notes §7
-    {kSn2ParamAmpSustainTime,   EXTRA(16), 0x7F,   0},
-    {kSn2ParamEnv2SustainTime,  EXTRA(17), 0x7F,   0},
-    {kSn2ParamEnv3SustainTime,  EXTRA(18), 0x7F,   0},
-    {kSn2ParamAmpSustainRate,   EXTRA(19), 0x7F,   0},
-    {kSn2ParamEnv2SustainRate,  EXTRA(20), 0x7F,   0},
-    {kSn2ParamEnv3SustainRate,  EXTRA(21), 0x7F,   0},
-    {kSn2ParamOsc1BendRange,    MAIN(26),  0x7F,  52},
-    {kSn2ParamOsc2BendRange,    MAIN(60),  0x7F,  52},
-    {kSn2ParamOsc3BendRange,    MAIN(94),  0x7F,  52},
-    {kSn2ParamOsc1WheelPitch,   MAIN(28),  0x7F,   0},
-    {kSn2ParamOsc2WheelPitch,   MAIN(62),  0x7F,   0},
-    {kSn2ParamOsc3WheelPitch,   MAIN(96),  0x7F,   0},
-    {kSn2ParamOsc1WheelLevel,   MAIN(125), 0x7F,   0},
-    {kSn2ParamRing13WheelLevel, MAIN(143), 0x7F,   0},
-    {kSn2ParamRing23WheelLevel, MAIN(149), 0x7F,   0},
-    {kSn2ParamNoiseWheelLevel,  MAIN(155), 0x7F,   0},
-    {kSn2ParamOsc1Env2Level,    MAIN(126), 0x7F,   0},
-    {kSn2ParamOsc2Env2Level,    MAIN(132), 0x7F,   0},
-    {kSn2ParamOsc3Env2Level,    MAIN(138), 0x7F,   0},
-    {kSn2ParamRing13Env2Level,  MAIN(144), 0x7F,   0},
-    {kSn2ParamRing23Env2Level,  MAIN(150), 0x7F,   0},
-    {kSn2ParamNoiseEnv2Level,   MAIN(156), 0x7F,   0},
-    {kSn2ParamOsc1Env3Level,    MAIN(127), 0x7F,   0},
-    {kSn2ParamOsc2Env3Level,    MAIN(133), 0x7F,   0},
-    {kSn2ParamOsc3Env3Level,    MAIN(139), 0x7F,   0},
-    {kSn2ParamRing13Env3Level,  MAIN(145), 0x7F,   0},
-    {kSn2ParamRing23Env3Level,  MAIN(151), 0x7F,   0},
-    {kSn2ParamNoiseEnv3Level,   MAIN(157), 0x7F,   0},
-    {kSn2ParamOsc1Lfo1Level,    MAIN(128), 0x7F,   0},
-    {kSn2ParamOsc2Lfo1Level,    MAIN(134), 0x7F,   0},
-    {kSn2ParamOsc3Lfo1Level,    MAIN(140), 0x7F,   0},
-    {kSn2ParamRing13Lfo1Level,  MAIN(146), 0x7F,   0},
-    {kSn2ParamRing23Lfo1Level,  MAIN(152), 0x7F,   0},
-    {kSn2ParamNoiseLfo1Level,   MAIN(158), 0x7F,   0},
-    {kSn2ParamOsc1Lfo2Level,    MAIN(129), 0x7F,   0},
-    {kSn2ParamOsc2Lfo2Level,    MAIN(135), 0x7F,   0},
-    {kSn2ParamOsc3Lfo2Level,    MAIN(141), 0x7F,   0},
-    {kSn2ParamRing13Lfo2Level,  MAIN(147), 0x7F,   0},
-    {kSn2ParamRing23Lfo2Level,  MAIN(153), 0x7F,   0},
-    {kSn2ParamNoiseLfo2Level,   MAIN(159), 0x7F,   0},
-    {kSn2ParamOsc2WheelLevel,   MAIN(131), 0x7F,   0},
-    {kSn2ParamOsc3WheelLevel,   MAIN(137), 0x7F,   0},
-    {kSn2ParamWheelCutoff,      MAIN(212), 0x7F,   0},
-    {kSn2ParamWheelResonance,   MAIN(222), 0x7F,   0},
-    {kSn2ParamPan,              MAIN(261), 0x7F,   0},
-    {kSn2ParamPanSpeed,         MAIN(262), 0x7F,   0},
-    {kSn2ParamPanDepth,         MAIN(263), 0x7F,   0},
-    {kSn2ParamLfo1Shape,        MAIN(161), 0x7F,  16},
-    {kSn2ParamLfo1Speed,        MAIN(163), 0x7F,   0},
-    {kSn2ParamLfo1Range,        MAIN(180), 0x7F,  28},
-    {kSn2ParamLfo1Delay,        MAIN(160), 0x7F,   0},
-    {kSn2ParamLfo1Offset,       MAIN(162), 0x7F,   0},
-    {kSn2ParamLfo1Trigger,      MAIN(168), 0x7F,  24},
-    {kSn2ParamLfo1Cutoff,       MAIN(216), 0x7F,   0},
-    {kSn2ParamLfo2Shape,        MAIN(171), 0x7F,  20},
-    {kSn2ParamLfo2Speed,        MAIN(173), 0x7F,   0},
-    {kSn2ParamLfo2Range,        MAIN(181), 0x7F,  31},
-    {kSn2ParamLfo2Delay,        MAIN(170), 0x7F,   0},
-    {kSn2ParamLfo2Offset,       MAIN(172), 0x7F,   0},
-    {kSn2ParamLfo2Trigger,      MAIN(178), 0x7F,  26},
-    {kSn2ParamLfo2Cutoff,       MAIN(217), 0x7F,   0},
-    {kSn2ParamOsc1Lfo1Pitch,    MAIN(31),  0x7F,   0},
-    {kSn2ParamOsc1Lfo1Width,    MAIN(45),  0x7F,   0},
-    {kSn2ParamOsc1Lfo2Pitch,    MAIN(32),  0x7F,   0},
-    {kSn2ParamOsc1Lfo2Width,    MAIN(46),  0x7F,   0},
-    {kSn2ParamOsc2Lfo1Pitch,    MAIN(65),  0x7F,   0},
-    {kSn2ParamOsc2Lfo1Width,    MAIN(79),  0x7F,   0},
-    {kSn2ParamOsc2Lfo2Pitch,    MAIN(66),  0x7F,   0},
-    {kSn2ParamOsc2Lfo2Width,    MAIN(80),  0x7F,   0},
-    {kSn2ParamOsc3Lfo1Pitch,    MAIN(99),  0x7F,   0},
-    {kSn2ParamOsc3Lfo1Width,    MAIN(113), 0x7F,   0},
-    {kSn2ParamOsc3Lfo2Pitch,    MAIN(100), 0x7F,   0},
-    {kSn2ParamOsc3Lfo2Width,    MAIN(114), 0x7F,   0},
+    {kSn2ParamCutoff,             MAIN(211), 0x7F,   0},
+    {kSn2ParamResonance,          MAIN(221), 0x7F,   0},
+    {kSn2ParamFilterType,         MAIN(207), 0x7F,   3},
+    {kSn2ParamFilterSlope,        MAIN(208), 0x7F,   0},
+    {kSn2ParamOscSoften,          MAIN(35),  0x7F,   0},
+    {kSn2ParamOscLevel,           MAIN(124), 0x7F,   0},
+    {kSn2ParamVolume,             MAIN(236), 0x7F,   0},
+    {kSn2ParamOsc2Soften,         MAIN(69),  0x7F,   0},
+    {kSn2ParamOsc2Width,          MAIN(75),  0x7F,   0},
+    {kSn2ParamOsc2Level,          MAIN(130), 0x7F,   0},
+    {kSn2ParamOsc3Soften,         MAIN(103), 0x7F,   0},
+    {kSn2ParamOscSync,            MAIN(47),  0x7F,   0},
+    {kSn2ParamOsc2Sync,           MAIN(81),  0x7F,   0},
+    {kSn2ParamOsc3Sync,           MAIN(115), 0x7F,   0},
+    {kSn2ParamOsc1SyncEnv2,       MAIN(49),  0x7F,   0},
+    {kSn2ParamOsc2SyncEnv2,       MAIN(83),  0x7F,   0},
+    {kSn2ParamOsc3SyncEnv2,       MAIN(117), 0x7F,   0},
+    {kSn2ParamOsc1SyncLfo1,       MAIN(51),  0x7F,   0},
+    {kSn2ParamOsc2SyncLfo1,       MAIN(85),  0x7F,   0},
+    {kSn2ParamOsc3SyncLfo1,       MAIN(119), 0x7F,   0},
+    {kSn2ParamOsc1SyncLfo2,       MAIN(52),  0x7F,   0},
+    {kSn2ParamOsc2SyncLfo2,       MAIN(86),  0x7F,   0},
+    {kSn2ParamOsc3SyncLfo2,       MAIN(120), 0x7F,   0},
+    {kSn2ParamOsc1PitchEnv2,      MAIN(29),  0x7F,   0},
+    {kSn2ParamOsc2PitchEnv2,      MAIN(63),  0x7F,   0},
+    {kSn2ParamOsc3PitchEnv2,      MAIN(97),  0x7F,   0},
+    {kSn2ParamOsc1PitchEnv3,      MAIN(30),  0x7F,   0},
+    {kSn2ParamOsc2PitchEnv3,      MAIN(64),  0x7F,   0},
+    {kSn2ParamOsc3PitchEnv3,      MAIN(98),  0x7F,   0},
+    {kSn2ParamOsc1SyncSkew,       MAIN(54),  0x7F,   0},
+    {kSn2ParamOsc2SyncSkew,       MAIN(88),  0x7F,   0},
+    {kSn2ParamOsc3SyncSkew,       MAIN(122), 0x7F,   0},
+    {kSn2ParamOsc1SyncFormant,    MAIN(55),  0x7F,   0},
+    {kSn2ParamOsc2SyncFormant,    MAIN(89),  0x7F,   0},
+    {kSn2ParamOsc3SyncFormant,    MAIN(123), 0x7F,   0},
+    {kSn2ParamOsc1SyncEnv3,       MAIN(50),  0x7F,   0},
+    {kSn2ParamOsc2SyncEnv3,       MAIN(84),  0x7F,   0},
+    {kSn2ParamOsc3SyncEnv3,       MAIN(118), 0x7F,   0},
+    {kSn2ParamOsc1SyncWheel,      MAIN(48),  0x7F,   0},
+    {kSn2ParamOsc2SyncWheel,      MAIN(82),  0x7F,   0},
+    {kSn2ParamOsc3SyncWheel,      MAIN(116), 0x7F,   0},
+    {kSn2ParamOsc1SoftenEnv2,     MAIN(37),  0x7F,   0},
+    {kSn2ParamOsc1HardEnv3,       MAIN(38),  0x7F,   0},
+    {kSn2ParamOsc1HardLfo1,       MAIN(39),  0x7F,   0},
+    {kSn2ParamOsc1HardLfo2,       MAIN(40),  0x7F,   0},
+    {kSn2ParamOsc1HardWheel,      MAIN(36),  0x7F,   0},
+    {kSn2ParamOsc2SoftenEnv2,     MAIN(71),  0x7F,   0},
+    {kSn2ParamOsc2HardEnv3,       MAIN(72),  0x7F,   0},
+    {kSn2ParamOsc2HardLfo1,       MAIN(73),  0x7F,   0},
+    {kSn2ParamOsc2HardLfo2,       MAIN(74),  0x7F,   0},
+    {kSn2ParamOsc2HardWheel,      MAIN(70),  0x7F,   0},
+    {kSn2ParamOsc3SoftenEnv2,     MAIN(105), 0x7F,   0},
+    {kSn2ParamOsc3HardEnv3,       MAIN(106), 0x7F,   0},
+    {kSn2ParamOsc3HardLfo1,       MAIN(107), 0x7F,   0},
+    {kSn2ParamOsc3HardLfo2,       MAIN(108), 0x7F,   0},
+    {kSn2ParamOsc3HardWheel,      MAIN(104), 0x7F,   0},
+    {kSn2ParamResEnv2,            MAIN(224), 0x7F,   0},
+    {kSn2ParamResEnv3,            MAIN(225), 0x7F,   0},
+    {kSn2ParamResLfo1,            MAIN(226), 0x7F,   0},
+    {kSn2ParamResLfo2,            MAIN(227), 0x7F,   0},
+    {kSn2ParamEnv2Delay,          MAIN(193), 0x7F,   0},
+    {kSn2ParamEnv3Delay,          MAIN(187), 0x7F,   0},
+    {kSn2ParamLfo1Sync,           MAIN(167), 0x7F,   0},
+    {kSn2ParamLfo2Sync,           MAIN(177), 0x7F,   0},
+    {kSn2ParamOsc1WidthWheel,     MAIN(42),  0x7F,   0},
+    {kSn2ParamOsc1WidthEnv2,      MAIN(43),  0x7F,   0},
+    {kSn2ParamOsc1WidthEnv3,      MAIN(44),  0x7F,   0},
+    {kSn2ParamOsc2WidthWheel,     MAIN(76),  0x7F,   0},
+    {kSn2ParamOsc2WidthEnv2,      MAIN(77),  0x7F,   0},
+    {kSn2ParamOsc2WidthEnv3,      MAIN(78),  0x7F,   0},
+    {kSn2ParamOsc3WidthWheel,     MAIN(110), 0x7F,   0},
+    {kSn2ParamOsc3WidthEnv2,      MAIN(111), 0x7F,   0},
+    {kSn2ParamOsc3WidthEnv3,      MAIN(112), 0x7F,   0},
+    {kSn2ParamArpBank,            MAIN(240), 0x7F,  76}, // sn2Arp notes §1: the values are a list's, from where it starts
+    {kSn2ParamArpPattern,         MAIN(241), 0x7F,   0},
+    {kSn2ParamArpVelocity,        MAIN(242), 0x7F,  86},
+    {kSn2ParamArpFill,            MAIN(244), 0x7F, 122},
+    {kSn2ParamArpQuantise,        MAIN(245), 0x7F,  81},
+    {kSn2ParamArpOctaves,         MAIN(246), 0x07,   1},
+    {kSn2ParamArpLatch,           MAIN(247), 0x7F,   0},
+    {kSn2ParamArpLatchType,       MAIN(248), 0x7F,  79},
+    {kSn2ParamArpSync,            MAIN(252), 0x7F,   0},
+    {kSn2ParamArpGate,            MAIN(253), 0x03,   0},
+    {kSn2ParamArpZoneHigh,        EXTRA(10), 0x7F,   0},
+    {kSn2ParamArpZoneLow,         EXTRA(11), 0x7F,   0},
+    {kSn2ParamArpZoneTune,        EXTRA(12), 0x7F,   0},
+    {kSn2ParamAmpKeyTime,         EXTRA(4),  0x7F,   0},
+    {kSn2ParamEnv2KeyTime,        EXTRA(5),  0x7F,   0},
+    {kSn2ParamEnv3KeyTime,        EXTRA(6),  0x7F,   0},
+    {kSn2ParamAmpRepeats,         EXTRA(13), 0x7F,   0},
+    {kSn2ParamEnv2Repeats,        EXTRA(14), 0x7F,   0},
+    {kSn2ParamEnv3Repeats,        EXTRA(15), 0x7F,   0},
+    {kSn2ParamLfo1Soften,         EXTRA(0),  0x7F,   0},
+    {kSn2ParamLfo2Soften,         EXTRA(1),  0x7F,   0},
+    {kSn2ParamOsc1KeySync,        MAIN(53),  0x7F,   0},
+    {kSn2ParamOsc2KeySync,        MAIN(87),  0x7F,   0},
+    {kSn2ParamOsc3KeySync,        MAIN(121), 0x7F,   0},
+    {kSn2ParamUnisonDetune,       EXTRA(2),  0x7F,   0},
+    {kSn2ParamNoiseHardEnv2,      MAIN(203), 0x7F,   0},
+    {kSn2ParamNoiseHardEnv3,      MAIN(204), 0x7F,   0},
+    {kSn2ParamNoiseHardLfo1,      MAIN(205), 0x7F,   0},
+    {kSn2ParamNoiseHardLfo2,      MAIN(206), 0x7F,   0},
+    {kSn2ParamNoiseHardWheel,     MAIN(202), 0x7F,   0},
+    {kSn2ParamOsc3Width,          MAIN(109), 0x7F,   0},
+    {kSn2ParamOsc3Level,          MAIN(136), 0x7F,   0},
+    {kSn2ParamOsc1Octave,         MAIN(23),  0x7F,  30},
+    {kSn2ParamOsc1Semitone,       MAIN(24),  0x7F,  45},
+    {kSn2ParamOsc1Fine,           MAIN(25),  0x7F,   0},
+    {kSn2ParamOsc2Octave,         MAIN(57),  0x7F,  35},
+    {kSn2ParamOsc2Semitone,       MAIN(58),  0x7F,  70},
+    {kSn2ParamOsc2Fine,           MAIN(59),  0x7F,   0},
+    {kSn2ParamOsc3Octave,         MAIN(91),  0x7F,  40},
+    {kSn2ParamOsc3Semitone,       MAIN(92),  0x7F,  95},
+    {kSn2ParamOsc3Fine,           MAIN(93),  0x7F,   0},
+    {kSn2ParamFilterTrack,        MAIN(220), 0x7F,   0},
+    {kSn2ParamFilterDrive,        MAIN(210), 0x7F,   0},
+    {kSn2ParamAmpVelocity,        MAIN(198), 0x7F,   0},
+    {kSn2ParamEnv2Attack,         MAIN(188), 0x7F,   0},
+    {kSn2ParamEnv2Decay,          MAIN(189), 0x7F,   0},
+    {kSn2ParamEnv2Sustain,        MAIN(190), 0x7F,   0},
+    {kSn2ParamEnv2Release,        MAIN(191), 0x7F,   0},
+    {kSn2ParamEnv2Velocity,       MAIN(192), 0x7F,   0},
+    {kSn2ParamEnv2Cutoff,         MAIN(214), 0x7F,   0},
+    {kSn2ParamEnv3Attack,         MAIN(182), 0x7F,   0},
+    {kSn2ParamEnv3Decay,          MAIN(183), 0x7F,   0},
+    {kSn2ParamEnv3Sustain,        MAIN(184), 0x7F,   0},
+    {kSn2ParamEnv3Release,        MAIN(185), 0x7F,   0},
+    {kSn2ParamEnv3Velocity,       MAIN(186), 0x7F,   0},
+    {kSn2ParamEnv3Cutoff,         MAIN(215), 0x7F,   0},
+    {kSn2ParamNoiseLevel,         MAIN(154), 0x7F,   0},
+    {kSn2ParamNoiseSoften,        MAIN(201), 0x7F,   0},
+    {kSn2ParamRing13,             MAIN(142), 0x7F,   0},
+    {kSn2ParamRing23,             MAIN(148), 0x7F,   0},
+    {kSn2ParamFilterQ,            MAIN(230), 0x7F,   0},
+    {kSn2ParamEffectsDry,         MAIN(260), 0x7F,   0},
+    {kSn2ParamChorusSend,         MAIN(270), 0x7F,   0},
+    {kSn2ParamChorusSpeed,        MAIN(272), 0x7F,   0},
+    {kSn2ParamChorusDepth,        MAIN(273), 0x7F,   0},
+    {kSn2ParamChorusFeedback,     MAIN(274), 0x7F,   0},
+    {kSn2ParamDelaySend,          MAIN(276), 0x7F,   0},
+    {kSn2ParamDelayTime,          MAIN(278), 0x7F,   0},
+    {kSn2ParamDelayFeedback,      MAIN(279), 0x7F,   0},
+    {kSn2ParamDelayDamp,          MAIN(280), 0x7F,   0},
+    {kSn2ParamDelayRatio,         MAIN(281), 0x7F,  96},
+    {kSn2ParamDelayWidth,         MAIN(282), 0x7F,   0},
+    {kSn2ParamDelaySync,          MAIN(283), 0x7F,   0},
+    {kSn2ParamGlideTime,          MAIN(231), 0x7F,   0},
+    {kSn2ParamGlideType,          MAIN(232), 0x7F,  42},
+    {kSn2ParamGlideStyle,         MAIN(233), 0x7F, 120},
+    {kSn2ParamGlideCurve,         MAIN(234), 0x7F, 122},
+    {kSn2ParamReverbSend,         MAIN(265), 0x7F,   0},
+    {kSn2ParamReverbDecay,        MAIN(267), 0x7F,   0},
+    {kSn2ParamReverbDamp,         MAIN(268), 0x7F,   0},
+    {kSn2ParamOscTrigger,         MAIN(237), 0x01,   0},
+    {kSn2ParamDistLevel,          MAIN(254), 0x7F,   0},
+    {kSn2ParamEffectsOrder,       MAIN(284), 0x1F,   0},
+    {kSn2ParamEffectsMorph,       MAIN(285), 0x7F,   0},
+    {kSn2ParamDistWheel,          MAIN(255), 0x7F,   0},
+    {kSn2ParamCombFrequency,      MAIN(258), 0x7F,   0},
+    {kSn2ParamCombBoost,          MAIN(259), 0x7F,   0},
+    {kSn2ParamCombSpread,         EXTRA(63), 0x7F,   0},
+    {kSn2ParamCombSpeed,          EXTRA(64), 0x7F,   0},
+    {kSn2ParamCombDepth,          EXTRA(65), 0x7F,   0},
+    {kSn2ParamCombBoostWheel,     EXTRA(61), 0x7F,   0},
+    {kSn2ParamCombFrequencyWheel, EXTRA(62), 0x7F,   0},
+    {kSn2ParamChorusWheel,        MAIN(271), 0x7F,   0},
+    {kSn2ParamChorusDelay,        EXTRA(66), 0x7F,   0},
+    {kSn2ParamChorusWave,         EXTRA(67), 0x7F,   0},
+    {kSn2ParamChorusWidth,        EXTRA(68), 0x7F,   0},
+    {kSn2ParamChorusSpeed2,       EXTRA(69), 0x7F,   0},
+    {kSn2ParamChorusInertia,      EXTRA(70), 0x7F,   0},
+    {kSn2ParamChorusSync,         EXTRA(73), 0x7F,   0},
+    {kSn2ParamDelayWheel,         MAIN(277), 0x7F,   0},
+    {kSn2ParamReverbWheel,        MAIN(266), 0x7F,   0},
+    {kSn2ParamReverbEarly,        MAIN(269), 0x07,   0},
+    {kSn2ParamPanType,            MAIN(264), 0x7F,  55},
+    {kSn2ParamPanSync,            EXTRA(72), 0x7F,   0},
+    {kSn2ParamDistComp,           EXTRA(59), 0x7F,   0},
+    {kSn2ParamDistOutput,         EXTRA(58), 0x7F,   0},
+    {kSn2ParamEqBass,             MAIN(256), 0x7F,   0},
+    {kSn2ParamEqTreble,           MAIN(257), 0x7F,   0},
+    {kSn2ParamPulseWidth,         MAIN(41),  0x7F,   0},
+    {kSn2ParamAmpAttack,          MAIN(194), 0x7F,   0},
+    {kSn2ParamAmpDecay,           MAIN(195), 0x7F,   0},
+    {kSn2ParamAmpSustain,         MAIN(196), 0x7F,   0},
+    {kSn2ParamAmpRelease,         MAIN(197), 0x7F,   0},
+    {kSn2ParamFilterWidth,        EXTRA(7),  0x7F,   0}, // sn2Filter notes §7
+    {kSn2ParamAmpSustainTime,     EXTRA(16), 0x7F,   0},
+    {kSn2ParamEnv2SustainTime,    EXTRA(17), 0x7F,   0},
+    {kSn2ParamEnv3SustainTime,    EXTRA(18), 0x7F,   0},
+    {kSn2ParamAmpSustainRate,     EXTRA(19), 0x7F,   0},
+    {kSn2ParamEnv2SustainRate,    EXTRA(20), 0x7F,   0},
+    {kSn2ParamEnv3SustainRate,    EXTRA(21), 0x7F,   0},
+    {kSn2ParamOsc1BendRange,      MAIN(26),  0x7F,  52},
+    {kSn2ParamOsc2BendRange,      MAIN(60),  0x7F,  52},
+    {kSn2ParamOsc3BendRange,      MAIN(94),  0x7F,  52},
+    {kSn2ParamOsc1WheelPitch,     MAIN(28),  0x7F,   0},
+    {kSn2ParamOsc2WheelPitch,     MAIN(62),  0x7F,   0},
+    {kSn2ParamOsc3WheelPitch,     MAIN(96),  0x7F,   0},
+    {kSn2ParamOsc1WheelLevel,     MAIN(125), 0x7F,   0},
+    {kSn2ParamRing13WheelLevel,   MAIN(143), 0x7F,   0},
+    {kSn2ParamRing23WheelLevel,   MAIN(149), 0x7F,   0},
+    {kSn2ParamNoiseWheelLevel,    MAIN(155), 0x7F,   0},
+    {kSn2ParamOsc1Env2Level,      MAIN(126), 0x7F,   0},
+    {kSn2ParamOsc2Env2Level,      MAIN(132), 0x7F,   0},
+    {kSn2ParamOsc3Env2Level,      MAIN(138), 0x7F,   0},
+    {kSn2ParamRing13Env2Level,    MAIN(144), 0x7F,   0},
+    {kSn2ParamRing23Env2Level,    MAIN(150), 0x7F,   0},
+    {kSn2ParamNoiseEnv2Level,     MAIN(156), 0x7F,   0},
+    {kSn2ParamOsc1Env3Level,      MAIN(127), 0x7F,   0},
+    {kSn2ParamOsc2Env3Level,      MAIN(133), 0x7F,   0},
+    {kSn2ParamOsc3Env3Level,      MAIN(139), 0x7F,   0},
+    {kSn2ParamRing13Env3Level,    MAIN(145), 0x7F,   0},
+    {kSn2ParamRing23Env3Level,    MAIN(151), 0x7F,   0},
+    {kSn2ParamNoiseEnv3Level,     MAIN(157), 0x7F,   0},
+    {kSn2ParamOsc1Lfo1Level,      MAIN(128), 0x7F,   0},
+    {kSn2ParamOsc2Lfo1Level,      MAIN(134), 0x7F,   0},
+    {kSn2ParamOsc3Lfo1Level,      MAIN(140), 0x7F,   0},
+    {kSn2ParamRing13Lfo1Level,    MAIN(146), 0x7F,   0},
+    {kSn2ParamRing23Lfo1Level,    MAIN(152), 0x7F,   0},
+    {kSn2ParamNoiseLfo1Level,     MAIN(158), 0x7F,   0},
+    {kSn2ParamOsc1Lfo2Level,      MAIN(129), 0x7F,   0},
+    {kSn2ParamOsc2Lfo2Level,      MAIN(135), 0x7F,   0},
+    {kSn2ParamOsc3Lfo2Level,      MAIN(141), 0x7F,   0},
+    {kSn2ParamRing13Lfo2Level,    MAIN(147), 0x7F,   0},
+    {kSn2ParamRing23Lfo2Level,    MAIN(153), 0x7F,   0},
+    {kSn2ParamNoiseLfo2Level,     MAIN(159), 0x7F,   0},
+    {kSn2ParamOsc2WheelLevel,     MAIN(131), 0x7F,   0},
+    {kSn2ParamOsc3WheelLevel,     MAIN(137), 0x7F,   0},
+    {kSn2ParamWheelCutoff,        MAIN(212), 0x7F,   0},
+    {kSn2ParamWheelResonance,     MAIN(222), 0x7F,   0},
+    {kSn2ParamPan,                MAIN(261), 0x7F,   0},
+    {kSn2ParamPanSpeed,           MAIN(262), 0x7F,   0},
+    {kSn2ParamPanDepth,           MAIN(263), 0x7F,   0},
+    {kSn2ParamLfo1Shape,          MAIN(161), 0x7F,  16},
+    {kSn2ParamLfo1Speed,          MAIN(163), 0x7F,   0},
+    {kSn2ParamLfo1Range,          MAIN(180), 0x7F,  28},
+    {kSn2ParamLfo1Delay,          MAIN(160), 0x7F,   0},
+    {kSn2ParamLfo1Offset,         MAIN(162), 0x7F,   0},
+    {kSn2ParamLfo1Trigger,        MAIN(168), 0x7F,  24},
+    {kSn2ParamLfo1Cutoff,         MAIN(216), 0x7F,   0},
+    {kSn2ParamLfo2Shape,          MAIN(171), 0x7F,  20},
+    {kSn2ParamLfo2Speed,          MAIN(173), 0x7F,   0},
+    {kSn2ParamLfo2Range,          MAIN(181), 0x7F,  31},
+    {kSn2ParamLfo2Delay,          MAIN(170), 0x7F,   0},
+    {kSn2ParamLfo2Offset,         MAIN(172), 0x7F,   0},
+    {kSn2ParamLfo2Trigger,        MAIN(178), 0x7F,  26},
+    {kSn2ParamLfo2Cutoff,         MAIN(217), 0x7F,   0},
+    {kSn2ParamOsc1Lfo1Pitch,      MAIN(31),  0x7F,   0},
+    {kSn2ParamOsc1Lfo1Width,      MAIN(45),  0x7F,   0},
+    {kSn2ParamOsc1Lfo2Pitch,      MAIN(32),  0x7F,   0},
+    {kSn2ParamOsc1Lfo2Width,      MAIN(46),  0x7F,   0},
+    {kSn2ParamOsc2Lfo1Pitch,      MAIN(65),  0x7F,   0},
+    {kSn2ParamOsc2Lfo1Width,      MAIN(79),  0x7F,   0},
+    {kSn2ParamOsc2Lfo2Pitch,      MAIN(66),  0x7F,   0},
+    {kSn2ParamOsc2Lfo2Width,      MAIN(80),  0x7F,   0},
+    {kSn2ParamOsc3Lfo1Pitch,      MAIN(99),  0x7F,   0},
+    {kSn2ParamOsc3Lfo1Width,      MAIN(113), 0x7F,   0},
+    {kSn2ParamOsc3Lfo2Pitch,      MAIN(100), 0x7F,   0},
+    {kSn2ParamOsc3Lfo2Width,      MAIN(114), 0x7F,   0},
+    {kSn2ParamOsc1Lfo1Wheel,      MAIN(33),  0x7F,   0},
+    {kSn2ParamOsc2Lfo1Wheel,      MAIN(67),  0x7F,   0},
+    {kSn2ParamOsc3Lfo1Wheel,      MAIN(101), 0x7F,   0},
+    {kSn2ParamOsc1Lfo1Pressure,   MAIN(34),  0x7F,   0},
+    {kSn2ParamOsc2Lfo1Pressure,   MAIN(68),  0x7F,   0},
+    {kSn2ParamOsc3Lfo1Pressure,   MAIN(102), 0x7F,   0},
+    {kSn2ParamLfo1SpeedEnv3,      MAIN(164), 0x7F,   0},
+    {kSn2ParamLfo1SpeedWheel,     MAIN(165), 0x7F,   0},
+    {kSn2ParamLfo1SpeedPressure,  MAIN(166), 0x7F,   0},
+    {kSn2ParamLfo2SpeedEnv3,      MAIN(174), 0x7F,   0},
+    {kSn2ParamLfo2SpeedWheel,     MAIN(175), 0x7F,   0},
+    {kSn2ParamLfo2SpeedPressure,  MAIN(176), 0x7F,   0},
+    {kSn2ParamAmpWheel,           MAIN(199), 0x7F,   0},
+    {kSn2ParamAmpPressure,        MAIN(200), 0x7F,   0},
+    {kSn2ParamPressureCutoff,     MAIN(213), 0x7F,   0},
+    {kSn2ParamPressureResonance,  MAIN(223), 0x7F,   0},
+    {kSn2ParamLfo2CutoffWheel,    MAIN(218), 0x7F,   0},
+    {kSn2ParamLfo2CutoffPressure, MAIN(219), 0x7F,   0},
+    {kSn2ParamLfo2ResWheel,       MAIN(228), 0x7F,   0},
+    {kSn2ParamLfo2ResPressure,    MAIN(229), 0x7F,   0},
+    {kSn2ParamLfo1DelayTrigger,   MAIN(169), 0x7F, 124},
+    {kSn2ParamLfo2DelayTrigger,   MAIN(179), 0x7F, 126},
+    {kSn2ParamOscStartPhase,      EXTRA(28), 0x7F,   0},
+    {kSn2ParamEnvTrigger,         MAIN(235), 0x7F,  34},
 };
 
 static bool is_message(const uint8_t * m, size_t len, size_t want, uint8_t command) {
@@ -471,9 +521,19 @@ int sn2_patch_read_file(const char * path, uint8_t(*singles)[SN2_SINGLE_LENGTH],
     return count;
 }
 
-// notes §8: audio inputs are not built, and play as a Saw
+// notes §8: a shape's type in a program, in the panel's order
+static const uint8_t kShapeType[] = {OSC_SAW, OSC_SQUARE, OSC_DOUBLE_SAW, OSC_IN_1, OSC_IN_2};
+
+#define SHAPES    (sizeof(kShapeType) / sizeof(kShapeType[0]))
+
 static double shape_from_type(int type) {
-    return (type == OSC_SQUARE) ? 0.5 : ((type == OSC_DOUBLE_SAW) ? 1.0 : 0.0);
+    for (size_t s = 0; s < SHAPES; s++) {
+        if (kShapeType[s] == type) {
+            return (double)s / (SHAPES - 1);
+        }
+    }
+
+    return 0.0;
 }
 
 void sn2_patch_from_single(const uint8_t single[SN2_SINGLE_LENGTH], double normalized[kSn2ParamCount]) {
@@ -485,23 +545,29 @@ void sn2_patch_from_single(const uint8_t single[SN2_SINGLE_LENGTH], double norma
         normalized[kCarried[k].paramId] = (double)value / steps;
     }
 
-    normalized[kSn2ParamPanEffects] = ((single[MAIN(275)] >> 4) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamLfo1Fade]   = ((single[FADE_AT] >> 3) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamLfo2Fade]   = ((single[FADE_AT] >> 4) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamFm13]       = ((single[FADE_AT] >> 0) & 1) ? 1.0 : 0.0;   // the FM switches share the byte
-    normalized[kSn2ParamFm23]       = ((single[FADE_AT] >> 1) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamFmNoise]    = ((single[FADE_AT] >> 2) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamOneShot]    = ((single[MAIN(237)] >> 2) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamOscsBypass] = ((single[FADE_AT] >> 5) & 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamPolyMode]   = ((single[MAIN(238)] & 0x03) == 1) ? 1.0 : 0.0;
-    normalized[kSn2ParamUnison]     = ((single[MAIN(238)] & 0x20) != 0) ? (fmin(7.0, ((single[MAIN(238)] >> 2) & 7) + 1.0) / 7.0) : 0.0; // sn2Voices notes §24
-    normalized[kSn2ParamEnvTrigger] = ((single[MAIN(235)] <= 33) || (single[MAIN(235)] == 38)) ? 1.0 : 0.0;
-    normalized[kSn2ParamReverbType] = (double)((single[MAIN(269)] >> 3) & 0x0F) / 15.0;                                                  // shares its byte with Early Reflections
-    normalized[kSn2ParamOscShape]   = shape_from_type(single[MAIN(22)]);
-    normalized[kSn2ParamOsc2Shape]  = shape_from_type(single[MAIN(56)] - 10);
-    normalized[kSn2ParamOsc3Shape]  = shape_from_type(single[MAIN(90)] - 20);
-    normalized[kSn2ParamArpOn]      = (single[MAIN(250)] == 72) ? 1.0 : 0.0;   // sn2Arp notes §1: On before Off in its list
-    normalized[kSn2ParamArpKeysync] = (single[MAIN(243)] == 74) ? 1.0 : 0.0;
+    normalized[kSn2ParamPanEffects]      = ((single[MAIN(275)] >> 4) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamChorusType]      = ((single[EXTRA(57)] > 0) ? fmin(4.0, single[EXTRA(57)] + 2.0) : fmin(2.0, single[MAIN(275)] & 0x03)) / 4.0;
+    normalized[kSn2ParamChorusWheelMode] = ((single[EXTRA(56)] >> 1) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamLfo1Fade]        = ((single[FADE_AT] >> 3) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamLfo2Fade]        = ((single[FADE_AT] >> 4) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamFm13]            = ((single[FADE_AT] >> 0) & 1) ? 1.0 : 0.0; // the FM switches share the byte
+    normalized[kSn2ParamFm23]            = ((single[FADE_AT] >> 1) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamFmNoise]         = ((single[FADE_AT] >> 2) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamOneShot]         = ((single[MAIN(237)] >> 2) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamOscsBypass]      = ((single[FADE_AT] >> 5) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamPolyMode]        = ((single[MAIN(238)] & 0x03) == 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamUnison]          = ((single[MAIN(238)] & 0x20) != 0) ? (fmin(7.0, ((single[MAIN(238)] >> 2) & 7) + 1.0) / 7.0) : 0.0; // sn2Voices notes §24
+    normalized[kSn2ParamConstantGate]    = ((single[MAIN(237)] >> 3) & 1) ? 1.0 : 0.0;                                                        // sn2Plugin notes §27
+    normalized[kSn2ParamSameVoice]       = ((single[MAIN(237)] >> 1) & 1) ? 1.0 : 0.0;                                                        // sn2Voices notes §21
+    normalized[kSn2ParamReverbType]      = (double)((single[MAIN(269)] >> 3) & 0x0F) / 15.0;                                                  // shares its byte with Early Reflections
+    normalized[kSn2ParamOscShape]        = shape_from_type(single[MAIN(22)]);
+    normalized[kSn2ParamOsc2Shape]       = shape_from_type(single[MAIN(56)] - 10);
+    normalized[kSn2ParamOsc3Shape]       = shape_from_type(single[MAIN(90)] - 20);
+    normalized[kSn2ParamArpOn]           = (single[MAIN(250)] == 72) ? 1.0 : 0.0; // sn2Arp notes §1: On before Off in its list
+    normalized[kSn2ParamArpKeysync]      = (single[MAIN(243)] == 74) ? 1.0 : 0.0;
+    normalized[kSn2ParamArpTranspose]    = (single[MAIN(251)] == 92) ? 1.0 : 0.0;
+    normalized[kSn2ParamArpConstant]     = ((single[MAIN(209)] >> 5) & 1) ? 1.0 : 0.0;
+    normalized[kSn2ParamArpMute]         = (single[MAIN(249)] & 1) ? 1.0 : 0.0;
 }
 
 // sn2Plugin notes §24: a controller's value as the byte a Single stores for the parameter
@@ -592,7 +658,14 @@ void sn2_patch_to_single(const double normalized[kSn2ParamCount], const uint8_t 
         out[MAIN(269)] = (uint8_t)((out[MAIN(269)] & 0x07) | ((uint8_t)reverbType << 3));
     }
     out[MAIN(275)] = (uint8_t)((out[MAIN(275)] & ~0x10) | ((normalized[kSn2ParamPanEffects] > 0.5) ? 0x10 : 0));
-    out[MAIN(237)] = (uint8_t)((out[MAIN(237)] & ~0x04) | ((normalized[kSn2ParamOneShot] > 0.5) ? 0x04 : 0));
+    long chorusType = lround(fmin(1.0, fmax(0.0, normalized[kSn2ParamChorusType])) * 4.0);
+
+    if ((base == NULL) || (chorusType != lround(was[kSn2ParamChorusType] * 4.0))) {   // the last two are the extra dump's
+        out[EXTRA(57)] = (uint8_t)((chorusType > 2) ? (chorusType - 2) : 0);
+        out[MAIN(275)] = (uint8_t)((out[MAIN(275)] & ~0x03) | ((chorusType > 2) ? 1 : chorusType));
+    }
+    out[EXTRA(56)] = (uint8_t)((out[EXTRA(56)] & ~0x02) | ((normalized[kSn2ParamChorusWheelMode] > 0.5) ? 0x02 : 0));
+    out[MAIN(237)] = (uint8_t)((out[MAIN(237)] & ~0x0E) | ((normalized[kSn2ParamConstantGate] > 0.5) ? 0x08 : 0) | ((normalized[kSn2ParamOneShot] > 0.5) ? 0x04 : 0) | ((normalized[kSn2ParamSameVoice] > 0.5) ? 0x02 : 0));
     out[FADE_AT]   = (uint8_t)((out[FADE_AT] & ~0x3F) | ((normalized[kSn2ParamOscsBypass] > 0.5) ? 0x20 : 0) | ((normalized[kSn2ParamLfo1Fade] > 0.5) ? 0x08 : 0) | ((normalized[kSn2ParamLfo2Fade] > 0.5) ? 0x10 : 0)
                                | ((normalized[kSn2ParamFm13] > 0.5) ? 0x01 : 0) | ((normalized[kSn2ParamFm23] > 0.5) ? 0x02 : 0) | ((normalized[kSn2ParamFmNoise] > 0.5) ? 0x04 : 0));
 
@@ -602,11 +675,10 @@ void sn2_patch_to_single(const double normalized[kSn2ParamCount], const uint8_t 
 
     for (int o = 0; o < 3; o++) {   // notes §8: the shape, unless the program's own type plays as it
         static const uint32_t kShape[3] = {kSn2ParamOscShape, kSn2ParamOsc2Shape, kSn2ParamOsc3Shape};
-        static const uint8_t  kType[3]  = {OSC_SAW, OSC_SQUARE, OSC_DOUBLE_SAW};
-        long                  shape     = lround(fmin(1.0, fmax(0.0, normalized[kShape[o]])) * 2.0);
+        long                  shape     = lround(fmin(1.0, fmax(0.0, normalized[kShape[o]])) * (SHAPES - 1));
 
-        if ((base == NULL) || (shape != lround(was[kShape[o]] * 2.0))) {
-            out[MAIN(22 + (34 * o))] = (uint8_t)(kType[shape] + (10 * o));
+        if ((base == NULL) || (shape != lround(was[kShape[o]] * (SHAPES - 1)))) {
+            out[MAIN(22 + (34 * o))] = (uint8_t)(kShapeType[shape] + (10 * o));
         }
     }
 
@@ -624,9 +696,11 @@ void sn2_patch_to_single(const double normalized[kSn2ParamCount], const uint8_t 
         out[MAIN(243)] = (normalized[kSn2ParamArpKeysync] > 0.5) ? 74 : 75;
     }
 
-    if ((base == NULL) || ((normalized[kSn2ParamEnvTrigger] > 0.5) != (was[kSn2ParamEnvTrigger] > 0.5))) {
-        out[MAIN(235)] = (normalized[kSn2ParamEnvTrigger] > 0.5) ? 32 : 34;
+    if ((base == NULL) || ((normalized[kSn2ParamArpTranspose] > 0.5) != (was[kSn2ParamArpTranspose] > 0.5))) {
+        out[MAIN(251)] = (normalized[kSn2ParamArpTranspose] > 0.5) ? 92 : 93;
     }
+    out[MAIN(209)] = (uint8_t)((out[MAIN(209)] & ~0x20) | ((normalized[kSn2ParamArpConstant] > 0.5) ? 0x20 : 0));
+    out[MAIN(249)] = (uint8_t)((out[MAIN(249)] & ~0x01) | ((normalized[kSn2ParamArpMute] > 0.5) ? 0x01 : 0));
 
     for (size_t i = 0; (base == NULL || strcmp(wasName, (name != NULL) ? name : "") != 0) && (i < SN2_SINGLE_NAME_LENGTH); i++) {
         char c = (i < len) ? name[i] : ' ';

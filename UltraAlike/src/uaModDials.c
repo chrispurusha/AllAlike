@@ -22,29 +22,48 @@
 
 #include "uaModDials.h"
 
+#define MORPH_FLAT    (64)   // notes §5: what the morph dials show for a voice with no filter
 #define COUNT(a)    ((int)(sizeof(a) / sizeof((a)[0])))
 
 // notes §2: E-mu's own numbers and names
-static const int  kFilterTypes[]       = {0x00, 0x01, 0x02};
-const char *const gUaFilterTypeNames[] = {"4-Pole LP", "2-Pole LP", "6-Pole LP", "Other"};
+static const int  kFilterTypes[]       = {
+    0x00, 0x01, 0x02, 0x08, 0x09, 0x10, 0x11, 0x12, 0x20, 0x21, 0x22, 0x40, 0x41, 0x42, 0x48, 0x50, 0x51, 0x60, 0x61, 0x62, 0x68, 0x7F,
+};
+const char *const gUaFilterTypeNames[] = {
+    "4 Pole LP",     "2 Pole LP",    "6 Pole LP",     "2nd Ord HP", "4th Ord HP", "2nd Ord BP", "4th Ord BP",   "Contrary BP",
+    "Swept EQ 1oct", "Swept EQ 2>1", "Swept EQ 3>1",  "Phaser 1",   "Phaser 2",   "Bat-Phaser", "Flanger Lite", "Vocal Ah-Ay-Ee","Vocal Oo-Ah",
+    "Dual EQ Morph", "2EQ+LP Morph", "2EQ Morph+Exp", "Peak/Shelf", "No Filter",  "Other",
+};
 const char *const gUaLfoShapeNames[]   = {
     "Random",  "Triangle",  "Sine",      "Sawtooth", "Sqr 50%",  "Sqr 33%", "Sqr 25%",  "Sqr 16%",  "Sqr 12%",
     "Octaves", "Fifth+Oct", "Sus4 Trip", "Neener",   "Sine 1,2", "Sine135", "Sine+Nse", "Hemi-qvr", "Other",
 };
 const char *const gUaLfoSyncNames[]    = {"Key Sync", "Free Run"};
-static const int  kSources[]           = {0, 8, 9, 10, 11, 12, 16, 17, 18, 80, 81, 82, 88, 89, 90, 96, 97, 104, 105, 106, 107, 108, 109, 160};
+static const int  kSources[]           = {
+    0,     4,   8,   9,  10,  11,  12,  14,  16,  17,  18,  20,  21,  22,  26,  32,  33,  34,  35,  36,
+    37,   48,  72,  73,  74,  80,  81,  82,  88,  89,  90,  96,  97,  98,  99, 100, 101, 104, 105, 106,
+    107, 108, 109, 144, 145, 146, 147, 148, 149, 160, 161, 162, 163, 164, 165, 166, 167,
+};
 const char *const gUaCordSourceNames[] = {
-    "Off",   "Key+",  "Key~",  "Vel+",  "Vel~",  "Vel<",  "PitWl",  "ModWl", "Press",  "FEnv+", "FEnv~", "FEnv<", "AEnv+",
-    "AEnv~", "AEnv<", "Lfo1~", "Lfo1+", "Lfo2~", "Lfo2+", "Lag0in", "Lag0",  "Lag1in", "Lag1",  "DC",    "Other",
+    "Off",   "XfdRnd", "Key+",  "Key~",   "Vel+",     "Vel~",     "Vel<",   "Gate",   "PitWl",   "ModWl",
+    "Press", "MidiA",  "MidiB", "FtSw1",  "MidiVl",   "MidiC",    "MidiD",  "MidiE",  "MidiF",   "MidiG",
+    "MidiH", "KeyGld", "VEnv+", "VEnv~",  "VEnv<",    "FEnv+",    "FEnv~",  "FEnv<",  "AEnv+",   "AEnv~",
+    "AEnv<", "Lfo1~",  "Lfo1+", "White",  "Pink",     "Rand1",    "Rand2",  "Lfo2~",  "Lfo2+",   "Lag0in",
+    "Lag0",  "Lag1in", "Lag1",  "Clk2/1", "Clk1/1",   "Clk1/2",   "Clk1/4", "Clk1/8", "Clk1/16", "DC",
+    "Sum",   "Switch", "Abs",   "Diode",  "FlipFlop", "Quantize", "Gain4x", "Other",
 };
 static const int  kDests[]             = {
-    0,    47,  48,  56,  57,  64,  65,  72,  73,  74,  75,  80,  81,  82,  83,  88,  89,  90, 91, 106, 108,
-    168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185,
+    0,     8,  47,  48,  50,  51,  52,  56,  57,  64,  65,  66,  72,  73,  74,  75,  80,  81,  82,  83,
+    86,   88,  89,  90,  91,  94,  96,  97, 104, 105, 106, 108, 161, 162, 163, 164, 165, 166, 167, 168,
+    169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185,
 };
 const char *const gUaCordDestNames[]   = {
-    "Off",     "FinePtch", "Pitch",   "FilFreq", "FilRes",  "AmpVol",  "AmpPan",  "VEnvRts", "VEnvAtk", "VEnvDcy", "VEnvRls",
-    "FEnvRts", "FEnvAtk",  "FEnvDcy", "FEnvRls", "AEnvRts", "AEnvAtk", "AEnvDcy", "AEnvRls", "Lag0in",  "Lag1in",
-    "C00Amt",  "C01Amt",   "C02Amt",  "C03Amt",  "C04Amt",  "C05Amt",  "C06Amt",  "C07Amt",  "C08Amt",  "C09Amt",  "C10Amt", "C11Amt","C12Amt", "C13Amt", "C14Amt", "C15Amt", "C16Amt", "C17Amt", "Other",
+    "Off",      "KeySust", "FinePtch", "Pitch",   "ChrsAmt", "ChrsITD",  "SStart",   "FilFreq",  "FilRes",  "AmpVol",
+    "AmpPan",   "AmpXfd",  "VEnvRts",  "VEnvAtk", "VEnvDcy", "VEnvRls",  "FEnvRts",  "FEnvAtk",  "FEnvDcy", "FEnvRls",
+    "FEnvTrig", "AEnvRts", "AEnvAtk",  "AEnvDcy", "AEnvRls", "AEnvTrig", "Lfo1Rt",   "Lfo1Trig", "Lfo2Rt",  "Lfo2Trig",
+    "Lag0in",   "Lag1in",  "Sum",      "Switch",  "Abs",     "Diode",    "FlipFlop", "Quantize", "Gain4x",  "C00Amt",
+    "C01Amt",   "C02Amt",  "C03Amt",   "C04Amt",  "C05Amt",  "C06Amt",   "C07Amt",   "C08Amt",   "C09Amt",  "C10Amt",
+    "C11Amt",   "C12Amt",  "C13Amt",   "C14Amt",  "C15Amt",  "C16Amt",   "C17Amt",   "Other",
 };
 _Static_assert(COUNT(gUaFilterTypeNames) == UA_FILTER_TYPES && COUNT(kFilterTypes) + 1 == UA_FILTER_TYPES, "filter list");
 _Static_assert(COUNT(gUaLfoShapeNames) == UA_LFO_SHAPES, "shape list");
@@ -79,6 +98,10 @@ bool ua_mod_dials_equal(const tUaModDials * a, const tUaModDials * b) {
     size_t from = offsetof(tUaModDials, filterType);
 
     return (a->set == b->set) && (memcmp(&a->filterType, &b->filterType, sizeof(tUaModDials) - from) == 0);
+}
+
+int ua_filter_type_of_step(int step) {
+    return ((step >= 0) && (step < (int)COUNT(kFilterTypes))) ? kFilterTypes[step] : 0x7F;
 }
 
 void ua_mod_dials_from_zone(const tEmuZone * zone, tUaModDials * out) {
@@ -116,6 +139,16 @@ void ua_mod_dials_from_zone(const tEmuZone * zone, tUaModDials * out) {
         out->lag[l]          = clamp(zone->lag[l], 0, 15);
     }
 
+    for (int m = 0; m < EMU_MORPHS; m++) {
+        out->morph[m] = zone->filter.present ? zone->filter.morph[m] : MORPH_FLAT;
+    }
+
+    out->chorus      = zone->start.chorusAmount;   // notes §5
+    out->chorusWidth = zone->start.chorusWidth + 128;
+    out->chorusDelay = zone->start.chorusDelay;
+    out->startOffset = zone->start.startOffset;
+    out->glide       = zone->start.glideRate;
+
     for (int c = 0; c < EMU_CORDS; c++) {
         out->cordSource[c] = index_of(kSources, COUNT(kSources), zone->cord[c].source);
         out->cordDest[c]   = index_of(kDests, COUNT(kDests), zone->cord[c].destination);
@@ -126,9 +159,19 @@ void ua_mod_dials_from_zone(const tEmuZone * zone, tUaModDials * out) {
 void ua_mod_dials_apply(tEmuZone * zone, const tUaModDials * dials, const tUaModDials * ref) {
     tEmuEnvelope * env[UA_MOD_ENVS] = {&zone->filterEnv, &zone->auxEnv};
 
-    zone->filter.type = (uint8_t)chosen(zone->filter.type, dials->filterType, ref->filterType, kFilterTypes, COUNT(kFilterTypes));
-    zone->filter.freq = (uint8_t)clamp(zone->filter.freq + dials->freq - ref->freq, 0, 255);
-    zone->filter.q    = (uint8_t)clamp(zone->filter.q + dials->q - ref->q, 0, 127);
+    zone->filter.type        = (uint8_t)chosen(zone->filter.type, dials->filterType, ref->filterType, kFilterTypes, COUNT(kFilterTypes));
+    zone->filter.freq        = (uint8_t)clamp(zone->filter.freq + dials->freq - ref->freq, 0, 255);
+    zone->filter.q           = (uint8_t)clamp(zone->filter.q + dials->q - ref->q, 0, 127);
+
+    for (int m = 0; m < EMU_MORPHS; m++) {
+        zone->filter.morph[m] = (uint8_t)clamp(zone->filter.morph[m] + dials->morph[m] - ref->morph[m], 0, 127);
+    }
+
+    zone->start.chorusAmount = (uint8_t)clamp(zone->start.chorusAmount + dials->chorus - ref->chorus, 0, 127);   // notes §5
+    zone->start.chorusWidth  = (int8_t)clamp(zone->start.chorusWidth + dials->chorusWidth - ref->chorusWidth, -128, 0);
+    zone->start.chorusDelay  = (int8_t)clamp(zone->start.chorusDelay + dials->chorusDelay - ref->chorusDelay, -32, 32);
+    zone->start.startOffset  = (uint8_t)clamp(zone->start.startOffset + dials->startOffset - ref->startOffset, 0, 127);
+    zone->start.glideRate    = (uint8_t)clamp(zone->start.glideRate + dials->glide - ref->glide, 0, 127);
 
     for (int e = 0; e < UA_MOD_ENVS; e++) {
         if (!env[e]->present || env[e]->seconds) {   // notes §4: an empty envelope for the dials to fill

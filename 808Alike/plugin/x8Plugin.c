@@ -96,6 +96,7 @@ static const tSynthLibParam gParams[kParamCount] = {
     DIAL(kCpGain,        "CP Gain",        "Gain",                          128), DIAL(kChGain,               "CH Gain",        "Gain",                                                                              128),
     DIAL(kOhGain,        "OH Gain",        "Gain",                          128), DIAL(kCyGain,               "CY Gain",        "Gain",                                                                              128),
     DIAL(kCbGain,        "CB Gain",        "Gain",                          128),
+    LIST(kAntiAlias,     "Anti-alias",     "AA",                               1,                         1),
 };
 
 _Static_assert(kCbR45 == kBdC41 + eTcParts - 1, "the CIRCUIT dials follow eTcPart");
@@ -185,13 +186,14 @@ typedef struct {
     tX8Engine       engine;
     _Atomic double  values[kParamCount];
     bool            rateOk;
-    tSlLevels       levels;                                 // notes §5: the main output
-    tSynthLibLevels own[X8_VOICES];                         // and each voice's
+    tFxRamp         gain;           // notes §2
+    tSlLevels       levels;         // notes §5: the main output
+    tSynthLibLevels own[X8_VOICES]; // and each voice's
     float           meterBuf[2 * X8_VOICES][METER_FRAMES];
-    tDsPlug         seq;                                    // notes §8
-    tDrRand         rand;                                   // notes §9: the editor's
-    atomic_int      recall;                                 // notes §7: a program change's slot + 1, 0 none
-    atomic_int      presetSlot[2];                          // 1-based, 0 none
+    tDsPlug         seq;            // notes §8
+    tDrRand         rand;           // notes §9: the editor's
+    atomic_int      recall;         // notes §7: a program change's slot + 1, 0 none
+    atomic_int      presetSlot[2];  // 1-based, 0 none
 } tX8Synth;
 
 static const uint8_t      kTrackKeys[X8_TRACKS] = X8_TRACK_KEYS;
@@ -290,6 +292,10 @@ static double level_gain(double n) {   // notes §2: 0 dB at 180, +6 dB at the t
     return x * x;
 }
 
+static float master_gain(tX8Synth * s) {
+    return (float)level_gain(value(s, kVolume)) * synthlib_headroom_gain(list_value(s, kHeadroom));
+}
+
 static void * x8_create(const tSynthLibPluginDesc * desc) {
     tX8Synth * s = calloc(1, sizeof(tX8Synth));
 
@@ -302,6 +308,7 @@ static void * x8_create(const tSynthLibPluginDesc * desc) {
         atomic_store(&s->values[i], desc->params[i].defaultNormalized);
     }
 
+    fx_ramp_at(&s->gain, master_gain(s));
     s->rateOk = true;
     levels_init(s, 48000.0);
     dsq_init(&s->seq, X8_TRACKS);
@@ -459,6 +466,7 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     x8_accent(&s->engine, value(s, kAccent));
     x8_sample_sets(&s->engine, list_value(s, kSampleSets) == 1);
+    x8_antialias(&s->engine, list_value(s, kAntiAlias) == 1);
     recall_program(s);
     circuit_block(s);
     sequencer_block(s, transport, frames);
@@ -469,11 +477,20 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 
     x8_render(&s->engine, out[0], out[1], own, (frames <= METER_FRAMES) ? meter : NULL, frames);
-    float      gain = (float)level_gain(value(s, kVolume)) * synthlib_headroom_gain(list_value(s, kHeadroom));
+    float      gain = master_gain(s);
+    tFxRamp    from = s->gain;   // notes §2: Volume and Headroom glide too
 
-    for (uint32_t c = 0; (gain != 1.0f) && (c < numOut); c++) {
+    fx_ramp_to(&from, gain, s->engine.glide);
+
+    for (uint32_t c = 0; ((gain != 1.0f) || (from.left > 0)) && (c < numOut); c++) {
+        tFxRamp at = from;
+
         for (uint32_t i = 0; (out[c] != NULL) && (i < frames); i++) {
-            out[c][i] *= gain;
+            out[c][i] *= fx_ramp(&at);
+        }
+
+        if (c == 0) {
+            s->gain = at;
         }
     }
 
@@ -621,7 +638,7 @@ static bool x8_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
-    if ((id == kSampleSets) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X8_TRACKS))) {
+    if ((id == kSampleSets) || (id == kAntiAlias) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X8_TRACKS))) {
         snprintf(out, len, "%s", (n >= 0.5) ? "On" : "Off");
         return true;
     }
@@ -676,6 +693,7 @@ static const tSynthLibPluginDesc gDescriptor             = {
     .isInstrument       = true,
     .wantsMidiIn        = true,   // without it Live refuses an instrument: "no valid event input bus"
     .wantsTransport     = true,   // notes §8: the sequencer follows the host
+    .wantsBypass        = true,
     .vst3SubCategory    = "Instrument|Drum",
     .inputs             = NULL,
     .numInputs          =                                       0,

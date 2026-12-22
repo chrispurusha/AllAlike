@@ -95,3 +95,9 @@ edge half made, and a declick taking its jump from that half value lets the othe
 on, the edge is made and the whole jump is the reset's. The cycle count goes back to 0 and a synced slave is neither
 held nor about to hold (`held`, `syncHold`, `wrapped` cleared). It leaves the toggle flip (§12), which belongs to the
 period and not the note, and the Voyager's Wave state (§13). Only vyPlugin's Osc Reset calls it (vyPlugin notes §126).
+
+## 16. 1-2 Sync's restart (2026-12-22)
+`vy_dco_sync()` is called before osc 2's next sample when osc 1's edge falls between that sample and the one after,
+`since` samples before the latter. The oscillator then gives the two samples with the edge corrected (vyVco notes §7) and
+goes on from the start of its cycle. It used to jump one sample early, uncorrected, and to place the edge by osc 1's rate
+without 3-1 FM. Only the Voyager's oscillator has it; OSC3 SYNC keeps §8.

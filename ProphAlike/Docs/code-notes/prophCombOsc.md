@@ -73,6 +73,11 @@ EG 1 at +39) was 30 dB under the reference with empty lines and is within 3 dB p
 Its glides then go from the rest words to the note's, as the instrument's do. A note that retriggers a playing
 voice keeps both lines and glides.
 
+The run is only as long as the loop needs to come within 60 dB of full, 4800 frames at most, and notes struck together
+share a budget (two whole runs, refilled at four frames a sample played; 512 frames each when it is spent), since a
+chord's worth in one small block could overrun it (2026-12-22). A single note always has its whole run, and the input
+wave starts where a whole run would have left it.
+
 A program whose comb rests at Feedback 99 lets nothing in at rest either; what the instrument plays then is what its
 comb kept from the program before, which is not modelled.
 

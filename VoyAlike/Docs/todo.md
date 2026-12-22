@@ -59,8 +59,6 @@ One line per item.
 - Hardware link, Backup, Store to Slot and the sound format still speak the Pulse 2 (vyHardware notes, vyPatch notes §10); the MIDI channel pref is still `pulse2Channel`
 
 ## Build
-- 1-2 Sync's restart is not band-limited (vyPlugin notes §101)
-- 1-2 Sync and 3-1 FM switches on the panel (the parameters exist, appended)
 - Replace the inherited engine part by part: filter and oscillators done (design §5, §7)
 - IDEA (owner 2026-12-21): an Analogue filter option, the Voyager's ladder filters by circuit emulation, beside today's fitted ladder; the same file as G2Alike's engine-only Voyager filter module (G2AlikeMaths, as ModAlike uses it), checked against the captures
 - 14-bit dials beyond Cutoff, Resonance and Wave as each law is measured

@@ -6,8 +6,11 @@ Phase runs -1..1. A saw is that ramp multiplied by a curve (§4) of the distance
 ## 2. Stretch
 How many curve points a unit of distance covers, and so how wide the edge is: the lower of a limit set by pitch and one set by Soften. Both are a count of octaves read in straight lines, 64 x 2^w (1 + f) less 15 for a square and 30 for anything else, whole numbers: Soften's is (dial x 128/127 - 2)/16 octaves, the pitch's 6 - log2(increment / 0.0071649). Exact at every Soften from 0 to 127 and every note from 40 to 112 against the fixed path's own word (2026-11-22; the fit before was 29 for 45 at Soften 0, which took 2.5 dB off a square and up to 8 dB off its third harmonic).
 
-## 3. Not built
-The audio inputs.
+## 3. The audio inputs (2026-12-22)
+A shape of IN 1 or IN 2 puts the side-chain's left or right in the oscillator's place. As the instrument has it, the
+input replaces the wave after the window, so pitch, Soften, Width, Sync and Formant Width do nothing to it; Level, the
+ring modulators, FM on Osc 3 and the filter take it as they would the wave. Full scale in is twice a saw's peak.
+FLOAT against FIXED on eight settings (each oscillator, both inputs, driven, ring, FM): level within 0.03-0.16 dB.
 
 ## 4. The edge curve
 Calculated when an instance starts, in three parts fitted to measurements. The rise to point 128 is a sum of sines. To point 768 it is a level of 0.82 with a ripple of period 64 points, its size falling as 0.036 + 5/i. The last part fades that ripple out. Together within about 0.0003 rms of the measured curve.

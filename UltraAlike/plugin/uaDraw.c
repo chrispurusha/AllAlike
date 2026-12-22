@@ -45,6 +45,7 @@
 #include "uaEnvelope.h"
 #include "uaMenu.h"
 #include "uaParams.h"
+#include "uaEosFx.h"
 #include "uaPrefs.h"
 #include "uaVoice.h"
 
@@ -73,7 +74,7 @@
 #define PAGE_TAB_Y             (WAVE_Y + WAVE_H + 6.0)  // notes §22: the page tabs, under the waveform
 #define PAGE_TAB_H             (14.0)                   // notes §22: as Pulse2Alike's tabs
 #define PAGE_TAB_PAD           (4.0)                    // either side of a title
-#define MAX_PAGE_TABS          (8)
+#define MAX_PAGE_TABS          (9)
 #define PAGE_Y                 (PAGE_TAB_Y + PAGE_TAB_H + 14.0)
 #define CONTROL_W              (50.0)      // twelve controls across the first row
 #define MAX_FOLDER_FILES       (4096)
@@ -128,6 +129,13 @@ void ua_draw_set_pages(const tUaPage * pages, uint32_t count) {
     gPageCount = count;
 }
 
+// uaPlugin notes §27: the page's dials edit the shown layer; GLOBAL, the last page, the plug-in's own settings
+static void bind_dials(void) {
+    bool global = (gPageCount > 0) && (gPage == gPageCount - 1);
+
+    synthlib_panel_ui_set_param_base(global ? 0 : (uint32_t)gLayer * UA_LAYER_STRIDE);
+}
+
 // notes §22: the page shown, its sections SynthLib's to lay out
 static void select_page(uint32_t page) {
     gPage = (page < gPageCount) ? page : 0;
@@ -135,6 +143,7 @@ static void select_page(uint32_t page) {
     if (gPageCount > 0) {
         synthlib_panel_ui_set_sections(gPages[gPage].sections, gPages[gPage].count);
     }
+    bind_dials();
 }
 
 int ua_draw_layer(void) {
@@ -143,7 +152,7 @@ int ua_draw_layer(void) {
 
 static void select_layer(int layer) {
     gLayer = layer;
-    synthlib_panel_ui_set_param_base((uint32_t)layer * UA_LAYER_STRIDE);
+    bind_dials();
 }
 
 void ua_draw_set_mouse(double x, double y) {
@@ -474,9 +483,11 @@ static void draw_sample_bar(void) {
 
     // notes §22: one tab a page, the shown one lit - each as wide as its title at the tab's height, as Pulse2Alike's
     double tabX = MARGIN_X;
+    double even = ((UA_CANVAS_W - (2.0 * MARGIN_X) + TAB_GAP - (2.0 * DRAW_BUTTON_MARGIN)) / gPageCount) - TAB_GAP;   // sharing the width, as the other Alikes' do
 
     for (uint32_t p = 0; (p < gPageCount) && (p < MAX_PAGE_TABS); p++) {
-        double w      = get_text_width(gPages[p].title, PAGE_TAB_H, eNoCache) + (2.0 * (DRAW_BUTTON_MARGIN + PAGE_TAB_PAD));
+        double textW  = get_text_width(gPages[p].title, PAGE_TAB_H, eNoCache);
+        double w      = fmax(even, textW + (2.0 * (DRAW_BUTTON_MARGIN + PAGE_TAB_PAD)));
         tRgb   colour = held_colour(&gPageTab[p], (p == gPage) ? (tRgb)RGB_GREEN_ON : (tRgb)RGB_GREY_7);
 
         gPageTab[p] = (tRectangle){{
@@ -487,7 +498,7 @@ static void draw_sample_bar(void) {
         };
         draw_button(mainArea, gPageTab[p], "", colour);
         set_rgb_colour(contrasting_text_colour(colour));
-        render_text(mainArea, (tRectangle){{tabX + DRAW_BUTTON_MARGIN + PAGE_TAB_PAD, PAGE_TAB_Y + DRAW_BUTTON_MARGIN}, {0.0, PAGE_TAB_H}}, gPages[p].title);
+        render_text(mainArea, (tRectangle){{tabX + DRAW_BUTTON_MARGIN + ((w - textW) / 2.0), PAGE_TAB_Y + DRAW_BUTTON_MARGIN}, {0.0, PAGE_TAB_H}}, gPages[p].title);
         tabX       += w + TAB_GAP;
     }
 
@@ -1012,8 +1023,37 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
     return ua_param_active(paramId, values);
 }
 
+static bool shown(void * user, const tSynthLibSection * section, const double * values) {
+    (void)user;
+    return ua_section_shown(section, values);
+}
+
+static void set_step(void * user, uint32_t id, int step) {
+    synthlib_panel_ui_edit(user, ((uint32_t)gLayer * UA_LAYER_STRIDE) + id, (double)step / gUaParams[id].stepCount);
+}
+
+// uaEosFx notes §5: an effect picked from its list comes with its own settings, as on the instrument
+static void chose(void * user, uint32_t paramId, int32_t step) {
+    int a, b, c;
+
+    if (paramId == kUaParamFxAType) {
+        ua_eos_fx_a_defaults(step, &a, &b);
+        set_step(user, kUaParamFxADecay, a);
+        set_step(user, kUaParamFxADamp, b);
+    } else if (paramId == kUaParamFxBType) {
+        ua_eos_fx_b_defaults(step, &a, &b, &c);
+        set_step(user, kUaParamFxBFeedback, a);
+        set_step(user, kUaParamFxBRate, b);
+        set_step(user, kUaParamFxBDelay, c);
+    }
+}
+
 static bool value_text(void * user, uint32_t paramId, const double * values, char * out, size_t len) {
     (void)user;
+
+    if (ua_param_text_with(paramId, values, out, len)) {   // uaParams notes §21
+        return true;
+    }
     ua_param_text(paramId, values[paramId], out, len);
 
     if ((paramId == kUaParamEnd) && have_host() && (gHost->sample(gUser, gLayer) != NULL)) {
@@ -1186,13 +1226,15 @@ static const tSynthLibPanelUi gPanelUi = {
     .canvasWidth        = UA_CANVAS_W,
     .controlWidth       = CONTROL_W,
     .sectionsTop        = PAGE_Y,
+    .cards              = true,
+    .fitChoices         = true,
     .dimmedRefusesEdits = true,        // notes §4: greyed does nothing in this mode
     .menuBar            = gUaMenuBar,
     .tick               = update_tick,
     .envSeconds         = env_seconds,
     .hooks              = {
-        .drawBefore = draw_before, .drawHeading     = draw_heading, .press = press, .release = release, .key = key,
-        .lit        = lit,         .text            = value_text,
+        .drawBefore = draw_before, .drawHeading     = draw_heading, .press   = press, .release = release, .key = key,
+        .lit        = lit,         .text            = value_text,   .shown   = shown, .chose   = chose,
     },
 };
 

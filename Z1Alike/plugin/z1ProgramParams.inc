@@ -8,7 +8,7 @@
     {kZ1PThresholdVelocity, "Threshold Velocity", "Thr Vel", eSynthLibUnitGeneric, 1.0, 127.0, 0, 126, SYNTHLIB_MIDI_NONE, 0},
     {kZ1PAboveBelow, "Above/Below", "Abv/Blw", eSynthLibUnitIndexed, 0.0, 1.0, 0, 1, SYNTHLIB_MIDI_NONE, LIST},
     {kZ1PScaleKey, "Scale Key", "Key", eSynthLibUnitIndexed, 0.0, 11.0, 0, 11, SYNTHLIB_MIDI_NONE, LIST},
-    {kZ1PScaleType, "Scale Type", "Scale", eSynthLibUnitGeneric, 0.0, 15.0, 0, 15, SYNTHLIB_MIDI_NONE, 0},
+    {kZ1PScaleType, "Scale Type", "Scale", eSynthLibUnitIndexed, 0.0, 10.0, 0, 10, SYNTHLIB_MIDI_NONE, LIST},
     {kZ1PRandomPitchIntensity, "Random Pitch Intensity", "Random", eSynthLibUnitGeneric, 0.0, 99.0, 0, 99, SYNTHLIB_MIDI_NONE, 0},
     {kZ1PEG1StartLevel, "EG1 Start Level", "Start", eSynthLibUnitGeneric, -99.0, 99.0, 198.0 / 198, 198, SYNTHLIB_MIDI_NONE, 0},
     {kZ1PEG1AttackTime, "EG1 Attack Time", "Attack", eSynthLibUnitGeneric, 0.0, 99.0, 20.0 / 99, 99, SYNTHLIB_MIDI_NONE, 0},

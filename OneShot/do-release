@@ -8,6 +8,7 @@
 #   ./do-release minor     V0.1.0-beta.1 -> V0.2.0-beta.1
 #   ./do-release major     V0.1.0-beta.1 -> V1.0.0-beta.1
 #   ./do-release final     V0.1.0-beta.1 -> V0.1.0
+# From a finished version, patch, minor and major give a finished one: V1.1.1 -> V1.1.2, V1.2.0, V2.0.0.
 #   ./do-release 0.1.0-beta.1   a version as given (the first release: there is no tag yet)
 #   ./do-release           reuse the newest tag (rebuild an old release)
 #
@@ -53,15 +54,16 @@ case "$ARG_BUMP" in
         BETA=$match[5]
 
         case "$ARG_BUMP" in
-            major) (( MAJOR++ )); MINOR=0; PATCH=0; BETA=1 ;;
-            minor) (( MINOR++ ));          PATCH=0; BETA=1 ;;
-            patch) (( PATCH++ ));                   BETA=1 ;;
+            major) MAJOR=$(( MAJOR + 1 )); MINOR=0; PATCH=0; BETA=${BETA:+1} ;;
+            minor) MINOR=$(( MINOR + 1 ));          PATCH=0; BETA=${BETA:+1} ;;
+            patch) PATCH=$(( PATCH + 1 ));                   BETA=${BETA:+1} ;;
             beta)
                 if [[ -z $BETA ]]; then
-                    echo "error: '$LATEST' has no -beta.n to bump; use 'patch' to start a new beta series." >&2
+                    echo "error: '$LATEST' is finished, so it has no -beta.n to bump. For the next release use patch, minor or major;" >&2
+                    echo "       to start a beta series, give its first version, such as $MAJOR.$MINOR.$(( PATCH + 1 ))-beta.1." >&2
                     exit 1
                 fi
-                (( BETA++ ))
+                BETA=$(( BETA + 1 ))
                 ;;
             final) BETA="" ;;
         esac
@@ -136,14 +138,12 @@ mkdir -p "$STAGE"
 cp -R "$VST3" "$AU" "$STAGE/"
 cp LICENSE "$STAGE/LICENSE.txt"
 
-# THIRD_PARTY.md: FreeType (statically linked, FTL - the credit below is mandatory), the VST3 SDK (MIT - its
-# notice travels with the binary) and Rubber Band (GPL v2 or later - its COPYING travels with it). A release
-# without them stops.
+# THIRD_PARTY.md: FreeType (statically linked, FTL - the credit below is mandatory) and the VST3 SDK (MIT - its
+# notice travels with the binary). A release without them stops.
 FTL="../../SynthLib/ThirdParty/freetype/docs/FTL.TXT"
 VST3_LICENSE="${VST3_SDK:-$HOME/Documents/vst3sdk}/LICENSE.txt"
-RUBBERBAND_LICENSE="../../SynthLib/ThirdParty/rubberband/COPYING"
 
-for f in "$FTL" "$VST3_LICENSE" "$RUBBERBAND_LICENSE"; do
+for f in "$FTL" "$VST3_LICENSE"; do
     if [[ ! -f $f ]]; then
         echo "error: $f is missing - a release must carry it (THIRD_PARTY.md)." >&2
         exit 1
@@ -152,7 +152,6 @@ done
 mkdir -p "$STAGE/Licences"
 cp "$FTL" "$STAGE/Licences/FreeType FTL.txt"
 cp "$VST3_LICENSE" "$STAGE/Licences/VST3 SDK LICENSE.txt"
-cp "$RUBBERBAND_LICENSE" "$STAGE/Licences/Rubber Band COPYING.txt"
 
 cat > "$STAGE/Read Me First.txt" <<EOF
 OneShot $VERSION_CLEAN
@@ -190,9 +189,8 @@ LICENCE
 GPL version 3 - see LICENSE.txt.
 
 Portions of this software are copyright (C) The FreeType Project (www.freetype.org). All rights reserved.
-This software is based in part on the work of the FreeType Team. Time-stretching uses the Rubber Band
-Library, copyright 2007-2024 Particular Programs Ltd., under the GPL (version 2 or later). Their licences,
-and the VST3 SDK's, are in the Licences folder.
+This software is based in part on the work of the FreeType Team. Its licence, and the VST3 SDK's, are in
+the Licences folder.
 EOF
 
 DMG="$DIST/OneShot-$VERSION_CLEAN.dmg"

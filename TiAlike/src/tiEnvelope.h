@@ -62,6 +62,14 @@ typedef struct {
     bool        started;
 } tTiEnv;
 
+// notes §8: the input follower's part of an envelope - it shares the envelope's level word
+typedef struct {
+    int64_t  smooth;  // the level after Attack, a word
+    int64_t  peak;    // the loudest group of eight since the last update
+    double   sum;     // the group being counted
+    uint32_t count;
+} tTiFollower;
+
 // The panel's 0..127 for Attack, Decay, Sustain, Sustain Time (64 holds) and Release
 void ti_env_shape(double attack, double decay, double sustain, double sustainTime, double release, double sampleRate, bool amplifier, tTiEnvShape * shape);
 bool ti_env_update_due(const tTiEnv * env, const tTiEnvShape * shape, uint32_t frame);
@@ -71,6 +79,10 @@ double ti_env_sustain_level(double dial);                                       
 double ti_env_mix_level(double dial);                                                                                                                             // notes §4a
 void ti_env_gate(tTiEnv * env, bool on);                                                                                                                          // on: attack from where it is; off: release
 double ti_env_next(tTiEnv * env, const tTiEnvShape * shape);                                                                                                      // one sample on
+
+// notes §8: frames of input in, the level a filter envelope would have at their end; shape must be a fixed one, and
+// exact keeps the instrument's own noise while the envelope decays
+double ti_env_follow(tTiEnv * env, tTiFollower * f, const tTiEnvShape * shape, const float * in, uint32_t frames, bool exact);
 
 static inline bool ti_env_idle(const tTiEnv * env) {
     return env->stage == eTiEnvIdle;

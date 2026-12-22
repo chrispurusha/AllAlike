@@ -301,19 +301,26 @@ enum {
     kTiParamB5ArpNoteLength,
     kTiParamB6ArpSwing,
     kTiParamB17ArpClock,
-    kTiParamAntiAlias,           // tiOsc notes §9: Global, after the rest so no saved id moves
-    kTiParamSameNote,            // tiVoices notes §34: Global, Stack or Piano
-    kTiParamHeadroom,            // tiPlugin notes §14: Global, the output 6 dB down or at the instrument's level
-    kTiParamTails,               // tiPlugin notes §19: Global, the old sound plays out across a change of sound
-    kTiParamPressureMode,        // tiPlugin notes §20: Global, Channel, Poly or MPE
-    kTiParamMpePressure,         // tiPlugin notes §20: channels 2-16's pressure, hidden, one each
+    kTiParamAntiAlias,    // tiOsc notes §9: Global, after the rest so no saved id moves
+    kTiParamSameNote,     // tiVoices notes §34: Global, Stack or Piano
+    kTiParamHeadroom,     // tiPlugin notes §14: Global, the output 6 dB down or at the instrument's level
+    kTiParamTails,        // tiPlugin notes §19: Global, the old sound plays out across a change of sound
+    kTiParamPressureMode, // tiPlugin notes §20: Global, Channel, Poly or MPE
+    kTiParamMpePressure,  // tiPlugin notes §20: channels 2-16's pressure, hidden, one each
     kTiParamMpePressureLast = kTiParamMpePressure + (TI_MPE_MEMBERS - 1),
-    kTiParamMpeBend,             // tiPlugin notes §20: channels 2-16's bend, hidden, one each
+    kTiParamMpeBend,      // tiPlugin notes §20: channels 2-16's bend, hidden, one each
     kTiParamMpeBendLast     = kTiParamMpeBend + (TI_MPE_MEMBERS - 1),
-    kTiParamAftertouch,          // tiPlugin notes §20: Global, Off ignores every pressure (the MPC's pads press at a touch)
-    kTiParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (tiPlugin notes §24); appended
-    kTiParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
-    kTiParamCcInLast = kTiParamCcIn + 119,
+    kTiParamAftertouch,   // tiPlugin notes §20: Global, Off ignores every pressure (the MPC's pads press at a touch)
+    kTiParamReceiveCc,    // GLOBAL: the instrument's own controllers move the plug-in (tiPlugin notes §24); appended
+    kTiParamCcIn,         //   controller 0's value as it arrives; one per controller, to 119
+    kTiParamCcInLast        = kTiParamCcIn + 119,
+    kTiParamMasterTune,   // GLOBAL: A4 in hertz (tiVoices notes §43)
+    kTiParamInputMode,    // the input, after the rest so no saved id moves (tiVoices notes §44)
+    kTiParamInputSelect,
+    kTiParamAtomizer,
+    kTiParamInputFollower,
+    kTiParamVocoderMode,
+    kTiParamOscReset,     // GLOBAL: a new note starts the oscillators at one phase (tiVoices notes §47)
     kTiParamCount
 };
 

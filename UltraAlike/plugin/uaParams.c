@@ -10,6 +10,8 @@
 #include "uaParams.h"
 #include "uaModDials.h"
 #include "uaEosEnv.h"
+#include "uaEosFx.h"
+#include "uaFilter.h"
 
 #define LIST            SYNTHLIB_PARAM_LIST
 #define NONE            SYNTHLIB_MIDI_NONE
@@ -99,7 +101,7 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamHeadroom,      "Headroom",                   "Head",    IDX,                        0.0,    7.0, HEAD_DEF,           7, NONE,                                                                  0},
     {kUaParamPressure,      "Channel Pressure",           "Press",   GEN,                        0.0,  127.0,            0.0,   127, SYNTHLIB_MIDI_AFTERTOUCH, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kUaParamPanBug,        "Pan Bug",                    "PanBug",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
-    {kUaParamFilterType,    "Filter Type",                "Filter",  IDX,                        0.0,    3.0,            0.0,     3, NONE,                     LIST                                          },
+    {kUaParamFilterType,    "Filter Type",                "Filter",  IDX,                        0.0,   22.0,            0.0,    22, NONE,                     LIST                                          },
     {kUaParamFilterFreq,    "Filter Frequency",           "Freq",    GEN,                        0.0,  255.0,            1.0,   255, NONE,                                                                  0},
     {kUaParamFilterQ,       "Filter Q",                   "Q",       GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
     {kUaParamFEnvRateAtk1,  "Filter Env Attack 1 Rate",   "Atk1 R",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
@@ -138,60 +140,83 @@ const tSynthLibParam gUaParams[kUaParamCount] = {
     {kUaParamLfo2Sync,      "LFO 2 Sync",                 "Sync",    IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST                                          },
     {kUaParamLag0,          "Lag 0",                      "Lag 0",   GEN,                        0.0,   15.0,            0.0,    15, NONE,                                                                  0},
     {kUaParamLag1,          "Lag 1",                      "Lag 1",   GEN,                        0.0,   15.0,            0.0,    15, NONE,                                                                  0},
-    {kUaParamCord00Source,  "Cord 00 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord00Dest,    "Cord 00 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord00Source,  "Cord 00 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord00Dest,    "Cord 00 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord00Amount,  "Cord 00 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord01Source,  "Cord 01 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord01Dest,    "Cord 01 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord01Source,  "Cord 01 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord01Dest,    "Cord 01 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord01Amount,  "Cord 01 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord02Source,  "Cord 02 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord02Dest,    "Cord 02 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord02Source,  "Cord 02 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord02Dest,    "Cord 02 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord02Amount,  "Cord 02 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord03Source,  "Cord 03 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord03Dest,    "Cord 03 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord03Source,  "Cord 03 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord03Dest,    "Cord 03 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord03Amount,  "Cord 03 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord04Source,  "Cord 04 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord04Dest,    "Cord 04 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord04Source,  "Cord 04 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord04Dest,    "Cord 04 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord04Amount,  "Cord 04 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord05Source,  "Cord 05 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord05Dest,    "Cord 05 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord05Source,  "Cord 05 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord05Dest,    "Cord 05 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord05Amount,  "Cord 05 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord06Source,  "Cord 06 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord06Dest,    "Cord 06 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord06Source,  "Cord 06 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord06Dest,    "Cord 06 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord06Amount,  "Cord 06 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord07Source,  "Cord 07 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord07Dest,    "Cord 07 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord07Source,  "Cord 07 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord07Dest,    "Cord 07 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord07Amount,  "Cord 07 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord08Source,  "Cord 08 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord08Dest,    "Cord 08 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord08Source,  "Cord 08 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord08Dest,    "Cord 08 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord08Amount,  "Cord 08 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord09Source,  "Cord 09 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord09Dest,    "Cord 09 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord09Source,  "Cord 09 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord09Dest,    "Cord 09 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord09Amount,  "Cord 09 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord10Source,  "Cord 10 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord10Dest,    "Cord 10 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord10Source,  "Cord 10 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord10Dest,    "Cord 10 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord10Amount,  "Cord 10 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord11Source,  "Cord 11 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord11Dest,    "Cord 11 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord11Source,  "Cord 11 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord11Dest,    "Cord 11 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord11Amount,  "Cord 11 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord12Source,  "Cord 12 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord12Dest,    "Cord 12 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord12Source,  "Cord 12 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord12Dest,    "Cord 12 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord12Amount,  "Cord 12 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord13Source,  "Cord 13 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord13Dest,    "Cord 13 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord13Source,  "Cord 13 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord13Dest,    "Cord 13 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord13Amount,  "Cord 13 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord14Source,  "Cord 14 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord14Dest,    "Cord 14 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord14Source,  "Cord 14 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord14Dest,    "Cord 14 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord14Amount,  "Cord 14 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord15Source,  "Cord 15 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord15Dest,    "Cord 15 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord15Source,  "Cord 15 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord15Dest,    "Cord 15 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord15Amount,  "Cord 15 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord16Source,  "Cord 16 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord16Dest,    "Cord 16 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord16Source,  "Cord 16 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord16Dest,    "Cord 16 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord16Amount,  "Cord 16 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
-    {kUaParamCord17Source,  "Cord 17 Source",             "Source",  IDX,                        0.0,   24.0,            0.0,    24, NONE,                     LIST                                          },
-    {kUaParamCord17Dest,    "Cord 17 Destination",        "Dest",    IDX,                        0.0,   39.0,            0.0,    39, NONE,                     LIST                                          },
+    {kUaParamCord17Source,  "Cord 17 Source",             "Source",  IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
+    {kUaParamCord17Dest,    "Cord 17 Destination",        "Dest",    IDX,                        0.0,   57.0,            0.0,    57, NONE,                     LIST                                          },
     {kUaParamCord17Amount,  "Cord 17 Amount",             "Amount",  GEN,                     -100.0,  100.0,            0.5,   200, NONE,                                                                  0},
+    {kUaParamOldDialsSet,   "Old Mod Dials Set",          "OldSet",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
+    {kUaParamMasterTune,    "Master Tune",                "Tune",    GEN,                      420.0,  460.0,            0.5,    40, NONE,                                                                  0},
+    {kUaParamMorph1,        "Filter Morph 1",             "Morph1",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMorph2,        "Filter Morph 2",             "Morph2",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMorph3,        "Filter Morph 3",             "Morph3",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMorph4,        "Filter Morph 4",             "Morph4",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMorph5,        "Filter Morph 5",             "Morph5",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamMorph6,        "Filter Morph 6",             "Morph6",  GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamChorus,        "Voice Chorus",               "Chorus",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamChorusWidth,   "Voice Chorus Width",         "Width",   GEN,                        0.0,  100.0,            1.0,   128, NONE,                                                                  0},
+    {kUaParamChorusDelay,   "Voice Chorus Delay",         "ChDly",   GEN,                      -32.0,   32.0,            0.5,    64, NONE,                                                                  0},
+    {kUaParamStartOffset,   "Sample Start",               "SStart",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamGlide,         "Glide Rate",                 "Glide",   GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFxAType,       "FX A Algorithm",             "FX A",    IDX,                        0.0,   44.0,            0.0,    44, NONE,                     LIST                                          },
+    {kUaParamFxADecay,      "FX A Decay",                 "Decay",   GEN,                        0.0,   90.0,    48.0 / 90.0,    90, NONE,                                                                  0},
+    {kUaParamFxADamp,       "FX A HF Damping",            "HF Damp", GEN,                        0.0,  127.0,   64.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamFxBIntoA,      "FX B into A",                "B>A",     GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFxASend,       "FX A Send",                  "Send A",  GEN,                        0.0,  100.0,            0.1,   100, NONE,                                                                  0},
+    {kUaParamFxBType,       "FX B Algorithm",             "FX B",    IDX,                        0.0,   32.0,            0.0,    32, NONE,                     LIST                                          },
+    {kUaParamFxBFeedback,   "FX B Feedback",              "Feedbk",  GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFxBRate,       "FX B LFO Rate",              "Rate",    GEN,                        0.0,  127.0,    3.0 / 127.0,   127, NONE,                                                                  0},
+    {kUaParamFxBDelay,      "FX B Delay",                 "Delay",   GEN,                        0.0,  127.0,            0.0,   127, NONE,                                                                  0},
+    {kUaParamFxBSend,       "FX B Send",                  "Send B",  GEN,                        0.0,  100.0,           0.15,   100, NONE,                                                                  0},
     {kUaParamModDialsSet,   "Mod Dials Set",              "ModSet",  IDX,                        0.0,    1.0,            0.0,     1, NONE,                     LIST | SYNTHLIB_PARAM_HIDDEN                  },
 };
 
@@ -256,6 +281,31 @@ bool ua_param_active(uint32_t id, const double values[kUaParamCount]) {
         case kUaParamSatWarmth:
         case kUaParamSatHf:
             return (step_of(kUaParamSaturate, values[kUaParamSaturate]) > 0) && (step_of(kUaParamSatMode, values[kUaParamSatMode]) == 2);
+
+        case kUaParamChorusWidth:   // notes §22: also moved by a cord, so left lit for a delay
+            return (step_of(kUaParamChorus, values[kUaParamChorus]) > 0) || (step_of(kUaParamChorusDelay, values[kUaParamChorusDelay]) != 32);
+
+        case kUaParamFilterFreq:
+        case kUaParamFilterQ:
+            return step_of(kUaParamFilterType, values[kUaParamFilterType]) < (UA_FILTER_TYPES - 2);
+
+        case kUaParamFxADecay:      // notes §23
+        case kUaParamFxADamp:
+        case kUaParamFxASend:
+            return step_of(kUaParamFxAType, values[kUaParamFxAType]) > 0;
+
+        case kUaParamFxBIntoA:
+            return (step_of(kUaParamFxAType, values[kUaParamFxAType]) > 0) && (step_of(kUaParamFxBType, values[kUaParamFxBType]) > 0);
+
+        case kUaParamFxBFeedback:
+        case kUaParamFxBSend:
+            return step_of(kUaParamFxBType, values[kUaParamFxBType]) > 0;
+
+        case kUaParamFxBRate:
+            return ua_eos_fx_b_has_lfo((int)step_of(kUaParamFxBType, values[kUaParamFxBType]));
+
+        case kUaParamFxBDelay:
+            return ua_eos_fx_b_has_delay((int)step_of(kUaParamFxBType, values[kUaParamFxBType]));
 
         case kUaParamProtect:
         case kUaParamProtectSnap:
@@ -536,6 +586,58 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
             snprintf(out, len, "%d dB", -synthlib_headroom_db(step));   // notes §19
             break;
 
+        case kUaParamChorus:
+            snprintf(out, len, (step == 0) ? "Off" : "%ld%%", lround(step * 100.0 / 127.0));
+            break;
+
+        case kUaParamChorusWidth:
+            snprintf(out, len, "%ld%%", lround(step * 100.0 / 128.0));
+            break;
+
+        case kUaParamChorusDelay:   // notes §22: two samples of 44.1 kHz a step
+            snprintf(out, len, "%+.2f ms", (double)(step - 32) * 2.0 / 44.1);
+            break;
+
+        case kUaParamStartOffset:
+            snprintf(out, len, "%.0f%%", (double)step * 100.0 / 128.0);
+            break;
+
+        case kUaParamGlide:
+            snprintf(out, len, (step == 0) ? "Off" : "%ld", step);
+            break;
+
+        case kUaParamFxAType:
+            snprintf(out, len, "%s", list_name(gUaEosFxANames, UA_EOS_FX_A_TYPES, step));
+            break;
+
+        case kUaParamFxBType:
+            snprintf(out, len, "%s", list_name(gUaEosFxBNames, UA_EOS_FX_B_TYPES, step));
+            break;
+
+        case kUaParamFxASend:
+        case kUaParamFxBSend:
+            snprintf(out, len, "%ld%%", step);
+            break;
+
+        case kUaParamFxADecay:
+        case kUaParamFxADamp:
+        case kUaParamFxBIntoA:
+        case kUaParamFxBFeedback:   // notes §23: of 128, as they act
+            snprintf(out, len, "%ld%%", lround(step * 100.0 / ((id == kUaParamFxADamp) || (id == kUaParamFxBIntoA) ? 127.0 : 128.0)));
+            break;
+
+        case kUaParamFxBRate:
+            snprintf(out, len, "%.2f Hz", ua_eos_fx_b_hz((int)step));
+            break;
+
+        case kUaParamFxBDelay:
+            snprintf(out, len, "%ld ms", step * 5);
+            break;
+
+        case kUaParamMasterTune:
+            snprintf(out, len, "%ld Hz", 420 + step);
+            break;
+
         case kUaParamVoiceLimit:
             snprintf(out, len, "%ld", 1 + step);
             break;
@@ -599,6 +701,40 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
     }
 }
 
+// notes §21: a band's frequency as the instrument shows it, base x (root / 1024)^(steps from the top)
+static double shown_hz(double top, double root, double steps) {
+    return top * pow(root / 1024.0, steps);
+}
+
+#define PEAK_SHELF    (0x68)
+
+bool ua_param_text_with(uint32_t id, const double values[kUaParamCount], char * out, size_t len) {
+    int  type = ua_filter_type_of_step((int)step_of(kUaParamFilterType, values[kUaParamFilterType]));
+    long step = step_of(id, values[id]);
+
+    if ((id == kUaParamFilterFreq) && ((type == 0x08) || (type == 0x09))) {
+        hz_text(shown_hz(18000.0, 1003.0, 255.0 - (double)step), out, len);
+    } else if ((id == kUaParamFilterFreq) && ((type >= 0x10) && (type <= 0x12))) {
+        hz_text(shown_hz(10000.0, 1005.0, 255.0 - (double)step), out, len);
+    } else if ((id == kUaParamFilterFreq) && ua_filter_morphs((uint8_t)type)) {
+        snprintf(out, len, "%.0f%%", (double)step * 100.0 / 255.0);
+    } else if ((id >= kUaParamMorph1) && (id <= kUaParamMorph6)) {
+        uint32_t k     = (id - kUaParamMorph1) % 3u;
+        bool     shelf = type == PEAK_SHELF;
+
+        if (k == 2u) {
+            snprintf(out, len, "%+.1f dB", (double)((step - 64) >> 1) * 0.75);
+        } else if (shelf && (k == 1u)) {
+            snprintf(out, len, "%+ld", step - 64);
+        } else {
+            hz_text(shown_hz(10000.0, 1006.0, 255.0 - (2.0 * (double)step)), out, len);
+        }
+    } else {
+        return false;
+    }
+    return true;
+}
+
 // the steps come from the parameter table (synthlib_panel_ui_set_steps), the text from ua_param_text
 #define DIAL(id, label)             {id, label, eSynthLibControlDial, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}}
 #define CHOICE(id, label, names)    {id, label, eSynthLibControlChoice, 0, 0.0, 1.0, NULL, names, {0, 0, 0}}
@@ -641,7 +777,13 @@ static const tSynthLibControl kPitch[]           = { // notes §14
     DIAL(kUaParamRootKey,   "Root"),   DIAL(kUaParamLowKey, "Low"),    DIAL(kUaParamHighKey, "High"),
 };
 static const tSynthLibControl kPlay[]            = {
-    CHOICE(kUaParamSolo, "Solo", kSolo), DIAL(kUaParamBendRange, "Bend"),
+    CHOICE(kUaParamSolo, "Solo", kSolo), DIAL(kUaParamGlide, "Glide"), DIAL(kUaParamBendRange, "Bend"),
+};
+static const tSynthLibControl kSample[]          = { // notes §22
+    DIAL(kUaParamStartOffset, "Start"),
+};
+static const tSynthLibControl kChorus[]          = {
+    DIAL(kUaParamChorus, "Amount"), DIAL(kUaParamChorusWidth, "Width"), DIAL(kUaParamChorusDelay, "Delay"),
 };
 static const tSynthLibControl kOutput[]          = {
     DIAL(kUaParamVolume, "Volume"), DIAL(kUaParamPan, "Pan"), DIAL(kUaParamVelocity, "Velocity"),
@@ -655,14 +797,18 @@ static const tSynthLibControl kEnvLevel[]        = {
     DIAL(kUaParamDcy2Level, "Dcy2"), DIAL(kUaParamRls1Level, "Rls1"), DIAL(kUaParamRls2Level, "Rls2"),DIAL(kUaParamEnvDepth,  "Depth"),
 };
 static const tSynthLibControl kGlobal[]          = { // notes §13
-    TOGGLE(kUaParamAntiAlias, "Anti-alias"), DIAL(kUaParamHeadroom, "Headroom"), CHOICE(kUaParamPolarity, "Polarity",              kPolarity),
-    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,  "Steal",     kSteal),                 CHOICE(kUaParamSameNote, "Same Note",kSameNote),
-    TOGGLE(kUaParamPanBug,    "Pan Bug"),
+    TOGGLE(kUaParamAntiAlias, "Anti-alias"), DIAL(kUaParamHeadroom,   "Headroom"), CHOICE(kUaParamPolarity, "Polarity",              kPolarity),
+    DIAL(kUaParamVoiceLimit,  "Voices"),     CHOICE(kUaParamSteal,    "Steal",     kSteal),                 CHOICE(kUaParamSameNote, "Same Note",kSameNote),
+    TOGGLE(kUaParamPanBug,    "Pan Bug"),    DIAL(kUaParamMasterTune, "Tune"),
 };
-#define COLOUR_PITCH    {0.90, 0.70, 0.30}
+#define COLOUR_PITCH     {0.90, 0.70, 0.30}
+#define COLOUR_SAMPLE    {0.95, 0.80, 0.25}
+#define COLOUR_CHORUS    {0.45, 0.75, 0.80}
 static const tSynthLibSection kOscPage[]         = { // notes §12: the pages in the Alikes' common order (uaDraw notes §22)
-    {"PITCH", COLOUR_PITCH,     kPitch, COUNT(kPitch), false, {0, 0, 0}, NULL},
-    {"PLAY",  RGB_SECTION_PLAY, kPlay,  COUNT(kPlay),  false, {0, 0, 0}, NULL},
+    {"PITCH",  COLOUR_PITCH,     kPitch,  COUNT(kPitch),  false, {0, 0, 0}, NULL},
+    {"PLAY",   RGB_SECTION_PLAY, kPlay,   COUNT(kPlay),   false, {0, 0, 0}, NULL},
+    {"SAMPLE", COLOUR_SAMPLE,    kSample, COUNT(kSample), false, {0, 0, 0}, NULL},
+    {"CHORUS", COLOUR_CHORUS,    kChorus, COUNT(kChorus), false, {0, 0, 0}, NULL},
 };
 #define COLOUR_AMP_ENV_RATE     {0.55, 0.80, 0.40}
 #define COLOUR_AMP_ENV_LEVEL    {0.55, 0.80, 0.40}
@@ -674,6 +820,21 @@ static const tSynthLibSection kAmpPage[]         = {
 // notes §18: a bank voice's modulation, on pages after the other Alikes' order
 static const tSynthLibControl kFilter[]          = {
     CHOICE(kUaParamFilterType, "Type", gUaFilterTypeNames), DIAL(kUaParamFilterFreq, "Freq"), DIAL(kUaParamFilterQ, "Q"),
+};
+static const tSynthLibControl kMorphEqs[]        = { // notes §21
+    DIAL(kUaParamMorph1, "EQ1 Low"), DIAL(kUaParamMorph2, "EQ1 High"), DIAL(kUaParamMorph3, "EQ1 Gain"),
+    DIAL(kUaParamMorph4, "EQ2 Low"), DIAL(kUaParamMorph5, "EQ2 High"), DIAL(kUaParamMorph6, "EQ2 Gain"),
+};
+static const tSynthLibControl kMorphShelf[]      = {
+    DIAL(kUaParamMorph1, "Low Freq"),  DIAL(kUaParamMorph2, "Low Shelf"),  DIAL(kUaParamMorph3, "Low Peak"),
+    DIAL(kUaParamMorph4, "High Freq"), DIAL(kUaParamMorph5, "High Shelf"), DIAL(kUaParamMorph6, "High Peak"),
+};
+static const tSynthLibControl kFxB[]             = { // notes §23: B first, as it can feed A
+    CHOICE(kUaParamFxBType,   "Algorithm", gUaEosFxBNames),       DIAL(kUaParamFxBSend, "Send"), DIAL(kUaParamFxBRate, "LFO Rate"), DIAL(kUaParamFxBDelay, "Delay"),
+    DIAL(kUaParamFxBFeedback, "Feedback"), DIAL(kUaParamFxBIntoA, "Into A"),
+};
+static const tSynthLibControl kFxA[]             = {
+    CHOICE(kUaParamFxAType, "Algorithm", gUaEosFxANames), DIAL(kUaParamFxASend, "Send"), DIAL(kUaParamFxADecay, "Decay"), DIAL(kUaParamFxADamp, "HF Damp"),
 };
 static const tSynthLibControl kFEnvRate[]        = {
     DIAL(kUaParamFEnvRateAtk1, "Atk1"), DIAL(kUaParamFEnvRateAtk2, "Atk2"), DIAL(kUaParamFEnvRateDcy1, "Dcy1"), DIAL(kUaParamFEnvRateDcy2, "Dcy2"), DIAL(kUaParamFEnvRateRls1, "Rls1"), DIAL(kUaParamFEnvRateRls2, "Rls2"),
@@ -758,7 +919,15 @@ static const tSynthLibControl kCord17[]          = {
 #define COLOUR_LAG        {0.55, 0.70, 0.90}
 #define COLOUR_CORD       {0.70, 0.45, 0.80}
 static const tSynthLibSection kFilterPage[]      = {
-    {"FILTER", COLOUR_FILTER, kFilter, COUNT(kFilter), false, {0, 0, 0}, NULL},
+    {"FILTER", COLOUR_FILTER, kFilter,     COUNT(kFilter),     false, {0, 0, 0}, NULL},
+    {"MORPH",  COLOUR_FILTER, kMorphEqs,   COUNT(kMorphEqs),   false, {0, 0, 0}, NULL},
+    {"MORPH",  COLOUR_FILTER, kMorphShelf, COUNT(kMorphShelf), false, {0, 0, 0}, NULL},
+};
+#define COLOUR_FX_B    {0.45, 0.75, 0.80}
+#define COLOUR_FX_A    {0.50, 0.65, 0.95}
+static const tSynthLibSection kEffectsPage[]     = {
+    {"FX B: CHORUS, DELAY, DISTORTION", COLOUR_FX_B, kFxB, COUNT(kFxB), false, {0, 0, 0}, NULL},
+    {"FX A: REVERB, MULTITAP",          COLOUR_FX_A, kFxA, COUNT(kFxA), false, {0, 0, 0}, NULL},
 };
 static const tSynthLibSection kEnvPage[]         = {
     {"FILTER ENV RATE",  COLOUR_FILTER,  kFEnvRate,  COUNT(kFEnvRate),  false, {0, 0, 0}, &kFilterEnvShape},
@@ -798,14 +967,24 @@ static const tSynthLibSection kGlobalPage[]      = {
 };
 
 const tUaPage                 gUaPages[]         = {
-    {"OSC",        kOscPage,    COUNT(kOscPage)   },
-    {"FILTER",     kFilterPage, COUNT(kFilterPage)},
-    {"AMP",        kAmpPage,    COUNT(kAmpPage)   },
-    {"ENV",        kEnvPage,    COUNT(kEnvPage)   },
-    {"LFO",        kLfoPage,    COUNT(kLfoPage)   },
-    {"CORDS 0-8",  kCordPage1,  COUNT(kCordPage1) },
-    {"CORDS 9-17", kCordPage2,  COUNT(kCordPage2) },
-    {"GLOBAL",     kGlobalPage, COUNT(kGlobalPage)},
+    {"OSC",     kOscPage,     COUNT(kOscPage)    },
+    {"FILTER",  kFilterPage,  COUNT(kFilterPage) },
+    {"AMP",     kAmpPage,     COUNT(kAmpPage)    },
+    {"ENV",     kEnvPage,     COUNT(kEnvPage)    },
+    {"LFO",     kLfoPage,     COUNT(kLfoPage)    },
+    {"EFFECTS", kEffectsPage, COUNT(kEffectsPage)},
+    {"CORDS 1", kCordPage1,   COUNT(kCordPage1)  },
+    {"CORDS 2", kCordPage2,   COUNT(kCordPage2)  },
+    {"GLOBAL",  kGlobalPage,  COUNT(kGlobalPage) },
 };
 const uint32_t                gUaPageCount       = COUNT(gUaPages);
 
+// notes §21: only the settings the filter type has
+bool ua_section_shown(const tSynthLibSection * section, const double values[kUaParamCount]) {
+    int type = ua_filter_type_of_step((int)step_of(kUaParamFilterType, values[kUaParamFilterType]));
+
+    if (section->controls == kMorphShelf) {
+        return type == PEAK_SHELF;
+    }
+    return (section->controls != kMorphEqs) || (ua_filter_morphs((uint8_t)type) && (type != PEAK_SHELF));
+}

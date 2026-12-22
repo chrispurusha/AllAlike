@@ -312,14 +312,17 @@ enum {
     kZ1POsc1ReedOSCPressureMod2Intensity,
     kZ1POsc1BrassOSCPressureMod2Source,
     kZ1POsc1BrassOSCPressureMod2Intensity,
-    kZ1ParamRetriggerController,   // voices notes §42a: the Z1's Retrigger Controller and its Threshold
+    kZ1ParamRetriggerController, // voices notes §42a: the Z1's Retrigger Controller and its Threshold
     kZ1ParamRetriggerThreshold,
-    kZ1ParamOscReset,              // voices notes §70: GLOBAL, a retriggered voice's oscillators restart, sounding or not
-    kZ1ParamArpKeyboard,           // z1Arp notes §1: the keys sound too
-    kZ1ParamArpAuto,               // z1Arp notes §1: a program brings its arpeggiator settings
-    kZ1ParamArpTone0,              // z1Arp notes §2: the selected step's tones, 0-9
-    kZ1ParamArpTone9 = kZ1ParamArpTone0 + 9,
-    kZ1ParamArpTiming,             // z1Arp notes §12: exact, or the instrument's latency and jitter
+    kZ1ParamOscReset,            // voices notes §70: GLOBAL, a retriggered voice's oscillators restart, sounding or not
+    kZ1ParamArpKeyboard,         // z1Arp notes §1: the keys sound too
+    kZ1ParamArpAuto,             // z1Arp notes §1: a program brings its arpeggiator settings
+    kZ1ParamArpTone0,            // z1Arp notes §2: the selected step's tones, 0-9
+    kZ1ParamArpTone9    = kZ1ParamArpTone0 + 9,
+    kZ1ParamArpTiming,           // z1Arp notes §12: exact, or the instrument's latency and jitter
+    kZ1ParamMasterTune,          // GLOBAL: A4 in hertz (voices notes §73)
+    kZ1ParamUserScale0,          // GLOBAL: the user scale's twelve notes, in cents (voices notes §39)
+    kZ1ParamUserScale11 = kZ1ParamUserScale0 + 11,
     kZ1ParamCount
 };
 

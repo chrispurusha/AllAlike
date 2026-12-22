@@ -254,19 +254,19 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamMorphKbd_FiltFrequency2,          "Keyboard Morph Filt Frequency2",         "Freq 2",     eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamMorphKbd_FiltResonance,           "Keyboard Morph Filt Resonance",          "Res",        eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamMorphKbd_OutputLevel,             "Keyboard Morph Output Level",            "Level",      eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordCount,                       "Chord Count",                            "Count",      eSynthLibUnitGeneric,    0.0,           31.0,                    0.000000,                 31, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote0,                       "Chord Note 1 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote1,                       "Chord Note 2 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote2,                       "Chord Note 3 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote3,                       "Chord Note 4 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote4,                       "Chord Note 5 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote5,                       "Chord Note 6 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote6,                       "Chord Note 7 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote7,                       "Chord Note 8 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote8,                       "Chord Note 9 ",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote9,                       "Chord Note 10",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote10,                      "Chord Note 11",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kNl3ParamChordNote11,                      "Chord Note 12",                          "Note",       eSynthLibUnitGeneric,    0.0,          127.0,                    0.000000,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordCount,                       "Chord Count",                            "Count",      eSynthLibUnitGeneric,    0.0,           15.0,                    0.000000,                 15, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote0,                       "Chord Note 1",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote1,                       "Chord Note 2",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote2,                       "Chord Note 3",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote3,                       "Chord Note 4",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote4,                       "Chord Note 5",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote5,                       "Chord Note 6",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote6,                       "Chord Note 7",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote7,                       "Chord Note 8",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote8,                       "Chord Note 9",                           "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote9,                       "Chord Note 10",                          "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote10,                      "Chord Note 11",                          "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamChordNote11,                      "Chord Note 12",                          "Note",       eSynthLibUnitGeneric, -128.0,          127.0,                    0.501961,                255, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamArpVariation,                     "Arpeggio Mode",                          "Mode",       eSynthLibUnitIndexed,    0.0,            3.0,                    0.000000,                  3, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamArpSubDirection,                  "Arpeggio Sub Direction",                 "Sub Dir",    eSynthLibUnitIndexed,    0.0,            4.0,                    0.000000,                  4, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamArpSubRange,                      "Arpeggio Sub Range",                     "Sub Rng",    eSynthLibUnitIndexed,    0.0,            7.0,                    0.142857,                  7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
@@ -291,8 +291,10 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     {kNl3ParamHeadroom,                         "Headroom",                               "Head",       eSynthLibUnitIndexed,    0.0,            7.0, ALIKE_HEADROOM_DEFAULT,                       7, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamTails,                            "Tails",                                  "Tails",      eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
     {kNl3ParamAftertouch,                       "Aftertouch",                             "Aftertouch", eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kNl3ParamReceiveCc,                        "Receive CCs",                            "CC In",      eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     SYNTHLIB_CC_IN_ROWS(kNl3ParamCcIn),   // SynthLib synthlibCcIn notes §1
+    {kNl3ParamMasterTune,                       "Master Tune",                            "Tune",       eSynthLibUnitGeneric,  420.0,          460.0,                         0.5,                 40, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kNl3ParamOscReset,                         "Osc Reset",                              "Osc Reset",  eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §3: measured on the instrument
@@ -496,19 +498,19 @@ const tNl3Field          gNl3Fields[] = {
     {kNl3ParamMorphKbd_FiltFrequency2,          1286, 8, true },
     {kNl3ParamMorphKbd_FiltResonance,           1294, 8, true },
     {kNl3ParamMorphKbd_OutputLevel,             1302, 8, true },
-    {kNl3ParamChordCount,                       1310, 5, false},   // voices notes §47
-    {kNl3ParamChordNote0,                       1315, 7, false},
-    {kNl3ParamChordNote1,                       1323, 7, false},
-    {kNl3ParamChordNote2,                       1331, 7, false},
-    {kNl3ParamChordNote3,                       1339, 7, false},
-    {kNl3ParamChordNote4,                       1347, 7, false},
-    {kNl3ParamChordNote5,                       1355, 7, false},
-    {kNl3ParamChordNote6,                       1363, 7, false},
-    {kNl3ParamChordNote7,                       1371, 7, false},
-    {kNl3ParamChordNote8,                       1379, 7, false},
-    {kNl3ParamChordNote9,                       1387, 7, false},
-    {kNl3ParamChordNote10,                      1395, 7, false},
-    {kNl3ParamChordNote11,                      1403, 7, false},
+    {kNl3ParamChordCount,                       1310, 4, false},   // voices notes §47
+    {kNl3ParamChordNote0,                       1314, 8, true },
+    {kNl3ParamChordNote1,                       1322, 8, true },
+    {kNl3ParamChordNote2,                       1330, 8, true },
+    {kNl3ParamChordNote3,                       1338, 8, true },
+    {kNl3ParamChordNote4,                       1346, 8, true },
+    {kNl3ParamChordNote5,                       1354, 8, true },
+    {kNl3ParamChordNote6,                       1362, 8, true },
+    {kNl3ParamChordNote7,                       1370, 8, true },
+    {kNl3ParamChordNote8,                       1378, 8, true },
+    {kNl3ParamChordNote9,                       1386, 8, true },
+    {kNl3ParamChordNote10,                      1394, 8, true },
+    {kNl3ParamChordNote11,                      1402, 8, true },
     {kNl3ParamArpVariation,                      367, 3, false}, // arp notes §1
     {kNl3ParamArpSubDirection,                   358, 4, false},
     {kNl3ParamArpSubRange,                       362, 5, false},
@@ -588,6 +590,7 @@ const char * const * nl3_param_choices(uint32_t id) {
             return kChoiceHeadroom;
 
         case kNl3ParamReceiveCc:
+        case kNl3ParamOscReset:
         case kNl3ParamTails:
         case kNl3ParamAftertouch:
             return kChoiceAliasing;   // OFF, ON
@@ -1045,20 +1048,22 @@ static const tNl3Control kOutput[]              = {
     {kNl3ParamMaster, "Master", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tNl3Control kPlugin[]              = {
-    {kNl3ParamVoiceLimit, "Voices",     eSynthLibControlDial,   NL3_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,                   {0, 0, 0}},   // ../Docs/panel-layout.md
-    {kNl3ParamSameNote,   "Same Note",  eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_SameNote,   {0, 0, 0}},
-    {kNl3ParamAliasing,   "Anti-alias", eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_Aliasing,   {0, 0, 0}},
-    {kNl3ParamArithmetic, "Maths",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, nl3_choices_Arithmetic, {0, 0, 0}},
-    {kNl3ParamHeadroom,   "Headroom",   eSynthLibControlDial,                    7, 0.0, 1.0, NULL, kChoiceHeadroom,        {0, 0, 0}},
-    {kNl3ParamAftertouch, "Aftertouch", eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
-    {kNl3ParamTails,      "Tails",      eSynthLibControlChoice,                  1, 0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
+    {kNl3ParamMasterTune, "Tune",       eSynthLibControlDial,                   40, 420.0, 1.0, NULL, NULL,                   {0, 0, 0}},
+    {kNl3ParamVoiceLimit, "Voices",     eSynthLibControlDial,   NL3_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,                   {0, 0, 0}}, // ../Docs/panel-layout.md
+    {kNl3ParamSameNote,   "Same Note",  eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, nl3_choices_SameNote,   {0, 0, 0}},
+    {kNl3ParamAliasing,   "Anti-alias", eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, nl3_choices_Aliasing,   {0, 0, 0}},
+    {kNl3ParamArithmetic, "Maths",      eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, nl3_choices_Arithmetic, {0, 0, 0}},
+    {kNl3ParamHeadroom,   "Headroom",   eSynthLibControlDial,                    7,   0.0, 1.0, NULL, kChoiceHeadroom,        {0, 0, 0}},
+    {kNl3ParamAftertouch, "Aftertouch", eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
+    {kNl3ParamOscReset,   "Osc Reset",  eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
+    {kNl3ParamTails,      "Tails",      eSynthLibControlChoice,                  1,   0.0, 1.0, NULL, kChoiceAliasing,        {0, 0, 0}},
 };
 static const char *const kChannels[]            = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tNl3Control kHardware[]            = {
     {kNl3ParamHwLink,    "Link",     eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
     {kNl3ParamHwChannel, "Channel",  eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kChannels,          {0, 0, 0}},
     {kNl3ParamHwDevice,  "SysEx ID", eSynthLibControlChoice, 127, 0.0, 1.0, NULL, kChoiceDevice,      {0, 0, 0}},
-    {kNl3ParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kChoiceAliasing, {0, 0, 0}},   // nl3Plugin notes §26
+    {kNl3ParamReceiveCc, "CC In",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kChoiceAliasing,    {0, 0, 0}}, // nl3Plugin notes §26
 };
 
 // Draw notes §19: the envelopes as drawn - each stage's time, the level it goes to, and its curve
@@ -1146,6 +1151,11 @@ static bool on(const double * v, uint32_t id) {
     return v[id] >= 0.5;
 }
 
+// voices notes §52: an eighth of a semitone a step from 48, six semitones at most
+static double transpose_semis(int value) {
+    return fmin(6.0, fmax(-6.0, (double)(value - 48) / 8.0));
+}
+
 // voices notes §21: the phase step, rounded as measured, in hertz
 static double lfo_hz(double rate) {
     return round(LFO_RATE_WORD * exp2(rate / LFO_RATE_STEPS)) * LFO_TICK_HZ / 16777216.0;
@@ -1223,7 +1233,7 @@ static double pressure(const double * v) {
 }
 
 void nl3_sound_from_values(const double * v, tNl3Sound * s) {
-    static const int kLfoShape[6] = {2, 1, 0, 3, 3, 2};                                                               // the engine's Square, Saw, Triangle, S+H
+    static const int kLfoShape[6] = {2, 1, 0, 3, 4, 5};                                                               // the engine's Square, Saw, Triangle, S+H
     double           mix          = plain(v, kNl3ParamOscMix) / 127.0;
     double           mixX         = (plain(v, kNl3ParamOscMix) >= 127.0) ? 1.0 : (plain(v, kNl3ParamOscMix) / 128.0); // voices notes §36
     bool             noise3       = on(v, kNl3ParamOscMixNoise);
@@ -1322,11 +1332,12 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
     s->cutoff         = plain(v, kNl3ParamCutoff);
     s->resonance      = plain(v, kNl3ParamResonance);
     s->level          = v[kNl3ParamLevel];
-    s->keyShift       = 12.0 * (choice(v, kNl3ParamOctaveShift) - 2);                                             // voices notes §33
+    s->masterTune     = 12.0 * log2((420.0 + plain(v, kNl3ParamMasterTune)) / 440.0);                                    // voices notes §53
+    s->keyShift       = (12.0 * (choice(v, kNl3ParamOctaveShift) - 2)) + transpose_semis(choice(v, kNl3ParamTranspose)); // voices notes §33
     s->tracking       = on(v, kNl3ParamFilterTrack) ? 1.0 : 0.0;
-    s->filterType     = (uint32_t)choice(v, kNl3ParamFilterType);                                                 // LP HP BP BR Classic Dist (filter notes)
-    s->filterDist     = (plain(v, kNl3ParamFilterDist) >= 127.0) ? 1.0 : (plain(v, kNl3ParamFilterDist) / 128.0); // filter notes §17
-    s->filterSlope    = (uint32_t)slope;                                                                          // 6, 12, 24 dB
+    s->filterType     = (uint32_t)choice(v, kNl3ParamFilterType);                                                        // LP HP BP BR Classic Dist (filter notes)
+    s->filterDist     = (plain(v, kNl3ParamFilterDist) >= 127.0) ? 1.0 : (plain(v, kNl3ParamFilterDist) / 128.0);        // filter notes §17
+    s->filterSlope    = (uint32_t)slope;                                                                                 // 6, 12, 24 dB
     s->filterMulti    = choice(v, kNl3ParamFilterMode) == 1;
     s->filter2Type    = (uint32_t)choice(v, kNl3ParamFilter2Type);
     s->cutoff2        = plain(v, kNl3ParamCutoff2);
@@ -1385,6 +1396,8 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
             .to     = choice(v, kNl3ParamLfo1Dest + at),
             .amount = plain(v, kNl3ParamLfo1Amount + at),
             .invert = on(v, kNl3ParamLfo1Invert + at),
+            .mono   = on(v, kNl3ParamLfo1Mono + at),
+            .beats  = on(v, kNl3ParamLfo1ClockSync + at) ? nl3_lfo_beats(choice(v, kNl3ParamLfo1Divisor + at)) : 0.0,   // voices notes §50
         };
         nl3_lfo_targets(l, s->lfo[l].to, s->lfo[l].amount, s->lfo[l].invert, &t);   // voices notes §21-22
         s->lfoCutoff[l]       = t.cutoff;
@@ -1408,24 +1421,27 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
         s->vibratoSemis = vibrato_semis(plain(v, kNl3ParamVibratoAmount)) * (by * 127.0 / 128.0);
         s->vibratoHz    = vibrato_hz(plain(v, kNl3ParamVibratoRate));
     }
-    s->glideTime  = (choice(v, kNl3ParamGlideMode) == 0) ? 0.0 : plain(v, kNl3ParamGlideRate);
-    s->glideType  = (choice(v, kNl3ParamGlideMode) == 2) ? 1 : 0;
-    s->mono       = on(v, kNl3ParamMono);
-    s->chordNotes = 0;   // voices notes §47: the count is twice the notes
+    s->glideTime   = (choice(v, kNl3ParamGlideMode) == 0) ? 0.0 : plain(v, kNl3ParamGlideRate);
+    s->glideType   = (choice(v, kNl3ParamGlideMode) == 2) ? 1 : 0;
+    s->mono        = on(v, kNl3ParamMono);
+    s->stackDetune = plain(v, kNl3ParamUnisonDetune);
+    s->priority    = choice(v, kNl3ParamMonoPriority);
+    s->chordNotes  = 0;   // voices notes §47
 
     if (on(v, kNl3ParamChordMemory)) {
-        s->chordNotes = (uint32_t)plain(v, kNl3ParamChordCount) / 2;
+        s->chordNotes = (uint32_t)lround(plain(v, kNl3ParamChordCount));
         s->chordNotes = (s->chordNotes > NL3_CHORD_NOTES) ? NL3_CHORD_NOTES : s->chordNotes;
 
         for (uint32_t k = 0; k < s->chordNotes; k++) {
-            s->chord[k] = (uint8_t)plain(v, kNl3ParamChordNote0 + k);
+            s->chord[k] = (int8_t)(lround(plain(v, kNl3ParamChordNote0 + k)) - 128);
         }
     }
-    s->legato     = on(v, kNl3ParamLegato);
-    s->piano      = on(v, kNl3ParamSameNote);
-    s->bend       = (2.0 * v[kNl3ParamPitchBend]) - 1.0;
-    s->wheel      = v[kNl3ParamModWheel];
-    s->pedal      = on(v, kNl3ParamSustainPedal);
+    s->legato      = on(v, kNl3ParamLegato);
+    s->oscReset    = on(v, kNl3ParamOscReset);   // voices notes §56
+    s->piano       = on(v, kNl3ParamSameNote);
+    s->bend        = (2.0 * v[kNl3ParamPitchBend]) - 1.0;
+    s->wheel       = v[kNl3ParamModWheel];
+    s->pedal       = on(v, kNl3ParamSustainPedal);
 }
 
 // voices notes §31: measured at Rate 0, 32, 64, 96 and 127, straight between
@@ -1662,8 +1678,9 @@ static bool lfo_amount_text(int l, int to, double dial, bool invert, char * out,
 }
 
 bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len) {
-    static const char *const kDivisions[10] = {"1/1", "1/2", "1/2 T", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
-    double                   dial           = round(plain(values, id));
+    static const char *const kDivisions[10]  = {"1/1", "1/2", "1/2 T", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
+    static const char *const kLfoPeriods[15] = {"32/1", "16/1", "8/1", "4/1", "2/1", "1/1", "1/2", "1/2 T", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
+    double                   dial            = round(plain(values, id));
 
     switch (id) {
         case kNl3ParamLevel:
@@ -1729,7 +1746,23 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
 
         case kNl3ParamLfo1Rate:
         case kNl3ParamLfo2Rate:
+
+            if (on(values, (id == kNl3ParamLfo1Rate) ? kNl3ParamLfo1ClockSync : kNl3ParamLfo2ClockSync)) {
+                return false;   // the Divisor's
+            }
             return hz_text(lfo_hz(dial), out, len);
+
+        case kNl3ParamLfo1Divisor:
+        case kNl3ParamLfo2Divisor:
+            snprintf(out, len, "%s", kLfoPeriods[((int)dial * 15) >> 7]);   // voices notes §50
+            return true;
+
+        case kNl3ParamMasterTune:
+            snprintf(out, len, "%.0f Hz", 420.0 + dial);
+            return true;
+
+        case kNl3ParamTranspose:
+            return signed_text(transpose_semis((int)dial), 2, "st", out, len);
 
         case kNl3ParamLfo1Amount:
             return lfo_amount_text(0, choice(values, kNl3ParamLfo1Dest), dial, on(values, kNl3ParamLfo1Invert), out, len);

@@ -117,6 +117,7 @@ enum {   // new ones at the end: a saved project names them by number
     kOhGain,
     kCyGain,
     kCbGain,
+    kAntiAlias,           // notes §13: GLOBAL's
     kParamCount
 };
 

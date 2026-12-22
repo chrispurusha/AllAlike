@@ -31,7 +31,8 @@ is the dials' own.
 
 ## 7. Solo
 Any Solo mode but Off plays one note at a time: a new note fades out what is sounding. The modes' differences
-(retrigger, legato, priority, fingered glide) are not built yet.
+(retrigger, legato, priority, fingered glide) are not built yet. A voice a bank gives a Solo mode (2026-12-22) ends its
+own last note the same way, and leaves the preset's other voices alone.
 
 ## 8. Pitch
 A note plays at the sample's rate times 2^((note - root + Transpose + Coarse + Fine / 64) / 12), the root the zone's
@@ -82,6 +83,9 @@ For Tails (uaPlugin notes §21): every sounding voice starts its release, a peda
 A voice from an EOS bank plays through its own filter (uaFilter), set at note-on from the bank's type, frequency and Q.
 A loose sample, an Emulator X bank and an SFZ instrument have none. Its patch cords to the cutoff and Q move it
 (§16, §17).
+
+A change of the filter's type on a held note (2026-12-22) would click, as nothing of one type carries over to another: the
+voice fades out over a tick, starts the new type empty, and fades in over the next.
 
 ## 16. The filter envelope on the cutoff
 A cord from FEnv+, FEnv~ or FEnv< (E-mu's sources 80-82) to FilFreq (destination 56) moves the cutoff, every 10 ms
@@ -246,3 +250,41 @@ moves in the E5000's steps of eight (uaFilter §2).
 After each block the 16 newest sounding voices publish their sample and place in it, newest first, for the panel's
 lanes. A sample and its place are two stores, so a frame may pair one voice's sample with the next's place while the
 list changes: one frame of a misplaced line, which the next frame corrects.
+
+## 31. The voice's chorus (2026-12-22)
+E-mu's chorus plays a voice on two channels, one a little flat and one as far sharp. Amount runs 0..63 (half the bank's
+0..127, plus the ChrsAmt cords): the two play at 1 -+ (c/4096 + c/(8 x word)), where word is 16384 for a sample at its own
+rate, so the widest is about 26 cents each way at the root. Each channel is four volume steps (3 dB) down. Width puts them
+hard left and right at 100 % and both in the middle at 0. Delay starts one up to 64 samples after the other.
+
+A mono sample is read at two places, both through the voice's one filter as its two channels, then panned apart. A
+stereo sample gives its left from the first and its right from the second. Unused, it costs nothing: the second place
+is read only once a voice has been doubled. A cord that raises it on a held note parts the two from the same place.
+
+## 32. Where and when a voice starts (2026-12-22)
+The bank's sample start (0..127) and the SStart cords, read once as the note begins, start the sample that fraction in,
+in 4096ths of its length. That a full 128 is the whole sample is taken from the cords' scale, not measured. The bank's
+delay holds a voice back in milliseconds; its envelopes and LFOs run meanwhile (not checked on the E5000).
+
+## 33. More cord sources (2026-12-22)
+XfdRnd (one random value for every voice of a note), Gate, FtSw1 (the sustain pedal), KeyGld (§35), the amplifier
+envelope as a level (uaEosEnv §14), White (new each tick), Pink (White smoothed by an eighth a tick), Rand1 and Rand2 (one
+each a voice), DC, and the clocks: a square wave from two bars down to a sixteenth at the host's tempo, from the note's
+start rather than the host's bar. MidiVl reads full, as the plug-in is given no CC 7.
+
+The seven processors take the sum of the cords that reach them and are sources themselves, a tick later: Sum; Switch, on
+above 0; Abs; Diode, nothing below 0; Flip-Flop, turned over each time its input rises above 0; Quantize, to steps of
+256; Gain4x.
+
+MIDI A..P had been left out of the test that decides whether a voice has any modulation, so a voice whose only cords
+came from them played with none.
+
+## 34. Key, velocity and cord fades (2026-12-22)
+A voice and each of its zones have a key and a velocity window with a fade at either end; the four multiply. Across a
+fade the gain is sin(90 degrees x how far in)^2.2, so a pair of crossfaded zones does not dip or swell by more than
+the instrument's do. The third window is moved by the AmpXfd cords from 0 to 127, at a power of 2.5, and is followed
+while the note sounds.
+
+## 35. Glide (2026-12-22)
+From the last note struck, at the envelopes' own rate steps (uaModEnv §2) with 13107 of them an octave. The instrument
+can bend the glide's curve (nine shapes); only the straight one is built.

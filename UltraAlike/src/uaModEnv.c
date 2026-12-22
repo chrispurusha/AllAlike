@@ -62,6 +62,10 @@ void ua_mod_env_start(tUaModEnvState * s, const tUaModEnvelope * e) {
     enter(s, e, 0);
 }
 
+void ua_mod_env_retrigger(tUaModEnvState * s, const tUaModEnvelope * e) {
+    enter(s, e, 0);
+}
+
 void ua_mod_env_release(tUaModEnvState * s, const tUaModEnvelope * e) {
     if (s->stage < RELEASE_STAGE) {
         enter(s, e, RELEASE_STAGE);
@@ -92,6 +96,10 @@ void ua_mod_env_tick(tUaModEnvState * s, const tUaModEnvelope * e) {
             enter(s, e, s->stage + 1);
         }
     }
+}
+
+int ua_mod_env_step(int rate) {
+    return kStep[(rate < 0) ? 0 : (rate > 127) ? 127 : rate];
 }
 
 int ua_mod_env_output(const tUaModEnvState * s) {

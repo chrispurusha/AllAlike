@@ -2,10 +2,12 @@
 
 ## 1. What it is
 A voice's filter, as an EOS bank sets it: E-mu's filter id, a frequency 0..255 and a Q 0..127. The 2-, 4- and 6-pole
-lowpasses (ids 0x01, 0x00, 0x02) are modelled - about 80% of the voices in a hundred banks across the owner's
-library (4-pole 47%, 2-pole 31%, 6-pole 2%). Every other type plays unfiltered until it is modelled.
+lowpasses (ids 0x01, 0x00, 0x02) are about 80% of the voices in a hundred banks across the owner's library (4-pole
+47%, 2-pole 31%, 6-pole 2%); §2 to §5 are about them. Since 2026-12-22 the rest of the E5000's types play too (§7):
+highpasses, bandpasses, swept EQs, phasers, the flanger, the vocal formants and the four morphing types. An id that is
+none of them plays unfiltered.
 
-All three are the same two-pole stage, once, twice or three times. The E5000's filters are Z-plane filters: a stage
+The three lowpasses are the same two-pole stage, once, twice or three times. The E5000's filters are Z-plane filters: a stage
 is a pair of poles described by two frames, one for the frequency at its bottom and one at its top, and it moves
 between them as the frequency moves.
 
@@ -73,3 +75,32 @@ line over the tick to the new setting; a note's first setting, and a change of t
 coefficients in between stay stable, the stable pairs (a1, a2) being a convex region. A filter-envelope sweep is
 unchanged by it within 1% (OBe Lead's spectral centroid, 0.02 to 0.9 s), and the jump the first tick made shrinks
 to under half. Q still moves in the E5000's steps of eight (§2), only now smoothly from one to the next.
+
+## 7. The other types: three sections
+Every type but the lowpasses is a pole pair followed by two sections of a pole pair and a zero pair each. A pair is
+two frames, one for the frequency's bottom and one for its top, in the same 8-bit codes as a lowpass stage (§3), and
+moves between them with the frequency; Q moves the frames. A section whose poles and zeros sit on each other does
+nothing and is skipped, and starts empty when it begins to act.
+
+The coefficients belong to 44.1 kHz. At another host rate every root is raised to 44100/rate, as §3 does, and each
+section's level is matched at DC. At 48 kHz the response stays within 0.4 dB of the 44.1 kHz one. At 96 kHz it is
+within about 2 dB, except Phaser 2 (5 dB) and 2EQ+Lowpass (7 dB) near the top of the band.
+
+Checked by calculation, not yet against captures: each type's response agrees with the design it comes from within
+0.05 dB over 14 types, every third Q and six frequencies. Only the lowpasses have been measured on the hardware.
+
+## 8. Levels and the clip
+The first pole pair has unity gain at DC; the sections with zeros run at the level their coefficients give, except the
+vocal types, where every pair is at unity. A type then has a level of its own, in dB, some falling with Q. A sample past
+7.0 on its way through is clipped hard, which keeps a high-Q peak bounded (random jumps between types, frequencies and
+Q stayed below 8.7).
+
+## 9. The morphing types' settings
+Six numbers of 0..127 beside frequency and Q, where the frequency is the morph's position.
+- Dual EQ Morph, 2EQ+Lowpass and 2EQ Morph+Expression: for each of two EQs its frequency at the bottom, its frequency at
+  the top, and its gain (64 flat, about 0.75 dB every two steps). Q raises both gains in the first, is the lowpass's
+  resonance in the second and a lowpass's cutoff in the third.
+- Peak/Shelf Morph: a frequency, a shelf and a peak at the bottom, and the same at the top. Q raises both peaks.
+
+## 10. The response
+`ua_filter_response` gives the level at a frequency from the coefficients as they stand, for drawing and for tests.

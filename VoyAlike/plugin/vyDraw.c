@@ -721,12 +721,12 @@ void vy_draw_rename(void) {
 
 // ---- the Touch Surface, on the TOUCH page - notes §21 ----------------------------------------------------------
 
-#define PAD_X      (380.0)   // beside the TOUCH GATE section (vyPlugin notes §107)
-#define PAD_Y      (222.0)
-#define PAD_W      (300.0)
-#define PAD_H      (94.0)
+#define PAD_X      (370.0)   // on the TOUCH PAD card, beside the TOUCH GATE section (vyPlugin notes §107)
+#define PAD_Y      (208.0)
+#define PAD_W      (351.0)
+#define PAD_H      (68.0)
 #define PAD_A_W    (24.0)
-#define PAD_GAP    (12.0)
+#define PAD_GAP    (6.0)
 #define PAD_DOT    (5.0)
 
 static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_W, PAD_H}};
@@ -935,6 +935,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = VY_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kVyParamCount,
     .envSeconds  = vy_env_view_seconds,
     .envLevel    = vy_env_view_level,

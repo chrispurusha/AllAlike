@@ -3062,12 +3062,10 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
                 }
                 double out1 = declicked(p, 0, vy_dco_next(&p->dco[0])) + audio_wave_level(p, 0, mixHp);
 
-                p->dco[0].increment = inc;
-
                 if (sync12 && p->dco[0].wrapped && (p->dco[0].increment > 0.0)) {   // notes §101: osc 1's edge restarts osc 2
-                    vy_dco_restart(&p->dco[1]);
-                    p->dco[1].phase = fmin(0.999999, p->dco[0].phase * p->dco[1].increment / p->dco[0].increment);
+                    vy_dco_sync(&p->dco[1], p->dco[0].phase / p->dco[0].increment);
                 }
+                p->dco[0].increment = inc;
                 double out2 = declicked(p, 1, vy_dco_next(&p->dco[1])) + audio_wave_level(p, 1, mixHp);
 
                 osc                += osc_stage(p, 0, mix1 * level1 * out1, evenHp) + osc_stage(p, 1, mix2 * amp2 * gate2 * out2, evenHp);

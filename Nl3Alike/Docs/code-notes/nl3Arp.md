@@ -103,3 +103,8 @@ steps). The pattern moves on under it, since the count does, and the Mask does n
 direction, Sub over Down, Up/Down and two octaves, a Sub range wider than the chord, three Masks, Mono priority, a key
 added - feeding the chord one key at a time as MIDI did; checks that a muted step ties, and that with Clock on a key
 waits for the grid; and prints the step at Rate 0, 64 and 127. All pass.
+
+## 8. KB Sync (2026-12-22)
+The instrument clears a program's Keyboard Sync bit when it loads one, so there it does nothing; its Master Clock has a
+Clock Key Sync of its own. Here KB Sync does what that does: the first key after all were up starts the clock again, for
+the arpeggiator with Clock on and for LFOs on the clock.

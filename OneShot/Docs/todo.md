@@ -10,6 +10,7 @@ One line per item.
 - Category browser: Prev/Next within a category (Snare, Closed HH, Open HH...), search, library filter, favourites - from an index of sample folders built from file and folder names, read by the plug-in (a plain file it does not write)
 - OGG Vorbis (159 files in Lilac Glare alone): a decoder, e.g. stb_vorbis (public domain)
 - Option to keep the sample inside the project (portable, larger)
+- Perc: presets (hat, snare, clap, shaker, tom) to start from; velocity to Noise Decay or Mix
 - Drum Source (CT 2026-12-15; the 808 kick BUILT 12-15, osDrum.c): the 909 kick next, then snare, toms, rim, clap, cowbell, hats and cymbal where the original made them in circuits. A voice that differs hit to hit (noise, free-running oscillators, the 909 kick's small variance) is synthesised live on every hit by default; a deterministic one (the 808 kick) may use the cached render
 - Hz and time dials: a host's own readout maps them in a straight line while the panel uses the dial's law, so automation shows other numbers (Drum Tune reads 51.9 Hz in the host for 49.4 Hz)
 - Drum part tolerance (CT 2026-12-15): Unit (a number seeding each part's deviation, saved with the preset, so a unit is repeatable) and Tolerance (0 = the schematic's nominal values, up to the originals' 5% resistors and 20% capacitors); optionally a small drift per hit

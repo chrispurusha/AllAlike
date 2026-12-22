@@ -681,6 +681,10 @@ static const tVyControl  kSection4[]          = {
     {kVyParamExtLevel,   "Ext",   eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
     {kVyParamNoiseLevel, "Noise", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
+static const tVyControl  kOscSwitches[]       = {
+    {kVyParamOscSync, "1-2 Sync", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kNamesOffOn, {0, 0, 0}},
+    {kVyParamOscFm,   "3-1 FM",   eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kNamesOffOn, {0, 0, 0}},
+};
 static const tVyControl  kSection5[]          = {
     {kVyParamGlideOn,      "Glide", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,        {0, 0, 0}},
     {kVyParamVoyGlideMode, "Mode",  eSynthLibControlChoice,   7, 0.0, 1.0, NULL, kNamesVoyGlideMode, {0, 0, 0}},
@@ -828,11 +832,12 @@ static const tVyControl  kPotMap4[]           = {
     {kVyParamPot4Amount, "Amount", eSynthLibControlChoice,  3, 0.0, 1.0, NULL, kNamesPotAmount, {0, 0, 0}},
 };
 static const tVySection  kPage0Sections[]     = {
-    {"OSC 1", {0.30, 0.55, 0.85}, kSection1, COUNT(kSection1), .envelope = NULL},
-    {"OSC 2", {0.30, 0.55, 0.85}, kSection2, COUNT(kSection2), .envelope = NULL},
-    {"OSC 3", {0.30, 0.55, 0.85}, kSection3, COUNT(kSection3), .envelope = NULL},
-    {"MIXER", {0.55, 0.55, 0.75}, kSection4, COUNT(kSection4), .envelope = NULL},
-    {"GLIDE", {0.55, 0.55, 0.75}, kSection5, COUNT(kSection5), .envelope = NULL},
+    {"OSC 1",     {0.30, 0.55, 0.85}, kSection1,    COUNT(kSection1),    .envelope = NULL},
+    {"OSC 2",     {0.30, 0.55, 0.85}, kSection2,    COUNT(kSection2),    .envelope = NULL},
+    {"OSC 3",     {0.30, 0.55, 0.85}, kSection3,    COUNT(kSection3),    .envelope = NULL},
+    {"SYNC / FM", {0.30, 0.55, 0.85}, kOscSwitches, COUNT(kOscSwitches), .envelope = NULL},
+    {"MIXER",     {0.55, 0.55, 0.75}, kSection4,    COUNT(kSection4),    .envelope = NULL},
+    {"GLIDE",     {0.55, 0.55, 0.75}, kSection5,    COUNT(kSection5),    .envelope = NULL},
 };
 static const tVySection  kPage1Sections[]     = {
     {"FILTER",     {0.90, 0.55, 0.20}, kSection6, COUNT(kSection6), .envelope = NULL},
@@ -888,11 +893,23 @@ static const tVyControl  kTouchGate[]         = {   // vyPlugin notes §107
     {kVyParamTsMemory,       "Memory",  eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
     {kVyParamTsMemModBus,    "Mod Bus", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
 };
+// under the surface itself, which vyDraw.c draws: the places it takes
+static const tVyControl  kTouchPad[]          = {
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+};
+
 static const tVySection  kPageTouchSections[] = {
     {"TOUCH X",    {0.45, 0.65, 0.75}, kTouchX,    COUNT(kTouchX),    .envelope = NULL},
     {"TOUCH Y",    {0.45, 0.65, 0.75}, kTouchY,    COUNT(kTouchY),    .envelope = NULL},
     {"TOUCH A",    {0.45, 0.65, 0.75}, kTouchA,    COUNT(kTouchA),    .envelope = NULL},
     {"TOUCH GATE", {0.45, 0.65, 0.75}, kTouchGate, COUNT(kTouchGate), .envelope = NULL},
+    {"TOUCH PAD",  {0.45, 0.65, 0.75}, kTouchPad,  COUNT(kTouchPad),  .envelope = NULL},
 };
 static const tVySection  kPage7Sections[]     = {
     {"PLUG-IN",     RGB_SECTION_PLUGIN,  kSection25, COUNT(kSection25), .envelope = NULL},

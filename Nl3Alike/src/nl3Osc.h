@@ -61,8 +61,8 @@ tSynthLibWord nl3_pulse_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLi
 double nl3_pulse(const tNl3Steps * s, double phase, double increment, double width, bool clean);
 tSynthLibWord nl3_pulse_width_word(double shape);
 // notes §9: the triangle, likewise
-double nl3_triangle(const tNl3Steps * s, double phase, double increment);
-tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment);
+double nl3_triangle(const tNl3Steps * s, double phase, double increment, double width);
+tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment, tSynthLibWord width);
 // notes §10: the sine, from the phase alone
 double nl3_sine(double phase);
 tSynthLibWord nl3_sine_fixed(tSynthLibWord phase);

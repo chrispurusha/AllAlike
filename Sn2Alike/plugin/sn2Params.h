@@ -301,6 +301,63 @@ enum {
     kSn2ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (sn2Plugin notes §24); appended
     kSn2ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
     kSn2ParamCcInLast = kSn2ParamCcIn + 119,
+    kSn2ParamMasterTune, // GLOBAL: A4 in hertz (sn2Voices notes §27)
+    kSn2ParamDistWheel,  // the rest of the effects' own (sn2Effects notes); appended
+    kSn2ParamCombFrequency,
+    kSn2ParamCombBoost,
+    kSn2ParamCombSpread,
+    kSn2ParamCombSpeed,
+    kSn2ParamCombDepth,
+    kSn2ParamCombFrequencyWheel,
+    kSn2ParamCombBoostWheel,
+    kSn2ParamChorusWheel,
+    kSn2ParamChorusWheelMode,
+    kSn2ParamChorusSpeed2,
+    kSn2ParamChorusInertia,
+    kSn2ParamChorusDelay,
+    kSn2ParamChorusWave,
+    kSn2ParamChorusWidth,
+    kSn2ParamChorusSync,
+    kSn2ParamDelayWheel,
+    kSn2ParamReverbWheel,
+    kSn2ParamReverbEarly,
+    kSn2ParamPanType,
+    kSn2ParamPanSync,
+    kSn2ParamEffectsMorph,
+    kSn2ParamPressure,
+    kSn2ParamOsc1Lfo1Wheel,
+    kSn2ParamOsc2Lfo1Wheel,
+    kSn2ParamOsc3Lfo1Wheel,
+    kSn2ParamOsc1Lfo1Pressure,
+    kSn2ParamOsc2Lfo1Pressure,
+    kSn2ParamOsc3Lfo1Pressure,
+    kSn2ParamLfo1SpeedEnv3,
+    kSn2ParamLfo1SpeedWheel,
+    kSn2ParamLfo1SpeedPressure,
+    kSn2ParamLfo2SpeedEnv3,
+    kSn2ParamLfo2SpeedWheel,
+    kSn2ParamLfo2SpeedPressure,
+    kSn2ParamAmpWheel,
+    kSn2ParamAmpPressure,
+    kSn2ParamPressureCutoff,
+    kSn2ParamPressureResonance,
+    kSn2ParamLfo2CutoffWheel,
+    kSn2ParamLfo2CutoffPressure,
+    kSn2ParamLfo2ResWheel,
+    kSn2ParamLfo2ResPressure,
+    kSn2ParamLfo1DelayTrigger,
+    kSn2ParamLfo2DelayTrigger,
+    kSn2ParamOscStartPhase,
+    kSn2ParamSameVoice,
+    kSn2ParamConstantGate, // sn2Plugin notes §27
+    kSn2ParamArpConstant,  // sn2Arp notes §7
+    kSn2ParamArpMute,
+    kSn2ParamArpTranspose, // sn2Arp notes §8
+    kSn2ParamArpZone,
+    kSn2ParamArpZoneLow,
+    kSn2ParamArpZoneHigh,
+    kSn2ParamArpZoneTune,
+    kSn2ParamOscReset,     // GLOBAL: a new note starts the oscillators at one phase (sn2Voices notes §29)
     kSn2ParamCount
 };
 

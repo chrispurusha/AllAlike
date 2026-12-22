@@ -1146,7 +1146,8 @@ The Voyager's two oscillator switches, appended as parameters and read from a pr
 controllers 77 and 78. 29 of the bank's 128 presets have 1-2 Sync on and 7 have FM; before this they played as if
 both were off. **1-2 Sync:** each wrap of osc 1 restarts osc 2, placed where it would be since the edge (osc 1's
 phase past the wrap times the ratio of their rates) - plain hard sync, not the Pulse 2's hold-until-the-master
-(§22, which stays for its own OSC3 SYNC). The restart is not band-limited yet. Space Whistle (P107) went from two
+(§22, which stays for its own OSC3 SYNC). The restart is band-limited since 2026-12-22
+(vyVco notes §7), and both switches are on the OSC page (SYNC / FM). Space Whistle (P107) went from two
 unrelated tones to one at 984 Hz, against the Voyager's 1069. **3-1 FM** comes from
 the same voltage osc 3 gives the busses (§115), not from its centred signal: osc 1's rate, in its own, is 0.96 - 1.18 v
 + 0.08 v^2, held at zero. Read from osc 1's period cycle by cycle with osc 3 slow (LO 16', Wave 0, 4332, 8192 and

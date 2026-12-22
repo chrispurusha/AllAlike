@@ -98,6 +98,7 @@ typedef struct {
     int             keyCount;
     double          origin;  // the grid's step 0, in ticks (notes §3)
     double          cursor;  // every step before this has played
+    double          hold;    // no step sounds before this: the last one's flam is still running (notes §10)
     int64_t         base;    // the grid step a user pattern's step 1 fell on (notes §7)
     bool            restart; // Key Sync: the next step starts the pattern again
     bool            fresh;   // notes §4: switched on, the first keys wrap within one octave

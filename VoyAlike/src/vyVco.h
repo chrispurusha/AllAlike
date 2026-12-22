@@ -41,4 +41,8 @@ void vy_vco_table_init(void);                         // notes §5: once, before
 void vy_vco_shape_fast(tVyVcoShape * s, double wave); // notes §5: the same from a table, for every sample
 float vy_vco_sample(const tVyVcoShape * s, double phase, double increment);
 
+// notes §7: the samples either side of a restart, `since` samples (0-1) before the second; *tail is that one's correction
+float vy_vco_before_sync(const tVyVcoShape * s, double phase, double increment, double since, double * tail);
+float vy_vco_after_sync(const tVyVcoShape * s, double phase, double increment, double since);
+
 #endif // __VY_VCO_H__

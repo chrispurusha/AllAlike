@@ -279,6 +279,8 @@ enum {
     kNl3ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (nl3Plugin notes §26); appended
     kNl3ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
     kNl3ParamCcInLast = kNl3ParamCcIn + 119,
+    kNl3ParamMasterTune, // GLOBAL: A4 in hertz (voices notes §53)
+    kNl3ParamOscReset,   // GLOBAL: a new note starts the oscillators at one phase (voices notes §56)
     kNl3ParamCount
 };
 

@@ -62,5 +62,11 @@ phases as a note from silence does, a voice still sounding included, with the ju
 | ProphAlike | Phases only: Standard, MOD, VPM, sub, the Comb's input; levels and glides run on | `prophVoices.md` §49 |
 | Z1Alike | The same, keeping the random starts (sub, unison, organ bars, VPM modulator) | `z1Voices.md` §70 |
 
-All four render Off identical to the build before and pass `auval`. On, the energy above 8 kHz just after a restrike
-in a tail drops 7-20 dB against the undeclicked reset. TiAlike, Sn2Alike and Nl3Alike (items 1-2 above) are still to do.
+| Sn2Alike (2026-12-22) | All the oscillators, in FLOAT and FIXED | `sn2Voices.md` §29 |
+| TiAlike (2026-12-22) | Osc 1-3 and the sub, to their Init Phase places | `tiVoices.md` §47 |
+| Nl3Alike (2026-12-22) | Both oscillators, Dual Sine's restart declicked too | `nl3Voices.md` §56 |
+
+The first four render Off identical to the build before and pass `auval`. On, the energy above 8 kHz just after a restrike
+in a tail drops 7-20 dB against the undeclicked reset. The last three also render Off
+identical. In them the declick is heard only in some sounds: the new attack covers the jump in most. With the switch
+Off the instruments' own jumps stay as they were (TiAlike's Init Phase on a Piano restrike, Nl3Alike's Dual Sine).

@@ -44,3 +44,7 @@ the sustain in the decay time, its level the EOS level whose gain (§2) is the S
 an SFZ's 50% is half the amplitude, -6 dB, where an EOS level of 50% is about -22 dB; Decay 2 holding the sustain; Release 1 the rate that falls
 60 dB in the release time; all at depth 16, the one the laws were measured at. Hold is not reproduced yet (Attack 2
 could carry it). The nearest rate is chosen on a log scale; an EOS rate can only be so fine.
+
+## 14. Where it stands
+`ua_eos_env_percent` turns the envelope's gain back into its level in percent, the inverse of §2, for the VEnv cord
+sources.

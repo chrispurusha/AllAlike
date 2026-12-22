@@ -154,6 +154,27 @@ void vy_dco_restart(tVyDco * dco) {
     dco->held  = false;
 }
 
+// notes §16
+void vy_dco_sync(tVyDco * dco, double since) {
+    dco->syncNext  = true;
+    dco->syncSince = fmin(1.0, fmax(0.0, since));
+}
+
+// notes §13, §16
+static double voyager_sample(tVyDco * dco, double t, double dt) {
+    double tail = dco->syncJust ? dco->syncTail : 0.0;
+    double out;
+
+    if (dco->syncNext) {
+        out = vy_vco_before_sync(&dco->vco, t, dt, dco->syncSince, &dco->syncTail);
+    } else if (dco->syncJust) {
+        out = vy_vco_after_sync(&dco->vco, t, dt, dco->syncSince);
+    } else {
+        out = vy_vco_sample(&dco->vco, t, dt);
+    }
+    return out + tail;
+}
+
 // notes §15
 void vy_dco_reset(tVyDco * dco, double phase) {
     dco->phase    = phase + dco->increment;   // a sample on: an edge at `phase` already made, not half made
@@ -162,6 +183,8 @@ void vy_dco_reset(tVyDco * dco, double phase) {
     dco->held     = false;
     dco->syncHold = false;
     dco->wrapped  = false;
+    dco->syncNext = false;
+    dco->syncJust = false;
 }
 
 float vy_dco_next(tVyDco * dco) {
@@ -174,7 +197,7 @@ float vy_dco_next(tVyDco * dco) {
 
     switch (dco->voyager ? eVyShapeCount : dco->shape) {
         case eVyShapeCount:
-            out = vy_vco_sample(&dco->vco, t, dt);   // notes §13
+            out = voyager_sample(dco, t, dt);
             break;
 
         case eVyShapeSaw:
@@ -211,8 +234,8 @@ float vy_dco_next(tVyDco * dco) {
         dco->edgeState += dco->edgeCoef * (out - dco->edgeState);   // notes §11
         out             = dco->edgeState;
     }
-    dco->phase  += dt;
-    dco->wrapped = false;
+    dco->phase   += dt;
+    dco->wrapped  = false;
 
     if (dco->phase >= 1.0) {
         if (dco->syncHold) {
@@ -224,6 +247,12 @@ float vy_dco_next(tVyDco * dco) {
         }
         dco->cycle++;
     }
-    dco->lastOut = out;   // a modulation source (vyPlugin notes §79)
+    dco->syncJust = dco->syncNext;
+
+    if (dco->syncNext) {
+        dco->phase    = dco->syncSince * dt;
+        dco->syncNext = false;
+    }
+    dco->lastOut  = out;  // a modulation source (vyPlugin notes §79)
     return (float)out;
 }

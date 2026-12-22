@@ -157,6 +157,12 @@ its filters open.
 Over the bank (key 60) three programs move: DigiDitty (138)'s 4th-6th harmonics from +4..+6 dB to +2..+3, 072 and 242
 by under 0.5 dB at their own pitch.
 
+## §23b Key tracking follows the glide and the bends (2026-12-22)
+What the filters' tracking follows is the pitch as played, not the key: noise through a resonant low-pass tracking a
+semitone a key from key 60, key 72 held, moved its peak from 1625 to 3285 Hz with the bender at 12 semitones, and with
+the program's portamento on the peak slid with the note. After Touch's bend is taken as the bender's. The Amps' key
+tracking still reads the key.
+
 ## §24
 Filter 2, the routing and Amp 1/2, read from the instrument's filter program and its words. The mixer's Output2 is
 Filter 2's input in PARA. The routing only changes which signal each stage takes: SERI1 is Output1 -> Filter 1 ->
@@ -365,12 +371,14 @@ cent and its Frequency Offset above OSC 1, plays 6281 Hz, and Comb Flute Pad's u
 (Unison off, it is gone). With the top there both land within 1 dB at key 127, partial by partial, where they were
 12-13 dB quiet.
 
-## §39 Scales (2026-12-16)
-Scale Type 0 is equal temperament; 1-8 are twelve-note tables read off the pitch words at key C (types 1-2 two
-Pure tunings, 3 a quarter-tone scale on E and B, 4-6 historical temperaments, 7-8 Arabic scales), each turned to the
-Scale Key, which the trace confirmed. Types 9-11 and 13 change nothing; 12 is a 15-cent flat set above F; 14 and 15
-stretch the keyboard: about 9 cents flat at C1 to 7 cents sharp at C8, the same in every octave position (the table
-is read off thirteen keys and interpolated). Random Pitch moved no pitch word in the trace and is not modelled.
+## §39 Scales (2026-12-16, named 2026-12-22)
+Scale Type 0 is equal temperament. 1-8 are twelve-note tables read off the pitch words at key C, each turned to the
+Scale Key, which the trace confirmed: Pure Major, Pure Minor, Arabic (quarter tones on E and B), Pythagorean,
+Werckmeister, Kirnberger, Slendro and Pelog. 9 and 10 are the instrument's two user scales, flat until somebody edits
+them. Those are the instrument's own setting and not a program's, so here User Scale 1 is the plug-in's: twelve dials on
+GLOBAL, -100 to +100 cents a note, turned to the Scale Key as the others are (taken, not traced). User Scale 2, a value for
+each key of the keyboard, has no editor and plays in equal temperament. The program's four bits can hold 11-15 too, which
+the instrument never offers; they load as 10. Random Pitch is §41.
 
 ## §40 The program's portamento (2026-12-16)
 With the program's Portamento SW on, a new note glides from the pitch reached in a straight line in semitones taking
@@ -889,3 +897,8 @@ Noise switched off) at keys 0, 6, 12, 18 and 24:
 - the Brass is folded like the Pluck, which comes closer than following the key (the Z1 near 12.5 Hz at keys 6 and
   18, ours 11.75); its takes are uneven and it is not settled;
 - the Bowed takes show no clear period at these keys and it follows the key as before.
+
+## §73 Master Tune (GLOBAL, 2026-12-22)
+As the other plug-ins have it: A4 at 420 to 460 Hz, held by the host and not in the program. Added in semitones to the
+oscillators' and the sub oscillator's pitch, whatever the oscillator type; the filters do not follow it. Measured on
+three steady programs at 420 and 460: within 1 cent of -80.5 and +77.0; at 440 bit for bit as without it.

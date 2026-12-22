@@ -69,7 +69,7 @@ static const int16_t  kSineNoise[256]  = {
 
 static const int8_t   kHemiquaver[16]  = {0, 4, -7, 11, -5, 9, -10, 5, 7, -3, 0, 12, -1, -8, -12, 2}; // semitones
 
-static int random_word(uint32_t * seed) {
+int ua_random_word(uint32_t * seed) {
     *seed = (*seed * 0x72D138B5u) + 0x3619636Bu;
     return (int16_t)(*seed >> 16) >> 4;
 }
@@ -141,8 +141,8 @@ static int wave(int shape, int i) {
 }
 
 void ua_lfo_start(tUaLfoState * s, const tEmuLfo * l, uint64_t clockTicks, uint32_t * seed) {
-    (void)random_word(seed);
-    int spread = random_word(seed) & 0xFF;
+    (void)ua_random_word(seed);
+    int spread = ua_random_word(seed) & 0xFF;
 
     s->delay = kDelayTicks[l->delay & 127];
     s->shape = ((l->shape < 0) || (l->shape > 15)) ? -1 : l->shape;
@@ -159,7 +159,7 @@ void ua_lfo_start(tUaLfoState * s, const tEmuLfo * l, uint64_t clockTicks, uint3
     }
 
     if (s->shape < 0) {
-        s->minus = random_word(seed);
+        s->minus = ua_random_word(seed);
         s->plus  = s->minus + CENTRE;
     }
 
@@ -169,22 +169,29 @@ void ua_lfo_start(tUaLfoState * s, const tEmuLfo * l, uint64_t clockTicks, uint3
     }
 }
 
-void ua_lfo_tick(tUaLfoState * s, uint32_t * seed) {
+void ua_lfo_tick(tUaLfoState * s, int rateWord, int triggerWord, uint32_t * seed) {
     if (s->delay > 0) {   // notes §3: Lfo~ is still, Lfo+ keeps its start
         s->delay--;
         s->minus = 0;
         return;
     }
-    uint16_t was = s->phase;
+    uint16_t was  = s->phase;
+    int      rate = s->rate + (rateWord >> 2);   // notes §6
 
-    s->phase = (uint16_t)(s->phase + (kRateStep[s->rate] >> 1));
+    rate         = (rate < 0) ? 0 : (rate > 127) ? 127 : rate;
+    s->phase     = (uint16_t)(s->phase + (kRateStep[rate] >> 1));
+
+    if ((triggerWord > 0) && !s->triggered) {
+        s->phase = 0;
+    }
+    s->triggered = triggerWord > 0;
 
     if (s->shape < 0) {
         if (s->phase < was) {   // notes §5: a new value each cycle
-            s->minus = random_word(seed);
+            s->minus = ua_random_word(seed);
         }
     } else {
         s->minus = wave(s->shape, s->phase >> 8);
     }
-    s->plus  = s->minus + CENTRE;
+    s->plus      = s->minus + CENTRE;
 }

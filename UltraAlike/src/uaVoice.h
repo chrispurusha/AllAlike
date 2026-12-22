@@ -69,6 +69,7 @@ typedef struct {
     int            voiceLimit;   // uaBankVoice notes §11: 1..UA_BANK_VOICES sounding at once
     bool           stealOldest;  // a voice taken at the limit: the oldest, not the quietest let go
     bool           piano;        // Same Note Piano: a key struck again fades its last voice
+    double         tempo;        // uaBankVoice notes §33: beats a minute, for the clock sources
     tUaModDials    mod;          // uaBankVoice notes §24: the modulation pages' dials
 } tUaPlay;
 

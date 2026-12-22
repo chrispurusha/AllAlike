@@ -23,3 +23,8 @@ Env 2 and Env 3 wait for Delay's clock to fill before Attack. A repeat count (ex
 the decay's end back to Attack. Key tracking (extension bytes 4-6, 64 none) moves the time dials by the key's distance
 from middle C: h = (note - 60)(track - 64) 2 / 256 rounded down off Attack, h + h/2 off Decay, Release and Sustain Time,
 and off Sustain Rate's distance from its centre read as a time. Checked on the instrument 2026-11-22, repeats to the dB.
+
+## 10. In a line between ticks (2026-12-22)
+The state moves every fourth sample; the level given out runs in a line from the last tick to this one, as the
+instrument's does. In steps, a fast attack on a sounding voice clicked: the largest corner was 0.0056 against FIXED's
+0.0002, now 0.0009.

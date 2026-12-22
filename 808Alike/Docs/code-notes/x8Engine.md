@@ -36,6 +36,11 @@ stereo output. Pan is a balance law, 0 dB both sides at the middle. The mix is a
 Headroom, -6 dB by default as in every Alike (owner, 2026-12-21; until then a fixed 6 dB trim here and Headroom at 0 dB), keeps a hit at
 full Accent under full scale with every Level at 0 dB.
 
+**Changes glide.** Level, Pan and (in the plug-in) Volume and Headroom reach a new value over 10 ms, evenly in decibels
+(`tFxRamp`, SynthLib fxModules.md §S3), as Gain does, so a kit change no longer clicks on a drum still ringing (owner,
+2026-12-21: they stepped at the block's edge, up to full scale when a kit moved Level up and Gain down). Gain and Level take the
+same time so their product never swells between the two kits. A silent voice takes its level at once.
+
 ## 5. Meters
 
 `x8_render()` also writes, when given a buffer, each voice's stereo pair after its Level and Pan, whether it goes to
@@ -65,7 +70,7 @@ Events are kept in time order as they arrive, since the host's notes and the seq
 Each voice goes through SynthLib's `fxVoiceDrive` (its notes, `SynthLib/Docs/code-notes/fxModules.md`, section
 fxVoiceDrive) before its Level and Pan: the plug-in's Gain (x8Plugin.md §13), a gain into a soft ceiling. It runs at the
 circuits' rate, on the voice's sum of live circuit and set, before the half-band filter, so the harmonics the ceiling
-makes above the host's half rate are filtered on the way down rather than folded back. Its anti-alias form is on.
+makes above the host's half rate are filtered on the way down rather than folded back.
 
 **The ceiling** is 2.0 in the voice's own units: what reaches the main output as full scale with the voice's Level at
 0 dB, centre pan, Volume at 0 dB and Headroom at its default -6 dB. A normal hit (velocity up to 100) peaks
@@ -77,7 +82,7 @@ Level at the top; with this mix (Level's top +6 dB, Headroom 0 dB) that is 0.175
 the normal peak of every drum but the hats (0.36 to 0.84), so Gain's middle would already flatten them, by
 6 dB on the bass drum.
 
-**What its middle still changes.** With anti-alias on, the stage averages each pair of samples even where the curve is
-straight (the first-order antiderivative form), a gentle top cut at the circuits' rate: about -0.2 dB from 5 to
-10 kHz, -0.7 dB to 15 kHz and -1.4 dB to 20 kHz, and a quarter of a host sample's delay. With it off, Gain's middle
-leaves every hit sample for sample as it was, bar those that pass the knee: the accented rim shot (3.27 to 2.0) and, barely, the accented high tom (1.49).
+**Its middle.** With Anti-alias on (GLOBAL, `x8_antialias()`; On by default) the stage is level to 0.2 dB up to 20 kHz: the drive
+puts back the top its averaging takes (SynthLib fxModules.md §V3; until 2026-12-21 it cost up to 1.4 dB from 15 to
+20 kHz). Off is the plain curve: Gain's middle then leaves every hit sample for sample as it was, bar those that
+pass the knee, and a hard-driven one folds about 19 dB more.

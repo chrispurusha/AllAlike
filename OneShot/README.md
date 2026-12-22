@@ -3,7 +3,8 @@
 A layered sample player as a VST3 and Audio Unit instrument, built on SynthLib (macOS, arm64 + x86_64).
 
 Four layers per instance, each with its own key range: a sample held in memory, a Body (a kick body synthesised from
-its own controls) or a Drum (an analogue drum voice simulated part by part - the 808 kick so far; the 909 kick is
+its own controls), a Perc (hats, snares, claps and other percussion synthesised from tuned partials and shaped
+noise) or a Drum (an analogue drum voice simulated part by part - the 808 kick so far; the 909 kick is
 listed but not built). Meant for drum and percussion hits - one instance per pad in a Drum Rack, with ordinary effect
 plug-ins after it. Not yet: the other drum voices, a category browser, OGG, and keeping the sample inside the project.
 
@@ -24,8 +25,10 @@ Run `./do-uncrustify` after editing.
 - Under the layer tabs, the shown layer's row: **< Sample / Sample >** (and the arrow keys) step through the other
   samples in the same folder, wrapping; **Load Sample...** opens SynthLib's file browser (WAV PCM 8/16/24/32, float, and
   AIFF/AIFC); **Reset** returns every control to its default, keeping the sample. A click on the waveform plays the layer.
-  A Drum or Body layer has no sample, so only Reset shows.
-- Under each layer's tab: **Source** - Sample (the layer plays a sample), Drum (an analogue drum voice simulated part by part: the 808 kick so far: Model, Freq, Sweep and Time, then the original's own Accent, Decay, Tone and Level) or Body (a kick body synthesised from its own controls) - then **Mute**, **Clear**.
+  A Perc, Drum or Body layer has no sample, so only Reset shows.
+- Under each layer's tab: **Source** - Sample (the layer plays a sample), Drum (an analogue drum voice simulated part by part: the 808 kick so far: Model, Freq, Sweep and Time, then the original's own Accent, Decay, Tone and Level), Perc (percussion from partials and noise) or Body (a kick body synthesised from its own controls) - then **Mute**, **Clear**.
+- Perc: Tone (Freq, Sweep, Time, Partials, Stretch, Bright, Decay, Damping), Noise (Seed, Low, High, Ring, Darken), Noise
+  Shape (Bursts and Spacing for a clap, Attack, Decay, Tail, Tail Time) and Mix (tone against noise, Level).
 - Body: Sweep (Start, End, Sweep, Curve, Shape Classic/Hard, Chirp, Deep), Wave (Phase, Low Cut, Drive Mode, Drive), Body
   (Attack, Hold, Decay), Fade (Cut, Time, Width under a click layer; Level). Made again on the loader thread when a control
   changes, so a hit costs what a sample costs; a change is heard from the next note.
@@ -43,7 +46,7 @@ Run `./do-uncrustify` after editing.
   as well; Protect (default 5 ms) keeps the start untouched while the rest takes up the change, and its Snap (default On)
   moves Protect's end to the nearest zero crossing. While stretching, Tune
   and Keys change the pitch but not the length, and the envelope's times stretch with the sample. Time-stretching is
-  the Rubber Band Library's (GPL; see `THIRD_PARTY.md`).
+  SynthLib's own.
 - Layers: four, on the tabs under the sample bar, each its own sample with every control below and a key range (Low,
   High; default the whole keyboard). A note plays every layer whose range takes it, all in step. Under each tab, Mute silences its layer and Clear empties it (its settings stay). Play sounds the stack
   at the shown layer's root key; a click on the waveform, that layer alone.

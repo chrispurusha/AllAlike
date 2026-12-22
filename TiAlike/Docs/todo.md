@@ -3,7 +3,8 @@
 One line per item. Measurements and reasoning go in `findings.md`, design in `design.md`.
 
 ## First
-- Osc Init Phase > 0 jumps a Piano restrike's phases mid-cycle with no band-limiting (tiVoices.c start_voice): declick it - the sync restart's BLEP handles any step, or a decaying offset (`../../Docs/osc-reset-survey.md`)
+- Osc Init Phase > 0 jumps a Piano restrike's phases mid-cycle, as the instrument does: declicked with Osc Reset On (2026-12-22, voices notes §47), left as it is with it Off - owner's call whether to soften it there too
+- Audio input, left open 2026-12-22 (tiAtomizer.md, tiVocoder.md): the vocoder is 0.8 dB loud at 8 bands, about 1 dB out at 6.4 kHz and 8 dB quiet above 12.8 kHz; the Atomizer's slices are not quite flat; a vocoder with the Noise carrier sounds where the reference is silent (to-test)
 - **Doubled notes (CT, 2026-12-03), not heard again by 12-07 - possibly the host; keep the repro, test with tirender before closing:** a 16th-note rolling bass at 145 BPM in Ableton started to sound extra notes after a while, occasionally (not every run); no program change. CT's MIDI (kept privately): ONE note, C2, every 16th, gate 75% (a gap before each next note-on), velocities 68/106/125/125, 2944 notes. Note-off releases every gated voice on the note, so not a stuck note-off; suspects: voice stealing once releases fill the Voices limit (a repeated note keeps adding releasing voices), unison, or the arp. Preset A051; fails with Voices 1 / mono too, so not voice stealing. Repro files and next steps kept privately; then tirender the same pattern and count active voices over time. 12-07: tirender of the repro (A051, 2000 notes, 120/145 BPM, 44.1/48 kHz) starts exactly one voice per note-on, never more than two sounding; the VST3 and AU note intake deliver in order - not found in the plug-in
 - Held first note (CT, 2026-12-07): likely found and fixed 12-07 - a key pressed twice without a release (or released on a sound with the arpeggiator after being pressed on one without) stayed on the list of keys down, and in a mono mode every later release fell back to it, through Prev/Next until a reload (voices notes §39; reproduced offline). Close once CT has not seen it again
 - Standard cutoff and resonance controllers (CT, 2026-12-07): pass them through to Cutoff and Resonance, in every AllAlike plug-in where it fits
@@ -64,9 +65,9 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Chorus: the other types, and Feedback checked. 
 - Filter Bank: VariSlope in-between Shapes, Vowel at high resonance, Vowel and shifter Stereo Phase
 - Programmable arpeggiator (CT, 2026-11-20): the user pattern plays from page D but cannot be edited - a step grid on the ARP page (each step on/off, length, velocity; pattern length), written back into page D so it is stored with the Single
-- Atomizer (CT, 2026-11-20): not built and not yet scoped. The instrument lists it as a sound category beside Arpeggiator and Bass, and as a parameter group after the Vocoder's - find its parameters, where they live in a Single, and what it does to the audio
 - Effect placement (CT, 2026-11-20): check each effect sits where the instrument has it, per voice or on the summed voices, and in its order. Now: Saturation per voice; Filter Bank, Distortion, Patch Volume, Character, Phaser, Chorus, EQ, Delay, Reverb on the sum (tiEffects.c ti_effects_render). Distortion and the Filter Bank are the likeliest to be per voice on the instrument - read the voice loop and the effect program
-- Effects, in order: Chorus (11% with mix on), Character types (13%), Filterbank (12%), and last of all Delay and Reverb
+- Unison of five or six voices: the reference starts the outermost voices 2.4 ms late, ours all together (tiVoices notes §13) - check on the Virus whether it does so before building it
+- Effects, in order: Character types (13%), Filterbank (12%), and last of all Delay and Reverb
 - Distortion (2026-11-12 survey, one oscillator, Intensity 32/96 at two input levels): Mint and Rectifier fixed; still out - Bit Reducer's cut-off depends on the signal (a quiet saw sounds on the instrument and not here, a quiet sine the other way round); (Saffron and Onion fixed 12-07 with the Overdrive chain, tiEffects notes §2b); Wide ported to the instrument's parabola 12-07 (notes §2b); Treble Booster, High Cut and Tone
 - Ring at the same pitch: level right, spectrum still out on saws and pulses
 - Saturation curve 5 (Digital): about 4.5 dB hot across five Singles - check with more
@@ -103,7 +104,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Start with those that use no distortion: A012 A016 A019 A021 A048 A053 A063 A067 A071 A086, and C007
 - A076 and A064 (Rectifier) are not the distortion: with it off on both, the TI and the engine differ as much (A076 octave shape 3.8 -> 4.1 dB rms, the same pattern)
 - C007 very different (FM?)
-- A006 delays very different: Pattern 5+3 - the eleven patterns 2+5 to 5+5 built 2026-11-09; the routing still differs: on the instrument the right's tap is a single echo fed into the left's recirculating loop (findings 2026-11-09) - confirm on a second pattern, then rebuild the pattern delay
 - A012 brighter on the hardware
 - A014 distortion tonally different
 - A016 more tones on the hardware
@@ -175,7 +175,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 ## Infrastructure
 - Tails: swap two voice sets at a change of sound instead of copying 2.9 MB on the audio thread (0.3 ms the first time on a Mac, more on the MPC) - ProphAlike plugin notes §18 (2026-12-16)
 - MPC build (`do-mpc`, plugin notes §18): measure on the MPC Live and Force (CPU meter at 1, 4, 8 voices), then set the voice default; generate MPC screen skins and Q-Link pages from the panel tables; ship presets as MPC programs
-- A sidechain (audio) input into the voice, as the instrument's external input: send test signals straight into the filters and saturation, and play external audio through the Single
 - The panel (`tiDraw.c`) is Pulse2Alike's `p2Draw.c` without the link, backup and arp steps - a SynthLib candidate; the patch bar and presets are now copies too
 - Calculate rather than tabulate: tiWaves.c and tiWavetables.c ship only if no formula can be found
 - Clocked LFOs: their phase against the host timeline is unchecked
@@ -184,12 +183,14 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Hardware captures over the instrument's own USB audio (CoreAudio "Virus TI", 6 in at 48 kHz, opens on macOS 27) instead of the mixer: the USB inputs give only silence so far, and a Single in the edit buffer still plays on the analogue outs with its part routed to USB 1 - find where Single mode picks its output, and whether streaming waits for the maker's software to start it
 - Delay top-end roll-off (2026-11-20, static saw, wet against dry): the reference's echo falls -0.7 dB at 6.4-9 kHz, -1.8 at 9-12.8k, -3.6 at 12.8-16k, -6.2 at 16-20k (about a two-pole low pass near 13.5 kHz at 48 kHz); ours is flat. Find whether it acts once or on every repeat (Feedback 111), and at 44.1 kHz. Send law, Feedback and Ping Pong levels match within 0.5 dB
 - Delay timing: the reference's echo comes 68 samples (1.4 ms at 48 kHz) sooner after the dry than ours at Delay Time 60 - likely its dry path running 1.4 ms late (see "the reference answers a note 1-1.5 ms after its sample"), to confirm at a second time
-- Delay: Tape Free against Tape Doppler (built alike, a change of time gliding over 0.2 s - how each moves when Time changes is not measured), Pattern timing at other tempos, order against the EQ. Chorus types Vintage, Hyper, Air, Vibrato, Rotary
+- Delay: Tape Free against Tape Doppler (built alike, a change of time gliding over 0.2 s - how each moves when Time changes is not measured), order against the EQ.
 - Reverb: top octave 4-6 dB hot, tank modulation; plain Reverb at Time 0 decays slower than the reference's (8.8 dB over its tail)
 - Analog filter modes: a high-frequency floor in the reference, 20 dB higher at 44.1 kHz than at 48, not in ours
 - Panel: controls with no effect yet: Distortion Tone, on Mint, Saffron, Onion and Pepper only (wavetable Sync, Formant, Detune and Smooth act since 11-02, on the models that use them)
-- Panel: not offered: vocoder and input follower, soft knobs
-- Delay Clock: tempo law built but unverified on our side; the times wander at 60, 120 and 200 BPM, possibly with sample rate; sequencer patterns, whose right channel runs at the exact tempo
+- Atomizer: with a slice held and every effect at nothing the instrument is not quite flat (100 Hz -0.8 dB, ripples 4-11 kHz), ours is (tiVoices notes §45); key 36, the beat tracker, does nothing
+- Vocoder: 0.8 dB loud at 8 bands; 8 dB quiet above 12.8 kHz (tiVocoder notes §5)
+- Ordinary oscillators outside Split read 0.4-0.5 dB hotter than the instrument at C4 (0.15 dB at C2, 1 dB at 3.6 kHz); the input and Split are right (2026-12-22)
+- Panel: not offered: soft knobs
 - Wave and wavetable images above their top partial (a stored cycle's mirror images, near -65 dB)
 - Oscillators at the very top: about 6 dB down at note 108 on every model - NOT REPRODUCED 2026-11-08: saw, pulse, wave 10 and sine at notes 60/96/102/108 (48 kHz, open filter, Osc 1 alone) match the reference in level within 0.2 dB; delete unless it shows again under other settings
 - Stored waves alias near -50 dB, by note range; ours are cleaner. Saw and pulse are 6 dB cleaner than PolyBLEP
@@ -210,7 +211,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Distortion: Wave Shaper; Bounces and Folds at high Amount; Rate Reducer at Intensity 96 depends on phase
 - Matrix to effects: routes built but not yet measured or heard
 - Fixed-point residues the reference leaves and ours does not: a trace of the harmonics with the filter collapsed (Cutoff 10 and below, about -50 dB of the fundamental at 16) and a DC of about -83 dB with an envelope at its floor (Sustain Time 0)
-- FM into a Wavetable Osc 2, modes 4-6 (audio in), and Wave PWM at Width 127: still far apart in the mode sweep (2026-11-12)
+- FM into Wave PWM at Width 127: still far apart in the mode sweep (2026-11-12)
 - Anti-alias off, Sync at a whole-number ratio of 3 (Osc 2 +19): the lines between Osc 2's harmonics 6-7 dB weak; Eat Bass at C1 (note 36) high odd harmonics still low late in the note
 
 - Pure pulse (Shape 127) correlates -0.999 with the reference at the output while every Shape blend and the saw correlate +0.998: check its way up (tiVoices notes §7f)

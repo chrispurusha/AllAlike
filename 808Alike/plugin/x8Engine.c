@@ -202,8 +202,9 @@ static void apply_knobs(tX8Engine * e, int v) {
     tr808c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
 }
 
-static bool start(tX8Engine * e, double hostRate) {   // notes §1
+static bool start(tX8Engine * e, double hostRate) {           // notes §1
     e->hostRate   = hostRate;
+    e->glide      = (int)(FX_VOICE_DRIVE_GLIDE_S * hostRate); // notes §4
     e->over       = (hostRate < 80000.0) ? 2 : 1;
     e->rate       = hostRate * e->over;
     e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
@@ -214,7 +215,7 @@ static bool start(tX8Engine * e, double hostRate) {   // notes §1
         hb_reset(&e->hb[v]);
         fx_voice_drive_init(&e->drive[v], e->rate);   // notes §7
         fx_voice_drive_set_ceiling(&e->drive[v], CEILING);
-        fx_voice_drive_set_antialias(&e->drive[v], true);
+        fx_voice_drive_set_antialias(&e->drive[v], !e->plain);
         fx_voice_drive_set(&e->drive[v], e->gain[v]);
         fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
@@ -246,7 +247,8 @@ bool x8_init(tX8Engine * e, double hostRate) {
 
     for (int v = 0; v < X8_VOICES; v++) {
         e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
-        e->gainL[v]   = e->gainR[v] = 1.0f;
+        fx_ramp_at(&e->gainL[v], 1.0f);
+        fx_ramp_at(&e->gainR[v], 1.0f);
         e->gain[v]    = 128;
         e->vari[v]    = (tX8Vari){
             1.0, 0.0, 0.0f, 0.0f
@@ -299,9 +301,9 @@ void x8_knobs(tX8Engine * e, int voice, double a, double b, double c) {
 }
 
 void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
-    e->gainL[voice] = (float)(gain * fmin(1.0, 2.0 * (1.0 - pan)));
-    e->gainR[voice] = (float)(gain * fmin(1.0, 2.0 * pan));
-    e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
+    fx_ramp_to(&e->gainL[voice], (float)(gain * fmin(1.0, 2.0 * (1.0 - pan))), e->glide);
+    fx_ramp_to(&e->gainR[voice], (float)(gain * fmin(1.0, 2.0 * pan)), e->glide);
+    e->own = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
 }
 
 void x8_accent(tX8Engine * e, double accent) {
@@ -321,6 +323,17 @@ void x8_gain(tX8Engine * e, int voice, int gain) {   // notes §7: after the set
     }
     e->gain[voice] = gain;
     fx_voice_drive_set(&e->drive[voice], gain);
+}
+
+void x8_antialias(tX8Engine * e, bool on) {   // notes §7
+    if (on == !e->plain) {
+        return;
+    }
+    e->plain = !on;
+
+    for (int v = 0; v < X8_VOICES; v++) {
+        fx_voice_drive_set_antialias(&e->drive[v], on);
+    }
 }
 
 void x8_sample_sets(tX8Engine * e, bool on) {
@@ -417,7 +430,14 @@ void x8_render(tX8Engine * e, float * left, float * right, float *const * own, f
 
         for (int v = 0; v < X8_VOICES; v++) {
             float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
-            float xl = x * e->gainL[v], xr = x * e->gainR[v];
+            float xl, xr;
+
+            if (x == 0.0f) {   // notes §4: a silent voice takes its level at once
+                fx_ramp_at(&e->gainL[v], e->gainL[v].target);
+                fx_ramp_at(&e->gainR[v], e->gainR[v].target);
+            }
+            xl = x * fx_ramp(&e->gainL[v]);
+            xr = x * fx_ramp(&e->gainR[v]);
 
             if (meter != NULL) {   // notes §5
                 meter[2 * v][i]     = xl;

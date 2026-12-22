@@ -25,3 +25,6 @@ Release 2 ends it. The attack starts from 0 on every note.
 ## 4. The output
 The value shifted right by 4: -4064..4064 for -100..100 %. E-mu's three filter envelope sources read it as it is (FEnv+),
 less 2048 (FEnv~) and less 4096 (FEnv<).
+
+## 5. Triggered by a cord (2026-12-22)
+A cord to an envelope's trigger, rising above 0, starts it again at Attack 1 from wherever it stands.

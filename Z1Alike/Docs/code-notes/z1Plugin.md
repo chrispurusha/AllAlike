@@ -71,7 +71,8 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
-A second change while a tail still plays replaces it.
+A second change while a tail still plays replaces it; the replaced one's next 5 ms are rendered there and then, fading,
+and mixed in under the new sound (`tail_drop()`, 2026-12-22: it was cut, a tick). Only notes still held are let go.
 
 The tail keeps the old sound's effects (2026-12-15, owner: "the effects should be part of the tail"). The effect stage
 (z1Fx: wah, chorus/flanger and delay or reverb, EQ, pan) is moved into the tail with its lines and filters as they

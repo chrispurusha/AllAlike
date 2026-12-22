@@ -15,7 +15,7 @@ above the tabs on every page. The extras (§10) are darker than the knobs the in
 
 Every dial has 256 steps. A drum's own knobs read 0 to 10, as the TR-808's panel marks them, and go to the circuit as
 0..1 pot travel. Level and Volume are (step / 180) squared: 0 dB at 180, +6 dB at the top, off at 0; Pan reads L50 to
-R50 with C at 128. Accent reads in per cent.
+R50 with C at 128. Accent reads in per cent. Volume and Headroom glide (x8Engine.md §4).
 
 ## 3. Outputs
 
@@ -123,7 +123,7 @@ Each drum's section has Gain between its own knobs and its Level: the drive into
 The dial reads in dB: 0.0 dB at 128, (v - 128) x 20/64 below (-39.7 dB at 1, -inf dB at 0) and x 10/64 above (+19.8 dB at
 255), the scale `fx_voice_drive_display_db()` gives; the gain applied is twice what it shows (+39.7 dB at the top).
 Gain is in a kit. It acts after the sample sets, so it is not in a voice's settings row and moving it makes no new
-renders. Its anti-alias form is always on; there is no GLOBAL switch for it.
+renders. GLOBAL's Anti-alias (`kAntiAlias`, at the enum's end, On by default, not in a kit) is its anti-alias form.
 Help > Gain, Circuit, Presets, Meters explains it: The Panel was at SynthLib's 32-line alert already.
 
 ## 14. Opening on the first preset (2026-12-21)

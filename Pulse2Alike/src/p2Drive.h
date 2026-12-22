@@ -28,13 +28,14 @@ typedef enum {
 
 typedef struct {
     double rate;
-    double coupled;   // the coupling capacitor ahead of the clipper
-    double lowPass;   // the shelf after it
+    double coupled;                                        // the coupling capacitor ahead of the clipper
+    double ceiling;                                        // notes §15: where the ceilings have moved to
+    double lowPass;                                        // the shelf after it
     double dcBlock;
-    double dcIn;
-    double rest;      // notes §10: the clipper's output with no signal, which the coupling holds it at
-    double restDrive; //   the Drive (and restCurve the curve) rest was worked out for
-    int    restCurve;
+    double gain, positive, negative, bias, deadZone, rest; // for this Drive and curve
+    double coupling, rise, fall, shelf, block;             // each one's part a sample
+    double setDrive;                                       // what they were worked out for
+    int    setCurve;
 } tP2Drive;
 
 void p2_drive_init(tP2Drive * d, double rate);

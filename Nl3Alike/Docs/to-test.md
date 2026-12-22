@@ -42,7 +42,7 @@ Finished work not yet checked against the instrument or in a host.
 - Fast wheel/bend/aftertouch moves (11-16, SynthLib synthlibCtlPoints.h): smooth, not stepping once a host block
 - Osc Mod FM and DFM (11-16, osc notes §17): programs using them (DFM 185, FM 108) sound as on the instrument - DFM's tone the same up the keyboard, FM's brighter low down; the Mod Env sweeping OSCMOD on those
 - Glide (11-16, voices notes §12a): 1:16 Lean to lean (Mono, Legato, Auto) glides between overlapping notes - every glide had started from its own target note, so none moved
-- Glide in poly (11-17, voices notes §12a): Mono off, Legato off - no glide; Legato on - a note played while another is held glides (stopgap)
+- Glide in poly on the instrument (voices notes §12a): Mono and Legato off, Glide ON - does a voice glide from its own last pitch? Its code says yes, the ear said no on 11-17; ours does not
 - Same Note (11-17, voices notes §34): Piano with the sustain pedal down, one key struck over and over - one voice, no tick, no pile-up; Stack as before
 - GLOBAL page (11-17, ../Docs/panel-layout.md): PLUG-IN (Voices, Same Note, Anti-alias, Maths), HARDWARE (Link, Channel, Device) - all fit
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): Off buttons (Link, Mono, Legato...) dimmed in their section's colour with light text, not grey; CLIP the same when not lit; PLUG-IN/HARDWARE steel blue, OUTPUT sage, PLAY page rose, MOD / MIX blue-teal - all readable
@@ -79,3 +79,11 @@ Finished work not yet checked against the instrument or in a host.
 - Undo and redo (2026-12-16, SynthLib synthlibUndo notes): Edit menu after File, and the circular-arrow buttons at the menu bar's right end (anticlockwise Undo, clockwise Redo, grey when there is nothing, drawn pushed in while held and acting on the release); a dial drag, a double-click to default, a list choice, a preset or patch loaded and a name typed are each one step, named ("Undo Cutoff", "Undo Load Preset", "Undo Rename"); undoing puts the values and the name back and the host's own undo and automation see each value as an edit; Cmd-Z / Shift-Cmd-Z where the host passes the keys (not in Live)
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once
 - Receive CCs (2026-12-16, SynthLib synthlibCcIn notes): GLOBAL > HARDWARE > CC In On, then the instrument's knobs and switches move the plug-in's, the filter type switch landing on single and multi modes alike; Off moves nothing; the CC In button fits the HARDWARE section
+- LFO Smooth and Special waves, Clock with its Divisor, Mono (chords move together), Transpose, KB Sync, Master Tune (2026-12-22, voices notes §49-53): by ear; a clocked LFO keeps its place when the song is replayed from the same bar
+- Mono (2026-12-22, voices notes §54): letting go falls back to the highest held key; Priority HI/LO in ordinary playing
+- Poly Legato (2026-12-22, §55): a chord over a held chord moves its voices without a new attack, gliding with Glide on
+- Chord Memory in Mono and Poly Legato, stacked notes detuned by the Unison Detune dial (2026-12-22, §47)
+- Shape on the Triangle (2026-12-22, osc notes §24): clips and quietens it, silent at 127
+- The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- Osc Reset (2026-12-22, voices notes §56): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
+- Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click

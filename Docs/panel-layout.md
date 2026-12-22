@@ -3,6 +3,17 @@
 The same option sits in the same place, under the same name, in every plug-in (CT 2026-11-17). When a plug-in gains an
 option another already has, it goes where this says; when this changes, every plug-in follows.
 
+## Cards on one grid (2026-12-22)
+
+Every panel sets `cards` (SynthLib's `synthlibPanelUi.md` §21). When adding controls:
+
+- One section, one job, one card. Related sections share a row; a drum machine's rows are its families (kick and snare,
+  toms, hats, cymbals).
+- A section too long for its row goes on in a second one with an empty title and `newRow`, never under a made-up name.
+- Nothing may fall below the window. Look at every tab after adding a section: until 2026-12-22 Sn2Alike's sync dials,
+  TiAlike's LFO ASSIGN, ProphAlike's EQ, OUTPUT and PERFORMANCE and Z1Alike's SUB PITCH, AMP EG and PERFORMANCE did.
+- A grid or pad the plug-in draws stands on a card too.
+
 ## Left to right is the signal's order
 
 Within a row, controls follow the signal: what acts first on the left. A sample's own gain (Normalise) before the
@@ -36,13 +47,13 @@ The last tab. Its sections, in this order:
    | Control | Choices | What it is |
    |---|---|---|
    | Voices | 1-32 (or the plug-in's most) | how many voices the instance plays |
-   | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back |
+   | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back (Sn2Alike adds PROGRAM between them, its default: as the program says) |
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
    | Maths | FLOAT / FIXED | where the instrument's fixed-point arithmetic is built |
    | Headroom | a dial: 0, -3, -6, -9, -12, -18, -24, -30 DB | -6 DB, the default; 0 DB at the instrument's level, to compare directly (a -6 / 0 DB switch 2026-12-02, a dial 2026-12-13) |
    | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
    | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |
-   | Osc Reset | OFF / ON | ON starts every new note's oscillators at the same phase, a voice still sounding too (declicked, SynthLib's `synthlibDeclick.h`); OFF, the default, as the instrument - ProphAlike, Z1Alike, Pulse2Alike, VoyAlike (2026-12-19) |
+   | Osc Reset | OFF / ON | ON starts every new note's oscillators at the same phase, a voice still sounding too (declicked, SynthLib's `synthlibDeclick.h`); OFF, the default, as the instrument - ProphAlike, Z1Alike, Pulse2Alike, VoyAlike (2026-12-19), Sn2Alike, TiAlike, Nl3Alike (2026-12-22) |
    | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump (Pulse2Alike); Delay, Reverb (TiAlike) |
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
@@ -77,7 +88,7 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 | | PLUG-IN | HARDWARE | then |
 |---|---|---|---|
 | Nl3Alike | Voices, Same Note, Anti-alias, Maths, Headroom, Aftertouch | Link, Channel, SysEx ID | - |
-| Sn2Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel | PLAY (Mode, Trigger), EFFECTS, PAN |
+| Sn2Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel | PLAY (Mode, Type, Envs Trig), EFFECTS |
 | Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
 | TiAlike | Voices, Same Note, Anti-alias, Maths, Headroom, Pressure, Aftertouch, Delay, Reverb, Tails | Link | PLAY, UNISON, CONTROL |
 | ModAlike | Anti-alias, Maths, Rate, Stage (an effect: no Voices or Same Note) | - | - |

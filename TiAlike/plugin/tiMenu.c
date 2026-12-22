@@ -323,6 +323,8 @@ static void action_help_global(int index) {
                "(2-16, bend +-48 semitones), as an MPE controller such as the Osmose sends them; channel 1 still "
                "moves every note. In POLY and MPE the channel's own pressure still counts, the higher of the two "
                "winning. For MPE the host must pass it through; in Ableton, turn on MPE for the plug-in.\n\n"
+               "Osc Reset - On starts every new note's oscillators at the same phase, a voice still sounding too, for a bass "
+               "that starts the same each time. Off, the default, is as the instrument.\n\n"
                "Anti-alias - On (the default) makes the oscillators band-limited: clean, with nothing folding back from "
                "above the top of the audio band. Off makes them as the instrument does, aliasing included - the "
                "classic oscillators, the sub, Osc 3, sync and the HyperSaw - for its grittier top end. Off costs more "

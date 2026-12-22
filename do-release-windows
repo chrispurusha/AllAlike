@@ -13,6 +13,7 @@
 #   ./do-release-windows minor     V0.1.0-beta.1 -> V0.2.0-beta.1
 #   ./do-release-windows major     V0.1.0-beta.1 -> V1.0.0-beta.1
 #   ./do-release-windows final     V0.1.0-beta.1 -> V0.1.0
+# From a finished version, patch, minor and major give a finished one: V1.1.1 -> V1.1.2, V1.2.0, V2.0.0.
 #   ./do-release-windows 0.1.0-beta.1   a version as given
 #   ./do-release-windows           reuse the newest tag (rebuild an old release)
 #
@@ -40,7 +41,7 @@ PRODUCTS=(
     "Z1Alike|An instrument inspired by the Korg Z1. Incomplete and approximate, and may never be exact: fitted to measurements of a Z1, not built from Korg's own design. Loads Z1 programs, and EXB-MOSS programs from a Triton or Karma .PCG; every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted to the Z1."
     "VoyAlike|A reproduction inspired by the Moog Voyager. Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads Voyager presets."
     "808Alike|A drum machine inspired by the Roland TR-808, every voice simulated from its service notes. Step sequencer with a randomizer. Alpha."
-    "909Alike|A drum machine inspired by the Roland TR-909, every voice simulated from its service notes; the hats and cymbals need your own sample ROMs (see its Help). Step sequencer with a randomizer. Alpha."
+    "909Alike|A drum machine inspired by the Roland TR-909, every voice simulated from its service notes; the hats and cymbals need your own samples (see its Help). Step sequencer with a randomizer. Alpha."
     "303Alike|A bass line inspired by the Roland TB-303, its voice simulated from the service notes. Step sequencer with a randomizer. Alpha."
     "101Alike|A monosynth inspired by the Roland SH-101, its voice simulated from the service notes. Arpeggio, and a step sequencer with a randomizer. Alpha."
 )
@@ -71,15 +72,16 @@ case "$ARG_BUMP" in
         BETA=$match[5]
 
         case "$ARG_BUMP" in
-            major) (( MAJOR++ )); MINOR=0; PATCH=0; BETA=1 ;;
-            minor) (( MINOR++ ));          PATCH=0; BETA=1 ;;
-            patch) (( PATCH++ ));                   BETA=1 ;;
+            major) MAJOR=$(( MAJOR + 1 )); MINOR=0; PATCH=0; BETA=${BETA:+1} ;;
+            minor) MINOR=$(( MINOR + 1 ));          PATCH=0; BETA=${BETA:+1} ;;
+            patch) PATCH=$(( PATCH + 1 ));                   BETA=${BETA:+1} ;;
             beta)
                 if [[ -z $BETA ]]; then
-                    echo "error: '$LATEST' has no -beta.n to bump; use 'patch' to start a new beta series." >&2
+                    echo "error: '$LATEST' is finished, so it has no -beta.n to bump. For the next release use patch, minor or major;" >&2
+                    echo "       to start a beta series, give its first version, such as $MAJOR.$MINOR.$(( PATCH + 1 ))-beta.1." >&2
                     exit 1
                 fi
-                (( BETA++ ))
+                BETA=$(( BETA + 1 ))
                 ;;
             final) BETA="" ;;
         esac
@@ -240,9 +242,6 @@ GPL version 3 - see LICENSE.txt.
 Portions of this software are copyright (C) The FreeType Project (www.freetype.org). All rights reserved.
 This software is based in part on the work of the FreeType Team. Its licence, and the VST3 SDK's, are in
 the Licences folder.
-
-The time-stretching in OneShot and UltraAlike is the Rubber Band Library, GPL version 2 or later
-(https://breakfastquay.com/rubberband/).
 
 Built from AllAlike $ALLALIKE_COMMIT with SynthLib $SYNTHLIB_COMMIT
 EOF

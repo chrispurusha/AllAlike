@@ -31,7 +31,7 @@ typedef tSynthLibControl   tZ1Control; // the tables are SynthLib's panel's
 typedef tSynthLibSection   tZ1Section;
 typedef tSynthLibPage      tZ1Page;
 #define Z1_CANVAS_W    (860.0)   // z1Draw notes §19: fourteen controls a row, as OneShot and UltraAlike
-#define Z1_CANVAS_H    (560.0)   // four rows under the tabs, as Nl3Alike and Sn2Alike
+#define Z1_CANVAS_H    (612.0)
 
 // notes §8: a plug-in may show a dial at another position than its own value, and with its own text (a linked
 // control following the one it is linked to). values[] are every parameter as the panel holds them, normalized.

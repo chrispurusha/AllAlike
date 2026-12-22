@@ -499,6 +499,35 @@ static void update_drum(tOsPlugin * t, int layer, const double values[kOsParamCo
     install_made(t, l, now, sample, values, madeAt, 0);
 }
 
+// osParams notes §19: a Perc layer's sample
+static void update_perc(tOsPlugin * t, int layer, const double values[kOsParamCount], const double madeAt[3], const tOsSample * now) {
+    tOsPerc     perc;
+
+    os_perc_settings(values, &perc);
+    uint32_t    frames = os_perc_frames(&perc, madeAt[0]);
+    float *     data   = (float *)calloc(frames, sizeof(float));
+
+    if (data == NULL) {
+        return;
+    }
+    float       level  = (float)os_perc_level(values[kOsParamPercLevel]);
+
+    os_perc_render(&perc, madeAt[0], data, frames);
+
+    for (uint32_t i = 0; i < frames; i++) {
+        data[i] *= level;
+    }
+
+    tOsSample * sample = os_sample_adopt(data, frames, madeAt[0]);
+
+    if (sample == NULL) {
+        return;
+    }
+    sample->body = true;
+    snprintf(sample->path, sizeof(sample->path), "Perc");
+    install_made(t, &t->layer[layer], now, sample, values, madeAt, 0);
+}
+
 // notes §16: a Body layer's sample, made again when anything it is made from changes - on the loader's thread
 static void update_body(tOsPlugin * t, int layer) {
     tOsLayer *        l          = &t->layer[layer];
@@ -526,14 +555,20 @@ static void update_body(tOsPlugin * t, int layer) {
     }
     bool              same       = (now != NULL) && (now == l->bodyInstalled) && (values[kOsParamSource] == l->bodyValues[kOsParamSource]);
 
-    if (os_is_drum(values)) {   // osParams notes §17
-        bool fresh = same && os_drum_same(values, l->bodyValues) && (madeAt[0] == l->bodyMadeAt[0]);
+    if (os_is_drum(values) || os_is_perc(values)) {   // osParams notes §17, §19
+        bool drum  = os_is_drum(values);
+        bool fresh = same && (drum ? os_drum_same(values, l->bodyValues) : os_perc_same(values, l->bodyValues)) && (madeAt[0] == l->bodyMadeAt[0]);
 
         pthread_mutex_unlock(&t->loadLock);
 
         if (!fresh) {
             atomic_store(&l->making, true);
-            update_drum(t, layer, values, madeAt, now);
+
+            if (drum) {
+                update_drum(t, layer, values, madeAt, now);
+            } else {
+                update_perc(t, layer, values, madeAt, now);
+            }
             atomic_store(&l->making, false);
         }
         return;
@@ -1358,7 +1393,8 @@ static bool host_load(void * user, int layer, const char * path, char * error, s
     synthlib_undo_label_current("Load Sample");   // SynthLib synthlibUndo notes §5
 
     tOsPlugin * t      = (tOsPlugin *)user;
-    bool        body   = lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0;
+    double      source = atomic_load(&t->layer[layer].values[kOsParamSource]);
+    bool        body   = lround(source * gOsParams[kOsParamSource].stepCount) > 0;
 
     if (body) {
         atomic_store(&t->layer[layer].values[kOsParamSource], 0.0);   // at once, so the loader leaves the file in
@@ -1366,8 +1402,8 @@ static bool host_load(void * user, int layer, const char * path, char * error, s
     bool        loaded = load_sample(t, layer, path, error, errorLength);
 
     if (body) {
-        synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kOsParamSource), loaded ? 0.0 : 1.0);
-        atomic_store(&t->layer[layer].values[kOsParamSource], loaded ? 0.0 : 1.0);
+        synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kOsParamSource), loaded ? 0.0 : source);
+        atomic_store(&t->layer[layer].values[kOsParamSource], loaded ? 0.0 : source);
     }
     return loaded;
 }
@@ -1435,7 +1471,7 @@ static void host_clear(void * user, int layer) {
 
     tOsPlugin * t = (tOsPlugin *)user;
 
-    if (lround(atomic_load(&t->layer[layer].values[kOsParamSource])) > 0) {   // notes §16: an empty layer is a Sample one
+    if (lround(atomic_load(&t->layer[layer].values[kOsParamSource]) * gOsParams[kOsParamSource].stepCount) > 0) {   // notes §16: an empty layer is a Sample one
         atomic_store(&t->layer[layer].values[kOsParamSource], 0.0);
         synthlib_plugin_param_edited(user, global_id((uint32_t)layer, kOsParamSource), 0.0);
     }
@@ -1692,6 +1728,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .numOutputs         =                           1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §26: the host tempo and song position
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

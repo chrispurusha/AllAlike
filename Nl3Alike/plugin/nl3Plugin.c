@@ -105,6 +105,7 @@ typedef struct {
     tNl3ArpSettings    arpSet;                         // this block's
     const tNl3Sound *  playSound;                      // the sound an arpeggio's notes start with
     double             beats;                          // arp notes §5: quarter notes at this block's start - the host's, or run on at its tempo
+    double             beatZero;                       // arp notes §8: where KB Sync last started the clock
     float              engine[ENGINE_FRAMES];
     float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
     float              engineRight[ENGINE_FRAMES];   // voices notes §23: the voices' right channel
@@ -481,11 +482,27 @@ static void arp_note(void * user, uint8_t note, float velocity, bool on) {
 // arp notes §5: the host's beat at this frame of the block
 static tNl3ArpClock arp_clock(const tNl3Plugin * t, uint32_t frame) {
     return (tNl3ArpClock){
-        t->hostRate, t->tempo, true, t->beats + ((double)frame * t->tempo / (60.0 * t->hostRate))
+        t->hostRate, t->tempo, true, t->beats - t->beatZero + ((double)frame * t->tempo / (60.0 * t->hostRate))
     };
 }
 
+// arp notes §8: with KB Sync on, the first key after all were up starts the clock again
+static bool any_key_down(const tNl3Plugin * t) {
+    for (uint32_t i = 0; !t->arpSet.run && (i < NL3_MAX_VOICES); i++) {
+        if (t->voices.voice[i].active && t->voices.voice[i].gate) {
+            return true;
+        }
+    }
+
+    return t->arpSet.run && (t->arp.keys > 0);
+}
+
 static void play(tNl3Plugin * t, const tNl3Sound * sound, const tNl3Event * e) {
+    if (e->on && (t->values[kNl3ParamArpKbdSync] >= 0.5) && !any_key_down(t)) {
+        t->beatZero = t->beats + ((double)e->offset * t->tempo / (60.0 * t->hostRate));
+        nl3_voices_clock(&t->voices, 0.0, t->tempo);
+    }
+
     if (t->arpSet.run) {   // arp notes §3: the keys go to the arpeggiator, which plays the voices
         tNl3ArpClock c = arp_clock(t, e->offset);
 
@@ -565,6 +582,7 @@ static void render_span(tNl3Plugin * t, const tNl3Sound * sound, float * left, f
         uint32_t n    = (step < (to - from)) ? step : (to - from);
 
         if (n > 0) {
+            nl3_voices_clock(&t->voices, arp_clock(t, from).beats, t->tempo);   // voices notes §50
             render_host(t, sound, left + from, (right != NULL) ? (right + from) : NULL, n, gain);
             nl3_arp_elapse(&t->arp, n);
             from += n;
@@ -600,6 +618,7 @@ static void nl3_process(void * inst, const float *const * in, uint32_t numIn, fl
         t->beats = transport->projectTimeMusic;
     }
     nl3_arp_from_values(t->values, &t->arpSet);
+    t->beatZero = (t->values[kNl3ParamArpKbdSync] >= 0.5) ? t->beatZero : 0.0;
 
     if (!t->arpSet.run && (t->arp.running || (t->arp.keys > 0))) {   // Run switched off
         t->playSound = &sound;
@@ -953,15 +972,6 @@ static bool preset_edited(tNl3Plugin * t, void * user) {
 #define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
 #define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
 
-#ifndef SYNTHLIB_NO_EDITOR   // notes §21: the MPC build has no editor and no instrument link
-
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 // notes §14: the knobs the instrument takes as a controller, its value the knob's (measured: each CC sent, the slot
 // read back) - a sounding note follows these, where a whole sound reaches only the next note
 static const struct {
@@ -1055,6 +1065,15 @@ static bool nl3_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint
     }
 
     return synthlib_cc_in_mapping(&gCcIn, control, idOut);
+}
+
+#ifndef SYNTHLIB_NO_EDITOR   // notes §21: the MPC build has no editor and no instrument link
+
+static double now_seconds(void) {
+    struct timespec ts;
+
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
 }
 
 // notes §14: the middle of the controller values that land on the position, exact however narrow the share
@@ -1303,6 +1322,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §25: the host tempo and song position
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

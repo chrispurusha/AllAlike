@@ -219,3 +219,9 @@ double ua_eos_env_step(tUaEosEnvState * s, const tUaEosEnvelope * e, int depth, 
     }
     return s->gain;
 }
+
+double ua_eos_env_percent(const tUaEosEnvState * s, int depth) {
+    double g = (s->gain > 0.0) ? (-20.0 * log10(s->gain) / SPAN_DB(depth)) : 1.0;
+
+    return fmin(100.0, fmax(0.0, (LEVEL_FLOOR_G - g) / LEVEL_SLOPE_G));
+}

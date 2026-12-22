@@ -708,7 +708,8 @@ void p2_draw_rename(void) {
 // ---- the arpeggiator's steps, on the ARP page - notes §7 ------------------------------------------------------
 
 #define ARP_STEPS      (16)
-#define STEPS_Y        (210.0)
+#define STEPS_Y        (191.0)   // the second row of cards
+#define STEPS_PAD      (5.0)     // inside their card
 #define STEP_ROW_H     (17.0)
 #define STEP_CELL_H    (14.0)
 
@@ -725,18 +726,15 @@ static int step_byte(int i) {
 
 static void draw_steps(void) {
     int    length = (int)lround(gValue[kP2ParamArpLength] * 15.0) + 1;
-    double w      = (P2_CANVAS_W - (2.0 * MARGIN_X)) / ARP_STEPS;
+    double w      = (P2_CANVAS_W - (2.0 * MARGIN_X) - (2.0 * STEPS_PAD)) / ARP_STEPS;
     char   number[8];
 
-    set_rgb_colour((tRgb)RGB_WHITE);
-    render_text(mainArea, (tRectangle){{MARGIN_X, STEPS_Y}, {0.0, 12.0}}, "STEPS");
-    set_rgb_colour((tRgb)RGB_GREY_5);
-    render_line(mainArea, (tCoord){MARGIN_X, STEPS_Y + 15.0}, (tCoord){P2_CANVAS_W - MARGIN_X, STEPS_Y + 15.0}, 1.0);
+    synthlib_panel_ui_draw_card((tRectangle){{MARGIN_X, STEPS_Y - 5.0}, {P2_CANVAS_W - (2.0 * MARGIN_X), 95.0}}, "STEPS", (tRgb)RGB_SECTION_PLAY);
 
     for (int i = 0; i < ARP_STEPS; i++) {
         int    b      = step_byte(i);
         int    event  = ((b & 0x0F) > 8) ? 8 : (b & 0x0F);
-        double x      = MARGIN_X + (i * w);
+        double x      = MARGIN_X + STEPS_PAD + (i * w);
         tRgb   colour = (i < length) ? (tRgb){
             0.65, 0.65, 0.65
         }
@@ -744,11 +742,11 @@ static void draw_steps(void) {
 
         snprintf(number, sizeof(number), "%d", i + 1);
         set_rgb_colour((i < length) ? (tRgb)RGB_GREY_7 : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{x, STEPS_Y + 20.0}, {0.0, LABEL_H}}, number);
+        render_text(mainArea, (tRectangle){{x + ((w - 3.0 - get_text_width(number, LABEL_H, eNoCache)) / 2.0) + 1.0, STEPS_Y + 18.0}, {0.0, LABEL_H}}, number);
 
         for (int f = 0; f < 3; f++) {
             gStepCell[i][f] = (tRectangle){{
-                                               x, STEPS_Y + 34.0 + (f * STEP_ROW_H)
+                                               x, STEPS_Y + 33.0 + (f * STEP_ROW_H)
                                            }, {
                                                w - 3.0, STEP_CELL_H
                                            }
@@ -944,6 +942,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = P2_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kP2ParamCount,
     .envSeconds  = p2_env_view_seconds,
     .envLevel    = p2_env_view_level,

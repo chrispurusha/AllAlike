@@ -41,6 +41,7 @@
 #include "uaCache.h"
 #include "uaDraw.h"
 #include "uaFx.h"
+#include "uaEosFx.h"
 #include "uaParams.h"
 #ifndef SYNTHLIB_NO_EDITOR
 #include "uaPrefs.h"
@@ -139,6 +140,7 @@ typedef struct {
     const tUaSample *  playing;                  // audio thread: the sample its voices were last given
 
     char               path[PATH_LENGTH];        // main thread: kept when the file cannot be read
+    tUaEosFxState      eosFx;                    // notes §28: the instrument's two effects, after its voices
     tUaFxState         fx;                       // notes §9: the layer's filter and saturation, after its voices
     tUaCacheRequest    prefetched;               // audio thread: the last root pitch asked for
     double             prefetchedSetting[3];     // and the Stretch, Sync and Base it was asked at
@@ -464,6 +466,7 @@ static void ua_destroy(void * inst) {
 
     for (int i = 0; i < UA_LAYERS; i++) {
         ua_voices_stop(&t->layer[i].voices);
+        ua_eos_fx_free(&t->layer[i].eosFx);
     }
 
     ua_cache_destroy(&t->cache);
@@ -610,6 +613,7 @@ static void ua_prepare(void * inst, const tSynthLibSetup * setup) {
         t->layer[i].voices.hostRate     = setup->sampleRate;
         t->layer[i].bankVoices.hostRate = setup->sampleRate;
         ua_voices_set_offline(&t->layer[i].voices, setup->offline);   // notes §11
+        ua_eos_fx_prepare(&t->layer[i].eosFx, setup->sampleRate);     // notes §28
     }
 }
 
@@ -623,6 +627,7 @@ static void ua_set_active(void * inst, bool active) {
         ua_voices_stop(&t->layer[i].voices);
         ua_bank_voices_stop(&t->layer[i].bankVoices);
         ua_fx_reset(&t->layer[i].fx);
+        ua_eos_fx_reset(&t->layer[i].eosFx);
     }
 }
 
@@ -662,6 +667,16 @@ static tUaModDials mod_dials(const tUaLayer * l) {
         d.lag[k]          = (int)step(l, kUaParamLag0 + (uint32_t)k);
     }
 
+    for (int m = 0; m < EMU_MORPHS; m++) {
+        d.morph[m] = (int)step(l, kUaParamMorph1 + (uint32_t)m);
+    }
+
+    d.chorus      = (int)step(l, kUaParamChorus);
+    d.chorusWidth = (int)step(l, kUaParamChorusWidth);
+    d.chorusDelay = (int)step(l, kUaParamChorusDelay) - 32;
+    d.startOffset = (int)step(l, kUaParamStartOffset);
+    d.glide       = (int)step(l, kUaParamGlide);
+
     for (int c = 0; c < EMU_CORDS; c++) {
         uint32_t base = kUaParamCord00Source + (3 * (uint32_t)c);
 
@@ -673,8 +688,14 @@ static tUaModDials mod_dials(const tUaLayer * l) {
     return d;
 }
 
-static tUaPlay make_play(const tUaLayer * l) {
-    double values[kUaParamCount];
+// notes §27: Master Tune, the first layer's, as semitones from A4 = 440 Hz
+static double master_tune(const tUaPlugin * t) {
+    return 12.0 * log2((420.0 + (double)step(&t->layer[0], kUaParamMasterTune)) / 440.0);
+}
+
+static tUaPlay make_play(const tUaPlugin * t, const tUaLayer * l) {
+    const tUaLayer * all = &t->layer[0];   // notes §27: the GLOBAL page is the plug-in's, kept with the first layer
+    double           values[kUaParamCount];
 
     for (uint32_t id = 0; id < kUaParamCount; id++) {
         values[id] = value(l, id);
@@ -682,7 +703,8 @@ static tUaPlay make_play(const tUaLayer * l) {
 
     return (tUaPlay){
         .mod          = mod_dials(l),
-        .tune         = (double)(step(l, kUaParamTranspose) - 24) + (double)(step(l, kUaParamTune) - 36) + ua_fine_semitones(value(l, kUaParamFine)),
+        .tempo        = t->hostTempo,
+        .tune         = (double)(step(l, kUaParamTranspose) - 24) + (double)(step(l, kUaParamTune) - 36) + ua_fine_semitones(value(l, kUaParamFine)) + master_tune(t),
         .velocity     = value(l, kUaParamVelocity),
         .keyTrack     = step(l, kUaParamKeyTrack) > 0,
         .rootKey      = (int)step(l, kUaParamRootKey),
@@ -698,13 +720,13 @@ static tUaPlay make_play(const tUaLayer * l) {
         .protectSnap  = step(l, kUaParamProtectSnap) > 0,
         .end          = ua_end_fraction(value(l, kUaParamEnd)),
         .delay        = ua_delay_time(value(l, kUaParamDelay)),
-        .antiAlias    = step(l, kUaParamAntiAlias) > 0,
-        .panBug       = step(l, kUaParamPanBug) > 0,
-        .invert       = step(l, kUaParamPolarity) > 0,
-        .outputGain   = synthlib_headroom_gain(step(l, kUaParamHeadroom)),
-        .voiceLimit   = 1 + (int)step(l, kUaParamVoiceLimit),
-        .stealOldest  = step(l, kUaParamSteal) > 0,
-        .piano        = step(l, kUaParamSameNote) > 0,
+        .antiAlias    = step(all, kUaParamAntiAlias) > 0,
+        .panBug       = step(all, kUaParamPanBug) > 0,
+        .invert       = step(all, kUaParamPolarity) > 0,
+        .outputGain   = synthlib_headroom_gain(step(all, kUaParamHeadroom)),
+        .voiceLimit   = 1 + (int)step(all, kUaParamVoiceLimit),
+        .stealOldest  = step(all, kUaParamSteal) > 0,
+        .piano        = step(all, kUaParamSameNote) > 0,
         .eosEnv       = {
             .rate  = {
                 (uint8_t)step(l, kUaParamAtk1Rate), (uint8_t)step(l, kUaParamAtk2Rate), (uint8_t)step(l, kUaParamDcy1Rate),
@@ -829,6 +851,16 @@ static tUaFx make_fx(const tUaLayer * l) {
     };
 }
 
+// notes §28: the instrument's two effects as set
+static tUaEosFx make_eos_fx(const tUaLayer * l) {
+    return (tUaEosFx){
+        .typeA    = (int)step(l, kUaParamFxAType), .decay = (int)step(l, kUaParamFxADecay), .damp = (int)step(l, kUaParamFxADamp),
+        .bIntoA   = (int)step(l, kUaParamFxBIntoA), .sendA = (int)step(l, kUaParamFxASend),
+        .typeB    = (int)step(l, kUaParamFxBType), .rate = (int)step(l, kUaParamFxBRate), .delay = (int)step(l, kUaParamFxBDelay),
+        .feedback = (int)step(l, kUaParamFxBFeedback), .sendB = (int)step(l, kUaParamFxBSend),
+    };
+}
+
 #define FX_CHUNK    (256)
 
 // notes §9: each layer's voices, through its effects when it has any on, into the shared output
@@ -836,9 +868,12 @@ static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * l
     float l[FX_CHUNK], r[FX_CHUNK];
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        tUaLayer * layer = &t->layer[i];
+        tUaLayer * layer   = &t->layer[i];
+        tUaEosFx   eosFx   = make_eos_fx(layer);
+        bool       eosOn   = ua_eos_fx_on(&layer->eosFx, &eosFx);
+        bool       layerFx = fx[i].filter || fx[i].saturate || fx[i].oversample;
 
-        if (!fx[i].filter && !fx[i].saturate && !fx[i].oversample) {
+        if (!eosOn && !layerFx) {
             ua_voices_render(&layer->voices, &p[i], left, right, frames);
             ua_bank_voices_render(&layer->bankVoices, &p[i], left, right, frames);
             continue;
@@ -849,9 +884,19 @@ static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * l
 
             memset(l, 0, n * sizeof(float));
             memset(r, 0, n * sizeof(float));
-            ua_voices_render(&layer->voices, &p[i], l, r, n);
-            ua_bank_voices_render(&layer->bankVoices, &p[i], l, r, n);
-            ua_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
+            ua_voices_render(&layer->voices, &p[i], l, (right != NULL) ? r : NULL, n);
+            ua_bank_voices_render(&layer->bankVoices, &p[i], l, (right != NULL) ? r : NULL, n);
+
+            if (eosOn) {
+                if (right == NULL) {   // a mono output hears the left of both
+                    memcpy(r, l, n * sizeof(float));
+                }
+                ua_eos_fx_process(&layer->eosFx, &eosFx, l, r, n);
+            }
+
+            if (layerFx) {
+                ua_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
+            }
 
             for (uint32_t k = 0; k < n; k++) {
                 left[at + k] += l[k];
@@ -870,7 +915,7 @@ static void ua_set_param(void * inst, uint32_t globalId, double normalized);
 // block's start
 static void replay(tUaPlugin * t, int i, const tUaProgram * program, tUaPlay * p) {
     tUaLayer * l   = &t->layer[i];
-    tUaPlay    now = make_play(l);
+    tUaPlay    now = make_play(t, l);
 
     now.loose   = (program != NULL) && program->loose;
 
@@ -916,7 +961,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
         generation[i]    = atomic_load(&l->generation);
         sample[i]        = atomic_load(&l->sample);
         program[i]       = atomic_load(&l->program);
-        p[i]             = make_play(l);
+        p[i]             = make_play(t, l);
         p[i].loose       = (program[i] != NULL) && program[i]->loose;   // notes §16
 
         if (l->pedalWas && !p[i].pedal) {   // notes §17: the pedal lifted - what it held releases
@@ -1155,6 +1200,24 @@ static void push_step(void * user, int layer, uint32_t id, int step) {
     synthlib_plugin_param_edited(user, global_id((uint32_t)layer, id), (double)step / (double)gUaParams[id].stepCount);
 }
 
+static int at_most(int v, int most) {
+    return (v > most) ? most : v;
+}
+
+// notes §28: the preset's effects on the EFFECTS page
+static void push_effect_dials(void * user, int layer, const tEmuEffects * e) {
+    push_step(user, layer, kUaParamFxAType, (e->algorithmA < UA_EOS_FX_A_TYPES) ? e->algorithmA : 0);
+    push_step(user, layer, kUaParamFxADecay, at_most(e->decay, 90));
+    push_step(user, layer, kUaParamFxADamp, at_most(e->damp, 127));
+    push_step(user, layer, kUaParamFxBIntoA, at_most(e->bIntoA, 127));
+    push_step(user, layer, kUaParamFxASend, at_most(e->sendA[0], 100));
+    push_step(user, layer, kUaParamFxBType, (e->algorithmB < UA_EOS_FX_B_TYPES) ? e->algorithmB : 0);
+    push_step(user, layer, kUaParamFxBFeedback, at_most(e->feedback, 127));
+    push_step(user, layer, kUaParamFxBRate, at_most(e->rate, 127));
+    push_step(user, layer, kUaParamFxBDelay, at_most(e->delay, 127));
+    push_step(user, layer, kUaParamFxBSend, at_most(e->sendB[0], 100));
+}
+
 // notes §24: and its first voice's modulation on the modulation pages' dials
 static void push_mod_dials(void * user, int layer, const tUaProgram * program) {
     tUaModDials d;
@@ -1166,6 +1229,16 @@ static void push_mod_dials(void * user, int layer, const tUaProgram * program) {
     push_step(user, layer, kUaParamFilterType, d.filterType);
     push_step(user, layer, kUaParamFilterFreq, d.freq);
     push_step(user, layer, kUaParamFilterQ, d.q);
+
+    for (int m = 0; m < EMU_MORPHS; m++) {
+        push_step(user, layer, kUaParamMorph1 + (uint32_t)m, d.morph[m]);
+    }
+
+    push_step(user, layer, kUaParamChorus, d.chorus);
+    push_step(user, layer, kUaParamChorusWidth, d.chorusWidth);
+    push_step(user, layer, kUaParamChorusDelay, d.chorusDelay + 32);
+    push_step(user, layer, kUaParamStartOffset, d.startOffset);
+    push_step(user, layer, kUaParamGlide, d.glide);
 
     for (int e = 0; e < UA_MOD_ENVS; e++) {
         uint32_t base = (e == 0) ? kUaParamFEnvRateAtk1 : kUaParamAEnvRateAtk1;
@@ -1195,6 +1268,7 @@ static void push_mod_dials(void * user, int layer, const tUaProgram * program) {
         push_step(user, layer, base + 2, d.cordAmount[c] + 100);
     }
 
+    push_effect_dials(user, layer, &program->zones.effects);
     push_step(user, layer, kUaParamModDialsSet, 1);   // last: the dials now hold the preset's values
 }
 

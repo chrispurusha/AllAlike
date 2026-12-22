@@ -26,7 +26,6 @@
 
 #define PROPH_BRASS_MEMORY    (16384) // notes §1: the two bore lines' words
 #define PROPH_BRASS_TYPES     (4)
-#define PROPH_BRASS_KEYS      (85)    // notes §3: keys 24..108
 
 // The Brass oscillator's controls, in the panel's units
 typedef struct {
@@ -62,12 +61,11 @@ typedef struct {
     tProphDsp dsp;
     int32_t   memory[PROPH_BRASS_MEMORY];
     double    ratio;   // notes §3: the length's fraction of the period, chosen as the note starts
-    int       key;
     bool      primed;  // notes §6: has run on the rest words since it became a Brass
 } tProphBrassOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
-// held is the same without the bender, which reaches only the filters (notes §7)
+// held is the same without the bender or any modulation, which reach only the filters (notes §7)
 tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, int32_t noiseLpf);
 
 double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w);
@@ -76,7 +74,17 @@ double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w);
 void proph_brass_osc_start(tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment);
 void proph_brass_osc_reset(tProphBrassOsc * o);
 
-// notes §6: the program loaded - run the bore on the words the instrument leaves between notes
-void proph_brass_osc_prime(tProphBrassOsc * o, const tProphBrassOscSound * sound);
+// notes §6: the bore as a program load leaves it, one for every voice, worked out a slice at a time
+typedef struct {
+    tProphBrassOsc      osc;
+    tProphBrassOscWords words;
+    uint32_t            left;    // frames still to run; 0 with ready set when it can be copied
+    bool                ready;
+} tProphBrassRest;
+
+// restEg is the Pressure EG where it rests, 0..1; starts again if the words have changed
+void proph_brass_rest_set(tProphBrassRest * r, const tProphBrassOscSound * sound, double increment, double restEg);
+void proph_brass_rest_run(tProphBrassRest * r, uint32_t frames);
+void proph_brass_osc_prime(tProphBrassOsc * o, const tProphBrassRest * r);
 
 #endif // __PROPH_BRASS_OSC_H__

@@ -15,3 +15,4 @@
 - Effects: offer the drive's Anti-alias and the delay's Smooth on GLOBAL if wanted (both on, not on the panel)
 - A "303Alike Pattern" plug-in (the sequencer as MIDI out, its own ids) - not started
 - Sequencer GEN / MOD / UNDO from control keys - not ported; needs the randomizer on the audio thread
+- Try a host's bypass button (built 2026-12-22, SynthLib synthlibOnOff notes): it fades out and back with no click and the sequencer comes back in time

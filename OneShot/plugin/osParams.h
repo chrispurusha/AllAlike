@@ -6,6 +6,7 @@
 #include "osEnvelope.h"
 #include "osBody.h"
 #include "osDrum.h"
+#include "osPerc.h"
 #include "osMaster.h"
 
 // notes §9: four layers, each with every parameter below; layer n's ids are n x OS_LAYER_STRIDE + the id here, so
@@ -57,7 +58,7 @@ enum {
     kOsParamSatWarmth,
     kOsParamSatHf,
     kOsParamNormalise,   // osSample notes §7: a share of the gain to full scale
-    kOsParamSource,      // notes §12: Sample, Drum or Body
+    kOsParamSource,      // notes §12, §19: Sample, Perc, Drum or Body
     kOsParamBodyStart,   // osBody notes: the body's own controls
     kOsParamBodyEnd,
     kOsParamBodySweep,
@@ -84,6 +85,27 @@ enum {
     kOsParamDrumLevel,
     kOsParamDrumSweep,       // osDrum notes §6
     kOsParamDrumSweepTime,
+    kOsParamPercMix,         // notes §19: a Perc layer's controls (osPerc notes)
+    kOsParamPercFreq,
+    kOsParamPercPartials,
+    kOsParamPercStretch,
+    kOsParamPercBright,
+    kOsParamPercSweep,
+    kOsParamPercSweepTime,
+    kOsParamPercToneDecay,
+    kOsParamPercDamping,
+    kOsParamPercLow,
+    kOsParamPercHigh,
+    kOsParamPercRing,
+    kOsParamPercDarken,
+    kOsParamPercAttack,
+    kOsParamPercDecay,
+    kOsParamPercTail,
+    kOsParamPercTailTime,
+    kOsParamPercBursts,
+    kOsParamPercBurstTime,
+    kOsParamPercSeed,
+    kOsParamPercLevel,
     kOsParamCount
 };
 
@@ -107,12 +129,16 @@ enum {
     kOsGlobalCount
 };
 
+#define OS_SOURCES    (4)
+
 extern const tSynthLibParam   gOsParams[kOsParamCount];
 extern const tSynthLibParam   gOsGlobals[kOsGlobalCount]; // ids from OS_GLOBAL_BASE
 extern const tSynthLibSection gOsBodySections[];          // notes §12: a Body layer's page
 extern const uint32_t         gOsBodySectionCount;
 extern const tSynthLibSection gOsDrumSections[];          // notes §17: a Drum layer's
 extern const uint32_t         gOsDrumSectionCount;
+extern const tSynthLibSection gOsPercSections[];          // notes §19: a Perc layer's
+extern const uint32_t         gOsPercSectionCount;
 extern const tSynthLibSection gOsGlobalSections[];        // notes §13
 extern const uint32_t         gOsGlobalSectionCount;
 extern const tSynthLibSection gOsSections[];              // the panel's layout
@@ -137,12 +163,16 @@ bool os_param_active(uint32_t id, const double values[kOsParamCount]);          
 tOsEnvShape os_env_shape(const double values[kOsParamCount]);                    // normalized values in
 bool os_is_body(const double values[kOsParamCount]);                             // notes §12: Source is Body
 bool os_is_drum(const double values[kOsParamCount]);                             // notes §17: Source is Drum
-bool os_is_made(const double values[kOsParamCount]);                             // Body or Drum: a sample made, not loaded
+bool os_is_made(const double values[kOsParamCount]);                             // any but Sample: a sample made, not loaded
+bool os_is_perc(const double values[kOsParamCount]);                             // notes §19: Source is Perc
+void os_perc_settings(const double values[kOsParamCount], tOsPerc * perc);
+bool os_perc_same(const double a[kOsParamCount], const double b[kOsParamCount]);
+double os_perc_level(double normalized);                                         // linear
 void os_drum_settings(const double values[kOsParamCount], tOsDrum * drum);
 extern char              gOsDrumOriginalTitle[32];                               // notes §17: the original's section, named for the model
 bool os_drum_same(const double a[kOsParamCount], const double b[kOsParamCount]);
 double os_drum_level(double normalized);                                         // linear
-extern const char *const gOsSources[3];                                          // by Source's step
+extern const char *const gOsSources[OS_SOURCES];                                 // by Source's step
 void os_body_settings(const double values[kOsParamCount], tOsBody * body);       // notes §12: the dials in plain units
 bool os_body_same(const double a[kOsParamCount], const double b[kOsParamCount]); // every control the body is made from
 double os_body_level(double normalized);                                         // linear

@@ -42,7 +42,7 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - An older project opens as layer 1 with the others empty; a new one saves and reopens all four samples and settings
 - Automation in Live: "2 Volume" moves layer 2 only
 - Start by ear with Snap On and Off (no click either way); the yellow marker follows the dial and snaps
-- Windows (x64 and arm64, `tools/do-windows-plugin OneShot` from AllAlike): loads in a host, the panel draws (font), Load and Prev/Next with Windows paths, stretching (Rubber Band built in)
+- Windows (x64 and arm64, `tools/do-windows-plugin OneShot` from AllAlike): loads in a host, the panel draws (font), Load and Prev/Next with Windows paths, stretching
 - Panel buttons (2026-11-14, SynthLib buttonPress.h §1): Prev/Next/Load/Reset, tabs, Mute, Clear, 2x Oversample and the toggles light while held and act on the release, and not at all when released off the button; Play still sounds at the press
 - Shift-drag a dial: a quarter of the movement, in each dial mode but Rotary
 - Normalise (11-16, osSample notes §7): 0% by default; turning it up grows the waveform and the corner shows the gain and the most there is; at 100% the peak is at full scale and it goes no further
@@ -74,3 +74,7 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Host tempo in an Audio Unit host (2026-12-16, the descriptor now asks for the transport): anything synced (arpeggiator, delay, LFO sync) follows the host's tempo and beat in Logic, not 120
 - Undo and redo (2026-12-16, SynthLib synthlibUndo notes): Edit menu after File, and the circular-arrow buttons at the menu bar's right end (anticlockwise Undo, clockwise Redo, grey when there is nothing, drawn pushed in while held and acting on the release); a dial drag, a double-click to default, a list choice, a sample loaded and a layer cleared are each one step, named ("Undo Load Sample", "Undo Clear Layer"); undoing a load or clear puts the layer's sample back; switching layer tabs is no step; Cmd-Z / Shift-Cmd-Z where the host passes the keys (not in Live)
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once
+- [ ] Perc source (2026-12-22, osPerc notes): in Live, Source > Perc makes a hit at once and again after each dial move; the page reads well; a saved set with a Body, Drum or Perc layer reopens on the same source and sound; an exported bounce starts with sound, not silence
+- Stretch, Sync and Protect on real kits, now stretched by SynthLib's own stretcher (2026-12-22): x0.5 to x4 by ear; the same in UltraAlike
+- The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click

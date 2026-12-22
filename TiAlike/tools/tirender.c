@@ -90,6 +90,7 @@ int main(int argc, char ** argv) {
     ti_voices_set_effects(&gVoices, true, true);
     ti_voices_set_fixed(&gVoices, getenv("TI_FLOAT") == NULL);
     gVoices.antiAlias = (getenv("TI_ALIASED") == NULL);
+    gVoices.oscReset  = (getenv("TI_RESET") != NULL);   // GLOBAL's Osc Reset
 
     // TI_USER1 / TI_USER2 = a wavetable file for Wave 100 on that oscillator
     tTiUserTable * user[2] = {NULL, NULL};
@@ -114,7 +115,17 @@ int main(int argc, char ** argv) {
     gVoices.clockLag  = getenv("TI_CLOCK_LAG") ? atof(getenv("TI_CLOCK_LAG")) : 0.0; // a clocked LFO's origin before the load, to line up with a reference
     ti_voices_new_sound(&gVoices, &sound);
     gVoices.loaded    = 0.0;                                                         // TI_LOAD_AT: the load was that long before the render
-    int next = 0;
+    // TI_IN: the side-chain, pairs of 32-bit words of 24 bits, from the render's first frame
+    float * in[2] = {(float *)calloc(frames + BLOCK, sizeof(float)), (float *)calloc(frames + BLOCK, sizeof(float))};
+    FILE *  side  = (getenv("TI_IN") != NULL) ? fopen(getenv("TI_IN"), "rb") : NULL;
+    int32_t pair[2];
+
+    for (uint32_t i = 0; (side != NULL) && (i < frames) && (fread(pair, 4, 2, side) == 2); i++) {
+        in[0][i] = (float)pair[0] / 8388608.0f;
+        in[1][i] = (float)pair[1] / 8388608.0f;
+    }
+
+    int     next  = 0;
 
     for (uint32_t done = 0; done < frames;) {
         uint32_t at = frames;
@@ -139,6 +150,10 @@ int main(int argc, char ** argv) {
         }
         at   = (at > (done + BLOCK)) ? (done + BLOCK) : at;
         at   = (at > frames) ? frames : at;
+
+        if (side != NULL) {
+            ti_voices_set_input(&gVoices, in[0] + done, in[1] + done);
+        }
         ti_voices_render(&gVoices, &sound, l + done, r + done, at - done);
         done = at;
     }

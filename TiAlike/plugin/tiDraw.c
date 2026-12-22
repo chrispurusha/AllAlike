@@ -1112,6 +1112,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = TI_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kTiParamCount,
     .fitChoices  = true,   // notes §21
     .envSeconds  = ti_env_view_seconds,

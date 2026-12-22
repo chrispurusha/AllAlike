@@ -312,7 +312,7 @@ some time after loading found the filter elsewhere (2026-12-07). Not yet checked
 or a legato note, restarts it too.
 
 ## 13. Unison
-A stack is at most six voices. Each stands at a place from -1 to 1, not quite evenly (four are at -1, -0.5, 0.5, 1), which sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune is 24 cents at full, 10 at 96, 4.6 at 64. The stack is built in pairs from the centre out: each pair stands at -x and +x, the innermost first, and an odd stack's first voice stands alone at the centre. The pairs carry the LFOs' phases (2026-12-07, from the instrument's own per-voice phase words): the innermost pair starts its poly LFOs as a single voice would (free-running, or from the key-triggered phase); the next pair starts a free-running LFO from a fixed 0.71875 of a cycle and the one after from 0.09375, every note. For the LFOs an odd stack's centre stands outside the pairs: its outer two voices are the innermost pair, and the centre runs as a single voice would. The second voice of each pair takes its partner's phase moved by Unison LFO Phase, (byte - 64) x 2.8125 degrees, so 64 is no offset; the centre, and a voice played without unison, takes none (A020 and A043, Phase 81 and 127 on one voice: 4.4 -> 0.9 and 5.1 -> 2.1). The hold below still treats the centre as a second voice: a single voice with an LFO clocked and in Env Mode (A116, B112) scores better pinned. Traced on three-voice stacks 2026-12-07 (A059, B094, J075, L014, S115): all three voices on one phase, and in S115 (phase byte 126) one voice alone half a cycle away; before this the centre took the offset and the outer pair the fixed phase. Not yet certain: in J075 and L014 the outer pair runs a little behind the centre, by an amount that grows with the LFO's rate (a tenth of a cycle at rate 92), which ours does not do; and the fixed phases of later pairs are now unchecked in any stack. With an LFO both clocked and in Env Mode, the second voice of each pair holds that LFO at its top instead of running it. Before this every voice of a stack took the first voice's phase and the odd voices the offset: an LFO into Filter Gain under unison (B094's pair of settings) opened and shut half a cycle away from the instrument. The fixed phases are the same for a triangle and a square and at two rates. A key-triggered or Env Mode LFO is then put back at the top of its cycle in every voice of the stack, so for those only the offset differs between voices. Not yet certain: LFO 2 and 3 checked only at the second pair. A Single older than format 11 keeps Unison in page A 97-102; the upgrade moves it (tiUpgrade notes).
+A stack is at most six voices. Each stands at a place from -1 to 1: two at -1 and 1, three at -1, 0, 1, four at -1, -0.5, 0.5, 1, five at -1, -0.5, 0, 0.5, 1, six in thirds, -1, -0.667, -0.333 and the same up (2026-12-22; six had been at 0.3 and 0.6). The place sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune, from the centre to the edge, is straight lines between nine points 16 dial steps apart: 0, 0.469, 1.875, 3.75, 5.625, 7.5, 12.19, 18.75, 30 cents (2026-12-22, the instrument's own curve; 28.8 at 127). It had been fitted at five dials, about a fifth too narrow over most of the range. Measured from a pair's beating at nine dials: within 1.3% at every one, in the current format and the old one. The stack is built in pairs from the centre out: each pair stands at -x and +x, the innermost first, and an odd stack's first voice stands alone at the centre. The pairs carry the LFOs' phases (2026-12-07, from the instrument's own per-voice phase words): the innermost pair starts its poly LFOs as a single voice would (free-running, or from the key-triggered phase); the next pair starts a free-running LFO from a fixed 0.71875 of a cycle and the one after from 0.09375, every note. For the LFOs an odd stack's centre stands outside the pairs: its outer two voices are the innermost pair, and the centre runs as a single voice would. The second voice of each pair takes its partner's phase moved by Unison LFO Phase, (byte - 64) x 2.8125 degrees, so 64 is no offset; the centre, and a voice played without unison, takes none (A020 and A043, Phase 81 and 127 on one voice: 4.4 -> 0.9 and 5.1 -> 2.1). The hold below still treats the centre as a second voice: a single voice with an LFO clocked and in Env Mode (A116, B112) scores better pinned. Traced on three-voice stacks 2026-12-07 (A059, B094, J075, L014, S115): all three voices on one phase, and in S115 (phase byte 126) one voice alone half a cycle away; before this the centre took the offset and the outer pair the fixed phase. Not yet certain: in J075 and L014 the outer pair runs a little behind the centre, by an amount that grows with the LFO's rate (a tenth of a cycle at rate 92), which ours does not do; and the fixed phases of later pairs are now unchecked in any stack. With an LFO both clocked and in Env Mode, the second voice of each pair holds that LFO at its top instead of running it. Before this every voice of a stack took the first voice's phase and the odd voices the offset: an LFO into Filter Gain under unison (B094's pair of settings) opened and shut half a cycle away from the instrument. The fixed phases are the same for a triangle and a square and at two rates. A key-triggered or Env Mode LFO is then put back at the top of its cycle in every voice of the stack, so for those only the offset differs between voices. Not yet certain: LFO 2 and 3 checked only at the second pair. A Single older than format 11 keeps Unison in page A 97-102; the upgrade moves it (tiUpgrade notes).
 
 Pan Spread gives a stack voice an offset o = 2 x place x Spread / 127, at most 1 either way, so it is full from 64 up.
 With p the voice's own pan (Panorama, Pan modulation and Pan Velocity together), the voice sits at p + o + |o| x p,
@@ -320,6 +320,12 @@ p limited to -1..1 in the last term and the whole to -1..1. Towards the far side
 p's own side it grows by 1 + |p|. At Panorama 96 a two-voice stack at Spread 64 sits at the centre and hard right, at 127
 both are hard right, and a deep Pan modulation carries the whole stack to either side. Against reference renders voice
 by voice, from the line pairs a detuned stack splits each harmonic into: within 0.01 of a pan (2026-11-12).
+
+The limit is on each voice's offset, not on the dial: at 127 the inner voices of a stack of four reach the edges too. The
+code had stopped Spread at 64, so they never went past half way and the stack was too narrow (2026-12-22). Four voices, Detune 40,
+Spread 127: left and right now correlate 0.18 / 0.03 / -0.18 at three notes, reference 0.19 / 0.08 / -0.08, before 0.59 / 0.50 / 0.34.
+Level: 1, 1.5, 2.5, 3.25 of one voice for one to four voices in phase, as the reference. In a stack of five or six the reference's
+outermost voices start 104 samples (2.4 ms) after the others; ours start together, until that is checked on the instrument.
 
 ## 13a. Split's two sides
 In Split the two filters' outputs take the places of a two-voice stack: Filter 1's side -1, Filter 2's +1, each panned by
@@ -329,7 +335,8 @@ moves both: at Panorama 32 and Spread 127 both are hard left. The voices of a st
 none is offset and none is turned down at the edges - so they sit together on the sides. Against reference renders (Osc 1 or Osc 2 alone, open filter, Filter Balance
 0 or 127): Spread 0, 16, 32, 64, 127, Panorama 32 and 96, with and without a two-voice stack: within 0.4 dB on each side,
 the stack's own level apart (1.2 dB hot, as outside Split). Eastside D023 (Spread 0) had played hard left (2026-12-01).
-SPLIT_GAIN is 1.28 at a hard-panned side, the level it had when Split ignored the pan.
+SPLIT_GAIN is 0.75, the edge of a pair (§44b): measured with the input in the oscillators' place, where a level is exact.
+Until 2026-12-22 it was 1.28 at a hard-panned side, 0.6 dB too loud for every Split Single.
 
 ## 12b. LFO 3's pitch depth
 To the oscillators' pitch LFO 3's amount a gives a quarter of the pitch curve of §12 read at a / 2 above its middle:
@@ -632,3 +639,52 @@ While asleep their LFOs stand still, and whatever lay under 1e-6 in the lines is
 
 `dryTap`, when set, is handed each block's voices just before the effects, for the panel's oscilloscope and voices
 meter (tiPlugin notes §21). NULL costs nothing.
+
+## 43. Master Tune (2026-12-22)
+GLOBAL, A4 at 420 to 460 Hz, held by the host and not in the Single. It joins every oscillator's pitch and nothing else.
+
+## 44. The input in the voices (2026-12-22)
+A side-chain comes in at the voices' own rate (`ti_voices_set_input()`), for the next render alone. Input Mode (page D
+124), Input Select (125) and the Atomizer (126) are a Single's; the follower, the vocoder and the FM modes are page B's.
+Everything here was compared with the reference using the same input: levels within 0.1 dB, saturation curves within 5%.
+
+**a. Dynamic.** The input takes the oscillators' place in each note's voice, at Osc Volume, and Unison is ignored. Noise
+still adds; sub, ring, Osc 3 and Punch are silent. Input Select's L+R gives the left to a voice whose place in its stack
+is 0 or less and the right to the others - so Dynamic, one voice a note, plays only the left. The input's sign is turned
+over against the oscillators', which an asymmetric saturation curve shows.
+
+**b. Static.** The filters and amplifier play the input with no key: voices of its own on note 36 at velocity 1, one in
+the middle for Left or Right, a pair at places -1 and +1 for L+R, spread by Unison Spread. Keys are not heard. A voice's
+gain is min(1, envelope x velocity level + 1 - 0.25 x its place), so only the pair hears the envelope at all, in its foot; the
+envelope starts again whenever it ends. 1.7071 louder than Dynamic.
+
+**c. FM Mode In L, In L+R, In R.** The input, twice over, moves a Classic Osc 2's speed in place of Osc 1. The other models
+are phase modulated by Osc 1's own wave whatever the mode (tiVoices §14).
+
+## 45. The Atomizer (2026-12-22)
+From 1 up the oscillators are silent and the input is cut into slices by the keys (tiAtomizer.md). It joins the effects
+at the volume - past the DC blocker, the Filter Bank and the Distortion - at Patch Volume x 1.815. With no slice key held
+the input goes past every effect, whose tails ring out; with one held it runs through Character, Phaser, Chorus, EQ, Delay
+and Reverb.
+Open: with a slice held and the effects at nothing, the reference is not quite flat (100 Hz down 0.8 dB, ripples from 4
+to 11 kHz), ours is; which effect colours it is not known.
+
+## 46. The vocoder's place (2026-12-22)
+The vocoder takes the voices' sum before the effects (tiVocoder.md), and the voices leave their filters out while it is
+on. Its dials are the filters': Cutoff the centre of both banks, Cutoff 2 the modulator's offset, the Resonances the two
+Qs, Key Follow 1 and 2 the carrier's and modulator's spread, Filter Balance its balance, the filter envelope's Attack and
+Decay the bands' own, Sustain Time the spectral balance, Release the number of bands. LFO 1's resonance amount and LFO
+2's cutoff amounts move them.
+Osc Volume past its centre drives the carrier, up to twice. The modulator is the mean of what Input Select names. On the
+reference Noise and the three inputs as carriers sound only with Input Mode at Static, where a voice always runs. Here
+they sound whenever chosen: nine factory sounds have the Noise carrier with Input Mode Off and would be silent. To check
+on the instrument.
+
+## 47. Osc Reset (2026-12-22)
+GLOBAL > PLUG-IN, Off by default (`../../../Docs/osc-reset-survey.md` §5). On, every retriggered note starts Osc 1, 2, 3
+and the sub at one phase, Init Phase still placing Osc 2 against Osc 1; the HyperSaw's saws start from one fixed spread
+in place of a random one. With Init Phase at 0 a unison stack's voices start apart by their place in it (0.38 of a cycle
+from the centre to the edge), so they do not begin as one loud voice. A voice still sounding keeps its filters' state -
+Init Phase alone clears them - and each oscillator's jump is declicked before the mix. Off renders byte for byte as
+before: 244 factory sounds in each Maths, with a key struck again while sounding. On, the median correlation between one
+note's start and the next goes from 0.95 to 1.00.

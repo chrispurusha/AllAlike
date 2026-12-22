@@ -40,10 +40,12 @@ typedef struct {
     bool    running;
 } tUaModEnvState;
 
-void ua_mod_env_from_bank(const tEmuEnvelope * stored, tUaModEnvelope * out);   // notes §2
+void ua_mod_env_from_bank(const tEmuEnvelope * stored, tUaModEnvelope * out);  // notes §2
 void ua_mod_env_start(tUaModEnvState * s, const tUaModEnvelope * e);
+void ua_mod_env_retrigger(tUaModEnvState * s, const tUaModEnvelope * e);       // notes §5: from its start again, from where it is
 void ua_mod_env_release(tUaModEnvState * s, const tUaModEnvelope * e);
 void ua_mod_env_tick(tUaModEnvState * s, const tUaModEnvelope * e);            // notes §3
+int ua_mod_env_step(int rate);                                                 // notes §3: how far a rate moves in a tick
 int ua_mod_env_output(const tUaModEnvState * s);                               // notes §4: -4064..4064
 
 #endif // __UA_MOD_ENV_H__

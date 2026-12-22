@@ -28,6 +28,10 @@
 #define TIE_TICKS      (0.001)   // a legato note's end, just after the next one starts
 #define SLIVER         (0.25)    // notes §9: a gate of nothing still sounds this long
 #define EPSILON        (1e-6)
+#define FLAM_GAP       (2.0)     // notes §10: clocks between two tones at most, while they are behind
+#define FLAM_LEAD      (3.0)     // units
+#define CHORD_GAP      (0.25)    // clocks between the notes of a chord with no flam
+#define HOLD_LEAD      (0.5)     // clocks
 #define UNITS          (4.0)     // notes §9: the instrument counts 96 a quarter note, four a clock
 #define TONE_NONE      (-1)
 #define GATE_TOP       (200)     // notes §8: the Gate knob lengthens a note to twice its step
@@ -652,10 +656,33 @@ static int note_velocity(int mode, int keyVelocity, int fixed) {
     return ((mode == Z1_ARP_VELOCITY_KEY) || (mode == Z1_ARP_VELOCITY_STEP)) ? keyVelocity : fixed;
 }
 
+// notes §10: the clock the tone at a place sounds on, from the clock its step falls in; late: how far into that
+// clock the step is; share: the units of flam to each tone
+static double flam_clock(int place, double share, double late) {
+    double gap = fmin(share, FLAM_GAP);
+    double at  = ceil(late + (place * gap) - EPSILON);
+
+    for (int i = 1; (i <= place) && (share > FLAM_GAP); i++) {
+        double due = floor(late + (((i * share) + FLAM_LEAD) / UNITS) + EPSILON) + 1.0;
+
+        at = fmax(at, due + ((place - i) * gap));
+    }
+
+    return at;
+}
+
+// notes §10: when the next step may sound - every tone the step sets takes its time, silent ones too
+static double flam_hold(int tones, double share, double late) {
+    double gap  = fmin(fmax(share, CHORD_GAP), FLAM_GAP);
+    double hold = ceil(late + (tones * gap) + HOLD_LEAD - EPSILON);
+
+    return (share > FLAM_GAP) ? fmax(hold, flam_clock(tones, share, late) + 1.0) : hold;
+}
+
 // notes §5: a user pattern's step g
 static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on, double next, int n,
                       const uint8_t * keys, const uint8_t * velocities) {
-    int             length    = s->record[kZ1ArpLength];
+    int             length   = s->record[kZ1ArpLength];
     int64_t         from;
 
     length = (length < 1) ? 1 : ((length > Z1_ARP_STEPS) ? Z1_ARP_STEPS : length);
@@ -665,28 +692,28 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
         a->restart = false;
     }
     from   = g - a->base;
-    int             index     = (int)(((from % length) + length) % length);
-    int64_t         pass      = floor_div(from, length);
+    int             index    = (int)(((from % length) + length) % length);
+    int64_t         pass     = floor_div(from, length);
 
     if (index == 0) {
         end_legato(a, -1, on);   // notes §9: the pattern back at its beginning
     }
 
     if (n == 0) {
+        a->hold = 0.0;
         return;
     }
-    const uint8_t * b         = s->record + kZ1ArpSteps + (Z1_ARP_STEP_BYTES * index);
-    int             mask      = ((b[kZ1ArpStepTonesHigh] & 3) << 8) | b[kZ1ArpStepTonesLow];
-    int             velMode   = s->record[kZ1ArpVelocity];
-    int             gateMode  = s->record[kZ1ArpGate];
-    int             gate      = (gateMode == Z1_ARP_GATE_STEP) ? b[kZ1ArpStepGate] : gateMode;
-    int             flam      = sbyte(b[kZ1ArpStepFlam]);
-    int             pitch     = sbyte(b[kZ1ArpStepPitch]);
-    int             octaves   = (s->octaves < 1) ? 1 : ((s->octaves > 4) ? 4 : s->octaves);
-    int             motion    = s->record[kZ1ArpOctMotion];
-    bool            legato    = (gateMode == Z1_ARP_GATE_STEP) && (gate >= Z1_ARP_GATE_LEGATO);
-    double          stepUnits = z1_arp_step_clocks(s->resolution) * UNITS;
-    int             played    = 0;
+    const uint8_t * b        = s->record + kZ1ArpSteps + (Z1_ARP_STEP_BYTES * index);
+    int             mask     = ((b[kZ1ArpStepTonesHigh] & 3) << 8) | b[kZ1ArpStepTonesLow];
+    int             velMode  = s->record[kZ1ArpVelocity];
+    int             gateMode = s->record[kZ1ArpGate];
+    int             gate     = (gateMode == Z1_ARP_GATE_STEP) ? b[kZ1ArpStepGate] : gateMode;
+    int             flam     = sbyte(b[kZ1ArpStepFlam]);
+    int             pitch    = sbyte(b[kZ1ArpStepPitch]);
+    int             octaves  = (s->octaves < 1) ? 1 : ((s->octaves > 4) ? 4 : s->octaves);
+    int             motion   = s->record[kZ1ArpOctMotion];
+    bool            legato   = (gateMode == Z1_ARP_GATE_STEP) && (gate >= Z1_ARP_GATE_LEGATO);
+    int             setTones = 0, place = 0;
 
     if ((gateMode == Z1_ARP_GATE_STEP) && (gate == 0)) {
         return;   // notes §9: OFF - the step does not sound
@@ -697,8 +724,22 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
     }
 
     for (int i = 0; i < Z1_ARP_TONES; i++) {
+        setTones += (mask >> i) & 1;
+    }
+
+    double          share    = (setTones > 0) ? ((next - on) * UNITS * abs(flam) / (100.0 * setTones)) : 0.0; // notes §10: in units
+    double          late     = on - floor(on + EPSILON);
+
+    for (int i = 0; i < Z1_ARP_TONES; i++) {
         int    tone     = (flam < 0) ? (Z1_ARP_TONES - 1 - i) : i; // notes §10: a minus flam from the top
-        int    k        = ((mask >> tone) & 1) ? user_key(s->record[kZ1ArpType], tone, n) : -1;
+
+        if (((mask >> tone) & 1) == 0) {
+            continue;
+        }
+        double delay    = ((place > 0) && (share > 0.0)) ? (flam_clock(place, share, late) - late) : 0.0;
+        int    k        = user_key(s->record[kZ1ArpType], tone, n);
+
+        place++;   // notes §10: a tone no key supplies keeps its place
 
         if (k < 0) {
             continue;
@@ -706,12 +747,10 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
         end_legato(a, tone, on);   // notes §9: the tone played again
 
         int    velocity = (velMode == Z1_ARP_VELOCITY_STEP) ? b[kZ1ArpStepVelocity] : velMode;
-        double delay    = floor((played * abs(flam) * stepUnits / 100.0) + EPSILON) / UNITS;
         double at       = on + delay;
         double off      = legato ? INFINITY : (note_off(a, on, next, gate) + delay);
 
         velocity = knob(note_velocity(velocity, velocities[k], velocity), s->velocityKnob, 1, 127);
-        played++;
 
         for (int o = 0; o < octaves; o++) {
             int octave = (motion == eOctParallel) ? o : user_octave(motion, octaves, pass);
@@ -726,6 +765,8 @@ static void user_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double on
             }
         }
     }
+
+    a->hold = on - late + flam_hold(setTones, share, late);
 }
 
 // notes §4, §6: a fixed pattern's step - one key of the keys repeated an octave up for each octave
@@ -798,15 +839,16 @@ static void preset_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g, double 
 static void play_step(tZ1Arp * a, const tZ1ArpSettings * s, int64_t g) {
     uint8_t keys[Z1_ARP_KEYS], velocities[Z1_ARP_KEYS];
     int     n    = ordered_keys(a, s, keys, velocities);
-    double  on   = onset(a, s, g);
-    double  next = onset(a, s, g + 1);
+    double  due  = onset(a, s, g);
+    double  on   = fmax(due, a->hold);   // notes §10
+    double  next = on + (onset(a, s, g + 1) - due);
 
     if (user_pattern(s)) {
         user_step(a, s, g, on, next, n, keys, velocities);
     } else {
         preset_step(a, s, g, on, next, n, keys, velocities);
     }
-    a->cursor = on + EPSILON;
+    a->cursor = due + EPSILON;
 }
 
 void z1_arp_reset(tZ1Arp * a, double now) {
@@ -908,7 +950,7 @@ void z1_arp_advance(tZ1Arp * a, const tZ1ArpSettings * s, double to, tZ1ArpEmit 
         int     firstOff = -1, firstOn = -1;
         double  off = INFINITY, on = INFINITY;
         int64_t g    = next_step(a, s);
-        double  step = onset(a, s, g);
+        double  step = fmax(onset(a, s, g), a->hold);
 
         for (int i = 0; i < a->pendingCount; i++) {
             if (a->pendingOff[i] < off) {
@@ -939,7 +981,7 @@ void z1_arp_advance(tZ1Arp * a, const tZ1ArpSettings * s, double to, tZ1ArpEmit 
         }
     }
 
-    a->cursor = fmax(a->cursor, to);
+    a->cursor = fmax(a->cursor, fmin(to, onset(a, s, next_step(a, s))));   // a step held up is still to play
 }
 
 void z1_arp_stop(tZ1Arp * a, double now, tZ1ArpEmit emit, void * user) {
@@ -955,6 +997,7 @@ void z1_arp_stop(tZ1Arp * a, double now, tZ1ArpEmit emit, void * user) {
 // The host's clock jumped (a loop, a locate): what the arpeggiator holds moves with it, the grid stays the song's
 void z1_arp_shift(tZ1Arp * a, double ticks) {
     a->cursor += ticks;
+    a->hold   += ticks;
 
     for (int i = 0; i < a->pendingCount; i++) {
         a->pendingOff[i] += ticks;

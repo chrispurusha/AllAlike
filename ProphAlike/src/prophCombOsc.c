@@ -27,6 +27,8 @@
 #define MINUS_ONE         ((int32_t)-0x7FFFFFFF)
 #define Q31               (2147483648.0)
 #define NOTE_60_INC       (16530145.0)             // the step that is note 60, as the Standard oscillator's
+#define REST_DEPTH        (-6.9078)                // notes §7: ln of 1/1000
+#define REST_LEAST        (512)                    // notes §7: what a note gets when the budget is spent
 #define REST_FRAMES       (4800)                   // notes §7: a tenth of a second, long enough for the lines to fill
 #define FEEDBACK_RATE     ((int32_t)0x00880000)    // notes §3: the glides toward a new feedback and length
 #define LENGTH_RATE       ((int32_t)0x00500000)
@@ -278,10 +280,18 @@ void proph_comb_osc_reset(tProphCombOsc * o) {
 }
 
 // notes §7: the comb as the instrument's stands when a note comes - run on the program's words with its modulation at rest
-void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint) {
-    tProphCombOscWords w = proph_comb_osc_words(sound, increment, 0, 0);
+void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint, uint32_t * budget) {
+    tProphCombOscWords w      = proph_comb_osc_words(sound, increment, 0, 0);
+    double             passes = 1.0 + (REST_DEPTH / log(fmin(fmax(w.feedback / Q31, 1e-3), 0.9999)));   // notes §7: until the lines are within 60 dB of full
+    uint32_t           want   = (uint32_t)fmin(REST_FRAMES, ceil(passes * w.length / 65536.0));
+    uint32_t           least  = (want < REST_LEAST) ? want : REST_LEAST;
+    uint32_t           frames = (want <= *budget) ? want : ((*budget > least) ? *budget : least);
 
-    for (int i = 0; i < REST_FRAMES; i++) {
+    *budget  -= (frames < *budget) ? frames : *budget;
+    o->phase  = (int32_t)((uint32_t)w.inc * (REST_FRAMES - frames));   // the phase a whole prime would leave
+    o->fphase = o->phase / Q31;
+
+    for (uint32_t i = 0; i < frames; i++) {
         (void)(fixedPoint ? proph_comb_osc_fixed(o, &w) : proph_comb_osc_float(o, &w));
     }
 }

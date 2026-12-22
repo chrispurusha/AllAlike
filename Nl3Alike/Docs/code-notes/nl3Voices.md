@@ -80,7 +80,9 @@ at Rate 32). Normal starts from the last note played; the fixed types start that
 all voices. Replaces the first version's fixed time (0.183 s at 64, an exponential approach), from the Sn2Alike skeleton.
 
 ## 13. Mono
-Polyphony 1 in a program. One voice and a list of the keys down, last note priority: a released key returns to the newest still held. Measured: value 34 of the trigger byte, and 35-37, restart the envelope on each change including the return; 32, 33 and 38 do not. Glide Auto counts a key still held on the one voice.
+One voice, or one for each note of a stored chord (§47). Which key it plays, and what it falls back to, is §54. Without
+Legato every change of note restarts the envelopes, the return to a held key included; with Legato only the first does.
+Glide Auto counts a key still held on the voice.
 
 ## 14. Volume and the output
 A program's Volume is part of the sound. Measured (2026-11-16, 1:5 with its level morph off, Volume 23/46/92/115/126/127, peaks under 0.14 of full scale): gain is the square of Volume, within 0.2 dB everywhere, 127 included - halving Volume costs 12 dB. NL3_VOLUME_UNITY (91.2) keeps Volume 100 exactly as loud as the earlier law did. That law (Volume/84, 127 playing as 84) came from one 9-against-127 reading and was wrong. The output saturates hard at 0.97675 of full scale: flat tops, with no gain reduction, whatever the voice count, with the effects on or bypassed.
@@ -99,9 +101,8 @@ new note after all keys are up glides from whatever pitch was last sounding - No
 legato. So a glide starts from the pitch the voice had reached.
 In poly (Mono off) there is no glide from note to note, Legato on or off (instrument, by ear, 2026-11-17), although the
 manual describes each voice gliding from its own last note. The fixed-interval glide types are untouched in poly; not
-checked on the instrument. Poly Legato, with its parallel glide (manual p.108), is not implemented; as a stopgap, a
-poly note with Legato on glides (from that voice's own last pitch) while another key is held, and its envelopes still
-restart.
+checked on the instrument. The instrument's own arithmetic does glide each poly voice from its own last pitch with Glide
+On (2026-12-22), so the ear and the code disagree: to be heard again on the instrument. Poly Legato glides (§55).
 
 ## 19. Arithmetic and the filter's level
 The Arithmetic parameter chooses, per instance, between the instrument's fixed-point arithmetic and floating point for
@@ -131,9 +132,7 @@ manual's range, rounded as measured. On its phase p (-1..1) the waves are: Saw -
 To an oscillator's pitch a full swing is Amount^3 / 16384 semitones, 127 counting as 128: 0.03 at 8, 2 at 32, 16 at
 64, 54 at 96, 128 at the top - measured, the peak pitch offset at each Amount with a fast saw, within the sampled
 saw's own shortfall of its peak. Invert turns the sign.
-Not yet the instrument's: Smooth Random and Special (a table the instrument reads), where a keyed LFO starts, the
-Env (single cycle) mode, Mono, and the amounts to the other destinations (filter, shape, Osc Mod, Osc Mix, resonance,
-amplitude, pan), which are still the interim scales.
+Smooth Random and Special are §49, the clock §50, Mono §51, Env mode §37, the other destinations §22.
 
 ## 22. The LFOs' other destinations (instrument, 2026-11-14)
 The Destination positions, in order: Osc 1, Osc 2 and both (pitch), Filter 1, Filter 2 and both, Shape 1, Shape 2 and
@@ -365,14 +364,73 @@ the Resonance knob. Pan is both ways and linear: left x (1 + p), right x (1 - p)
 which is (1 +- p) to a tenth of a dB, and at 127 the far side went silent (2026-11-21).
 
 ## 47. Chord Memory
-With Chord Memory on, a key starts one voice per stored chord note. The program holds a count (twice the number of
-notes) and then one byte per note, the interval above the key in the byte's top 7 bits: 1:35 Tonewheel holds 0 and
-24, an octave; 1:63 FifthPad 0, 7, 14. Every voice of a key carries it as `key`, so letting the key go releases the
-whole chord and another key landing on one of its pitches is a voice of its own. The intervals arrive as hidden
-parameters (Chord Count, Chord Note 1-12) loaded with the program. Odd counts (14 of the 194 programs using a chord)
-are not understood: on the reference 3 played nothing and 5 played only the second note; here they round down.
-Chords in Mono mode are not done. 1:35's blame score went from 25 to 13.4.
+With Chord Memory on, a key starts one voice per stored chord note. The program holds a count (4 bits) and then a signed
+byte per note, the interval from the key: 1:35 Tonewheel holds 0 and 24, an octave; others start below the key (-12, 0).
+Every voice of a key carries it as `key`, so letting the key go releases the whole chord, and another key landing on
+one of its pitches is a voice of its own. The intervals arrive as hidden parameters (Chord Count, Chord Note 1-12)
+loaded with the program. (First read as a 5-bit count of twice the notes and 7-bit intervals, which left 14 of the 194
+programs with chords wrong: the odd counts were the sign of the first interval.)
+- **Stacked notes.** Many programs store the same interval several times. Each note equal to the one before it is
+  detuned: +2, -2, +4, -4, +3, -3, +6, -6, +5, -5, +7 (in 1/256 semitone) for the second on, times (Unison Detune + 5)
+  / 5, cut to a whole step. At 64 the second and third sit 10.5 cents either side.
+- **Level.** Every note of a chord plays at the count's level: 1, 0.7579, 0.6444, 0.5743, 0.5253, 0.4884, 0.4592,
+  0.4353 ... A voice taken over in Poly Legato (§55) plays at full level instead. The change glides over a few ms here.
+- In Mono the chord's notes sit on the first voices, one each, and move together.
+Checked against the instrument's arithmetic: detune within 0.1 cent for 3, 5 and 8 equal notes at Detune 0-127, levels
+within 0.1 dB, notes and timing in Poly, Mono and Poly Legato.
 
 ## 48. Releasing every note
 For Tails (nl3Plugin notes §20): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
 still down, a mono voice's held notes - so the old sound plays out and starts nothing new.
+
+## 49. Smooth Random and Special (instrument, 2026-12-22)
+Smooth Random is Random through a one-pole, 1 - exp(-pi f T): it covers most of the way to each new value within the
+cycle, at any rate. Special is 0.69 sin x + 0.138 sin 2x + 0.483 sin 3x, three peaks a cycle, started 0.398 of a cycle in
+(near its lowest) and through a one-pole eight times as fast, 1 - exp(-8 pi f T). Both speeds match the instrument's at
+eleven rates from 0 to 127. A key that restarts the LFO does not reset the one-pole.
+
+## 50. The LFOs on the clock (instrument, 2026-12-22)
+Clock on takes the period from the Divisor, 15 of them chosen by value x 15 / 128: 32/1, 16/1, 8/1, 4/1, 2/1, 1/1, 1/2,
+1/2 T, 1/4, 1/4 T, 1/8, 1/8 T, 1/16, 1/16 T, 1/32 (not the arpeggiator's ten). Every voice shares the one phase and Env and KB Sync
+are ignored. The phase is the host's beat over the period, so a song plays the same each time (that a cycle starts at
+beat 0 is assumed); while the host is stopped it runs on. The voices count beats themselves and take the host's again
+only when more than a fiftieth of a beat out, so the phase does not jitter from block to block.
+
+## 51. LFO Mono (instrument, 2026-12-22)
+One LFO for every voice. Free running, a note joins it where it is. With Env or KB Sync the first note after all keys
+are up starts it and the rest join. The newest voice's rate drives it, morphs included, as the manual has it.
+
+## 52. Transpose (instrument, 2026-12-22)
+An eighth of a semitone a step from 48, six semitones at most either way. It moves the oscillators and the filter's
+key tracking as a different key would, but not the keyboard morph. All 1010 programs read hold 48.
+
+## 53. Master Tune (2026-12-22)
+GLOBAL, A4 at 420 to 460 Hz as Pulse2Alike has it, held by the host and not in the sound. It moves every oscillator,
+Osc 2 without Keyboard Track too; the filters do not follow it.
+
+## 54. Which key Mono plays (instrument, 2026-12-22)
+The keys down are kept with the time each was pressed, and the last velocity.
+- **Priority Off:** a new key always plays. Letting go of the key that sounds falls back to the HIGHEST key still held,
+  not the newest, at the last velocity played.
+- **Priority High (2) / Low (1):** a new key plays only above the highest / below the lowest already held; any other is
+  only remembered. Letting go of the sounding key goes back to the highest / lowest left only if that key was itself
+  pressed within the last 73 ms (300 ticks of 1/4096 s) - a chord not struck quite together. Otherwise the note ends,
+  although keys are held.
+A legato change takes the new velocity too, envelopes running on. Each case was played on the instrument's arithmetic
+and here: the same notes at the same times.
+
+## 55. Poly Legato (instrument, 2026-12-22)
+Mono off, Legato on. The first note opens a window of 73 ms. Each note until it closes takes the first voice, in voice
+order, of those the last chord used and no note of this window has taken: one still held moves to the new note with
+its envelopes running (gliding if Glide is on; Auto too), one let go restarts. With none left the note takes a fresh
+voice (§28). When the window closes, the voices whose keys are up leave the set. So a chord of three over one of three
+moves all three; three over two adds a voice; one over three moves one and leaves two sounding until their keys go up;
+and a single line plays on one voice, whose first key does not come back.
+
+## 56. Osc Reset (2026-12-22)
+GLOBAL > PLUG-IN, Off by default (`../../../Docs/osc-reset-survey.md` §5). On, a note starts every oscillator at phase 0,
+with the hidden oscillator of Sync, DM's hidden sine, Dual Sine's second sine and synched noise's cycle; Dual Sine then
+takes its own places (osc notes §19), as on any note. A legato note does not restart them. A voice still sounding has
+each oscillator's jump declicked, Dual Sine's too. Off renders byte for byte as before (300 renders, FLOAT, FIXED and
+Anti-alias on). On, the share of 84 programs whose second note repeats the first goes from 25 to 76 in a hundred; the
+rest have noise, free LFOs or Unison's running delays.

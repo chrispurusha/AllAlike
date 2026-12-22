@@ -10,23 +10,6 @@
 
 #define RATE    (48000.0)
 
-// the bank voices never stretch; uaCache.c names this, uaStretch.cpp (Rubber Band) is left out of the test
-bool ua_stretch_render(const float * left, const float * right, uint32_t inFrames, double inRate, double outRate, double pitchScale, float * outLeft,
-                       float * outRight, uint32_t outFrames, bool (*cancelled)(void * user), void * user) {
-    (void)left;
-    (void)right;
-    (void)inFrames;
-    (void)inRate;
-    (void)outRate;
-    (void)pitchScale;
-    (void)outLeft;
-    (void)outRight;
-    (void)outFrames;
-    (void)cancelled;
-    (void)user;
-    return false;
-}
-
 static void put32(FILE * f, uint32_t v) {
     fwrite(&v, 4, 1, f);
 }
@@ -67,6 +50,7 @@ int main(int argc, char ** argv) {
     play.antiAlias  = true;
     play.bend       = 1.0;
     play.voiceLimit = UA_BANK_VOICES;
+    play.tempo      = 120.0;
     play.velocity   = 0.0;
     play.depth      = 16;
     play.eosEnv     = envs[0];                          // the dials where the preset sets them: no edit (uaBankVoice notes §6)
@@ -103,7 +87,7 @@ int main(int argc, char ** argv) {
             const tEmuSample * s    = v.voice[k].sample;
             const tEmuZone *   zone = v.voice[k].stored;   // layered voices may share a sample under different roots
 
-            double             want = (zone != NULL) ? (s->rate / RATE) * pow(2.0, ((notes[n] - zone->rootNote) + zone->tune) / 12.0) : 0.0;
+            double             want = (zone != NULL) ? (s->rate / RATE) * pow(2.0, ((zone->start.fixedPitch ? 0 : (notes[n] - zone->rootNote)) + zone->tune) / 12.0) : 0.0;
 
             wrong += (fabs(v.voice[k].step - want) > 1e-9);
             printf("note %d vel %d: sample %u (%u ch, %.1f Hz), root %d, tune %+.3f, level %+.1f dB%s -> step %.6f, expected %.6f\n", notes[n], vels[n],

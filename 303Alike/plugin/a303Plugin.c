@@ -1182,6 +1182,10 @@ static const tMseqTab    kTab = {
 static void draw_before(void * user) {   // notes §10
     sllv_draw(&((t303 *)user)->levels, "303Alike", A303_CANVAS_W);
     slpb_draw(user);
+
+    if (synthlib_panel_ui_page() == SEQ_PAGE) {   // under the pattern
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 302.0}, {A303_CANVAS_W - 32.0, 222.0}}, NULL, (tRgb)RGB_WHITE);
+    }
 }
 
 static bool press_top(void * user, tCoord at) {
@@ -1229,16 +1233,18 @@ static bool release_control(void * user, const tSynthLibControl * c, double x, d
 }
 
 static const tSynthLibPanelUi gPanelUi = {
-    .product     = "303Alike",
-    .canvasWidth = A303_CANVAS_W,
-    .tabsTop     = TAB_Y,
-    .sectionsTop = PAGE_Y,
-    .paramCount  = kParamCount,
-    .pages       = kPages,
-    .pageCount   = COUNT(kPages),
-    .menuBar     = gA303MenuBar,
-    .tick        = a303_update_tick,
-    .hooks       = {
+    .product      = "303Alike",
+    .canvasWidth  = A303_CANVAS_W,
+    .tabsTop      = TAB_Y,
+    .sectionsTop  = PAGE_Y,
+    .cards        = true,
+    .tabsAsTitled = true,
+    .paramCount   = kParamCount,
+    .pages        = kPages,
+    .pageCount    = COUNT(kPages),
+    .menuBar      = gA303MenuBar,
+    .tick         = a303_update_tick,
+    .hooks        = {
         .units          = a303_panel_units,
         .drawBefore     = draw_before,
         .drawHeading    = mseqt_heading,
@@ -1318,6 +1324,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .isInstrument       = true,
     .wantsMidiIn        = true,   // without it Live refuses an instrument: "no valid event input bus"
     .wantsTransport     = true,   // notes §6: the sequencer follows the host's tempo and position
+    .wantsBypass        = true,
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = NULL,
     .numInputs          =                             0,

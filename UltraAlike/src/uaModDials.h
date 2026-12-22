@@ -33,19 +33,23 @@ typedef struct {
     int  envLevel[UA_MOD_ENVS][EMU_ENV_STAGES]; // -100..100
     int  lfoRate[2], lfoShape[2], lfoDelay[2], lfoVariation[2], lfoSync[2];
     int  lag[2];
-    int  cordSource[EMU_CORDS], cordDest[EMU_CORDS], cordAmount[EMU_CORDS];  // amount -100..100
+    int  morph[EMU_MORPHS];                                                 // notes §5: the morphing filter types' own settings, 0..127
+    int  chorus, chorusWidth, chorusDelay;                                  // notes §5: 0..127, 0..128 (the widest), -32..32
+    int  startOffset, glide;                                                // 0..127
+    int  cordSource[EMU_CORDS], cordDest[EMU_CORDS], cordAmount[EMU_CORDS]; // amount -100..100
 } tUaModDials;
 
 // notes §2: the lists, each ending in "Other" - a bank's value the list does not hold
+int ua_filter_type_of_step(int step);   // the bank's number, 0x7F for Other
 extern const char *const gUaFilterTypeNames[];
 extern const char *const gUaLfoShapeNames[];
 extern const char *const gUaLfoSyncNames[];
 extern const char *const gUaCordSourceNames[];
 extern const char *const gUaCordDestNames[];
-#define UA_FILTER_TYPES    (4)
+#define UA_FILTER_TYPES    (23)
 #define UA_LFO_SHAPES      (18)
-#define UA_CORD_SOURCES    (25)
-#define UA_CORD_DESTS      (40)
+#define UA_CORD_SOURCES    (58)
+#define UA_CORD_DESTS      (58)
 
 uint8_t ua_mod_dials_filter_type(const tUaModDials * dials);   // notes §4: the type a dial names, 0xFF for Other
 bool ua_mod_dials_equal(const tUaModDials * a, const tUaModDials * b);

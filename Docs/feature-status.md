@@ -13,8 +13,8 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | Pulse2Alike | Beta: the whole instrument plays; model still has open measurement work | One sound per instance, optional extra voices |
 | TiAlike | Ready for beta (owner, 2026-11-14): voice nearly complete, effects partly | One Single per instance, a voice limit, no Multi |
 | Sn2Alike | Nearly ready for beta (owner, 2026-11-14) | One program per instance (to confirm), no performances yet |
-| Nl3Alike | Beta (owner, 2026-11-22): most of it plays; LFO clock, Mono and two waves, Transpose and a few switches do nothing yet | One Program per instance |
-| UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; lowpass filters, envelopes, LFOs and most cords since 2026-12-13 | One preset or loose sample per instance |
+| Nl3Alike | Out of beta (owner, 2026-12-10) | One Program per instance |
+| UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; filters, envelopes, LFOs and most cords since 2026-12-13; every filter type, both effects, chorus and crossfades 2026-12-22, not yet checked against the instrument | One preset or loose sample per instance |
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
@@ -27,9 +27,13 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 Built across them since 2026-12-14:
 
 - **Osc Reset** (2026-12-19, SynthLib `synthlibDeclick.h`): an option to start the oscillators together on each note,
-  the jump softened, in Pulse2Alike, VoyAlike, ProphAlike and Z1Alike; Sn2Alike, TiAlike and Nl3Alike to follow.
+  the jump softened, in Pulse2Alike, VoyAlike, ProphAlike and Z1Alike, and since 2026-12-22 Sn2Alike, TiAlike and
+  Nl3Alike.
 - **Switched off and on by the host** (2026-12-20, the VST3 wrapper): a 10 ms fade-in when processing resumes, and
-  silence reported while it is; the Audio Unit to follow.
+  silence reported while it is; the Audio Unit's fade-in 2026-12-22.
+- **Bypass** (2026-12-22, SynthLib `synthlibOnOff.h`): for a host's bypass button, a 10 ms fade and then no processing.
+  In Sn2Alike, TiAlike, Nl3Alike, ModAlike (to its dry input), OneShot, 101Alike, 303Alike, 808Alike and 909Alike;
+  Pulse2Alike, VoyAlike, ProphAlike, Z1Alike and UltraAlike to follow.
 - **Receive CCs** (2026-12-16): the instrument's own controllers move the plug-in, a HARDWARE On/Off - VoyAlike,
   Pulse2Alike, Nl3Alike, TiAlike and Sn2Alike; ProphAlike and Z1Alike send their panel edits as SysEx, which a VST3
   host does not pass.
@@ -49,8 +53,8 @@ Built 2026-12-14:
 
 Missing everywhere, or built in one and wanted in the others:
 
-- **Level meters at stages** (oscillators, filter, effects), to watch gain staging. G2Alike has them; the Alikes meter the voices and the output (2026-12-12), not yet each stage.
-- **External audio into the voices.** Pulse2Alike's osc 3 EXT is built (side-chain, 2026-11-06); Sn2Alike's Audio In oscillators (they play as a Saw); G2Alike's side-chain input is the model.
+- **Level meters at stages** (oscillators, filter, effects), to watch gain staging. G2Alike has them; the Alikes meter the voices and the output (2026-12-12), not yet each stage (`todo.md`).
+- **External audio into the voices.** BUILT where the instrument has it: Pulse2Alike's osc 3 EXT (2026-11-06), Sn2Alike's Audio In oscillators and Constant Gate, and TiAlike's input modes, FM, follower, vocoder and Atomizer (2026-12-22, not yet tried in a host). SynthLib's synthlibInput converts it for an engine at its own rate.
 - **Named drop-downs** for modulation sources and destinations, waves and other numbered choices: TiAlike has them; Sn2Alike to follow.
 - **Value text in real units** where the laws are known: BUILT in Sn2Alike, Nl3Alike and TiAlike, while dragging too (2026-11-22), and in Pulse2Alike and ModAlike (2026-12-16); the other panels show raw values where the law is not yet known.
   Where a raw number means nothing to a player, a dial shows text or the converted value instead (CT 2026-11-08):
@@ -77,9 +81,8 @@ Missing everywhere, or built in one and wanted in the others:
   kept with the sound but not used. Built in the four synth reproductions. Sync itself stays the sound's choice where the instrument has
   one: a delay or LFO with its clock off runs at its own manual time or rate (Sn2Alike's Delay Sync 0, TiAlike's Delay
   Clock Off), and only a clocked one follows the tempo.
-- **Master Tune** (per instance, held by the host, not in the sound, on GLOBAL): Pulse2Alike has it (A4 420-460 Hz);
-  TiAlike, Sn2Alike and Nl3Alike are fixed (Nl3Alike at its instrument's 439.89 Hz). Each takes its instrument's own form
-  where it has one - the Nord Lead 3's is ±6 semitones and ±100 cents, applied to its tuning word (osc notes §8).
+- **Master Tune** (per instance, held by the host, not in the sound, on GLOBAL; A4 420-460 Hz): BUILT in every
+  Alike instrument, the last six on 2026-12-22 (UltraAlike's not yet measured).
 - **Headroom dial, for every Alike with the 6 dB** (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, UltraAlike;
   per instance, held by the host, not in the sound, on GLOBAL; a switch from owner 2026-12-02, a dial from 2026-12-13):
   0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level, from SynthLib's synthlibHeadroom.h;
@@ -126,7 +129,9 @@ Missing everywhere, or built in one and wanted in the others:
 - Restore Presets to Pulse 2 (flash writes, waiting for a go-ahead). Store Sound to Pulse 2 Slot is built (2026-11-06, P001-P499; P500 is the random generator and is never written): a test store to P450 read back, the menu command not yet tried from a host.
 
 **Needs more work**
-- **Drive.** Mono, as on the instrument (one circuit ahead of the two VCAs; `code-notes/p2Plugin.md` §60). Refitted 2026-11-06 (`code-notes/p2Drive.md` §10: FUZZ's bias now acts, a cubic for TUBE; P003's sustain -15 -> -6 dB), for CT to hear. The model is at its limit: a rebuild as one gain stage plus a fixed clipper per curve is planned (`code-notes/p2Drive.md` §9). FUZZ is close by ear at low and middle Drive, not at 127, and its even harmonics do not grow with Drive; quiet inputs are not lifted as on the instrument. TUBE at high Drive is a near-switch the present chain cannot make, and is 10 dB loud on noise.
+- **Drive.** Mono, as on the instrument (one circuit ahead of the two VCAs; `code-notes/p2Plugin.md` §60). TUBE rebuilt
+  2026-12-22 with ceilings that move (`code-notes/p2Drive.md` §15): waveform error about halved, for CT to hear. FUZZ is
+  as refitted 2026-11-06; the same rebuild made real sounds worse, and needs the quiet takes in its fit.
 - **Filter.** LP12's stopband 2.5 dB high at 1-2.5 kHz at cutoff 0; level sweeps for its nonlinearity and lower-level resonance sweeps still to take.
 - **Oscillators.** Levels against pitch and Level now within 0.4 dB (2026-11-06); the toggle flip (an anomaly) built for the pulse. The triangle at full Level (too rounded at the top, low odd harmonics too strong); pulses at full Level 2.4 dB bright at 16 kHz; the noise now matches at every Level (2026-11-06); the saw's reset and ramp shape against pitch; APW mixed with other sources; X3-PWM with sync.
 - **Osc 3 routings.** LEVEL2 1.5-4 dB loud below osc 2 Level 101; the VCF, DRIVE and FB depths are guesses beyond what was measured; FB alone does not sing as the instrument's does.
@@ -151,9 +156,7 @@ Missing everywhere, or built in one and wanted in the others:
 ## TiAlike
 
 **Missing**
-- **Effects:** Chorus types other than Classic; the pattern delays'
-  routing (patterns 2+5 to 5+5 built 2026-11-09, but on the instrument the right is a single tap fed into the left's loop); Distortion Tone; Character types other than Analog Boost.
-- **Vocoder, input follower, soft knobs:** not offered.
+- **Soft knobs:** not offered.
 - **Fixed point** beyond the filter (oscillators, envelopes, mix, saturation, ladder): a sample-exact null needs all of them.
 
 **Needs more work**
@@ -170,7 +173,7 @@ Missing everywhere, or built in one and wanted in the others:
   a little slow, to check on the hardware.
 - **Velocity routes:** to Pulse Width within 0.1 dB; to FM follows, about 15% short at full (checked 2026-11-08).
 - **Bank A by ear** (CT 2026-11-09): about 30 Singles differ from the instrument, listed in `todo.md`; the ten without
-  distortion first. Traced so far: A006 to the pattern delay's routing, A021 to its LFO assigns acting on LFO 1 -> osc 2;
+  distortion first. Traced so far: A006 to the pattern delay (rebuilt 2026-12-22), A021 to its LFO assigns acting on LFO 1 -> osc 2;
   A053's zipper fixed (the chorus's delay and depth now glide, and the phaser, delay and reverb glide their modulated
   settings too). Delay Colour to check is applied.
 - **LFOs:** the sine's Symmetry refitted from captures (2026-11-09), to check against the reference; Symmetry on the saw,
@@ -178,7 +181,7 @@ Missing everywhere, or built in one and wanted in the others:
 - **Oscillators generally:** Osc 2 Detune drift built (2026-11-08), to hear against the hardware; start phases (free-running and fixed) do not yet line up for a null; a cent flat when free-running and 0.3 cents sharp otherwise; Ring at the same pitch; HyperSaw's cross-sync frequency. The level drop at note 108 did not reproduce (2026-11-08: within 0.2 dB of the reference).
 - **Filters:** Serial 6's second section carries no resonance (close but not exact above 64); the analog modes' self-oscillation pitch (0.9% low) and high-frequency floor; Osc Volume's upper half into the analog filter.
 - **Saturation:** curves 6-14 approximate or blended, their key follow missing; the Rate and Bit Reducers at high drive.
-- **Effects built but approximate:** Distortion Mint, Treble Booster, High Cut, Tone; the Phaser's Spread and feedback extremes; the Filter Bank's in-between shapes, Vowel at high resonance, Stereo Phase; EQ's mid cut too wide; the Reverb's top octave 4-6 dB hot; Delay Clock's times wander with tempo.
+- **Effects built but approximate:** Distortion Mint, Treble Booster, High Cut, Tone; the Phaser's Spread and feedback extremes; the Filter Bank's in-between shapes, Vowel at high resonance, Stereo Phase; EQ's mid cut too wide; the Reverb's top octave 4-6 dB hot.
 - **Punch and note starts:** Punch's decay law and sign cases; the first millisecond of a note; late release.
 - **Worst library Singles**, all now explained: Theory was the LFO rate law below 48 (fixed 2026-11-08, error 18.5 ->
   3.8; what is left is a free-running LFO's phase); RuffBelsBC is HyperSaw's cross-oscillator sync; DRY DRUM is the
@@ -192,12 +195,14 @@ delays, the sine LFO's Symmetry.
 ## Sn2Alike
 
 **Missing**
-- **Oscillator:** Hardness; the audio-input types. (Sync, Skew and Formant Width BUILT 2026-11-22, sn2Osc notes §5-§7.)
-- **Modulation:** LFO routes to level, Soften, sync and resonance; LFO speed from Env 3, wheel and pressure; LFO tempo sync; envelope routes to pitch, width, level and resonance; Env 2 Delay; Env 2 and 3 generally.
-- **Effects:** the comb, Pan Type, phaser types, the chorus feedback law, the Gated reverbs' gates.
+- **Oscillator:** the audio-input types (they play as a Saw).
 - **Performances:** not read at all.
-- **Panel:** only the Filter page is finished; dials for the LFO routes, bend and wheel.
-- **Arpeggiator** (58 of the backup's programs use it; A001 among them).
+- **Voices:** VCO drift; the instrument's pool of 24.
+
+**Built 2026-12-22, not yet heard in a host:** the effects rebuilt on the instrument's own arithmetic (comb, phaser and all
+the chorus types, Pan Type, gated reverbs, morph, the wheel's routes); pressure; every wheel, pressure, Env and LFO
+route with a dial (MOD, PITCH, SHAPE, LEVELS); LFO speed from Env 3, wheel and pressure; per-envelope triggers; LFO Delay
+Trigger; Osc Start Phase; Poly 1 / Poly 2, which Same Note now follows.
 
 **Built 2026-11-22:** Maths FIXED (the whole voice in the instrument's arithmetic); Special Filter Width (float within 0.1 dB of the reference); Freewheel LFOs run on through silence and from note to note in both modes, as the hardware does; FIXED's volume no longer applied twice. Checked on the hardware the same day: filter level within ~0.6 dB from cutoff 20 to 127, and LFO to cutoff in level and direction; open, the hardware's harmonics fall up to ~5.6 dB faster than ours - not in the instrument's arithmetic, so the rig or its analogue output (to settle).
 
@@ -235,11 +240,13 @@ Started 2026-11-02 from Sn2Alike's skeleton. Everything below is measured on the
 - **Program:** one parameter per field, programs read and written back byte for byte; the Sort menu; Off/On choices as toggle buttons.
 - **Link:** a change to any of 45 knobs goes as the instrument's controller and a held note follows it; anything else as the whole program, which the instrument takes from the next note (2026-11-16).
 
+- **Built 2026-12-22** from the instrument's own arithmetic: the LFOs' Smooth and Special waves, Clock with its 15 divisions, and Mono; Transpose; the arpeggiator's Keyboard Sync; Master Tune. All but the 115 of 1010 programs that use them play bit for bit as before.
 - **Built 2026-11-20 to 22:** Dual Sine and its FM, Osc 2 Noise, Noise3, synched noise, Osc 2 without Keyboard Track; Distorted LP, the band pass at 6 dB and every multi mode; Osc Bypass; LFO 2 to Resonance and Pan, the LFOs' Env mode and Invert, LFO and Mod Env to Filter 2 and Osc Mod; Chord Memory; the arpeggiator with Sub and Mask.
 
+- **Built 2026-12-22, second round:** Mono's fall-back key and note priority; Poly Legato's taking over of held voices; Chord Memory in Mono and Poly Legato, chords starting below the key, stacked notes' detune and levels; Shape on the Triangle (the Saw has none). Maths FLOAT now follows FIXED on 28 factory programs it played up to 17 dB off.
+
 **Missing**
-- On the panel, no effect on the sound (tested, 2026-11-22): LFO 1 and 2 Clock, Divisor and Mono; Transpose; the arpeggiator's Keyboard Sync. The LFOs' Smooth plays as Random and Special as Triangle.
-- Mono's note priority in ordinary playing (always the last note; the arpeggiator follows it); Poly Legato's taking over of held voices (Legato works in Mono, glide and the arpeggiator); Chord Memory's odd counts and chords in Mono; Shape on the Saw and Triangle.
+- Chord Memory with the arpeggiator and Unison is unchecked.
 - **Level across the library:** a sweep of bank 1 against the instrument at three wheel positions, the worst narrowed by switching features off on both sides (owner, 2026-11-16) - 1:2, 1:7, 1:15, 1:17, 1:18 and 1:19 noted by ear; an A/B harness scoring renders against captures.
 - Reading its 1024 programs is built but untried.
 
@@ -260,6 +267,13 @@ Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a reproduction in
   velocity, wheels and pressure on cutoff and Q; velocity, key and DC to level and pan (with a Pan Bug switch for
   EOS 4.70); cords to pitch, fine pitch, other cords' amounts and the amp envelope's rates; the auxiliary envelope,
   envelope-rate cords and lags. An Emulator X bank's filter and fine tuning are read (2026-12-14).
+- **All 21 filter types** (2026-12-22): highpasses, bandpasses, swept EQs, phasers, flanger, vocal formants and the four
+  morphing types with their six settings. Only the lowpasses are measured against the E5000.
+- **The two effects** (2026-12-22, `uaEosFx.c`): 44 reverbs, delays and multitaps, 32 choruses, flangers, delays and
+  distortions, one feeding the other; a preset brings its own. EFFECTS page.
+- **The voice** (2026-12-22): Non-Transpose per voice, chorus, sample start, delay, a straight glide, key and velocity
+  crossfades and AmpXfd; cords from MIDI A-P, noise, random, clocks, the amp envelope and the processors, and to LFO
+  rates, triggers, chorus and sample start.
 - **MPC build** (2026-12-14): a hidden Bank parameter, the MPC's program list, lists `AllAlike Samples/UltraAlike`
   on the drive; a shorter resampling kernel there (one pad voice about 60% cheaper).
 - **Voices** (2026-11-16): Voice Limit (1-64, the E5000's 64 by default), Steal (Released - the quietest voice whose key is up - or Oldest) and Same Note (Piano by default, fading the key's last voice - the better choice with a sustain pedal; or Stack, as the E5000: a repeated key adds a voice, measured) on GLOBAL; voices decayed under -100 dB are let go. Which voice the E5000 itself steals is still to measure.
@@ -267,11 +281,11 @@ Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a reproduction in
 **Needs more work**
 - Bank envelope scale: stored values read as rate / 254, inferred from the libraries, not yet confirmed against Emulator X.
 - Attack curve (approximate; depends on Depth); kernels for +11 semitones and up (images 5-9 dB too loud); Anti-alias Off folds at the host rate rather than the E5000's 44.1 kHz; the output stage's own response (a -0.5 dB dip, the top-octave drop) not added.
-- Solo: every mode but Off plays mono; the modes' differences, Glide and Chorus not built.
+- Solo: every mode but Off plays mono; the modes' differences and the glide's curves not built.
 - The waveform's envelope overlay still draws from the old dials.
 
 **Missing**
-- The other Z-plane filter types; AmpXfd and the other cord sources (VEnv, noise, MIDI A-L, clocks, function generators); the general cords as the other Alikes' modulation matrix; an Emulator X bank's LFOs, cords, level and pan; key and velocity crossfades; drawing a bank's key ranges and velocity layers; on the MPC, a bank's presets past its first.
+- The realtime window's pedals and the loop cords; an effect's sends to the sub outputs; an Emulator X bank's LFOs, level and pan, and the filter types only Emulator X has; drawing a bank's key ranges and velocity layers; on the MPC, a bank's presets past its first.
 
 **Built, not yet checked in a host**: all of the above (checked with engine harnesses and the plug-in opened in a test host). `UltraAlike/Docs/to-test.md` lists what to try.
 
@@ -306,13 +320,16 @@ amps; every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked Str
 wave shapers, noise and feedback; EG 1-4, LFO 1-4, the Amp and Pitch EGs; the pitch section (bender, After Touch bend,
 offsets, scales, portamento); the effects; the arpeggiator; controllers read from the host; Add Banks.
 
-**Needs more work** - a bank-wide A/B of all 128 programs ranks what is off (`ProphAlike/Docs/todo.md`): EG and LFO
-details (key-tracked times, resonance modulation, Output2's modulation); the Amp EG's segment curves; Brass and Reed
-starts on some programs (B088, B083 20 dB quiet); Pluck spectra on a few programs of the extra banks; the delay's
-feedback on A001; pitch bend moving the filters' key tracking; the Performance Editor knobs.
+**2026-12-22**: over 450 programs the level is 1.1 dB, the spectrum 2.3 dB and the envelope 2.1 dB from the reference on
+average. Brass on the instrument's own laws, plucked strings at their exact lengths, its noise, wah level, LFOs that
+start with a program's first note; bender and portamento move the filters; the five performance knobs (CC#19-23) with
+their four pages; chords and program changes without drop-outs or ticks.
 
-**Built, not yet checked** - `ProphAlike/Docs/to-test.md`: the arpeggiator in a host, the mod wheel picked up after a
-reopen, effect balance and resonance following the wheel.
+**Needs more work** (`ProphAlike/Docs/todo.md`): a list of single programs still off, most of which vary on the instrument
+itself; User Scale 2; the hardware panel tab.
+
+**Built, not yet checked** - `ProphAlike/Docs/to-test.md`: the above by ear, the arpeggiator in a host, the mod wheel
+picked up after a reopen, effect balance and resonance following the wheel.
 
 ## Z1Alike
 
@@ -324,8 +341,15 @@ fitted on the Z1 (the Ensemble measured 2026-12-21); the arpeggiator, traced on 
 `.PCG` programs load; a hardware link.
 
 **Needs more work** - `Z1Alike/Docs/todo.md`: 178 of the 256 factory programs within 3 dB of the Z1 at key 60; the
-rest by part - Reed pitch and pressure, Resonance bands near the top, Cross on Cross, oscillator start phases where two
-sound at one pitch; the arpeggiator's flams; the owner's A/B list.
+rest by part (counted before the Reed was rebuilt on the Z1's own type values, 2026-12-22) - Resonance bands near the top, Cross on Cross, oscillator start phases where two
+sound at one pitch; the factory arpeggio Cutting test, a few clocks off; User Scale 2; the owner's A/B list.
+
+**2026-12-22**: the arpeggiator's Flam follows the Z1's at every resolution, late steps included; the scales by name, with User Scale 1 on GLOBAL.
+
+**2026-12-22**: the six Brass types play their own values from the Z1 in place of four borrowed bores: every type within
+6 cents (they were up to 54 out), level within 2 dB in the median, breath noise at the Z1's level (it was 28 dB short),
+and notes that start as the Z1's do; the bender and portamento move the filters' key tracking. Low Lip Character at the
+top keys is still off.
 
 **Built, not yet checked** - `Z1Alike/Docs/to-test.md`.
 
@@ -335,6 +359,8 @@ A reproduction inspired by the Moog Voyager, measured through its external audio
 Pulse2Alike's skeleton). **Built**: the three oscillators, the filter and its keyboard tracking (following the glide),
 the envelopes (the attack measured 2026-12-21), glide, the busses' pitch depth, the Voyager's 128 presets and added
 banks of All Presets Dumps, Link and Receive CCs, Thump and Anomalies.
+
+**2026-12-22**: 1-2 Sync's restart is band-limited, and 1-2 Sync and 3-1 FM have switches on the OSC page.
 
 **Needs more work** - `VoyAlike/Docs/todo.md`: the busses' other depths, the LFO's amount and S&H, the filter envelope's
 own times, osc 3's triangle and 3-1 FM, the filter's other modes, the dials as the Voyager's continuous controls.

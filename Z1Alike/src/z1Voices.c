@@ -96,7 +96,7 @@ static double clamp_word(double x) {
 #define REED_WORD           (0.5)      // notes §60: the Z1's reed word against ours, which the Reed's shaper sees
 #define REED_FLOOR_CLIP     (2048.0)   // and its CLIP table's word at 0, of 32768
 #define BRASS_STRENGTH      (8.6)      // notes §60: the Brass's Strength, its gain at 99 less one
-#define REED_LOW_CUT        (168.6)     // notes §60: Hz, the Reed's first-order high-pass
+#define REED_LOW_CUT        (168.6)    // notes §60: Hz, the Reed's first-order high-pass
 #define PICKUP_DELAY        (0.144e-3) // notes §60: the Pluck's pickup, a difference across this many seconds,
 #define PICKUP_GAIN         (1.82)     // at this gain
 #define PICKUP_COMB_SPAN    (384.0)    // notes §60: its Position, a comb this many samples at 48 kHz longer at 99,
@@ -345,12 +345,17 @@ static double filter_steps(const tZ1Voice * vc, const tZ1Sound * sound, const tZ
     return FILTER_MOD_STEP * ((m->egIntensity * eg) + (m->lfoIntensity * lfo) + (m->intensity * src) + (m->mod2.intensity * src2));
 }
 
-// notes §23a: key tracking moves the cutoff in semitones, not through the table
-static double filter_keys(const tZ1Voice * vc, const tZ1FilterMod * m) {
-    if (vc->note > m->highKey) {
-        return key_track(m->higherIntensity, (double)vc->note - m->highKey);
+static double glide_heard(const tZ1Voice * vc, const tZ1Sound * sound);
+static double bend_semitones(const tZ1Sound * sound);
+
+// notes §23a: key tracking moves the cutoff in semitones, not through the table; §23b: it follows the glide and the bends
+static double filter_keys(const tZ1Voice * vc, const tZ1Sound * sound, const tZ1FilterMod * m) {
+    double key = (double)vc->note + glide_heard(vc, sound) + bend_semitones(sound) + (sound->aftertouch * sound->atBend);
+
+    if (key > m->highKey) {
+        return key_track(m->higherIntensity, key - m->highKey);
     }
-    return (vc->note < m->lowKey) ? key_track(m->lowerIntensity, (double)m->lowKey - vc->note) : 0.0;
+    return (key < m->lowKey) ? key_track(m->lowerIntensity, (double)m->lowKey - key) : 0.0;
 }
 
 // notes §50: the second band's own intensities on the first band's sources
@@ -616,7 +621,9 @@ static double osc_increment(const tZ1OscSound * o, double note, double bend, dou
     return 2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate;  // phase runs -1..1
 }
 
-static const double kScale[16][12] = {   // notes §39: semitones from equal temperament, Scale Key C
+#define USER_SCALE_1    (9)
+
+static const double kScale[9][12] = {   // notes §39: semitones from equal temperament, Scale Key C
     {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
     {0.156, -0.137,  0.199,  0.308,  0.019,  0.136, -0.157,  0.179, -0.117,  0.000,  0.339,  0.039},
     {0.156,  0.488,  0.199,  0.308,  0.019,  0.136,  0.468,  0.179,  0.297,  0.000,  0.339,  0.039},
@@ -626,38 +633,19 @@ static const double kScale[16][12] = {   // notes §39: semitones from equal tem
     {0.000, -0.090, -0.067, -0.058, -0.130, -0.020, -0.090, -0.028, -0.078, -0.098, -0.039, -0.118},
     {0.000,  0.000,  0.629,  0.000,  0.000, -0.137,  0.000,  0.387,  0.000,  0.750,  0.000,  0.000},
     {0.000,  0.000, -0.328,  0.000,  0.000,  0.367,  0.000, -0.168,  0.000,  0.348,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-};
-
-static const double kStretch[][2]  = {  // notes §39: the stretched tuning, semitones by key
-    { 0, -0.122}, {24, -0.090}, {31, -0.078}, {38, -0.059}, { 45, -0.039}, { 52, -0.020}, { 59, -0.008}, {64, -0.008}, {65, 0.0},
-    {73,    0.0}, {80,  0.007}, {87,  0.007}, {94,  0.027}, {101,  0.046}, {108,  0.066}, {127,  0.120},
 };
 
 // notes §39: the Scale Type's offset for a key, its table turned to the Scale Key
 static double scale_offset(const tZ1Sound * sound, double key) {
-    uint32_t type = sound->scaleType & 15;
-
-    if (type >= 14) {   // Stretch, along the keyboard
-        for (uint32_t i = 1; i < COUNT(kStretch); i++) {
-            if (key <= kStretch[i][0]) {
-                double u = (key - kStretch[i - 1][0]) / (kStretch[i][0] - kStretch[i - 1][0]);
-
-                return kStretch[i - 1][1] + (u * (kStretch[i][1] - kStretch[i - 1][1]));
-            }
-        }
-
-        return kStretch[COUNT(kStretch) - 1][1];
-    }
+    uint32_t type = sound->scaleType;
     int      k    = (int)lround(key) - (int)sound->scaleKey;
 
-    return kScale[type][((k % 12) + 12) % 12];
+    k = ((k % 12) + 12) % 12;
+
+    if (type == USER_SCALE_1) {
+        return (double)sound->userScale[k];
+    }
+    return (type < COUNT(kScale)) ? kScale[type][k] : 0.0;
 }
 
 // notes §36: the bender held to its Step
@@ -679,6 +667,7 @@ static double bend_semitones(const tZ1Sound * sound) {
 // notes §38: a pitch past the top drops an octave, as the instrument's pitch word does
 static double pitch_in_range(double hz) {
     hz = fmax(PITCH_BOTTOM_HZ, hz);
+
     while (hz > PITCH_TOP_HZ) {
         hz *= 0.5;
     }
@@ -699,7 +688,7 @@ static double sloped_key(const tZ1Sound * sound, int o, double key) {
 static double prophecy_increment(const tZ1Sound * sound, int o, double key, double glide, double moved, double rate) {
     const tZ1OscSound * os        = &sound->osc[o];
     double              semitones = sloped_key(sound, o, key + scale_offset(sound, key) + (12.0 * os->octaves) + os->semitones) + glide - 60.0 + (os->cents / 100.0)   // notes §36a
-                                    + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + (sound->wheel * os->wheelPitch) + moved;
+                                    + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + (sound->wheel * os->wheelPitch) + moved + sound->masterTune;
     double              hz        = (MIDDLE_C_HZ * pow(2.0, semitones / 12.0)) + sound->freqOffset[o];
 
     return 2.0 * pitch_in_range(hz) / rate;
@@ -720,7 +709,7 @@ static double sub_increment(const tZ1Voice * vc, const tZ1Sound * sound, double 
     double key = (double)vc->note + scale_offset(sound, (double)vc->note) + (12.0 * sound->subPitch.octaves) + sound->subPitch.semitones, at = (double)sound->subPitch.key;   // notes §36a
     double sloped    = (key < at) ? (at + ((key - at) * sound->subPitch.lower / 50.0)) : (at + ((key - at) * sound->subPitch.higher / 50.0));
     double semitones = sloped + glide - 60.0 + (sound->subPitch.cents / 100.0)
-                       + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + vc->subSemis + vc->randomSemis + vc->unisonSemis;
+                       + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + vc->subSemis + vc->randomSemis + vc->unisonSemis + sound->masterTune;
     double hz        = (MIDDLE_C_HZ * pow(2.0, semitones / 12.0)) + sound->subPitch.freqOffset;
 
     return 2.0 * pitch_in_range(hz) / rate;
@@ -772,7 +761,7 @@ static void set_pitch(tZ1Voice * vc, const tZ1Sound * sound, double rate) {
 
     for (int o = 0; o < Z1_OSCS; o++) {
         vc->increment[o] = (o < 2) ? prophecy_increment(sound, o, (double)vc->note, glide_heard(vc, sound), vc->lfoSemis[o] + vc->pitchSemis[o] + vc->randomSemis + vc->unisonSemis, rate)
-                                   : osc_increment(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o], rate);
+                                   : osc_increment(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o] + sound->masterTune, rate);
     }
 
     vc->subIncrement = sub_increment(vc, sound, glide_heard(vc, sound), rate);
@@ -1151,6 +1140,7 @@ static void oscs_run_on(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc) {
         s[o]->fphase = s[o]->phase / 2147483648.0;
         vc->phase[o] = (s[o]->fphase + 1.0) * 0.5;
     }
+
     vc->sub.phase  = run_word(vc->sub.phase, z1_sub_osc_words(&sound->sub, vc->subIncrement).inc, samples);
     vc->sub.fphase = vc->sub.phase / 2147483648.0;
 }
@@ -1260,7 +1250,7 @@ static void models_strike(const tZ1Sound * sound, tZ1Voice * vc, bool fromSilenc
 
     if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
         if (!vc->brass.primed) {
-            z1_brass_osc_prime(&vc->brass, &sound->brass);
+            z1_brass_osc_reset(&vc->brass);
         }
         z1_brass_osc_start(&vc->brass, &sound->brass, model_fold(vc->increment[0], rate) * vc->increment[0] * pow(2.0, -bend_semitones(sound) / 12.0));
     }
@@ -1435,7 +1425,7 @@ void z1_voices_release_all(tZ1Voices * v, const tZ1Sound * sound) {
     memset(v->pedalled, 0, sizeof(v->pedalled));
 
     for (uint32_t i = 0; i < Z1_MAX_VOICES; i++) {
-        if (v->voice[i].active) {
+        if (v->voice[i].active && v->voice[i].gate) {   // one already let go keeps the release it is in
             let_go(sound, &v->voice[i]);
         }
     }
@@ -1470,6 +1460,7 @@ void z1_voices_program_arrived(tZ1Voices * v, const tZ1Sound * sound) {
 // notes §58: nothing sounding, but the LFOs run on
 void z1_voices_idle(tZ1Voices * v, const tZ1Sound * sound, double ms) {
     v->now += ms * v->rate / 1000.0;   // notes §71
+
     for (uint32_t i = 0; i < Z1_MAX_VOICES; i++) {
         if (!v->voice[i].active) {
             lfos_advance(&v->voice[i], sound, ms, true);
@@ -1784,10 +1775,10 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
 
         if ((vc->filterTicks <= 0.0) || !vc->filter.primed || !vc->filter2.primed) {                                                                                                                                               // notes §23
             vc->filterTicks += FILTER_TICK;
-            filter_set(&vc->filter, &vc->filterSet, sound->filterType, cutoff + moved, filter_steps(vc, sound, &sound->filter1Mod), filter_keys(vc, &sound->filter1Mod),
-                          resonance_moved(vc, sound, &sound->filter1Mod, res + (sound->wheel * sound->wheelResonance)), sound->filterTrim);    // filter notes §2
-            filter_set(&vc->filter2, &vc->filter2Set, sound->filter2Type, sound->filter2Cutoff, filter_steps(vc, sound, &sound->filter2Mod), filter_keys(vc, &sound->filter2Mod),
-                          resonance_moved(vc, sound, &sound->filter2Mod, sound->filter2Resonance), sound->filter2Trim);
+            filter_set(&vc->filter, &vc->filterSet, sound->filterType, cutoff + moved, filter_steps(vc, sound, &sound->filter1Mod), filter_keys(vc, sound, &sound->filter1Mod),
+                       resonance_moved(vc, sound, &sound->filter1Mod, res + (sound->wheel * sound->wheelResonance)), sound->filterTrim);       // filter notes §2
+            filter_set(&vc->filter2, &vc->filter2Set, sound->filter2Type, sound->filter2Cutoff, filter_steps(vc, sound, &sound->filter2Mod), filter_keys(vc, sound, &sound->filter2Mod),
+                       resonance_moved(vc, sound, &sound->filter2Mod, sound->filter2Resonance), sound->filter2Trim);
 
             for (int k = 0; k < 2; k++) {   // notes §50
                 const tZ1FilterBand * b = &sound->band2[k];
@@ -1795,7 +1786,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                 if ((k ? sound->filter2Type : sound->filterType) == Z1_FILTER_2BPF) {
                     tZ1FilterMod bm = band_mod(k ? &sound->filter2Mod : &sound->filter1Mod, b);
 
-                    z1_filter_set_band(&vc->bandFilter[k], &vc->bandSet[k], b->cutoff, filter_steps(vc, sound, &bm), filter_keys(vc, &bm), resonance_moved(vc, sound, &bm, b->resonance), b->trim);
+                    z1_filter_set_band(&vc->bandFilter[k], &vc->bandSet[k], b->cutoff, filter_steps(vc, sound, &bm), filter_keys(vc, sound, &bm), resonance_moved(vc, sound, &bm, b->resonance), b->trim);
                 }
             }
 
@@ -1917,8 +1908,8 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
         tZ1BrassOscWords  brassWords;
 
         if (sound->brassOn) {   // brassOsc notes §2
-            const tZ1BrassOscSound * bs = &sound->brass;
-            tZ1BrassOscMods          bm = {
+            const tZ1BrassOscSound * bs   = &sound->brass;
+            tZ1BrassOscMods          bm   = {
                 mod_source(vc, sound, bs->pressureEg),     mod_source(vc, sound, bs->pressureEgModSource), mod_source(vc,  sound,  bs->pressureLfo),
                 mod_source(vc, sound, bs->pressureSource), mod_source(vc, sound, bs->lipSource),           smooth_bend(vc, sound),
                 mod_source(vc, sound, bs->pressureSource2)
@@ -2086,9 +2077,9 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                 } else if ((o == 0) && sound->brassOn) {                                                                                                                // brassOsc notes §1: the program itself, in both modes
                     wave[o] = stage_step(vc, &stage, z1_brass_osc_fixed(&vc->brass, &brassWords));
                 } else if ((o == 0) && sound->pluckOn) {                                                                                                                // pluckOsc notes §1: at the host's rate in both modes
-                    vc->pluck.generator         = noiseNow;                 // pluckOsc notes §5a
+                    vc->pluck.generator         = noiseNow;                                                                                                             // pluckOsc notes §5a
                     vc->pluck.generatorFiltered = (vc->noiseSet.type >= 2);
-                    wave[o] = stage_step(vc, &stage, v->fixedPoint ? z1_pluck_osc_fixed(&vc->pluck, &vc->pluckWords) : z1_pluck_osc_float(&vc->pluck, &vc->pluckWords)) / Z1_PLUCK_HEADROOM;
+                    wave[o]                     = stage_step(vc, &stage, v->fixedPoint ? z1_pluck_osc_fixed(&vc->pluck, &vc->pluckWords) : z1_pluck_osc_float(&vc->pluck, &vc->pluckWords)) / Z1_PLUCK_HEADROOM;
                 } else if ((o == 0) && sound->bowedOn) {                                                                                                                // z1BowedOsc notes §1: at the host's rate in both modes
                     wave[o] = stage_step(vc, &stage, v->fixedPoint ? z1_bowed_osc_fixed(&vc->bowed, &bowedWords) : z1_bowed_osc_float(&vc->bowed, &bowedWords)) / Z1_BOWED_HEADROOM;
                 } else if ((o == 0) && sound->reedOn) {                                                                                                                 // reedOsc notes §1: at the host's rate in both modes
@@ -2263,7 +2254,7 @@ void z1_voices_render(tZ1Voices * v, const tZ1Sound * sound, float * out, uint32
         z1_env_shape(m->attack, m->decay, m->sustain, m->release, sound->oneShot ? -1.0 : m->sustainTime, m->sustainRate, false, v->rate, &mods[e]);
     }
 
-    bool ran[Z1_MAX_VOICES];   // notes §71
+    bool        ran[Z1_MAX_VOICES]; // notes §71
 
     for (uint32_t i = 0; i < Z1_MAX_VOICES; i++) {
         ran[i] = v->voice[i].active;
@@ -2282,6 +2273,7 @@ void z1_voices_render(tZ1Voices * v, const tZ1Sound * sound, float * out, uint32
             v->lfoFree[l] -= floor(v->lfoFree[l]);
         }
     }
+
     v->now += frames;
 
     for (uint32_t i = 0; i < Z1_MAX_VOICES; i++) {

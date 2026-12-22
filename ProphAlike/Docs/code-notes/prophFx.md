@@ -34,11 +34,12 @@ With k the resonator's damping, c its frequency word, g its lowpass word, all mo
 - c = cLow + (cHigh - cLow) s, cLow from 0.999023 (Low 0) to 0.953126 (99), cHigh from 0.953125 to 0.875010;
 - k = 0.977094 - 0.125 (1 - Resonance) s, Resonance as a fraction - so Resonance acts only as the sweep rises;
 - g = gLow + (0.96875 - gLow) s, gLow from 0.09946 to 0.90623 with Low.
-The filter is r = 8 (1 - k) g (c x[n-1] - x[n-2]) + c (1 + k) r[n-1] - k r[n-2], a resonator in lattice form, then
+The filter is r = 8 (1 - k) (c x[n-1] - x[n-2]) + c (1 + k) r[n-1] - k r[n-2], a resonator in lattice form, then
 two one-pole lowpasses y = g r + (1 - g) y. Its output, times Level (setting / 99, no special 50), is the wet side.
 The sweep is the source's size, |value|, or 1 - |value| for Direction -, smoothed over 128 samples - so an LFO
 sweeps the wah twice a cycle. Found by fitting the instrument's samples, traced word by word, as a recursion at
 four settings, exact to rounding; it matches the measured noise response within half a dB from 50 Hz to 18 kHz.
+Until 2026-12-22 the input gain had a factor g too many, which made a low sweep up to 20 dB too quiet.
 The instrument's input stage also has a highpass, (1 - z^-1) / (1 - 0.984375 z^-1), but it feeds only the
 distortion branch.
 
@@ -93,7 +94,7 @@ does on the instrument.
 The host writes the pan as two words, -g sin(angle) and -g cos(angle) (§12's spread, negated), with g = Output Level /
 254 - so the program level is applied after the effects, where the voices here apply it before them. The left output
 is 4 g sin(angle) times the input word, the right 4 g cos(angle). Matching the dry path to §7's gives the input word
-as 1.0794 times the voices with their level taken out (127 / (83.2 sqrt 2), voices notes §14); the distortion, the one
+as 1.1794 times the voices with their level taken out (127 / (76.14 sqrt 2), voices notes §14); the distortion, the one
 effect that cares about level, runs on that and its output is scaled back.
 
 ## §12 The host's words

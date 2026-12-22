@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audioFile.h"
 #include "x9Engine.h"
 
 #define CIN_KNOBS       (1u)
@@ -91,12 +92,32 @@ static float vari_sample(tTr909Circuit * c, tX9Vari * s, int v) {   // notes §6
     return s->prev + (s->cur - s->prev) * (float)s->phase;
 }
 
-// ---- The sample ROMs - notes §5 ---------------------------------------------------------------------------------
+// ---- The hats' and cymbals' samples - notes §5 -------------------------------------------------------------------
+
+#define SAMPLED      (4)                    // CH, OH, CR, RD, from CLOSED_HAT on
+#define FILE_FADE    (64)                   // codes over which a file too long for its place is faded out
 
 static uint8_t           gRom[3][ROM_LENGTH]; // hats, crash, ride: 6-bit codes
-static bool              gRomFound[3];
+static bool              gFound[SAMPLED];
 static pthread_once_t    gRomOnce        = PTHREAD_ONCE_INIT;
 static const char *const kRomNames[3][2] = {{"hn61256p__c43.ic69", "c43"}, {"hn61256p__c42.ic62", "c42"}, {"hn61256p__c44.ic54", "c44"}};
+
+static const struct {                         // where each drum's codes lie, and their clock with Tune in the middle. notes §5
+    int    rom, at, length;
+    double clock;
+}                        kPlace[SAMPLED] = {{0, 24576, 8192, 33300.0}, {0, 0, 24576, 33300.0}, {1, 0, ROM_LENGTH, 34400.0}, {2, 0, ROM_LENGTH, 34400.0}};
+
+bool x9_sample_folder(char * out, size_t size) {
+#ifdef _WIN32
+    const char * base   = getenv("APPDATA");
+    const char * format = "%s/909Alike/Samples";
+#else
+    const char * base   = getenv("HOME");
+    const char * format = "%s/Library/Application Support/909Alike/Samples";
+#endif
+
+    return (base != NULL) && (snprintf(out, size, format, base) < (int)size);
+}
 
 static bool rom_read(const char * path, uint8_t * codes) {
     FILE *  f = fopen(path, "rb");
@@ -131,33 +152,114 @@ static bool name_has(const char * name, const char * part) {
     return strstr(low, part) != NULL;
 }
 
-static void rom_load_once(void) {
-    const char * home = getenv("HOME");
-    char         dir[1024], path[1400];
+int x9_file_drum(const char * name) {   // notes §5: 0 the closed hat, 1 the open, 2 the crash, 3 the ride; -1 none
+    static const char *const kHats[2][6]     = {{"closedhat", "closedhihat", "closedhh", "hatclosed", "hhclosed", "hatcl"},
+                                                {"openhat",   "openhihat",   "openhh",   "hatopen",   "hhopen",   "hatop"}};
+    static const char *const kShort[SAMPLED] = {"ch", "oh", "cr", "rd"};
+    char                     letters[256], word[256];
+    int                      n = 0, w = 0, drum = -1;
+    const char *             dot             = strrchr(name, '.');
 
-    if (home == NULL) {
+    for (const char * p = name; (n < 255) && (drum < 0); p++) {   // the words one by one, and all their letters run together
+        bool end = (*p == 0) || (p == dot);
+
+        if (!end && isalpha((unsigned char)*p)) {
+            letters[n++] = word[w++] = (char)tolower((unsigned char)*p);
+            continue;
+        }
+        word[w] = 0;
+
+        for (int d = 0; d < SAMPLED; d++) {
+            drum = (strcmp(word, kShort[d]) == 0) ? d : drum;
+        }
+
+        drum    = (strncmp(word, "crash", 5) == 0) ? 2 : ((strncmp(word, "ride", 4) == 0) ? 3 : drum);
+        w       = 0;
+
+        if (end) {
+            break;
+        }
+    }
+
+    letters[n] = 0;
+
+    for (int h = 0; (h < 2) && (drum < 0); h++) {
+        for (int k = 0; k < 6; k++) {
+            drum = (strstr(letters, kHats[h][k]) != NULL) ? h : drum;
+        }
+    }
+
+    return drum;
+}
+
+static bool file_read(const char * path, int drum) {   // notes §5: a recording into the drum's place, as codes
+    uint8_t *  code   = &gRom[kPlace[drum].rom][kPlace[drum].at];
+    int        length = kPlace[drum].length;
+    uint32_t   n      = 0;
+    float      peak   = 0.0f;
+    char       why[128];
+    tAudioFile file;
+
+    if (!audio_file_load(path, 5.0, &file, why, sizeof(why))) {
+        return false;
+    }
+    float *    x      = audio_resample(file.data, file.frames, file.rate, kPlace[drum].clock, &n);
+
+    audio_file_free(&file);
+
+    for (uint32_t i = 0; (x != NULL) && (i < n); i++) {
+        peak = fmaxf(peak, fabsf(x[i]));
+    }
+
+    for (int i = 0; (peak > 0.0f) && (i < length); i++) {   // the loudest sample takes the D/A's whole range
+        float fade = ((n > (uint32_t)length) && (i > length - FILE_FADE)) ? (float)(length - i) / FILE_FADE : 1.0f;
+
+        code[i] = (uint8_t)(32 + lroundf((((uint32_t)i < n) ? x[i] : 0.0f) * fade * 31.0f / peak));
+    }
+
+    free(x);
+    return peak > 0.0f;
+}
+
+static void rom_load_once(void) {
+    char  dir[1024], path[1400], own[SAMPLED][256] = {{0}};
+
+    memset(gRom, 32, sizeof(gRom));   // the middle of the D/A
+
+    if (!x9_sample_folder(dir, sizeof(dir))) {
         return;
     }
-    snprintf(dir, sizeof(dir), "%s/Library/Application Support/909Alike/Samples", home);
+    bool  rom[3];
 
     for (int r = 0; r < 3; r++) {   // the dump's own name first
         snprintf(path, sizeof(path), "%s/%s", dir, kRomNames[r][0]);
-        gRomFound[r] = rom_read(path, gRom[r]);
+        rom[r] = rom_read(path, gRom[r]);
     }
 
-    DIR *        d    = opendir(dir);
+    DIR * d = opendir(dir);
 
     for (struct dirent * f = (d != NULL) ? readdir(d) : NULL; f != NULL; f = readdir(d)) {   // then any 32 KB file naming its chip
         for (int r = 0; r < 3; r++) {
-            if (!gRomFound[r] && (f->d_name[0] != '.') && name_has(f->d_name, kRomNames[r][1])) {
+            if (!rom[r] && (f->d_name[0] != '.') && name_has(f->d_name, kRomNames[r][1])) {
                 snprintf(path, sizeof(path), "%s/%s", dir, f->d_name);
-                gRomFound[r] = rom_read(path, gRom[r]);
+                rom[r] = rom_read(path, gRom[r]);
             }
+        }
+
+        int drum = ((f->d_name[0] != '.') && audio_file_is_one(f->d_name) && (strlen(f->d_name) < sizeof(own[0]))) ? x9_file_drum(f->d_name) : -1;
+
+        if ((drum >= 0) && ((own[drum][0] == 0) || (strcmp(f->d_name, own[drum]) < 0))) {   // the first by name
+            strcpy(own[drum], f->d_name);
         }
     }
 
     if (d != NULL) {
         closedir(d);
+    }
+
+    for (int i = 0; i < SAMPLED; i++) {   // a drum's own file over the dump's
+        snprintf(path, sizeof(path), "%s/%s", dir, own[i]);
+        gFound[i] = ((own[i][0] != 0) && file_read(path, i)) || rom[kPlace[i].rom];
     }
 }
 
@@ -167,11 +269,11 @@ bool x9_rom_load(void) {
 }
 
 bool x9_rom_found(void) {
-    return gRomFound[0] && gRomFound[1] && gRomFound[2];
+    return gFound[0] && gFound[1] && gFound[2] && gFound[3];
 }
 
-static void rom_give(tTr909Circuit * c) {   // a missing ROM leaves its voice silent
-    tr909c_metal_rom(c, gRomFound[0] ? gRom[0] : NULL, gRomFound[1] ? gRom[1] : NULL, gRomFound[2] ? gRom[2] : NULL, ROM_LENGTH);
+static void rom_give(tTr909Circuit * c) {   // a drum with no samples is silent
+    tr909c_metal_rom(c, (gFound[0] || gFound[1]) ? gRom[0] : NULL, gFound[2] ? gRom[1] : NULL, gFound[3] ? gRom[2] : NULL, ROM_LENGTH);
 }
 
 // ---- Keys and velocity - notes §2 -------------------------------------------------------------------------------
@@ -304,8 +406,9 @@ static void apply_knobs(tX9Engine * e, int v) {
     tr909c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
 }
 
-static bool start(tX9Engine * e, double hostRate) {   // notes §1
+static bool start(tX9Engine * e, double hostRate) {           // notes §1
     e->hostRate   = hostRate;
+    e->glide      = (int)(FX_VOICE_DRIVE_GLIDE_S * hostRate); // notes §4
     e->over       = (hostRate < 80000.0) ? 2 : 1;
     e->rate       = hostRate * e->over;
     e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
@@ -318,7 +421,7 @@ static bool start(tX9Engine * e, double hostRate) {   // notes §1
         hb_reset(&e->hb[v]);
         fx_voice_drive_init(&e->drive[v], e->rate);   // notes §8
         fx_voice_drive_set_ceiling(&e->drive[v], CEILING);
-        fx_voice_drive_set_antialias(&e->drive[v], true);
+        fx_voice_drive_set_antialias(&e->drive[v], !e->plain);
         fx_voice_drive_set(&e->drive[v], e->gain[v]);
         fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
@@ -345,7 +448,8 @@ bool x9_init(tX9Engine * e, double hostRate) {
 
     for (int v = 0; v < X9_VOICES; v++) {
         e->knob[v][0] = e->knob[v][1] = e->knob[v][2] = 0.5;
-        e->gainL[v]   = e->gainR[v] = 1.0f;
+        fx_ramp_at(&e->gainL[v], 1.0f);
+        fx_ramp_at(&e->gainR[v], 1.0f);
         e->gain[v]    = 128;
         e->vari[v]    = (tX9Vari){
             1.0, 0.0, 0.0f, 0.0f
@@ -400,9 +504,9 @@ void x9_knobs(tX9Engine * e, int voice, double a, double b, double c) {
 }
 
 void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own) {   // notes §4
-    e->gainL[voice] = (float)(gain * fmin(1.0, 2.0 * (1.0 - pan)));
-    e->gainR[voice] = (float)(gain * fmin(1.0, 2.0 * pan));
-    e->own          = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
+    fx_ramp_to(&e->gainL[voice], (float)(gain * fmin(1.0, 2.0 * (1.0 - pan))), e->glide);
+    fx_ramp_to(&e->gainR[voice], (float)(gain * fmin(1.0, 2.0 * pan)), e->glide);
+    e->own = own ? (uint16_t)(e->own | (1u << voice)) : (uint16_t)(e->own & ~(1u << voice));
 }
 
 void x9_accent(tX9Engine * e, double accent) {
@@ -422,6 +526,17 @@ void x9_gain(tX9Engine * e, int voice, int gain) {   // notes §8: after the set
     }
     e->gain[voice] = gain;
     fx_voice_drive_set(&e->drive[voice], gain);
+}
+
+void x9_antialias(tX9Engine * e, bool on) {   // notes §8
+    if (on == !e->plain) {
+        return;
+    }
+    e->plain = !on;
+
+    for (int v = 0; v < X9_VOICES; v++) {
+        fx_voice_drive_set_antialias(&e->drive[v], on);
+    }
 }
 
 void x9_sample_sets(tX9Engine * e, bool on) {
@@ -526,7 +641,14 @@ void x9_render(tX9Engine * e, float * left, float * right, float *const * own, f
 
         for (int v = 0; v < X9_VOICES; v++) {
             float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
-            float xl = x * e->gainL[v], xr = x * e->gainR[v];
+            float xl, xr;
+
+            if (x == 0.0f) {   // notes §4: a silent voice takes its level at once
+                fx_ramp_at(&e->gainL[v], e->gainL[v].target);
+                fx_ramp_at(&e->gainR[v], e->gainR[v].target);
+            }
+            xl = x * fx_ramp(&e->gainL[v]);
+            xr = x * fx_ramp(&e->gainR[v]);
 
             if (meter != NULL) {   // notes §7
                 meter[2 * v][i]     = xl;

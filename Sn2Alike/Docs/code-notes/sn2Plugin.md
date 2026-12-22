@@ -139,3 +139,18 @@ manual, about a hundred knobs (`kControllers`), each value taken as the byte a S
 (`sn2_patch_from_controller()`). The rest of the panel goes out as NRPNs, whose table the manual never published, so
 those knobs move nothing yet; nor do the arpeggiator, effects-morph and modulation-depth controllers the table lists
 without a parameter here. The plug-in now has a MIDI mapping of its own, the controllers its parameters name first.
+
+## 25. Pressure (2026-12-22)
+Channel pressure is a hidden parameter that is not saved, played point by point as the wheel is. A keyboard that sends
+polyphonic pressure moves the same one, from any key that is held; the instrument has channel pressure only.
+
+## 26. The side-chain (2026-12-22)
+One aux input, "Side-chain (In 1/2)", stereo and off by default: left is IN 1, right is IN 2, and a mono side-chain is
+both. The voices run at their own rate, so SynthLib's synthlibInput converts it; it runs only while the sound (or a
+tail) has an oscillator on an input. About 1.1 ms late at 48 kHz beyond the latency reported, as its own notes say.
+The instrument's input Gain is a global, not a program's, and is not a parameter here: the host has the level.
+
+## 27. Constant Gate (2026-12-22)
+The program's own switch, PLAY > Gate: C3 is held for as long as the sound has it, so audio runs through the voice with
+no key down. It goes to the voices and not to the arpeggiator. Velocity 100, a choice: the instrument's was not measured.
+A C3 played and let go takes the held one with it, and it is struck again at the next block.

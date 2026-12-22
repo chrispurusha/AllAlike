@@ -121,17 +121,11 @@ build_one() {
     SOURCES+=($ROOT/tools/windows/alikeWin.c)    # alikeCompat.h's getenv("HOME")
 
     local INCLUDES=(-I$dir/src -I$dir/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
-                    -I$DEPS/include/freetype2 -I$SL/ThirdParty/rubberband -isystem $SDK)
+                    -I$DEPS/include/freetype2 -isystem $SDK)
 
-    # A product's own C++ (OneShot's osStretch.cpp) goes to the C++ compiler; one that uses Rubber Band gets its
-    # single-file build here, as the Mac's do-build makes librubberband.a (its built-in FFT, not Apple's vDSP)
+    # A product's own C++ goes to the C++ compiler
     local PRODUCT_CXX=(${(M)SOURCES:#*.cpp})
     SOURCES=(${SOURCES:#*.cpp})
-
-    # (( )) first: grep given no files reads standard input, and waits there for ever
-    if (( ${#PRODUCT_CXX} > 0 )) && grep -qs "rubberband/" $PRODUCT_CXX; then
-        PRODUCT_CXX+=($SL/ThirdParty/rubberband/single/RubberBandSingle.cpp)
-    fi
 
     rm -rf $OBJ
     mkdir -p $OBJ
@@ -165,9 +159,7 @@ build_one() {
 
     for src in $PRODUCT_CXX; do
         o=$OBJ/${${src:t}%.*}.oxx
-        local quiet=()
-        [[ $src == $SL/ThirdParty/* ]] && quiet=(-w)    # a third party's own file, theirs to warn about
-        $CXX -std=gnu++17 $FLAGS $quiet $DEFS $INCLUDES -c $src -o $o &
+        $CXX -std=gnu++17 $FLAGS $DEFS $INCLUDES -c $src -o $o &
         OBJECTS+=($o)
     done
 

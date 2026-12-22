@@ -2,9 +2,22 @@
 
 Work that spans the plug-ins. One line per item; each product's own list is in its `Docs/todo.md`.
 
+## Remaining work at the 2026-12-22 check-in (each product's own `Docs/todo.md` has the detail)
+
+- Listen first: everything built since 12-20 is checked by measurement only - each product's `Docs/to-test.md`
+- ProphAlike: single programs still off (A05 Comb feedback, A07 B23 A39 A55 bells, B037); User Scale 2; the hardware panel tab, first of all the Alikes
+- Z1Alike (needs the Z1): the rest of the 256 programs over 3 dB (Resonance at the top, Cross on Cross, same-pitch start phases), Low Lip Character in the top keys, Cutting test's timing, User Scale 2; then the owner's A/B list
+- Pulse2Alike: FUZZ needs a new model, not another fit (p2Drive notes §15); LP12's stopband; the mod matrix's arithmetic sources; Restore Presets to the instrument (writes its memory: owner's go-ahead)
+- VoyAlike (needs the Voyager): the busses' other depths, LFO amount and S&H, the filter envelope's own times, osc 3's triangle and 3-1 FM's depth, the filter's other modes
+- UltraAlike (needs the E5000): the filters and effects built 2026-12-22 compared with the instrument
+- Sn2Alike: Performances
+- Nl3Alike: glide in plain Poly - confirm on the instrument
+- Bypass for hosts (`.wantsBypass`, one line): on in the others since 2026-12-22, to add in ProphAlike, Z1Alike, Pulse2Alike, VoyAlike and UltraAlike
+- Level meters on the pages: not started
+- Transition assist (owner 2026-12-22): help building the last bars of a 16-bar phrase - kick and bass cuts, filter and echo throws, risers, a drop back on the one - after the way the owner's reference albums do it
+
 ## Distribution
 
-- The Roland reproductions (owner 2026-12-21): 101Alike, 303Alike, 808Alike and 909Alike into `do-plugins`, `do-release`, `do-release-windows` and `tools/do-windows-plugin` (PRODUCTS, with a line each, and the README's table) once they are plug-ins - today each is its circuit voices only, with no `do-plugin`
 - MPC/Force plug-ins (CT 2026-11-14): inMusic's official SDK (MIT) is cloned at GitHub/mpc-plugin-builder-sdk - a VST2-ABI .so (arm32 for Live/X/One/Key/Force, arm64 for Live III/XL), MPC OS 3.10.1+, 44.1 kHz fixed, no GUI (UI from ui.json skins + 16 Q-Links), state as a chunk, glibc 2.31, a few % of one core per instance (10-40x slower than a laptop). Route: a SynthLib wrapper from tSynthLibPluginDesc to its mpc::Plugin, and ui.json generated from our page/section tables; candidates OneShot and Pulse2Alike (measure first), ModAlike only once SOUND_ENGINE_MAX_ENGINES is settable (the MPC checks free memory before loading)
 
 ## Presets and sound files
@@ -19,18 +32,17 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Oscillator reset (owner 2026-12-19)
 
-- Osc Reset through SynthLib's declick (`synthlibDeclick.h`): BUILT 2026-12-19 in Pulse2Alike, VoyAlike, ProphAlike and Z1Alike (survey §5); still to do: Sn2Alike's restrike, TiAlike's Init Phase on a Piano restrike, Nl3Alike's Dual Sine - survey and order in `osc-reset-survey.md`; each product's item is in its own todo
+- Osc Reset through SynthLib's declick (`synthlibDeclick.h`): BUILT in all seven synths (Pulse2Alike, VoyAlike, ProphAlike, Z1Alike 2026-12-19; Sn2Alike, TiAlike, Nl3Alike 2026-12-22, survey §5) - left: whether the instruments' own jumps with the switch Off should be softened too (TiAlike's Init Phase, Nl3Alike's Dual Sine): owner's call, it moves away from the instrument
 
 ## Controllers, every Alike
 
 - Performance controllers per frame (owner 11-16): BUILT 11-16 in Nl3Alike (wheel, bend, pressure), Sn2Alike (wheel, bend), TiAlike (bend through Sostenuto), UltraAlike (bend, wheel, pedal) - SynthLib synthlibCtlPoints.h; Pulse2Alike still takes a block's last value (its engines render a whole block each - the loop needs splitting at the points); each instrument's own smoothing measured only for the NL3 (8 steps over 6.5 ms)
 
 ## Host on/off (owner 2026-12-20), every Alike
-- Switched off and on by the host, CPU to a minimum and no clicks. BUILT 2026-12-20 in SynthLib's VST3 wrapper (synthlibPluginVst3.cpp notes §14): a 10 ms fade-in when process() comes back after a pause or setActive/setProcessing(true), silenceFlags on all-zero buses, the calls logged. Each Alike gets it on its next build; rebuild each and check a device switched off and on in Live for a click
+- Switched off and on by the host: BUILT in both wrappers (SynthLib synthlibOnOff notes; VST3 2026-12-20, Audio Unit 2026-12-22): a 10 ms fade-in when the host starts calling again. In a plug-in from its next build; check a device switched off and on in Live for a click
 - Confirm what Live sends when a device is switched off (reported: it just stops calling process()) - touch /tmp/<name>-log, switch it off and on, read /tmp/<name>.log
-- The same fade-in in the AU wrapper (synthlibPluginAu.c), after its pending multi-bus changes land
-- A bypass parameter (VST3 kIsBypass) on every Alike for hosts with a bypass button (Bitwig, Cubase, Reaper): a few ms fade-out, then no render and silence reported until it comes back; adds a parameter to each - owner's call
-- ModAlike (an effect): bypass as a short crossfade to the dry input, not a cut; its AU bypass cuts at once today
+- Bypass for hosts with a bypass button (`wantsBypass`, synthlibPlugin.h notes §31): BUILT 2026-12-22 in Sn2Alike, TiAlike, Nl3Alike, ModAlike (crossfades to its dry input), OneShot, 101Alike, 303Alike, 808Alike, 909Alike. Left: the one line in Pulse2Alike, VoyAlike, ProphAlike, Z1Alike, UltraAlike; try it in Bitwig, Cubase or Reaper and in Logic
+- After a bypass a delay's or reverb's old tail comes back where it stopped, in the synths whose effects are not cleared with their voices (Sn2Alike, TiAlike, Nl3Alike): hear whether it matters
 - Idle when silent: an instrument with no voice sounding and its effects' tails gone skips its render and reports silence, which most hosts never switch off; each engine's tail test differs (delays, reverbs)
 
 ## The look (owner 2026-12-11), every Alike and G2Alike; drawn in SynthLib so all share it
@@ -43,11 +55,16 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Waves drawn for the oscillators, and LFO shapes, in the Alikes
 
 ## Panels, every Alike
-- A CONTROL tab on every Alike (owner 2026-12-21): the standard controllers (mod wheel, control wheel, bend, pressure, pedals) and every other controller the instrument itself has, in one place, in the same layout and names across all of them
+- A hardware panel tab (owner 2026-12-22), eventually on every Alike, ProphAlike first: the instrument's own front panel, its knobs, buttons, wheels and display working the plug-in's parameters. Slightly stylised (owner), so the panels look like one family: each instrument's layout, proportions and colours, drawn with shared parts For all the synths; UltraAlike perhaps not (owner, 12-22).
+- GUI refresh (owner 2026-12-22), after the Z1's Brass and the missing features, planned with the hardware panel tab: a more rational layout and a more contemporary look on every Alike, in the manner of the owner's newer editors; one plug-in mocked up for the owner to judge first. Some knobs become sliders - to try first: envelope stages, mixer and oscillator levels, drawbars; cutoff, resonance, tuning and modulation amounts stay knobs
+  - One shared piece in SynthLib: the parts (knob, slider, button, LED, wheel, ribbon, display, printed legend) in the new look, and a table per product placing them, each naming a parameter or an action. Drawn, not pictures, so it is sharp at any size and needs no file in the bundle
+  - Controls follow the hardware's behaviour: pages and shift states, and what each knob edits on the page shown. ProphAlike's five knobs with their four pages (PE 1-4), wheels, ribbon and arpeggiator buttons are in the plug-in already
+  - The layout is measured off the front panel drawing in the instrument's own manual (owner), which stays out of the repo, as do the makers' logos
 - Undo and redo of a file dropped on a panel (SynthLib synthlibUndo notes §7)
 - Receive CCs (owner 2026-12-16): the instrument's own controllers moving the plug-in, a HARDWARE On/Off. BUILT 12-16 in VoyAlike, Pulse2Alike, Nl3Alike, TiAlike and Sn2Alike on SynthLib synthlibCcIn; Sn2Alike's NRPN knobs wait for the NRPN table (record the panel's output); ProphAlike and Z1Alike: the instruments send panel edits as SysEx, which a VST3 host does not pass - needs a SysEx path
 - A small live oscilloscope on each Alike (owner 2026-11-22; 12-11: single cycles, at the end of the chain but before delay and reverb, maybe G2Alike too, in the new look): the output, steady on a rising zero crossing near the lowest sounding note's period; fed by a lock-free tap of the last few blocks, drawn only while the panel is visible. One shared piece for all. BUILT 2026-12-12 on all five (SynthLib synthlibTap + meterView): the voices before the effects; G2Alike BUILT 12-12 too (top bar, the output, cycle found without a note)
-- Level meters on each Alike (owner 2026-11-22; 12-11: at key points, in the new look), as G2Alike's if its meter can be shared: output first, then voices / filter / effects where a panel has the stages (Sn2Alike's todo has the list); peak with a hold, clip as now. Output and voices BUILT 2026-12-12 on all five; next per-stage (filter, effects)
+- Level meters on each Alike (owner 2026-11-22; 12-11: at key points, in the new look): output and voices BUILT 2026-12-12 on all five
+- Level meters at the other key places, on the tabs, to watch for clipping (owner 2026-12-22), nothing built yet. To settle: the places - the oscillators' mix into the filter, after the filter and drive, each effect in and out, the output; beside the section they belong to. The meter and its peak-with-hold in a new SynthLib file, not in synthlibPanelUi; peaks passed from the audio thread as atomics; a clip mark that stays until clicked; the same places and look in every Alike (Sn2Alike's todo has its list)
 - Dial values in their units wherever the law is known (owner 2026-11-22): volume in dB, times in ms and s, rates in Hz, cutoff in Hz, pitch in semitones and cents - on the panel and in the host's parameter text alike. Sn2Alike, Nl3Alike and TiAlike BUILT 11-22 (`*_param_units`, shown while dragging too); Pulse2Alike and ModAlike BUILT 12-16 (ModAlike through `g2am_param_text()`). One place per plug-in (`param_text`), from the engine's own law, never a second copy of it
 - Dial text overlapping the next control's: BUILT 2026-11-22 in all eight panels - labels and values shrink to fit (`fitted_text`); seen on a first or a busy page of each, look again at extremes
 - HARDWARE: Channel is a list in Nl3Alike, Pulse2Alike and Sn2Alike, and Nl3Alike's Device is SysEx ID, a list (2026-11-22)
@@ -73,7 +90,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Presets store `*Patch.c`, 5 copies (~205 lines shared): banks of fixed-size named records, files, import/export, the browser's data side; the record format stays per product
 - Hardware MIDI link `*Hardware.c` / `*HardwareWin.c`, 5 copies: the CoreMIDI and Windows port layer (pick a port, send and receive SysEx); each instrument's dialogue stays in its product
 - Band-limited edge tables `*Edge.c`: identical in Nl3Alike, ProphAlike, Sn2Alike - check where the coefficients came from before moving
-- Sample-player core (OneShot / UltraAlike `*Fx.c`, `*Resample.c`, `*Stretch.cpp`, `*Cache.c`, 94-98% alike): one shared core before they drift
+- Sample-player core (OneShot / UltraAlike `*Fx.c`, `*Resample.c`, `*Cache.c`, 94-98% alike): one shared core before they drift
 - Leave: `*Effects.c` in Nl3Alike / ProphAlike are copies of Sn2Alike's until each has its own effects (a fix in Sn2Alike's does not reach them); `*Params.c`, `*Arp.c` and envelopes are each product's own
 
 ## Akai MPC and Force (parked 11-21: TiAlike and Pulse2Alike load and play on the owner's MPC Live)
@@ -106,6 +123,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 ## New plug-ins
 
 - VoyAlike (CT 2026-12-15): a reproduction inspired by the Moog Voyager, as a SynthLib plug-in (VST3 + AU) from the shared skeleton - the owner has the instrument (SynthPatchLibEdit already edits it: its dump map and layout are the parameter list to start from); measured from captures, as an analogue instrument has no firmware sound to read
+- A wavetable synth (owner 2026-12-22, idea, nothing started): PPG-style first - digital wavetable oscillators into an analogue filter and VCA modelled from the circuit, if schematics can be had - then a Blofeld-style one
 - G2 player (CT 2026-12-12): a plug-in that plays G2 patches and performances without the modular editing - a panel like the Alikes' (patch browser, the eight morphs / variation, volume, Voices), on G2AlikeMaths' engine; light enough for the MPC and Force (do-mpc, no editor) and similar hosts. G2Alike's plug-in already plays the engine; what is new is the small panel, a preset list from patch folders, and the editor-less build
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
 - Next week (CT 2026-12-10): optimisations and architecture across the Alikes; hardware-patch mode (Pulse2Alike first: Link sending presets on host program change, editor-closed Link); GUI (filmstrip dials, ideas only from JUCE - AGPLv3); ProphAlike; UltraAlike filters; OneShot compressor/EQ

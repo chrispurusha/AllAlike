@@ -55,6 +55,24 @@ enum {
     UA_DEST_A_RATES,
     UA_DEST_LAG0,       // notes §23
     UA_DEST_LAG1,
+    UA_DEST_CHORUS,     // notes §31
+    UA_DEST_CHORUS_DELAY,
+    UA_DEST_START,      // notes §32
+    UA_DEST_FADE,       // notes §34
+    UA_DEST_LFO1_RATE,  // uaLfo notes §6
+    UA_DEST_LFO1_TRIGGER,
+    UA_DEST_LFO2_RATE,
+    UA_DEST_LFO2_TRIGGER,
+    UA_DEST_F_TRIGGER,  // uaModEnv notes §5
+    UA_DEST_A_TRIGGER,
+    UA_DEST_SUM,        // notes §33: the processors, in E-mu's order
+    UA_DEST_SWITCH,
+    UA_DEST_ABS,
+    UA_DEST_DIODE,
+    UA_DEST_FLIPFLOP,
+    UA_DEST_QUANTIZE,
+    UA_DEST_GAIN4X,
+    UA_DEST_KEPT,       // notes §9: KeySust, already the pedal's
     UA_DESTS
 };
 
@@ -114,6 +132,22 @@ typedef struct {
     int                panWord;
     double             targetL, targetR;      // where panL and panR are heading this tick
     double             tickLeft;              // output frames to the next 10 ms tick
+    uint8_t            morph[EMU_MORPHS];     // uaFilter notes §9
+    uint8_t            playsType;             // notes §15: the type it runs, until it has faded for another
+    bool               ducked;
+    bool               refilter;              // a dial moved something the filter's freq and Q do not show
+    bool               doubled;               // notes §31: chorused, on two channels
+    double             position2, detune;     // the second's place, and how far each is from the voice's step
+    bool               looping2;
+    double             panL2, panR2, targetL2, targetR2;
+    double             wait;                  // notes §32: output frames before it starts
+    double             windowGain;            // notes §34: what the key and velocity fades leave
+    double             glide;                 // notes §35: semitones still to go
+    int                noteRandom, random[2]; // notes §33
+    int                white, pink;
+    uint32_t           ticks;                 // since its start, for the clock sources
+    bool               flip, flipHigh;
+    bool               triggered[2];          // uaModEnv notes §5
     uint8_t            note;
     bool               pedalHeld;             // notes §9: its key is up, the sustain pedal holds it
     bool               active;
@@ -130,6 +164,9 @@ typedef struct {
     uint64_t       clock;                                  // output frames since the start, for free-running LFOs
     float          keyVelocity[128];                       // notes §13: what each key was struck with, for its release zones
     bool           keyDown[128];
+    int            lastNote;                               // notes §35: what a glide starts from, -1 none yet
+    uint32_t       noteAge;                                // the first voice of the note being started
+    int            noteRandom;                             // notes §33: one for every voice of a note
     _Atomic(const tEmuSample *) headSample[UA_BANK_HEADS]; // notes §30: newest first, NULL past the last
     _Atomic double headPosition[UA_BANK_HEADS];
 } tUaBankVoices;

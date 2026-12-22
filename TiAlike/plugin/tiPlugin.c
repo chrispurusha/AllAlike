@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibInput.h"
 #include "synthlibUndo.h"
 #include "synthlibResample.h"
 #include "synthlibPlugin.h"
@@ -124,7 +125,12 @@ typedef struct {
     double                 hostRate;
     bool                   resampling;
     float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    tTiVoices              tail;                  // notes §19: the last sound, playing out
+    // notes §25: the side-chain
+    tSynthLibInput         input;
+    float                  side[2][MAX_MONO_FRAMES]; // this block's, kept before the output is cleared
+    const float *          hostIn[2];                // as far as it has been rendered; NULL with none
+    float                  engineIn[2][ENGINE_FRAMES];
+    tTiVoices              tail;                     // notes §19: the last sound, playing out
     tTiSound               tailSound;
     bool                   tailOn;
     uint32_t               tailQuiet;             // frames below TAIL_FLOOR
@@ -197,6 +203,7 @@ static void ti_destroy(void * inst) {
     ti_hardware_release(&((tTiPlugin *)inst)->hwLock);
     synthlib_resample_free(&((tTiPlugin *)inst)->resampler);
     synthlib_resample_free(&((tTiPlugin *)inst)->resamplerR);
+    synthlib_input_free(&((tTiPlugin *)inst)->input);
     free(inst);
 }
 
@@ -376,8 +383,10 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
     t->tailOn     = false;   // notes §19: a tail at the old rate is not worth converting
     synthlib_resample_free(&t->resampler);
     synthlib_resample_free(&t->resamplerR);
+    synthlib_input_free(&t->input);
 
     if (t->resampling) {
+        synthlib_input_init(&t->input, t->hostRate, engine);
         synthlib_resample_init(&t->resampler, engine, t->hostRate);
         synthlib_resample_init(&t->resamplerR, engine, t->hostRate);
     }
@@ -566,6 +575,10 @@ static void render_tail(tTiPlugin * t, float * left, float * right, uint32_t fra
 static bool asleep(const tTiPlugin * t) {
     int mode = ti_arp_mode(t->voices.sound.a, t->voices.sound.b);
 
+    if (ti_sound_uses_input(&t->sound)) {   // notes §25: it may sound with no key down
+        return false;
+    }
+
     if (((mode >= 1) && (mode <= 6)) || (t->voices.arp.soundingCount > 0) || t->tailOn) {
         return false;
     }
@@ -590,6 +603,43 @@ static void count_quiet(tTiPlugin * t, const float * left, const float * right, 
     t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
 }
 
+// notes §25: the side-chain's next frames to the voices, at the engine's rate, while a sound hears them
+static void feed_input(tTiPlugin * t, uint32_t frames, uint32_t need) {
+    const float * in[2] = {t->hostIn[0], t->hostIn[1]};
+
+    if (in[0] == NULL) {
+        if (t->resampling) {
+            synthlib_input_reset(&t->input);
+        }
+    } else {
+        if (t->resampling) {
+            synthlib_input_convert(&t->input, in[0], in[1], frames, t->engineIn[0], t->engineIn[1], need);
+            in[0] = t->engineIn[0];
+            in[1] = t->engineIn[1];
+        }
+
+        for (int c = 0; c < 2; c++) {
+            t->hostIn[c] += frames;
+        }
+    }
+    ti_voices_set_input(&t->voices, in[0], in[1]);
+    ti_voices_set_input(&t->tail, in[0], in[1]);
+}
+
+// notes §25: kept now, since a host may hand the same buffers in and out
+static void take_side_chain(tTiPlugin * t, const float *const * in, uint32_t numIn, uint32_t frames) {
+    bool heard = ti_sound_uses_input(&t->sound) || (t->tailOn && ti_sound_uses_input(&t->tailSound));
+    bool live  = heard && (in != NULL) && (numIn > 0) && (in[0] != NULL);
+
+    for (int c = 0; c < 2; c++) {
+        t->hostIn[c] = live ? t->side[c] : NULL;
+
+        if (live) {
+            memcpy(t->side[c], ((c == 1) && (numIn > 1) && (in[1] != NULL)) ? in[1] : in[0], (size_t)frames * sizeof(float));
+        }
+    }
+}
+
 static void render_host(tTiPlugin * t, float * left, float * right, uint32_t frames) {
     if (asleep(t)) {   // notes §22
         memset(left, 0, (size_t)frames * sizeof(float));
@@ -599,6 +649,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
     }
 
     if (!t->resampling) {
+        feed_input(t, frames, frames);
         ti_voices_render(&t->voices, &t->sound, left, right, frames);
         render_tail(t, left, right, frames, t->hostRate);
         count_quiet(t, left, right, frames);
@@ -612,6 +663,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         need    = (need > ENGINE_FRAMES) ? ENGINE_FRAMES : need;
         memset(t->engineL, 0, (size_t)need * sizeof(float));
         memset(t->engineR, 0, (size_t)need * sizeof(float));
+        feed_input(t, chunk, need);
         ti_voices_render(&t->voices, &t->sound, t->engineL, t->engineR, need);
         render_tail(t, t->engineL, t->engineR, need, t->voices.rate);
         synthlib_resample_process(&t->resampler, t->engineL, left, chunk);
@@ -623,12 +675,15 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
     }
 }
 
+// tiVoices notes §43
+static double master_tune(double normalized) {
+    return 12.0 * log2((420.0 + (normalized * 40.0)) / 440.0);
+}
+
 static void ti_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tTiPlugin * t        = (tTiPlugin *)inst;
 
-    (void)in;
-    (void)numIn;
     atomic_fetch_add(&t->blocks, 1u);
     ti_osc_set_user_tables(atomic_load(&t->userTable[0]), atomic_load(&t->userTable[1]));   // notes §15
     take_start_preset(t);
@@ -636,7 +691,8 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     // notes §19: before the new sound reaches the voices; §22: asleep, the old sound has nothing left to play out
     if (atomic_exchange(&t->tailWanted, false) && !asleep(t)) {
-        memcpy(&t->tail, &t->voices, sizeof(t->tail));
+        // notes §25: the Atomizer's line is half of it, and is copied only for a sound that plays it
+        memcpy(&t->tail, &t->voices, (t->sound.d[126] > 0) ? sizeof(t->tail) : offsetof(tTiVoices, atomizer));
         t->tail.dryTap = NULL;                    // notes §21: the panel shows the new sound
         t->tailSound   = t->sound;
         ti_voices_release_all(&t->tail);
@@ -658,8 +714,11 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     t->voices.antiAlias    = (t->values[kTiParamAntiAlias] >= 0.5);                          // tiOsc notes §9
     t->voices.piano        = (t->values[kTiParamSameNote] >= 0.5);                           // tiVoices notes §34
     t->voices.pressureMode = (tTiPressureMode)lround(t->values[kTiParamPressureMode] * 2.0); // notes §20
+    t->voices.oscReset     = (t->values[kTiParamOscReset] >= 0.5);                           // tiVoices notes §47
     t->voices.pressureOff  = (t->values[kTiParamAftertouch] < 0.5);
     t->tail.antiAlias      = t->voices.antiAlias;
+    t->voices.masterTune   = master_tune(t->values[kTiParamMasterTune]);
+    t->tail.masterTune     = t->voices.masterTune;
 
     if ((transport != NULL) && transport->tempoValid) {
         ti_voices_set_tempo(&t->voices, transport->tempo);
@@ -687,6 +746,7 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     if (frames > MAX_MONO_FRAMES) {
         frames = MAX_MONO_FRAMES;
     }
+    take_side_chain(t, in, numIn, frames);
     memset(left, 0, (size_t)frames * sizeof(float));
     memset(right, 0, (size_t)frames * sizeof(float));
 
@@ -825,6 +885,9 @@ static void ti_set_param(void * inst, uint32_t id, double normalized) {
         t->voices.pressureMode = (tTiPressureMode)lround(normalized * 2.0);
     } else if (id == kTiParamAftertouch) {
         t->voices.pressureOff = (normalized < 0.5);
+    } else if (id == kTiParamMasterTune) {
+        t->voices.masterTune = master_tune(normalized);
+        t->tail.masterTune   = t->voices.masterTune;
     } else {
         atomic_store(&t->soundStale, true);
     }
@@ -927,7 +990,7 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 3) ? 3 : step)]);
     } else if (id == kTiParamRouting) {
         snprintf(out, len, "%s", routes[(step < 0) ? 0 : ((step > 3) ? 3 : step)]);
-    } else if (id == kTiParamFilterLink) {
+    } else if ((id == kTiParamFilterLink) || (id == kTiParamOscReset)) {
         snprintf(out, len, "%s", (step != 0) ? "On" : "Off");
     } else if (id == kTiParamProgram) {   // notes §10: the stored sound the program change would load
         tTiPlugin * t    = (tTiPlugin *)inst;
@@ -944,7 +1007,7 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
 
 // notes §4: with Link on, Filter 2's Cutoff dial shows where Filter 2's cutoff is, and its offset beside it
 static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len) {
-    if ((paramId != kTiParamCutoff2) || (values[kTiParamFilterLink] < 0.5)) {
+    if ((paramId != kTiParamCutoff2) || (values[kTiParamFilterLink] < 0.5) || (values[kTiParamVocoderMode] > 0.0)) {
         return false;
     }
     double cutoff = values[kTiParamCutoff] * 127.0;
@@ -960,7 +1023,7 @@ static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * s
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && (id < kTiParamPressureMode) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
+    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && (id != kTiParamOscReset) && ((id < kTiParamPressureMode) || (id >= kTiParamInputMode)) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
 }
 
 static void current_values(void * user, double values[kTiParamCount]) {
@@ -1267,6 +1330,7 @@ static void * ti_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
 }
 #endif // SYNTHLIB_NO_EDITOR
 
+static const tSynthLibBus        gInputs[1]  = {{"Side-chain", 2, true, false}};   // notes §25
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
 static const tSynthLibPluginDesc gDescriptor = {
@@ -1278,10 +1342,13 @@ static const tSynthLibPluginDesc gDescriptor = {
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Synth",
+    .inputs             = gInputs,
+    .numInputs          =                                         1,
     .outputs            = gOutputs,
     .numOutputs         =                                         1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §23: the host tempo and song position
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

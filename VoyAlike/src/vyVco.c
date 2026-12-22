@@ -271,39 +271,61 @@ static double from_break(double t, double at, double dt) {
     return d / dt;
 }
 
-static double corner(double t, double at, double dt, double step, double slopeStep) {
+// notes §7: only the breaks between `from` and `to` samples before now; negative, still to come
+typedef struct {
+    double from, to;
+} tWindow;
+
+static const tWindow kWholeWindow = {-1.0, 1.0};
+
+static double corner(double t, double at, double dt, tWindow w, double step, double slopeStep) {
     double x = from_break(t, at, dt);
 
+    if ((x < w.from) || (x >= w.to)) {
+        return 0.0;
+    }
     return (step * blep(x)) + (slopeStep * dt * blamp(x));
 }
 
 // notes §6: an S-curve fall to the trough, Wave 0's rise from it, and a jump where the cycle starts again
-static double below_sample(const tVyVcoShape * s, double t, double dt) {
-    double low = shaped(s, 0.0), lean = s->drop * s->gOver * s->steep / s->trough;
-    double e0 = s->gFrom, e1 = e0 + (1.0 / s->gOver);
-    double y = 0.0;
+static double below_plain(const tVyVcoShape * s, double t, double * slope) {
+    double rise = s->rise / (1.0 - gBelow[0].trough);
 
     if (t < s->trough) {
-        y = low + (s->drop * (1.0 - ((tanh(s->steep * ((t / s->trough) - s->centre)) - e0) * s->gOver)));
-    } else {
-        y = below_rise(s, t - s->trough);
-    }
-    double slope = s->rise / (1.0 - gBelow[0].trough), end = slope * (1.0 - s->trough);
+        double e = tanh(s->steep * ((t / s->trough) - s->centre));
 
-    y += corner(t, 0.0, dt, (low + s->drop) - shaped(s, end), -(lean * (1.0 - (e0 * e0))) - shaped_slope(s, end, slope));
-    y += corner(t, s->trough, dt, 0.0, shaped_slope(s, 0.0, slope) + (lean * (1.0 - (e1 * e1))));
-    return y;
+        *slope = -(s->drop * s->gOver * s->steep / s->trough) * (1.0 - (e * e));
+        return shaped(s, 0.0) + (s->drop * (1.0 - ((e - s->gFrom) * s->gOver)));
+    }
+    *slope = shaped_slope(s, rise * (t - s->trough), rise);
+    return below_rise(s, t - s->trough);
 }
 
-float vy_vco_sample(const tVyVcoShape * s, double phase, double increment) {
-    double t          = phase - floor(phase);
-    double dt         = fmin(0.5, fmax(1e-9, increment));
+static double below_corners(const tVyVcoShape * s, double t, double dt, tWindow w) {
+    double low = shaped(s, 0.0), lean = s->drop * s->gOver * s->steep / s->trough;
+    double e0 = s->gFrom, e1 = e0 + (1.0 / s->gOver);
+    double slope = s->rise / (1.0 - gBelow[0].trough), end = slope * (1.0 - s->trough);
 
+    return corner(t, 0.0, dt, w, (low + s->drop) - shaped(s, end), -(lean * (1.0 - (e0 * e0))) - shaped_slope(s, end, slope))
+           + corner(t, s->trough, dt, w, 0.0, shaped_slope(s, 0.0, slope) + (lean * (1.0 - (e1 * e1))));
+}
+
+// the cycle uncorrected, with its slope a cycle
+static double plain_at(const tVyVcoShape * s, double t, double * slope) {
     if (s->below) {
-        return (float)below_sample(s, t, dt);
+        return below_plain(s, t, slope);
     }
-    double y          = shaped(s, raw_at(s, t));
+    double raw      = raw_at(s, t);
+    double rawSlope = (t < s->trough) ? (-s->fall / s->trough) : ((t < s->topStart) ? (s->rise / (s->topStart - s->trough)) : 0.0);
 
+    *slope = shaped_slope(s, raw, rawSlope);
+    return shaped(s, raw);
+}
+
+static double corners(const tVyVcoShape * s, double t, double dt, tWindow w) {
+    if (s->below) {
+        return below_corners(s, t, dt, w);
+    }
     bool   hasTop     = s->topStart < 1.0;
     bool   hasFall    = s->trough > 0.0;
     double riseSlope  = s->rise / (s->topStart - s->trough);
@@ -315,15 +337,50 @@ float vy_vco_sample(const tVyVcoShape * s, double phase, double increment) {
     double startRaw   = hasFall ? s->fall : 0.0;
     double startSlope = hasFall ? fallSlope : riseSlope;
 
-    y += corner(t, 0.0, dt, shaped(s, startRaw) - shaped(s, endRaw),
-                shaped_slope(s, startRaw, startSlope) - shaped_slope(s, endRaw, endSlope));
+    double y          = corner(t, 0.0, dt, w, shaped(s, startRaw) - shaped(s, endRaw),
+                               shaped_slope(s, startRaw, startSlope) - shaped_slope(s, endRaw, endSlope));
 
     if (hasFall) {
-        y += corner(t, s->trough, dt, 0.0, shaped_slope(s, 0.0, riseSlope) - shaped_slope(s, 0.0, fallSlope));
+        y += corner(t, s->trough, dt, w, 0.0, shaped_slope(s, 0.0, riseSlope) - shaped_slope(s, 0.0, fallSlope));
     }
 
     if (hasTop) {
-        y += corner(t, s->topStart, dt, shaped(s, s->top) - shaped(s, s->rise), 0.0 - shaped_slope(s, s->rise, riseSlope));
+        y += corner(t, s->topStart, dt, w, shaped(s, s->top) - shaped(s, s->rise), 0.0 - shaped_slope(s, s->rise, riseSlope));
     }
-    return (float)y;
+    return y;
+}
+
+static double fraction_of(double phase) {
+    return phase - floor(phase);
+}
+
+static double step_size(double increment) {
+    return fmin(0.5, fmax(1e-9, increment));
+}
+
+float vy_vco_sample(const tVyVcoShape * s, double phase, double increment) {
+    double t = fraction_of(phase), slope;
+
+    return (float)(plain_at(s, t, &slope) + corners(s, t, step_size(increment), kWholeWindow));
+}
+
+// notes §7
+float vy_vco_before_sync(const tVyVcoShape * s, double phase, double increment, double since, double * tail) {
+    double  t = fraction_of(phase), dt = step_size(increment), until = 1.0 - since;
+    double  slope, slopeOld, slopeNew;
+    double  old      = plain_at(s, fraction_of(phase + (until * dt)), &slopeOld);
+    double  step     = plain_at(s, 0.0, &slopeNew) - old;
+    double  bend     = (slopeNew - slopeOld) * dt;
+    tWindow upToEdge = {-until, 1.0};
+    tWindow lost     = {since, 1.0};
+
+    *tail = (step * blep(since)) + (bend * blamp(since)) + corners(s, fraction_of(phase + dt), dt, lost);
+    return (float)(plain_at(s, t, &slope) + corners(s, t, dt, upToEdge) + (step * blep(-until)) + (bend * blamp(-until)));
+}
+
+float vy_vco_after_sync(const tVyVcoShape * s, double phase, double increment, double since) {
+    double  t = fraction_of(phase), slope;
+    tWindow sinceEdge = {-1.0, since - 1e-9};
+
+    return (float)(plain_at(s, t, &slope) + corners(s, t, step_size(increment), sinceEdge));
 }

@@ -25,60 +25,79 @@
 #include "nl3Envelope.h"
 #include "nl3Filter.h"
 #include "nl3Osc.h"
+#include "synthlibDeclick.h"
 
 #define NL3_OSCS            (3)
 #define NL3_MOD_ENVS        (2)    // Env 2 and 3
 #define NL3_LFOS            (2)
 #define NL3_MAX_VOICES      (32)
-#define NL3_CHORD_NOTES     12
+#define NL3_CHORD_NOTES     (12)
 #define NL3_VOLUME_UNITY    (91.2) // voices notes §14: the Volume that plays at unity (Volume 100 as loud as the old law)
+
+typedef enum {
+    eNl3TagNone,
+    eNl3TagMono,
+    eNl3TagLegato
+} tNl3VoiceTag;
 
 // notes §6: how the two filters are put together
 typedef struct {
-    bool       active;
-    bool       gate;
-    uint8_t    note;
-    uint8_t    key;    // voices notes §47: the key that started it (a chord's notes share one)
-    float      velocity;
-    double     phase[NL3_OSCS];
-    double     increment[NL3_OSCS];
-    double     pitch[NL3_OSCS]; // osc notes §8: in notes
-    tNl3Env    amp;             // the amplifier envelope
-    double     glide;           // notes §12: semitones from the note
-    double     glideRate;       // semitones a second, for a straight glide
-    uint32_t   noiseSeed;
-    double     noiseLast;       // voices notes §44: Noise3's last word
-    tNl3Env    env[NL3_MOD_ENVS];
-    tNl3Filter filter;
-    double     lfoPhase[NL3_LFOS];                // 0..1
-    double     lfoHeld[NL3_LFOS];                 // sample and hold
-    double     lfoAge;                            // seconds since the note began
-    double     lfoSemis[NL3_OSCS];
-    uint64_t   started;                           // for stealing the oldest
-    float      ring[256];                         // voices notes §26: the voice's output, for the Unison reads
-    uint32_t   ringAt;
-    uint32_t   delayWord[2];                      // voices notes §26: 24 bits each, stepped every sample with Unison on
-    double     sineLast[NL3_OSCS];                // osc notes §12: the Sine's last sample, for its Shape
-    double     syncPhase[NL3_OSCS];               // osc notes §13: the hidden oscillator's phase
-    double     syncLast[NL3_OSCS];                // osc notes §13: the synced oscillator's last sample, faded at a restart
-    uint32_t   noiseWord[NL3_OSCS];               // osc notes §15: the Noise waveform's generator, its average and its filter
-    double     noiseAvg[NL3_OSCS], noiseA[NL3_OSCS], noiseB[NL3_OSCS];
-    double     noise2Low, noise2Band, noise2Last; // osc notes §20: Osc 2 Noise's filter and its last input
-    double     morphCut, morphRes, morphLevel;
-    double     fmLast[2];                         // osc notes §17: Osc 2's last two outputs, Osc Mod FM/DFM's modulator
-    double     dmPhase;                           // osc notes §18: DM's hidden sine
-    double     dualPhase[2];                      // osc notes §19: Dual Sine's sine B, per oscillator
-    double     dualHist[2][2];                    // osc notes §19: sine B's last two outputs (halved)
-    double     dualMod[2];                        // osc notes §19: what a Dual Sine hands Osc Mod FM/DFM
-    uint32_t   snState[2], snCount[2];            // osc notes §22: synched noise's generator and sub-step count
-    double     snPhase[2], snAvg[2], snOut[2];
+    bool             active;
+    bool             gate;
+    uint8_t          note;
+    uint8_t          key;                // voices notes §47: the key that started it (a chord's notes share one)
+    float            velocity;
+    uint8_t          tag;                // voices notes §54: tNl3VoiceTag - who may move it to another note
+    bool             taken;              // voices notes §55: by a note of the open window
+    double           detune;             // voices notes §47: semitones, a note stacked on another
+    double           share, shareTarget; // voices notes §47: a chord note's level
+    double           phase[NL3_OSCS];
+    double           increment[NL3_OSCS];
+    double           pitch[NL3_OSCS]; // osc notes §8: in notes
+    tNl3Env          amp;             // the amplifier envelope
+    double           glide;           // notes §12: semitones from the note
+    double           glideRate;       // semitones a second, for a straight glide
+    uint32_t         noiseSeed;
+    double           noiseLast;       // voices notes §44: Noise3's last word
+    tNl3Env          env[NL3_MOD_ENVS];
+    tNl3Filter       filter;
+    double           lfoPhase[NL3_LFOS];                     // 0..1
+    double           lfoHeld[NL3_LFOS], lfoSmooth[NL3_LFOS]; // sample and hold
+    double           lfoAge;                                 // seconds since the note began
+    double           lfoSemis[NL3_OSCS];
+    uint64_t         started;                                // for stealing the oldest
+    float            ring[256];                              // voices notes §26: the voice's output, for the Unison reads
+    uint32_t         ringAt;
+    uint32_t         delayWord[2];                           // voices notes §26: 24 bits each, stepped every sample with Unison on
+    double           sineLast[NL3_OSCS];                     // osc notes §12: the Sine's last sample, for its Shape
+    double           syncPhase[NL3_OSCS];                    // osc notes §13: the hidden oscillator's phase
+    double           syncLast[NL3_OSCS];                     // osc notes §13: the synced oscillator's last sample, faded at a restart
+    uint32_t         noiseWord[NL3_OSCS];                    // osc notes §15: the Noise waveform's generator, its average and its filter
+    double           noiseAvg[NL3_OSCS], noiseA[NL3_OSCS], noiseB[NL3_OSCS];
+    double           noise2Low, noise2Band, noise2Last;      // osc notes §20: Osc 2 Noise's filter and its last input
+    double           morphCut, morphRes, morphLevel;
+    double           fmLast[2];                              // osc notes §17: Osc 2's last two outputs, Osc Mod FM/DFM's modulator
+    double           dmPhase;                                // osc notes §18: DM's hidden sine
+    double           dualPhase[2];                           // osc notes §19: Dual Sine's sine B, per oscillator
+    double           dualHist[2][2];                         // osc notes §19: sine B's last two outputs (halved)
+    double           dualMod[2];                             // osc notes §19: what a Dual Sine hands Osc Mod FM/DFM
+    uint32_t         snState[2], snCount[2];                 // osc notes §22: synched noise's generator and sub-step count
+    double           snPhase[2], snAvg[2], snOut[2];
+    tSynthLibDeclick click[NL3_OSCS];                        // voices notes §56: Osc Reset's jumps
 } tNl3Voice;
 
 #define NL3_LFOS    (2)
 
+// voices notes §51: the one LFO of a sound with Mono or Clock on
+typedef struct {
+    double   phase, held, smooth;
+    int64_t  cycle;       // which cycle of the host's clock it is in
+    uint32_t seed;
+} tNl3SharedLfo;
+
 // voices notes §15: one LFO, as per-sound values
 typedef struct {
-    int    shape;       // 0 square, 1 saw, 2 triangle, 3 sample and hold
+    int    shape;       // 0 square, 1 saw, 2 triangle, 3 random, 4 smooth random, 5 special (voices notes §49)
     double hz;
     double delay;       // seconds of fade in
     bool   fadeOut;     // voices notes §15: from full, dying away, in place of a fade in
@@ -88,6 +107,8 @@ typedef struct {
     int    to;          // its destination, 0..11
     double amount;      // Amount, 0..127
     bool   invert;
+    bool   mono;        // voices notes §51: one LFO for every voice
+    double beats;       // voices notes §50: quarter notes a cycle on the host's clock, 0 = free
 } tNl3LfoSound;
 
 // voices notes §21-22: what an LFO's Amount does at each destination - pitch cubic, the rest a step a step
@@ -154,7 +175,8 @@ typedef struct {
     double       cutoff;                                      // 0..127
     double       resonance;                                   // 0..127
     double       level;                                       // the normalised Output Level (voices notes §32: a morph moves it)
-    double       keyShift;                                    // voices notes §33: Octave Shift, in semitones
+    double       masterTune;                                  // voices notes §53: semitones, every oscillator
+    double       keyShift;                                    // voices notes §33, §52: Octave Shift and Transpose, in semitones
     double       tracking;                                    // 0 or 1: Keyboard Track off or on
     double       overdrive;                                   // 0..127
     double       filterDist;                                  // filter notes §17: Dist LP's Distortion, 0..1
@@ -179,7 +201,9 @@ typedef struct {
     double       wheelCutoff, wheelResonance;                 // -64..63
     bool         mono;                                        // one voice, last note priority
     uint32_t     chordNotes;                                  // voices notes §47: 0 = Chord Memory off
-    uint8_t      chord[NL3_CHORD_NOTES];                      // each note's interval above the key
+    int8_t       chord[NL3_CHORD_NOTES];                      // each note's interval from the key
+    double       stackDetune;                                 // voices notes §47: the Unison Detune dial, 0..127
+    int          priority;                                    // voices notes §54: 0 the last key, 1 the lowest, 2 the highest
     bool         pedal;                                       // the sustain pedal is down
     tNl3LfoSound lfo[NL3_LFOS];
     double       lfoCutoff[NL3_LFOS];                         // voices notes §22: semitones at the LFO's top, none at its bottom
@@ -202,6 +226,7 @@ typedef struct {
     double       unisonStep;                                  // voices notes §26: the first read's delay word step a sample
     bool         legato;                                      // mono: a change of note does not restart the envelopes
     bool         piano;                                       // voices notes §34: Same Note Piano
+    bool         oscReset;                                    // voices notes §56: a new note starts every oscillator at one phase
 } tNl3Sound;
 
 // One oscillator's sound from normalised parameters
@@ -233,27 +258,35 @@ typedef struct {
 } tNl3Smooth;
 
 typedef struct {
-    tNl3Voice  voice[NL3_MAX_VOICES];
-    tNl3Smooth cutoff, resonance;
-    uint32_t   limit;         // 1..NL3_MAX_VOICES (design §1: the instance's voice limit)
-    double     rate;
-    uint64_t   clock;
-    int        lastNote;      // notes §12: -1 before the first
-    uint8_t    heldNote[128]; // mono: the keys down, oldest first
-    float      heldVelocity[128];
-    uint32_t   heldCount;
-    uint8_t    order[NL3_MAX_VOICES];      // voices notes §28: the voices in the order the next notes take them, ranked at the last note event
-    uint32_t   orderNext;
-    bool       pedal;                      // as the last block saw it
-    double     lfoFree[NL3_LFOS];          // the phase of a free running LFO
-    bool       pedalled[128];              // keys up while the pedal held them
-    double     edge[NL3_EDGE_POINTS];
-    bool       fixedPoint;                 // notes §19: the arithmetic the instrument uses
-    bool       clean;                      // notes §20: the Aliasing setting
-    double     vibratoPhase;               // voices notes §31: one vibrato for every voice, 0..1
-    tNl3Steps  steps;
-    tNl3Sound  voiceSound[NL3_MAX_VOICES]; // voices notes §25: a voice's sound with its morphs, when it has any
-    bool       voiceMorphed[NL3_MAX_VOICES];
+    tNl3Voice     voice[NL3_MAX_VOICES];
+    tNl3Smooth    cutoff, resonance;
+    uint32_t      limit;      // 1..NL3_MAX_VOICES (design §1: the instance's voice limit)
+    double        rate;
+    uint64_t      clock;
+    int           lastNote;      // notes §12: -1 before the first
+    bool          keyDown[128];  // voices notes §54: the keys down, the pedal's included, and when each was pressed
+    double        keyTime[128];
+    float         lastVelocity;
+    double        now;           // seconds rendered
+    bool          windowOpen;    // voices notes §55
+    double        windowEnd;
+    uint64_t      windowClock;
+    uint64_t      eventClock;                 // voices notes §47: a chord's notes leave each other alone
+    uint8_t       order[NL3_MAX_VOICES];      // voices notes §28: the voices in the order the next notes take them, ranked at the last note event
+    uint32_t      orderNext;
+    bool          pedal;                      // as the last block saw it
+    double        lfoFree[NL3_LFOS];          // the phase of a free running LFO
+    tNl3SharedLfo shared[NL3_LFOS];           // voices notes §50, §51
+    double        beats, tempo;               // voices notes §50: the host's clock at the next sub-block
+    int           newest;                     // the voice the last note took
+    bool          pedalled[128];              // keys up while the pedal held them
+    double        edge[NL3_EDGE_POINTS];
+    bool          fixedPoint;                 // notes §19: the arithmetic the instrument uses
+    bool          clean;                      // notes §20: the Aliasing setting
+    double        vibratoPhase;               // voices notes §31: one vibrato for every voice, 0..1
+    tNl3Steps     steps;
+    tNl3Sound     voiceSound[NL3_MAX_VOICES]; // voices notes §25: a voice's sound with its morphs, when it has any
+    bool          voiceMorphed[NL3_MAX_VOICES];
 } tNl3Voices;
 
 // voices notes §14: from the normalised Volume
@@ -263,9 +296,11 @@ static inline double nl3_volume_gain(double normalized) {
     return v * v;
 }
 
-double nl3_glide_rate(double rate);      // voices notes §12: semitones a second
-double nl3_unison_cents(double step);    // voices notes §26: what a read's word step is worth as pitch
+double nl3_glide_rate(double rate);                                // voices notes §12: semitones a second
+double nl3_unison_cents(double step);                              // voices notes §26: what a read's word step is worth as pitch
 void nl3_voices_init(tNl3Voices * v);
+void nl3_voices_clock(tNl3Voices * v, double beats, double tempo); // voices notes §50: the host's place, before each render
+double nl3_lfo_beats(int divisor);                                 // voices notes §50: quarter notes a cycle
 void nl3_voices_set_limit(tNl3Voices * v, uint32_t limit);
 void nl3_voices_set_fixed(tNl3Voices * v, bool fixed);
 void nl3_voices_set_clean(tNl3Voices * v, bool clean);

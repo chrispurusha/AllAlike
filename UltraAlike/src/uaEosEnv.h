@@ -48,5 +48,6 @@ void ua_eos_env_start(tUaEosEnvState * s, double fromGain);
 void ua_eos_env_release(tUaEosEnvState * s);
 double ua_eos_env_step(tUaEosEnvState * s, const tUaEosEnvelope * e, int depth, double dt);
 bool ua_eos_env_done(const tUaEosEnvState * s);
+double ua_eos_env_percent(const tUaEosEnvState * s, int depth);                      // notes §14: where it stands, as a level 0..100
 
 #endif

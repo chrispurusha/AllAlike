@@ -313,6 +313,11 @@ static const struct {
     {kTiParamC105Assign6Amount2,              PAGE_C + 105, 0x7F},
     {kTiParamC106Assign6Destination3,         PAGE_C + 106, 0x7F},
     {kTiParamC107Assign6Amount3,              PAGE_C + 107, 0x7F},
+    {kTiParamInputMode,                       PAGE_D + 124, 0x7F},
+    {kTiParamInputSelect,                     PAGE_D + 125, 0x7F},
+    {kTiParamAtomizer,                        PAGE_D + 126, 0x7F},
+    {kTiParamInputFollower,                   PAGE_B + 38,  0x7F},
+    {kTiParamVocoderMode,                     PAGE_B + 39,  0x7F},
 };
 
 // notes §7: the bytes of a new sound, the instrument's own starting point

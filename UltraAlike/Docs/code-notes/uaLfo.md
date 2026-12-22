@@ -29,3 +29,7 @@ an octave: octaves up and down; root, fifth, octave, fifth; root, fourth, fifth;
 `kHemiquaver`), 12 sine plus its second harmonic, 13 sine with odd harmonics at 1/3 and 1/5, 14 a sine with noise in
 it (`kSineNoise`, the one tabulated), -1 random, a new value each cycle. All but 12 and 13 are the instrument's
 values exactly; those two are within 1 and 14 of 2048.
+
+## 6. Cords to its rate and trigger (2026-12-22)
+A cord to an LFO's rate adds a quarter of its word to the rate, held to 0..127. One to its trigger starts the cycle again
+as it rises above 0.

@@ -22,15 +22,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "tiChorus.h"
 #include "tiLfo.h"
 
-#define TI_CHORUS_LINE    (16384)
+#define TI_CHORUS_LINE      (16384)
 
-#define TI_DIST_DELAY     (26)
-#define TI_DELAY_LINE     (262144)
-#define TI_REVERB_LINE    (16382)
-#define TI_REVERB_PRE     (65536)
-#define TI_BANK_LINE      (16384)
+#define TI_DIST_DELAY       (26)
+#define TI_DELAY_LINE       (262144)
+#define TI_REVERB_LINE      (16382)
+#define TI_REVERB_PRE       (65536)
+#define TI_BANK_LINE        (16384)
+#define TI_EFFECTS_BLOCK    (256)
 
 typedef struct {
     double b0, b1, b2, a1, a2;
@@ -88,8 +90,10 @@ typedef struct {
     double    chorusLfo;
     float     chorusLine[2][TI_CHORUS_LINE];
     uint32_t  chorusAt;
-    double    chorusDelay, chorusSwing;   // notes §13: glided toward the bytes' values, so a modulated step does not zipper
+    double    chorusDelay, chorusSwing; // notes §13: glided toward the bytes' values, so a modulated step does not zipper
     bool      chorusGliding;
+    tTiChorus chorusType;               // notes §26: the types after Classic
+    uint8_t   chorusWas;
     // notes §25: the other modulated effects' settings, glided per sample from their per-block bytes
     double    phaserNow[5];    // mix, depth, frequency, feedback, spread - as bytes
     double    delayNow[6];     // wet, dry, feedback, left and right taps in samples, Colour's q
@@ -106,6 +110,9 @@ typedef struct {
     bool      phaserGliding, delayGliding, verbGliding;
     double    volume;          // notes §2: Patch Volume at the end of the last block
     bool      volumeSet;
+    bool      past;            // voices notes §45: what comes in is heard beside the effects, which only ring out
+    float     aside[2][TI_EFFECTS_BLOCK];
+    bool      fromVolume;      // voices notes §45: the chain is joined at the volume, past the filter bank and distortion
 } tTiEffects;
 
 #define TI_DIST_CURVES    (25)

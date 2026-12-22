@@ -150,8 +150,8 @@ Master, A from 420 to 460 Hz, 440 at first; and Tune, the instrument's own fine 
 
 ## 15. VCF ENV
 
-The SH-101 has one envelope, for the VCA and the VCF together. VCF ENV is ours: Shared (the default) is the
-instrument; Own gives the VCF an ADSR of its own (sh101Circuit.md §21), A 0, D 4, S 6, R 2 at first, and leaves the
+The SH-101 has one envelope, for the VCA and the VCF together. VCF ENV is ours: Shared is the
+instrument; Own (the default since 2026-12-21, owner) gives the VCF an ADSR of its own (sh101Circuit.md §21), A 0, D 4, S 6, R 2 at first, and leaves the
 instrument's for the VCA and the pulse width.
 
 ## 16. Scatter

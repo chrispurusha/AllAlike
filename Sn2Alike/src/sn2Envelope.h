@@ -45,11 +45,12 @@ typedef struct {
 
 typedef struct {
     tSn2EnvStage stage;
-    double       level;   // 0..1
-    double       waited;  // the delay's clock
-    double       held;    // the hold's clock
-    int          again;   // repeats to go
+    double       level;  // 0..1
+    double       waited; // the delay's clock
+    double       held;   // the hold's clock
+    int          again;  // repeats to go
     uint32_t     sample;
+    double       from;   // notes §10: where this tick set out from
 } tSn2Env;
 
 // The panel's dials: Delay, Attack, Decay, Sustain, Release, Sustain Time and Rate; amplifier: the first envelope

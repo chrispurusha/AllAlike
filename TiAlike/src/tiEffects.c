@@ -38,6 +38,7 @@
 void ti_effects_init(tTiEffects * e, double rate) {
     memset(e, 0, sizeof(*e));
     e->rate          = rate;
+    ti_chorus_init(&e->chorusType, rate);
     e->delayColour   = -1.0;
     e->delaySendDial = -1.0;
     e->delayTime     = -1.0;
@@ -853,12 +854,17 @@ static double chorus_wave(double phase, uint8_t shape) {
 
 // notes §4: a line read at a moving delay, the two sides in antiphase
 static bool chorus_active(const uint8_t * a) {
-    return (a[105] != 0) && (a[103] != 0);
+    return (a[105] != 0) && (a[103] != eTiChorusOff) && !((a[103] > eTiChorusClassic) && (a[103] <= eTiChorusRotary));
 }
 
 #define CHORUS_GLIDE_SECONDS    (0.01)   // notes §13
 
 static void chorus(tTiEffects * e, const uint8_t * a, float * left, float * right, uint32_t frames) {
+    if (ti_chorus_runs(a)) {
+        ti_chorus_render(&e->chorusType, a, left, right, frames);
+        return;
+    }
+
     if (!chorus_active(a)) {
         return;
     }
@@ -1370,7 +1376,7 @@ static void bank(tTiEffects * e, const uint8_t * c, float * left, float * right,
 
 // notes §8: wet by Send, every 16 steps
 static double delay_wet(double send) {
-    static const double kWet[7] = {0.0, 0.059, 0.153, 0.271, 0.437, 0.71, 1.05};
+    static const double kWet[7] = {0.0, 0.0561, 0.1456, 0.2583, 0.4166, 0.6764, 1.002};
     double              p       = fmin(send / 16.0, 5.999);
     int                 i       = (int)p;
 
@@ -1378,12 +1384,12 @@ static double delay_wet(double send) {
 }
 
 // notes §8: the two sides' delays, in samples
-#define DELAY_STEP         (256.0 / 46875.0)   // notes §8: seconds a Delay Time step, classic or tape
-#define DELAY_TEMPO_LAW    (0.9816)
+#define DELAY_STEP       (256.0 / 46875.0)     // notes §8: seconds a Delay Time step, classic or tape
+#define DELAY_LONGEST    (32704.0)             // notes §11: samples, at the instrument's own rates
 
 // notes §11: a whole note, in samples at the current tempo
 static double delay_whole_note(const tTiEffects * e) {
-    return DELAY_TEMPO_LAW * 240.0 * e->rate / ((e->bpm > 1.0) ? e->bpm : 120.0);
+    return 240.0 * e->rate / ((e->bpm > 1.0) ? e->bpm : 120.0);
 }
 
 // notes §11: Delay Clock's and Reverb Clock's note values, in whole notes
@@ -1392,15 +1398,19 @@ static const double kClockDivision[17] = {
     3.0 / 16.0,  3.0 / 8.0, 1.0 / 24.0, 1.0 / 12.0, 1.0 / 6.0, 1.0 / 3.0, 2.0 / 3.0, 3.0 / 4.0
 };
 
-// notes §11: a clock division replaces the Time dial, folded by octaves into the line
-static double delay_clocked(const tTiEffects * e, uint8_t clock) {
-    double longest = 32768.0 * e->rate / 48000.0;
-    double at      = kClockDivision[(clock <= 16) ? clock : 0] * delay_whole_note(e);
+// notes §11: a time too long for the line, halved until it fits
+static double delay_fold(const tTiEffects * e, double at) {
+    double longest = DELAY_LONGEST * e->rate / fmin(e->rate, 48000.0);
 
     while (at > longest) {
         at *= 0.5;
     }
     return at;
+}
+
+// notes §11: a clock division replaces the Time dial
+static double delay_clocked(const tTiEffects * e, uint8_t clock) {
+    return delay_fold(e, kClockDivision[(clock <= 16) ? clock : 0] * delay_whole_note(e));
 }
 
 double ti_delay_seconds(double time, bool tape) {
@@ -1429,11 +1439,12 @@ static void delay_times(const tTiEffects * e, const uint8_t * a, const uint8_t *
     if ((mode >= 2) && (mode <= 5)) {
         *right = base * kRatio[mode - 2];
     } else if (mode >= 6) {
-        const int * p         = kPattern[(mode <= 22) ? (mode - 6) : 0];
-        double      sixteenth = delay_whole_note(e) / 16.0;
+        const int * p    = kPattern[(mode <= 22) ? (mode - 6) : 0];
+        double      most = fmax(p[0], p[1]);
 
-        *left  = p[0] * sixteenth;
-        *right = p[1] * sixteenth;
+        *whole = delay_fold(e, most * delay_whole_note(e) / 16.0);   // notes §8: both sides fold together
+        *left  = *whole * p[0] / most;
+        *right = *whole * p[1] / most;
     }
 }
 
@@ -1531,10 +1542,10 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
     }
     double  send      = a[113];
     double  wet       = delay_wet(send);
-    double  dial      = (e->delaySendDial >= 0.0) ? e->delaySendDial : send; // notes §8: the matrix moves what goes in, not the dry
-    double  dry       = (dial <= 96.0) ? 1.0 : ((127.0 - dial) / 31.0);
-    bool    tape      = (c[10] >= 1) && (c[10] <= 3);                        // notes §8b
-    double  feedback  = tape ? (a[115] / 64.0) : (0.00772 * a[115]);
+    double  dial      = (e->delaySendDial >= 0.0) ? e->delaySendDial : send;                       // notes §8: the matrix moves what goes in, not the dry
+    double  dry       = (dial <= 95.0) ? 1.0 : (((dial >= 127.0) ? -1.0 : (127.0 - dial)) / 32.0); // 127 counts as 128
+    bool    tape      = (c[10] >= 1) && (c[10] <= 3);                                              // notes §8b
+    double  feedback  = tape ? (a[115] / 64.0) : (a[115] / 128.0);
     double  at[2], whole;
 
     delay_times(e, a, b, &at[0], &at[1], &whole);
@@ -1926,7 +1937,7 @@ static double verb_predelay(const tTiEffects * e, const uint8_t * c) {
     if ((c[8] == 0) || (c[8] > 16)) {
         return ti_reverb_predelay_seconds(c[7]);
     }
-    double t = kClockDivision[c[8]] * 240.0 / ((e->bpm > 1.0) ? e->bpm : 120.0);   // the tempo as it is: Delay's 0.9816 is the delay's own
+    double t = kClockDivision[c[8]] * 240.0 / ((e->bpm > 1.0) ? e->bpm : 120.0);   // the tempo as it is, as Delay Clock
 
     while (t > VERB_CLOCK_FOLD) {
         t *= 0.5;
@@ -2052,6 +2063,12 @@ static void forget_when_off(tTiEffects * e, const uint8_t * a, const uint8_t * b
         memset(e->chorusLine, 0, sizeof(e->chorusLine));
         e->chorusGliding = false;
     }
+    uint8_t chorus_type = ti_chorus_runs(a) ? a[103] : 0u;
+
+    if (chorus_type != e->chorusWas) {
+        ti_chorus_reset(&e->chorusType);
+        e->chorusWas = chorus_type;
+    }
 
     if (!delay_on && e->wasOn[4]) {
         e->delayGliding = false;
@@ -2078,12 +2095,14 @@ static void forget_when_off(tTiEffects * e, const uint8_t * a, const uint8_t * b
     e->wasOn[3] = chorus_on;
 }
 
-void ti_effects_render(tTiEffects * e, const uint8_t * a, const uint8_t * b, const uint8_t * c, double volume, float * left, float * right, uint32_t frames) {
+static void render(tTiEffects * e, const uint8_t * a, const uint8_t * b, const uint8_t * c, double volume, float * left, float * right, uint32_t frames) {
     forget_when_off(e, a, b, c);
-    bank(e, c, left, right, frames);
-    distort(e, 0, b, c, left, frames);
-    distort(e, 1, b, c, right, frames);
 
+    if (!e->fromVolume) {
+        bank(e, c, left, right, frames);
+        distort(e, 0, b, c, left, frames);
+        distort(e, 1, b, c, right, frames);
+    }
     // notes §2: Patch Volume comes after distortion, sliding across the block
     double from = e->volumeSet ? e->volume : volume;
 
@@ -2097,10 +2116,32 @@ void ti_effects_render(tTiEffects * e, const uint8_t * a, const uint8_t * b, con
     e->volume    = volume;
     e->volumeSet = true;
 
+    if (e->past) {
+        memcpy(e->aside[0], left, frames * sizeof(float));
+        memcpy(e->aside[1], right, frames * sizeof(float));
+        memset(left, 0, frames * sizeof(float));
+        memset(right, 0, frames * sizeof(float));
+    }
     character(e, b, c, left, right, frames);
     phaser(e, b, left, right, frames);
     chorus(e, a, left, right, frames);
     equalise(e, b, left, right, frames);
     delay(e, a, b, c, left, right, frames);
     reverb(e, c, left, right, frames);
+
+    for (uint32_t f = 0; e->past && (f < frames); f++) {
+        left[f]  += e->aside[0][f];
+        right[f] += e->aside[1][f];
+    }
+}
+
+void ti_effects_render(tTiEffects * e, const uint8_t * a, const uint8_t * b, const uint8_t * c, double volume, float * left, float * right, uint32_t frames) {
+    uint32_t done = 0;
+
+    // voices notes §45: passing by, in pieces the side buffers hold
+    while (e->past && ((frames - done) > TI_EFFECTS_BLOCK)) {
+        render(e, a, b, c, volume, left + done, right + done, TI_EFFECTS_BLOCK);
+        done += TI_EFFECTS_BLOCK;
+    }
+    render(e, a, b, c, volume, left + done, right + done, frames - done);
 }

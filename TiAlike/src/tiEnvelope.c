@@ -29,6 +29,7 @@
 
 // notes §7: Fixed - the curves' points as words, the update every 16 samples, the level's marks
 #define WORD                (8388608)          // 2^23, a word's full scale
+#define WORD_LOW            (0xFFFFFF)         // notes §8: the half below it
 #define UPDATE_SAMPLES      (16u)
 #define START_WORD          (0x1000)
 #define ATTACK_TOP_WORD     (0x7f0000)
@@ -416,5 +417,58 @@ double ti_env_next(tTiEnv * env, const tTiEnvShape * shape) {
         env->started = true;
     }
     env->level = env->from + ((env->to - env->from) * (double)(env->count + 1) / (double)UPDATE_SAMPLES);
+    return env->level;
+}
+
+// notes §8: one update - the peak lets go, the smoothed level follows it, and the envelope takes its own step on the same word
+static double follow_update(tTiEnv * env, tTiFollower * f, const tTiEnvShape * shape, bool exact) {
+    int64_t was    = env->acc >> 24;
+    int64_t low    = env->acc & WORD_LOW;
+    int64_t attack = (8 * shape->attackRate > (WORD - 1)) ? (WORD - 1) : (8 * shape->attackRate);
+
+    was        = (f->peak > was) ? f->peak : was;
+    f->peak    = 0;
+    int64_t hi     = was + word_mul(was, shape->decayRate, 24);
+
+    f->smooth += word_mul(was - f->smooth, attack, 24);
+    f->smooth  = (f->smooth > was) ? was : f->smooth;
+    double  e      = (double)f->smooth / WORD;
+
+    // the envelope's step: its level's low word is where the instrument keeps the smoothed level
+    env->acc   = (hi << 24) | (exact ? (f->smooth & WORD_LOW) : low);
+
+    if ((env->stage != eTiEnvRelease) || (env->acc > 0)) {
+        update_fixed(env, shape);
+    }
+
+    if (exact) {
+        int64_t back = env->acc & WORD_LOW;
+
+        f->smooth = (back >= WORD) ? (back - (2 * WORD)) : back;
+    }
+    double  s      = (double)shape->sustainWord / WORD;
+
+    return fmin(2.0 * e * (s + 0.125), 1.0);
+}
+
+double ti_env_follow(tTiEnv * env, tTiFollower * f, const tTiEnvShape * shape, const float * in, uint32_t frames, bool exact) {
+    for (uint32_t i = 0; i < frames; i++) {
+        f->sum += fabs((double)in[i]);
+
+        if ((++f->count & 7u) == 0u) {
+            int64_t group = llround(fmin(f->sum / 8.0, 1.0) * (WORD - 1));
+
+            f->peak = (group > f->peak) ? group : f->peak;
+            f->sum  = 0.0;
+        }
+
+        if (f->count >= UPDATE_SAMPLES) {
+            f->count   = 0u;
+            env->level = follow_update(env, f, shape, exact);
+            env->raw   = (double)(env->acc >> 24) / WORD;
+            env->from  = env->to = env->raw;
+        }
+    }
+
     return env->level;
 }

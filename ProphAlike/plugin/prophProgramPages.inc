@@ -6,6 +6,7 @@ static const char *const kN_ProgramCategory[] = {"HardLeed", "SoftLeed", "SynthB
 static const char *const kN_UserCategory[] = {"HardLeed", "SoftLeed", "SynthBss", "RealBass", "GtrPluck", "Brass", "Reed", "Wind", "Bell", "Keyboard", "Perc", "Motion", "SFX/etc.", "Arpeggio", "UserGrp1", "UserGrp2"};
 static const char *const kN_OscillatorMode[] = {"SOLO"};
 static const char *const kN_Hold[] = {"OFF", "ON"};   // prophVoices notes §42
+static const char *const kN_ScaleType[] = {"EQUAL", "PURE MAJ", "PURE MIN", "ARABIC", "PYTHAG", "WERCK", "KIRN", "SLENDRO", "PELOG", "USER 1", "USER 2"};   // prophVoices notes §39
 static const char *const kN_KeyPriority[] = {"LAST", "HIGH", "LOW"};   // prophVoices notes §42
 static const char *const kN_PitchBenderStep[] = {"OFF", "1/8", "1/4", "1/2", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"};   // prophVoices notes §36
 static const char *const kN_TriggerModeRetriggerVelocityControl[] = {"MULTI", "SINGLE", "VELOCITY"};
@@ -1403,7 +1404,7 @@ static const tProphControl kC_COMMON_0[] = {
     {kProphPThresholdVelocity, "Thr Vel", eSynthLibControlDial, 126, 1.0, 1.0, NULL, NULL, {0, 0, 0}},
     {kProphPAboveBelow, "Abv/Blw", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kN_AboveBelow, {0, 0, 0}},
     {kProphPScaleKey, "Key", eSynthLibControlChoice, 11, 0.0, 1.0, NULL, kN_ScaleKey, {0, 0, 0}},
-    {kProphPScaleType, "Scale", eSynthLibControlDial, 15, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kProphPScaleType, "Scale", eSynthLibControlChoice, 10, 0.0, 1.0, NULL, kN_ScaleType, {0, 0, 0}},
     {kProphPRandomPitchIntensity, "Random", eSynthLibControlDial, 99, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tProphControl kC_COMMON_1[] = {

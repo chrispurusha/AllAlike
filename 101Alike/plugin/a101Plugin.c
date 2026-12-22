@@ -1369,6 +1369,10 @@ static const tMseqTab    kTab = {
 static void draw_before(void * user) {   // notes §11
     sllv_draw(&((t101 *)user)->levels, "101Alike", A101_CANVAS_W);
     slpb_draw(user);
+
+    if (synthlib_panel_ui_page() == SEQ_PAGE) {   // under the pattern
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 302.0}, {A101_CANVAS_W - 32.0, 222.0}}, NULL, (tRgb)RGB_WHITE);
+    }
 }
 
 static bool press_top(void * user, tCoord at) {
@@ -1455,16 +1459,18 @@ static bool panel_lit(void * user, uint32_t id, const double * v) {   // notes �
 }
 
 static const tSynthLibPanelUi gPanelUi = {
-    .product     = "101Alike",
-    .canvasWidth = A101_CANVAS_W,
-    .tabsTop     = TAB_Y,
-    .sectionsTop = PAGE_Y,
-    .paramCount  = kParamCount,
-    .pages       = kPages,
-    .pageCount   = COUNT(kPages),
-    .menuBar     = gA101MenuBar,
-    .tick        = a101_update_tick,
-    .hooks       = {
+    .product      = "101Alike",
+    .canvasWidth  = A101_CANVAS_W,
+    .tabsTop      = TAB_Y,
+    .sectionsTop  = PAGE_Y,
+    .cards        = true,
+    .tabsAsTitled = true,
+    .paramCount   = kParamCount,
+    .pages        = kPages,
+    .pageCount    = COUNT(kPages),
+    .menuBar      = gA101MenuBar,
+    .tick         = a101_update_tick,
+    .hooks        = {
         .units          = a101_panel_units,
         .lit            = panel_lit,
         .drawBefore     = draw_before,
@@ -1540,6 +1546,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .isInstrument       = true,
     .wantsMidiIn        = true,   // without it Live refuses an instrument: "no valid event input bus"
     .wantsTransport     = true,   // notes §6, §10: the sequencer and the arpeggio follow the host
+    .wantsBypass        = true,
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = NULL,
     .numInputs          =                             0,

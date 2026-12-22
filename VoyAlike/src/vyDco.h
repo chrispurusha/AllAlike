@@ -58,6 +58,10 @@ typedef struct {
     bool        voyager;       // notes §13: the Voyager's Wave from vyVco, in place of the shape
     tVyVcoShape vco;           // the cycle, from the Wave
     double      lastOut;       // the last sample given
+    bool        syncNext;      // notes §16: a master's edge comes before the next sample but one
+    bool        syncJust;      // and came just before this one
+    double      syncSince;     // samples from it to the sample after it, 0-1
+    double      syncTail;
 } tVyDco;
 
 int32_t vy_pitch_from_midi_note(double note);
@@ -67,6 +71,7 @@ double vy_dco_pulse_fraction(int32_t width);   // notes §4: of the cycle the pu
 void vy_dco_set(tVyDco * dco, int32_t pitch, int32_t width, tVyShape shape, double sampleRate);
 float vy_dco_next(tVyDco * dco);
 void vy_dco_restart(tVyDco * dco);                    // the master's edge: start a new cycle now
+void vy_dco_sync(tVyDco * dco, double since);         // notes §16: before vy_dco_next(), the Voyager's 1-2 Sync
 void vy_dco_reset(tVyDco * dco, double phase);        // notes §15: a new note's start, every cycle's state with it
 float vy_dco_gate(const tVyDco * dco, bool halfRate); // notes §9: a 50 % square on its edges, now
 

@@ -755,33 +755,35 @@ void z1_draw_set_mouse(double x, double y) {
 
 // ---- the X-Y pad, on the CONTROL page - z1Params notes §27 ------------------------------------------------
 
-#define PAD_X       (630.0)  // right of the controller sections
-#define PAD_Y       (118.0)
-#define PAD_SIZE    (210.0)
+#define PAD_X       (22.0)   // on a card under the controller sections
+#define PAD_Y       (431.0)
+#define PAD_W       (816.0)
+#define PAD_SIZE    (164.0)
 #define PAD_DOT     (6.0)
 
-static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_SIZE, PAD_SIZE}};
+static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_W, PAD_SIZE}};
 static bool             gPadHeld = false;
 
 static bool on_pad_page(void);
 
-static double pad_fraction(double at, double from) {
-    return fmin(1.0, fmax(0.0, (at - from) / PAD_SIZE));
+static double pad_fraction(double at, double from, double size) {
+    return fmin(1.0, fmax(0.0, (at - from) / size));
 }
 
 static void draw_pad(void) {
     double x = gValue[kZ1ParamPadX], y = gValue[kZ1ParamPadY];
-    tCoord mid = {PAD_X + (PAD_SIZE / 2.0), PAD_Y + (PAD_SIZE / 2.0)};
-    tCoord dot = {PAD_X + (x * PAD_SIZE), PAD_Y + ((1.0 - y) * PAD_SIZE)};
+    tCoord mid = {PAD_X + (PAD_W / 2.0), PAD_Y + (PAD_SIZE / 2.0)};
+    tCoord dot = {PAD_X + (x * PAD_W), PAD_Y + ((1.0 - y) * PAD_SIZE)};
 
+    synthlib_panel_ui_draw_card((tRectangle){{MARGIN_X, PAD_Y - 23.0}, {Z1_CANVAS_W - (2.0 * MARGIN_X), PAD_SIZE + 29.0}}, "PAD", (tRgb)RGB_SECTION_CONTROL);
     set_rgb_colour((tRgb){0.12, 0.13, 0.15});
     render_rectangle(mainArea, kPad);
     set_rgb_colour((tRgb)RGB_GREY_3);
     render_line(mainArea, (tCoord){mid.x, PAD_Y}, (tCoord){mid.x, PAD_Y + PAD_SIZE}, 1.0);
-    render_line(mainArea, (tCoord){PAD_X, mid.y}, (tCoord){PAD_X + PAD_SIZE, mid.y}, 1.0);
+    render_line(mainArea, (tCoord){PAD_X, mid.y}, (tCoord){PAD_X + PAD_W, mid.y}, 1.0);
     set_rgb_colour((tRgb)RGB_GREY_5);
     render_line(mainArea, (tCoord){dot.x, PAD_Y}, (tCoord){dot.x, PAD_Y + PAD_SIZE}, 1.0);
-    render_line(mainArea, (tCoord){PAD_X, dot.y}, (tCoord){PAD_X + PAD_SIZE, dot.y}, 1.0);
+    render_line(mainArea, (tCoord){PAD_X, dot.y}, (tCoord){PAD_X + PAD_W, dot.y}, 1.0);
     set_rgb_colour(gPadHeld ? (tRgb)RGB_WHITE : (tRgb){0.45, 0.65, 0.75});
     render_circle_part(mainArea, dot, PAD_DOT, 16, 0, 16);
 }
@@ -801,8 +803,8 @@ bool z1_draw_pad_held(void) {
 
 void z1_draw_pad_drag(void * user, double x, double y) {
     if (gPadHeld) {
-        synthlib_panel_ui_edit(user, kZ1ParamPadX, pad_fraction(x, PAD_X));
-        synthlib_panel_ui_edit(user, kZ1ParamPadY, 1.0 - pad_fraction(y, PAD_Y));
+        synthlib_panel_ui_edit(user, kZ1ParamPadX, pad_fraction(x, PAD_X, PAD_W));
+        synthlib_panel_ui_edit(user, kZ1ParamPadY, 1.0 - pad_fraction(y, PAD_Y, PAD_SIZE));
     }
 }
 
@@ -1016,6 +1018,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = Z1_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kZ1ParamCount,
     .envSeconds  = z1_env_view_seconds,
     .envLevel    = z1_env_view_level,

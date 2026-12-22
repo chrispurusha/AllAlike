@@ -259,3 +259,15 @@ the noise generator (§15) steps every eighth sub-step, and whenever the phase w
 seed: the Sync Noise Timbre value's top four bits (value & 0x78, as a word), so 16 different waveforms, stepped as the
 manual says. The four sub-samples are averaged, and the output is the last output and the last average, halved.
 Found by blame on 1:18 Albatross (2026-11-20; it played as filtered noise before): score 36.3 -> 2.2.
+
+## 24. Shape on the Saw and the Triangle (instrument, 2026-12-22)
+The Saw has none: Shape 0, 64 and 127 give the same wave on the instrument. On the Triangle it clips. The wave is still
+|p| less |p - c|, c now 1 - Shape instead of 1 (§9), which flattens top and bottom at c: half as high at 64, silent at
+127. The correction still goes to the corner nearest a wrap only, so two of the four corners stay sharp, as the
+instrument's do. Whatever modulates Shape moves it. Harmonics within 0.1 dB at A3 for Shape 32-126, and aliases within
+1 dB at C6 and C7.
+
+## 25. A phase that runs backwards (2026-12-22)
+Osc Mod can make the increment negative, and a synced restart can land past the top. A phase word wraps by itself; the
+floating-point path wrapped only at the top, so the phase ran away and the wave with it: 28 of the 1010 factory
+programs played up to 17 dB off the fixed-point path. Both ends wrap now, and the modulated increment as well.

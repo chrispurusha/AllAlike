@@ -212,6 +212,8 @@ static void action_panel_help(int index) {
                "Same Note (PLUG-IN, GLOBAL page): Piano, the default, gives a key struck again its own voice back, as a piano's "
                "damper does - the better choice with a sustain pedal, where repeated notes would otherwise pile up and use every "
                "voice. Stack lets each strike ring on and takes another voice.\n\n"
+               "Osc Reset (PLUG-IN, GLOBAL page): On starts every new note's oscillators at the same phase, a voice still sounding too, "
+               "for a bass that starts the same each time. Off, the default, is as the instrument.\n\n"
                "Anti-alias (PLUG-IN, GLOBAL page): On, the default, keeps the oscillators clean - no tones folding back from above "
                "the top of the audio band. Off plays them as the instrument makes them, aliases included, for its grittier top end, "
                "most of all at a high Soften.\n\n"

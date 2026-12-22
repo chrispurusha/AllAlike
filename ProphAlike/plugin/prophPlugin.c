@@ -72,6 +72,7 @@ static const uint8_t gControllerUid[16] = {0x1B, 0xA4, 0x4D, 0x94, 0xB8, 0x7D, 0
 #define DEFAULT_TEMPO            (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S              (1.5)
 #define HOST_CEILING             (0.97675f)
+#define TAIL_DROP_FRAMES         (240u)    // notes §18: 5 ms at the engine's rate
 #define HOST_CHUNK               (256u)
 #define TAIL_FLOOR               (1.0e-5f) // notes §18: -100 dB
 #define TAIL_HOLD_SECONDS        (3.0)     // notes §18: that quiet for this long, delay gaps included
@@ -139,10 +140,12 @@ typedef struct {
     double             hwFollowedAt;   // hardware notes §5: when the instrument's own edit last came in
     double             hwSentAt;
     uint8_t            hwLast[PROPH_SINGLE_LENGTH];
-    _Atomic bool       startPreset;  // notes: a new instance plays A000
-    _Atomic int        wantPreset;   // a program change waiting for the fade
-    _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tProphVoices *     tailVoices;   // notes §18: the last sound, playing out beside the new one
+    uint8_t            knobAt[PROPH_KNOBS]; // notes §26: where each performance knob last acted, 0-127
+    bool               knobMoved[PROPH_KNOBS];
+    _Atomic bool       startPreset;         // notes: a new instance plays A000
+    _Atomic int        wantPreset;          // a program change waiting for the fade
+    _Atomic bool       clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tProphVoices *     tailVoices;          // notes §18: the last sound, playing out beside the new one
     tProphEffects      tailEffects;
     tProphSound        tailSound, lastSound;
     tProphEffectsSound tailFx, lastFx;
@@ -150,6 +153,9 @@ typedef struct {
     tProphFxSound      tailFxSound, lastFxSound;
     tProphFxSources    tailFxSources, lastFxSources;
     double             tailGain, lastGain;
+    float              tailChord, lastChord;                               // notes §22: the headroom it was heard with
+    float              dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES];   // notes §18: a replaced tail's last 5 ms
+    uint32_t           dropAt, dropCount;
     bool               tailOn, haveLast;
     uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
     uint32_t           outQuiet;     // notes §21: host frames the output has been silent
@@ -181,6 +187,17 @@ static float voices_headroom(const tProphPlugin * t) {
 
 static void arp_refresh(tProphPlugin * t, bool tellHost);
 
+static uint8_t knob_position(const tProphPlugin * t, int knob) {
+    return (uint8_t)lround(t->values[kProphPPENob1Value + knob] * 127.0);
+}
+
+// notes §26: the knobs taken as they stand, not as turned
+static void knobs_settle(tProphPlugin * t) {
+    for (int k = 0; k < PROPH_KNOBS; k++) {
+        t->knobAt[k] = knob_position(t, k);
+    }
+}
+
 static void * proph_create(const tSynthLibPluginDesc * desc) {
     tProphPlugin * t = (tProphPlugin *)calloc(1, sizeof(tProphPlugin));
 
@@ -193,6 +210,8 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     for (uint32_t i = 0; i < kProphParamCount; i++) {
         t->values[i] = gProphParams[i].defaultNormalized;
     }
+
+    knobs_settle(t);
 
     t->hwLock      = -1;
     synthlib_swap_fade_init(&t->fade);
@@ -233,16 +252,17 @@ static void proph_destroy(void * inst) {
 }
 
 // notes §5: the plug-in's own state, after the parameters
-#define STATE_MAGIC       "TIS1"
-#define STATE_LENGTH      (4 + (PROPH_SINGLE_NAME_LENGTH + 1) + 1 + PROPH_SINGLE_LENGTH + 1024 + 2 + 2)
-#define STATE_WITH_ARP    (STATE_LENGTH + (PROPH_ARP_PATTERNS * PROPH_ARP_RECORD)) // notes §23: the patterns after, so an older state still reads
+#define STATE_MAGIC         "TIS1"
+#define STATE_LENGTH        (4 + (PROPH_SINGLE_NAME_LENGTH + 1) + 1 + PROPH_SINGLE_LENGTH + 1024 + 2 + 2)
+#define STATE_WITH_ARP      (STATE_LENGTH + (PROPH_ARP_PATTERNS * PROPH_ARP_RECORD)) // notes §23: the patterns after, so an older state still reads
+#define STATE_WITH_KNOBS    (STATE_WITH_ARP + PROPH_KNOBS)                           // notes §26
 
 static size_t proph_get_state(void * inst, void * out, size_t len) {
     tProphPlugin * t = (tProphPlugin *)inst;
     uint8_t *      o = (uint8_t *)out;
 
-    if ((out == NULL) || (len < STATE_WITH_ARP)) {
-        return STATE_WITH_ARP;
+    if ((out == NULL) || (len < STATE_WITH_KNOBS)) {
+        return STATE_WITH_KNOBS;
     }
     memcpy(o, STATE_MAGIC, 4);
     o   += 4;
@@ -258,7 +278,9 @@ static size_t proph_get_state(void * inst, void * out, size_t len) {
     *o++ = (uint8_t)(t->preset >> 8);
     *o++ = (uint8_t)(t->preset & 0xFF);
     memcpy(o, t->arpPatterns, sizeof(t->arpPatterns));
-    return STATE_WITH_ARP;
+    o   += sizeof(t->arpPatterns);
+    memcpy(o, t->knobAt, sizeof(t->knobAt));
+    return STATE_WITH_KNOBS;
 }
 
 static void proph_set_state(void * inst, const void * data, size_t len) {
@@ -290,34 +312,16 @@ static void proph_set_state(void * inst, const void * data, size_t len) {
         memcpy(t->arpPatterns, gProphArpFactory, sizeof(t->arpPatterns));
     }
     arp_refresh(t, true);
+
+    if (len >= STATE_WITH_KNOBS) {
+        memcpy(t->knobAt, d + sizeof(t->arpPatterns), sizeof(t->knobAt));
+    } else {
+        knobs_settle(t);
+    }
 }
 
 static bool tails(const tProphPlugin * t) {
     return t->values[kProphParamTails] >= 0.5;
-}
-
-// notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
-static void tail_take(tProphPlugin * t) {
-    if (!t->haveLast) {
-        return;
-    }
-    tProphVoices * old = t->voices;   // notes §18: handed over, not copied - 19 MB is too much for one audio block
-
-    t->voices        = t->tailVoices;
-    t->tailVoices    = old;
-    proph_voices_all_off(t->voices);
-    proph_voices_carry(t->voices, old);
-    t->tailEffects   = t->effects;
-    t->tailSound     = t->lastSound;
-    t->tailFx        = t->lastFx;
-    t->tailGain      = t->lastGain;
-    t->tailFxState   = t->fx;   // notes §18: moved, not copied - the new sound starts with empty effects
-    t->tailFxSound   = t->lastFxSound;
-    t->tailFxSources = t->lastFxSources;
-    proph_fx_reset(&t->fx);
-    proph_voices_release_all(t->tailVoices, &t->tailSound);
-    t->tailOn        = true;
-    t->tailQuiet     = 0u;
 }
 
 static void fx_modulate(tProphFxSound * fx, const tProphVoices * v, const tProphSound * sound, const tProphFxSources * src);
@@ -325,19 +329,30 @@ static tProphFxSources fx_sources(const tProphPlugin * t);
 
 static void fx_bypass(const tProphPlugin * t, tProphFxSound * fx);
 
-// notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
-static void tail_render(tProphPlugin * t, uint32_t need) {
-    float         peak = 0.0f;
-
+// notes §18: the tail alone, into tailL and tailR
+static void tail_voice(tProphPlugin * t, uint32_t need) {
     memset(t->tailEngine, 0, (size_t)need * sizeof(float));
     proph_voices_render(t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
 
-    tProphFxSound fx   = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
+    tProphFxSound fx = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
 
     fx_modulate(&fx, t->tailVoices, &t->tailSound, &t->tailFxSources);
     fx_bypass(t, &fx);
     proph_fx_process(&t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
+
+    for (uint32_t k = 0; k < need; k++) {
+        t->tailL[k] *= t->tailChord;
+        t->tailR[k] *= t->tailChord;
+    }
+
     proph_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+}
+
+// notes §18: into the engine-rate output, until it has been quiet long enough to be let go
+static void tail_render(tProphPlugin * t, uint32_t need) {
+    float peak = 0.0f;
+
+    tail_voice(t, need);
 
     for (uint32_t k = 0; k < need; k++) {
         t->engineL[k] += t->tailL[k];
@@ -349,6 +364,64 @@ static void tail_render(tProphPlugin * t, uint32_t need) {
     t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * PROPH_ENGINE_HZ));
 }
 
+// notes §18: a tail another is about to replace - its next 5 ms, fading, kept to be played under the new sound
+static void tail_drop(tProphPlugin * t) {
+    if (!t->tailOn) {
+        return;
+    }
+    uint32_t left = t->dropCount - t->dropAt;
+
+    memmove(t->dropL, t->dropL + t->dropAt, left * sizeof(float));   // one dropped less than 5 ms ago plays out too
+    memmove(t->dropR, t->dropR + t->dropAt, left * sizeof(float));
+    memset(t->dropL + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
+    memset(t->dropR + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
+    tail_voice(t, TAIL_DROP_FRAMES);
+
+    for (uint32_t k = 0; k < TAIL_DROP_FRAMES; k++) {
+        float g = 1.0f - ((float)(k + 1) / (float)TAIL_DROP_FRAMES);
+
+        t->dropL[k] += g * t->tailL[k];
+        t->dropR[k] += g * t->tailR[k];
+    }
+
+    t->dropAt    = 0u;
+    t->dropCount = TAIL_DROP_FRAMES;
+}
+
+static void tail_drop_render(tProphPlugin * t, uint32_t need) {
+    for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
+        t->engineL[k] += t->dropL[t->dropAt];
+        t->engineR[k] += t->dropR[t->dropAt];
+    }
+}
+
+// notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
+static void tail_take(tProphPlugin * t) {
+    if (!t->haveLast) {
+        return;
+    }
+    tail_drop(t);
+
+    tProphVoices * old = t->voices;   // notes §18: handed over, not copied - 19 MB is too much for one audio block
+
+    t->voices        = t->tailVoices;
+    t->tailVoices    = old;
+    proph_voices_all_off(t->voices);
+    proph_voices_carry(t->voices, old);
+    t->tailEffects   = t->effects;
+    t->tailSound     = t->lastSound;
+    t->tailFx        = t->lastFx;
+    t->tailGain      = t->lastGain;
+    t->tailChord     = t->lastChord;
+    t->tailFxState   = t->fx;   // notes §18: moved, not copied - the new sound starts with empty effects
+    t->tailFxSound   = t->lastFxSound;
+    t->tailFxSources = t->lastFxSources;
+    proph_fx_reset(&t->fx);
+    proph_voices_release_all(t->tailVoices, &t->tailSound);
+    t->tailOn        = true;
+    t->tailQuiet     = 0u;
+}
+
 // notes §12: voices at their own rate, converted to the host's
 // notes §21: nothing sounding, no tail, and the output silent long enough for any echo to have died
 static bool asleep(const tProphPlugin * t) {
@@ -358,7 +431,7 @@ static bool asleep(const tProphPlugin * t) {
         }
     }
 
-    return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+    return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
 // notes §21
@@ -386,18 +459,18 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
     t->haveLast  = true;
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        proph_effects_reset(&t->effects);  // notes §15
-        proph_voices_all_off(t->voices);   // the old sound's notes stop too, rather than playing on in the new one
-        proph_voices_program_arrived(t->voices, sound);   // voices notes §50
+        proph_effects_reset(&t->effects);        // notes §15
+        proph_voices_all_off(t->voices);         // the old sound's notes stop too, rather than playing on in the new one
+        proph_voices_program_arrived(t->voices); // voices notes §50
     }
 
     while (frames > 0) {
         uint32_t      chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
-        if (asleep(t)) {                                          // notes §21
-            proph_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate);   // voices notes §50
+        if (asleep(t)) {                                                       // notes §21
+            proph_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate); // voices notes §50
             memset(outL, 0, chunk * sizeof(float));
-            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §21: the scope empties rather than holding its last trace
+            synthlib_tap_write(&t->tapVoices, outL, NULL, chunk);              // notes §21: the scope empties rather than holding its last trace
             synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);
 
             if (outR != NULL) {
@@ -430,9 +503,12 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
 
         proph_effects_clamp(&t->effects, t->engineL, t->engineR, need);
 
+        t->lastChord     = chord;
+
         if (t->tailOn) {
             tail_render(t, need);
         }
+        tail_drop_render(t, need);
 
         if (t->effects.clipped) {
             t->effects.clipped = false;
@@ -1264,12 +1340,36 @@ static void arp_block(tProphPlugin * t, uint32_t frames, const tSynthLibTranspor
     t->eventCount = t->arpEventCount;
 }
 
+// notes §26: a knob away from where it last acted has been turned - what it is assigned to moves, for the host too
+static void take_knobs(tProphPlugin * t) {
+    for (int knob = 0; knob < PROPH_KNOBS; knob++) {
+        tProphKnobEdit edits[PROPH_KNOB_PAGES];
+        uint8_t        at    = knob_position(t, knob);
+        bool           moved = (at != t->knobAt[knob]);
+
+        if (moved && t->knobMoved[knob]) {   // seen a block ago too, so not a project half restored
+            uint32_t count = proph_patch_knob(t->values, knob, edits);
+
+            for (uint32_t i = 0; i < count; i++) {
+                if (t->values[edits[i].paramId] != edits[i].normalized) {
+                    t->values[edits[i].paramId] = edits[i].normalized;
+                    synthlib_plugin_param_edited(t, edits[i].paramId, edits[i].normalized);
+                }
+            }
+
+            t->knobAt[knob] = at;
+        }
+        t->knobMoved[knob] = moved;
+    }
+}
+
 static void proph_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                           uint32_t frames, const tSynthLibTransport * transport) {
     tProphPlugin * t      = (tProphPlugin *)inst;
 
     take_start_preset(t);
     take_program_change(t);
+    take_knobs(t);
     double         gain   = proph_volume_gain(t->values[kProphParamVolume]);
     double         master = t->values[kProphParamMaster];
     tProphSound    sound  = make_sound(t);
@@ -1369,6 +1469,13 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
     if (id >= kProphParamCount) {
         return;
     }
+
+    if ((id >= kProphParamKnobCc) && (id < kProphParamKnobCc + PROPH_KNOBS) && (t->values[id] != normalized)) {   // notes §26: the knob's controller
+        uint32_t knob = kProphPPENob1Value + (id - kProphParamKnobCc);
+
+        t->values[knob] = normalized;
+        synthlib_plugin_param_edited(t, knob, normalized);
+    }
     t->values[id] = normalized;
 
     if (id == kProphParamProgram) {
@@ -1428,6 +1535,16 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     long                     step      = lround(value * gProphParams[id].stepCount);
 
     if (proph_arp_text(id, value, out, len)) {
+        return true;
+    }
+
+    if (id == kProphParamMasterTune) {
+        snprintf(out, len, "%ld Hz", 420 + step);
+        return true;
+    }
+
+    if ((id >= kProphParamUserScale0) && (id <= kProphParamUserScale11)) {
+        snprintf(out, len, "%+ld ct", step - 100);
         return true;
     }
 
@@ -1558,6 +1675,7 @@ static void proph_load_single(void * user, const uint8_t * single, const char * 
     }
 
     memcpy(t->base, single, PROPH_SINGLE_LENGTH);
+    knobs_settle(t);
     t->haveBase   = true;
     proph_patch_name(single, t->soundName);
     snprintf(t->patchPath, sizeof(t->patchPath), "%s", path);
@@ -1576,6 +1694,7 @@ static bool proph_save_patch(void * user, const char * path) {
         return false;
     }
     memcpy(t->base, single, PROPH_SINGLE_LENGTH);
+    knobs_settle(t);
     t->haveBase   = true;
     snprintf(t->patchPath, sizeof(t->patchPath), "%s", path);
     t->patchIndex = 0;
@@ -1629,6 +1748,7 @@ static bool proph_store_preset(void * user, int number) {
         return false;
     }
     memcpy(t->base, proph_presets_single(number), PROPH_SINGLE_LENGTH);
+    knobs_settle(t);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -1646,6 +1766,7 @@ static void proph_init_patch(void * user) {
         }
     }
 
+    memset(t->knobAt, 0, sizeof(t->knobAt));   // notes §26: their default
     t->haveBase     = false;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -1684,9 +1805,9 @@ static bool preset_edited(tProphPlugin * t, void * user) {
     return strcmp(name, t->soundName) != 0;
 }
 
-#define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
-#define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
-#define LINK_FOLLOW_SECONDS (1.0)    // hardware notes §5: how long the host has to take an incoming edit
+#define LINK_MIN_SECONDS       (0.5) // notes §14: a whole sound, at most this often
+#define LINK_EXT_SECONDS       (0.2) // the extension after the main message
+#define LINK_FOLLOW_SECONDS    (1.0) // hardware notes §5: how long the host has to take an incoming edit
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
 
@@ -1712,6 +1833,7 @@ static void follow_single(tProphPlugin * t, void * user, const uint8_t single[PR
     }
 
     memcpy(t->base, single, PROPH_SINGLE_LENGTH);
+    knobs_settle(t);
     t->haveBase     = true;
     t->hwSent       = true;
     t->hwFollowedAt = now_seconds();
@@ -1746,11 +1868,11 @@ static void hardware_link(tProphPlugin * t, void * user) {
         }
         return;
     }
+
     if (proph_hardware_follow(proph_hw_port(), device, synthlib_plugin_param_value(user, kProphParamReceiveCc) >= 0.5, single)) {
         follow_single(t, user, single);
         return;
     }
-
     current_single(user, single);
 
     if ((now_seconds() - t->hwFollowedAt) < LINK_FOLLOW_SECONDS) {
@@ -1800,8 +1922,21 @@ static bool limit_display(uint32_t paramId, const double * values, int32_t * ste
     return true;
 }
 
+static bool dial_units(uint32_t id, const double * values, char * out, size_t len) {
+    if (id == kProphParamMasterTune) {
+        snprintf(out, len, "%.0f Hz", 420.0 + (values[id] * 40.0));
+        return true;
+    }
+
+    if ((id >= kProphParamUserScale0) && (id <= kProphParamUserScale11)) {
+        snprintf(out, len, "%+.0f ct", (values[id] * 200.0) - 100.0);
+        return true;
+    }
+    return false;
+}
+
 static void proph_panel_init(void) {
-    proph_draw_init(gProphPages, gProphPageCount, NULL, limit_display);
+    proph_draw_init(gProphPages, gProphPageCount, dial_units, limit_display);
 
     for (uint32_t i = 0; i < kProphParamCount; i++) {
         synthlib_panel_ui_set_default(gProphParams[i].id, gProphParams[i].defaultNormalized);

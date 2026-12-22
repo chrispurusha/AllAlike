@@ -51,15 +51,12 @@ SOURCES=(${SOURCES:#*Hardware.c})
 SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c
-          $SL/audio/synthlibResample.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
+          $SL/audio/synthlibResample.c $SL/audio/synthlibInput.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
 grep -qs '"emuBank.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/src/emuBank.c)   # UltraAlike's banks and SFZ
-# A product's own C++ (OneShot's osStretch.cpp) is compiled apart, with Rubber Band's single-file build when it uses
-# it, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
+grep -qs '"synthlibStretch.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/audio/synthlibStretch.c $SL/audio/synthlibBetween.c $SL/audio/synthlibFft.c)
+# A product's own C++ is compiled apart, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
 CXX_SOURCES=(${(M)SOURCES:#*.cpp})
 SOURCES=(${SOURCES:#*.cpp})
-if (( ${#CXX_SOURCES} > 0 )) && grep -qs "rubberband/" $CXX_SOURCES; then
-    CXX_SOURCES+=($SL/ThirdParty/rubberband/single/RubberBandSingle.cpp)
-fi
 # CHEAPER THAN THE DESKTOP, for the machine's time (2026-12-14): SynthLib's resampler uses a filter half as long and
 # copies straight through when the engine runs at the MPC's own rate (SynthLib synthlibResample notes §2). Which
 # products default Anti-alias to Off is ../do-mpc's table: it saves time in some and costs it in TiAlike.
@@ -69,7 +66,7 @@ VERSION=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
 
 FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
        -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
-       -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include -I$SL/ThirdParty/rubberband
+       -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
        -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
 
@@ -83,7 +80,7 @@ cxx_objects() {
     shift
     for src in $CXX_SOURCES; do
         o=$BUILD/obj/$tag-${${src:t}%.*}.o
-        "$@" -std=gnu++17 ${FLAGS:#-shared} $( [[ $src == $SL/ThirdParty/* ]] && print -- -w ) -c $src -o $o >&2 || return 1
+        "$@" -std=gnu++17 ${FLAGS:#-shared} -c $src -o $o >&2 || return 1
         print -r -- $o
     done
 }
@@ -92,8 +89,7 @@ CXX_LINK=()
 
 echo "==> $PLUGIN_NAME $VERSION: native (for host_sim)"
 NATIVE_CXX=($(cxx_objects native clang++))
-clang -std=gnu11 $FLAGS -dynamiclib -o $BUILD/native/$SLUG.dylib $SOURCES $NATIVE_CXX $CXX_LINK \
-    $( (( ${#CXX_SOURCES} > 0 )) && print -- -framework Accelerate )   # Rubber Band on a Mac takes Apple's FFT
+clang -std=gnu11 $FLAGS -dynamiclib -o $BUILD/native/$SLUG.dylib $SOURCES $NATIVE_CXX $CXX_LINK
 
 # Name, vendor and id as the binary reports them, which plugin.json and the folder name must match
 H=$SDK/.sdk-tools/host_sim

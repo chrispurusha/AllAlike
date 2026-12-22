@@ -23,14 +23,18 @@
 #include <stdint.h>
 
 #include "tiArp.h"
+#include "tiAtomizer.h"
 #include "tiEffects.h"
 #include "tiEnvelope.h"
 #include "tiFilter.h"
 #include "tiLfo.h"
 #include "tiOsc.h"
+#include "tiVocoder.h"
+#include "synthlibDeclick.h"
 
-#define TI_MAX_VOICES    (32)
-#define TI_PAGE          (128)
+#define TI_MAX_VOICES      (32)
+#define TI_INPUT_VOICES    (2)    // notes §44b: the pair Static plays the input through, after the keys' voices
+#define TI_PAGE            (128)
 
 // notes §6: how the two filters are put together
 typedef enum {
@@ -75,53 +79,56 @@ typedef enum {
 #define TI_MIDI_CHANNELS    (16)
 
 typedef struct {
-    bool         active;
-    bool         gate;
-    uint8_t      note;
-    uint8_t      channel;     // notes §40: the MIDI channel its note came on
-    double       keyPressure; // notes §40: its key's polyphonic pressure, 0..1
-    float        velocity, releaseVelocity;
-    double       pitch;       // semitones, gliding to note
-    double       glideFrom;   // notes §10: where the glide started, which sets its straight-line part
-    double       glideClock;  // notes §10: seconds since the glide's last step
-    double       phase[3], subPhase;
-    double       index[2];    // notes §31: the wavetable Index each oscillator last played, ramped from
-    bool         indexSet;
-    double       hyper[2][TI_HYPER_SAWS];
-    bool         hyperOdd[2][TI_HYPER_SAWS];    // tiOsc notes §4a: which half of its sub square each saw is in
-    double       twin[2][2];                    // notes §28: Wave PWM's two detuned copies of Osc 1 and Osc 2
-    double       grain[2][3];                   // notes §29: the Complex models' half-rate phase and two drifts
-    tTiOscPoints points[3];                     // tiOsc notes §9: Anti-alias off, Osc 1, 2 and 3
-    tTiOscPoints hyperPoints[2][TI_HYPER_SAWS]; // tiOsc notes §9: the same for each HyperSaw saw
-    double       detune, pan;                   // unison's offsets
-    double       place;                         // 0 at the centre of a stack, 1 at its edge
-    double       stack;                         // -1..1 across a unison stack, signed
-    double       fmHeld;                        // notes §14c: synced, the FM depth Osc 1's cycle started with
-    bool         fmHeldSet;
-    double       out[4];                        // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
-    bool         outSet;
-    double       noiseState;
-    uint32_t     noise;
-    double       emphasisLast[2];           // notes §7h: the Classic part's previous sample, each filter's side
-    double       random;
-    double       drift, driftStep;          // notes §7a: Osc 2 Detune's triangle, -1..1, and its step per second
-    uint32_t     driftSeed;
-    double       ringDc;
-    double       lfoFmRaw;             // LFO 2's word for the FM route, kept for FM Mode 0 on a Wavetable Osc 2
-    double       satState[3];          // [2]: notes §17a, the Rectifier's DC blocker already settled
-    double       punchLeft;            // samples
-    double       punchSign;
-    double       syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample
-    bool         syncJust;             // the restart came at the end of the last sample
-    bool         syncPlace;            // notes §7g: synced, the first sample places Osc 2 where a restart would
-    tTiEnv       amp, filterEnv, env3, env4;
-    double       filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
-    bool         filtGainSet;
-    tTiLfo       lfo[3];
-    double       lfo3Fade;                 // notes §37a: LFO 3's fade-in, from -1/8 up to 1
-    double       pitchFixed[2];            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
-    tTiFilter    filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
-    uint64_t     started;                  // for stealing the oldest
+    bool             active;
+    bool             gate;
+    uint8_t          note;
+    uint8_t          channel;     // notes §40: the MIDI channel its note came on
+    double           keyPressure; // notes §40: its key's polyphonic pressure, 0..1
+    float            velocity, releaseVelocity;
+    double           pitch;       // semitones, gliding to note
+    double           glideFrom;   // notes §10: where the glide started, which sets its straight-line part
+    double           glideClock;  // notes §10: seconds since the glide's last step
+    double           phase[3], subPhase;
+    double           index[2];    // notes §31: the wavetable Index each oscillator last played, ramped from
+    bool             indexSet;
+    double           hyper[2][TI_HYPER_SAWS];
+    bool             hyperOdd[2][TI_HYPER_SAWS];    // tiOsc notes §4a: which half of its sub square each saw is in
+    double           twin[2][2];                    // notes §28: Wave PWM's two detuned copies of Osc 1 and Osc 2
+    double           grain[2][3];                   // notes §29: the Complex models' half-rate phase and two drifts
+    tTiOscPoints     points[3];                     // tiOsc notes §9: Anti-alias off, Osc 1, 2 and 3
+    tTiOscPoints     hyperPoints[2][TI_HYPER_SAWS]; // tiOsc notes §9: the same for each HyperSaw saw
+    double           detune, pan;                   // unison's offsets
+    double           place;                         // 0 at the centre of a stack, 1 at its edge
+    double           stack;                         // -1..1 across a unison stack, signed
+    double           fmHeld;                        // notes §14c: synced, the FM depth Osc 1's cycle started with
+    bool             fmHeldSet;
+    double           out[4];                        // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
+    bool             outSet;
+    double           noiseState;
+    uint32_t         noise;
+    double           emphasisLast[2];       // notes §7h: the Classic part's previous sample, each filter's side
+    double           random;
+    double           drift, driftStep;      // notes §7a: Osc 2 Detune's triangle, -1..1, and its step per second
+    uint32_t         driftSeed;
+    double           ringDc;
+    double           lfoFmRaw;             // LFO 2's word for the FM route, kept for FM Mode 0 on a Wavetable Osc 2
+    double           satState[3];          // [2]: notes §17a, the Rectifier's DC blocker already settled
+    double           punchLeft;            // samples
+    double           punchSign;
+    double           syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample
+    bool             syncJust;             // the restart came at the end of the last sample
+    bool             syncPlace;            // notes §7g: synced, the first sample places Osc 2 where a restart would
+    tTiEnv           amp, filterEnv, env3, env4;
+    bool             steady;               // voices notes §44b: Static's own, its level already the whole of its gain
+    tTiFollower      follower;             // tiEnvelope notes §8
+    double           filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
+    bool             filtGainSet;
+    tTiLfo           lfo[3];
+    double           lfo3Fade;                 // notes §37a: LFO 3's fade-in, from -1/8 up to 1
+    double           pitchFixed[2];            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
+    tTiFilter        filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
+    uint64_t         started;                  // for stealing the oldest
+    tSynthLibDeclick click[4];                 // notes §47: Osc Reset's jumps - Osc 1, 2, 3 and the sub
 } tTiVoice;
 
 // A Single as the voices read it: pages A, B and C (notes §3)
@@ -137,7 +144,7 @@ typedef struct {
 } tTiSmooth;
 
 typedef struct {
-    tTiVoice        voice[TI_MAX_VOICES];
+    tTiVoice        voice[TI_MAX_VOICES + TI_INPUT_VOICES];
     tTiSmooth       cutoff, resonance, cutoff2, resonance2, balance;
     tTiLfo          monoLfo[3];
     uint32_t        limit;        // 1..TI_MAX_VOICES (design §1: the instance's voice limit)
@@ -165,17 +172,23 @@ typedef struct {
     int             lastNote;
     bool            legatoNow;                     // the note being started follows a held key (mono)
     bool            fixedPoint;                    // notes §19: the arithmetic the instrument uses
+    double          masterTune;                    // notes §43: semitones, every oscillator
     bool            antiAlias;                     // tiOsc notes §9: off plays the instrument's own aliases
     bool            piano;                         // notes §34: Same Note Piano
     tTiPressureMode pressureMode;                  // notes §40
+    bool            oscReset;                      // notes §47: a new note starts every oscillator at one phase
     bool            pressureOff;                   // notes §40: Aftertouch Off, every pressure reads 0
     uint8_t         noteChannel;                   // notes §40: the channel of the note being started
     double          mpePressure[TI_MIDI_CHANNELS]; // notes §40: each channel's pressure, 0..1
     double          mpeBend[TI_MIDI_CHANNELS];     // notes §40: each channel's bend, -1..1
     double          dcIn[2], dcOut[2];             // notes §7: the DC blocker on the summed voices, left and right
+    const float *   input[2];                      // notes §44: the side-chain for the block being rendered, or NULL
+    tTiVocoder      vocoder;                       // notes §46
+    double          lfoNow[3];                     // the newest voice's LFOs
     tTiEffects      effects;
     uint32_t        fxQuietFrames;                 // notes §41: how long the effects have heard and made nothing
     tTiSound        sound;                         // as the voices play it: a Quantise-held byte keeps its old value (notes §5)
+    tTiAtomizer     atomizer;                      // notes §45: LAST - a tail leaves its line behind (tiPlugin notes §25)
 } tTiVoices;
 
 // notes §30: the rate the voices run at for a host rate - the host's own if the instrument has it
@@ -214,6 +227,9 @@ double ti_saturate_curve(double x, uint8_t curve, double drive, double unit);
 #ifdef TI_STATE_DUMP
 void ti_voices_tap_mix(const float * l0, const float * r0, const float * l1, const float * r1, uint32_t frames);
 #endif
+// notes §44: the side-chain at the voices' own rate, for the next render alone; NULL is silence
+void ti_voices_set_input(tTiVoices * v, const float * left, const float * right);
+bool ti_sound_uses_input(const tTiSound * s);
 void ti_voices_render(tTiVoices * v, const tTiSound * sound, float * left, float * right, uint32_t frames);
 
 #endif // __TI_VOICES_H__

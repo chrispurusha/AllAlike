@@ -35,7 +35,9 @@ void sn2_voices_init(tSn2Voices * v) {
     v->limit    = 24;
     v->rate     = SN2_ENGINE_HZ;
     v->lastNote = -1;
+    v->level    = -1.0;
     sn2_edge_build(v->edge);
+    sn2_voices_set_clean(v, false);
 
     uint32_t seed = 1;
 
@@ -83,11 +85,23 @@ void sn2_voices_free(tSn2Voices * v) {
 #define FREE_LFO_START    (0.5)                // notes §15: a free LFO restarts half a cycle in when a note finds no voice sounding
 #define VOICE_LEVEL       (1.0162)             // notes §10: an envelope at its top is 127/128, the gain was set without it
 #define ROUTE_STEPS       (131072.0 / 66048.0) // notes §23: dial steps a full source moves Resonance or Soften for each of its amount
+#define LEVEL_GLIDE       (0.25)               // notes §28: the part of the way a sub-block
 #define LFO_TO_LEVEL      (0.5)                // notes §19: an LFO moves a level half as far as the wheel
 #define FM_DEPTH          (1.0 / 256.0)        // notes §18: the change in Osc 3's phase step, a fraction of it, per level squared per unit of modulator
 #define FM_MOST           (0.5)                // notes §18: the step moves by no more than this
 
 static double gCleanFir[SN2_CLEAN_TAPS];   // a windowed sinc, built once - the same for every instance
+
+// notes §29: at four times the rate while Anti-alias is on, where the oscillators are
+static void declick_init(tSn2Voices * v) {
+    for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
+        for (int o = 0; o < SN2_OSCS; o++) {
+            synthlib_declick_init(&v->voice[i].click[o], v->rate * (v->clean ? CLEAN_FACTOR : 1), SYNTHLIB_DECLICK_SECONDS);
+        }
+
+        synthlib_declick_init(&v->voice[i].clickFixed, v->rate, SYNTHLIB_DECLICK_SECONDS);
+    }
+}
 
 void sn2_voices_set_clean(tSn2Voices * v, bool clean) {
     if (gCleanFir[SN2_CLEAN_TAPS / 2] == 0.0) {
@@ -107,6 +121,7 @@ void sn2_voices_set_clean(tSn2Voices * v, bool clean) {
         }
     }
     v->clean = clean;
+    declick_init(v);
 }
 
 void sn2_voices_set_limit(tSn2Voices * v, uint32_t limit) {
@@ -142,7 +157,7 @@ static double glide_heard(const tSn2Voice * vc, const tSn2Sound * sound) {
 }
 
 static void set_pitch(tSn2Voice * vc, const tSn2Sound * sound, double rate) {
-    double note = (double)vc->note + glide_heard(vc, sound);
+    double note = (double)vc->note + glide_heard(vc, sound) + sound->masterTune;
 
     if (sound->unison > 0) {   // notes §24
         note += sn2_unison_cents(sound->unison, vc->which, sound->unisonDetune) / 100.0;
@@ -152,6 +167,8 @@ static void set_pitch(tSn2Voice * vc, const tSn2Sound * sound, double rate) {
         vc->increment[o] = osc_increment(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o], rate);
     }
 }
+
+static double velocity_level(double velocity, double amount);
 
 // voices notes §15
 static double next_random(uint32_t * seed) {
@@ -164,8 +181,8 @@ static double next_random(uint32_t * seed) {
     return ((double)x / 2147483648.0) - 1.0;
 }
 
-static void lfo_restart(tSn2Voice * vc, const tSn2Sound * sound) {
-    vc->lfoAge = 0.0;
+static void lfo_restart(const tSn2Voices * v, tSn2Voice * vc, const tSn2Sound * sound) {
+    memset(vc->lfoAge, 0, sizeof(vc->lfoAge));
     memset(vc->lfoValue, 0, sizeof(vc->lfoValue));
 
     for (int l = 0; l < SN2_LFOS; l++) {
@@ -173,6 +190,8 @@ static void lfo_restart(tSn2Voice * vc, const tSn2Sound * sound) {
 
         if (sound->lfo[l].keyed) {
             vc->lfoPhase[l] = 0.0;
+        } else {
+            vc->lfoPhase[l] = v->lfoFree[l];   // notes §28: where it runs on by itself
         }
     }
 }
@@ -211,9 +230,20 @@ static void lfo_advance(tSn2Voices * v, tSn2Voice * vc, const tSn2Sound * sound,
 
     for (int l = 0; l < SN2_LFOS; l++) {
         const tSn2LfoSound * lfo   = &sound->lfo[l];
-        double               phase = lfo->keyed ? vc->lfoPhase[l] : v->lfoFree[l];
-        double               next  = phase + (lfo->hz * seconds);
-        double               fade  = lfo_fade(lfo, vc->lfoAge);
+        double               hz    = lfo->hz;
+        bool                 own   = lfo->keyed || (lfo->speedEnv != 0.0);
+
+        if (lfo->speedEnv != 0.0) {   // notes §28
+            double speed = lfo->speed + (lfo->speedEnv * vc->env[1].level * velocity_level(vc->velocity, sound->env[1].velocity));
+
+            speed = fmax(0.0, speed);
+            hz    = speed * speed * lfo->range;
+        }
+        double               phase = own ? vc->lfoPhase[l] : v->lfoFree[l];
+        double               next  = phase + (hz * seconds);
+        double               fade  = lfo_fade(lfo, vc->lfoAge[l]);
+
+        vc->lfoAge[l]  += seconds;
 
         if (next >= 1.0) {
             next          -= floor(next);
@@ -224,7 +254,7 @@ static void lfo_advance(tSn2Voices * v, tSn2Voice * vc, const tSn2Sound * sound,
 
         if (lfo->soften > 0.0) {   // notes §15: smoothed, the faster the LFO the less
             double steps = seconds * SN2_ENGINE_HZ / SN2_ENV_TICK;
-            double part  = fmin(1.0, 256.0 * lfo->soften * lfo->hz * 2.0 * SN2_ENV_TICK / SN2_ENGINE_HZ);
+            double part  = fmin(1.0, 256.0 * lfo->soften * hz * 2.0 * SN2_ENV_TICK / SN2_ENGINE_HZ);
 
             value = vc->lfoValue[l] + ((value - vc->lfoValue[l]) * (1.0 - pow(1.0 - part, steps)));
         }
@@ -238,8 +268,6 @@ static void lfo_advance(tSn2Voices * v, tSn2Voice * vc, const tSn2Sound * sound,
             width[o]        += value * sound->osc[o].lfoWidth[l];
         }
     }
-
-    vc->lfoAge += seconds;
 }
 
 // voices notes §12
@@ -293,7 +321,8 @@ static void start_fixed(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pic
 
     uint32_t    carried[SN2_LFOS][SN2_TWIN_LFO_WORDS];
     uint32_t    oscs[SN2_TWIN_OSC_WORDS];
-    tSn2Voice * from = pick;   // sn2Twin notes §10: a free LFO runs on from the voice started last
+    bool        runOn = sound->oscsFree && !sound->oscReset; // notes §29
+    tSn2Voice * from  = pick;                                // sn2Twin notes §10: a free LFO runs on from the voice started last
 
     for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
         tSn2Voice * o = &v->voice[i];
@@ -311,9 +340,9 @@ static void start_fixed(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pic
     sn2_twin_note_words(words, note, velocity, pick->glide, pick->which);
     sn2_twin_osc_save(pick->fixed, oscs);
     sn2_twin_voice_clear(pick->fixed);
-    sn2_twin_voice_start(pick->fixed, words, sound->oscsFree);
+    sn2_twin_voice_start(pick->fixed, words, runOn);
 
-    if (sound->oscsFree) {
+    if (runOn) {
         sn2_twin_osc_restore(pick->fixed, oscs);   // sn2Twin notes §11
     }
 
@@ -326,6 +355,96 @@ static void start_fixed(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pic
     pick->quiet = 0;
 }
 
+// notes §8: every oscillator begins where Start Phase says
+static void start_phases(const tSn2Sound * sound, tSn2Voice * vc) {
+    for (int o = 0; o < SN2_OSCS; o++) {
+        vc->phase[o] = (sound->startPhase < 0.5) ? (2.0 * sound->startPhase) : ((2.0 * sound->startPhase) - 2.0);
+    }
+}
+
+// notes §29: Osc Reset - the oscillators start again under a voice still sounding, each jump declicked
+static void reset_phases(const tSn2Sound * sound, tSn2Voice * vc) {
+    start_phases(sound, vc);
+
+    for (int o = 0; o < SN2_OSCS; o++) {
+        vc->window[o] = 1.0;
+        synthlib_declick_mark(&vc->click[o]);
+    }
+
+    synthlib_declick_mark(&vc->clickFixed);
+
+    if (sound->fixedPoint && (vc->fixed != NULL)) {
+        sn2_twin_osc_seed(vc->fixed, vc->phase);
+        sn2_twin_osc_open(vc->fixed);
+    }
+}
+
+// notes §13: the instrument's envelopes run at the velocity's height, so a new velocity is only heard as they move
+static void keep_height(tSn2Env * env, double was, double now, double amount) {
+    double height = velocity_level(now, amount);
+
+    if (height > 0.0) {
+        env->level *= velocity_level(was, amount) / height;
+        env->from  *= velocity_level(was, amount) / height;
+    }
+}
+
+// notes §13: a sounding voice takes a note - nothing is cut, and only what is asked for begins again
+static void play_again(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * vc, uint8_t note, float velocity, unsigned envs, bool held) {
+    bool           delay[SN2_LFOS];
+    tSn2TwinAgain again = {.envs = envs};
+
+    keep_height(&vc->amp, vc->velocity, velocity, sound->ampVelocity);
+
+    for (int e = 0; e < SN2_MOD_ENVS; e++) {
+        keep_height(&vc->env[e], vc->velocity, velocity, sound->env[e].velocity);
+    }
+
+    vc->gate     = true;
+    vc->note     = note;
+    vc->velocity = velocity;
+    vc->started  = ++v->clock;
+    vc->quiet    = 0;
+
+    for (int l = 0; l < SN2_LFOS; l++) {
+        delay[l]         = !held || !sound->lfo[l].single;
+
+        if (sound->lfo[l].keyed) {
+            vc->lfoPhase[l] = 0.0;
+        }
+
+        if (delay[l]) {
+            vc->lfoAge[l] = 0.0;
+        }
+        again.lfo[l]     = sound->lfo[l].keyed;
+        again.delay[l]   = delay[l];
+        again.fadeOut[l] = sound->lfo[l].fadeOut;
+    }
+
+    if ((envs & 1) != 0) {
+        sn2_env_start(&vc->amp, sound->envRepeats[0]);
+    }
+
+    for (int e = 0; e < SN2_MOD_ENVS; e++) {
+        if ((envs & (2u << e)) != 0) {
+            sn2_env_start(&vc->env[e], sound->envRepeats[1 + e]);
+        }
+    }
+
+    if (sound->fixedPoint && (vc->fixed != NULL)) {   // sn2Twin notes §12
+        uint32_t words[SN2_TWIN_WORDS];
+
+        memcpy(words, sound->fixedWords, sizeof(words));
+        sn2_twin_note_words(words, note, velocity, vc->glide, vc->which);
+        sn2_twin_voice_again(vc->fixed, words, &again);
+    }
+
+    if (sound->oscReset && ((envs & 1u) != 0u)) {   // notes §29: not a legato note
+        reset_phases(sound, vc);
+    }
+    set_pitch(vc, sound, v->rate);
+}
+
 static void held_remove(tSn2Voices * v, uint8_t note) {
     for (uint32_t i = 0; i < v->heldCount; i++) {
         if (v->heldNote[i] == note) {
@@ -335,60 +454,6 @@ static void held_remove(tSn2Voices * v, uint8_t note) {
             return;
         }
     }
-}
-
-// voices notes §13: the one voice moves to a note; the envelopes restart unless it is legato over a held note
-static void mono_voice(tSn2Voices * v, const tSn2Sound * sound, uint32_t at, uint8_t note, float velocity) {
-    tSn2Voice * vc      = &v->voice[at];
-    bool        over    = vc->active && vc->gate;
-    bool        restart = !over || !sound->legato;
-
-    vc->active = true;
-    vc->gate   = true;
-    vc->which  = unison_which(sound, at);
-    start_glide(v, sound, vc, note, over);
-    vc->note   = note;
-
-    if (restart) {
-        vc->velocity   = velocity;
-
-        if (!sound->oscsFree) {
-            memset(vc->phase, 0, sizeof(vc->phase));
-            memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
-        }
-        vc->started    = ++v->clock;
-        vc->noiseSeed  = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
-        vc->noiseCount = vc->noiseCount ? vc->noiseCount : (uint32_t)(0x41u + (v->clock * 7919u));
-        start_fixed(v, sound, vc, note, velocity);
-        lfo_restart(vc, sound);
-        sn2_env_start(&vc->amp, sound->envRepeats[0]);
-
-        for (int e = 0; e < SN2_MOD_ENVS; e++) {
-            sn2_env_start(&vc->env[e], sound->envRepeats[1 + e]);
-        }
-
-        if (vc->amp.level <= 0.0) {
-            sn2_filter_reset(&vc->filter);
-        }
-    } else if (sound->fixedPoint && (vc->fixed != NULL)) {   // sn2Twin notes §12: legato
-        uint32_t words[SN2_TWIN_WORDS];
-
-        memcpy(words, sound->fixedWords, sizeof(words));
-        sn2_twin_note_words(words, note, (float)vc->velocity, vc->glide, vc->which);
-        sn2_twin_voice_move(vc->fixed, words);
-    }
-    set_pitch(vc, sound, v->rate);
-}
-
-// voices notes §13, §24: every unison voice moves with the key
-static void mono_play(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, float velocity) {
-    uint32_t n = unison_voices(v, sound);
-
-    for (uint32_t at = 0; at < n; at++) {
-        mono_voice(v, sound, at, note, velocity);
-    }
-
-    v->lastNote = note;
 }
 
 // A key let go: the envelopes release, except a one-shot's (sn2Envelope notes §9)
@@ -422,7 +487,7 @@ static tSn2Voice * choose_voice(tSn2Voices * v, const tSn2Sound * sound, uint8_t
             continue;
         }
 
-        if (sound->piano && vc->active && (vc->note == note)) {
+        if ((sound->piano || sound->sameVoice) && vc->active && (vc->note == note)) {
             r = 4;
         }
 
@@ -436,6 +501,8 @@ static tSn2Voice * choose_voice(tSn2Voices * v, const tSn2Sound * sound, uint8_t
 }
 
 static void poly_voice(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pick, uint8_t note, float velocity) {
+    bool sounding = pick->active;
+
     pick->active     = true;
     pick->gate       = true;
     start_glide(v, sound, pick, note, false);
@@ -447,8 +514,10 @@ static void poly_voice(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pick
     }
 
     // voices notes §8
-    if (!sound->oscsFree) {
-        memset(pick->phase, 0, sizeof(pick->phase));
+    if (sound->oscReset && sounding) {   // notes §29: taken from another note
+        reset_phases(sound, pick);
+    } else if (sound->oscReset || !sound->oscsFree) {
+        start_phases(sound, pick);
         memset(pick->cleanHist, 0, sizeof(pick->cleanHist));   // notes §17: a restarted wave starts its filter clean
     }
     set_pitch(pick, sound, v->rate);
@@ -458,7 +527,7 @@ static void poly_voice(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pick
     start_fixed(v, sound, pick, note, velocity);
     pick->noiseSeed  = pick->noiseSeed ? pick->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
     pick->noiseCount = pick->noiseCount ? pick->noiseCount : (uint32_t)(0x41u + (v->clock * 7919u));
-    lfo_restart(pick, sound);
+    lfo_restart(v, pick, sound);
     sn2_env_start(&pick->amp, sound->envRepeats[0]);
 
     for (int e = 0; e < SN2_MOD_ENVS; e++) {
@@ -468,6 +537,27 @@ static void poly_voice(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pick
     if (pick->amp.level <= 0.0) {
         sn2_filter_reset(&pick->filter);    // a voice starting from silence starts with a quiet filter
     }
+}
+
+// voices notes §13, §24: every unison voice moves with the key
+static void mono_play(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, float velocity) {
+    uint32_t n = unison_voices(v, sound);
+
+    for (uint32_t at = 0; at < n; at++) {
+        tSn2Voice * vc   = &v->voice[at];
+        bool        held = vc->active && vc->gate;
+
+        vc->which = unison_which(sound, at);
+
+        if (vc->active) {   // notes §13: still sounding, held or let go
+            start_glide(v, sound, vc, note, held);
+            play_again(v, sound, vc, note, velocity, held ? sound->triggers : 7u, held);
+        } else {
+            poly_voice(v, sound, vc, note, velocity);
+        }
+    }
+
+    v->lastNote = note;
 }
 
 void sn2_voices_note_on(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, float velocity) {
@@ -487,7 +577,7 @@ void sn2_voices_note_on(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, f
     v->heldCount             = 0;
 
     for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
-        if (!sound->piano && v->voice[i].gate && (v->voice[i].note == note)) {   // notes §21: Stack lets the key's last voices go
+        if (!sound->piano && !sound->sameVoice && v->voice[i].gate && (v->voice[i].note == note)) {   // notes §21: Stack lets the key's last voices go
             let_go(sound, &v->voice[i]);
         }
     }
@@ -496,7 +586,13 @@ void sn2_voices_note_on(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, f
         tSn2Voice * pick = choose_voice(v, sound, note, since);
 
         pick->which = unison_which(sound, at);
-        poly_voice(v, sound, pick, note, velocity);
+
+        if ((sound->piano || sound->sameVoice) && pick->active && (pick->note == note)) {   // notes §21
+            start_glide(v, sound, pick, note, false);
+            play_again(v, sound, pick, note, velocity, sound->piano ? 7u : sound->triggers, !sound->piano);
+        } else {
+            poly_voice(v, sound, pick, note, velocity);
+        }
     }
 
     for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {   // what this key had beyond the voices it takes now
@@ -668,10 +764,12 @@ static void env_shapes(const tSn2Sound * sound, int note, tSn2EnvShape * amp, tS
 }
 
 static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cutoff, double res, const tSn2EnvShape * amp, const tSn2EnvShape * mods,
-                             float * out, uint32_t frames, double gain) {
-    double drive   = sn2_filter_drive_word(sound->overdrive);
-    double bend    = sn2_filter_drive_bend(sound->overdrive);
-    bool   tracked = (sound->envTrack[0] != 64) || (sound->envTrack[1] != 64) || (sound->envTrack[2] != 64);
+                             float * out, uint32_t from, uint32_t frames, double gain) {
+    const float * in1     = (v->input[0] != NULL) ? (v->input[0] + from) : NULL;
+    const float * in2     = (v->input[1] != NULL) ? (v->input[1] + from) : NULL;
+    double        drive   = sn2_filter_drive_word(sound->overdrive);
+    double        bend    = sn2_filter_drive_bend(sound->overdrive);
+    bool          tracked = (sound->envTrack[0] != 64) || (sound->envTrack[1] != 64) || (sound->envTrack[2] != 64);
 
     for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
         tSn2Voice * vc = &v->voice[i];
@@ -691,12 +789,13 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                 bend[o] = sound->bend * sound->osc[o].bendRange;
             }
 
-            sn2_twin_voice_live(vc->fixed, sound->wheel, bend, (sound->tempo > 0.0) ? sound->tempo : 120.0);
+            sn2_twin_voice_live(vc->fixed, sound->fixedWords, sound->wheel, sound->pressure, bend, (sound->tempo > 0.0) ? sound->tempo : 120.0);
 
             for (uint32_t f = 0; f < frames; f++) {
-                double y = sn2_twin_voice_sample(vc->fixed) * FIXED_GAIN;
+                sn2_twin_voice_input(vc->fixed, (in1 != NULL) ? in1[f] : 0.0f, (in2 != NULL) ? in2[f] : 0.0f);
+                double y = synthlib_declick_run(&vc->clickFixed, sn2_twin_voice_sample(vc->fixed) * FIXED_GAIN); // notes §29
 
-                out[f]   += (float)y;   // sn2Twin notes §9: the program's volume is already in the voice's words
+                out[f]   += (float)y;                                                                             // sn2Twin notes §9: the program's volume is already in the voice's words
                 vc->quiet = (vc->gate || (fabs(y) > 1e-6)) ? 0 : (vc->quiet + 1);
             }
 
@@ -748,13 +847,13 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
         tSn2FilterCoeffs     coeffs;
 
         // voices notes §9
-        double               moved                    = (((double)vc->note - 60.0) * sound->tracking) + (sound->wheel * sound->wheelCutoff * ENV_TO_CUTOFF) + lfoCut;
+        double               moved                    = (((double)vc->note - 60.0) * sound->tracking) + (((sound->wheel * sound->wheelCutoff) + (sound->pressure * sound->pressureCutoff)) * ENV_TO_CUTOFF) + lfoCut;
 
         for (int e = 0; e < SN2_MOD_ENVS; e++) {
             moved += source[1 + e] * sound->env[e].amount * ENV_TO_CUTOFF;
         }
 
-        double               resonance                = sound->wheel * sound->wheelResonance; // notes §23
+        double               resonance                = (sound->wheel * sound->wheelResonance) + (sound->pressure * sound->pressureResonance); // notes §23
 
         for (int r = 0; r < 4; r++) {
             resonance += source[1 + r] * sound->resRoute[r];
@@ -827,6 +926,19 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
 
                 bool                 fm3 = fm && (o == 2);   // notes §18: Osc 3 is the one modulated
 
+                if (os->shape >= eTiOscIn1) {   // sn2Osc notes §3: the input is the oscillator, whatever its pitch and window
+                    const float * in = (os->shape == eTiOscIn1) ? in1 : in2;
+
+                    wave[o] = (in != NULL) ? in[f] : 0.0;
+
+                    for (int k = 0; v->clean && (k < CLEAN_FACTOR); k++) {
+                        vc->cleanHist[o][(vc->cleanAt + k) % SN2_CLEAN_TAPS] = wave[o];
+                    }
+
+                    mix    += wave[o] * oscLevel[o];
+                    continue;
+                }
+
                 if ((os->skew != 0.0) && ((f & 3) == 0)) {   // sn2Osc notes §6: as often as the instrument's slow words
                     ratio[o] = sync_now(&vc->stretchMemo[o][1], os, soften[o], syncAt[o], vc->phase[o], vc->increment[o], &stretch[o]);
                 }
@@ -835,7 +947,7 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                     double * h    = vc->cleanHist[o];
 
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
-                        h[(vc->cleanAt + k) % SN2_CLEAN_TAPS] = osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o];
+                        h[(vc->cleanAt + k) % SN2_CLEAN_TAPS] = synthlib_declick_run(&vc->click[o], osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o]);   // notes §29
                         double sub = vc->increment[o];
 
                         if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output
@@ -867,7 +979,7 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
 
                     wave[o] = y;
                 } else {
-                    wave[o]        = osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o];
+                    wave[o]        = synthlib_declick_run(&vc->click[o], osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o]);   // notes §29
                     vc->window[o] -= vc->window[o] * os->windowFall;
                     double inc = vc->increment[o];
 
@@ -908,6 +1020,21 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
     }
 }
 
+void sn2_voices_set_input(tSn2Voices * v, const float * in1, const float * in2) {
+    v->input[0] = in1;
+    v->input[1] = in2;
+}
+
+bool sn2_sound_uses_input(const tSn2Sound * sound) {
+    for (int o = 0; o < SN2_OSCS; o++) {
+        if (sound->osc[o].shape >= eTiOscIn1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uint32_t frames, double gain) {
     if (v->pedal && !sound->pedal) {
         for (uint32_t n = 0; n < 128; n++) {
@@ -931,7 +1058,22 @@ void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uin
         double   cutoff = smooth_advance(&v->cutoff, n);
         double   res    = smooth_advance(&v->resonance, n);
 
-        render_sub_block(v, sound, cutoff, res, &amp, mods, out + done, n, gain);
+        render_sub_block(v, sound, cutoff, res, &amp, mods, out + done, done, n, gain);
+
+        if ((sound->voicesLevel != 1.0) || ((v->level != 1.0) && (v->level >= 0.0))) {   // notes §28
+            double from = (v->level < 0.0) ? sound->voicesLevel : v->level;
+            double to   = from + (LEVEL_GLIDE * (sound->voicesLevel - from));
+
+            to       = (fabs(to - sound->voicesLevel) < 1e-5) ? sound->voicesLevel : to;
+
+            for (uint32_t f = 0; f < n; f++) {
+                out[done + f] *= (float)(from + ((to - from) * (f + 1) / n));
+            }
+
+            v->level = to;
+        } else {
+            v->level = 1.0;
+        }
 
         for (int l = 0; l < SN2_LFOS; l++) {
             v->lfoFree[l] += sound->lfo[l].hz * ((double)n / v->rate);

@@ -101,10 +101,12 @@ int main(int argc, char ** argv) {
     uint32_t          frames = (uint32_t)(atof(argv[5]) * RATE);
     float *           out    = calloc(frames + BLOCK, sizeof(float));
     sn2_controls_sound(values, 120.0, &sound);
-    sound.tempo = 120.0;
+    sound.tempo    = 120.0;
+    sound.oscReset = (getenv("SN2_RESET") != NULL);   // GLOBAL's Osc Reset
     static tSn2Voices voices;
 
     sn2_voices_init(&voices);
+    sn2_voices_set_clean(&voices, getenv("SN2_CLEAN") != NULL);   // GLOBAL's Anti-alias
 
     if (getenv("SN2_TWIN")) {   // Maths FIXED: the voices in the instrument's own words
         sound.fixedPoint = true;

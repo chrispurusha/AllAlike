@@ -42,7 +42,7 @@
 #define NOISE_LEVEL           (0.719)                           // notes §7
 #define SUB_SQUARE            (2.0 / 3.0)                       // notes §7
 #define SUB_TRIANGLE          (2.62)                            // notes §7
-#define SPLIT_GAIN            (1.28 / (1.0 + PAN_HARD))         // notes §6, §13a: 1.28 at a hard-panned side
+#define SPLIT_GAIN            (0.75)                            // notes §6, §13a: the edge of a stack, on each side
 #define OSC3_GAIN             (0.01332)                         // notes §7: of a sine, per step: Volume is a straight line
 #define PAN_HARD              (0.585)                           // notes §7
 #define KEY_CENTRE            (60.0)                            // notes §7
@@ -54,12 +54,22 @@
 #define DRIFT_DEPTH           (0.273)           // notes §7a
 #define DRIFT_RAMP_SECONDS    (128.0 * 0.0058057)
 #define DRIFT_LAST_DIAL       (92.0)
-#define OSC3_DETUNE_FULL      (46.5)            // notes §7b: the depth the curve scales, fitted to reference renders
-#define MOD_DEPTH             (128.0)           // notes §9: full amount, in dial units
-#define KEY_DIAL_PER_SEMI     (1.08)            // notes §11
-#define PITCH_MOD_DEPTH       (128.0)           // notes §9: full amount, in semitones
-#define PITCH_MOD_LIMIT       (48.0)            // notes §24
-#define GLIDE_STEP            (64.0 / 44100.0)  // notes §10: seconds between the glide's steps
+#define OSC3_DETUNE_FULL      (46.5)                    // notes §7b: the depth the curve scales, fitted to reference renders
+#define MOD_DEPTH             (128.0)                   // notes §9: full amount, in dial units
+#define KEY_DIAL_PER_SEMI     (1.08)                    // notes §11
+#define PITCH_MOD_DEPTH       (128.0)                   // notes §9: full amount, in semitones
+#define PITCH_MOD_LIMIT       (48.0)                    // notes §24
+#define GLIDE_STEP            (64.0 / 44100.0)          // notes §10: seconds between the glide's steps
+#define INPUT_UNIT            (-0.4685 / TI_FIXED_UNIT) // notes §44a: a word of the input among the oscillators
+#define INPUT_STATIC          (1.7071)                  // notes §44b
+#define ATOM_GAIN             (1.815f)                  // notes §45
+#define VOCODER_IN            (0.139)                   // notes §46: the carrier's gain, before Osc Volume's drive
+#define VOCODER_NOISE         (1.0)                     // notes §46: the noise and the input as carriers
+#define VOCODER_INPUT         (3.4)
+#define VOCODER_OUT           (3.63)                    // notes §46
+#define SPLIT_FOOT            (0.75)                    // notes §44b: the stack's edge, already in SPLIT_GAIN
+#define INPUT_NOTE            (36)                      // notes §44b: the note Static's pair stands on
+#define FM_INPUT              (2.0)                     // notes §44c
 #define PUNCH_SECONDS         (0.03)
 #define PUNCH_TAU             (0.0004)
 #define PUNCH_LEVEL           (3.817)
@@ -328,6 +338,12 @@ void ti_voices_set_rate(tTiVoices * v, double rate) {
     v->rate = rate;
     ti_filter_tables(&v->filterTables, rate);
     ti_effects_init(&v->effects, rate);
+
+    for (uint32_t i = 0; i < (TI_MAX_VOICES + TI_INPUT_VOICES); i++) {   // notes §47
+        for (int c = 0; c < 4; c++) {
+            synthlib_declick_init(&v->voice[i].click[c], rate, SYNTHLIB_DECLICK_SECONDS);
+        }
+    }
 }
 
 void ti_voices_set_fixed(tTiVoices * v, bool fixed) {
@@ -486,6 +502,27 @@ static bool lfo_is_mono(const tTiSound * s, int l) {
 // notes §13: the LFO phase each later pair of a stack starts from, pair 1 then pair 2
 static const double kPairPhase[2] = {0.71875, 0.09375};
 
+// notes §7, §47: where the oscillators start - fixed, the stack's voices apart, or at random against each other
+static void place_phases(tTiVoice * vc, double init, double random, bool fixed, double apart) {
+    // notes §7: Init Phase places Osc 2 against Osc 1; at 0 the oscillators run free of each other
+    vc->phase[0]    = fixed ? apart : ((random * 0.5) + 0.5);
+    vc->phase[1]    = fixed ? wrap1((init / 128.0) + apart) : wrap1((random * 0.381966) + 0.7);
+    vc->phase[2]    = fixed ? apart : wrap1((random * 0.236068) + 0.2); // random runs -1..1: fmod would leave it negative
+    vc->subPhase    = 0.0;
+    vc->twin[0][0]  = vc->twin[0][1] = vc->phase[0];
+    vc->twin[1][0]  = vc->twin[1][1] = vc->phase[1];
+    vc->syncPlace   = true; // notes §7g
+    vc->grain[0][0] = 0.5 * vc->phase[0];
+    vc->grain[1][0] = 0.5 * vc->phase[1];
+    vc->grain[0][1] = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
+
+    for (int k = 0; k < TI_HYPER_SAWS; k++) {   // tiOsc notes §4: the saws run free, whatever Init Phase says
+        vc->hyper[0][k]    = fmod(0.618034 * (k + 1) * (random + 2.0), 1.0);
+        vc->hyper[1][k]    = fmod(0.414214 * (k + 1) * (random + 2.0), 1.0);
+        vc->hyperOdd[0][k] = vc->hyperOdd[1][k] = false;
+    }
+}
+
 static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float velocity, double detune, double pan, double place, double lfoPhase, bool oddVoice, int pair, bool retrigger) {
     vc->indexSet          = false; // notes §31: a new note takes its Index at once
     vc->points[0].started = vc->points[1].started = vc->points[2].started = false;
@@ -576,30 +613,26 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
             }
         }
     }
-    double init = s->b[35];
+    double init  = s->b[35];
+
+    bool   reset = v->oscReset && (silent || (retrigger && !v->legatoNow));
+
+    if (reset) {   // notes §47: the HyperSaw's saws in one place too, a unison stack's voices apart
+        place_phases(vc, init, 0.0, true, (init > 0.0) ? 0.0 : wrap1(0.381966 * place));
+
+        for (int c = 0; (c < 4) && !silent; c++) {
+            synthlib_declick_mark(&vc->click[c]);
+        }
+    }
 
     // notes §7: a fixed phase restarts on every new note, sounding or not - but not on a legato one
-    if (silent || (retrigger && !v->legatoNow && (init > 0.0))) {
+    if (silent || (retrigger && !v->legatoNow && (init > 0.0) && !reset)) {
         vc->emphasisLast[0] = 0.0;
         vc->emphasisLast[1] = 0.0;
-        // notes §7: Init Phase places Osc 2 against Osc 1; at 0 the oscillators run free of each other
-        vc->phase[0]        = (init > 0.0) ? 0.0 : ((vc->random * 0.5) + 0.5);
-        vc->phase[1]        = (init > 0.0) ? (init / 128.0) : wrap1((vc->random * 0.381966) + 0.7);
-        vc->phase[2]        = (init > 0.0) ? 0.0 : wrap1((vc->random * 0.236068) + 0.2); // random runs -1..1: fmod would leave it negative
-        vc->subPhase        = 0.0;
-        vc->twin[0][0]      = vc->twin[0][1] = vc->phase[0];
-        vc->twin[1][0]      = vc->twin[1][1] = vc->phase[1];
-        vc->syncPlace       = true; // notes §7g
-        vc->grain[0][0]     = 0.5 * vc->phase[0];
-        vc->grain[1][0]     = 0.5 * vc->phase[1];
-        vc->grain[0][1]     = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
 
-        for (int k = 0; k < TI_HYPER_SAWS; k++) {   // tiOsc notes §4: the saws run free, whatever Init Phase says
-            vc->hyper[0][k]    = fmod(0.618034 * (k + 1) * (vc->random + 2.0), 1.0);
-            vc->hyper[1][k]    = fmod(0.414214 * (k + 1) * (vc->random + 2.0), 1.0);
-            vc->hyperOdd[0][k] = vc->hyperOdd[1][k] = false;
+        if (!reset) {
+            place_phases(vc, init, vc->random, init > 0.0, 0.0);
         }
-
         vc->satState[2]     = 0.0;       // notes §17a
         ti_filter_reset(&vc->filter);    // a voice starting from silence starts with a quiet filter
         ti_filter_reset(&vc->filter2);
@@ -613,25 +646,21 @@ static const uint8_t * unison_bytes(const tTiSound * s) {
 
 // notes §13: where each voice of a stack stands
 static const double kStack[6][6] = {
-    { 0.0,  0.0,  0.0, 0.0, 0.0, 0.0},
-    {-1.0,  1.0,  0.0, 0.0, 0.0, 0.0},
-    {-1.0,  0.0,  1.0, 0.0, 0.0, 0.0},
-    {-1.0, -0.5,  0.5, 1.0, 0.0, 0.0},
-    {-1.0, -0.5,  0.0, 0.5, 1.0, 0.0},
-    {-1.0, -0.6, -0.3, 0.3, 0.6, 1.0},
+    { 0.0,        0.0,        0.0,       0.0,       0.0, 0.0},
+    {-1.0,        1.0,        0.0,       0.0,       0.0, 0.0},
+    {-1.0,        0.0,        1.0,       0.0,       0.0, 0.0},
+    {-1.0,       -0.5,        0.5,       1.0,       0.0, 0.0},
+    {-1.0,       -0.5,        0.0,       0.5,       1.0, 0.0},
+    {-1.0, -2.0 / 3.0, -1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 1.0},
 };
 
+// notes §13: nine points, 16 dial steps apart
 double ti_unison_cents(double dial) {
-    static const double kAt[5] = {0, 32, 64, 96, 127};
-    static const double kCt[5] = {0, 1.5, 4.6, 10.0, 24.1};
+    static const double kCents[9] = {0.0, 0.46875, 1.875, 3.75, 5.625, 7.5, 12.1875, 18.75, 30.0};
+    double              at        = clamp(dial, 0.0, 127.0) / 16.0;
+    int                 i         = (int)at;
 
-    for (int i = 1; i < 5; i++) {
-        if (dial <= kAt[i]) {
-            return kCt[i - 1] + ((kCt[i] - kCt[i - 1]) * (dial - kAt[i - 1]) / (kAt[i] - kAt[i - 1]));
-        }
-    }
-
-    return kCt[4];
+    return kCents[i] + ((kCents[i + 1] - kCents[i]) * (at - i));
 }
 
 static uint32_t unison_count(const tTiSound * s) {
@@ -640,9 +669,39 @@ static uint32_t unison_count(const tTiSound * s) {
     return (u >= 5) ? 6u : (u + 1u);   // notes §13
 }
 
+// notes §44: page D's Input Mode, Input Select and Atomizer; page B's follower and FM modes
+typedef enum {
+    eInputOff = 0,
+    eInputDynamic,
+    eInputStatic
+} tInputMode;
+
+static tInputMode input_mode(const tTiSound * s) {
+    return (s->d[126] > 0) ? eInputOff : (tInputMode)((s->d[124] > 2) ? 0 : s->d[124]);   // notes §45: the Atomizer takes the input to itself
+}
+
+// notes §46
+static tTiVocoderMode vocoder_mode(const tTiSound * s) {
+    return ((s->d[126] > 0) || (s->b[39] >= eTiVocoderModes)) ? eTiVocoderOff : (tTiVocoderMode)s->b[39];
+}
+
+bool ti_sound_uses_input(const tTiSound * s) {
+    return (vocoder_mode(s) != eTiVocoderOff) || (s->d[126] > 0) || (input_mode(s) != eInputOff) || ((s->b[38] >= 1) && (s->b[38] <= 3)) || ((s->b[34] >= 4) && (s->b[34] <= 6));
+}
+
+void ti_voices_set_input(tTiVoices * v, const float * left, const float * right) {
+    v->input[0] = left;
+    v->input[1] = (right != NULL) ? right : left;
+}
+
+// notes §44a: which side a voice hears for Left, L+R and Right - both together give each half of a stack its own
+static int input_side(int choice, const tTiVoice * vc) {
+    return ((choice == 2) || ((choice == 1) && (vc->stack > 0.0))) ? 1 : 0;
+}
+
 static void trigger_note(tTiVoices * v, uint8_t note, float velocity, bool retrigger) {
     const tTiSound * s      = &v->sound;
-    uint32_t         n      = unison_count(s);
+    uint32_t         n      = (input_mode(s) != eInputOff) ? 1u : unison_count(s);   // notes §44a
     bool             mono   = (s->a[94] >= 1) && (s->a[94] <= 4);
     const uint8_t *  bytes  = unison_bytes(s);
     double           spread = bytes[2] / 127.0;
@@ -726,7 +785,7 @@ static void play_note_off(tTiVoices * v, uint8_t note, float velocity) {
         return;
     }
 
-    if ((v->sound.a[94] == 5) || ((v->control[eTiCtlHold] >= 0.5) && !arp_on(v))) {   // notes §10: Hold, and the pedal (notes §33: not the arpeggiator's notes)
+    if ((v->sound.a[94] == 5) || (vocoder_mode(&v->sound) == eTiVocoderOscHold) || ((v->control[eTiCtlHold] >= 0.5) && !arp_on(v))) {   // notes §10: Hold, and the pedal (notes §33: not the arpeggiator's notes)
         return;
     }
 
@@ -747,6 +806,8 @@ static bool arp_on(const tTiVoices * v) {
 }
 
 void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity) {
+    ti_atomizer_key(&v->atomizer, note, true);
+
     if (arp_on(v)) {
         ti_arp_key(&v->arp, v->sound.b, note, velocity, true);
     } else {
@@ -756,6 +817,7 @@ void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity) {
 
 // notes §39: a release reaches both lists, whichever took the key - the sound may have changed while it was down
 void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity) {
+    ti_atomizer_key(&v->atomizer, note, false);
     ti_arp_key(&v->arp, v->sound.b, note, velocity, false);
 
     if (arp_on(v)) {
@@ -767,6 +829,7 @@ void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity) {
 
 void ti_voices_all_off(tTiVoices * v) {
     ti_arp_reset(&v->arp);
+    ti_atomizer_reset(&v->atomizer);
 
     v->heldCount = 0u;
     ti_voices_silence(v);
@@ -775,6 +838,7 @@ void ti_voices_all_off(tTiVoices * v) {
 // notes §5b: every sounding note let go, pedals and Hold included, and the arpeggiator stopped
 void ti_voices_release_all(tTiVoices * v) {
     ti_arp_reset(&v->arp);
+    ti_atomizer_reset(&v->atomizer);
 
     v->heldCount           = 0u;
     v->control[eTiCtlHold] = 0.0;
@@ -791,7 +855,7 @@ void ti_voices_release_all(tTiVoices * v) {
 // notes §5a: every voice stopped where it stands - a new sound starts no note of its own and continues none of the
 // last one's. The keys still down are remembered, so their releases still land.
 void ti_voices_silence(tTiVoices * v) {
-    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+    for (uint32_t i = 0; i < (TI_MAX_VOICES + TI_INPUT_VOICES); i++) {
         tTiVoice * vc = &v->voice[i];
 
         vc->active    = false;
@@ -1371,7 +1435,7 @@ static double key_pitch(double pitch, uint8_t keyfollow) {
 static double semitones_to_increment(const tTiVoices * v, double semitones, double note) {
     double cents = (v->sound.b[35] > 0) ? 0.31 : (TUNE_CENTS * pow(TUNE_SLOPE, -(note - KEY_CENTRE) / 24.0));
 
-    return 440.0 * pow(2.0, (semitones - 69.0 + (cents / 100.0)) / 12.0) / v->rate;
+    return 440.0 * pow(2.0, (semitones + v->masterTune - 69.0 + (cents / 100.0)) / 12.0) / v->rate;
 }
 
 // notes §40: the channel's pressure, or the voice's own where the mode gives it one - whichever is the more
@@ -1643,8 +1707,13 @@ static void env_reread(const uint8_t * base, const double * mod, int first, doub
     env_shape_mod(base, moved, first, rate, fixed, amplifier, shape);
 }
 
+static bool follower_on(const tTiSound * s) {
+    return (s->b[38] >= 1) && (s->b[38] <= 3);
+}
+
 static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const tTiFilterSet * set, const tTiEnvShape * amp, const tTiEnvShape * fenv,
-                         const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, const double level[4]) {
+                         const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, const double level[4],
+                         const float *const in[2]) {
     double          from[4];
 
     for (int k = 0; k < 4; k++) {
@@ -1724,7 +1793,14 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     double          lvl3        = (mode3 == 1) ? 0.0 : (OSC3_GAIN * clamp(s->b[42] + (MOD_DEPTH * mod[kDstOsc3Volume]), 0.0, 127.0));
     bool            sync        = (s->a[28] != 0);
     bool            sqSub       = (s->a[35] == 0);
-    uint8_t         fmode       = (s->b[34] > 3) ? 0 : s->b[34];
+    uint8_t         fmode       = (s->b[34] > 6) ? 0 : s->b[34];
+    // notes §44: the input in the oscillators' place, and as FM's modulator
+    bool            onInput     = (input_mode(s) != eInputOff);
+    const float *   heard       = in[input_side(s->d[125], vc)];
+    const float *   fmIn        = in[input_side((int)fmode - 4, vc)];
+    double          inputLvl    = INPUT_UNIT * oscLvl * ((input_mode(s) == eInputStatic) ? INPUT_STATIC : 1.0);
+    bool            follow      = follower_on(s);
+    bool            vocoding    = (vocoder_mode(s) != eTiVocoderOff);
     double          pAmt        = clamp((s->b[36] + (MOD_DEPTH * mod[kDstPunch])) / 127.0, 0.0, 1.0);
     double          punch       = PUNCH_LEVEL * ti_env_sustain_level(127.0 * pAmt);                                           // notes §15: the dial through the amplifier's sustain curve
     double          punchTau    = PUNCH_TAU * pow(2.0, (36.0 - ((double)vc->note + (double)s->a[93] - 64.0)) / PUNCH_OCTAVE); // notes §15: by the note as transposed
@@ -1792,12 +1868,12 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     }
     // notes §7: what cannot be heard is not computed; the phases run on regardless
     bool            split       = (set->routing == eTiRoutingSplit);
-    bool            useFm       = (fm != 0.0);
-    bool            useO2       = (g2 != 0.0) || (ring > 0.0);
-    bool            pm2         = (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                    // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
+    bool            useFm       = (fm != 0.0) && !onInput;
+    bool            useO2       = ((g2 != 0.0) || (ring > 0.0)) && !onInput;
+    bool            pm2         = !onInput && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                      // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
     double          pmDepth     = -PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
-    bool            useO1       = (g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0)); // tiOsc notes §9: the sub rides on Osc 1's points
-    bool            useO3       = (mode3 != 0) && (lvl3 != 0.0);
+    bool            useO1       = !onInput && ((g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0))); // tiOsc notes §9: the sub rides on Osc 1's points
+    bool            useO3       = (mode3 != 0) && (lvl3 != 0.0) && !onInput;
 
     bool            aliased     = !v->antiAlias; // tiOsc notes §9
     int             points1     = aliased ? ti_osc_points_per_cycle(inc1 * v->rate) : 0;
@@ -1844,14 +1920,18 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         }
         double modulator = 0.0;
 
-        switch (useFm ? fmode : 4) {
+        switch (useFm ? (int)fmode : -1) {
             case 1:  modulator = ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25);   // notes §14: from its peak at Osc 1's restart, read mid-sample
                 break;
             case 2:  modulator = o1;
                 break;
             case 3:  modulator = noise_sample(vc, 64.0, v->rate);
                 break;
-            case 4:  break;
+            case 4:
+            case 5:
+            case 6:  modulator = FM_INPUT * fmIn[f];   // notes §44c
+                break;
+            case -1: break;
             default: modulator = sync ? wrap1(vc->phase[0] + (0.5 * inc1))                                   // notes §14d: synced, Osc 1's own phase, rising
                                       : (0.5 + (0.5 * ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25))); // free, a raised triangle peaking at Osc 1's restart
                 break;
@@ -1929,6 +2009,10 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         if (subLvl > 0.0) {
             sub = sqSub ? (SUB_SQUARE * ((aliased && vc->points[0].started) ? ti_osc_points_sub(&vc->points[0]) : (2.0 * ti_osc_square(vc->subPhase, 0.5 * inc1)))) : (SUB_TRIANGLE * ti_osc_triangle(vc->subPhase));   // tiOsc notes §9: on Osc 1's points
         }
+        o1  = synthlib_declick_run(&vc->click[0], o1);   // notes §47
+        o2  = synthlib_declick_run(&vc->click[1], o2);
+        o3  = synthlib_declick_run(&vc->click[2], o3);
+        sub = synthlib_declick_run(&vc->click[3], sub);
         double side   = split ? 0.0 : 1.0;
         // notes §6: in Split, Filter 1 takes Osc 1 and the sub, Filter 2 Osc 2, Osc 3 and the noise
         double ringOn = ((ring > 0.0) && !split) ? 1.0 : 0.0; // notes §7e: with the ring on, the sub joins it and sounds only at Osc 1's share
@@ -1965,11 +2049,16 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             vc->ringDc += RING_DC * (product - vc->ringDc);       // notes §7: the product carries no DC
             part       += ringSign * ring * (product - vc->ringDc);
         }
-        double raw       = plain + (emB * part) - (emA * vc->emphasisLast[0]);
-        double raw2      = plain2 + (emB * part2) - (emA * vc->emphasisLast[1]);
+        double raw  = plain + (emB * part) - (emA * vc->emphasisLast[0]);
+        double raw2 = plain2 + (emB * part2) - (emA * vc->emphasisLast[1]);
 
         vc->emphasisLast[0] = part;
         vc->emphasisLast[1] = part2;
+
+        if (onInput) {   // notes §44a: the noise still joins it, nothing else does
+            raw  = inputLvl * heard[f];
+            raw2 = raw;
+        }
 
         if (noise > 0.0) {
             double n = noise * NOISE_LEVEL * noise_sample(vc, color, v->rate);
@@ -1978,7 +2067,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             raw2 += (1.0 - side) * n;
         }
 
-        if ((ring > 0.0) && !split && !classicRing) {             // notes §6: Split carries no ring
+        if ((ring > 0.0) && !split && !classicRing && !onInput) { // notes §6: Split carries no ring
             double product = (o1 + (oscLvl * subLvl * sub)) * o2; // notes §7e: the sub inside Osc Volume, Osc 1 not
 
             vc->ringDc += RING_DC * (product - vc->ringDc);       // notes §7: the product carries no DC
@@ -1989,8 +2078,13 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 #ifdef TI_STATE_DUMP
         raw_dump(v, vc, raw);
 #endif
-        double y1        = filters_process(vc, set, fg * raw, fg * raw2, &r2, v->rate);
+        double y1        = raw;
 
+        if (vocoding) {   // notes §46: the vocoder has the filters
+            r2 = 0.0;
+        } else {
+            y1 = filters_process(vc, set, fg * raw, fg * raw2, &r2, v->rate);
+        }
         double levels[2] = {vc->amp.level, vc->filterEnv.level};
 
         if (reread && ti_env_update_due(&vc->amp, amp, f)) {   // notes §37: before each of the instrument's updates
@@ -2002,9 +2096,11 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         }
         double now       = ti_env_next(&vc->amp, &ampNow);
 
-        double y         = now;   // tiEnvelope notes §7, §7a: the instrument's own line between updates, in either Arithmetic
+        double y         = vc->steady ? 1.0 : now;   // tiEnvelope notes §7, §7a: the instrument's own line between updates, in either Arithmetic
 
-        (void)ti_env_next(&vc->filterEnv, &fenvNow);
+        if (!follow) {
+            (void)ti_env_next(&vc->filterEnv, &fenvNow);
+        }
         (void)ti_env_next(&vc->env3, e3);
         (void)ti_env_next(&vc->env4, e4);
         double gain      = y * OUTPUT_GAIN;
@@ -2179,6 +2275,11 @@ void ti_voices_render(tTiVoices * v, const tTiSound * given, float * left, float
 
         if (at > done) {
             render_block(v, given, left + done, right + done, at - done);
+
+            for (int c = 0; c < 2; c++) {
+                v->input[c] = (v->input[c] != NULL) ? (v->input[c] + (at - done)) : NULL;
+            }
+
             done = at;
         }
 
@@ -2188,6 +2289,115 @@ void ti_voices_render(tTiVoices * v, const tTiSound * given, float * left, float
             } else {
                 play_note_off(v, events[i].note, 0.0f);
             }
+        }
+    }
+
+    v->input[0] = v->input[1] = NULL;   // notes §44
+}
+
+static const float kSilence[SUB_BLOCK] = {0.0f};
+
+static void atomize(tTiVoices * v, const tTiSound * s, float * left, float * right, uint32_t frames) {
+    double bend = fabs(v->control[eTiCtlBend]) * ((v->control[eTiCtlBend] >= 0.0) ? bipolar(s->b[26]) : bipolar(s->b[27])) * 64.0;
+
+    for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
+        uint32_t      n = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
+        const float * l = (v->input[0] != NULL) ? (v->input[0] + done) : kSilence;
+        const float * r = (v->input[1] != NULL) ? (v->input[1] + done) : kSilence;
+
+        ti_atomizer_render(&v->atomizer, s->d[126], bend, v->tempo, v->rate, l, r, left + done, right + done, n);
+    }
+
+    for (uint32_t f = 0; f < frames; f++) {
+        left[f]  *= ATOM_GAIN;
+        right[f] *= ATOM_GAIN;
+    }
+}
+
+// notes §44b: Static's voices, one or a pair, started whenever they are not running
+static void input_voices(tTiVoices * v, const tTiSound * s) {
+    uint32_t wanted = (input_mode(s) != eInputStatic) ? 0u : ((s->d[125] == 1) ? 2u : 1u);
+
+    for (uint32_t i = 0; i < TI_INPUT_VOICES; i++) {
+        tTiVoice * vc    = &v->voice[TI_MAX_VOICES + i];
+        double     place = (wanted == 2u) ? ((i == 0u) ? -1.0 : 1.0) : 0.0;
+
+        vc->steady = true;
+
+        if (i >= wanted) {
+            vc->active = false;
+            continue;
+        }
+
+        if (!vc->active) {
+            bool glide = v->glideNow, legato = v->legatoNow;
+
+            v->glideNow  = v->legatoNow = false;
+            start_voice(v, vc, INPUT_NOTE, 1.0f, 0.0, 0.0, place, 0.0, false, 0, true);
+            v->glideNow  = glide;
+            v->legatoNow = legato;
+        }
+        vc->stack  = place;
+        vc->place  = fabs(place);
+    }
+}
+
+// notes §46: the voices, noise or the input itself through the vocoder's bands
+static void vocode(tTiVoices * v, const tTiSound * s, float * left, float * right, uint32_t frames) {
+    tTiVocoderMode     mode  = vocoder_mode(s);
+    tTiVocoderSettings set;
+    tTiEnvShape        env;
+    float              carrier[SUB_BLOCK], modulator[SUB_BLOCK];
+    double             lfo1 = 0.5 * v->lfoNow[0], lfo2 = 0.5 * v->lfoNow[1];
+    double             drive = VOCODER_IN * fmin(fmax(s->a[36] / 64.0, 1.0), 2.0);
+    double             level = ((mode == eTiVocoderNoise) ? VOCODER_NOISE : VOCODER_INPUT) * ti_osc_volume(s->a[36]);
+    double             reso  = lfo1 * curve9(kOffsetCurve, s->a[77]);
+
+    env_shape_mod(&s->a[54], NULL, 0, v->rate, true, false, &env);   // notes §46: the filter envelope's Attack and Decay
+    set.mode            = mode;
+    set.bands           = (s->a[58] >= TI_VOCODER_BANDS) ? TI_VOCODER_BANDS : (s->a[58] + 1);
+    set.carrierCentre   = (v->cutoff.current / 128.0) + (lfo2 * curve9(kOffsetCurve, s->a[88]));
+    set.modulatorCentre = (v->cutoff.current / 128.0) + (lfo2 * curve9(kOffsetCurve, s->a[89]));
+    set.carrierSpread   = (s->a[46] - 64.0) / 128.0;
+    set.modulatorSpread = (s->a[47] - 64.0) / 128.0;
+    set.carrierQ        = clamp((v->resonance.current / 128.0) + reso, 0.0, 1.0);
+    set.modulatorQ      = clamp((v->resonance2.current / 128.0) + reso, 0.0, 1.0);
+    set.offset          = curve9(kOffsetCurve, v->cutoff2.current);
+    set.spectral        = s->a[57] / 128.0;
+    set.balance         = curve9(kBalanceCurve, v->balance.current);
+    set.attack          = fmin(32.0 * (double)env.attackRate / 8388608.0, 1.0);
+    set.release         = fmin(-16.0 * (double)env.decayRate / 8388608.0, 1.0);
+
+    for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
+        uint32_t      n    = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
+        const float * in[2];
+        const float * m[2];
+
+        for (int c = 0; c < 2; c++) {
+            in[c] = (v->input[c] != NULL) ? (v->input[c] + done) : kSilence;
+        }
+
+        m[0] = in[(s->d[125] == 2) ? 1 : 0];
+        m[1] = in[(s->d[125] == 0) ? 0 : 1];
+        const float * k[2] = {in[(mode == eTiVocoderInRight) ? 1 : 0], in[(mode == eTiVocoderInLeft) ? 0 : 1]};
+
+        for (uint32_t f = 0; f < n; f++) {
+            modulator[f] = 0.5f * (m[0][f] + m[1][f]);
+
+            if (mode <= eTiVocoderOscHold) {
+                carrier[f] = (float)(drive * (left[done + f] + right[done + f]));
+            } else if (mode == eTiVocoderNoise) {
+                carrier[f] = (float)(drive * level * noise_sample(&v->voice[TI_MAX_VOICES], 64.0, v->rate));
+            } else {
+                carrier[f] = (float)(drive * level * (k[0][f] + k[1][f]));
+            }
+            carrier[f]   = fminf(fmaxf(carrier[f], -1.0f), 1.0f);
+        }
+
+        ti_vocoder_render(&v->vocoder, &v->filterTables, &set, v->fixedPoint, modulator, carrier, n);
+
+        for (uint32_t f = 0; f < n; f++) {
+            left[done + f] = right[done + f] = (float)(VOCODER_OUT * carrier[f]);
         }
     }
 }
@@ -2232,16 +2442,16 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
     // notes §4: per voice every sub-block, because every voice's keyfollow, envelopes and modulation differ
     for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
-        uint32_t n         = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
-        double   cutoff    = smooth_advance(&v->cutoff, n);
-        double   res       = smooth_advance(&v->resonance, n);
-        double   cutoff2   = smooth_advance(&v->cutoff2, n);
-        double   res2      = smooth_advance(&v->resonance2, n);
-        double   balance   = smooth_advance(&v->balance, n);
-        double   seconds   = n / v->rate;
-        double   none[kDstCount];
-        double   mono[3];
-        bool     isMono[3] = {lfo_is_mono(s, 0), lfo_is_mono(s, 1), lfo_is_mono(s, 2)};
+        uint32_t      n         = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
+        double        cutoff    = smooth_advance(&v->cutoff, n);
+        double        res       = smooth_advance(&v->resonance, n);
+        double        cutoff2   = smooth_advance(&v->cutoff2, n);
+        double        res2      = smooth_advance(&v->resonance2, n);
+        double        balance   = smooth_advance(&v->balance, n);
+        double        seconds   = n / v->rate;
+        double        none[kDstCount];
+        double        mono[3];
+        bool          isMono[3] = {lfo_is_mono(s, 0), lfo_is_mono(s, 1), lfo_is_mono(s, 2)};
 
         memset(none, 0, sizeof(none));
 
@@ -2258,12 +2468,17 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, seconds);
         }
 
-        uint64_t newest    = 0u;
+        uint64_t      newest    = 0u;
 
-        for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+        const float * in[2]     = {(v->input[0] != NULL) ? (v->input[0] + done) : kSilence, (v->input[1] != NULL) ? (v->input[1] + done) : kSilence};
+        bool          still     = (input_mode(s) == eInputStatic);
+
+        input_voices(v, s);
+
+        for (uint32_t i = 0; i < (TI_MAX_VOICES + TI_INPUT_VOICES); i++) {
             tTiVoice * vc        = &v->voice[i];
 
-            if (!vc->active) {
+            if (!vc->active || (still && !vc->steady)) {   // notes §44b: Static plays its own pair and none of the keys'
                 continue;
             }
             double     lfo[3]    = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
@@ -2333,6 +2548,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             if (vc->started >= newest) {
                 newest = vc->started;
                 memcpy(v->fxMod, mod, sizeof(v->fxMod));
+                memcpy(v->lfoNow, lfo, sizeof(v->lfoNow));
             }
             // the pitch glide
             glide_advance(vc, s->a[5] + (MOD_DEPTH * mod[kDstPortamento]), (double)n / v->rate);
@@ -2344,7 +2560,12 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             env_shape_mod(&s->a[54], mod, kDstFAttack, v->rate, v->fixedPoint, false, &fenv);
             tTiEnv       ahead   = vc->filterEnv;
 
-            for (uint32_t k = 0; k < n; k++) {
+            if (follower_on(s)) {   // tiEnvelope notes §8
+                env_shape_mod(&s->a[54], mod, kDstFAttack, v->rate, true, false, &fenv);
+                ahead.level = ti_env_follow(&vc->filterEnv, &vc->follower, &fenv, in[input_side(s->b[38] - 1, vc)], n, !v->antiAlias);
+            }
+
+            for (uint32_t k = 0; (k < n) && !follower_on(s); k++) {
                 (void)ti_env_next(&ahead, &fenv);
             }
 
@@ -2385,22 +2606,33 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             double       ampVel  = bipolar(s->b[60]);
             double       velDial = (ampVel >= 0.0) ? (127.0 - (ampVel * 127.0 * (1.0 - vel))) : (127.0 + (ampVel * 127.0 * vel)); // notes §11
             double       level   = (ampVel == 0.0) ? 1.0 : ti_mix_level(velDial);                                                 // notes §7: Patch Volume and its modulation are the part's, after the distortion
+            double       foot    = 1.0 - (0.25 * vc->place);                                                                      // notes §13: 1 at the centre of a stack, 0.75 at its edges
             double       pan     = ((s->a[10] >= 127) ? 1.0 : bipolar(s->a[10])) + (2.0 * mod[kDstPan]) + (bipolar(s->b[61]) * vel);
-            double       width   = clamp(2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, 0.0, 1.0);              // notes §13
+            double       width   = fmax(2.0 * modded(unison_bytes(s)[2], mod[kDstUnisonSpread]) / 127.0, 0.0);                    // notes §13
             double       gains[4];
 
+            if (vc->steady) {   // notes §44b: full scale and the envelope together, limited - a wide pair hears a little of the envelope
+                level = fmin((vc->amp.level * level) + foot, 1.0) / ((set.routing == eTiRoutingSplit) ? SPLIT_FOOT : foot);
+            }
+
             if (set.routing == eTiRoutingSplit) {   // notes §13a: the filters' sides take the stack's places, the voices none
-                pan_gains(pan, -width, level, &gains[0]);
-                pan_gains(pan, width, level, &gains[2]);
+                pan_gains(pan, -fmin(width, 1.0), level, &gains[0]);
+                pan_gains(pan, fmin(width, 1.0), level, &gains[2]);
             } else {
-                pan_gains(pan, vc->stack * width, level * (1.0 - (0.25 * vc->place)), &gains[0]);   // notes §13: 1 at the centre of a stack, 0.75 at its edges
+                pan_gains(pan, clamp(vc->stack * width, -1.0, 1.0), level * foot, &gains[0]);
                 gains[2] = 0.0;
                 gains[3] = 0.0;
             }
-            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done, right + done, n, gains);
+            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done, right + done, n, gains, in);
         }
     }
 
+    if (vocoder_mode(s) != eTiVocoderOff) {
+        vocode(v, s, left, right, frames);
+        v->vocoder.running = true;
+    } else if (v->vocoder.running) {
+        ti_vocoder_reset(&v->vocoder);
+    }
     // notes §7: the summed voices lose their DC before the effects, each side on its own
     double       pole    = pow(DC_BLOCK_POLE, 44100.0 / v->rate);
     double       gain    = 0.5 * (1.0 + pole);
@@ -2416,6 +2648,12 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
         }
     }
 
+    // notes §45: the Atomizer in the voices' place, past the DC blocker, the filter bank and the distortion
+    v->effects.fromVolume    = (s->d[126] > 0);
+
+    if (v->effects.fromVolume) {
+        atomize(v, s, left, right, frames);
+    }
     // notes §22
     tTiSound     fx      = *s;
 
@@ -2448,6 +2686,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     if ((heard > FX_QUIET) || (v->fxQuietFrames < FX_SLEEP_FRAMES)) {   // notes §41
         float made = 0.0f;
 
+        v->effects.past  = v->effects.fromVolume && !v->atomizer.running;                                                                                   // notes §45: with no slice playing the input goes past the effects
         ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91] + (MOD_DEPTH * v->fxMod[kDstVolume]), 1.0)), left, right, frames);   // notes §7
 
         for (uint32_t f = 0; f < frames; f++) {

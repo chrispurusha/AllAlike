@@ -87,3 +87,20 @@ Pattern lets the pattern play to its end once the keys are up, and then stops.
 
 While the arpeggiator is on, the sustain pedal latches it in the same way. Letting the pedal up lets go of the keys
 only it held. With none left, the arpeggiator stops.
+
+## 7. Constant Pitch and Mute (2026-12-22)
+Constant Pitch affects poly patterns only: they play as if middle C (60) alone were held, one note a step, whatever keys
+are down. The octaves still move it. Mute lets the arpeggiator run on with nothing reaching the voices; a sounding note
+stops at the next step.
+
+The instrument's fourth setting, Output Ranging, holds the notes inside a performance part's key range. A program has no
+such range, so it has no control here; its bit is kept when a program is saved.
+
+## 8. Real-time transpose (2026-12-22)
+A program allows it (Transp), and on the instrument a button on the panel then turns a zone of the keyboard into
+transpose keys. Zone is that button here: it belongs to the plug-in and not the sound, off by default, because more than a
+quarter of the factory programs allow transposing and would otherwise lose those keys. With both on, a key from Low to
+High joins no chord. It moves the whole arpeggio by its distance from middle C, plus Tune, from the next step, and the
+transposition stays when the key is let go. Switching either off returns the arpeggio to its own pitch.
+
+The zone is C1 to C3 with a Tune of +12, as in every program of the factory set, so C2 plays the arpeggio unmoved.

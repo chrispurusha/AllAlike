@@ -7,17 +7,25 @@ parts list run as circuits, sample by sample, by SynthLib's circuit solver. A VS
 **Alpha.** Every voice plays: bass drum, snare, low, mid and high toms, rim shot, hand clap, closed and open hats,
 crash and ride. A sequencer and randomizer of its own; no factory kits yet. See `Docs/todo.md`.
 
-## The hats and cymbals need your own sample ROMs
+## The hats and cymbals need your own samples
 
 On the TR-909 the hats and cymbals are 6-bit samples, read from three mask ROMs (HN61256P) and played through their
-own circuits: D/A, envelope, VCA and filters. 909Alike simulates those circuits but does not include the ROMs, which
-are not ours to give. With dumps of your own, put the three 32 KB files in
+own circuits: D/A, envelope, VCA and filters. 909Alike simulates those circuits but does not include the samples, which
+are not ours to give. Put your own in
 
     ~/Library/Application Support/909Alike/Samples/
 
-named as dumps usually are: `hn61256p__c43.ic69` (hats), `hn61256p__c42.ic62` (crash) and `hn61256p__c44.ic54`
-(ride); any 32 KB file whose name holds c43, c42 or c44 is taken too. Then reload the plug-in. Without them those four
-drums are silent, and the panel says so in amber under its title.
+(on Windows, `%APPDATA%\909Alike\Samples`), as either or both of:
+
+- **Audio files**, a WAV or AIFF for each drum, named for it: `Closed Hat.wav`, `Open Hat.wav`, `Crash.wav`, `Ride.wav`,
+  or `CH`, `OH`, `CR`, `RD`. Any sample rate, 8 to 32 bits, mono or stereo. Each becomes the 909's own 6-bit samples, so
+  Tune, Decay and the rest work on it; with Tune in the middle it plays at its own pitch. There is room for 0.25 s of
+  the closed hat, 0.74 s of the open hat and 0.95 s of the crash and ride.
+- **Dumps of the ROMs**, the three 32 KB files named as dumps usually are: `hn61256p__c43.ic69` (hats),
+  `hn61256p__c42.ic62` (crash) and `hn61256p__c44.ic54` (ride), or any 32 KB file whose name holds c43, c42 or c44.
+
+A drum's audio file is used before a dump. The files are read when the host first loads 909Alike, so restart the host
+after a change. A drum with neither is silent, and the panel says so in amber under its title.
 
 ## Playing it
 

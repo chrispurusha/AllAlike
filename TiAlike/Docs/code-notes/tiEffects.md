@@ -83,13 +83,19 @@ Filter bank values are measured on a mono signal at 48 kHz.
 An effect that is off does no work: Distortion at Mix 0 or Off, the Filter Bank at Mix 0, the Widener at Intensity 0, the EQ's flat bands. When one goes off its delay lines and filters are cleared, so switching it on again plays nothing stale. The voices do the same (tiVoices §7).
 
 ## 8. Delay
-A step of Delay Time is 256 samples at 46.875 kHz, 5.461 ms, as on a tape (the reference at 44.1 and 48 kHz agrees within 0.3%, 2026-12-02; 5.333 ms had been assumed). Send leaves the dry signal alone up to 96 and then takes it to nothing at 127, while the wet rises to 0.92. Feedback is a straight line, reaching just under 1. Every classic mode, Simple Delay included, reads one line from two places, fed with the sum of both sides and the left tap's feedback, so both sides repeat at the left's period (Simple Delay had been two lines; a sound panned hard left then never echoed on the right, which the reference does). The feedback comes back inverted, every repeat the negative of the one before (correlation -0.77 to -1.00 at Feedback 30-127, Simple, Ping Pong and Pattern, 2026-12-02): overlapping repeats of a long note partly cancel instead of piling up. Send sets what goes into the line, not what comes out, so a Send the matrix moves shapes each repeat as it enters and the repeats already in the line keep their level (the reference's repeat-to-repeat ratio stays at the feedback's with LFO 2 on Send; with the Send at the output it swung 0.83-1.2). The dry level follows the Send dial alone: on the reference an amplifier envelope taking Send from 110 to full leaves the dry where Send 110 has it, while Send 127 on the dial removes it (B052, 2026-12-06; the matrix's Send had been taking the dry away, 13 dB quiet). Tape keeps its own loop, unmeasured: Ping Pong sets the right to a ratio of the left, and Patterns count sixteenths of the tempo for each side. Their sixteenth measures about 8% short of the tempo's, at 120 BPM only. Color, modulation, Tape delay and where Delay sits against the EQ are not measured.
+A step of Delay Time is 256 samples at 46.875 kHz, 5.461 ms, as on a tape (the reference at 44.1 and 48 kHz agrees within 0.3%, 2026-12-02; 5.333 ms had been assumed). Send leaves the dry signal alone up to 95 and then takes 1/32 of it away a step, 127 counting as 128: at full Send the dry is there at -1/32. The wet rises to 1 at Send 96 (0.056, 0.146, 0.258, 0.417, 0.676 at 16 to 80). Feedback is the byte / 128. (2026-12-22, from the echoes of a short pluck, within 0.003.) Every classic mode, Simple Delay included, reads one line from two places, fed with the sum of both sides and the left tap's feedback, so both sides repeat at the left's period (Simple Delay had been two lines; a sound panned hard left then never echoed on the right, which the reference does). The feedback comes back inverted, every repeat the negative of the one before (correlation -0.77 to -1.00 at Feedback 30-127, Simple, Ping Pong and Pattern, 2026-12-02): overlapping repeats of a long note partly cancel instead of piling up. Send sets what goes into the line, not what comes out, so a Send the matrix moves shapes each repeat as it enters and the repeats already in the line keep their level (the reference's repeat-to-repeat ratio stays at the feedback's with LFO 2 on Send; with the Send at the output it swung 0.83-1.2). The dry level follows the Send dial alone: on the reference an amplifier envelope taking Send from 110 to full leaves the dry where Send 110 has it, while Send 127 on the dial removes it (B052, 2026-12-06; the matrix's Send had been taking the dry away, 13 dB quiet). Tape keeps its own loop, unmeasured: Ping Pong sets the right to a ratio of the left, and Patterns count sixteenths of the tempo for each side. Their sixteenth is the tempo's (2026-12-22). Color, modulation, Tape delay and where Delay sits against the EQ are not measured.
 
 The plug-in has global Delay and Reverb switches, outside the sound, so a DAW's effects can take over. Off means the dry signal, untouched, whatever Send says.
 
 All seventeen patterns (2026-11-09): Pattern x+y is x sixteenths on the left and y on the right, modes 6-22 in the
 instrument's list order. Only the first six (1+1 to 2+3) had been built; the eleven after them (2+5 to 5+5) played 1+1,
 which is why A006 (Pattern 5+3) sounded nothing like the instrument.
+
+The routing is the other classic modes': one line, the left tap fed back, the right a second tap on it, so both sides
+repeat at the left's period. The longer side sets the pattern's length: when that is too long for the line (§11) it is
+halved and the shorter side with it, and the modulation's swing (§8a) is a share of it, not of the Time dial. Before
+2026-12-22 ours never halved a pattern and swung it by the dial. Against reference renders, all seventeen patterns at 84, 120
+and 150 BPM: every echo within 6 ms (gaps in the renders account for 3 a time) and 0.03 of its level.
 
 ## 8b. Tape
 Tape Type replaces the classic delay with a tape: two lines, left and right, whatever Delay Mode says.
@@ -147,7 +153,7 @@ after its voices end, so a later arrival never comes out.
 Nothing is resampled: the engine runs at the host's rate. The tables stay as they are and values are scaled to hold their hertz and seconds, as checked at 44.1 kHz against 48 kHz. The Reverb tank counts samples, so above 50 kHz it runs at a quarter of the rate to keep its decay. Speaker Cabinet and Stereo Widener were measured at 48 kHz, so their coefficients are moved to the running rate by an allpass substitution in z^-1, which keeps the response in hertz.
 
 ## 11. Delay Clock
-A Delay Clock division replaces the Time dial. It is a fraction of a whole note at the host's tempo, scaled by 0.9816 as measured at 90, 132 and 160 BPM. A time longer than 32768 samples at 48 kHz is halved until it fits, so 1/2 can play as 1/4. The sequencer patterns use the same tempo law. At 60, 120 and 200 BPM the reference's times wander from this by up to 9%, which is left out.
+A Delay Clock division replaces the Time dial. It is a fraction of a whole note at exactly the host's tempo (2026-12-22, five tempos from 70 to 180 BPM, within 0.03%; an earlier 0.9816, and times that wandered with tempo, came from how those renders were clocked). A time longer than 32704 samples at 44.1 or 48 kHz is halved until it fits, so 1/2 can play as 1/4: 101 BPM halves 5/16 and 102 does not.
 
 ## 12. Distortion High Pass
 A bilinear one pole: the corner is 711 Hz at Amount 64 and six times higher for every 32 steps, up to 22.6 kHz. Measured at 48 kHz, and held in proportion to the rate.
@@ -176,8 +182,8 @@ Rate, Depth and Shape run an LFO of their own: the voices' LFO (tiLfo notes §1)
 D = 0.2 x Depth/128 of the delay time: each tap swings D/2 either way, the two in antiphase, and both sit D/2 short of
 the delay time on average. The LFO starts at u = 1, the left tap at its shortest and the right at the delay time (read
 from the probe's echo times at Depth 64 and 117, Rate 8, within 2-12 ms, 2026-12-02; the earlier form kept both taps
-centred on the delay time and swung 0.104 either way, so a slow, deep modulation repeated 18% too slowly on the left). In the Ping Pong and Pattern modes the swing is
-a share of the Delay Time (or its clocked length), not of either side's tap. Measured from the pitch track of a sine's echo
+centred on the delay time and swung 0.104 either way, so a slow, deep modulation repeated 18% too slowly on the left). In the Ping Pong modes the swing is
+a share of the Delay Time (or its clocked length), not of either side's tap; in a Pattern, of its longer side (§8). Measured from the pitch track of a sine's echo
 in reference renders, wet only: the rate within 1% at Rate 50 and 80, the swing 10.4% at Depth 127 at both rates. The
 LFO starts its cycle afresh when the delay is switched on.
 
@@ -205,3 +211,52 @@ coefficients from the moved value every 64 samples and writes them straight in, 
 coefficient words, 2026-12-02). With a bipolar LFO at full amount through 32 and through 64, against reference renders:
 octave-band error 2.6 -> 2.2 and 4.4 -> 2.9 (fast LFO), the static sound's own being 2.3.
 
+
+## 26. The Chorus types after Classic (instrument, 2026-12-22)
+Vintage, Hyper Chorus, Air Chorus, Vibrato and Rotary Speaker (`tiChorus.c`). They do not use Mix: Vintage, Hyper and
+Rotary have Mix 2, Air and Vibrato are all effect. They play whenever chosen, but Hyper, Air and Vibrato pass the sound
+through at Distance 0. No factory Single uses one. Dials below are byte/128.
+
+Common to all but Rotary: the sound is split at X Over, 20.6 Hz x 2^(byte/12), by a first-order pair that adds up to the
+input. The lows stay dry and the effect keeps only what is above. The settings move every 64 samples at 44.1 kHz and every
+delay and level ramps between them. A delay line is read by a first-order allpass between neighbours, y = older + f
+(newer - y'), as the instrument reads. A delay of 1 is 65536 samples, taken at 48 kHz as Classic's (§13). The LFO w runs
+-0.5..0.5, a sine crossfaded to a triangle by a shape. A sweep starts anywhere on the instrument; here always at the
+same places.
+
+### 26a. Distance as a sweep (Hyper, Air, Vibrato)
+Distance gives D: 0.003912 a step of 1/32 up to 7/32, then 2^(0.20762 (32 d - 32)), smoothed at 0.25 Hz. The swing is
+D x bend / (16 rate), so the pitch bends as far whatever the rate; bend is 0.2379 (Hyper, Vibrato) or 0.1189 (Air). Where the
+swing would pass its limit (0.00732 Hyper, 0.0078 the others) it stops there and the rate rises instead, by the ratio
+rounded down to an eighth. Hyper and Air have no Rate and start from 0.0999 Hz.
+
+### 26b. Vintage
+In through a Butterworth low pass at 4.2 kHz; one voice a side, triangle, the right side's inverted. Rate 0.25 to 10 Hz. Delay
+from 0.002014 / 0.001144 / 0.001038 and swing 0 / 0.001587 / 0.002747 at Distance 0 / 64 / 128, straight lines between. Wet Mix 2,
+dry 1 falling to 0.707.
+
+### 26c. Hyper Chorus
+Three voices a side, shape 0.5, the right a quarter cycle on, delay swing x (0.5625 + w). Their speeds against §26a's at
+Depth 0 / 64 / 128: 1, 0.84, 0.7; 1.4, 1.16, 1; (2), 1.6, 1.4. Depth brings in the second voice up to 64 and the third above. Level
+G at Mix 2 0 / 128: 0.5 / 0.707, 0.5 / 0.577, 0.5 / 0.5 at those Depths; dry G (2 - Mix 2), voices G Mix 2. The split is never below
+1.445 / the swing's length, which keeps the lows out of a long sweep.
+
+### 26d. Air Chorus and Vibrato
+Air: one voice a side, shape 0.5, inverted on the right. Vibrato: a sine, both sides alike, Rate 1 to 15.7 Hz.
+
+### 26e. Rotary Speaker
+Mono in, a fourth-order low pass at 4.2 kHz, then half the rate, brought back by a straight line between samples. Mix 2 and
+Feedback (the balance, drum at 0 to horn at 127) are equal-power crossfades. Distance d sets how near the microphones stand,
+away = d (1.5 - 0.5 d). Depth is the angle between them, Depth - 0.5 of a turn. Every LFO has shape 0.25. Delays are whole
+steps of 40 microseconds.
+- Horn: a shelf at 800 Hz (lows halved), a high pass at 400, delay 22 (0.5 + w), level 1 + 2 (1 - away) (u^4 + u^8) / 2 with
+  u = 0.5 - w; five reflections at 0.447, swings 26 28 23 26 25, delays 31 36 35 42 39, each at its own angle.
+- Drum, the same on both sides: a shelf at 400 Hz (highs halved), a low pass at 800. Its part above 300 Hz, x (7 to 1 by
+  away), swells undelayed with u, and 1/14 to 0 of it is taken from the rest; three reflections at 0.577.
+- Each side ends in a room echo, -0.3125 of itself 43 steps ago.
+- Rate: horn 0.75 to 6.5 Hz, drum 0.66 to 6.2; both change speed slowly, the horn in 0.47 s, the drum in 2.5.
+
+### 26f. The check
+The instrument's own sound just before its chorus, played through these at 44.1 kHz and compared with its sound just after,
+sixteen settings: the difference is 57 to 64 dB down for Vintage, 39 to 47 Hyper, 50 to 68 Air, 32 to 75 Vibrato, 26 to 43
+Rotary. 44.1 to 192 kHz, any block size and moving dials: nothing unbounded, no clicks. 555 factory Singles unchanged.

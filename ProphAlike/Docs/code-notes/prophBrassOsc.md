@@ -29,24 +29,23 @@ The constants it reads are set once at reset, by address.
 oscillator writes them all again each sample before the frame runs, as the host's writes land between frames.
 Fractions are of 2^31; a 0..99 dial is v/99, with 50 exactly a half, as everywhere in the host.
 
-## §3 Length and tuning
-The bore's length is the note's period times a ratio that depends on the instrument type and the key, in irregular
-steps: the bore overblows to another partial in zones of a few keys. The ratio, and the lip and bore filters'
-frequencies (each a number of cycles a period, so 2 sin(pi M / period) is the word), are tabulated by type for keys
-24-108 from the host's own values, and held at the ends. The key is the sounding pitch, from the note's
-increment, so transposition moves along the tables.
+## §3 Length and tuning (the instrument's own laws, 2026-12-22)
+The bore's pitch in 1/256 semitones is a table by instrument type and key (`kBorePitch`, 0-127): the bore overblows to
+another partial in zones of a few keys. The length is the note's period times 2^((256 key - table) / 3072). The bore
+filter's word is a type constant in octaves (d/99: 15/99, 15/99, 20/99, 0) and the lip filter's one in cycles a period
+(92/99, 1, 98/99, 96/99), each 2 sin(pi M / period) as the word; type 1 reads its table a key low.
 
-The ratio is chosen when a note starts and held while it plays. When it jumps by more than 8 % from the last
-note's, the host flips c43, so the new length plays from the other line while the old one fades; within a zone the
-length glides on the same line. The first note always flips.
+The length is chosen when a note starts and held while it plays. When it jumps by more than 8 % from the last note's,
+the host flips c43, so the new length plays from the other line while the old one fades; within a zone it glides on
+the same line. The first note always flips.
 
-## §3a The pitch trim
-
-For types 0-2 the reference plays the length and both filters a little below the note, by a trim that depends on
-the type and the key, in whole 1/128 semitones: type 0 50/128 at key 24 falling to 0 at key 83, type 1 55/128 to 0
-at key 84, type 2 -71/128 at key 24 rising to +42/128 at key 48 and settling at 16/128 above key 80. Type 3 has none.
-`kTrim` holds it, read from the reference at every key from 24 to 108 with the pitch modulation off; with it the three
-words agree within 0.008 semitones at every key. It follows the key the tables do.
+## §3a Pressure bends the pitch
+The length and both filters move with the pressure p, in whole 1/128 semitones, by tables of twelve octaves from key 0:
+- types 0 and 1: (p - 0.7) x T(key);
+- type 2: (lip - 0.8) x L(key), and above p = 0.6 2 (p - 0.6) x E(key), below it -(D + 4 p C(key) + 8 p^2 A(key));
+- type 3: none.
+The trims by key that stood here before were these curves read at one pressure, which left softly blown programs out
+of tune and up to 25 dB quiet.
 
 ## §4 Pressure
 p = EG x EG Int/99 + LFO x Int/99 + Source x Int/99, clamped to 0..1, where the EG Int is itself modulated by its
@@ -60,22 +59,17 @@ Lip character c76 is the dial. Bell Tone c66 is 0.1 x the dial for the open bell
 type picks the tap: 0x69 the high-pass for the open bell, 0x6A the other for the mute.
 
 ## §6 Between notes
-A bore that starts from silence does not speak: below about 0.6 pressure it settles at rest, and it needs a
-blown state to start from. The host gives it one. On every program load it writes a rest image (length 0x0133CE06,
-breath 0x3445B242, lip gain 0, pressure 0, the tuning of a middle key) and the program runs on it until the first
-note. After a note-off every pressure word goes to 0, and what the bore keeps is enough for the next note, however
-long after.
+A bore that starts from silence does not speak: below about 0.6 pressure it settles at rest, and it needs a blown
+state to start from. The host gives it one. On every program load it writes a rest image - the length and tuning of key
+69, breath 0x3445B242, pressure 0 - and the program runs on it until the first note. The rest lip gain is the type's
+times the Pressure EG where a load leaves it: its Start Level, less what Velocity Control takes at no velocity; an EG
+that starts at 0 with no attack time stands at its Attack Level. After a note-off every pressure word goes to 0, and
+what the bore keeps is enough for the next note, however long after.
 
-So the oscillator primes itself once whenever a voice becomes a Brass: it resets, writes the program's words and
-the rest image, and runs 1024 frames (300 are enough). From then on it keeps its state from note to note and is
-never reset at note-on. The host's rest lip gain varies by program (0.136 for one, 0 for another); 0 starts every
-program tried, and a non-zero value stopped one, so it is 0 here.
-
-That holds where the note blows hard. Where it blows softly it does not: Trumpbone and Piggy Horn (type 3, pressure
-from EG 2 at a low intensity) speak on the instrument only because it rested the bore, for the whole time since
-the program loaded, on the note's own length and a lip gain of 0.26 and 0.53 times the type's. Primed that way for
-a second, the same words give the instrument's level within 3 dB; primed as here they are 20 dB quiet. The rule
-that sets that rest lip gain has not been found, so it is not modelled yet.
+The rest is the same for every voice, so there is one (`tProphBrassRest`), run for 8192 frames: four for each sample
+played or slept from the moment a program arrives, and whatever is left when the first note comes. A voice becoming a
+Brass copies it and then keeps its own state from note to note. Until 2026-12-22 each voice ran its own as it was
+struck, which for a chord in a small block took more time than the block had.
 
 ## §7 Smooth Bending
 
@@ -85,8 +79,7 @@ The bender moves only the filters' tuning; the bore's length stays on the note (
 Against the reference under the bender and CC#16, in all three directions, the three words agree within 0.03
 semitones.
 
-## §4a The breath follows the key
-c4F over c4C is not fixed per type: for types 1-3 it falls in a straight line with the sounding key (the key the
-tables use), and type 0's is constant. Per key: type 1 -0.0015899, type 2 -0.0007955, type 3 -0.00029813, from
-0.11461, 0.08573 and 0.04623 at key 60. Types 1 and 2 stop rising at 0.18935 and 0.11362 at the bottom of the
-keyboard. Read from the reference at every key from 24 to 108, one type at a time; c46 over c4C stays fixed.
+## §4a The breath
+c4F = p x max(0, a + b x max(0, key - from) / 127) / 4, with a 55, 75, 45, 24 (in 99ths), b 0, -80, -40, -15 (99ths) and
+from 12, 12, 25, 12 by type. The lip's gain, c46, is p times 1, 1, 80/99 or 60/99. The words agree with the
+instrument's within 3 cents and 0.1 dB on every Brass program tried (31).

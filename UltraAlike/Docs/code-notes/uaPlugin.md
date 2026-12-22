@@ -170,3 +170,17 @@ seconds to load, so a note played straight after loading one is silent.
 The descriptor asks for it (`wantsTransport`). Without that an Audio Unit installs no host callbacks and is given no
 tempo and no song position at all, so everything synced to the host ran at the 120 default there; a VST3 host fills
 in its process context either way, so the VST3 was right all along. Host tempo is required (owner, 2026-12-16).
+
+## 27. Master Tune, and one GLOBAL page (2026-12-22)
+Master Tune sets A4 from 420 to 460 Hz in 1 Hz steps, 440 by default, as on the other Alikes. It adds to every
+layer's tuning, so it moves loose samples and banks alike and a sounding note follows it.
+
+The GLOBAL page is the plug-in's, not a layer's. Until now its dials edited the shown layer while Headroom and
+Polarity were read from the first, so they did nothing from the other three. The page now always edits the first
+layer's copy, and every layer plays by it: Anti-alias, Pan Bug, Polarity, Headroom, Voices, Steal, Same Note, Tune.
+The voice limit is still counted per layer.
+
+## 28. The instrument's two effects (2026-12-22)
+After a layer's voices and before its older filter and saturation (§9). A preset's algorithms, settings and main sends go
+to the EFFECTS dials as its modulation does (§24). A preset set to Master uses the instrument's own master effects,
+which no bank holds, so it plays dry. The sends to the three sub outputs are read and not used.

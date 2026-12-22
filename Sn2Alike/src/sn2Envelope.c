@@ -102,7 +102,11 @@ static void sustain(tSn2Env * env, const tSn2EnvShape * shape) {
 }
 
 double sn2_env_next(tSn2Env * env, const tSn2EnvShape * shape) {
-    if ((env->sample++ % SN2_ENV_TICK) == 0) {
+    uint32_t at = env->sample++ % SN2_ENV_TICK;
+
+    if (at == 0) {
+        env->from = env->level;
+
         switch (env->stage) {
             case eTiEnvAttack:
                 attack(env, shape);
@@ -121,5 +125,5 @@ double sn2_env_next(tSn2Env * env, const tSn2EnvShape * shape) {
                 break;
         }
     }
-    return env->level;
+    return env->from + ((env->level - env->from) * (at + 1) / SN2_ENV_TICK);   // notes §10
 }

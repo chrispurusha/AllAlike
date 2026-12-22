@@ -55,16 +55,16 @@ typedef struct {
 typedef struct {
     int32_t table[17];             // notes §4: the instrument type's words
     int32_t pressure, noise, filter, reed, noiseLpf;
-    int32_t whole[2], fraction[2]; // the two taps
-    double  gain;                  // notes §10: the type's level at the output
+    int32_t whole[2], fraction[2]; // the two sections
+    double  gain;                  // notes §10: the level at the output
 } tZ1ReedOscWords;
 
 typedef struct {
     int32_t  lcg, noise;
     int32_t  c[256];                      // the program's own words, by their addresses (notes §1)
-    int32_t  line[Z1_REED_LINE];
+    int32_t  line[2][Z1_REED_LINE];       // notes §1: to the hole, and on to the bell
     double   f[256], fnoise;
-    float    fline[Z1_REED_LINE];
+    float    fline[2][Z1_REED_LINE];
     uint32_t at;
     double   length[2];                   // notes §5: set as the note starts
 } tZ1ReedOsc;

@@ -83,11 +83,18 @@ Velocity 1-127 plays that velocity, KEY the key's own (traced). In a user
 pattern with Gate STEP: a step gate of OFF plays nothing, and LGAT holds the note until the same Tone plays again or
 the pattern returns to its beginning (the manual), when it is played again.
 
-## §10 Flam
+## §10 Flam (settled on the Z1 2026-12-22)
 A step with several Tones plays them one after another, from Tone 0 up for a plus value and from the top down for a
-minus one. The plug-in delays the j-th note by j x |Flam| % of a step, in 96ths, and keeps each note's length. On MIDI
-clock the Z1 sounds a flammed note only on a clock, so the spacing shows only to a clock: there even a Flam of 2 puts
-the later notes a clock behind, and a minus Flam delays the first note by a clock too. The exact law is not settled.
+minus one. Each Tone the step sets gets an equal share of Flam % of the time to the next onset, in 96ths of a quarter
+note. A Tone that no held key supplies keeps its place, silent: that is why a minus Flam seems to delay the first note.
+The notes sound on clocks. The Tone at place p comes p shares late, and never less than two clocks after the one before;
+when a share is under two 96ths, that many clocks take the place of the two. So at sixteenths, where most Flams are
+used, the notes run on well past their share of the step, and only long steps with a large Flam follow the share.
+The arpeggiator plays one step at a time: the next one waits until every Tone of this one, silent ones too, has had
+its turn, and then all that follow are late in turn until they catch up. A chord with no Flam takes a quarter of a clock
+a Tone. The tempo changes nothing.
+Read off 33 made-up patterns (Flam 20 to 99 %, every resolution, 60 to 200 BPM, two to eight Tones, swing) and the
+factory's. The two leads (`FLAM_LEAD`, `HOLD_LEAD`) are fitted to those, not explained.
 
 ## §11 What was traced on the Z1 (2026-12-20)
 The Z1 ran on MIDI clock with Start sent, and every note it sent was taken with its clock. Under MIDI clock it takes
@@ -99,8 +106,8 @@ Velocity, Sort, the scan zone, and UP over held keys and after a pause (§4). Th
 the Z1 and into this arpeggiator: UP, DOWN, ALT1 and ALT2 at one to four octaves with two to four keys, every
 resolution, both knob laws, Latch, keys added and let go while UP plays, and the 15 factory user patterns with one,
 three and five keys and at two octaves. All play the Z1's notes at its velocities, but RANDOM (§6), within one for a
-few velocity knob settings (§8), and the factory pattern Cutting test, whose LGAT steps with large flams the Z1 plays
-with notes missing in a way its record does not explain. The rest is the Z1's MIDI clock: it sounds a note only on a
+few velocity knob settings (§8), and the factory pattern Cutting test, whose large
+flams hold its steps up (§10): the same notes in the same order, within 4 clocks of the Z1 over 400. The rest is the Z1's MIDI clock: it sounds a note only on a
 clock, so a swung step or a flammed note between clocks sounds on the next one (§10); the notes of a chord go out one
 after another over up to a clock; and UP and DOWN sound a clock after their step (§12).
 

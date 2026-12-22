@@ -36,6 +36,7 @@ static const struct {
 #define POLE_AT_ZERO         (250.0)                // notes §3: a stage's pole with pin 9 at 0 V, the IR3109's data sheet
 #define FADE_FROM            (34000.0)              // notes §3: the loop fades out toward the top of the chip's range
 #define FADE_TO              (40000.0)
+#define LOOP_TOP             (0.9)                  // notes §3: the loop left at the very top, of what it takes to sing
 #define NOISE_FLOOR_V        (0.35e-3)              // notes §3: the noise at stage 1's input that starts it singing
 #define SMOOTH_S             (0.003)
 #define SCH_GAMMA            (6.38)                 // notes §6: 2 Vt (68k + 2 x 560) / 560
@@ -415,8 +416,11 @@ static float schematic_filter(tSh101Circuit * c, double x, double wd, double fad
     double r     = c->res;
     double u4    = (fabs(c->v[3]) < 1e-4) ? ((c->v[3] < 0.0) ? -1e-4 : 1e-4) : c->v[3];
     double was   = c->dFb;
-    double kk    = -fade * feedback(c, u4, r) / u4; // the loop's gain at the last sample's level, solved with it
+    double kk    = -feedback(c, u4, r) / u4; // the loop's gain at the last sample's level, solved with it
 
+    if ((fade < 1.0) && (kk > LOOP_TOP * c->kOsc)) {   // notes §3: near the top of the range only what would sing fades, so the bass stays held down
+        kk = LOOP_TOP * c->kOsc + fade * (kk - LOOP_TOP * c->kOsc);
+    }
     c->dFb = was;
     double v     = ladder_step(c, c->inScale * x, wd, kk, SCH_GAMMA, SCH_FIRST);
 

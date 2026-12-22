@@ -162,9 +162,9 @@ int os_draw_layer(void) {
 // osParams notes §12, notes §21: the page for what is shown - a Sample layer's, a Body layer's, or the Global tab's
 static void show_sections(void) {
     const double *           v     = layer_values(gLayer);
-    const tSynthLibSection * want  = gGlobal ? gOsGlobalSections : (os_is_body(v) ? gOsBodySections : (os_is_drum(v) ? gOsDrumSections : gOsSections));
+    const tSynthLibSection * want  = gGlobal ? gOsGlobalSections : (os_is_body(v) ? gOsBodySections : (os_is_drum(v) ? gOsDrumSections : (os_is_perc(v) ? gOsPercSections : gOsSections)));
     uint32_t                 count = gGlobal ? gOsGlobalSectionCount
-                                     : ((want == gOsBodySections) ? gOsBodySectionCount : ((want == gOsDrumSections) ? gOsDrumSectionCount : gOsSectionCount));
+                                     : ((want == gOsBodySections) ? gOsBodySectionCount : ((want == gOsDrumSections) ? gOsDrumSectionCount : ((want == gOsPercSections) ? gOsPercSectionCount : gOsSectionCount)));
 
     if (want != gShownSections) {
         gShownSections = want;
@@ -626,7 +626,7 @@ static void draw_tabs(void) {
                                        width, TAB_H
                                    }
         };
-        bool         body   = os_is_made(layer_values(i));   // osParams notes §17: Body or Drum
+        bool         body   = os_is_made(layer_values(i));   // osParams notes §17, §19: Perc, Drum or Body
         const char * source = gOsSources[lround(layer_values(i)[kOsParamSource] * gOsParams[kOsParamSource].stepCount)];
         bool         shown  = (i == gLayer) && !gGlobal;
 
@@ -772,7 +772,7 @@ static void draw_sample_bar(void) {
 
         set_rgb_colour(making ? (tRgb)AUTO_COLOUR : (tRgb)RGB_GREY_7);
         snprintf(label, sizeof(label), making ? "%s - rendering to a sample in memory..." : "%s - made from its controls, as a sample in memory",
-                 os_is_body(gValue) ? "Body" : "Drum");
+                 gOsSources[lround(gValue[kOsParamSource] * gOsParams[kOsParamSource].stepCount)]);
         fit_text(label, 11.0, room);
         render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
         return;
@@ -1357,11 +1357,11 @@ static bool release(void * user, const void * held, tCoord at) {
     for (int i = 0; i < OS_LAYERS; i++) {
         ours |= (held == &gMuteRect[i]) || (held == &gClearRect[i]) || (held == &gTabRect[i]) || (held == &gSourceRect[i]);
 
-        // notes §23: Source opens its own layer's list - Sample, Drum or Body - and shows that layer
+        // notes §23: Source opens its own layer's list - Sample, Perc, Drum or Body - and shows that layer
         if (synthlib_button_clicked(held, &gSourceRect[i], gSourceRect[i], at)) {
             gSourceLayer = i;
             select_layer(i);
-            synthlib_panel_ui_open_menu(gSourceRect[i], gOsSources, 3, 1, 0.0, on_source_chosen, at);
+            synthlib_panel_ui_open_menu(gSourceRect[i], gOsSources, OS_SOURCES, 1, 0.0, on_source_chosen, at);
         }
 
         // notes §15: a Mute flips its own layer's, whichever is shown
@@ -1421,6 +1421,7 @@ static const tSynthLibPanelUi gPanelUi = {
     .canvasWidth        = OS_CANVAS_W,
     .controlWidth       = CONTROL_W,
     .sectionsTop        = PAGE_Y,
+    .cards              = true,
     .dimmedRefusesEdits = true,       // notes §4: greyed does nothing in this mode
     .sections           = gOsSections,
     .menuBar            = gOsMenuBar,

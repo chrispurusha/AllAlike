@@ -42,14 +42,16 @@ typedef struct {
     int           over;
     tHalfband     hb[X9_VOICES];
     double        knob[X9_VOICES][3];
-    double        accent;                    // 0..1: how far over a normal step full velocity reaches
-    tX9Vari       vari[X9_VOICES];           // notes §6: the Tune extras, or a hat's clock
-    double        decay[X9_VOICES];          // the Decay extras' factors
-    double        part[X9_VOICES][X9_PARTS]; // and the parts' ratios to the board's
-    tFxVoiceDrive drive[X9_VOICES];          // notes §8: each voice's Gain, before its Level
-    int           gain[X9_VOICES];           // the panel's 0..255
-    float         gainL[X9_VOICES], gainR[X9_VOICES];
-    uint16_t      own;                       // voices sent to their own outputs
+    double        accent;                             // 0..1: how far over a normal step full velocity reaches
+    tX9Vari       vari[X9_VOICES];                    // notes §6: the Tune extras, or a hat's clock
+    double        decay[X9_VOICES];                   // the Decay extras' factors
+    double        part[X9_VOICES][X9_PARTS];          // and the parts' ratios to the board's
+    tFxVoiceDrive drive[X9_VOICES];                   // notes §8: each voice's Gain, before its Level
+    int           gain[X9_VOICES];                    // the panel's 0..255
+    tFxRamp       gainL[X9_VOICES], gainR[X9_VOICES]; // notes §4
+    int           glide;                              // samples
+    bool          plain;                              // notes §8: Anti-alias off
+    uint16_t      own;                                // voices sent to their own outputs
     struct {
         uint32_t offset;
         uint8_t  key, velocity;
@@ -63,7 +65,9 @@ typedef struct {
     float              retrigFade;
 } tX9Engine;
 
-bool x9_rom_load(void);                                                   // notes §5: the user's own sample ROMs, once a process; true if all three were found
+bool x9_rom_load(void);                                                   // notes §5: the hats' and cymbals' samples, once a process; true if all four have them
+bool x9_sample_folder(char * out, size_t size);                           // where the user puts them
+int x9_file_drum(const char * name);                                      // notes §5: which of the four a file is for, 0..3, or -1
 bool x9_rom_found(void);
 bool x9_init(tX9Engine * e, double hostRate);                             // not on the audio thread
 bool x9_set_rate(tX9Engine * e, double hostRate);                         // nor this
@@ -74,6 +78,7 @@ void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own); // pan
 void x9_accent(tX9Engine * e, double accent);
 void x9_gain(tX9Engine * e, int voice, int gain);                         // notes §8: the panel's 0..255, 128 unity
 void x9_sample_sets(tX9Engine * e, bool on);
+void x9_antialias(tX9Engine * e, bool on);                                // notes §8
 void x9_tune(tX9Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
 void x9_decay(tX9Engine * e, int voice, double factor);                   // the cymbals'
 void x9_parts(tX9Engine * e, int voice, const double * ratios);           // over the board's

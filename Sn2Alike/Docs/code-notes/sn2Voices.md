@@ -56,6 +56,8 @@ velocity 1 and 127. The patch's own velocity amounts come with the modulation.
 
 ## 8. Level and pitch
 In Percussive trigger mode every oscillator starts each note at the same phase, so identical oscillators add. Ensemble lets them run on. Each voice's oscillators first stand at scattered phases, as on an instrument whose voices never stop running. The oscillator mix reaches the Overdrive saturator at a half, fitted from its gain at four settings, and the saturator's output reaches the filter at a half again, which sets where level-dependent damping starts. The filter's output is scaled so a wide-open Saw at Level 127 and Volume 127 matches the reference.
+Osc Start Phase (2026-12-22) is where every oscillator of a Percussive note begins, in 128ths of a cycle; Ensemble
+leaves it unused. Within -35 dB of FIXED at 32 and 96.
 
 ## 9. Tracking
 A voice's cutoff moves (note - 60) x Tracking dial steps, so Tracking 127 follows the keyboard one to one around middle C. The coefficients are worked out per voice for that reason.
@@ -70,8 +72,16 @@ c = 2^n (1 + f) / 256, Soften being 16 (n + f), less c times what the pole held;
 ## 12. Glide
 A note starts away from its pitch and, Linear, arrives in a time set by Glide Time alone, whatever the interval: 0.183 s at 64 (the exact law is §12c). Normal starts from the last note played, Auto likewise but only over a held note, and the fixed types start that many semitones away on every note. Linear is a straight line in pitch. Exponential moves by a fixed step and a part of the gap, so it lands in a finite time (§12c). Glissando is the same path rounded to semitones. Time 0 is no glide. It applies to all voices.
 
-## 13. Mono
-Polyphony 1 in a program. One voice and a list of the keys down, last note priority: a released key returns to the newest still held. Measured: value 34 of the trigger byte, and 35-37, restart the envelope on each change including the return; 32, 33 and 38 do not. Glide Auto counts a key still held on the one voice.
+## 13. Mono, and a voice that takes another note
+Mono is one voice and a list of the keys down, last note priority: a released key returns to the newest still held.
+A new note finds the voice in one of three states (2026-12-22, the instrument's own rules):
+- free: a full start, as any note;
+- let go but still sounding: all three envelopes start again from where they stand; the oscillators run on;
+- held: only the envelopes Envs Trig names start again (ALL, 1 + 2, 1 + 3, 1, 2 + 3, 2, 3, NONE). NONE is legato.
+In the last two a Keysync LFO goes back to its start, and its delay starts over unless Delay Trigger is Single (then
+only from a voice let go). The new velocity is taken, but the instrument's envelopes run at the velocity's height, so
+an envelope that is not started again is heard to move towards the new height, never to jump: `keep_height()`.
+Glide Auto counts a key still held on the voice. Against FIXED over eight triggers, legato and overlapping: 0.2 dB.
 
 ## 14. Volume and the output
 A program's Volume is part of the sound. Gain is Volume/84, straight to 127 (the instrument 2026-11-22: +3.6 dB from 84 to 127; an earlier note that 127 plays as 84 was wrong). The output saturates hard at 0.97675 of full scale: flat tops, with no gain reduction, whatever the voice count, with the effects on or bypassed.
@@ -145,11 +155,11 @@ its output at 0.771 of the level they would have through a fully open filter. No
 twice its usual level.
 
 ## 21. The same key again (Same Note)
-A plug-in setting, not part of a sound. Piano, the default and what the plug-in has always done, gives a key struck
-again the voice already on it - held, pedal-held or releasing - and restarts it as any new note (its oscillators from
-zero unless Osc Free, §8). Stack lets that voice go (unless held by a one-shot envelope) and takes a free voice, else
-the oldest, so each strike rings on; with a sustain pedal and a long release that piles up voices, which is what Piano
-is for. What the instrument itself does with a repeated key is not yet checked.
+A plug-in setting with three choices (2026-12-22). STACK: a new voice each time, the last one let go. PROGRAM, the
+default: as the program's Poly Type (byte 237, bit 1) says - Poly 1 takes a new voice, Poly 2 (100 of the 1424 programs)
+gives the key its own voice back, held or releasing, by the rules of §13. PIANO: the key's own voice always, with all
+three envelopes started again, whatever the program says; the MPC build's default, where a pedal and a long release
+would pile up voices.
 
 ## 22. Envelope to pitch
 Env 2 and Env 3 move each oscillator's pitch from the program (bytes 29 and 30 for Osc 1, 34 on for each oscillator),
@@ -186,3 +196,26 @@ they are through a held note without vibrato, glide or a moving Soften, the kept
 `exp2` are not run again; Skew moves the synced one every few samples and so works it out as before. The answer is
 the same number either way: all 1536 presets of the owner's bank rendered bit-identical before and after, and a held
 voice took about 16% less time.
+
+## 27. Master Tune (2026-12-22)
+GLOBAL, A4 at 420 to 460 Hz, held by the host and not in the program. FLOAT adds it to every oscillator's pitch at once;
+FIXED adds it to the pitch words, in 256ths of a semitone, when a note starts, so there a sounding note keeps its tuning.
+
+## 28. What the wheel, pressure and Env 3 deepen (2026-12-22)
+All read from the instrument's own arithmetic; FIXED's words are exact over 400 random settings of each.
+- LFO 1 to each oscillator's pitch, LFO 2 to cutoff, LFO 2 to resonance: the dial, plus wheel x its amount, plus pressure
+  x its amount (wheel and pressure 0..127, in 128ths), held within +-64, and only then squared as any LFO depth. For
+  pitch the sum is cut to whole dial steps first, so a slow wheel is heard in steps, as on the instrument.
+- LFO speed: the Speed dial plus twice Env 3, the wheel and pressure times their amounts. A sum below 0 stops the LFO
+  (it does not run backwards), and there is no upper stop before 253. An LFO locked to the tempo ignores all three.
+- Pressure to cutoff and resonance: as the wheel's.
+- Env 1 by wheel and pressure: a gain on the summed voices, before the effects: 1 + the two sums / 64, held to 0..2,
+  smoothed over about four sub-blocks.
+
+## 29. Osc Reset (2026-12-22)
+GLOBAL > PLUG-IN, Off by default (`../../../Docs/osc-reset-survey.md` §5). On, a note starts all three oscillators at
+Start Phase whatever Osc Trigger says, a voice still sounding included; a legato note, which leaves the amplifier
+envelope alone, does not. The jump under a sounding voice is taken out by SynthLib's declick: each oscillator's before
+its low-pass (at four times the rate with Anti-alias on), and with Maths FIXED at the voice's output, because there the
+oscillators and the filter are one program. Off renders byte for byte as before: 250 programs, both Maths and Anti-alias
+on and off. On, programs with free oscillators repeat from one note to the next (correlation 0.2 before, 1.0 after).

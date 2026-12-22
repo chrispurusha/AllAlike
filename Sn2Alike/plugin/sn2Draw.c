@@ -827,6 +827,7 @@ static tSynthLibPanelUi gPanelUi = {
     .canvasWidth = SN2_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
     .paramCount  = kSn2ParamCount,
     .envSeconds  = sn2_env_view_seconds,
     .envLevel    = sn2_env_view_level,

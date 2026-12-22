@@ -246,9 +246,12 @@ enum {
     kProphParamArpStepVelocity,
     kProphParamArpStepGate,
     kProphParamArpStepOffset,
-    kProphParamAmpStartFrom,     // voices notes §47: GLOBAL, a retriggered amp EG starts where it is
-    kProphParamOscReset,         // voices notes §49: GLOBAL, a retriggered voice's oscillators restart, sounding or not
-    kProphParamReceiveCc,        // HARDWARE: the instrument's panel edits move the plug-in (hardware notes §5)
+    kProphParamAmpStartFrom, // voices notes §47: GLOBAL, a retriggered amp EG starts where it is
+    kProphParamOscReset,     // voices notes §49: GLOBAL, a retriggered voice's oscillators restart, sounding or not
+    kProphParamReceiveCc,    // HARDWARE: the instrument's panel edits move the plug-in (hardware notes §5)
+    kProphParamMasterTune,   // GLOBAL: A4 in hertz (voices notes §51)
+    kProphParamUserScale0,   // GLOBAL: the user scale's twelve notes, in cents (voices notes §39)
+    kProphParamUserScale11 = kProphParamUserScale0 + 11,
     kProphParamCount
 };
 
@@ -258,6 +261,7 @@ enum {
 #define kProphParamRibbonX       (kProphParamFirstHostCc + 10) // CC#16
 #define kProphParamRibbonZ       (kProphParamFirstHostCc + 11) // CC#17
 #define kProphParamFootPedal     (kProphParamFirstHostCc + 12) // CC#18
+#define kProphParamKnobCc        (kProphParamFirstHostCc + 13) // CC#19-23, plug-in notes §26
 
 #define PROPH_ARP_CONTROLLERS    (98)                          // prophArp notes §8
 

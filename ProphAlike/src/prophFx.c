@@ -29,7 +29,7 @@
 #define WAH_RES         (0.125)       // notes §5: what Resonance 0 takes from it at the sweep's top
 #define WAH_G_TOP       (0.96875)     // notes §5: the lowpass word at the sweep's top
 #define DSP_FULL        (8388608.0)   // a 24-bit word's full scale
-#define INPUT_SCALE     (1.0794)      // notes §11: the voices, their level taken out, as the DSP's input word
+#define INPUT_SCALE     (1.1794)      // notes §11: the voices, their level taken out, as the DSP's input word
 #define REVERB_LINES    (4)
 
 #include "prophFxProgram.inc"
@@ -75,7 +75,7 @@ static double wah(tProphFx * fx, const tProphFxSound * s, double x, double sweep
     double c   = cLo + ((cHi - cLo) * sweep);
     double k   = WAH_DAMP - (WAH_RES * (1.0 - level_word(s->wahResonance)) * sweep);
     double g   = gLo + ((WAH_G_TOP - gLo) * sweep);
-    double r   = (8.0 * (1.0 - k) * g * ((c * fx->wahIn[0]) - fx->wahIn[1])) + (c * (1.0 + k) * fx->wahRes[0]) - (k * fx->wahRes[1]);
+    double r   = (8.0 * (1.0 - k) * ((c * fx->wahIn[0]) - fx->wahIn[1])) + (c * (1.0 + k) * fx->wahRes[0]) - (k * fx->wahRes[1]);
 
     fx->wahIn[1]  = fx->wahIn[0];
     fx->wahIn[0]  = x;

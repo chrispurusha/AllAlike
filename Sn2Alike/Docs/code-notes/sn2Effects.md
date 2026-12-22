@@ -1,50 +1,106 @@
-# sn2Effects.c - the effects section
+# sn2Effects.c - notes
 
-## 1. Dry
-The dry path is linear in its dial, and at full the bypassed signal less 0.06 dB (instrument, 2026-11-22). The 3 dB it was
-thought to add is the Bass shelf at its centre (§8a) heard as one number on a saw.
+Rewritten 2026-12-22 on the instrument's own arithmetic; the measured models it replaces are in this file's history. Every
+effect alone, every order, and the effect settings of all 1424 programs of the owner's backup, compared with the
+instrument's arithmetic: the median program is within 0.01 dB in every octave from 60 Hz up, the sample-by-sample
+remainder at -59 dB. A sweep left free-running is the one thing that need not line up.
 
-## 2. Chorus
-Each side has two delay taps and no dry of its own. Each tap sweeps a triangle, from about 0.05 ms up by 0.12 ms per step of Depth, and the two run at different rates, a ratio of 1.18, so the sweep does not repeat. Speed sets the period, measured at three points and joined in the logarithm. Quad Chorus sits 0.2 ms later than Chorus/Flanger. Send is linear.
+## 1. Scale and rates
 
-## 3. Not settled
-Feedback is an estimate. Phaser plays as a chorus, without its feedback: as a comb at 0.98 it rang up 9 dB on A024, where the instrument shows no lift (2026-11-22). Starting phases are those of one render.
+Everything runs at 39062.5 Hz. Inside, full scale is 1 and every stage limits there; the ceiling outside is 0.97665, which is
+also the bypassed signal's. Sweeps, ramps and smoothed gains move once every 16 samples: a delay length and a pan gain go
+in a straight line to the next step, a mix gain (§8) a quarter of the way. The first stages' gains (distortion, EQ, comb
+boost) are ramped here too, so that a turning dial does not step; that is ours.
 
-## 4. Delay
-One line with a tap for each side, 6.592 ms per step of Time, up to 838.8 ms. Ratio shortens one side's tap, and the stored byte is its index + 96. The feedback always comes from the full time. Sync sets the time from the tempo instead, capped at the same length; with no tempo from the host it uses 122 BPM. Send is linear and a first echo at full matches the dry level. Width cross-mixes the taps: each side also hears 1 - Width / 127 of the other. Feedback is Feedback / 128 a repeat, through one pole of low pass set by HF Damp, so the first echo is not damped. The Global Delay switch stops new sound entering, so a tail rings out.
+## 2. Distortion
 
-## 4a. Delay length glides (2026-12-11)
-The delay's length follows Time, or Sync and the host's tempo, through one pole of about 40 ms, and every tap is read between samples. Before this the length was recomputed each block in whole samples, so a tempo ramp from the host, or turning Time, stepped the read point once a block and zippered. Now a change bends the echoes in pitch the way a tape or analogue delay does. The first block after a reset starts at the set length with no glide. How the instrument itself moves between times is not measured.
+`g = 1 - (1 - level)^2`, `y = x / (1 - g + g |x|)`: straight at Level 0, a square wave at 127. Out goes
+`2 output (1 - g comp 15/16)`, so Output 64 is unity and Comp takes level away as the drive rises. The Curve byte does
+nothing on the instrument, and is not a control here. Wheel adds to Level, all of it at either end.
 
-## 5. Reverb
-A model, not the instrument's own network: eight lines around a Householder feedback, shaped to measurements of each type. The decay time at four settings of Decay and the time to the fullest point are measured by type and joined in the logarithm; Send is linear. HF Damp shortens the top of the band and leaves the low end, by one pole in the loop chosen from the wanted loss. Early Reflections measured no effect and is not built. The four Gated types use a short decay with no gate yet. The Global Reverb switch stops new sound entering, so a tail rings out.
+## 3. EQ
 
-## 6. Order
-On the instrument, playing a program, the effects run side by side whatever order the program stores: measured over six orders with delay and chorus, the echo never changed and a chorus send of 0 never silenced the delay. So a program's order is not read. The Order control is an addition, off at D+R+C: it connects the effects as the names say, each fed by the wet output before it at its own send, and those gains are a choice, not a measurement.
+After the distortion, still in mono: two one-pole filters (coefficients 0.0403 and 0.3223: 256 Hz and 2.4 kHz).
+`out = x + low (1 + 2b) + 2t high`, where b and t run to -1 below the middle and to +1/2 and +1 above it, halved the other
+way round, so a cut empties the shelf and a boost is gentler for Bass than for Treble. At Bass 64 the low shelf already adds
+6 dB: that is the instrument's flat.
 
-## 7. Distortion
-On the voices' mix, after the filter and ahead of the effects, so a chord intermodulates. A soft clip towards a fixed ceiling, its drive and softness measured at six Levels: gentle below 60, a hard clip at 127. Gain Compensation scales with the drive, so it does nothing at Level 0. Output Level is Output / 64 at every Level. Curve measured no effect.
+## 4. Comb
 
-## 8. EQ
-Two first-order shelves on the output, about 500 Hz and 2.2 kHz. Bass at 0 removes the shelf's whole band, so it is a high pass.
+Always in line, after the EQ: one feedback comb a side, `y = x + boost z`, 152 samples long (254 Hz) at Frequency 64 and
+from 2 to 304 over the dial. A negative Boost puts the peaks between. Spread below 64 turns the right side's sign over; above
+64 it is heard nowhere. The sweep is a triangle of `(depth - 64)^2`, the right side reversed below 64. Boost 64 is off, and
+costs nothing.
 
-## 7a. Distortion, replacing the curve in §7
-Measured sample against sample, a saw bypassed against through the stage. The voices meet one curve, `c k x / (1 + |k x|^s)^(1/s)`, with k, s and c read at each Level, within 0.0015 at every one. Read with a saw below 0.42 and a dense chord above it, to the top of the range: a saw alone stops at 0.47 and its end looks like a limit that is not there. At Level 0 the line runs straight to the output's ceiling. Output and Dry are plain gains after it. The curve is normalised to 1.93 at Level 0, which is only its own scale: on the instrument, effects on is 3.07 dB above bypass, 1.4227 times, and that is the Dry gain. Compensation keeps its law from the instrument: a level after the curve.
-The instrument gets louder with Level, by the table in the code, at Compensation 64: measured against the instrument, as the curve's own level was read with Compensation out of the path.
+## 5. Chorus
 
-EQ, replacing §8's points, measured on the instrument: Bass a shelf at 501 Hz, gain dial/64 below centre and 1 + (dial-64)/128 above, within 0.01 dB. Treble a shelf at 2650 Hz, gain and a level trim by dial, the gain slightly negative at the bottom, within 0.2 dB.
+Two delay lines (left and right in), two taps on each, four sweeps:
 
-## 7b. Distortion's Compensation (instrument, 2026-11-22)
-A straight line in level: 1 - p c / 128, with p = 15/16 (1 - (1 - Level/128)^2) and c the dial, taken against its value at 64
-where the Level's lift is kept. With the lift's points put right, every Level from 0 to 127 is within 0.3 dB of the
-instrument at Compensation 0, 64 and 112 and Volume 30 and 90 (saw, EQ flat, Output 16); before, up to 10 dB out.
-The curve is divided by its own slope at Level 0, so Level 0 is unity.
+| Type | Taps heard | Sweeps |
+|---|---|---|
+| Quad | all four, each on both sides, near and far | first pair half a cycle over the second, at rates 255 and 216 |
+| Chorus / flanger | the first line's | half a cycle apart |
+| Phaser | §5b | half a cycle apart |
+| Ensemble | all four, reach halved | four rates (255, 116, 196, 151), free |
+| Rotary | §5a | Width sets the angle between the two sides |
 
-## 8a. EQ (instrument, 2026-11-22), replacing §8 and the EQ in §7a
-Two one-pole shelves side by side on the same signal: 1 + (b - 1) LP(256 Hz) + (t - 1) HP(2430 Hz). b is Bass / 32 to its
-centre and 1 + Bass / 64 above, so the centre is +6 dB in the bass and 32 is flat; t is 1 + 1.479 (Treble - 64)/64 below
-its centre, twice that slope above, and under nothing at the bottom. Harmonic by harmonic on a saw, 65 Hz to 5 kHz, within
-0.02 dB but for one point at 0.08, at Bass 0, 32, 64, 127 and Treble 0, 32, 64, 127. This was the missing bass tilt of every sound with effects on.
-Not done: with Dry at 0 the instrument was silent with chorus, delay or reverb sent at 127, so the wet paths seem to
-hang on Dry too; their levels were not measured again after this change:
-chorus and reverb were scaled to keep the ratio to Dry they were matched at (A013, all chorus, is the check).
+Depth in samples is a whole number; the middle is 8 samples clear of the write, or at Delay. Speed's square is followed by
+a one-pole smoother whose pace is Inertia. Wave bends the triangle by one or two passes of `u + k (u - u^2)`. Width sets how much of each tap
+reaches the far side. In the Wheel To Speed 2 mode the wheel past the Wheel dial picks Speed 2 (a rotor changing speed) and leaves Send alone.
+
+### 5a. Rotary
+
+The mono sum is split at about 800 Hz: the top to a line of its own (the horn, a quick rotor), the rest to the other (the
+drum, slower to change). Each tap also passes a one-pole filter that opens and closes with its sweep.
+
+### 5b. Phaser
+
+Each side is three passes of a two-pole allpass whose double pole moves with the sweep; feedback goes round one sample late.
+Depth and Delay set the sweep's width and middle, not a time.
+
+## 6. Reverb
+
+Mono in, a different network for each type, all lines end to end in one ring:
+
+- The four gated types: six five-tap clusters in series, each a set of equally spaced taps, then two allpasses a side. No feedback, so the tail ends.
+- The others: four allpasses, a cluster, a second cluster whose taps are also the early reflections (two for the left, three
+  for the right), then a tank a side: two allpasses, a delay, a damping one-pole. Rooms and chambers feed each tank from the other,
+  Medium and Large 1 from their own; the plates average the two on the way out.
+
+Lengths scale with Decay by each type's own amount and are whole samples.
+
+### 6a. Decay
+
+Decay sets the tank's feedback, and through its square root the allpasses' feedback too (0.35 to 0.6), so a short decay is
+also a thinner one.
+
+## 7. Delay
+
+Mono, from the left of what is sent to it. 6.592 ms per step of Time. The feedback always reads the full time; each side reads its share by
+Ratio, and Width lets each side into the other. Lengths are whole samples. Longest 838 ms, so a long Sync at a slow tempo stops there.
+
+### 7a. A turned Time
+
+The length glides over about 40 ms and then stands on its whole sample (owner's choice, 2026-11).
+
+## 8. Order
+
+Each effect hears the voices and the other two, and each is heard, by a table of 19 orders. What an effect passes on is what
+its own Send left over: send `s` gives `s` to the effect and `1 - s` to the next. Morph goes from side by side (0, whatever the
+order) to in series (127), which is why the orders measured on the instrument with programs at Morph 0 all sounded alike. The sums over every way through
+are worked out once, and each effect takes what the others gave the sample before. No gain passes 1.
+
+## 9. Pan
+
+A sine and cosine pair moves each side by the type's two amounts: Autopan opposite, Tremolo together, L - R and R - L a
+quarter apart, the seven mixtures in between, and the last the left side alone. Speed 40 is 2.5 Hz, by its square. Dry is part of the same gain, so with Pan
+Effects on the wet signal goes down with Dry, and Dry 0 is silence, as on the instrument.
+
+## 10. What is not run
+
+An effect whose input and output have been under -120 dB for longer than its ring is skipped until something reaches it. On the owner's Mac all
+three together cost half of what the last version did, and none of them a sixth.
+
+## Not built
+
+Comb Sync (no program uses it). The instrument's tempo is not known to these sweeps: Pan and Chorus Sync take one cycle to the named length.

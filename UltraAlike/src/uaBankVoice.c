@@ -17,6 +17,7 @@
 // Notes: Docs/code-notes/uaBankVoice.md - "// notes §k" refers there.
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "uaBankVoice.h"
@@ -32,8 +33,14 @@
 #define DEST_VOLUME           (64)
 #define DEST_PAN              (65)
 #define SOURCE_DC             (160)
-#define VOLUME_BASE_WORD      (4096 + 64)                        // notes §18: 0 dB, 4 steps above full
+#define VOLUME_BASE_WORD      (4096 + 64)                           // notes §18: 0 dB, 4 steps above full
 #define VOLUME_DB_PER_STEP    (0.386)
+#define CHORUS_VOLUME         (0x80)                                // notes §31
+#define CHIP_UNITY            (16384.0)                             // notes §31: the pitch word of a sample at its own rate
+#define INSTRUMENT_RATE       (44100.0)
+#define KEY_FADE_POWER        (2.2)                                 // notes §34
+#define CORD_FADE_POWER       (2.5)
+#define GLIDE_OCTAVE          (13107.0)                             // notes §35
 #define STEAL_FADE_S          (0.003)
 #define GATHER_HALF           ((int64_t)(UA_RESAMPLE_HALF * 4) + 2) // the widest kernel's reach, 1 / its narrowest cutoff
 #define GATHER_SIZE           ((2 * GATHER_HALF) + 1)
@@ -41,6 +48,7 @@
 void ua_bank_voices_init(tUaBankVoices * v, double hostRate) {
     memset(v, 0, sizeof(*v));
     v->hostRate = hostRate;
+    v->lastNote = -1;
     ua_resample_init();
     ua_emu_init();
 }
@@ -198,6 +206,14 @@ static int midi_knob(uint8_t source) {
            : (((source >= 40) && (source <= 47)) ? (source - 32) : -1); // I..P
 }
 
+// notes §33: a square wave of the source's note value, high first, from the voice's start
+static int clock_source(const tUaBankVoice * voice, const tUaPlay * play, uint8_t source) {
+    double beats = (double)voice->ticks * UA_MOD_ENV_TICK_S * play->tempo / 60.0;
+    double cycle = beats / ldexp(8.0, 144 - (int)source);   // 144 is two bars of 4/4
+
+    return ((cycle - floor(cycle)) < 0.5) ? 0x1000 : 0;
+}
+
 // notes §17: a cord source's value now, 0 for one not modelled
 static int cord_source(const tUaBankVoice * voice, const tUaPlay * play, uint8_t source) {
     int key = voice->note << 5, vel = voice->velocity << 5, env = ua_mod_env_output(&voice->fenv), aux = ua_mod_env_output(&voice->aenv);
@@ -211,6 +227,43 @@ static int cord_source(const tUaBankVoice * voice, const tUaPlay * play, uint8_t
     }
 
     switch (source) {
+        case 4:   return voice->noteRandom;                                          // XfdRnd, notes §33
+
+        case 14:  return (!voice->pedalHeld && (voice->env.stage < 4)) ? 0x1000 : 0; // Gate
+
+        case 22:  return play->pedal ? 0x1000 : 0;                                   // FtSw1
+
+        case 26:  return 127 << 5;                                                   // MidiVl, notes §33
+
+        case 48:  return key + (int)lround(voice->glide * 32.0);                     // KeyGld, notes §35
+
+        case 72: case 73: case 74:                                                   // VEnv+ ~ <
+            return (int)lround(ua_eos_env_percent(&voice->env, play->depth) * 40.64) - ((source - 72) * 0x800);
+
+        case 98:  return voice->white;
+
+        case 99:  return voice->pink;
+
+        case 100: case 101:
+            return voice->random[source - 100];
+
+        case 144: case 145: case 146: case 147: case 148: case 149:
+            return clock_source(voice, play, source);
+
+        case 161: return voice->dest[UA_DEST_SUM];
+
+        case 162: return (voice->dest[UA_DEST_SWITCH] > 0) ? 0x1000 : 0;
+
+        case 163: return abs(voice->dest[UA_DEST_ABS]);
+
+        case 164: return (voice->dest[UA_DEST_DIODE] > 0) ? voice->dest[UA_DEST_DIODE] : 0;
+
+        case 165: return voice->flip ? 0x1000 : 0;
+
+        case 166: return (voice->dest[UA_DEST_QUANTIZE] + 0x80) & ~0xFF;
+
+        case 167: return voice->dest[UA_DEST_GAIN4X] * 4;
+
         case 8:   return key;                       // Key+
 
         case 9:   return key - (60 << 5);           // Key~
@@ -262,8 +315,17 @@ static int cord_source(const tUaBankVoice * voice, const tUaPlay * play, uint8_t
 }
 
 static bool cord_source_modelled(uint8_t source) {
-    return ((source >= 8) && (source <= 12)) || ((source >= 16) && (source <= 18)) || ((source >= 80) && (source <= 82))
-           || ((source >= 88) && (source <= 90)) || (source == 96) || (source == 97) || ((source >= 104) && (source <= 109)) || (source == SOURCE_DC);
+    static const struct {
+        uint8_t from, to;
+    } kModelled[] = {{4, 4}, {8, 12}, {14, 14}, {16, 18}, {22, 22}, {26, 26}, {48, 48}, {72, 74}, {80, 82}, {88, 90}, {96, 101}, {104, 109}, {144, 149}, {160, 167}};
+
+    for (size_t i = 0; i < (sizeof(kModelled) / sizeof(kModelled[0])); i++) {
+        if ((source >= kModelled[i].from) && (source <= kModelled[i].to)) {
+            return true;
+        }
+    }
+
+    return midi_knob(source) >= 0;
 }
 
 // notes §20: where a bank's destination number lands - a destination word, a cord's amount (C00Amt..), or nowhere
@@ -310,6 +372,31 @@ static int dest_word(uint8_t destination) {
         case 106:         return UA_DEST_LAG0;
 
         case 108:         return UA_DEST_LAG1;
+
+        case 8:           return UA_DEST_KEPT;
+
+        case 50:          return UA_DEST_CHORUS;
+
+        case 51:          return UA_DEST_CHORUS_DELAY;
+
+        case 52:          return UA_DEST_START;
+
+        case 66:          return UA_DEST_FADE;
+
+        case 86:          return UA_DEST_F_TRIGGER;
+
+        case 94:          return UA_DEST_A_TRIGGER;
+
+        case 96:          return UA_DEST_LFO1_RATE;
+
+        case 97:          return UA_DEST_LFO1_TRIGGER;
+
+        case 104:         return UA_DEST_LFO2_RATE;
+
+        case 105:         return UA_DEST_LFO2_TRIGGER;
+
+        case 161: case 162: case 163: case 164: case 165: case 166: case 167:
+            return UA_DEST_SUM + (destination - 161);
 
         default:          return -1;
     }
@@ -361,19 +448,122 @@ static bool has_cords(const tEmuZone * zone) {
 
 // notes §26: a voice without a filter of its own runs none while it is fully open
 static uint8_t filter_type(const tUaBankVoice * voice, double freq, int q) {
-    return (voice->plain && (freq >= 255) && (q == 0)) ? 0xFF : voice->filterType;
+    return (voice->plain && (freq >= 255) && (q == 0) && (voice->playsType <= 0x02)) ? 0xFF : voice->playsType;   // an open lowpass
+}
+
+// notes §34: what a window leaves of a voice at one value - 0 below or above it, a curve across its fades
+static double window_gain(const tEmuWindow * w, double value, double power) {
+    double part = 1.0;
+
+    if ((value < w->low) || (value > w->high)) {
+        return 0.0;
+    }
+
+    if (value < (double)w->low + w->lowFade) {
+        part = (value - w->low) / w->lowFade;
+    } else if (value > (double)w->high - w->highFade) {
+        part = (w->high - value) / w->highFade;
+    }
+    return (part >= 1.0) ? 1.0 : pow(sin(0.5 * M_PI * part), power);
+}
+
+// notes §34: the voice's and its zone's key and velocity windows
+static double start_window_gain(const tEmuVoiceStart * start, int key, int velocity) {
+    double gain = 1.0;
+
+    for (int k = 0; (k < 2) && (start->key[k].high > 0); k++) {
+        gain *= window_gain(&start->key[k], key, KEY_FADE_POWER) * window_gain(&start->velocity[k], velocity, KEY_FADE_POWER);
+    }
+
+    return gain;
+}
+
+// notes §34: the window a cord moves through (AmpXfd)
+static double cord_fade(const tUaBankVoice * voice) {
+    const tEmuWindow * w = &voice->current.start.fade;
+
+    return (w->high == 0) ? 1.0 : window_gain(w, clamp_int(voice->dest[UA_DEST_FADE], 0, 0xFE0) / 32.0, CORD_FADE_POWER);
 }
 
 // notes §26: such a voice keeps its own level and pan, moved by what the cords add to them
-static void gains(const tUaBankVoice * voice, const tUaPlay * play, double * left, double * right) {
+static void gains_at(const tUaBankVoice * voice, const tUaPlay * play, int volume, int pan, double * left, double * right) {
     double l0, r0;
 
-    eos_gains(voice->volumeWord + voice->dest[UA_DEST_VOLUME], voice->panWord + voice->dest[UA_DEST_PAN], play->panBug, left, right);
+    eos_gains(voice->volumeWord + voice->dest[UA_DEST_VOLUME] + volume, pan, play->panBug, left, right);
 
     if (voice->plain) {
         eos_gains(voice->volumeWord, voice->panWord, play->panBug, &l0, &r0);
         *left  = (l0 > 0.0) ? voice->plainL * (*left / l0) : 0.0;
         *right = (r0 > 0.0) ? voice->plainR * (*right / r0) : 0.0;
+    }
+}
+
+// notes §31: a chorused mono voice is two, each four volume steps down and to its own side by the width
+static void gains(tUaBankVoice * voice, const tUaPlay * play) {
+    int    pan  = voice->panWord + voice->dest[UA_DEST_PAN];
+    double fade = voice->ducked ? 0.0 : cord_fade(voice);
+
+    if (voice->doubled && (voice->sample->channels != 2)) {
+        int side = (voice->current.start.chorusWidth >> 1) + 64;
+        int at   = pan >> 5;
+
+        gains_at(voice, play, -CHORUS_VOLUME, (((at * side) >> 6) - side) * 32, &voice->targetL, &voice->targetR);
+        gains_at(voice, play, -CHORUS_VOLUME, (((at * side) >> 6) + side) * 32, &voice->targetL2, &voice->targetR2);
+        voice->targetL2 *= fade;
+        voice->targetR2 *= fade;
+    } else {
+        gains_at(voice, play, 0, pan, &voice->targetL, &voice->targetR);
+    }
+    voice->targetL *= fade;
+    voice->targetR *= fade;
+}
+
+// notes §31: how far each of the two sits from the voice's pitch, and the start of the second
+static void chorus_tick(const tUaBankVoices * v, tUaBankVoice * voice) {
+    const tEmuVoiceStart * start  = &voice->current.start;
+    int                    amount = clamp_int(((start->chorusAmount << 5) + voice->dest[UA_DEST_CHORUS]) >> 6, -63, 63);
+
+    if (!voice->doubled && ((amount != 0) || (start->chorusDelay != 0) || (voice->dest[UA_DEST_CHORUS_DELAY] >= 32))) {
+        bool mono = voice->sample->channels != 2;
+
+        voice->doubled   = true;   // the same place and level as one voice, to part from there
+        voice->position2 = voice->position;
+        voice->looping2  = voice->looping;
+        voice->panL2     = mono ? 0.0 : voice->panL;
+        voice->panR2     = voice->panR;
+        voice->panR      = mono ? 0.0 : voice->panR;
+    }
+    double                 word   = CHIP_UNITY * voice->step * voice->pitch * v->hostRate / INSTRUMENT_RATE;
+
+    voice->detune = (amount / 4096.0) + ((amount / 8.0) / fmax(1.0, word));
+}
+
+// notes §33: what the sources that move by themselves do each tick
+static void sources_tick(tUaBankVoices * v, tUaBankVoice * voice) {
+    bool high = voice->dest[UA_DEST_FLIPFLOP] > 0;
+
+    voice->ticks++;
+    voice->white    = ua_random_word(&v->seed);
+    voice->pink    += (voice->white - voice->pink) >> 3;
+    voice->flip     = (high && !voice->flipHigh) ? !voice->flip : voice->flip;
+    voice->flipHigh = high;
+
+    for (int e = 0; e < 2; e++) {   // uaModEnv notes §5
+        bool on = voice->dest[UA_DEST_F_TRIGGER + e] > 0;
+
+        if (on && !voice->triggered[e]) {
+            ua_mod_env_retrigger((e == 0) ? &voice->fenv : &voice->aenv, (e == 0) ? &voice->filterEnv : &voice->auxEnv);
+        }
+        voice->triggered[e] = on;
+    }
+}
+
+// notes §35: a glide's step, the same table as the envelopes' - an octave is GLIDE_OCTAVE of it
+static void glide_tick(tUaBankVoice * voice) {
+    if (voice->glide != 0.0) {
+        double step = 12.0 * ua_mod_env_step(voice->current.start.glideRate) / GLIDE_OCTAVE;
+
+        voice->glide = (voice->glide > 0.0) ? fmax(0.0, voice->glide - step) : fmin(0.0, voice->glide + step);
     }
 }
 
@@ -399,28 +589,41 @@ static void filter_tick(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay *
         }
     }
 
+    sources_tick(v, voice);
     ua_mod_env_tick(&voice->fenv, &voice->filterEnv);
     ua_mod_env_tick(&voice->aenv, &voice->auxEnv);
-    ua_lfo_tick(&voice->lfo[0], &v->seed);
-    ua_lfo_tick(&voice->lfo[1], &v->seed);
+    ua_lfo_tick(&voice->lfo[0], voice->dest[UA_DEST_LFO1_RATE], voice->dest[UA_DEST_LFO1_TRIGGER], &v->seed);
+    ua_lfo_tick(&voice->lfo[1], voice->dest[UA_DEST_LFO2_RATE], voice->dest[UA_DEST_LFO2_TRIGGER], &v->seed);
     lag_tick(voice);
+    glide_tick(voice);
     double freq  = clamp_int((voice->baseFreq << 4) + voice->dest[UA_DEST_CUTOFF], 0, 255 << 4) / 16.0;   // notes §29: not truncated to whole steps
     int    q     = clamp_int(((voice->baseQ << 5) + voice->dest[UA_DEST_Q]) >> 5, 0, 127);
 
-    if ((freq != voice->freq) || (q != voice->q)) {
-        voice->freq = freq;
-        voice->q    = q;
-        ua_filter_glide(&voice->filter, filter_type(voice, freq, q), freq, q, v->hostRate, voice->filterGlides ? (int)lround(v->hostRate * UA_MOD_ENV_TICK_S) : 0);   // uaFilter notes §6
+    if (voice->ducked) {   // notes §15: silent since the last tick - the new type starts afresh
+        voice->playsType = voice->filterType;
+        voice->freq      = freq;
+        voice->q         = q;
+        ua_filter_reset(&voice->filter);
+        ua_filter_set(&voice->filter, filter_type(voice, freq, q), freq, q, voice->morph, v->hostRate);
+        voice->refilter  = false;
+        voice->ducked    = false;
+    } else if (voice->filterType != voice->playsType) {
+        voice->ducked = true;
+    } else if ((freq != voice->freq) || (q != voice->q) || voice->refilter) {
+        voice->freq     = freq;
+        voice->q        = q;
+        voice->refilter = false;
+        ua_filter_glide(&voice->filter, filter_type(voice, freq, q), freq, q, voice->morph, v->hostRate, voice->filterGlides ? (int)lround(v->hostRate * UA_MOD_ENV_TICK_S) : 0);   // uaFilter notes §6
     }
-    gains(voice, play, &voice->targetL, &voice->targetR);
-
-    double pitch = pow(2.0, ((voice->dest[UA_DEST_PITCH] >> 1) + (voice->dest[UA_DEST_FINE] >> 6)) / 768.0);   // notes §20: 1/64 semitone
+    double pitch = pow(2.0, ((voice->dest[UA_DEST_PITCH] >> 1) + (voice->dest[UA_DEST_FINE] >> 6) + lround(voice->glide * 64.0)) / 768.0);   // notes §20: 1/64 semitone
 
     if (pitch != voice->pitch) {
         voice->pitch  = pitch;
         voice->cutoff = ua_resample_cutoff(voice->step * pitch);
         voice->emu    = play->antiAlias ? -1 : ua_emu_setting(voice->step * pitch, v->hostRate);
     }
+    chorus_tick(v, voice);
+    gains(voice, play);
     envelope_rates(voice);
 }
 
@@ -451,9 +654,10 @@ static void follow_dials(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay 
     voice->baseFreq = now.filter.freq;
     voice->baseQ    = now.filter.q;
 
-    if (now.filter.type != voice->filterType) {
+    if ((now.filter.type != voice->filterType) || (memcmp(now.filter.morph, voice->morph, sizeof(voice->morph)) != 0)) {
         voice->filterType = now.filter.type;
-        voice->freq       = -1;   // the next tick sets the filter afresh
+        voice->refilter   = true;   // the next tick sets the filter afresh
+        memcpy(voice->morph, now.filter.morph, sizeof(voice->morph));
     }
 
     for (int c = 0; c < EMU_CORDS; c++) {
@@ -515,11 +719,13 @@ static void start_filter(tUaBankVoices * v, tUaBankVoice * voice, const tEmuZone
     voice->volumeWord    = VOLUME_BASE_WORD + (int)lround(zone->volume * 32.0);
     voice->panWord       = (int)lround(zone->pan * 64.0) * 32;
     voice->filterType    = zone->filter.type;
+    voice->playsType     = zone->filter.type;
     voice->baseFreq      = zone->filter.freq;
     voice->baseQ         = zone->filter.q;
     voice->freq          = zone->filter.freq;
     voice->q             = zone->filter.q;
-    ua_filter_set(&voice->filter, filter_type(voice, voice->freq, voice->q), voice->freq, voice->q, v->hostRate);
+    memcpy(voice->morph, zone->filter.morph, sizeof(voice->morph));
+    ua_filter_set(&voice->filter, filter_type(voice, voice->freq, voice->q), voice->freq, voice->q, voice->morph, v->hostRate);
 
     for (int c = 0; c < EMU_CORDS; c++) {   // notes §20: a cord of no amount is kept, as a cord may give it one
         const tEmuCord * cord = &zone->cord[c];
@@ -545,11 +751,29 @@ static void start_filter(tUaBankVoices * v, tUaBankVoice * voice, const tEmuZone
         ua_lfo_start(&voice->lfo[l], &zone->lfo[l], ticks, &v->seed);
     }
 
+    voice->noteRandom    = v->noteRandom;   // notes §33
+    voice->random[0]     = ua_random_word(&v->seed);
+    voice->random[1]     = ua_random_word(&v->seed);
+    voice->windowGain    = start_window_gain(&zone->start, voice->note, voice->velocity);
+    voice->level        *= voice->windowGain;
+    voice->wait          = zone->start.delayMs * 0.001 * v->hostRate;
+    voice->glide         = ((zone->start.glideRate > 0) && (v->lastNote >= 0) && !zone->start.fixedPitch) ? (double)(v->lastNote - voice->note) : 0.0;
+
     filter_tick(v, voice, play);   // the note's first setting at once; from the next tick, glides (uaFilter notes §6)
     voice->filterGlides  = true;
     voice->tickLeft      = v->hostRate * UA_MOD_ENV_TICK_S;
     voice->panL          = voice->targetL; // notes §18: a note starts at its level, it does not glide there
     voice->panR          = voice->targetR;
+    voice->panL2         = voice->targetL2;
+    voice->panR2         = voice->targetR2;
+
+    // notes §32: where in the sample it starts, and §31: the two channels' starts apart
+    int    from  = clamp_int((zone->start.startOffset << 5) + voice->dest[UA_DEST_START], 0, 4095);
+    double apart = 2.0 * clamp_int(zone->start.chorusDelay + (voice->dest[UA_DEST_CHORUS_DELAY] >> 5), -32, 32);
+
+    voice->position      = floor((double)voice->sample->frames * from / 4096.0);
+    voice->position2     = voice->position + fmax(0.0, apart);
+    voice->position     += fmax(0.0, -apart);
 }
 
 // the zones a key starts: those struck (release false) or those let go (true, notes §13)
@@ -558,9 +782,23 @@ bool ua_bank_zone_sounds(const tEmuZone * zone, uint8_t note, int velocity, bool
     return (zone->release == release) && (note >= zone->keyLow) && (note <= zone->keyHigh) && (velocity >= zone->velLow) && (velocity <= zone->velHigh);
 }
 
+// notes §7: a voice the bank gives a Solo mode ends its own last note
+static void end_solo(tUaBankVoices * v, const tEmuPreset * preset, const tEmuZone * zone) {
+    for (int i = 0; (zone->start.solo > 0) && (i < UA_BANK_VOICES); i++) {
+        tUaBankVoice * voice = &v->voice[i];
+
+        if (voice->active && (voice->preset == preset) && (voice->stored->voice == zone->voice) && (voice->age < v->noteAge)) {
+            fade_out(v, voice);
+        }
+    }
+}
+
 static void start_zones(tUaBankVoices * v, const tEmuPreset * preset, const tUaEosEnvelope * envs, const tUaEosEnvelope * ref,
                         const tUaPlay * play, uint8_t note, float velocity, bool release) {
     int vel = (int)lroundf(velocity * 127.0f);
+
+    v->noteRandom = ua_random_word(&v->seed) + 0x800;
+    v->noteAge    = v->started;
 
     for (uint32_t z = 0; (preset != NULL) && (z < preset->zoneCount); z++) {
         const tEmuZone * zone  = &preset->zone[z];
@@ -568,9 +806,10 @@ static void start_zones(tUaBankVoices * v, const tEmuPreset * preset, const tUaE
         if (!ua_bank_zone_sounds(zone, note, vel, release)) {
             continue;
         }
+        end_solo(v, preset, zone);
         tUaBankVoice *   voice = take_voice(v, play, note);
         int              root  = play->loose ? play->rootKey : zone->rootNote;
-        double           semis = (play->nonTranspose ? 0.0 : (double)note - root) + play->tune + (play->loose ? 0.0 : zone->tune);   // an E4B zone's own tuning
+        double           semis = ((play->nonTranspose || (!play->loose && zone->start.fixedPitch)) ? 0.0 : (double)note - root) + play->tune + (play->loose ? 0.0 : zone->tune);   // an E4B zone's own tuning
         double           step  = (zone->sample->rate / v->hostRate) * pow(2.0, semis / 12.0);
         double           was   = voice->active ? voice->env.gain : 0.0;
 
@@ -608,6 +847,7 @@ void ua_bank_voices_note_on(tUaBankVoices * v, const tEmuPreset * preset, const 
         ua_bank_voices_fade_all(v);
     }
     start_zones(v, preset, envs, ref, play, note, velocity, false);
+    v->lastNote                = note;
     v->keyVelocity[note & 127] = velocity;
     v->keyDown[note & 127]     = true;
 }
@@ -672,15 +912,15 @@ static void interpolate(const tUaBankVoice * voice, const float * left, const fl
     }
 }
 
-static void read_frame(const tUaBankVoice * voice, float * l, float * r) {
+static void read_frame(const tUaBankVoice * voice, double position, bool looping, float * l, float * r) {
     const tEmuSample * s     = voice->sample;
     const float *      right = (s->channels == 2) ? s->data[1] : NULL;
     int64_t            reach = (int64_t)ceil(tail(voice)) + 2;
-    int64_t            at    = (int64_t)floor(voice->position);
-    bool               seam  = s->looped && (((at + reach) >= (int64_t)s->loopEnd) || (voice->looping && ((at - reach) < (int64_t)s->loopStart)));
+    int64_t            at    = (int64_t)floor(position);
+    bool               seam  = s->looped && (((at + reach) >= (int64_t)s->loopEnd) || (looping && ((at - reach) < (int64_t)s->loopStart)));
 
     if (!seam) {
-        interpolate(voice, s->data[0], right, s->frames, voice->position, l, r);
+        interpolate(voice, s->data[0], right, s->frames, position, l, r);
         return;
     }
     // notes §2: the frames around the seam gathered in the order they sound, and read from there
@@ -688,21 +928,31 @@ static void read_frame(const tUaBankVoice * voice, float * l, float * r) {
     int64_t            from  = at - GATHER_HALF;
 
     for (int64_t k = 0; k < GATHER_SIZE; k++) {
-        int64_t i  = looped_index(s, voice->looping, from + k);
+        int64_t i  = looped_index(s, looping, from + k);
         bool    in = (i >= 0) && (i < (int64_t)s->frames);
 
         gl[k] = in ? s->data[0][i] : 0.0f;
         gr[k] = (in && (right != NULL)) ? right[i] : gl[k];
     }
 
-    interpolate(voice, gl, (right != NULL) ? gr : NULL, GATHER_SIZE, voice->position - (double)from, l, r);
+    interpolate(voice, gl, (right != NULL) ? gr : NULL, GATHER_SIZE, position - (double)from, l, r);
+}
+
+// notes §2: a place moved on, round the loop when past its end
+static void advance(const tEmuSample * s, double step, double * position, bool * looping) {
+    *position += step;
+
+    if (s->looped && (*position >= (double)s->loopEnd)) {
+        *position -= (double)(s->loopEnd - s->loopStart) * floor((*position - s->loopStart) / (double)(s->loopEnd - s->loopStart));
+        *looping   = true;
+    }
 }
 
 // notes §27: Tune, Fine, Root Key and Non-Transpose followed while the note sounds
 static double semitones(const tUaBankVoice * voice, const tUaPlay * play) {
     int root = play->loose ? play->rootKey : voice->zoneRoot;
 
-    return (play->nonTranspose ? 0.0 : (double)voice->note - root) + play->tune + voice->zoneTune;
+    return ((play->nonTranspose || (!play->loose && voice->stored->start.fixedPitch)) ? 0.0 : (double)voice->note - root) + play->tune + voice->zoneTune;
 }
 
 static void follow_pitch(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay * play) {
@@ -800,7 +1050,14 @@ void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left
             follow_pitch(v, voice, play);
             double             end   = (double)s->frames + tail(voice);
 
-            for (uint32_t i = 0; i < count; i++) {
+            uint32_t           first = 0;
+
+            if (voice->wait > 0.0) {   // notes §32
+                first        = (voice->wait < count) ? (uint32_t)voice->wait : count;
+                voice->wait -= count;
+            }
+
+            for (uint32_t i = first; i < count; i++) {
                 double e    = ua_eos_env_step(&voice->env, &voice->amp, play->depth, dt);
                 bool   done = ua_eos_env_done(&voice->env) || ((voice->env.stage >= 2) && ((e * voice->level) < SILENT_GAIN));   // notes §11
 
@@ -818,24 +1075,47 @@ void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left
                     }
                     voice->panL     += (voice->targetL - voice->panL) / (voice->tickLeft + 1.0); // notes §18: glides to the tick's level
                     voice->panR     += (voice->targetR - voice->panR) / (voice->tickLeft + 1.0);
+
+                    if (voice->doubled) {
+                        voice->panL2 += (voice->targetL2 - voice->panL2) / (voice->tickLeft + 1.0);
+                        voice->panR2 += (voice->targetR2 - voice->panR2) / (voice->tickLeft + 1.0);
+                    }
                     voice->tickLeft -= 1.0;
                 }
-                read_frame(voice, &l, &r);
+                double step = voice->step * (voice->eos ? voice->pitch * (voice->plain ? play->bend : 1.0) : play->bend);   // §26: the wheel bends a plain voice as before; notes §10, §20
+
+                if (voice->doubled) {   // notes §31: one channel from each place
+                    float skip;
+
+                    read_frame(voice, voice->position, voice->looping, &l, &skip);
+                    read_frame(voice, voice->position2, voice->looping2, &skip, &r);
+                } else {
+                    read_frame(voice, voice->position, voice->looping, &l, &r);
+                }
 
                 if (voice->filter.stages > 0) {   // notes §15
                     ua_filter_process(&voice->filter, &l, (right != NULL) ? &r : NULL);
                 }
-                left[at + i]    += l * f * gainL[i] * (float)voice->panL;
+
+                if (voice->doubled && (s->channels != 2)) {
+                    float a = l, b = r;
+
+                    l = (a * (float)voice->panL) + (b * (float)voice->panL2);
+                    r = (a * (float)voice->panR) + (b * (float)voice->panR2);
+                } else {
+                    l *= (float)voice->panL;
+                    r *= (float)voice->panR;
+                }
+                left[at + i] += l * f * gainL[i];
 
                 if (right != NULL) {
-                    right[at + i] += r * f * gainR[i] * (float)voice->panR;
+                    right[at + i] += r * f * gainR[i];
                 }
-                voice->position += voice->step * (voice->eos ? voice->pitch * (voice->plain ? play->bend : 1.0) : play->bend);   // §26: the wheel bends a plain voice as before   // notes §10, §20
-                voice->fade     -= voice->fadeStep;
+                voice->fade  -= voice->fadeStep;
+                advance(s, step * (1.0 - (voice->doubled ? voice->detune : 0.0)), &voice->position, &voice->looping);
 
-                if (s->looped && (voice->position >= (double)s->loopEnd)) {   // notes §2
-                    voice->position -= (double)(s->loopEnd - s->loopStart) * floor((voice->position - s->loopStart) / (double)(s->loopEnd - s->loopStart));
-                    voice->looping   = true;
+                if (voice->doubled) {
+                    advance(s, step * (1.0 + voice->detune), &voice->position2, &voice->looping2);
                 }
             }
         }

@@ -31,7 +31,7 @@ typedef tSynthLibControl   tTiControl; // the tables are SynthLib's panel's
 typedef tSynthLibSection   tTiSection;
 typedef tSynthLibPage      tTiPage;
 #define TI_CANVAS_W    (810.0)   // notes §16: wide enough for each oscillator's table buttons beside its Wave
-#define TI_CANVAS_H    (440.0)
+#define TI_CANVAS_H    (512.0)
 
 typedef struct {
     uint32_t            paramId;

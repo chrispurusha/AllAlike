@@ -26,6 +26,7 @@
 #define STEP_REST         (0x00)
 #define STEP_TIE          (0x80)
 #define ALGORITHMS        (11)          // notes §3: Mono 000-010
+#define CONSTANT_KEY      (60)          // notes §7
 #define NO_STEP           (1u << 30)    // notes §1: Sync Off - the clock never moves
 
 // notes §1: a step in ticks, from the Sync list
@@ -284,6 +285,13 @@ static void choose_stored(tSn2Arp * a, const tSn2ArpSettings * s, const tSn2ArpP
         return;
     }
 
+    if (poly && s->constant) {   // notes §7
+        c->count       = 1;
+        c->note[0]     = CONSTANT_KEY + st.note + (12 * oct);
+        c->velocity[0] = velocity_of(s, (int)lround(a->keyVelocity[0] * 127.0f), vel);
+        return;
+    }
+
     if (poly) {
         c->count = (int)a->keys;
 
@@ -358,8 +366,8 @@ static uint32_t start_notes(tSn2Arp * a, const tChoice * c, uint32_t frame, tSn2
 
 static uint32_t fire_step(tSn2Arp * a, const tSn2ArpSettings * s, uint32_t frame, tSn2ArpEvent * events, uint32_t n) {
     bool                   poly;
-    const tSn2ArpPattern * pat  = stored(s, &poly);
-    tChoice                c    = {0};
+    const tSn2ArpPattern * pat = stored(s, &poly);
+    tChoice                c   = {0};
 
     if (a->keys == 0) {
         return stop_sounding(a, frame, events, n);
@@ -373,7 +381,15 @@ static uint32_t fire_step(tSn2Arp * a, const tSn2ArpSettings * s, uint32_t frame
     a->fresh   = false;
     a->changed = false;
 
-    uint32_t               gate = (uint32_t)floor(kGate[clampi(s->gate, 0, 3)] * a->stepTicks);
+    if (s->mute) {
+        return stop_sounding(a, frame, events, n);
+    }
+
+    for (int j = 0; j < c.count; j++) {
+        c.note[j] += s->transpose;
+    }
+
+    uint32_t gate = (uint32_t)floor(kGate[clampi(s->gate, 0, 3)] * a->stepTicks);
 
     gate       = (gate < 1u) ? 1u : gate;
 

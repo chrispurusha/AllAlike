@@ -21,7 +21,7 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Load/Store Preset browsers sort by category (2026-11-09): the presets fall under their own categories
 - LFO sine Symmetry (2026-11-09): sounds with a sine LFO away from Symmetry 64, by ear against the instrument
 - A053's zipper gone with the chorus's delay and depth glided (2026-11-09)
-- Delay Patterns 2+5 to 5+5 (2026-11-09): A006 (5+3) against the instrument
+- Delay Patterns and Delay Clock (2026-12-22): exactly on the host's tempo now, long ones halved, echoes 5% quieter; A006 (5+3) against the instrument
 - Modulated phaser, delay and reverb glide (2026-11-09): sounds that move them, no zipper and nothing else changed
 - W010 by ear in Live: repeated notes and fast phrases without the ticks; other Attack 0 Singles' first notes (the amp now reaches its level over 32 samples)
 - Fixed-point amp envelope: Attack/Decay/Sustain/Release by ear, Fixed against Float; Sustain Time patches (falls start with the note now); Sustain 127 holds full; filter-envelope sweeps (Attack 0 and slow attacks) and envelope 3/4 modulation, Fixed against Float
@@ -81,3 +81,14 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Undo and redo (2026-12-16, SynthLib synthlibUndo notes): Edit menu after File, and the circular-arrow buttons at the menu bar's right end (anticlockwise Undo, clockwise Redo, grey when there is nothing, drawn pushed in while held and acting on the release); a dial drag, a double-click to default, a list choice, a preset or patch loaded and a name typed are each one step, named ("Undo Cutoff", "Undo Load Preset", "Undo Rename"); undoing puts the values and the name back and the host's own undo and automation see each value as an edit; Cmd-Z / Shift-Cmd-Z where the host passes the keys (not in Live)
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once; the wavetable step buttons too
 - Receive CCs (2026-12-16, SynthLib synthlibCcIn notes): GLOBAL > HARDWARE > CC In On, then the instrument's page A knobs (Cutoff, envelopes, oscillators) move the plug-in's; Off moves nothing; the CC In button fits the HARDWARE section
+- Master Tune (2026-12-22): GLOBAL > Tune, A4 420-460 Hz, stays put across a change of sound and comes back with the project
+- Chorus types (2026-12-22, tiEffects notes §26): Vintage, Hyper Chorus, Air Chorus, Vibrato and Rotary Speaker, by ear and against the Virus; Mix does nothing in them, Mix 2 does; Rate and X Over read in Hz
+- Unison (2026-12-22, tiVoices notes §13): wider and more detuned - Detune about a fifth more over most of the dial, Spread above 64 takes the inner voices of a stack out to the edges, six voices evenly spaced. About a third of the factory Singles change
+- The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- Audio input (2026-12-22, tiVoices notes §44-46): route a track to TiAlike's side-chain in Live, then on INPUT: Mode Static plays it through the filters with no key, Dynamic only while a key is held; Follower opens the filter; FM Mode In L/L+R/R (OSC page, FM up)
+- Vocoder (2026-12-22): a voice on the side-chain, Carrier Osc, both spreads wide, hold a chord; a preset that uses it (factory "VOC one") speaks with the side-chain connected and is silent without
+- Atomizer (2026-12-22): a drum loop on the side-chain, Atomizer Keep, keys 40-47 repeat slices in time with the host, 48 up make pitched buzzes, 38 plays them there and back
+- Split routing is 0.6 dB softer than before (2026-12-22, tiVoices notes §13a)
+- On the instrument itself: does a vocoder sound with the Noise carrier (factory "VOC noise", Input Mode Off) sound? Ours does, the reference is silent (tiVoices notes §46)
+- Osc Reset (2026-12-22, voices notes §47): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
+- Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click

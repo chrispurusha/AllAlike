@@ -174,6 +174,29 @@ enum {
     kUaParamCord17Source,
     kUaParamCord17Dest,
     kUaParamCord17Amount,
+    kUaParamOldDialsSet,  // notes §20: hidden, unused: the modulation lists were shorter then
+    kUaParamMasterTune,   // uaPlugin notes §27: GLOBAL, A4 in hertz
+    kUaParamMorph1,       // notes §21: the morphing filters' own settings, in the bank's order
+    kUaParamMorph2,
+    kUaParamMorph3,
+    kUaParamMorph4,
+    kUaParamMorph5,
+    kUaParamMorph6,
+    kUaParamChorus,       // notes §22: the voice's
+    kUaParamChorusWidth,
+    kUaParamChorusDelay,
+    kUaParamStartOffset,
+    kUaParamGlide,
+    kUaParamFxAType,      // notes §23: in the bank's order
+    kUaParamFxADecay,
+    kUaParamFxADamp,
+    kUaParamFxBIntoA,
+    kUaParamFxASend,
+    kUaParamFxBType,
+    kUaParamFxBFeedback,
+    kUaParamFxBRate,
+    kUaParamFxBDelay,
+    kUaParamFxBSend,
     kUaParamModDialsSet,  // notes §18: hidden, 1 once a preset's values are on the modulation dials
     kUaParamCount
 };
@@ -186,21 +209,24 @@ extern const uint32_t       gUaPageCount;
 
 // The text a host and the panel show for a parameter's value
 void ua_param_text(uint32_t id, double normalized, char * out, size_t len);
-double ua_volume_gain(double normalized);                              // notes §1: -96 to +10 dB
-double ua_fine_semitones(double normalized);                           // notes §14: E-mu's 1/64 semitone steps
-double ua_start_time(double normalized);                               // notes §5: seconds into the sample
-double ua_stretch_multiple(double normalized);                         // notes §6: x0.25 to x4
-double ua_base_tempo(double normalized);                               // BPM
-double ua_protect_time(double normalized);                             // seconds of the original; Start's law
-double ua_end_fraction(double normalized);                             // notes §7: of the length as played, 0..1
+// notes §21: the text of a dial whose unit another parameter decides; false for the rest
+bool ua_param_text_with(uint32_t id, const double values[kUaParamCount], char * out, size_t len);
+bool ua_section_shown(const tSynthLibSection * section, const double values[kUaParamCount]); // notes §21
+double ua_volume_gain(double normalized);                                                    // notes §1: -96 to +10 dB
+double ua_fine_semitones(double normalized);                                                 // notes §14: E-mu's 1/64 semitone steps
+double ua_start_time(double normalized);                                                     // notes §5: seconds into the sample
+double ua_stretch_multiple(double normalized);                                               // notes §6: x0.25 to x4
+double ua_base_tempo(double normalized);                                                     // BPM
+double ua_protect_time(double normalized);                                                   // seconds of the original; Start's law
+double ua_end_fraction(double normalized);                                                   // notes §7: of the length as played, 0..1
 double ua_delay_time(double normalized);
-double ua_cut_hz(double normalized);                                   // notes §11: 20 Hz to 20 kHz
-double ua_hf_hz(double normalized);                                    // 1 to 20 kHz
-double ua_param_db(uint32_t id, double normalized);                    // Gain, Output, Warmth                               // notes §8: seconds a note waits; Start's law
+double ua_cut_hz(double normalized);                                                         // notes §11: 20 Hz to 20 kHz
+double ua_hf_hz(double normalized);                                                          // 1 to 20 kHz
+double ua_param_db(uint32_t id, double normalized);                                          // Gain, Output, Warmth                               // notes §8: seconds a note waits; Start's law
 void ua_time_text(double seconds, char * out, size_t len);
-bool ua_hold_is_infinite(double normalized);                           // the Hold dial's top position
-bool ua_is_gate(const double values[kUaParamCount]);                   // Mode is Gate: a note off releases
-bool ua_param_active(uint32_t id, const double values[kUaParamCount]); // notes §4: false is drawn greyed
-tUaEnvShape ua_env_shape(const double values[kUaParamCount]);          // normalized values in
+bool ua_hold_is_infinite(double normalized);                                                 // the Hold dial's top position
+bool ua_is_gate(const double values[kUaParamCount]);                                         // Mode is Gate: a note off releases
+bool ua_param_active(uint32_t id, const double values[kUaParamCount]);                       // notes §4: false is drawn greyed
+tUaEnvShape ua_env_shape(const double values[kUaParamCount]);                                // normalized values in
 
 #endif // __UA_PARAMS_H__

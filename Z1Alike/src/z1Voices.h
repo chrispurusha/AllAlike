@@ -144,8 +144,8 @@ typedef struct {
     double           lfoAge;                               // seconds since the note began
     double           lfoSemis[Z1_OSCS];
     uint64_t         started;                              // for stealing the oldest
-    double           ranTo;                                 // notes §71: the engine time its oscillators last ran to
-    bool             ranSince;                              // notes §71: and whether that was since the program arrived
+    double           ranTo;                                // notes §71: the engine time its oscillators last ran to
+    bool             ranSince;                             // notes §71: and whether that was since the program arrived
     uint32_t         unisonK;                              // notes §59b: which of its note's unison voices
     tSynthLibDeclick declick[Z1_OSCS];                     // notes §70: Osc Reset's jump, each oscillator at the engine's rate
     tSynthLibDeclick declickFast[Z1_OSCS];                 // and at four times it, before the low-pass
@@ -299,89 +299,91 @@ typedef struct {
         double   lower, higher;                         // -50..100, 50 the keyboard at unity
         tZ1Route mod1, control, mod2;                   // control moves Mod1's intensity
     }              subPitch;
-    double         osc2Out1, subOut1;                                // mixer Output1 levels, 0..99 (voices notes §21)
-    double         osc1Mix;                                          // 0..99, its mixer level into the filter
-    double         filterTrim;                                       // 0..99, Filter 1 Input Trim
-    double         cutoff;                                           // 0..127
-    double         resonance;                                        // 0..127
-    double         overdrive;                                        // 0..127
-    double         normalise;                                        // 0..127, Q Normalise
-    double         glideTime;                                        // 0..127
-    int            glideStyle;                                       // 0 Portamento, 1 Glissando
-    int            glideCurve;                                       // 0 Linear, 1 Exponential
-    int            glideType;                                        // 0 Normal, 1 Auto, then the fixed intervals
-    bool           portaOn, portaFingered;                           // notes §40: the program's portamento, over the glide above
-    double         portaTime, portaVelocity;                         // 0..99, -99..99
-    double         ampVelocity;                                      // 0..127, 64 none
+    double         osc2Out1, subOut1;                            // mixer Output1 levels, 0..99 (voices notes §21)
+    double         osc1Mix;                                      // 0..99, its mixer level into the filter
+    double         filterTrim;                                   // 0..99, Filter 1 Input Trim
+    double         cutoff;                                       // 0..127
+    double         resonance;                                    // 0..127
+    double         overdrive;                                    // 0..127
+    double         normalise;                                    // 0..127, Q Normalise
+    double         glideTime;                                    // 0..127
+    int            glideStyle;                                   // 0 Portamento, 1 Glissando
+    int            glideCurve;                                   // 0 Linear, 1 Exponential
+    int            glideType;                                    // 0 Normal, 1 Auto, then the fixed intervals
+    bool           portaOn, portaFingered;                       // notes §40: the program's portamento, over the glide above
+    double         portaTime, portaVelocity;                     // 0..99, -99..99
+    double         ampVelocity;                                  // 0..127, 64 none
     uint32_t       filterType, filterSlope;
-    double         ampAttack, ampDecay, ampSustain, ampRelease;      // 0..127 (envelope notes)
-    double         ampSustainTime, ampSustainRate;                   // 0..127 (envelope notes §8)
-    double         ampStart, ampAttackLevel, ampBreak, ampSlope;     // 0..99, envelope notes §10 (with ampAttack, ampDecay, ampSustain, ampRelease)
+    double         ampAttack, ampDecay, ampSustain, ampRelease;  // 0..127 (envelope notes)
+    double         ampSustainTime, ampSustainRate;               // 0..127 (envelope notes §8)
+    double         ampStart, ampAttackLevel, ampBreak, ampSlope; // 0..99, envelope notes §10 (with ampAttack, ampDecay, ampSustain, ampRelease)
     tZ1ModEnv      env[Z1_MOD_ENVS];
-    double         noiseLevel, noiseSoften;                          // 0..1, 0..127
-    double         ring13, ring23;                                   // 0..1
-    bool           fm13, fm23, fmNoise;                              // notes §18: each turns its level into FM depth on Osc 3
-    double         bend;                                             // -1..1
-    double         wheel;                                            // 0..1
-    double         aftertouch;                                       // 0..1, notes §28
-    double         cc[Z1_SOURCE_CCS];                                // 0..1 by controller number, notes §28
-    double         wheelCutoff, wheelResonance;                      // -64..63
-    bool           mono;                                             // one voice, last note priority
-    bool           pedal;                                            // the sustain pedal is down
-    double         levelRoute[Z1_LEVEL_SLOTS][Z1_LEVEL_ROUTES];      // notes §19: full level per unit of Wheel, Env 2, Env 3, LFO 1, LFO 2
-    bool           oscsAround;                                       // voices notes §20: the oscillators skip the filter
-    bool           oneShot;                                          // envelope notes §9: the key's release is ignored
+    double         noiseLevel, noiseSoften;                      // 0..1, 0..127
+    double         ring13, ring23;                               // 0..1
+    bool           fm13, fm23, fmNoise;                          // notes §18: each turns its level into FM depth on Osc 3
+    double         bend;                                         // -1..1
+    double         wheel;                                        // 0..1
+    double         aftertouch;                                   // 0..1, notes §28
+    double         cc[Z1_SOURCE_CCS];                            // 0..1 by controller number, notes §28
+    double         wheelCutoff, wheelResonance;                  // -64..63
+    bool           mono;                                         // one voice, last note priority
+    bool           pedal;                                        // the sustain pedal is down
+    double         levelRoute[Z1_LEVEL_SLOTS][Z1_LEVEL_ROUTES];  // notes §19: full level per unit of Wheel, Env 2, Env 3, LFO 1, LFO 2
+    bool           oscsAround;                                   // voices notes §20: the oscillators skip the filter
+    bool           oneShot;                                      // envelope notes §9: the key's release is ignored
     tZ1LfoSound    lfo[Z1_LFOS];
-    double         lfoCutoff[Z1_LFOS];                               // semitones at full swing
-    bool           legato;                                           // mono: a change of note does not restart the envelopes
-    uint32_t       keyPriority;                                      // notes §42: 0 Last, 1 High, 2 Low (mono)
-    uint32_t       triggerMode;                                      // notes §42: 0 Multi, 1 Single, 2 Velocity (mono)
-    uint32_t       retrigSource;                                     // notes §42a: a mod source; 0 none
-    double         retrigThreshold;                                  // 1..127
-    uint32_t       thresholdVelocity;                                // 1..127, notes §42
-    bool           thresholdBelow;                                   // Velocity retriggers at or below the threshold
-    bool           hold;                                             // notes §42: mono, the last note sounds on after its key
-    double         randomPitch;                                      // 0..99, notes §41
-    uint32_t       smoothSource;                                     // notes §43: Brass/Reed Smooth Bending, a mod source
-    double         smoothIntensity;                                  // 0..12 semitones
-    uint32_t       smoothDirection;                                  // 0 Up, 1 Down, 2 Both
-    bool           piano;                                            // notes §65: Same Note Piano
-    bool           ampFromCurrent;                                   // notes §48: a retriggered amp EG goes on from where it is
-    bool           oscReset;                                         // notes §70: a retriggered voice's oscillators restart, sounding or not
-    tZ1ModEgSound  eg[Z1_MOD_EGS];                                   // modulators notes
+    double         lfoCutoff[Z1_LFOS];                           // semitones at full swing
+    bool           legato;                                       // mono: a change of note does not restart the envelopes
+    uint32_t       keyPriority;                                  // notes §42: 0 Last, 1 High, 2 Low (mono)
+    uint32_t       triggerMode;                                  // notes §42: 0 Multi, 1 Single, 2 Velocity (mono)
+    uint32_t       retrigSource;                                 // notes §42a: a mod source; 0 none
+    double         retrigThreshold;                              // 1..127
+    uint32_t       thresholdVelocity;                            // 1..127, notes §42
+    bool           thresholdBelow;                               // Velocity retriggers at or below the threshold
+    bool           hold;                                         // notes §42: mono, the last note sounds on after its key
+    double         randomPitch;                                  // 0..99, notes §41
+    uint32_t       smoothSource;                                 // notes §43: Brass/Reed Smooth Bending, a mod source
+    double         smoothIntensity;                              // 0..12 semitones
+    uint32_t       smoothDirection;                              // 0 Up, 1 Down, 2 Both
+    bool           piano;                                        // notes §65: Same Note Piano
+    bool           ampFromCurrent;                               // notes §48: a retriggered amp EG goes on from where it is
+    bool           oscReset;                                     // notes §70: a retriggered voice's oscillators restart, sounding or not
+    double         masterTune;                                   // notes §73: semitones from A4 = 440 Hz
+    tZ1ModEgSound  eg[Z1_MOD_EGS];                               // modulators notes
     tZ1ModLfoSound modLfo[Z1_MOD_LFOS];
-    tZ1PitchMod    pitchMod[2];                                      // notes §22: OSC 1, OSC 2
-    tZ1PitchMod    formMod;                                          // notes §25: OSC 1 Wave Form's LFO and source
-    tZ1PitchMod    formMod2;                                         // notes §33: OSC 2's
-    tZ1ModEgSound  pitchEg;                                          // notes §34
-    double         pitchEgKeyLevel;                                  // notes §34: KBD TRK Level, -99..99
-    double         bendUp, bendDown;                                 // notes §36: semitones at full bend up (+X) and down (-X)
-    uint32_t       bendStepUp, bendStepDown;                         // notes §36: Step codes, 0..15
-    double         atBend;                                           // notes §36: semitones at full After Touch
-    double         freqOffset[2];                                    // notes §37: OSC 1, OSC 2 Frequency Offset, Hz
-    uint32_t       slopeLowKey[2], slopeHighKey[2];                  // notes §38: Pitch Slope
-    double         slopeLower[2], slopeHigher[2];                    // -99..99, 50 a semitone a key
-    uint32_t       scaleType, scaleKey;                              // notes §39
-    tZ1FilterMod   filter1Mod;                                       // notes §23
-    tZ1FilterMod   filter2Mod;                                       // notes §24
-    uint32_t       routing;                                          // notes §24: 0 SERI1, 1 SERI2, 2 PARA
-    uint32_t       filter2Type;                                      // 0..4: THRU, LPF, HPF, BPF, BRF
-    double         filter2Trim, filter2Cutoff, filter2Resonance;     // 0..99
-    double         osc1Out2, osc2Out2, subOut2;                      // mixer Output2 levels, 0..99
-    tZ1Amp         amp[2];                                           // notes §24
-    tZ1ModEgSound  ampEg;                                            // notes §24
-    tZ1ShaperSound shaper[2];                                        // notes §29: OSC 1's and OSC 2's wave shapers
-    tZ1ModelStage  stage;                                            // notes §60: the Reed's or Brass's own stages
-    double         feedbackOut1, feedbackOut2;                       // notes §30: the mixer's Feedback levels, 0..99
-    tZ1MixLevel    mix[kZ1MixInputs][2];                             // notes §31: every input into Output1 and Output2
-    double         noiseLpf, noiseLpfTrack;                          // notes §32: 0..99, -99..99
-    tZ1NoiseFilter noiseFilter;                                      // notes §51
-    tZ1FilterBand  band2[2];                                         // notes §50: Filter 1's and Filter 2's second band
-    tZ1Route       commonPitch, portaMod;                            // notes §52
-    bool           mixOn[4];                                         // notes §53: the mixer's switches, OSC 1, OSC 2, Sub, Noise
-    uint32_t       unison;                                           // notes §54: voices a note, 1 2 3 6
+    tZ1PitchMod    pitchMod[2];                                  // notes §22: OSC 1, OSC 2
+    tZ1PitchMod    formMod;                                      // notes §25: OSC 1 Wave Form's LFO and source
+    tZ1PitchMod    formMod2;                                     // notes §33: OSC 2's
+    tZ1ModEgSound  pitchEg;                                      // notes §34
+    double         pitchEgKeyLevel;                              // notes §34: KBD TRK Level, -99..99
+    double         bendUp, bendDown;                             // notes §36: semitones at full bend up (+X) and down (-X)
+    uint32_t       bendStepUp, bendStepDown;                     // notes §36: Step codes, 0..15
+    double         atBend;                                       // notes §36: semitones at full After Touch
+    double         freqOffset[2];                                // notes §37: OSC 1, OSC 2 Frequency Offset, Hz
+    uint32_t       slopeLowKey[2], slopeHighKey[2];              // notes §38: Pitch Slope
+    double         slopeLower[2], slopeHigher[2];                // -99..99, 50 a semitone a key
+    uint32_t       scaleType, scaleKey;                          // notes §39
+    float          userScale[12];                                // notes §39: semitones from equal temperament
+    tZ1FilterMod   filter1Mod;                                   // notes §23
+    tZ1FilterMod   filter2Mod;                                   // notes §24
+    uint32_t       routing;                                      // notes §24: 0 SERI1, 1 SERI2, 2 PARA
+    uint32_t       filter2Type;                                  // 0..4: THRU, LPF, HPF, BPF, BRF
+    double         filter2Trim, filter2Cutoff, filter2Resonance; // 0..99
+    double         osc1Out2, osc2Out2, subOut2;                  // mixer Output2 levels, 0..99
+    tZ1Amp         amp[2];                                       // notes §24
+    tZ1ModEgSound  ampEg;                                        // notes §24
+    tZ1ShaperSound shaper[2];                                    // notes §29: OSC 1's and OSC 2's wave shapers
+    tZ1ModelStage  stage;                                        // notes §60: the Reed's or Brass's own stages
+    double         feedbackOut1, feedbackOut2;                   // notes §30: the mixer's Feedback levels, 0..99
+    tZ1MixLevel    mix[kZ1MixInputs][2];                         // notes §31: every input into Output1 and Output2
+    double         noiseLpf, noiseLpfTrack;                      // notes §32: 0..99, -99..99
+    tZ1NoiseFilter noiseFilter;                                  // notes §51
+    tZ1FilterBand  band2[2];                                     // notes §50: Filter 1's and Filter 2's second band
+    tZ1Route       commonPitch, portaMod;                        // notes §52
+    bool           mixOn[4];                                     // notes §53: the mixer's switches, OSC 1, OSC 2, Sub, Noise
+    uint32_t       unison;                                       // notes §54: voices a note, 1 2 3 6
     bool           unisonDynamic;
-    double         unisonDetune;                                     // 0..99
+    double         unisonDetune;                                 // 0..99
 } tZ1Sound;
 
 // One oscillator's sound from normalised parameters

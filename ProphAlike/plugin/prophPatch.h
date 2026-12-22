@@ -68,4 +68,15 @@ int proph_presets_read_file(const char * path, uint8_t singles[PROPH_PRESETS][PR
 int proph_presets_read_folder(const char * folder, uint8_t singles[PROPH_PRESETS][PROPH_SINGLE_LENGTH]);
 bool proph_presets_write_file(const char * path);
 
+#define PROPH_KNOBS         (5)
+#define PROPH_KNOB_PAGES    (4)
+
+typedef struct {
+    uint32_t paramId;
+    double   normalized;
+} tProphKnobEdit;
+
+// notes §11: what performance knob 0-4 sets, standing where its value says, on every page switched on; how many
+uint32_t proph_patch_knob(const double normalized[kProphParamCount], int knob, tProphKnobEdit out[PROPH_KNOB_PAGES]);
+
 #endif // __TI_PATCH_H__

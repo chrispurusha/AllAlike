@@ -40,7 +40,8 @@ note plays live while it builds. The root key's pitch is asked for ahead of any 
 ## 7. Stretched copies
 With Stretch not x1 (Tempo Sync included) a copy is also stretched, and keyed by the stretch and Protect as well. Its
 plan: the first Protect seconds of the original are resampled as before - tape-style, so at a pitch p they last
-Protect / p - and the rest goes through Rubber Band (osStretch) at the same pitch, to fill what remains of stretch x
+Protect / p - and the rest goes through SynthLib's stretcher (`synthlibStretch`) at the same pitch (it is given the whole sound, so
+it goes on from what came before), to fill what remains of stretch x
 the original's length. So the whole note is exactly stretch x as long whatever the pitch, and the attack is the
 sample's own. In the owner's example: 4 s, 1 s protected, x2 - the note lasts 8 s, the 3 s after the protected second
 becomes 7 s.

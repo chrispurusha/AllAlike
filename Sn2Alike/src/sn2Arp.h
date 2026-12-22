@@ -59,6 +59,9 @@ typedef struct {
     int  quantise;       // 0 Off, 1..4 Mode 1..4
     bool latch;
     bool latchPattern;   // Latch type Pattern: stops at the end of the pattern once the keys are up
+    bool constant;       // notes §7: a poly pattern at its own pitch, one note a step
+    bool mute;           // notes §7: runs, silent
+    int  transpose;      // notes §8: semitones, on every note
 } tSn2ArpSettings;
 
 // A note the arpeggiator starts or stops, at a frame of the span it was run over

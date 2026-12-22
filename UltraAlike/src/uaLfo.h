@@ -30,11 +30,14 @@ typedef struct {
     int      plus;     // Lfo+, minus + 2048
     uint16_t phase;
     int      rate;
-    int      delay;    // ticks still to wait
-    int      shape;    // -1 random
+    int      delay;     // ticks still to wait
+    int      shape;     // -1 random
+    bool     triggered; // notes §6: its trigger was above 0 at the last tick
 } tUaLfoState;
 
 void ua_lfo_start(tUaLfoState * s, const tEmuLfo * l, uint64_t clockTicks, uint32_t * seed);   // notes §2
-void ua_lfo_tick(tUaLfoState * s, uint32_t * seed);                                            // notes §3
+// notes §3, §6: the cords' words to its rate and its trigger
+void ua_lfo_tick(tUaLfoState * s, int rateWord, int triggerWord, uint32_t * seed);
+int ua_random_word(uint32_t * seed);                                                           // notes §5: -2048..2047
 
 #endif // __UA_LFO_H__

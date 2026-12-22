@@ -104,9 +104,8 @@ restore and the editor's Load, Prev/Next and Clear never install a sample at onc
 a time); the list has its own lock, never held with it. Choosing the sample already loaded does nothing.
 
 ## 14. The MPC build (2026-12-14)
-AllAlike's `./do-mpc OneShot`: no editor (`SYNTHLIB_NO_EDITOR` leaves out the panel, menus and preferences), and
-Rubber Band from its single-file source with its own FFT, compiled by `tools/do-mpc` as C++ beside the C, with zig's
-C++ runtime linked in. Samples go on with `./mpc-install <address> samples <folder>` (Docs/mpc.md).
+AllAlike's `./do-mpc OneShot`: no editor (`SYNTHLIB_NO_EDITOR` leaves out the panel, menus and preferences).
+Samples go on with `./mpc-install <address> samples <folder>` (Docs/mpc.md).
 
 ## 15. The first sample, before a host sets Sample (2026-12-14)
 The Sample parameter starts at the first file in the list and shows its name, but a sample was loaded only when a host

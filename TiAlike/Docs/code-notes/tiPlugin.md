@@ -133,7 +133,7 @@ included, into `tail` with the sound it was playing, lets every note go into its
 then clears the live voices as before. The tail renders beside the new sound, at the same rate, until it has stayed
 below -100 dB for 3 s (long enough to cover the gap between delay repeats), and is then dropped. No swap fade with
 Tails On: the old notes are not cut, and the new sound starts from empty voices, so there is nothing to hide. A second
-change while a tail still plays replaces it with the newer one. A rate change drops it. The copy is about 2.9 MB,
+change while a tail still plays replaces it with the newer one. A rate change drops it. The copy is about 3 MB (§25),
 once per change of sound.
 
 ## 20. Pressure: Channel, Poly or MPE (2026-12-08)
@@ -176,3 +176,10 @@ GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). The ins
 the controller of the same number, so each controller lands as that byte of a Single would
 (`ti_patch_from_controller()`). The controllers the parameters already name (MPE, the wheel, the pedals) come
 first.
+
+## 25. The side-chain (2026-12-22)
+One aux input, stereo, off by default (an instrument with a main input is refused by hosts); a mono one is heard on both
+sides. The block's input is copied before the output is cleared, as a host may hand over the same buffers for both. When
+the voices run at a rate of their own SynthLib's synthlibInput converts it, a little over a millisecond late.
+A sound that uses the input never sleeps (§22): Static, the Atomizer and a held carrier sound with no key down.
+The Atomizer's line is 2 MB and is the last thing in the voices, so a tail (§19) copies it only for a sound that plays it.

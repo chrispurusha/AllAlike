@@ -61,3 +61,13 @@ again with a jump before the rise is done. The fall becomes an S curve, a tanh. 
 - the tanh's steepness 1.6 + 0.65 z + 0.02 z^2, up to 4.85, about 0.575 - 0.0037 z^2 of the way down.
 From z = 4.9 down the shape stays the same. It matches the averaged cycles within 0.05 of their size. Its mean is
 worked out exactly and taken out, and it has a table of its own, 257 shapes.
+
+## 7. A restart between two samples (2026-12-22)
+1-2 Sync restarts osc 2 at osc 1's edge, which falls between two samples. The jump there is the cycle's value and slope
+just before the edge against those at its start, both known exactly, and the same two-point corrections (§4) spread it over
+the sample either side. The cycle's own breaks are corrected only where they happen: one still to come after the
+restart never comes, one behind it belongs to the cycle that ended. `vy_vco_before_sync()` gives the sample before the
+edge and the correction the next one needs, `vy_vco_after_sync()` that next one. `since` is the time from the edge to it.
+
+Osc 2 alone, synced, at six Waves and three ratios (up to 5.8), sounds that are no harmonic of osc 1, under the
+harmonics: 26-45 dB at 4x before, 64-90 dB now; at 1x 13-31 dB before, 17-46 dB now.

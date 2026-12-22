@@ -83,7 +83,7 @@ right at half the pan range, and pan cords twice as wide; Off plays the full ran
 EOS bank's voices are affected.
 
 ## 18. The modulation pages
-FILTER, ENV, LFO and CORDS 0-8 / 9-17, after the other Alikes' order (2026-12-13): 93 parameters appended after Pan
+FILTER, ENV, LFO and CORDS 1 / 2 (cords 0-8 and 9-17), after the other Alikes' order (2026-12-13): 93 parameters appended after Pan
 Bug, in blocks the plug-in steps through (rates then levels for each envelope; five a LFO; source, destination and
 amount a cord), and the hidden Mod Dials Set (uaPlugin §24). Values as the E5000 shows them: raw rates, levels and
 amounts in percent, E-mu's names in the lists (uaModDials §2). The AMP, filter and auxiliary envelopes are drawn
@@ -92,3 +92,20 @@ sustain held at Decay 2's level; the modulation envelopes' levels run -100..100 
 
 ## 19. Headroom
 A dial of eight steps, 0 to -30 dB (uaPlugin §18), in place of the -6 / 0 dB switch.
+
+## 20. The old Mod Dials Set
+The filter types and the cords' sources and destinations grew on 2026-12-22, which moves every stored value of those
+lists. A project saved before then has only the old flag, so a preset's modulation dials are set from the bank again when
+it opens; changes made to them in that project are lost. A loose sample's filter type and cords may need setting again.
+
+## 21. The morph dials
+The FILTER page shows the six settings only for a type that has them, with that type's own names: two EQs, or a low and a
+high peak and shelf. A dial's unit depends on the type, so the panel asks `ua_param_text_with` first: frequencies in
+hertz as the E5000 shows them, 18 kHz x (1003/1024)^(steps down) for the highpasses, 10 kHz x (1005/1024)^ for the
+bandpasses and x (1006/1024)^ for the EQs; a morph's position in percent; an EQ's gain in dB.
+
+## 22. The voice's start
+SAMPLE and CHORUS on OSC, and Glide beside Solo (uaBankVoice §31, §32, §35).
+
+## 23. EFFECTS
+B stands before A, as it can feed it (uaEosFx). A dial its algorithm does not use is dimmed.

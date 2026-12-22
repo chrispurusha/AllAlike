@@ -359,8 +359,15 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamMpeBend + 13,                    "MPE Bend 15",             "Bend 15",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamMpeBend + 14,                    "MPE Bend 16",             "Bend 16",           eSynthLibUnitGeneric,   0.0,           1.0,                                             0.5,                 0, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
     {kTiParamAftertouch,                      "Aftertouch",              "Aftertouch",        eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kTiParamReceiveCc, "Receive CCs", "CC In", eSynthLibUnitIndexed, 0.0, 1.0, 0.0, 1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kTiParamReceiveCc,                       "Receive CCs",             "CC In",             eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     SYNTHLIB_CC_IN_ROWS(kTiParamCcIn),   // SynthLib synthlibCcIn notes §1
+    {kTiParamMasterTune,                      "Master Tune",             "Tune",              eSynthLibUnitGeneric, 420.0,         460.0,                                             0.5,                40, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kTiParamInputMode,                       "Input Mode",              "In Mode",           eSynthLibUnitIndexed,   0.0,           2.0,                                             0.0,                 2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamInputSelect,                     "Input Select",            "In Select",         eSynthLibUnitIndexed,   0.0,           2.0,                                             0.5,                 2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamAtomizer,                        "Atomizer",                "Atomizer",          eSynthLibUnitIndexed,   0.0,          16.0,                                             0.0,                16, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamInputFollower,                   "Input Follower",          "Follower",          eSynthLibUnitIndexed,   0.0,           3.0,                                             0.0,                 3, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamVocoderMode,                     "Vocoder Mode",            "Vocoder",           eSynthLibUnitIndexed,   0.0,           6.0,                                             0.0,                 6, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamOscReset,                        "Osc Reset",               "Osc Reset",         eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -568,19 +575,21 @@ static const tTiControl  kAmp[]                         = {
     {kTiParamMaster, "Master", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tTiControl  kVoices[]                      = {
-    {kTiParamVoiceLimit,   "Voices",     eSynthLibControlDial,   TI_MAX_VOICES - 1, 1.0, 1.0, NULL, NULL,           {0, 0, 0}}, // ../Docs/panel-layout.md
-    {kTiParamSameNote,     "Same Note",  eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kSameNote,      {0, 0, 0}},
-    {kTiParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
-    {kTiParamArithmetic,   "Maths",      eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kArithmetic,    {0, 0, 0}},
-    {kTiParamHeadroom,     "Headroom",   eSynthLibControlDial,                   7, 0.0, 1.0, NULL, kHeadroom,      {0, 0, 0}},
-    {kTiParamPressureMode, "Pressure",   eSynthLibControlChoice,                 2, 0.0, 1.0, NULL, kPressureModes, {0, 0, 0}},
-    {kTiParamAftertouch,   "Aftertouch", eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
-    {kTiParamDelayOn,      "Delay",      eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
-    {kTiParamReverbOn,     "Reverb",     eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
-    {kTiParamTails,        "Tails",      eSynthLibControlChoice,                 1, 0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamMasterTune,   "Tune",       eSynthLibControlDial,                  40, 420.0, 1.0, NULL, NULL,           {0, 0, 0}},
+    {kTiParamVoiceLimit,   "Voices",     eSynthLibControlDial,   TI_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,           {0, 0, 0}}, // ../Docs/panel-layout.md
+    {kTiParamSameNote,     "Same Note",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kSameNote,      {0, 0, 0}},
+    {kTiParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamArithmetic,   "Maths",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kArithmetic,    {0, 0, 0}},
+    {kTiParamHeadroom,     "Headroom",   eSynthLibControlDial,                   7,   0.0, 1.0, NULL, kHeadroom,      {0, 0, 0}},
+    {kTiParamPressureMode, "Pressure",   eSynthLibControlChoice,                 2,   0.0, 1.0, NULL, kPressureModes, {0, 0, 0}},
+    {kTiParamAftertouch,   "Aftertouch", eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamDelayOn,      "Delay",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamReverbOn,     "Reverb",     eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamTails,        "Tails",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
 };
 static const tTiControl  kHardware[]                    = {
-    {kTiParamHwLink, "Link", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kTiParamHwLink,    "Link",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
     {kTiParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},   // tiPlugin notes §24
 };
 
@@ -706,6 +715,33 @@ static const tTiControl  kArpRhythm[]                   = {
     {kTiParamB5ArpNoteLength, "Length", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,         {0, 0, 0}},
     {kTiParamB6ArpSwing,      "Swing",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
     {kTiParamB4ArpHold,       "Hold",   eSynthLibControlChoice,   1,   0.0, 1.0, NULL, kListArpHold, {0, 0, 0}},
+};
+static const char *const kListInputMode[3]              = {"Off", "Dynamic", "Static"};
+static const char *const kListInputSelect[3]            = {"Left", "L+R", "Right"};
+static const char *const kListInputFollower[4]          = {"Off", "In L", "In L+R", "In R"};
+static const char *const kListVocoder[7]                = {"Off", "Osc", "Osc Hold", "Noise", "In L", "In L+R", "In R"};
+static const char *const kListAtomizer[17]              = {"Off", "Keep", "Every 2", "Every 3", "Every 4", "Every 5", "Every 6", "Every 7", "Every 8", "Every 9", "Every 10", "Every 11", "Every 12", "Every 13", "Every 14", "Every 15", "Every 16"};
+static const tTiControl  kInput[]                       = {
+    {kTiParamInputMode,     "Mode",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kListInputMode,     {0, 0, 0}},
+    {kTiParamInputSelect,   "Input",    eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kListInputSelect,   {0, 0, 0}},
+    {kTiParamInputFollower, "Follower", eSynthLibControlChoice,  3, 0.0, 1.0, NULL, kListInputFollower, {0, 0, 0}},
+    {kTiParamAtomizer,      "Atomizer", eSynthLibControlChoice, 16, 0.0, 1.0, NULL, kListAtomizer,      {0, 0, 0}},
+};
+static const tTiControl  kVocoder[]                     = {   // notes §5: the filters' own parameters, under the names they have here
+    {kTiParamVocoderMode,       "Carrier",  eSynthLibControlChoice,   6,   0.0, 1.0, NULL, kListVocoder, {0, 0, 0}},
+    {kTiParamFilterRelease,     "Bands",    eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kTiParamFilterAttack,      "Attack",   eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kTiParamFilterDecay,       "Release",  eSynthLibControlDial,   127,   0.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kTiParamFilterSustainTime, "Spectral", eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,         {0, 0, 0}},
+    {kTiParamBalance,           "Balance",  eSynthLibControlDial,   127, -64.0, 1.0, NULL, NULL,         {0, 0, 0}},
+};
+static const tTiControl  kVocoderBands[]                = {
+    {kTiParamCutoff,     "Centre",    eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kTiParamCutoff2,    "Offset",    eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kTiParamKey1,       "Spread C",  eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kTiParamKey2,       "Spread M",  eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kTiParamResonance,  "Q Carrier", eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kTiParamResonance2, "Q Mod",     eSynthLibControlDial, 127,   0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tTiControl  kUnisonCtl[]                   = {
     {kTiParamUnisonVoices, "Voices", eSynthLibControlChoice,  15,   0.0, 1.0, NULL, kUnison, {0, 0, 0}},
@@ -857,6 +893,11 @@ static const tTiSection  kArpPage[]                     = {
     {"RHYTHM",      {0.55, 0.75, 0.40}, kArpRhythm, COUNT(kArpRhythm), .envelope = NULL},
 };
 
+static const tTiSection  kInputPage[]                   = {
+    {"INPUT",         {0.30, 0.55, 0.85}, kInput,        COUNT(kInput),        .envelope = NULL},
+    {"VOCODER",       {0.70, 0.45, 0.80}, kVocoder,      COUNT(kVocoder),      .envelope = NULL},
+    {"VOCODER BANDS", {0.70, 0.45, 0.80}, kVocoderBands, COUNT(kVocoderBands), .envelope = NULL},
+};
 static const tTiSection  kTablesPage[]                  = {
     {"OSC 1 TABLE", {0.30, 0.55, 0.85}, kNewOsc1Table, COUNT(kNewOsc1Table), .envelope = NULL},
     {"OSC 2 TABLE", {0.30, 0.55, 0.85}, kNewOsc2Table, COUNT(kNewOsc2Table), .envelope = NULL},
@@ -883,6 +924,7 @@ const tTiTableNames      gTiTableNames[2]               = {
 const tTiPage            gTiPages[]                     = {
     {"OSC",     kOscillatorsPage, COUNT(kOscillatorsPage)},
     {"TABLES",  kTablesPage,      COUNT(kTablesPage)     },
+    {"INPUT",   kInputPage,       COUNT(kInputPage)      },
     {"FILTER",  kFilterPage,      COUNT(kFilterPage)     },
     {"AMP",     kAmpPage,         COUNT(kAmpPage)        },
     {"ENV 1-2", kEnvelopesPage,   COUNT(kEnvelopesPage)  },
@@ -1053,10 +1095,52 @@ static bool delay_text(const double * values, char * out, size_t len) {
     return ms_text(1000.0 * ti_delay_seconds(byte_of(values, kTiParamA114DelayTapeDelayTime), type != 0), out, len);
 }
 
+// notes §5: what the filters' dials are while the vocoder has them
+static bool vocoder_text(uint32_t id, double dial, char * out, size_t len) {
+    switch (id) {
+        case kTiParamFilterRelease:
+            snprintf(out, len, "%.0f", fmin(dial + 1.0, TI_VOCODER_BANDS));
+            return true;
+
+        case kTiParamCutoff2:
+        case kTiParamKey1:
+        case kTiParamKey2:
+        case kTiParamFilterSustainTime:
+            snprintf(out, len, "%+.0f", dial - 64.0);
+            return true;
+
+        case kTiParamCutoff:
+            return hz_text(1000.0 * pow(2.0, ((25.0 * dial / 128.0) - 14.0) / 3.0), out, len);
+
+        case kTiParamFilterAttack:
+        case kTiParamFilterDecay:
+        {
+            tTiEnvShape shape;
+
+            ti_env_shape_fixed(dial, dial, 64.0, 64.0, dial, UNIT_RATE, false, &shape);
+            double      share = (id == kTiParamFilterAttack) ? (32.0 * (double)shape.attackRate) : (-16.0 * (double)shape.decayRate);
+
+            share = fmin(share / 8388608.0, 1.0);   // a block, tiVoices notes §46
+            return ms_text(1000.0 * (TI_VOCODER_BLOCK / UNIT_RATE) * ((share >= 0.5) ? 1.0 : (log(0.5) / log(1.0 - share))), out, len);
+        }
+
+        default:
+            return false;
+    }
+}
+
 bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) {
     double dial = byte_of(values, id);   // the byte, 64 at the centre of a dial that goes both ways
 
+    if ((byte_of(values, kTiParamVocoderMode) >= 1.0) && (byte_of(values, kTiParamAtomizer) < 1.0) && vocoder_text(id, dial, out, len)) {   // notes §5
+        return true;
+    }
+
     switch (id) {
+        case kTiParamMasterTune:
+            snprintf(out, len, "%.0f Hz", 420.0 + (values[id] * 40.0));
+            return true;
+
         case kTiParamVolume:
             return db_text(ti_patch_volume(dial), out, len);
 
@@ -1173,6 +1257,17 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
             return hz_text(ti_eq_high_hz(dial), out, len);
 
         case kTiParamA106ChorusRate:
+        {
+            uint8_t type = (uint8_t)byte_of(values, kTiParamA103ChorusType);
+
+            if ((type == eTiChorusVintage) || (type == eTiChorusVibrato) || (type == eTiChorusRotary)) {
+                return hz_text(ti_chorus_type_rate(type, dial), out, len);
+            }
+            return hz_text(ti_chorus_rate(dial), out, len);
+        }
+        case kTiParamA111ChorusXOver:
+            return hz_text(ti_chorus_split_hz(dial), out, len);
+
         case kTiParamB86PhaserRate:
             return hz_text(ti_chorus_rate(dial), out, len);
 

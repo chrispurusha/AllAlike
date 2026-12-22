@@ -650,3 +650,77 @@ bool proph_presets_store_all(const uint8_t singles[][PROPH_SINGLE_LENGTH], int c
 bool proph_presets_write_file(const char * path) {
     return preset_banks_write_file(proph_presets(), path);
 }
+
+#include "prophKnobTargets.inc"
+
+// notes §11: whose parameters the numbers from `first` on are
+static const struct {
+    uint8_t first, slot, model;
+} kKnobBlocks[] = {
+    {  0, 0, kProphModelAny}, {190, 1, kProphModelStd}, {196, 2, kProphModelStd  }, {201, 1, kProphModelComb}, {207, 2, kProphModelComb }, {213, 1, kProphModelVpm},
+    {226, 2, kProphModelVpm}, {239, 2, kProphModelMod}, {243, 1, kProphModelBrass}, {248, 1, kProphModelReed}, {251, 1, kProphModelPluck},
+};
+
+// notes §11: how far along its travel a knob's curve has come
+static double knob_curve(int curve, double position) {
+    double at = 127.0 * position;
+
+    if (curve == 1) {
+        return 1.0 - (log(128.0 - at) / log(128.0));
+    }
+    return (curve == 2) ? (log(at + 1.0) / log(128.0)) : fmin(1.0, at / 126.0);
+}
+
+// notes §11: the parameter a number means in this OSC Set, and its steps from the lowest; -1 for none
+static int knob_parameter(int number, int oscSet) {
+    size_t   b     = (sizeof(kKnobBlocks) / sizeof(kKnobBlocks[0])) - 1;
+    uint16_t at    = kKnobTarget[number];
+    uint8_t  shift = (number == 183) ? 6 : ((number == 187) ? 4 : 0);   // the numbers that share a byte
+
+    while (kKnobBlocks[b].first > number) {
+        b--;
+    }
+
+    if ((at == 0) || ((kKnobBlocks[b].slot != 0) && (proph_osc_set_model(oscSet, kKnobBlocks[b].slot) != kKnobBlocks[b].model))) {
+        return -1;
+    }
+
+    for (size_t k = 0; k < sizeof(kCarried) / sizeof(kCarried[0]); k++) {
+        if ((kCarried[k].at == at) && (kCarried[k].standard == ((kKnobBlocks[b].slot == 1) && (kKnobBlocks[b].model == kProphModelStd)))) {
+            return (int)kCarried[k].paramId;
+        }
+    }
+
+    for (uint32_t k = 0; k < gProphFieldCount; k++) {
+        const tProphField * f = &gProphFields[k];
+
+        if ((f->at == at) && (f->shift == shift) && (f->slot == kKnobBlocks[b].slot) && (f->model == kKnobBlocks[b].model)) {
+            return (int)f->paramId;
+        }
+    }
+
+    return -1;
+}
+
+// notes §11
+uint32_t proph_patch_knob(const double normalized[kProphParamCount], int knob, tProphKnobEdit out[PROPH_KNOB_PAGES]) {
+    uint32_t count  = 0;
+    int      oscSet = (int)lround(normalized[kProphPOSCSet] * gProphParams[kProphPOSCSet].stepCount);
+
+    for (int page = 0; page < PROPH_KNOB_PAGES; page++) {
+        const double * assign = &normalized[kProphPPE1Knob1Parameter + (((page * PROPH_KNOBS) + knob) * 4)];   // number, left, right, curve
+        int            id     = knob_parameter((int)lround(assign[0] * 255.0), oscSet);
+
+        if ((normalized[kProphPPE1SW + page] < 0.5) || (id < 0)) {
+            continue;
+        }
+        double         x      = knob_curve((int)lround(assign[3] * 2.0), normalized[kProphPPENob1Value + knob]);
+        double         steps  = gProphParams[id].stepCount;
+
+        out[count++] = (tProphKnobEdit){
+            .paramId = (uint32_t)id, .normalized = round((assign[1] + ((assign[2] - assign[1]) * x)) * steps) / steps
+        };
+    }
+
+    return count;
+}

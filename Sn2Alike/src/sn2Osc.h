@@ -27,6 +27,8 @@ typedef enum {
     eTiOscSaw = 0,
     eTiOscSquare,
     eTiOscDoubleSaw,
+    eTiOscIn1,        // notes §3: the audio inputs, not a wave
+    eTiOscIn2,
     eTiOscShapes
 } tSn2OscShape;
 

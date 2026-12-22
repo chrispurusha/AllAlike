@@ -28,10 +28,11 @@ ladder modes, every routing and the saturation curves; four envelopes, three LFO
 unison to 16, portamento and Smooth Mode; the arpeggiator; channel, poly and MPE pressure; Filter Bank, Distortion,
 Character, Phaser, Chorus, EQ, Delay (Classic, Tape, Pattern) and Reverb; the anti-alias switch; the instrument's fixed
 point for the envelopes and the filter's biquad. Singles and 23 banks of presets, Link, reading banks from a Virus TI
-(writing them built, untried), Receive CCs.
+(writing them built, untried), Receive CCs. A side-chain input: audio through the voices, as an FM source, an envelope
+follower, the vocoder and the Atomizer.
 
-**Not yet:** Chorus types other than Classic; most Character types (fixed curves); FM from the audio inputs; Arp>Matrix;
-the Vocoder, Atomizer and Multi mode; fixed point beyond the envelopes and biquad.
+**Not yet:** most Character types (fixed curves); Arp>Matrix;
+Multi mode; fixed point beyond the envelopes and biquad.
 
 ### [Sn2Alike](Sn2Alike/) - inspired by the Novation Supernova II
 

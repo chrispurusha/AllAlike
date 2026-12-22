@@ -1,7 +1,6 @@
 // Build: clang -O2 -Isrc tools/uaCacheTest.c src/uaVoice.c src/uaEnvelope.c src/uaResample.c src/uaCache.c \
 //        src/uaSample.c -framework AudioToolbox -framework CoreFoundation -o /tmp/uaCacheTest
-// (add -fsanitize=thread for the threading half; it links src/uaStretch.cpp and SynthLib's build/librubberband.a,
-// -lc++ -framework Accelerate). Checks the resampled copies (uaCache notes): a note through a copy
+// (add -fsanitize=thread for the threading half; it links ../../SynthLib/audio/synthlib{Stretch,Between,Fft}.c). Checks the resampled copies (uaCache notes): a note through a copy
 // plays what the live interpolator plays, forwards and reversed; Reverse at the file's own rate is the file backwards;
 // what 8 voices cost each way; and the audio thread taking and dropping copies while the worker builds and evicts.
 #include <math.h>

@@ -72,6 +72,7 @@ static const uint8_t gControllerUid[16] = {0xF9, 0x59, 0x81, 0x88, 0x0B, 0xC6, 0
 #define DEFAULT_TEMPO         (120.0)    // notes §13: until the host gives one
 #define CLIP_HOLD_S           (1.5)
 #define HOST_CEILING          (0.97675f)
+#define TAIL_DROP_FRAMES      (240u)       // notes §18: 5 ms at the engine's rate
 #define HOST_CHUNK            (256u)
 #define TAIL_FLOOR            (1.0e-5f)    // notes §18: -100 dB
 #define TAIL_HOLD_SECONDS     (3.0)        // notes §18: that quiet for this long, delay gaps included
@@ -136,6 +137,8 @@ typedef struct {
     tZ1Effect *        tailFxState; // notes §18: the old sound's effects, playing out with the tail
     tZ1EffectSound     tailFxSound, lastFxSound;
     double             tailGain, lastGain;
+    float              dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
+    uint32_t           dropAt, dropCount;
     bool               tailOn, haveLast;
     uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
     uint32_t           outQuiet;     // notes §21: host frames the output has been silent
@@ -282,11 +285,74 @@ static bool tails(const tZ1Plugin * t) {
     return t->values[kZ1ParamTails] >= 0.5;
 }
 
+static void fx_modulate(tZ1EffectSound * fx, const tZ1Voices * v, const tZ1Sound * sound);
+
+// notes §18: the tail alone, into tailL and tailR
+static void tail_voice(tZ1Plugin * t, uint32_t need) {
+    memset(t->tailEngine, 0, (size_t)need * sizeof(float));
+    z1_voices_render(t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
+
+    tZ1EffectSound fx = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
+
+    fx_modulate(&fx, t->tailVoices, &t->tailSound);
+    z1_effect_process(t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
+    z1_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+}
+
+// notes §18: into the engine-rate output, until it has been quiet long enough to be let go
+static void tail_render(tZ1Plugin * t, uint32_t need) {
+    float peak = 0.0f;
+
+    tail_voice(t, need);
+
+    for (uint32_t k = 0; k < need; k++) {
+        t->engineL[k] += t->tailL[k];
+        t->engineR[k] += t->tailR[k];
+        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
+    }
+
+    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
+    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * Z1_ENGINE_HZ));
+}
+
+// notes §18: a tail another is about to replace - its next 5 ms, fading, kept to be played under the new sound
+static void tail_drop(tZ1Plugin * t) {
+    if (!t->tailOn) {
+        return;
+    }
+    uint32_t left = t->dropCount - t->dropAt;
+
+    memmove(t->dropL, t->dropL + t->dropAt, left * sizeof(float));   // one dropped less than 5 ms ago plays out too
+    memmove(t->dropR, t->dropR + t->dropAt, left * sizeof(float));
+    memset(t->dropL + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
+    memset(t->dropR + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
+    tail_voice(t, TAIL_DROP_FRAMES);
+
+    for (uint32_t k = 0; k < TAIL_DROP_FRAMES; k++) {
+        float g = 1.0f - ((float)(k + 1) / (float)TAIL_DROP_FRAMES);
+
+        t->dropL[k] += g * t->tailL[k];
+        t->dropR[k] += g * t->tailR[k];
+    }
+
+    t->dropAt    = 0u;
+    t->dropCount = TAIL_DROP_FRAMES;
+}
+
+static void tail_drop_render(tZ1Plugin * t, uint32_t need) {
+    for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
+        t->engineL[k] += t->dropL[t->dropAt];
+        t->engineR[k] += t->dropR[t->dropAt];
+    }
+}
+
 // notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
 static void tail_take(tZ1Plugin * t) {
     if (!t->haveLast) {
         return;
     }
+    tail_drop(t);
+
     tZ1Voices * old   = t->voices; // notes §18: handed over, not copied - the voices are too big to copy in one audio block
 
     t->voices      = t->tailVoices;
@@ -308,32 +374,6 @@ static void tail_take(tZ1Plugin * t) {
     t->tailQuiet   = 0u;
 }
 
-static void fx_modulate(tZ1EffectSound * fx, const tZ1Voices * v, const tZ1Sound * sound);
-
-// notes §18: the tail into the engine-rate output, until it has been quiet long enough to be let go
-static void tail_render(tZ1Plugin * t, uint32_t need) {
-    float          peak = 0.0f;
-
-    memset(t->tailEngine, 0, (size_t)need * sizeof(float));
-    z1_voices_render(t->tailVoices, &t->tailSound, t->tailEngine, need, t->tailGain);
-
-    tZ1EffectSound fx   = t->tailFxSound; // notes §18: the old sound's effects, moved by the old sound's modulators
-
-    fx_modulate(&fx, t->tailVoices, &t->tailSound);
-    z1_effect_process(t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
-
-    z1_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
-
-    for (uint32_t k = 0; k < need; k++) {
-        t->engineL[k] += t->tailL[k];
-        t->engineR[k] += t->tailR[k];
-        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
-    }
-
-    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
-    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * Z1_ENGINE_HZ));
-}
-
 // notes §12: voices at their own rate, converted to the host's
 // notes §21: nothing sounding, no tail, and the output silent long enough for any echo to have died
 static bool asleep(const tZ1Plugin * t) {
@@ -343,7 +383,7 @@ static bool asleep(const tZ1Plugin * t) {
         }
     }
 
-    return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+    return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
 // notes §21
@@ -418,6 +458,7 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
         if (t->tailOn) {
             tail_render(t, need);
         }
+        tail_drop_render(t, need);
 
         if (t->effects.clipped) {
             t->effects.clipped = false;
@@ -1312,29 +1353,29 @@ typedef struct {
 } tArpEdit;
 
 static const tArpEdit kArpEdits[] = {
-    {kZ1ParamArpSort,          kZ1ArpSort,          false,   0,   1, false, -1},
-    {kZ1ParamArpScanBottom,    kZ1ArpBottom,        false,   0, 127, false, -1},
-    {kZ1ParamArpScanTop,       kZ1ArpTop,           false,   0, 127, false, -1},
-    {kZ1ParamArpVelocity,      kZ1ArpVelocity,      false,   1, 129, false, -1},
-    {kZ1ParamArpSwing,         kZ1ArpSwing,         false, -50,  50, true,  -1},
-    {kZ1ParamArpGate,          kZ1ArpGate,          false,   0, 101, false, -1},
-    {kZ1ParamArpLength,        kZ1ArpLength,        false,   1,  36, false, -1},
-    {kZ1ParamArpType,          kZ1ArpType,          false,   0,   3, false, -1},
-    {kZ1ParamArpOctMotion,     kZ1ArpOctMotion,     false,   0,   3, false, -1},
-    {kZ1ParamArpStepPitch,     kZ1ArpStepPitch,     true,  -48,  48, true,  -1},
-    {kZ1ParamArpStepFlam,      kZ1ArpStepFlam,      true,  -99,  99, true,  -1},
-    {kZ1ParamArpStepVelocity,  kZ1ArpStepVelocity,  true,    1, 128, false, -1},
-    {kZ1ParamArpStepGate,      kZ1ArpStepGate,      true,    0, 101, false, -1},
-    {kZ1ParamArpTone0 + 0,     kZ1ArpStepTonesLow,  true,    0,   1, false,  0},
-    {kZ1ParamArpTone0 + 1,     kZ1ArpStepTonesLow,  true,    0,   1, false,  1},
-    {kZ1ParamArpTone0 + 2,     kZ1ArpStepTonesLow,  true,    0,   1, false,  2},
-    {kZ1ParamArpTone0 + 3,     kZ1ArpStepTonesLow,  true,    0,   1, false,  3},
-    {kZ1ParamArpTone0 + 4,     kZ1ArpStepTonesLow,  true,    0,   1, false,  4},
-    {kZ1ParamArpTone0 + 5,     kZ1ArpStepTonesLow,  true,    0,   1, false,  5},
-    {kZ1ParamArpTone0 + 6,     kZ1ArpStepTonesLow,  true,    0,   1, false,  6},
-    {kZ1ParamArpTone0 + 7,     kZ1ArpStepTonesLow,  true,    0,   1, false,  7},
-    {kZ1ParamArpTone0 + 8,     kZ1ArpStepTonesHigh, true,    0,   1, false,  0},
-    {kZ1ParamArpTone0 + 9,     kZ1ArpStepTonesHigh, true,    0,   1, false,  1},
+    {kZ1ParamArpSort,         kZ1ArpSort,          false,   0,   1, false, -1},
+    {kZ1ParamArpScanBottom,   kZ1ArpBottom,        false,   0, 127, false, -1},
+    {kZ1ParamArpScanTop,      kZ1ArpTop,           false,   0, 127, false, -1},
+    {kZ1ParamArpVelocity,     kZ1ArpVelocity,      false,   1, 129, false, -1},
+    {kZ1ParamArpSwing,        kZ1ArpSwing,         false, -50,  50, true,  -1},
+    {kZ1ParamArpGate,         kZ1ArpGate,          false,   0, 101, false, -1},
+    {kZ1ParamArpLength,       kZ1ArpLength,        false,   1,  36, false, -1},
+    {kZ1ParamArpType,         kZ1ArpType,          false,   0,   3, false, -1},
+    {kZ1ParamArpOctMotion,    kZ1ArpOctMotion,     false,   0,   3, false, -1},
+    {kZ1ParamArpStepPitch,    kZ1ArpStepPitch,     true,  -48,  48, true,  -1},
+    {kZ1ParamArpStepFlam,     kZ1ArpStepFlam,      true,  -99,  99, true,  -1},
+    {kZ1ParamArpStepVelocity, kZ1ArpStepVelocity,  true,    1, 128, false, -1},
+    {kZ1ParamArpStepGate,     kZ1ArpStepGate,      true,    0, 101, false, -1},
+    {kZ1ParamArpTone0 + 0,    kZ1ArpStepTonesLow,  true,    0,   1, false,  0},
+    {kZ1ParamArpTone0 + 1,    kZ1ArpStepTonesLow,  true,    0,   1, false,  1},
+    {kZ1ParamArpTone0 + 2,    kZ1ArpStepTonesLow,  true,    0,   1, false,  2},
+    {kZ1ParamArpTone0 + 3,    kZ1ArpStepTonesLow,  true,    0,   1, false,  3},
+    {kZ1ParamArpTone0 + 4,    kZ1ArpStepTonesLow,  true,    0,   1, false,  4},
+    {kZ1ParamArpTone0 + 5,    kZ1ArpStepTonesLow,  true,    0,   1, false,  5},
+    {kZ1ParamArpTone0 + 6,    kZ1ArpStepTonesLow,  true,    0,   1, false,  6},
+    {kZ1ParamArpTone0 + 7,    kZ1ArpStepTonesLow,  true,    0,   1, false,  7},
+    {kZ1ParamArpTone0 + 8,    kZ1ArpStepTonesHigh, true,    0,   1, false,  0},
+    {kZ1ParamArpTone0 + 9,    kZ1ArpStepTonesHigh, true,    0,   1, false,  1},
 };
 
 static int arp_pattern(const tZ1Plugin * t) {
@@ -1436,7 +1477,7 @@ static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport *
     double         ticksPerFrame = (t->tempo / 60.0) * Z1_ARP_TICKS_PER_QUARTER / t->hostRate;
     bool           keyboard      = t->values[kZ1ParamArpKeyboard] >= 0.5;
 
-    s.synced = (transport != NULL) && transport->playing && transport->musicTimeValid;
+    s.synced             = (transport != NULL) && transport->playing && transport->musicTimeValid;
 
     if (s.synced) {
         double host = transport->projectTimeMusic * Z1_ARP_TICKS_PER_QUARTER;
@@ -1680,6 +1721,16 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
+    if (id == kZ1ParamMasterTune) {
+        snprintf(out, len, "%ld Hz", 420 + step);
+        return true;
+    }
+
+    if ((id >= kZ1ParamUserScale0) && (id <= kZ1ParamUserScale11)) {
+        snprintf(out, len, "%+ld ct", step - 100);
+        return true;
+    }
+
     if ((id >= kZ1ParamFirstProgram) && z1_program_text(id, value, out, len)) {
         return true;
     }
@@ -1767,11 +1818,11 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kZ1ParamVoiceLimit) && (id != kZ1ParamAntiAlias) && (id != kZ1ParamArithmetic) && (id != kZ1ParamSameNote) && (id != kZ1ParamHeadroom) && (id != kZ1ParamTails) && (id != kZ1ParamMaster) && (id != kZ1ParamEffectsBypass) && (id != kZ1ParamSustainPedal)
+    return (id != kZ1ParamMasterTune) && ((id < kZ1ParamUserScale0) || (id > kZ1ParamUserScale11)) && (id != kZ1ParamVoiceLimit) && (id != kZ1ParamAntiAlias) && (id != kZ1ParamArithmetic) && (id != kZ1ParamSameNote) && (id != kZ1ParamHeadroom) && (id != kZ1ParamTails) && (id != kZ1ParamMaster) && (id != kZ1ParamEffectsBypass) && (id != kZ1ParamSustainPedal)
            && (id != kZ1ParamHwLink) && (id != kZ1ParamHwChannel) && (id != kZ1ParamHwDevice) && (id != kZ1ParamProgram) && (id != kZ1ParamBank)
            && (id != kZ1ParamPitchBend) && (id != kZ1ParamModWheel) && (id != kZ1ParamSw1) && (id != kZ1ParamSw2) && (id != kZ1ParamFootSw) && (id < kZ1ParamCcPortamento)
            && ((id < kZ1ParamArpOn) || (id == kZ1ParamStdSineLevel) || (id == kZ1ParamStd2SineLevel) || (id >= kZ1ParamFirstOwn)) // z1Params notes §22-§26: the Z1's own settings, types and later additions
-           && ((id < kZ1ParamArpKeyboard) || (id > kZ1ParamArpTiming));   // notes §23: the arpeggiator's, which a program brings by its own road
+           && ((id < kZ1ParamArpKeyboard) || (id > kZ1ParamArpTiming));                                                           // notes §23: the arpeggiator's, which a program brings by its own road
 }
 
 static void current_values(void * user, double values[kZ1ParamCount]) {
@@ -2020,8 +2071,8 @@ static const tZ1PatchHost gPatchHost = {
 // In mono the voice limit means nothing: the dial says so
 static bool limit_display(uint32_t paramId, const double * values, int32_t * step, char * text, size_t len) {
     static const uint32_t arpDials[] = {
-        kZ1ParamArpVelKnob,   kZ1ParamArpGateKnob, kZ1ParamArpScanBottom,   kZ1ParamArpScanTop,  kZ1ParamArpVelocity,
-        kZ1ParamArpSwing,     kZ1ParamArpGate,     kZ1ParamArpLength,       kZ1ParamArpStep,     kZ1ParamArpStepFlam,
+        kZ1ParamArpVelKnob,   kZ1ParamArpGateKnob, kZ1ParamArpScanBottom, kZ1ParamArpScanTop, kZ1ParamArpVelocity,
+        kZ1ParamArpSwing,     kZ1ParamArpGate,     kZ1ParamArpLength,     kZ1ParamArpStep,    kZ1ParamArpStepFlam,
         kZ1ParamArpStepPitch, kZ1ParamArpStepGate, kZ1ParamArpStepVelocity
     };
     bool                  arpDial    = false;
@@ -2043,8 +2094,21 @@ static bool limit_display(uint32_t paramId, const double * values, int32_t * ste
     return true;
 }
 
+static bool dial_units(uint32_t id, const double * values, char * out, size_t len) {
+    if (id == kZ1ParamMasterTune) {
+        snprintf(out, len, "%.0f Hz", 420.0 + (values[id] * 40.0));
+        return true;
+    }
+
+    if ((id >= kZ1ParamUserScale0) && (id <= kZ1ParamUserScale11)) {
+        snprintf(out, len, "%+.0f ct", (values[id] * 200.0) - 100.0);
+        return true;
+    }
+    return false;
+}
+
 static void z1_panel_init(void) {
-    z1_draw_init(gZ1Pages, gZ1PageCount, NULL, limit_display);
+    z1_draw_init(gZ1Pages, gZ1PageCount, dial_units, limit_display);
 
     for (uint32_t i = 0; i < kZ1ParamCount; i++) {
         synthlib_panel_ui_set_default(gZ1Params[i].id, gZ1Params[i].defaultNormalized);

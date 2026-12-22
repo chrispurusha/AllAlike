@@ -68,6 +68,7 @@ static const tSynthLibControl kOutputs[]             = { // notes §3
 static const char *const      kHeadroomNames[]       = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 static const char *const      kSetNames[]            = {"Off", "On"};
 static const tSynthLibControl kGlobal[]              = {
+    {kAntiAlias,  "Anti-alias",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §13
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
 };
@@ -80,10 +81,10 @@ static const tSynthLibControl kGlobal[]              = {
 static const tSynthLibSection kVoices[]              = { // notes §1: the voices' order, three rows
     {"BASS DRUM",     COLOUR_DRUM,   kBd,     COUNT(kBd),     false, {0, 0, 0}, NULL},
     {"SNARE DRUM",    COLOUR_DRUM,   kSd,     COUNT(kSd),     false, {0, 0, 0}, NULL},
-    {"LOW TOM/CONGA", COLOUR_TOM,    kLt,     COUNT(kLt),     false, {0, 0, 0}, NULL},
+    {"LOW TOM/CONGA", COLOUR_TOM,    kLt,     COUNT(kLt),     true,  {0, 0, 0}, NULL},
     {"MID TOM/CONGA", COLOUR_TOM,    kMt,     COUNT(kMt),     false, {0, 0, 0}, NULL},
-    {"HI TOM/CONGA",  COLOUR_TOM,    kHt,     COUNT(kHt),     true,  {0, 0, 0}, NULL},
-    {"RIM/CLAVES",    COLOUR_DRUM,   kRs,     COUNT(kRs),     false, {0, 0, 0}, NULL},
+    {"HI TOM/CONGA",  COLOUR_TOM,    kHt,     COUNT(kHt),     false, {0, 0, 0}, NULL},
+    {"RIM/CLAVES",    COLOUR_DRUM,   kRs,     COUNT(kRs),     true,  {0, 0, 0}, NULL},
     {"CLAP/MARACAS",  COLOUR_DRUM,   kCp,     COUNT(kCp),     false, {0, 0, 0}, NULL},
     {"CLOSED HAT",    COLOUR_METAL,  kCh,     COUNT(kCh),     false, {0, 0, 0}, NULL},
     {"OPEN HAT",      COLOUR_METAL,  kOh,     COUNT(kOh),     false, {0, 0, 0}, NULL},
@@ -256,6 +257,10 @@ static bool release_reset(void * user, const tSynthLibControl * c, double x, dou
 static void draw_levels(void * user) {   // x8Plugin.md §5
     sllv_draw(x8_levels(user), "808Alike", X8_CANVAS_W);
     slpb_draw(user);
+
+    if (synthlib_panel_ui_page() == 1) {   // SEQ: under the grid
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 222.0}, {X8_CANVAS_W - 32.0, 480.0}}, NULL, (tRgb)RGB_WHITE);
+    }
 }
 
 // ---- The preset bar - notes §7 ---------------------------------------------------------------------------------
@@ -361,7 +366,8 @@ static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
                "middle, a normal hit plays as it is; turned up, the hit grows louder until its peaks reach the "
                "ceiling (full scale at the main output with Level at 0 dB), then rounds and flattens them. The "
                "dial's dB are the drive's own scale: the gain is twice that, up to about +40 dB. Moving Gain makes "
-               "no new Sample Sets renders: it acts on them as on the circuit.\n\n"
+               "no new Sample Sets renders: it acts on them as on the circuit. Anti-alias, on GLOBAL, keeps the "
+               "harmonics the ceiling makes from folding back down; Off is the plain curve.\n\n"
                "The darker knobs on the 808 tab are additions: Tune on the snare, rim shot, clap, hats and cowbell (an "
                "octave either way, by playing the circuit faster or slower) and Decay on the closed hat and the toms "
                "(a quarter to four times as long).\n\n"
@@ -439,6 +445,8 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .canvasWidth = X8_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
+    .tabsAsTitled = true,
     .paramCount  = kParamCount,
     .pages       = kPages,
     .pageCount   = COUNT(kPages),

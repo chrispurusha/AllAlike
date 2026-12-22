@@ -245,12 +245,20 @@ static double resonance_moved(const tProphVoice * vc, const tProphSound * sound,
     return fmin(99.0, fmax(0.0, res + (i * 99.0 * (mod_source(vc, sound, (int)m->resSource) / 32767.0))));
 }
 
-// notes §23: Cutoff steps of key tracking - i/50 a key up to 50, then 1 + (i - 50)/100
+// notes §23: Cutoff steps of key tracking - i/50 a key up to 50, then on to 1.5 at 99
 static double key_track(double intensity, double keys) {
     double a = fabs(intensity);
-    double f = (a <= 50.0) ? (a / 50.0) : (1.0 + ((a - 50.0) / 100.0));
+    double f = (a <= 50.0) ? (a / 50.0) : (1.0 + ((a - 50.0) / 98.0));
 
     return ((intensity < 0.0) ? -f : f) * keys;
+}
+
+static double glide_heard(const tProphVoice * vc, const tProphSound * sound);
+static double bend_semitones(const tProphSound * sound);
+
+// notes §23: what key tracking follows - the key, on its way from the last one while the portamento runs
+static double tracked_key(const tProphVoice * vc, const tProphSound * sound) {
+    return (double)vc->note + glide_heard(vc, sound);
 }
 
 // notes §23: a filter's cutoff modulation in Cutoff steps
@@ -260,10 +268,12 @@ static double filter_steps(const tProphVoice * vc, const tProphSound * sound, co
     double src  = mod_source(vc, sound, (int)m->source) / 32767.0;
     double semi = FILTER_MOD_STEP * ((m->egIntensity * eg) + (m->lfoIntensity * lfo) + (m->intensity * src));
 
-    if (vc->note > m->highKey) {
-        semi += key_track(m->higherIntensity, (double)vc->note - m->highKey);
-    } else if (vc->note < m->lowKey) {
-        semi += key_track(m->lowerIntensity, (double)m->lowKey - vc->note);
+    double key  = tracked_key(vc, sound) + bend_semitones(sound) + (sound->aftertouch * sound->atBend);
+
+    if (key > m->highKey) {
+        semi += key_track(m->higherIntensity, key - m->highKey);
+    } else if (key < m->lowKey) {
+        semi += key_track(m->lowerIntensity, (double)m->lowKey - key);
     }
     return semi;
 }
@@ -316,10 +326,12 @@ static double amp_target(const tProphVoice * vc, const tProphSound * sound, cons
     double c   = level_fraction(fabs(a->intensity));
     double g   = level_fraction(a->amplitude) * eg * ((a->intensity >= 0.0) ? (1.0 - (c * (1.0 - src))) : (1.0 - (c * src)));
 
-    if (vc->note > a->highKey) {
-        g *= 1.0 + (copysign(level_fraction(fabs(a->higherIntensity)), a->higherIntensity) * ((double)vc->note - a->highKey) / AMP_KEYS);
-    } else if (vc->note < a->lowKey) {
-        g *= 1.0 + (copysign(level_fraction(fabs(a->lowerIntensity)), a->lowerIntensity) * ((double)a->lowKey - vc->note) / AMP_KEYS);
+    double key = tracked_key(vc, sound);
+
+    if (key > a->highKey) {
+        g *= 1.0 + (copysign(level_fraction(fabs(a->higherIntensity)), a->higherIntensity) * (key - a->highKey) / AMP_KEYS);
+    } else if (key < a->lowKey) {
+        g *= 1.0 + (copysign(level_fraction(fabs(a->lowerIntensity)), a->lowerIntensity) * ((double)a->lowKey - key) / AMP_KEYS);
     }
     g = fmin(1.0, fmax(0.0, g));
     return g * g;
@@ -331,7 +343,9 @@ static double osc_increment(const tProphOscSound * o, double note, double bend, 
     return 2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate;  // phase runs -1..1
 }
 
-static const double kScale[16][12] = {   // notes §39: semitones from equal temperament, Scale Key C
+#define USER_SCALE_1    (9)
+
+static const double kScale[9][12] = {   // notes §39: semitones from equal temperament, Scale Key C
     {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
     {0.156, -0.137,  0.199,  0.308,  0.019,  0.136, -0.157,  0.179, -0.117,  0.000,  0.339,  0.039},
     {0.156,  0.488,  0.199,  0.308,  0.019,  0.136,  0.468,  0.179,  0.297,  0.000,  0.339,  0.039},
@@ -341,38 +355,19 @@ static const double kScale[16][12] = {   // notes §39: semitones from equal tem
     {0.000, -0.090, -0.067, -0.058, -0.130, -0.020, -0.090, -0.028, -0.078, -0.098, -0.039, -0.118},
     {0.000,  0.000,  0.629,  0.000,  0.000, -0.137,  0.000,  0.387,  0.000,  0.750,  0.000,  0.000},
     {0.000,  0.000, -0.328,  0.000,  0.000,  0.367,  0.000, -0.168,  0.000,  0.348,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-    {0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000},
-};
-
-static const double kStretch[][2]  = {  // notes §39: the stretched tuning, semitones by key
-    { 0, -0.122}, {24, -0.090}, {31, -0.078}, {38, -0.059}, { 45, -0.039}, { 52, -0.020}, { 59, -0.008}, {64, -0.008}, {65, 0.0},
-    {73,    0.0}, {80,  0.007}, {87,  0.007}, {94,  0.027}, {101,  0.046}, {108,  0.066}, {127,  0.120},
 };
 
 // notes §39: the Scale Type's offset for a key, its table turned to the Scale Key
 static double scale_offset(const tProphSound * sound, double key) {
-    uint32_t type = sound->scaleType & 15;
-
-    if (type >= 14) {   // Stretch, along the keyboard
-        for (uint32_t i = 1; i < COUNT(kStretch); i++) {
-            if (key <= kStretch[i][0]) {
-                double u = (key - kStretch[i - 1][0]) / (kStretch[i][0] - kStretch[i - 1][0]);
-
-                return kStretch[i - 1][1] + (u * (kStretch[i][1] - kStretch[i - 1][1]));
-            }
-        }
-
-        return kStretch[COUNT(kStretch) - 1][1];
-    }
+    uint32_t type = sound->scaleType;
     int      k    = (int)lround(key) - (int)sound->scaleKey;
 
-    return kScale[type][((k % 12) + 12) % 12];
+    k = ((k % 12) + 12) % 12;
+
+    if (type == USER_SCALE_1) {
+        return (double)sound->userScale[k];
+    }
+    return (type < COUNT(kScale)) ? kScale[type][k] : 0.0;
 }
 
 // notes §36: the bender held to its Step
@@ -405,7 +400,7 @@ static double sloped_key(const tProphSound * sound, int o, double key) {
 static double prophecy_increment(const tProphSound * sound, int o, double key, double glide, double moved, double rate) {
     const tProphOscSound * os        = &sound->osc[o];
     double                 semitones = sloped_key(sound, o, key + scale_offset(sound, key)) + glide - 60.0 + (12.0 * os->octaves) + os->semitones + (os->cents / 100.0)
-                                       + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + (sound->wheel * os->wheelPitch) + moved;
+                                       + bend_semitones(sound) + (sound->aftertouch * sound->atBend) + (sound->wheel * os->wheelPitch) + moved + sound->masterTune;
     double                 hz        = (MIDDLE_C_HZ * pow(2.0, semitones / 12.0)) + sound->freqOffset[o];
 
     return 2.0 * fmin(PITCH_TOP_HZ, fmax(PITCH_BOTTOM_HZ, hz)) / rate;
@@ -436,12 +431,17 @@ static double glide_heard(const tProphVoice * vc, const tProphSound * sound) {
     return ((sound->glideStyle == 1) && !sound->portaOn) ? round(vc->glide) : vc->glide;
 }
 
+// reedOsc notes §5, brassOsc notes §7: the note's step without the bender, the LFO, the Pitch EG or any modulation
+static double unmodulated_increment(const tProphVoice * vc, const tProphSound * sound, double rate) {
+    return prophecy_increment(sound, 0, (double)vc->note, glide_heard(vc, sound), vc->randomSemis - bend_semitones(sound), rate);
+}
+
 static void set_pitch(tProphVoice * vc, const tProphSound * sound, double rate) {
     double note = (double)vc->note + glide_heard(vc, sound) + vc->randomSemis;
 
     for (int o = 0; o < PROPH_OSCS; o++) {
         vc->increment[o] = (o < 2) ? prophecy_increment(sound, o, (double)vc->note, glide_heard(vc, sound), vc->lfoSemis[o] + vc->pitchSemis[o] + vc->randomSemis, rate)
-                                   : osc_increment(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o], rate);
+                                   : osc_increment(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o] + sound->masterTune, rate);
     }
 }
 
@@ -624,14 +624,33 @@ static bool voice_silent(const tProphVoice * vc) {
     return !vc->active || (((vc->ampEg.stage == eProphModEgDone) || (vc->ampEg.stage == eProphModEgIdle)) && (vc->ampGain[0] <= 0.0) && (vc->ampGain[1] <= 0.0));
 }
 
+// notes §11: the noise generator as it stands after `steps` samples
+static uint32_t noise_at(uint32_t steps) {
+    uint32_t x = 1u, mul = 5u, add = 1u;
+
+    for ( ; steps != 0u; steps >>= 1) {
+        if (steps & 1u) {
+            x = (x * mul) + add;
+        }
+        add *= mul + 1u;
+        mul *= mul;
+    }
+
+    return x;
+}
+
 // notes §8, §48: what a voice starting from silence starts afresh; a sounding voice's run on
-static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
+static void models_from_silence(const tProphVoices * v, const tProphSound * sound, tProphVoice * vc) {
+    uint32_t at = v->noiseRun + ((uint32_t)(vc - v->voice) * 0x9E3779B1u);   // notes §11: unison voices apart
+
+    vc->lcg          = noise_at(at);
+
     if (!sound->oscsFree || sound->oscReset) {   // notes §49: Osc Reset whatever Osc Trigger says
         memset(vc->phase, 0, sizeof(vc->phase));
         proph_std_osc_reset(&vc->std);
         proph_std_osc_reset(&vc->std2);
         memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
-        proph_sub_osc_reset(&vc->sub);                      // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
+        proph_sub_osc_reset(&vc->sub);                     // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
         proph_mod_osc_reset(&vc->mod);
         proph_vpm_osc_reset(&vc->vpm[0]);
         proph_vpm_osc_reset(&vc->vpm[1]);
@@ -640,6 +659,8 @@ static void models_from_silence(const tProphSound * sound, tProphVoice * vc) {
     vc->lastFiltered = 0.0;
     proph_reed_osc_reset(&vc->reed);
     proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
+    vc->reed.lcg     = (int32_t)vc->lcg;
+    vc->pluck.lcg    = (int32_t)vc->lcg;
 }
 
 // notes §49: Osc Reset - a sounding voice's oscillator phases back to where a voice from silence starts them; levels,
@@ -657,7 +678,36 @@ static void oscs_restart(tProphVoice * vc) {
 }
 
 // notes §48: the physical models' strike, once the note's pitch is set
-static void models_strike(const tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
+#define BRASS_REST_KEY    (69)
+#define PRIME_BUDGET      (9600u)   // combOsc notes §7: two whole primes at once
+#define PRIME_SHARE       (4u)      // and what each sample played gives back
+
+// brassOsc notes §6: the Pressure EG as a program load leaves it, under no velocity
+static double brass_rest_eg(const tProphSound * sound) {
+    int                      n  = sound->brass.pressureEg;
+    const tProphModEgSound * eg = ((n >= 1) && (n <= PROPH_MOD_EGS)) ? &sound->eg[n - 1] : ((n == 5) ? &sound->pitchEg : NULL);
+
+    if (eg == NULL) {
+        return 0.0;
+    }
+    double                   at = ((eg->start == 0.0) && (eg->attack == 0)) ? eg->attackLevel : eg->start;
+
+    return at * ((eg->velocityLevel > 0.0) ? (1.0 - fmin(1.0, eg->velocityLevel / 99.0)) : 1.0);
+}
+
+// brassOsc notes §6: the shared rest, kept up to date with the program until its first note
+static void brass_rest_advance(tProphVoices * v, const tProphSound * sound, uint32_t frames) {
+    if (!sound->brassOn) {
+        return;
+    }
+
+    if (v->freshProgram || !v->brassRest.ready) {
+        proph_brass_rest_set(&v->brassRest, &sound->brass, prophecy_increment(sound, 0, (double)BRASS_REST_KEY, 0.0, -bend_semitones(sound), v->rate), brass_rest_eg(sound));
+    }
+    proph_brass_rest_run(&v->brassRest, frames);
+}
+
+static void models_strike(tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
     vc->reedTicks  = 0.0;   // reedOsc notes §9: the first words land as the note starts
     vc->pluckTicks = 0.0;   // pluckOsc notes §11
     proph_pluck_osc_strike(&vc->pluck);
@@ -667,8 +717,9 @@ static void models_strike(const tProphVoices * v, const tProphSound * sound, tPr
             proph_comb_osc_reset(&vc->comb[c]);
 
             if (sound->combOn[c]) {
-                proph_comb_osc_prime(&vc->comb[c], &sound->comb[c], vc->increment[c], v->fixedPoint);
+                proph_comb_osc_prime(&vc->comb[c], &sound->comb[c], vc->increment[c], v->fixedPoint, &v->primeLeft);
             }
+            vc->comb[c].lcg = (int32_t)vc->lcg;
         } else if (sound->oscReset && sound->combOn[c]) {   // notes §49
             proph_comb_osc_restart(&vc->comb[c], &sound->comb[c], vc->increment[c]);
         }
@@ -676,14 +727,34 @@ static void models_strike(const tProphVoices * v, const tProphSound * sound, tPr
 
     if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
         if (!vc->brass.primed) {
-            proph_brass_osc_prime(&vc->brass, &sound->brass);
+            brass_rest_advance(v, sound, UINT32_MAX);   // what the time since the load has not covered
+            proph_brass_osc_prime(&vc->brass, &v->brassRest);
         }
-        proph_brass_osc_start(&vc->brass, &sound->brass, vc->increment[0] * pow(2.0, -bend_semitones(sound) / 12.0));
+        proph_brass_osc_start(&vc->brass, &sound->brass, unmodulated_increment(vc, sound, v->rate));
+    }
+}
+
+// notes §50: the first note since a program arrived
+static void free_lfos_restart(tProphVoices * v, const tProphSound * sound) {
+    if (!v->freshProgram) {
+        return;
+    }
+    v->freshProgram = false;
+
+    for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
+        for (int l = 0; l < PROPH_MOD_LFOS; l++) {
+            if (!sound->modLfo[l].keySync) {
+                v->voice[i].modLfo[l].phase    = 0;
+                v->voice[i].modLfo[l].previous = 0x8000u;
+                v->voice[i].modLfo[l].ticks    = 0.0;
+            }
+        }
     }
 }
 
 // notes §48: the envelopes and LFOs of a note that (re)starts
 static void voice_gate_on(tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
+    free_lfos_restart(v, sound);
     vc->started   = ++v->clock;
     vc->noiseSeed = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
     lfo_restart(vc, sound);
@@ -721,7 +792,7 @@ static void mono_play(tProphVoices * v, const tProphSound * sound, uint8_t note,
         vc->velocity = velocity;
 
         if (silent) {
-            models_from_silence(sound, vc);
+            models_from_silence(v, sound, vc);
         } else if (sound->oscReset) {   // notes §49
             oscs_restart(vc);
         }
@@ -811,7 +882,7 @@ void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t n
     pick->velocity = velocity;
 
     if (fromSilence) {
-        models_from_silence(sound, pick);
+        models_from_silence(v, sound, pick);
     } else if (sound->oscReset) {   // notes §49
         oscs_restart(pick);
     }
@@ -863,7 +934,7 @@ void proph_voices_release_all(tProphVoices * v, const tProphSound * sound) {
     memset(v->pedalled, 0, sizeof(v->pedalled));
 
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
-        if (v->voice[i].active) {
+        if (v->voice[i].active && v->voice[i].gate) {   // one already let go keeps the release it is in
             let_go(sound, &v->voice[i]);
         }
     }
@@ -874,23 +945,35 @@ void proph_voices_carry(tProphVoices * to, const tProphVoices * from) {
     const size_t at = offsetof(tProphVoices, cutoff);
 
     memcpy((char *)to + at, (const char *)from + at, sizeof(*to) - at);
+    to->dcIn  = 0.0;      // its voices are silent: the old ones' offset stays with them
+    to->dcOut = 0.0;
 }
 
-// notes §50: a program arriving restarts every LFO that Key Sync does not
-void proph_voices_program_arrived(tProphVoices * v, const tProphSound * sound) {
+// notes §50: a program arriving restarts every LFO that Key Sync does not, at its first note; brassOsc notes §6
+void proph_voices_program_arrived(tProphVoices * v) {
+    v->freshProgram    = true;
+    v->brassRest.ready = false;
+
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
-        for (int l = 0; l < PROPH_MOD_LFOS; l++) {
-            if (!sound->modLfo[l].keySync) {
-                v->voice[i].modLfo[l].phase    = 0;
-                v->voice[i].modLfo[l].previous = 0x8000u;
-                v->voice[i].modLfo[l].ticks    = 0.0;
-            }
-        }
+        v->voice[i].brass.primed = false;
     }
+}
+
+// combOsc notes §7, brassOsc notes §6: a little priming a block, so that a chord does not have to do it all at once
+static void prime_ahead(tProphVoices * v, const tProphSound * sound, uint32_t frames) {
+    uint32_t left = v->primeLeft + (PRIME_SHARE * frames);
+
+    v->primeLeft = (left < PRIME_BUDGET) ? left : PRIME_BUDGET;
+    brass_rest_advance(v, sound, PRIME_SHARE * frames);
 }
 
 // notes §50: nothing sounding, but the LFOs run on
 void proph_voices_idle(tProphVoices * v, const tProphSound * sound, double ms) {
+    uint32_t frames = (uint32_t)(ms * v->rate / 1000.0);
+
+    v->noiseRun += frames;   // notes §11
+    prime_ahead(v, sound, frames);
+
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
         if (!v->voice[i].active) {
             lfos_advance(&v->voice[i], sound, ms);
@@ -939,15 +1022,10 @@ static double smooth_advance(tProphSmooth * s, uint32_t frames) {
     return s->current;
 }
 
-// voices notes §11: white noise in -1..1
+// notes §11: the instrument's noise, -1..1
 static double next_white(tProphVoice * vc) {
-    uint32_t x = vc->noiseSeed;
-
-    x            ^= x << 13;
-    x            ^= x >> 17;
-    x            ^= x << 5;
-    vc->noiseSeed = x;
-    return ((double)x / 2147483648.0) - 1.0;
+    vc->lcg = (vc->lcg * 5u) + 1u;
+    return (double)(int32_t)vc->lcg / 2147483648.0;
 }
 
 // notes §32: the noise filter's one-pole coefficient, the note moving it about key 63
@@ -1171,8 +1249,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 mod_source(vc, sound, rs->pressureSource), mod_source(vc, sound, rs->reedSource),          smooth_bend(vc, sound),
                 (double)vc->note
             };
-            double                     base = prophecy_increment(sound, 0, (double)vc->note, glide_heard(vc, sound),
-                                                                 vc->randomSemis - bend_semitones(sound), v->rate);   // reedOsc notes §5
+            double                     base = unmodulated_increment(vc, sound, v->rate);   // reedOsc notes §5
 
             vc->reedWords  = proph_reed_osc_words(&vc->reed, rs, base, vc->increment[0], &rm, noise_word(sound, vc->note));
         }
@@ -1195,7 +1272,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 mod_source(vc, sound, bs->pressureSource), mod_source(vc, sound, bs->lipSource),           smooth_bend(vc, sound)
             };
 
-            brassWords = proph_brass_osc_words(&vc->brass, bs, vc->increment[0], vc->increment[0] * pow(2.0, -bend_semitones(sound) / 12.0), &bm, noise_word(sound, vc->note));
+            brassWords = proph_brass_osc_words(&vc->brass, bs, vc->increment[0], unmodulated_increment(vc, sound, v->rate), &bm, noise_word(sound, vc->note));
         } else {
             vc->brass.primed = false;
         }
@@ -1440,7 +1517,9 @@ void proph_voices_render(tProphVoices * v, const tProphSound * sound, float * ou
             }
         }
     }
-    v->pedal = sound->pedal;
+    v->pedal     = sound->pedal;
+    v->noiseRun += frames;   // notes §11
+    prime_ahead(v, sound, frames);
 
     smooth_toward(&v->cutoff, sound->cutoff, v->rate);
     smooth_toward(&v->resonance, sound->resonance, v->rate);

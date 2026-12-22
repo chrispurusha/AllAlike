@@ -17,6 +17,7 @@ A waveguide reed:
 - the output: the opening times the pressure difference, a 24-bit sample, written into ONE delay line;
 - two fractional taps of that line (linear interpolation): the first returns to a scattering junction
   (coefficient c84), the second passes a one-pole low-pass and the bell's reflection (cA7) back into the junction.
+  One line is right: the instrument's program has no second one (checked 2026-12-22).
 
 The words keep the instrument's addresses (`c[0x8B]` and so on) so the code reads against the program. The
 program also writes the junction's other side to a second region of the delay memory that nothing reads; that

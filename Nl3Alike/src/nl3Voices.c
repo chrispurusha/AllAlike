@@ -37,17 +37,34 @@
 #define FILTER_OUT        (1.5)         // voices notes §19: the filter leaves a quarter of what it is given; 4 x (1/4) / (2/3)
 #define LFO_FADE_HOLD     (0.0125)
 #define LFO_FADE_FALL     (5.7)
-#define SUB_BLOCK         (32u)          // notes §4
-#define UNISON_SPAN       (244.0)        // voices notes §26: delay samples across the word
-#define UNISON_SECOND     (0.7)          // voices notes §26: the second read's step against the first's
+#define SPECIAL_START     (0.3984375)      // voices notes §49: how far into its wave Special starts, of a cycle
+#define SPECIAL_SMOOTH    (8.0 * M_PI)     // voices notes §49: the one-poles' speed, in LFO cycles
+#define RANDOM_SMOOTH     (M_PI)
+#define CLOCK_SLACK       (0.02)           // voices notes §50: quarter notes
+#define SUB_BLOCK         (32u)            // notes §4
+#define LEGATO_WINDOW     (300.0 / 4096.0) // voices notes §55: seconds
+#define SHARE_GLIDE       (0.2)            // voices notes §47: of the way there a sub-block
+#define UNISON_SPAN       (244.0)          // voices notes §26: delay samples across the word
+#define UNISON_SECOND     (0.7)            // voices notes §26: the second read's step against the first's
 
 static void rank_voices(tNl3Voices * v);
+
+static double next_random(uint32_t * seed) {
+    uint32_t x = *seed;
+
+    x    ^= x << 13;
+    x    ^= x >> 17;
+    x    ^= x << 5;
+    *seed = x;
+    return ((double)x / 2147483648.0) - 1.0;
+}
 
 void nl3_voices_init(tNl3Voices * v) {
     memset(v, 0, sizeof(*v));
     v->limit    = 24;
     v->rate     = NL3_ENGINE_HZ;
     v->lastNote = -1;
+    v->tempo    = 120.0;
     nl3_edge_build(v->edge);
     nl3_steps_build(&v->steps);
 
@@ -57,7 +74,13 @@ void nl3_voices_init(tNl3Voices * v) {
             uint32_t h = ((i * NL3_OSCS) + (uint32_t)o + 1u) * 2654435761u;
 
             v->voice[i].phase[o] = ((double)(h >> 8) / 8388608.0) - 1.0;
+            synthlib_declick_init(&v->voice[i].click[o], NL3_ENGINE_HZ, SYNTHLIB_DECLICK_SECONDS);   // voices notes §56
         }
+    }
+
+    for (int l = 0; l < NL3_LFOS; l++) {
+        v->shared[l].seed = 0x9E3779B9u + (uint32_t)l;
+        v->shared[l].held = next_random(&v->shared[l].seed);
     }
 
     rank_voices(v);
@@ -116,25 +139,15 @@ static double glide_heard(const tNl3Voice * vc, const tNl3Sound * sound) {
 }
 
 static void set_pitch(tNl3Voice * vc, const tNl3Sound * sound) {
-    double note = (double)vc->note + sound->keyShift + glide_heard(vc, sound);
+    double note = (double)vc->note + sound->keyShift + vc->detune + glide_heard(vc, sound);
 
     for (int o = 0; o < NL3_OSCS; o++) {
-        vc->pitch[o]     = osc_pitch(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o]);
+        vc->pitch[o]     = osc_pitch(&sound->osc[o], note, sound->bend, sound->wheel, vc->lfoSemis[o]) + sound->masterTune;
         vc->increment[o] = nl3_pitch_increment(vc->pitch[o]);
     }
 }
 
 // voices notes §15
-static double next_random(uint32_t * seed) {
-    uint32_t x = *seed;
-
-    x    ^= x << 13;
-    x    ^= x >> 17;
-    x    ^= x << 5;
-    *seed = x;
-    return ((double)x / 2147483648.0) - 1.0;
-}
-
 static void lfo_restart(tNl3Voice * vc, const tNl3Sound * sound) {
     vc->lfoAge = 0.0;
 
@@ -152,6 +165,10 @@ static double lfo_wave(int shape, double phase, double held) {
     double p = (2.0 * phase) - 1.0;
 
     switch (shape) {
+        case 5:
+            p = 2.0 * M_PI * (phase + SPECIAL_START + 0.5);
+            return (0.69 * sin(p)) + (0.138 * sin(2.0 * p)) + (0.483 * sin(3.0 * p));   // voices notes §49
+
         case 0:
             return (p > 0.0) ? 1.0 : -1.0;
 
@@ -164,6 +181,84 @@ static double lfo_wave(int shape, double phase, double held) {
         default:
             return held;
     }
+}
+
+// voices notes §49: Smooth and Special go through a one-pole as fast as the LFO itself
+static double lfo_smooth(int shape, double hz, double seconds, double value, double * state) {
+    if (shape < 4) {
+        *state = value;
+        return value;
+    }
+    *state = value + ((*state - value) * exp(-((shape == 5) ? SPECIAL_SMOOTH : RANDOM_SMOOTH) * hz * seconds));
+    return *state;
+}
+
+// voices notes §50: 32/1 to 1/32, in quarter notes
+double nl3_lfo_beats(int divisor) {
+    static const double kBeats[15] = {128.0, 64.0, 32.0, 16.0, 8.0, 4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
+    int                 at         = (divisor < 0) ? 0 : ((divisor > 127) ? 127 : divisor);
+
+    return kBeats[(at * 15) >> 7];
+}
+
+void nl3_voices_clock(tNl3Voices * v, double beats, double tempo) {
+    v->beats = (fabs(beats - v->beats) > CLOCK_SLACK) ? beats : v->beats;   // its own count holds until the host jumps
+    v->tempo = tempo;
+}
+
+static double lfo_hz(const tNl3Voices * v, const tNl3LfoSound * lfo) {
+    return (lfo->beats > 0.0) ? (v->tempo / (60.0 * lfo->beats)) : lfo->hz;
+}
+
+// voices notes §51: with Mono on, the first note starts the one LFO and the rest join it
+static void shared_restart(tNl3Voices * v, const tNl3Sound * sound) {
+    for (uint32_t i = 0; i < v->limit; i++) {
+        if (v->voice[i].active && v->voice[i].gate) {
+            return;
+        }
+    }
+
+    for (int l = 0; l < NL3_LFOS; l++) {
+        if (sound->lfo[l].keyed && (sound->lfo[l].beats <= 0.0)) {
+            v->shared[l].phase = 0.0;
+            v->shared[l].held  = next_random(&v->shared[l].seed);
+        }
+    }
+}
+
+// voices notes §50, §51: the shared LFOs moved on by one sub-block
+static void shared_advance(tNl3Voices * v, const tNl3Sound * sound, double seconds) {
+    const tNl3Sound * vs = v->voiceMorphed[v->newest] ? &v->voiceSound[v->newest] : sound;
+
+    for (int l = 0; l < NL3_LFOS; l++) {
+        const tNl3LfoSound * lfo = &vs->lfo[l];
+        tNl3SharedLfo *      s   = &v->shared[l];
+        double               hz  = lfo_hz(v, lfo);
+
+        if (lfo->beats > 0.0) {
+            double  cycles = (v->beats + (seconds * v->tempo / 60.0)) / lfo->beats;
+            int64_t cycle  = (int64_t)floor(cycles);
+
+            if (cycle != s->cycle) {
+                s->cycle = cycle;
+                s->held  = next_random(&s->seed);
+            }
+            s->phase = cycles - floor(cycles);
+        } else {
+            double next = s->phase + (hz * seconds);
+
+            if ((next >= 1.0) && lfo->single) {
+                next = nextafter(1.0, 0.0);
+            } else if (next >= 1.0) {
+                next   -= floor(next);
+                s->held = next_random(&s->seed);
+            }
+            s->phase = next;
+        }
+        (void)lfo_smooth(lfo->shape, hz, seconds, lfo_wave(lfo->shape, s->phase, s->held), &s->smooth);
+    }
+
+    v->beats += seconds * v->tempo / 60.0;
 }
 
 static double lfo_fade(const tNl3LfoSound * lfo, double age) {
@@ -194,6 +289,29 @@ static void dual_restart(tNl3Voice * vc, const tNl3Sound * sound) {
         vc->dualPhase[o]   = (o == 0) ? (-59.0 / 128.0) : (os->dualFm ? (-54.0 / 128.0) : (69.0 / 128.0));
         vc->dualHist[o][0] = ((o == 0) && os->dualFm) ? dual_half_sine(vc->dualPhase[o]) : 0.0;
         vc->dualHist[o][1] = vc->dualHist[o][0];
+    }
+}
+
+// voices notes §56: Osc Reset - every oscillator from the start of its cycle, the jump of a sounding voice declicked
+static void osc_restart(tNl3Voice * vc, const tNl3Sound * sound, bool sounding) {
+    if (sound->oscReset) {
+        for (int o = 0; o < NL3_OSCS; o++) {
+            vc->phase[o]     = 0.0;
+            vc->syncPhase[o] = 0.0;
+        }
+
+        vc->dmPhase = 0.0;
+
+        for (int o = 0; o < 2; o++) {
+            vc->dualPhase[o]   = 0.0;
+            vc->dualHist[o][0] = vc->dualHist[o][1] = 0.0;
+            vc->snPhase[o]     = 0.0;
+        }
+    }
+    dual_restart(vc, sound);   // osc notes §19
+
+    for (int o = 0; (o < NL3_OSCS) && sound->oscReset && sounding; o++) {
+        synthlib_declick_mark(&vc->click[o]);
     }
 }
 
@@ -301,7 +419,7 @@ static double env_both_ways(const tNl3Voice * vc, const tNl3Sound * sound) {
 static const tNl3FilterMode kMultiModes[6] = {eNl3FilterLpBpPar, eNl3FilterLpHpPar, eNl3FilterHpLpSer, eNl3FilterBpBpPar, eNl3FilterPeak, eNl3FilterNotch};
 
 // voices notes §15: every LFO moved on by one sub-block, and what it does to this voice
-static void lfo_advance(tNl3Voice * vc, const tNl3Sound * sound, double seconds, double * cutoff, double width[NL3_OSCS],
+static void lfo_advance(const tNl3Voices * v, tNl3Voice * vc, const tNl3Sound * sound, double seconds, double * cutoff, double width[NL3_OSCS],
                         double * mix, double * ampGain, double * cutoff2, double * oscMod, double * res, double * pan) {
     *res     = 0.0;
     *pan     = 0.0;
@@ -317,26 +435,32 @@ static void lfo_advance(tNl3Voice * vc, const tNl3Sound * sound, double seconds,
     }
 
     for (int l = 0; l < NL3_LFOS; l++) {
-        const tNl3LfoSound * lfo   = &sound->lfo[l];
-        double               phase = vc->lfoPhase[l];   // voices notes §29: every voice its own LFO, at its own rate
-        double               next  = phase + (lfo->hz * seconds);
-        double               fade  = lfo_fade(lfo, vc->lfoAge);
+        const tNl3LfoSound * lfo    = &sound->lfo[l];
+        double               phase  = vc->lfoPhase[l];  // voices notes §29: every voice its own LFO, at its own rate
+        double               next   = phase + (lfo->hz * seconds);
+        double               fade   = lfo_fade(lfo, vc->lfoAge);
 
-        if ((next >= 1.0) && lfo->single) {
+        bool                 shared = lfo->mono || (lfo->beats > 0.0);   // voices notes §50, §51
+        bool                 single = lfo->single && (lfo->beats <= 0.0);
+
+        if (shared) {
+            next = v->shared[l].phase;
+        } else if ((next >= 1.0) && single) {
             next = nextafter(1.0, 0.0);   // voices notes §37: Env mode holds the end of its one cycle
         } else if (next >= 1.0) {
             next          -= floor(next);
             vc->lfoHeld[l] = next_random(&vc->noiseSeed);
         }
         vc->lfoPhase[l] = next;
-        double               value = (lfo_wave(lfo->shape, next, vc->lfoHeld[l]) * fade) + lfo->offset;
-        double               up    = 0.5 * (value + fade);     // voices notes §22: 0 at the wave's bottom, the fade at its top
-        double               both  = lfo->single ? up : value; // voices notes §42: in Env mode the both-ways destinations go one way too, ending at 0
+        double               wave   = shared ? v->shared[l].smooth : lfo_smooth(lfo->shape, lfo->hz, seconds, lfo_wave(lfo->shape, next, vc->lfoHeld[l]), &vc->lfoSmooth[l]);
+        double               value  = (wave * fade) + lfo->offset;
+        double               up     = 0.5 * (value + fade); // voices notes §22: 0 at the wave's bottom, the fade at its top
+        double               both   = single ? up : value;  // voices notes §42: in Env mode the both-ways destinations go one way too, ending at 0
 
-        up              = lfo->invert ? (fade - up) : up;      // voices notes §40: Invert flips the one-way destinations' wave, still one way
-        double               down  = fade - up;
+        up              = lfo->invert ? (fade - up) : up;   // voices notes §40: Invert flips the one-way destinations' wave, still one way
+        double               down   = fade - up;
 
-        tNl3LfoTargets       t     = {
+        tNl3LfoTargets       t      = {
             sound->lfoCutoff[l], sound->lfoMix[l], sound->lfoAmp[l],     {sound->osc[0].lfoPitch[l], sound->osc[1].lfoPitch[l]},
             {sound->osc[0].lfoWidth[l],sound->osc[1].lfoWidth[l]}, sound->lfoCutoff2[l], sound->lfoOscMod[l], sound->lfoRes[l], sound->lfoPan[l]
         };
@@ -357,7 +481,7 @@ static void lfo_advance(tNl3Voice * vc, const tNl3Sound * sound, double seconds,
         *mix           += both * t.mix;
         *ampGain       *= 1.0 - (down * t.amp);
 
-        for (int o = 0; o < NL3_OSCS; o++) {
+        for (int o = 0; o < 2; o++) {
             vc->lfoSemis[o] += both * t.pitch[o];
             width[o]        += up * t.width[o];
         }
@@ -383,7 +507,7 @@ static void start_glide(tNl3Voices * v, const tNl3Sound * sound, tNl3Voice * pic
     if (sound->glideTime > 0.0) {
         if (sound->glideType >= 2) {
             pick->glide = kFixed[(sound->glideType - 2) & 7];
-        } else if ((sound->mono || (sound->legato && held)) && (v->lastNote >= 0) && ((sound->glideType == 0) || held)) {   // voices notes §12a
+        } else if ((sound->mono || sound->legato) && (v->lastNote >= 0) && ((sound->glideType == 0) || held)) {   // voices notes §12a
             pick->glide = from - (double)note;
         }
     }
@@ -398,32 +522,92 @@ static void advance_glide(tNl3Voice * vc, const tNl3Sound * sound, double second
     vc->glide = (move >= size) ? 0.0 : ((vc->glide > 0.0) ? (vc->glide - move) : (vc->glide + move));
 }
 
-static void held_remove(tNl3Voices * v, uint8_t note) {
-    for (uint32_t i = 0; i < v->heldCount; i++) {
-        if (v->heldNote[i] == note) {
-            memmove(&v->heldNote[i], &v->heldNote[i + 1], (v->heldCount - i - 1) * sizeof(v->heldNote[0]));
-            memmove(&v->heldVelocity[i], &v->heldVelocity[i + 1], (v->heldCount - i - 1) * sizeof(v->heldVelocity[0]));
-            v->heldCount--;
-            return;
-        }
+// ---- the keys down - voices notes §54
+
+static void key_down(tNl3Voices * v, uint8_t note, float velocity) {
+    v->keyDown[note & 0x7F] = true;
+    v->keyTime[note & 0x7F] = v->now;
+    v->lastVelocity         = velocity;
+}
+
+static int highest_key(const tNl3Voices * v) {
+    int n = 127;
+
+    while ((n >= 0) && !v->keyDown[n]) {
+        n--;
+    }
+    return n;
+}
+
+static int lowest_key(const tNl3Voices * v) {
+    int n = 0;
+
+    while ((n < 128) && !v->keyDown[n]) {
+        n++;
+    }
+    return (n < 128) ? n : -1;
+}
+
+static void voice_gate_off(tNl3Voice * vc) {
+    vc->gate = false;
+    nl3_env_gate(&vc->amp, false);
+
+    for (int e = 0; e < NL3_MOD_ENVS; e++) {
+        nl3_env_gate(&vc->env[e], false);
     }
 }
 
-// voices notes §13: the one voice moves to a note; the envelopes restart unless it is legato over a held note
-static void mono_play(tNl3Voices * v, const tNl3Sound * sound, uint8_t note, float velocity) {
-    tNl3Voice * vc      = &v->voice[0];
-    bool        over    = vc->active && vc->gate;
-    bool        restart = !over || !sound->legato;
+// ---- a key's notes - voices notes §47
 
-    vc->active = true;
-    vc->gate   = true;
-    start_glide(v, sound, vc, note, over);   // voices notes §12a: from the note it was on, so before taking the new one
-    vc->note   = note;
-    vc->key    = note;
+typedef struct {
+    int    note;
+    double detune, share;
+} tNl3ChordNote;
+
+static uint32_t chord_notes(const tNl3Sound * sound, uint8_t key, tNl3ChordNote * out) {
+    static const int8_t kDetune[NL3_CHORD_NOTES] = {0, 2, -2, 4, -4, 3, -3, 6, -6, 5, -5, 7};   // 1/256 semitone
+    static const double kShare[NL3_CHORD_NOTES]  = {1.0, 0.7579, 0.6444, 0.5743, 0.5253, 0.4884, 0.4592, 0.4353, 0.4152, 0.3981, 0.3832, 0.3701};
+    uint32_t            count = 0, stacked = 0;
+
+    if (sound->chordNotes == 0) {
+        out[0] = (tNl3ChordNote){
+            key, 0.0, 1.0
+        };
+        return 1;
+    }
+
+    for (uint32_t k = 0; k < sound->chordNotes; k++) {
+        int note = key + sound->chord[k];
+
+        stacked = ((k > 0) && (sound->chord[k] == sound->chord[k - 1])) ? (stacked + 1u) : 0u;
+
+        if ((note >= 0) && (note <= 127)) {
+            out[count++] = (tNl3ChordNote){
+                note, trunc(kDetune[stacked] * (sound->stackDetune + 5.0) / 5.0) / 256.0, kShare[sound->chordNotes - 1]
+            };
+        }
+    }
+
+    return count;
+}
+
+// A sounding voice moves to a note; the envelopes restart unless it is legato over a held one
+static void move_voice(tNl3Voices * v, const tNl3Sound * sound, tNl3Voice * vc, uint8_t key, const tNl3ChordNote * n, float velocity, bool restart) {
+    bool over = vc->active && vc->gate;
+
+    shared_restart(v, sound);
+    v->newest       = (int)(vc - v->voice);
+    vc->shareTarget = n->share;
+    vc->share       = vc->active ? vc->share : n->share;
+    vc->active      = true;
+    vc->gate        = true;
+    vc->velocity    = velocity;                             // voices notes §54: legato too
+    start_glide(v, sound, vc, (uint8_t)n->note, over);      // voices notes §12a: from the note it was on, so before taking the new one
+    vc->note        = (uint8_t)n->note;
+    vc->key         = key;
+    vc->detune      = n->detune;
 
     if (restart) {
-        vc->velocity  = velocity;
-
         vc->started   = ++v->clock;
         vc->noiseSeed = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
 
@@ -432,7 +616,7 @@ static void mono_play(tNl3Voices * v, const tNl3Sound * sound, uint8_t note, flo
             vc->delayWord[1] = (vc->noiseSeed * 3266489917u) & 0xFFFFFFu;
         }
         lfo_restart(vc, sound);
-        dual_restart(vc, sound);   // osc notes §19
+        osc_restart(vc, sound, vc->amp.level > 0.0);
         nl3_env_gate(&vc->amp, true);
 
         for (int e = 0; e < NL3_MOD_ENVS; e++) {
@@ -444,6 +628,27 @@ static void mono_play(tNl3Voices * v, const tNl3Sound * sound, uint8_t note, flo
         }
     }
     set_pitch(vc, sound);
+}
+
+// voices notes §13, §54: Mono - the key's notes on the first voices, one each
+static void mono_play(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, float velocity) {
+    tNl3ChordNote notes[NL3_CHORD_NOTES];
+    uint32_t      count = chord_notes(sound, key, notes);
+
+    count = (count < v->limit) ? count : v->limit;
+
+    for (uint32_t k = 0; k < count; k++) {
+        tNl3Voice * vc = &v->voice[k];
+
+        move_voice(v, sound, vc, key, &notes[k], velocity, !(vc->active && vc->gate && sound->legato));
+        vc->tag = eNl3TagMono;
+    }
+
+    for (uint32_t i = count; i < NL3_MAX_VOICES; i++) {   // a chord with fewer notes than the last
+        if (v->voice[i].active && v->voice[i].gate && (v->voice[i].tag == eNl3TagMono)) {
+            voice_gate_off(&v->voice[i]);
+        }
+    }
 }
 
 // voices notes §28: the level a voice is ranked by - silent is 0, 16 bits as the instrument reads it
@@ -496,53 +701,97 @@ static void rank_voices(tNl3Voices * v) {
     v->orderNext = 0;
 }
 
-static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, uint8_t note, float velocity);
+static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, const tNl3ChordNote * n, float velocity, uint8_t tag);
+
+// voices notes §55: Poly Legato - the first note after a rest opens the window, and each note until it closes takes over
+// a voice of the last chord
+static void legato_play(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, const tNl3ChordNote * n, float velocity) {
+    if (!v->windowOpen) {
+        v->windowOpen  = true;
+        v->windowEnd   = v->now + LEGATO_WINDOW;
+        v->windowClock = v->clock;
+    }
+
+    for (uint32_t i = 0; i < v->limit; i++) {
+        tNl3Voice * vc = &v->voice[i];
+
+        if ((vc->tag == eNl3TagLegato) && !vc->taken) {
+            tNl3ChordNote whole = {n->note, n->detune, 1.0};   // voices notes §47: a voice taken over plays at full level
+            bool          over  = vc->active && vc->gate;
+
+            move_voice(v, sound, vc, key, over ? &whole : n, velocity, !over);
+            vc->taken = true;
+            rank_voices(v);
+            return;
+        }
+    }
+
+    start_voice(v, sound, key, n, velocity, eNl3TagLegato);
+    v->voice[v->newest].taken = true;
+}
+
+static void legato_close(tNl3Voices * v) {
+    v->windowOpen = false;
+
+    for (uint32_t i = 0; i < NL3_MAX_VOICES; i++) {
+        tNl3Voice * vc = &v->voice[i];
+
+        if (vc->tag == eNl3TagLegato) {
+            if (vc->gate && (vc->started <= v->windowClock) && !vc->taken && !v->keyDown[vc->key]) {
+                voice_gate_off(vc);
+            }
+            vc->tag = vc->gate ? eNl3TagLegato : eNl3TagNone;
+        }
+        vc->taken = false;
+    }
+
+    rank_voices(v);
+}
 
 void nl3_voices_note_on(tNl3Voices * v, const tNl3Sound * sound, uint8_t note, float velocity) {
-    v->pedalled[note & 0x7F] = false;
+    note             &= 0x7F;
+    v->pedalled[note] = false;
+    v->eventClock     = v->clock;
 
     if (sound->mono) {
-        held_remove(v, note);
-        v->heldNote[v->heldCount]     = note;
-        v->heldVelocity[v->heldCount] = velocity;
-        v->heldCount++;
-        mono_play(v, sound, note, velocity);
+        int  highest = highest_key(v), lowest = lowest_key(v);
+        // voices notes §54: with a priority, a key inside the ones held is only remembered
+        bool plays = (highest < 0) || (sound->priority == 0) || ((sound->priority == 2) ? (note > highest) : (note < lowest));
+
+        key_down(v, note, velocity);
+
+        if (plays) {
+            mono_play(v, sound, note, velocity);
+        }
         return;
     }
-    v->heldCount             = 0;
+    key_down(v, note, velocity);
+    tNl3ChordNote notes[NL3_CHORD_NOTES];
+    uint32_t      count = chord_notes(sound, note, notes);   // voices notes §47: one voice per chord note
 
-    if (sound->chordNotes == 0) {
-        start_voice(v, sound, note, note, velocity);
-        return;
-    }
-
-    for (uint32_t k = 0; k < sound->chordNotes; k++) {   // voices notes §47: one voice per chord note
-        int n = note + sound->chord[k];
-
-        if (n <= 127) {
-            start_voice(v, sound, note, (uint8_t)n, velocity);
+    for (uint32_t k = 0; k < count; k++) {
+        if (sound->legato) {
+            legato_play(v, sound, note, &notes[k], velocity);
+        } else {
+            start_voice(v, sound, note, &notes[k], velocity, eNl3TagNone);
         }
     }
 }
 
-static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, uint8_t note, float velocity) {
-    tNl3Voice * pick = NULL;
+static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, const tNl3ChordNote * n, float velocity, uint8_t tag) {
+    uint8_t     note        = (uint8_t)n->note;
+    tNl3Voice * pick        = NULL;
 
     // voices notes §34: Piano takes over the key's newest sounding voice; Stack lets it go on releasing and takes another
     for (uint32_t i = 0; (i < v->limit) && sound->piano; i++) {
-        if (v->voice[i].active && (v->voice[i].key == key) && (v->voice[i].note == note) && ((pick == NULL) || (v->voice[i].started > pick->started))) {
+        if (v->voice[i].active && (v->voice[i].started <= v->eventClock) && (v->voice[i].key == key) && (v->voice[i].note == note) && (v->voice[i].detune == n->detune) && ((pick == NULL) || (v->voice[i].started > pick->started))) {
             pick = &v->voice[i];
         }
     }
 
     for (uint32_t i = 0; i < v->limit; i++) {
-        if (v->voice[i].active && v->voice[i].gate && (v->voice[i].key == key) && (v->voice[i].note == note) && (&v->voice[i] != pick)) {
-            v->voice[i].gate = false;
-            nl3_env_gate(&v->voice[i].amp, false);
-
-            for (int e = 0; e < NL3_MOD_ENVS; e++) {
-                nl3_env_gate(&v->voice[i].env[e], false);
-            }
+        if (v->voice[i].active && v->voice[i].gate && (v->voice[i].started <= v->eventClock) && (v->voice[i].key == key) && (v->voice[i].note == note) && (v->voice[i].detune == n->detune) && (&v->voice[i] != pick)) {
+            voice_gate_off(&v->voice[i]);
         }
     }
 
@@ -550,26 +799,35 @@ static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, ui
         pick         = &v->voice[v->order[v->orderNext % v->limit]];   // voices notes §28
         v->orderNext = (v->orderNext + 1) % v->limit;
     }
-    bool wasSounding = pick->active;
+    bool        wasSounding = pick->active;
 
-    pick->active    = true;
-    pick->gate      = true;
-    pick->velocity  = velocity;
+    shared_restart(v, sound);
+    v->newest         = (int)(pick - v->voice);
+
+    pick->active      = true;
+    pick->gate        = true;
+    pick->velocity    = velocity;
+    pick->tag         = tag;
+    pick->taken       = false;
+    pick->detune      = n->detune;
+    pick->share       = n->share;
+    pick->shareTarget = n->share;
 
     start_glide(v, sound, pick, note, false);
-    pick->note      = note;            // voices notes §12a: after the glide has read the note it was on
-    pick->key       = key;
+    pick->note        = note;          // voices notes §12a: after the glide has read the note it was on
+    pick->key         = key;
     set_pitch(pick, sound);
 
-    dual_restart(pick, sound);   // osc notes §19
-    pick->started   = ++v->clock;
-    pick->noiseSeed = pick->noiseSeed ? pick->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
+    osc_restart(pick, sound, wasSounding);
+    pick->started     = ++v->clock;
+    pick->noiseSeed   = pick->noiseSeed ? pick->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
     lfo_restart(pick, sound);
 
     for (int l = 0; (l < NL3_LFOS) && !wasSounding; l++) {
         if (!sound->lfo[l].keyed) {
             pick->lfoPhase[l] = v->lfoFree[l];   // voices notes §29: a free LFO starting from silence joins the others' phase
         }
+        pick->lfoSmooth[l] = lfo_wave(sound->lfo[l].shape, v->lfoFree[l], next_random(&v->shared[l].seed));   // voices notes §49: it was running unheard
     }
 
     nl3_env_gate(&pick->amp, true);
@@ -596,28 +854,35 @@ void nl3_voices_note_off(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) 
     release_note(v, sound, note);
 }
 
+// voices notes §54: what Mono does when the key it plays goes up; true: another key sounds on
+static bool mono_fall_back(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) {
+    int next = (sound->priority == 1) ? lowest_key(v) : highest_key(v);
+
+    if (next < 0) {
+        return false;
+    }
+
+    if ((v->voice[0].tag != eNl3TagMono) || !v->voice[0].gate || (v->voice[0].key != note)) {
+        return true;   // not the one sounding
+    }
+
+    if ((sound->priority != 0) && (v->keyTime[next] <= v->now - LEGATO_WINDOW)) {
+        return false;
+    }
+    mono_play(v, sound, (uint8_t)next, v->lastVelocity);
+    return true;
+}
+
 static void release_note(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) {
-    if (sound->mono) {
-        held_remove(v, note);
+    v->keyDown[note & 0x7F] = false;
 
-        if (v->heldCount > 0) {
-            uint32_t last = v->heldCount - 1;
-
-            if (v->voice[0].note == note) {
-                mono_play(v, sound, v->heldNote[last], v->heldVelocity[last]);
-            }
-            return;
-        }
+    if (sound->mono && mono_fall_back(v, sound, note)) {
+        return;
     }
 
     for (uint32_t i = 0; i < NL3_MAX_VOICES; i++) {
         if (v->voice[i].active && (v->voice[i].key == note)) {   // voices notes §47: every note of the key's chord
-            v->voice[i].gate = false;
-            nl3_env_gate(&v->voice[i].amp, false);
-
-            for (int e = 0; e < NL3_MOD_ENVS; e++) {
-                nl3_env_gate(&v->voice[i].env[e], false);
-            }
+            voice_gate_off(&v->voice[i]);
         }
     }
 
@@ -626,7 +891,8 @@ static void release_note(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) 
 
 // notes §48: every sounding note into its release, whatever holds it
 void nl3_voices_release_all(tNl3Voices * v) {
-    v->heldCount = 0;
+    memset(v->keyDown, 0, sizeof(v->keyDown));
+    v->windowOpen = false;
     memset(v->pedalled, 0, sizeof(v->pedalled));
 
     for (uint32_t i = 0; i < NL3_MAX_VOICES; i++) {
@@ -644,12 +910,15 @@ void nl3_voices_release_all(tNl3Voices * v) {
 }
 
 void nl3_voices_all_off(tNl3Voices * v) {
-    v->heldCount = 0;
+    memset(v->keyDown, 0, sizeof(v->keyDown));
+    v->windowOpen = false;
     memset(v->pedalled, 0, sizeof(v->pedalled));
 
     for (uint32_t i = 0; i < NL3_MAX_VOICES; i++) {
         v->voice[i].active = false;
         v->voice[i].gate   = false;
+        v->voice[i].tag    = eNl3TagNone;
+        v->voice[i].taken  = false;
         v->voice[i].amp    = (tNl3Env){
             0
         };
@@ -746,10 +1015,13 @@ static tSynthLibWord advance_word(tNl3Voice * vc, int o, const tNl3OscSound * os
     return nl3_phase_advance(phase, inc);
 }
 
-static double advance(tNl3Voice * vc, int o, const tNl3OscSound * os, double hiddenInc, double inc) {
-    double phase  = vc->phase[o] + inc;
+// osc notes §17: back into -1..1 from either side, as a phase word does by itself
+static double phase_wrap(double phase) {
+    return ((phase >= 1.0) || (phase < -1.0)) ? (phase - (2.0 * floor((phase + 1.0) / 2.0))) : phase;
+}
 
-    phase           -= (phase >= 1.0) ? 2.0 : 0.0;
+static double advance(tNl3Voice * vc, int o, const tNl3OscSound * os, double hiddenInc, double inc) {
+    double phase  = phase_wrap(vc->phase[o] + inc);
 
     if (!os->sync) {
         return phase;
@@ -758,7 +1030,7 @@ static double advance(tNl3Voice * vc, int o, const tNl3OscSound * os, double hid
 
     hidden          -= (hidden >= 1.0) ? 2.0 : 0.0;
     vc->syncPhase[o] = hidden;
-    return ((hidden >= 0.0) && (hidden < hiddenInc)) ? (0.5 + (inc * hidden / hiddenInc)) : phase;
+    return ((hidden >= 0.0) && (hidden < hiddenInc)) ? phase_wrap(0.5 + (inc * hidden / hiddenInc)) : phase;
 }
 
 static double ring_read(const tNl3Voice * vc, double delay) {
@@ -887,7 +1159,7 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
         double               lfoCut, lfoMix, lfoAmp, lfoCut2, lfoOscMod, lfoRes, lfoPan;
         double               width[NL3_OSCS];
 
-        lfo_advance(vc, vs, (double)frames / v->rate, &lfoCut, width, &lfoMix, &lfoAmp, &lfoCut2, &lfoOscMod, &lfoRes, &lfoPan);
+        lfo_advance(v, vc, vs, (double)frames / v->rate, &lfoCut, width, &lfoMix, &lfoAmp, &lfoCut2, &lfoOscMod, &lfoRes, &lfoPan);
 
         for (int o = 0; (o < 2) && (vs->vibratoSemis != 0.0); o++) {
             vc->lfoSemis[o] += sin(2.0 * M_PI * v->vibratoPhase) * vs->vibratoSemis;   // voices notes §31
@@ -897,7 +1169,7 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
         double               modEnv     = env_one_way(vc, vs, 1);  // voices notes §41, §43: at the one-way destinations
         double               modEnvBoth = env_both_ways(vc, vs);   // and at pitch and Osc Mix
 
-        lfoMix += modEnvBoth * vs->modEnvMix;
+        lfoMix        += modEnvBoth * vs->modEnvMix;
         // osc notes §17: Osc Mod's depth, the square of its Amount (127 as 128), the Mod Env adding steps first
         double               fmAmount   = fmin(127.0, fmax(0.0, vs->oscModAmount + (modEnv * vs->modEnvOscMod) + lfoOscMod));  // voices notes §39: the LFOs too
         double               fmDepth    = ((vs->oscModType == 3) || (vs->oscModType == 4)) ? ((fmAmount >= 127.0) ? 1.0 : ((fmAmount / 128.0) * (fmAmount / 128.0))) : 0.0;
@@ -915,7 +1187,8 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
         }
         set_pitch(vc, vs);
         double               stretch[NL3_OSCS];
-        double               level      = velocity_level(vc->velocity, vs->ampVelocity);
+        vc->share     += (vc->shareTarget - vc->share) * SHARE_GLIDE;
+        double               level      = velocity_level(vc->velocity, vs->ampVelocity) * vc->share;
         tNl3FilterCoeffs     coeffs;
 
         // voices notes §9
@@ -996,10 +1269,10 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                 if ((o == 0) && (fmDepth > 0.0)) {
                     double add = OSC_MOD_SOURCE * ((vs->oscModType == 3) ? (4.0 * fmDepth * vc->fmLast[0]) : (16.0 * fmDepth * (vc->fmLast[1] - vc->fmLast[0])));
 
-                    inc += add;
                     double w   = synthlib_word_value(incW) + add; // osc notes §17: stored raw - it wraps, as a phase does
 
-                    incW = synthlib_word(w - (2.0 * floor((w + 1.0) / 2.0)));
+                    incW = synthlib_word(phase_wrap(w));
+                    inc  = phase_wrap(inc + add);
                 }
 
                 if (os->syncNoise) {                   // osc notes §22
@@ -1040,16 +1313,17 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                     }
                 } else if ((os->shape == eNl3OscSaw) || (os->shape == eNl3OscTriangle)) {
                     // osc notes §5-7, §9: the saw and the triangle take their phase advanced
-                    bool tri = os->shape == eNl3OscTriangle;
+                    bool   tri = os->shape == eNl3OscTriangle;
+                    double w   = fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o]));   // osc notes §24: the Saw has no Shape
 
                     if (v->fixedPoint && !v->clean) {
                         tSynthLibWord p = advance_word(vc, o, os, incrementWord[o], incW);
 
                         vc->phase[o] = synthlib_word_value(p);
-                        wave[o]      = synthlib_word_value(tri ? nl3_triangle_fixed(&v->steps, p, incW) : nl3_saw_fixed(&v->steps, p, incW));
+                        wave[o]      = synthlib_word_value(tri ? nl3_triangle_fixed(&v->steps, p, incW, synthlib_word(w)) : nl3_saw_fixed(&v->steps, p, incW));
                     } else {
                         vc->phase[o] = advance(vc, o, os, vc->increment[o], inc);
-                        wave[o]      = tri ? nl3_triangle(&v->steps, vc->phase[o], inc) : nl3_saw(&v->steps, vc->phase[o], inc, v->clean);
+                        wave[o]      = tri ? nl3_triangle(&v->steps, vc->phase[o], inc, w) : nl3_saw(&v->steps, vc->phase[o], inc, v->clean);
                     }
                 } else {
                     wave[o]      = nl3_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], fmin(2.0, fmax(0.0, width[o])));
@@ -1066,6 +1340,7 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                     wave[o]         = fade * vc->syncLast[o];
                     vc->syncLast[o] = now;
                 }
+                wave[o] = synthlib_declick_run(&vc->click[o], wave[o]);   // voices notes §56
 
                 if (o >= 2) {
                     mix += wave[o] * oscLevel[o];
@@ -1174,6 +1449,7 @@ void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, flo
         double   cutoff = smooth_advance(&v->cutoff, n);
         double   res    = smooth_advance(&v->resonance, n);
 
+        shared_advance(v, sound, (double)n / v->rate);
         render_sub_block(v, sound, cutoff, res, &amp, mods, out + done, (outRight != NULL) ? (outRight + done) : NULL, n, gain);
 
         for (int l = 0; l < NL3_LFOS; l++) {
@@ -1183,5 +1459,10 @@ void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, flo
 
         v->vibratoPhase += sound->vibratoHz * ((double)n / v->rate);
         v->vibratoPhase -= floor(v->vibratoPhase);
+        v->now          += (double)n / v->rate;
+
+        if (v->windowOpen && (v->now >= v->windowEnd)) {   // voices notes §55
+            legato_close(v);
+        }
     }
 }

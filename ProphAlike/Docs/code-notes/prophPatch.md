@@ -76,3 +76,15 @@ Select of 2 and up reaches the banks added after B, and one past the last bank i
 number in a host's list shows no name for 64-127. The store is SynthLib's presetBanks (its notes), shared with the other Alikes; this file keeps the
 format, the label and Import, which fills the instrument's banks and drops added ones. A read from the instrument
 keeps the added banks.
+
+## §11 The performance knobs (2026-12-22)
+The instrument's five knobs (CC#19-23) each move up to four program parameters, one a page (PE 1-4), on the pages whose
+switch is on. An assignment is a parameter number, a left value, a right value (0-100, of the parameter's whole range)
+and a curve. The value set is left + (right - left) x c(v) of the range, v the knob 0-127:
+- LINER: v / 126, held at 1; EXP: 1 - ln(128 - v) / ln 128; LOG: ln(v + 1) / ln 128.
+
+`prophKnobTargets.inc` holds the byte each number means. Numbers 1-189 are every program's; from 190 on they go by the
+oscillator model in the program (`kKnobBlocks`) and do nothing when it is not there: 190 OSC 1 Standard, 196 OSC 2
+Standard, 201 and 207 the Combs, 213 and 226 the VPMs, 239 MOD, 243 Brass, 248 Reed, 251 Pluck. 183 and 187 are the upper
+bits of a byte they share with another parameter. Checked against the reference by turning all five knobs on the 128
+factory programs, at 40 and at 100: 2432 of the 2436 values moved agree within 2.

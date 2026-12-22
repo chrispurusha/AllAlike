@@ -34,3 +34,12 @@ The current implementation is temporary scaffolding and has not been validated a
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once
 - Osc Reset: try by ear in a host (2026-12-19, GLOBAL > PLUG-IN, prophVoices notes §49): ON, a bass note struck again in its release starts the same each time with no click; OFF unchanged
 - CC In (hardware notes §5, 2026-12-21): with Link and CC In on, turn a knob on the Prophecy; the plug-in's dial follows within a second and the sound does not restart (the instrument must transmit system exclusive)
+- Audio glitches (2026-12-22): chords on Brass (A03, A09, A19, A35) and Comb programs at a 64-sample buffer; program changes and Next/Prev while an old sound still rings, in mono and with several voices - no drop-outs, no ticks
+- Brass (2026-12-22): soft notes speak and stay in tune (Trumpbone, Piggy Horn), and the pitch moves with the pressure as it should
+- Plucked strings (2026-12-22): bell-like ones (A23 Tubular Glass, B07 GlassToy) ring on in the highs; repeated notes differ slightly from each other
+- Wah at a low Low Frequency is no longer quiet; everything is 0.8 dB louder (2026-12-22)
+- Performance knobs (2026-12-22): turn Knob 1-5 on the PE page, or CC#19-23, on a few programs - several parameters move together and their dials follow; the project reopens as left, a dial moved by hand after its knob included; undo brings back both
+- Bender and portamento move the filter on programs whose cutoff tracks the keyboard (2026-12-22)
+- Master Tune (2026-12-22): GLOBAL > Tune, A4 420-460 Hz, stays put across a change of sound and comes back with the project
+- The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- Scales (2026-12-22): COMMON > Scale by name; User 1 follows GLOBAL's twelve USER SCALE dials on a held note's next strike

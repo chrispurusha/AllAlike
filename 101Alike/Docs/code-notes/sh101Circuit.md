@@ -38,8 +38,10 @@ step (two triangular solves, `v = A + B u`, then the feedback closed for `u`).
 
 The control is in octaves above `fZero`, the stage pole at pin 9 = 0 V: 250 Hz with 68k and 240 pF, from the data
 sheet (`POLE_AT_ZERO`). The data sheet gives -19 mV an octave at pin 9 and a range of -140 to +160 mV, fifteen octaves;
-near the top of that range the loop's gain is faded out between 34 and 40 kHz (`FADE_FROM`, `FADE_TO`), where the
-chip's stages stop being integrators, so the model cannot sing above the audio band.
+near the top of that range, between 34 and 40 kHz (`FADE_FROM`, `FADE_TO`), where the chip's stages stop being
+integrators, the loop's gain is brought down to 0.9 of what it needs to sing (`LOOP_TOP`), so the model cannot sing
+above the audio band. Only the part above that fades: the loop also holds the bass down at high Resonance, and fading
+all of it (until 2026-12-21) made a resonant sound jump 8 to 21 dB whenever ENV or MOD pushed the cutoff up there.
 
 The IR3109's own noise is what starts it singing from silence with the mixer off: a uniform noise of 0.35 mV peak
 (0.2 mV rms) at stage 1's input (`NOISE_FLOOR_V`), about what the OTA's input noise is through its 68k / 560 ohm

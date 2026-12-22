@@ -28,6 +28,7 @@
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
+#include "synthlibInput.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
 #include "synthlibPanelView.h"
@@ -77,6 +78,9 @@ static const uint8_t gControllerUid[16] = {0x2B, 0xE4, 0x1E, 0xF9, 0xA5, 0x0F, 0
 #define TAIL_HOLD_SECONDS      (3.0)     // notes §18: that quiet for this long, delay gaps included
 #define SLEEP_SECONDS          (3.0)     // notes §22: silent this long with no voice sounding, the engine is not run
 #define TAIL_WAIT_MS           (100)     // notes §18: a load gives the audio thread this long to take the tail
+#define ZONE_CENTRE            (60)      // sn2Arp notes §8
+#define GATE_NOTE              (60)      // notes §27: the instrument's C3
+#define GATE_VELOCITY          (100.0f / 127.0f)
 #define ENGINE_FRAMES          (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 // notes §20a: the MPC build plays FLOAT only - FIXED costs five times as much
@@ -137,14 +141,19 @@ typedef struct {
     tSn2EffectsSound   tailFx, lastFx;
     double             tailGain, lastGain;
     bool               tailOn, haveLast;
-    uint32_t           tailQuiet;  // engine frames below TAIL_FLOOR
-    uint32_t           outQuiet;   // notes §22: host frames the output has been silent
-    _Atomic bool       tailWanted; // a load from the main thread waits for the audio thread to take the tail
+    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
+    uint32_t           outQuiet;     // notes §22: host frames the output has been silent
+    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
     float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
-    tSynthLibCtlPoints ctl;        // notes §17: this block's wheel and bend, each at its frame
-    tSn2Arp            arp;        // notes §19: between the keys and the voices
-    bool               arpPedal;   // the pedal as the arpeggiator last saw it
-    tSynthLibCcInState ccState;    // notes §24
+    tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
+    tSn2Arp            arp;          // notes §19: between the keys and the voices
+    int                arpTranspose; // sn2Arp notes §8: the last zone key, in semitones
+    bool               arpPedal;     // the pedal as the arpeggiator last saw it
+    tSynthLibCcInState ccState;      // notes §24
+    tSynthLibInput     input;        // notes §26: the side-chain at the engine's rate
+    const float *      hostIn[2];    // this block's, as far as it has been rendered; NULL with none
+    float              engineIn[2][ENGINE_FRAMES];
+    bool               gateHeld;     // notes §27: Constant Gate's key is down
 } tSn2Plugin;
 
 static uint32_t voice_limit(const tSn2Plugin * t) {
@@ -182,6 +191,7 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, SN2_ENGINE_HZ, t->hostRate);
+    synthlib_input_init(&t->input, t->hostRate, SN2_ENGINE_HZ);
     synthlib_tap_init(&t->tapVoices, SN2_ENGINE_HZ);
     synthlib_tap_init(&t->tapOutput, t->hostRate);
     sn2_voices_set_limit(&t->voices, voice_limit(t));
@@ -198,6 +208,7 @@ static void sn2_destroy(void * inst) {
     sn2_hardware_release(&((tSn2Plugin *)inst)->hwLock);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resampler);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resamplerR);
+    synthlib_input_free(&((tSn2Plugin *)inst)->input);
     free(inst);
 }
 
@@ -270,6 +281,7 @@ static void tail_take(tSn2Plugin * t) {
     t->tailQuiet   = 0u;
     sn2_effects_reset(&t->effects);   // notes §18a: moved, not copied
     sn2_voices_all_off(&t->voices);
+    t->gateHeld    = false;           // notes §27: the new sound's starts with it
     sn2_arp_reset(&t->arp);           // notes §19a
 }
 
@@ -319,6 +331,38 @@ static void count_quiet(tSn2Plugin * t, const float * l, const float * r, uint32
     t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
 }
 
+// notes §26: the side-chain's next frames, at the engine's rate and into the voices, while a sound plays them
+static void feed_input(tSn2Plugin * t, const tSn2Sound * sound, uint32_t chunk, uint32_t need) {
+    bool live = (t->hostIn[0] != NULL) && (sn2_sound_uses_input(sound) || (t->tailOn && sn2_sound_uses_input(&t->tailSound)));
+
+    if (live) {
+        synthlib_input_convert(&t->input, t->hostIn[0], t->hostIn[1], chunk, t->engineIn[0], t->engineIn[1], need);
+    } else {
+        synthlib_input_reset(&t->input);
+    }
+    sn2_voices_set_input(&t->voices, live ? t->engineIn[0] : NULL, live ? t->engineIn[1] : NULL);
+    sn2_voices_set_input(&t->tailVoices, live ? t->engineIn[0] : NULL, live ? t->engineIn[1] : NULL);
+}
+
+// notes §26: past what has been rendered, or slept through
+static void input_past(tSn2Plugin * t, uint32_t frames) {
+    for (int c = 0; c < 2; c++) {
+        t->hostIn[c] = (t->hostIn[c] != NULL) ? (t->hostIn[c] + frames) : NULL;
+    }
+}
+
+// notes §27: Constant Gate holds C3 from the moment a sound has it, and lets it go with it
+static void gate_follow(tSn2Plugin * t, const tSn2Sound * sound) {
+    bool want = t->values[kSn2ParamConstantGate] >= 0.5;
+
+    if (want && !t->gateHeld) {
+        sn2_voices_note_on(&t->voices, sound, GATE_NOTE, GATE_VELOCITY);
+    } else if (!want && t->gateHeld) {
+        sn2_voices_note_off(&t->voices, sound, GATE_NOTE);
+    }
+    t->gateHeld = want;
+}
+
 static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tSn2EffectsSound effects = sn2_effects_sound(t->values, t->tempo);
 
@@ -331,6 +375,8 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
         sn2_effects_reset(&t->effects);   // notes §15
         sn2_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
         sn2_arp_reset(&t->arp);           // notes §19a
+        t->gateHeld = false;
+        gate_follow(t, sound);
     }
 
     while (frames > 0) {
@@ -344,6 +390,7 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
             if (outR != NULL) {
                 memset(outR, 0, chunk * sizeof(float));
             }
+            input_past(t, chunk);
             outL   += chunk;
             outR    = (outR != NULL) ? (outR + chunk) : NULL;
             frames -= chunk;
@@ -352,6 +399,8 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
         uint32_t need  = synthlib_resample_needed(&t->resampler, chunk);
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
+        feed_input(t, sound, chunk, need);
+        input_past(t, chunk);
         sn2_voices_render(&t->voices, sound, t->engine, need, gain);
         synthlib_tap_write(&t->tapVoices, t->engine, NULL, need);   // notes §21
 
@@ -407,6 +456,7 @@ static void sn2_prepare(void * inst, const tSynthLibSetup * setup) {
     t->outQuiet = (uint32_t)(SLEEP_SECONDS * t->hostRate);   // notes §22: a plug-in that has played nothing starts asleep
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
     synthlib_resample_init(&t->resamplerR, SN2_ENGINE_HZ, t->hostRate);
+    synthlib_input_init(&t->input, t->hostRate, SN2_ENGINE_HZ);
     synthlib_tap_init(&t->tapOutput, t->hostRate);
 
     if (setup->offline) {
@@ -417,6 +467,7 @@ static void sn2_prepare(void * inst, const tSynthLibSetup * setup) {
 static void sn2_set_active(void * inst, bool active) {
     (void)active;
     ((tSn2Plugin *)inst)->eventCount = 0;
+    ((tSn2Plugin *)inst)->gateHeld   = false;
     sn2_voices_all_off(&((tSn2Plugin *)inst)->voices);
     sn2_arp_reset(&((tSn2Plugin *)inst)->arp);
 }
@@ -609,8 +660,24 @@ static tSn2Sound make_sound(const tSn2Plugin * t) {
 
         sn2_patch_to_single(t->values, t->haveBase ? t->base : NULL, t->soundName, single);
         sn2_twin_program_words(single, sound.fixedWords);
+        sound.fixedWords[SN2_TWIN_TUNE] = (uint32_t)lround(sound.masterTune * 256.0);
     }
     return sound;
+}
+
+// sn2Arp notes §8: the keys that move the arpeggio rather than join it
+static bool zone_listens(const tSn2Plugin * t) {
+    return (t->values[kSn2ParamArpTranspose] >= 0.5) && (t->values[kSn2ParamArpZone] >= 0.5);
+}
+
+static bool zone_takes(tSn2Plugin * t, const tSn2Event * e) {
+    int low = (int)lround(t->values[kSn2ParamArpZoneLow] * 127.0), high = (int)lround(t->values[kSn2ParamArpZoneHigh] * 127.0);
+
+    if (!e->on || !zone_listens(t) || (e->note < low) || (e->note > high)) {
+        return false;
+    }
+    t->arpTranspose = e->note + (int)lround(t->values[kSn2ParamArpZoneTune] * 127.0) - 64 - ZONE_CENTRE;
+    return true;
 }
 
 // notes §19: the arpeggiator's settings, from the panel; the pedal latches as Latch does
@@ -630,6 +697,9 @@ static tSn2ArpSettings arp_settings(const tSn2Plugin * t) {
         .quantise     = (int)lround(v[kSn2ParamArpQuantise] * 4.0),
         .latch        = (v[kSn2ParamArpLatch] >= 0.5) || (v[kSn2ParamSustainPedal] >= 0.5),
         .latchPattern = v[kSn2ParamArpLatchType] >= 0.5,
+        .constant     = v[kSn2ParamArpConstant] >= 0.5,
+        .mute         = v[kSn2ParamArpMute] >= 0.5,
+        .transpose    = zone_listens(t) ? t->arpTranspose : 0,
     };
 }
 
@@ -663,6 +733,10 @@ static void arp_follow(tSn2Plugin * t, const tSn2Sound * sound) {
 static void play(tSn2Plugin * t, const tSn2Sound * sound, const tSn2Event * e) {
     tSn2ArpSettings s = arp_settings(t);
 
+    if (s.on && zone_takes(t, e)) {
+        return;
+    }
+
     if (s.on) {
         tSn2ArpEvent events[SN2_ARP_EVENTS];
 
@@ -671,6 +745,7 @@ static void play(tSn2Plugin * t, const tSn2Sound * sound, const tSn2Event * e) {
         sn2_voices_note_on(&t->voices, sound, e->note, e->velocity);
     } else {
         sn2_voices_note_off(&t->voices, sound, e->note);
+        t->gateHeld = t->gateHeld && (e->note != GATE_NOTE);   // notes §27: struck again at the next block
     }
 }
 
@@ -777,8 +852,8 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
     double       master = t->values[kSn2ParamMaster];
     tSn2Sound    sound  = make_sound(t);
 
-    (void)in;
-    (void)numIn;
+    t->hostIn[0] = ((in != NULL) && (numIn > 0)) ? in[0] : NULL;   // notes §26
+    t->hostIn[1] = ((in != NULL) && (numIn > 1)) ? in[1] : NULL;
 
     if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
         t->tempo = transport->tempo;    // notes §13: otherwise the last the host gave
@@ -805,6 +880,7 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
     uint32_t done  = 0;
 
     arp_follow(t, &sound);
+    gate_follow(t, &sound);
 
     for (uint32_t i = 0; i <= t->eventCount; i++) {
         uint32_t          at = (i < t->eventCount) ? ((t->events[i].offset < frames) ? t->events[i].offset : frames) : frames;
@@ -890,10 +966,25 @@ static void sn2_param_points(void * inst, uint32_t id, const tSynthLibParamPoint
         return;
     }
 
-    if ((id == kSn2ParamModWheel) || (id == kSn2ParamPitchBend)) {
+    if ((id == kSn2ParamModWheel) || (id == kSn2ParamPitchBend) || (id == kSn2ParamPressure)) {
         synthlib_ctl_points_add(&t->ctl, id, points, count);
     } else {
         sn2_set_param(inst, id, points[count - 1].value);
+    }
+}
+
+// notes §25: a keyboard's polyphonic pressure stands for the channel's, from a key that is sounding
+static void sn2_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+    tSn2Plugin *        t     = (tSn2Plugin *)inst;
+    tSynthLibParamPoint point = {sampleOffset, (double)pressure};
+
+    (void)channel;
+
+    for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
+        if (t->voices.voice[i].active && t->voices.voice[i].gate && (t->voices.voice[i].note == note)) {
+            synthlib_ctl_points_add(&t->ctl, kSn2ParamPressure, &point, 1);
+            return;
+        }
     }
 }
 
@@ -902,7 +993,7 @@ static double sn2_get_param(void * inst, uint32_t id) {
 }
 
 static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double value, char * out, size_t len) {
-    static const char *const shapes[]  = {"Saw", "Square", "Double Saw"};
+    static const char *const shapes[]  = {"Saw", "Square", "Double Saw", "Audio In 1", "Audio In 2"};
     static const char *const filters[] = {"LPF", "BPF", "HPF", "Res LPF", "Res BPF", "Res HPF", "Notch", "LPF+LPF", "BPF+BPF", "HPF+HPF", "LPF+BPF", "BPF+HPF"};
     static const char *const slopes[]  = {"12 dB", "18 dB", "24 dB"};
 
@@ -932,15 +1023,21 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     }
 
     if ((id == kSn2ParamOscShape) || (id == kSn2ParamOsc2Shape) || (id == kSn2ParamOsc3Shape)) {
-        snprintf(out, len, "%s", shapes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+        snprintf(out, len, "%s", shapes[(step < 0) ? 0 : ((step > 4) ? 4 : step)]);
     } else if (id == kSn2ParamFilterType) {
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
     } else if (id == kSn2ParamArithmetic) {
         snprintf(out, len, "%s", fixed_maths(step) ? "Fixed" : "Float");
     } else if (id == kSn2ParamChorusType) {
-        static const char *const types[] = {"Quad Chorus", "Chorus/Flanger", "Phaser"};
+        static const char *const types[] = {"Quad Chorus", "Chorus/Flanger", "Phaser", "Ensemble", "Rotary Speaker"};
 
-        snprintf(out, len, "%s", types[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+        snprintf(out, len, "%s", types[(step < 0) ? 0 : ((step > 4) ? 4 : step)]);
+    } else if (id == kSn2ParamChorusWheelMode) {
+        snprintf(out, len, "%s", (step > 0) ? "Speed 2" : "Send");
+    } else if (id == kSn2ParamPanType) {
+        static const char *const types[] = {"Autopan", "Tremolo", "L - R", "R - L", "Tremolo/Pan 1", "Tremolo/Pan 2", "Tremolo/Pan 3", "Tremolo/Pan 4", "Tremolo/Pan 5", "Tremolo/Pan 6", "Tremolo/Pan 7", "Left Only"};
+
+        snprintf(out, len, "%s", types[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
     } else if (id == kSn2ParamGlideType) {
         static const char *const types[] = {"Normal", "Auto", "2 Semi Down", "2 Semi Up", "5 Semi Down", "5 Semi Up", "7 Semi Down", "7 Semi Up", "12 Semi Down", "12 Semi Up"};
 
@@ -959,7 +1056,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
         snprintf(out, len, "%s", orders[(step < 0) ? 0 : ((step > 18) ? 18 : step)]);
     } else if (id == kSn2ParamOscTrigger) {
         snprintf(out, len, "%s", (step > 0) ? "Ensemble" : "Percussive");
-    } else if (id == kSn2ParamDelaySync) {
+    } else if ((id == kSn2ParamDelaySync) || (id == kSn2ParamChorusSync) || (id == kSn2ParamPanSync)) {
         static const char *const syncs[] = {"Off", "32nd T", "32nd", "16th T", "16th", "8th T", "16th .", "8th", "4th T", "8th .", "4th", "2nd T", "4th .", "2nd", "1 Bar T", "2nd .", "1 Bar", "2 Bar T", "1 Bar .", "2 Bars", "4 Bar T", "3 Bars", "5 Bar T", "4 Bars", "3 Bar .", "7 Bar T", "5 Bars", "8 Bar T", "6 Bars", "7 Bars", "5 Bar .", "8 Bars", "6 Bar .", "7 Bar .", "8 Bar ."};
 
         snprintf(out, len, "%s", syncs[(step < 0) ? 0 : ((step > 34) ? 34 : step)]);
@@ -1009,9 +1106,17 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
         snprintf(out, len, "%s", modes[(step < 0) ? 0 : ((step > 4) ? 4 : step)]);
     } else if (id == kSn2ParamArpLatchType) {
         snprintf(out, len, "%s", (step > 0) ? "Pattern" : "Constant");
+    } else if ((id == kSn2ParamArpZoneLow) || (id == kSn2ParamArpZoneHigh)) {
+        static const char *const names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+        snprintf(out, len, "%s%ld", names[step % 12], (step / 12) - 2);
+    } else if (id == kSn2ParamArpZoneTune) {
+        snprintf(out, len, "%+ld st", step - 64);
+    } else if ((id == kSn2ParamArpConstant) || (id == kSn2ParamArpMute) || (id == kSn2ParamArpTranspose) || (id == kSn2ParamArpZone)) {
+        snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if ((id == kSn2ParamArpOn) || (id == kSn2ParamArpKeysync) || (id == kSn2ParamArpLatch)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
-    } else if ((id == kSn2ParamHwLink) || (id == kSn2ParamPanEffects)) {
+    } else if ((id == kSn2ParamHwLink) || (id == kSn2ParamPanEffects) || (id == kSn2ParamOscReset)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if (id == kSn2ParamHwChannel) {
         snprintf(out, len, "%ld", step + 1);
@@ -1026,7 +1131,15 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     } else if (id == kSn2ParamPolyMode) {
         snprintf(out, len, "%s", (step > 0) ? "Mono" : "Poly");
     } else if (id == kSn2ParamEnvTrigger) {
-        snprintf(out, len, "%s", (step > 0) ? "Legato" : "Retrigger");
+        static const char *const triggers[] = {"All", "Env 1 + 2", "Env 1 + 3", "Env 1", "Env 2 + 3", "Env 2", "Env 3", "None"};
+
+        snprintf(out, len, "%s", triggers[step & 7]);
+    } else if (id == kSn2ParamConstantGate) {
+        snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
+    } else if (id == kSn2ParamSameVoice) {
+        snprintf(out, len, "%s", (step > 0) ? "Poly 2" : "Poly 1");
+    } else if ((id == kSn2ParamLfo1DelayTrigger) || (id == kSn2ParamLfo2DelayTrigger)) {
+        snprintf(out, len, "%s", (step > 0) ? "Single" : "Multi");
     } else if (id == kSn2ParamFilterSlope) {
         snprintf(out, len, "%s", slopes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
     } else {
@@ -1041,9 +1154,9 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamTails) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
+    return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamTails) && (id != kSn2ParamOscReset) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
            && (id != kSn2ParamHwLink) && (id != kSn2ParamHwChannel) && (id != kSn2ParamHwDevice) && (id != kSn2ParamProgram) && (id != kSn2ParamBank)
-           && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel) && (id < kSn2ParamReceiveCc);
+           && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel) && (id != kSn2ParamPressure) && (id != kSn2ParamArpZone) && ((id < kSn2ParamReceiveCc) || (id > kSn2ParamMasterTune));
 }
 
 static void current_values(void * user, double values[kSn2ParamCount]) {
@@ -1367,6 +1480,7 @@ static void * sn2_create_view(const tSynthLibPluginDesc * desc, void * inst, dou
 }
 #endif // SYNTHLIB_NO_EDITOR
 
+static const tSynthLibBus        gInputs[1]  = {{"Side-chain (In 1/2)", 2, true, false}};   // notes §26
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
 static const tSynthLibPluginDesc gDescriptor = {
@@ -1378,10 +1492,13 @@ static const tSynthLibPluginDesc gDescriptor = {
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Synth",
+    .inputs             = gInputs,
+    .numInputs          =                                          1,
     .outputs            = gOutputs,
     .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §23: the host tempo and song position
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,
@@ -1408,6 +1525,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .process        = sn2_process,
         .noteOn         = sn2_note_on,
         .noteOff        = sn2_note_off,
+        .polyPressure   = sn2_poly_pressure,
         .setParam       = sn2_set_param,
         .midiMapping    = sn2_midi_mapping,
         .paramPoints    = sn2_param_points,

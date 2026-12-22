@@ -68,6 +68,7 @@ static const tSynthLibControl kOutputs[]             = { // notes §3
 static const char *const      kHeadroomNames[]       = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 static const char *const      kSetNames[]            = {"Off", "On"};
 static const tSynthLibControl kGlobal[]              = {
+    {kAntiAlias,  "Anti-alias",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §12
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
 };
@@ -79,15 +80,15 @@ static const tSynthLibControl kGlobal[]              = {
 
 static const tSynthLibSection kVoices[]              = { // notes §1: the TR-909's panel order, four rows
     {"BASS DRUM",  COLOUR_DRUM,   kBd,     COUNT(kBd),     false, {0, 0, 0}, NULL},
-    {"SNARE DRUM", COLOUR_DRUM,   kSd,     COUNT(kSd),     true,  {0, 0, 0}, NULL},
-    {"LOW TOM",    COLOUR_TOM,    kLt,     COUNT(kLt),     false, {0, 0, 0}, NULL},
+    {"SNARE DRUM", COLOUR_DRUM,   kSd,     COUNT(kSd),     false, {0, 0, 0}, NULL},
+    {"LOW TOM",    COLOUR_TOM,    kLt,     COUNT(kLt),     true,  {0, 0, 0}, NULL},
     {"MID TOM",    COLOUR_TOM,    kMt,     COUNT(kMt),     false, {0, 0, 0}, NULL},
-    {"HI TOM",     COLOUR_TOM,    kHt,     COUNT(kHt),     true,  {0, 0, 0}, NULL},
-    {"RIM SHOT",   COLOUR_DRUM,   kRs,     COUNT(kRs),     false, {0, 0, 0}, NULL},
+    {"HI TOM",     COLOUR_TOM,    kHt,     COUNT(kHt),     false, {0, 0, 0}, NULL},
+    {"RIM SHOT",   COLOUR_DRUM,   kRs,     COUNT(kRs),     true,  {0, 0, 0}, NULL},
     {"HAND CLAP",  COLOUR_DRUM,   kCp,     COUNT(kCp),     false, {0, 0, 0}, NULL},
     {"CLOSED HAT", COLOUR_METAL,  kCh,     COUNT(kCh),     false, {0, 0, 0}, NULL},
-    {"OPEN HAT",   COLOUR_METAL,  kOh,     COUNT(kOh),     true,  {0, 0, 0}, NULL},
-    {"CRASH",      COLOUR_METAL,  kCr,     COUNT(kCr),     false, {0, 0, 0}, NULL},
+    {"OPEN HAT",   COLOUR_METAL,  kOh,     COUNT(kOh),     false, {0, 0, 0}, NULL},
+    {"CRASH",      COLOUR_METAL,  kCr,     COUNT(kCr),     true,  {0, 0, 0}, NULL},
     {"RIDE",       COLOUR_METAL,  kRd,     COUNT(kRd),     false, {0, 0, 0}, NULL},
     {"MASTER",     COLOUR_MASTER, kMaster, COUNT(kMaster), false, {0, 0, 0}, NULL},
 };
@@ -156,14 +157,18 @@ static tRgb panel_colour(uint32_t paramId, tRgb colour) {   // notes §1: the ex
                                                                                                                              : colour;
 }
 
-static void draw_top(void * user) {   // notes §5, §6: the meters, the preset bar; no sample ROMs, no hats or cymbals
+static void draw_top(void * user) {   // notes §5, §6: the meters, the preset bar; what has no samples is silent
     sllv_draw(x9_levels(user), "909Alike", X9_CANVAS_W);
     slpb_draw(user);
 
+    if (synthlib_panel_ui_page() == 1) {   // SEQ: under the grid
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 222.0}, {X9_CANVAS_W - 32.0, 480.0}}, NULL, (tRgb)RGB_WHITE);
+    }
+
     if (!x9_rom_found()) {
         set_rgb_colour((tRgb){0.85, 0.6, 0.15});
-        render_text(mainArea, (tRectangle){{670.0, 34.0}, {0.0, 13.0}}, "No sample ROMs: the hats and cymbals");
-        render_text(mainArea, (tRectangle){{670.0, 52.0}, {0.0, 13.0}}, "are silent. See Help > Sample ROMs.");
+        render_text(mainArea, (tRectangle){{670.0, 34.0}, {0.0, 13.0}}, "Hats or cymbals without samples");
+        render_text(mainArea, (tRectangle){{670.0, 52.0}, {0.0, 13.0}}, "are silent. See Help > Hat and Cymbal Samples.");
     }
 }
 
@@ -309,7 +314,7 @@ static void action_panel_help(int index) {
     show_alert("The Panel",
                "909Alike plays every drum from circuits simulated from the TR-909's service notes: its schematics "
                "and parts, run sample by sample. The hats and cymbals are circuits too, around the sample memories "
-               "the TR-909 reads; see Sample ROMs.\n\n"
+               "the TR-909 reads; see Hat and Cymbal Samples.\n\n"
                "909: each drum's own knobs, then its Gain, Level and Pan; MASTER's Accent and Volume last. The knobs read "
                "0 to 10 as the TR-909's are marked. Level is 0 dB at about seven tenths of its travel. The hats are "
                "one circuit, as on the TR-909: either hat cuts the other, and both Decay knobs reach both hats.\n\n"
@@ -328,16 +333,27 @@ static void action_panel_help(int index) {
                "The renders take memory (some tens of megabytes in a busy pattern). Off runs every hit live.");
 }
 
-static void action_rom_help(int index) {
+static void action_rom_help(int index) {   // notes §5
+    static char text[2048];
+    char        folder[1024] = "";
+
     (void)index;
-    show_alert("Sample ROMs",
-               "The TR-909's hats and cymbals play 6-bit samples from three mask ROMs (HN61256P) through their own "
-               "circuits. 909Alike does not include them: they are not ours to give. With dumps of your own, put the "
-               "three 32 KB files in\n\n"
-               "    ~/Library/Application Support/909Alike/Samples/\n\n"
-               "named as dumps usually are: hn61256p__c43.ic69 (hats), hn61256p__c42.ic62 (crash) and "
-               "hn61256p__c44.ic54 (ride); any 32 KB file whose name holds c43, c42 or c44 is taken too. "
-               "Then reload the plug-in. Without them those four drums are silent, and the panel says so.");
+    (void)x9_sample_folder(folder, sizeof(folder));
+    snprintf(text, sizeof(text),
+             "The TR-909's hats, crash and ride play 6-bit samples through their own converters, envelopes and "
+             "filters. 909Alike does not include the samples: they are not ours to give. Put your own in\n\n"
+             "    %s\n\n"
+             "Audio files: a WAV or AIFF for each drum, named for it: Closed Hat.wav, Open Hat.wav, Crash.wav, "
+             "Ride.wav (or CH, OH, CR, RD). Any sample rate, 8 to 32 bits, mono or stereo. Each is turned into the "
+             "909's own 6-bit samples, so Tune, Decay and the rest work on it; it plays at its own pitch with Tune in "
+             "the middle. There is room for 0.25 s of the closed hat, 0.74 s of the open hat and 0.95 s of the crash "
+             "and ride; the rest is cut.\n\n"
+             "Dumps of the machine's ROMs: the three 32 KB files hn61256p__c43.ic69 (hats), hn61256p__c42.ic62 (crash) "
+             "and hn61256p__c44.ic54 (ride), or any 32 KB file whose name holds c43, c42 or c44.\n\n"
+             "A drum's audio file is used before a dump. The files are read when the host first loads 909Alike: "
+             "restart it after a change. A drum with neither is silent, and the panel says so.",
+             folder);
+    show_alert("Hat and Cymbal Samples", text);
 }
 
 static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
@@ -347,7 +363,8 @@ static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
                "middle, a normal hit plays as it is; turned up, the hit grows louder until its peaks reach the "
                "ceiling (full scale at the main output with Level at 0 dB), then rounds and flattens them. The "
                "dial's dB are the drive's own scale: the gain is twice that, up to about +40 dB. Moving Gain makes "
-               "no new Sample Sets renders: it acts on them as on the circuit.\n\n"
+               "no new Sample Sets renders: it acts on them as on the circuit. Anti-alias, on GLOBAL, keeps the "
+               "harmonics the ceiling makes from folding back down; Off is the plain curve.\n\n"
                "The darker knobs on the 909 tab are additions: Tune on the rim shot, clap and hats (an octave either "
                "way; the hats by their clock) and Decay on the crash and ride (a quarter to four times as long).\n\n"
                "CIRCUIT: the parts that set each drum's pitch and shape, named and valued as in the service notes; "
@@ -400,7 +417,7 @@ static void open_help_menu(tCoord anchor) {
         "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "Sample ROMs...", (tRgb)RGB_GREY_3, action_rom_help, 0, NULL, 0, 0.0, NULL
+        "Hat and Cymbal Samples...", (tRgb)RGB_GREY_3, action_rom_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
         "About 909Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
@@ -425,6 +442,8 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .canvasWidth = X9_CANVAS_W,
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
+    .cards       = true,
+    .tabsAsTitled = true,
     .paramCount  = kParamCount,
     .pages       = kPages,
     .pageCount   = COUNT(kPages),

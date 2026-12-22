@@ -43,7 +43,7 @@
 #define PROPH_LEVEL_ROUTES    (5)
 #define PROPH_LFOS            (2)
 #define PROPH_MAX_VOICES      (32)
-#define PROPH_VOLUME_UNITY    (83.2) // voices notes §14: the Volume that plays at unity
+#define PROPH_VOLUME_UNITY    (76.14) // voices notes §14: the Volume that plays at unity
 
 // notes §6: how the two filters are put together
 #define PROPH_SOURCE_CCS      (96) // notes §28: CC#0-95, as the program names them
@@ -81,6 +81,7 @@ typedef struct {
     double              glideSpan;    // notes §40a: the whole glide, from where it began; 0 when none
     uint32_t            noiseSeed;
     double              noiseLow, noiseLast;
+    uint32_t            lcg;                                  // notes §11: the noise generator
     tProphEnv           env[PROPH_MOD_ENVS];
     tProphModEg         eg[PROPH_MOD_EGS];                    // modulators notes: EG 1-4
     tProphModLfo        modLfo[PROPH_MOD_LFOS];               // LFO 1-4
@@ -255,6 +256,7 @@ typedef struct {
     bool                piano;                                             // notes §21: Same Note Piano
     bool                ampFromCurrent;                                    // notes §47: a retriggered amp EG starts where it is
     bool                oscReset;                                          // notes §49: a retriggered voice's oscillators restart, sounding or not
+    double              masterTune;                                        // notes §51: semitones from A4 = 440 Hz
     tProphModEgSound    eg[PROPH_MOD_EGS];                                 // modulators notes
     tProphModLfoSound   modLfo[PROPH_MOD_LFOS];
     tProphPitchMod      pitchMod[2];                                       // notes §22: OSC 1, OSC 2
@@ -269,6 +271,7 @@ typedef struct {
     uint32_t            slopeLowKey[2], slopeHighKey[2];                   // notes §38: Pitch Slope
     double              slopeLower[2], slopeHigher[2];                     // -99..99, 50 a semitone a key
     uint32_t            scaleType, scaleKey;                               // notes §39
+    float               userScale[12];                                     // notes §39: semitones from equal temperament
     tProphFilterMod     filter1Mod;                                        // notes §23
     tProphFilterMod     filter2Mod;                                        // notes §24
     uint32_t            routing;                                           // notes §24: 0 SERI1, 1 SERI2, 2 PARA
@@ -314,24 +317,28 @@ typedef struct {
 } tProphSmooth;
 
 typedef struct {
-    tProphVoice   voice[PROPH_MAX_VOICES];
-    tProphSmooth  cutoff, resonance;
-    uint32_t      limit;      // 1..PROPH_MAX_VOICES (design §1: the instance's voice limit)
-    double        rate;
-    uint64_t      clock;
-    int           lastNote;            // notes §12: -1 before the first
-    uint8_t       heldNote[128];       // mono: the keys down, oldest first
-    float         monoVelocity;        // notes §42: the last note's, which a return to a held key takes
-    uint16_t      pitchRandom;         // notes §41: stepped at every note change
-    uint32_t      heldCount;
-    bool          pedal;               // as the last block saw it
-    double        lfoFree[PROPH_LFOS]; // the phase of a free running LFO
-    bool          pedalled[128];       // keys up while the pedal held them
-    double        edge[PROPH_EDGE_POINTS];
-    bool          clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    bool          fixedPoint;          // filter notes §8: the instrument's arithmetic
-    tProphEgShape ampShape;            // envelope notes §10: this block's, for the keys
-    double        dcIn, dcOut;         // notes §27: the DC-blocking highpass after the voices
+    tProphVoice     voice[PROPH_MAX_VOICES];
+    tProphBrassRest brassRest; // brassOsc notes §6: before the fields a set carries to another
+    uint32_t        primeLeft; // combOsc notes §7: frames of priming still to spend
+    tProphSmooth    cutoff, resonance;
+    uint32_t        limit;     // 1..PROPH_MAX_VOICES (design §1: the instance's voice limit)
+    double          rate;
+    uint64_t        clock;
+    int             lastNote;            // notes §12: -1 before the first
+    uint8_t         heldNote[128];       // mono: the keys down, oldest first
+    float           monoVelocity;        // notes §42: the last note's, which a return to a held key takes
+    uint16_t        pitchRandom;         // notes §41: stepped at every note change
+    uint32_t        heldCount;
+    bool            pedal;               // as the last block saw it
+    double          lfoFree[PROPH_LFOS]; // the phase of a free running LFO
+    uint32_t        noiseRun;            // notes §11: samples since the start, where the noise has got to
+    bool            freshProgram;        // notes §50: no note has played since a program arrived
+    bool            pedalled[128];       // keys up while the pedal held them
+    double          edge[PROPH_EDGE_POINTS];
+    bool            clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
+    bool            fixedPoint;          // filter notes §8: the instrument's arithmetic
+    tProphEgShape   ampShape;            // envelope notes §10: this block's, for the keys
+    double          dcIn, dcOut;         // notes §27: the DC-blocking highpass after the voices
 } tProphVoices;
 
 // voices notes §14: from the normalised Volume
@@ -350,10 +357,10 @@ void proph_voices_set_fixed(tProphVoices * v, bool fixedPoint);
 void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t note, float velocity);
 void proph_voices_note_off(tProphVoices * v, const tProphSound * sound, uint8_t note);
 void proph_voices_all_off(tProphVoices * v);
-void proph_voices_program_arrived(tProphVoices * v, const tProphSound * sound); // notes §50: a program arriving
-void proph_voices_idle(tProphVoices * v, const tProphSound * sound, double ms);   // notes §50: LFOs run while the engine sleeps
-void proph_voices_carry(tProphVoices * to, const tProphVoices * from);      // notes §46
-void proph_voices_release_all(tProphVoices * v, const tProphSound * sound); // notes §22: Tails - every note let go, pedal or not
+void proph_voices_program_arrived(tProphVoices * v);                            // notes §50: a program arriving
+void proph_voices_idle(tProphVoices * v, const tProphSound * sound, double ms); // notes §50: LFOs run while the engine sleeps
+void proph_voices_carry(tProphVoices * to, const tProphVoices * from);          // notes §46
+void proph_voices_release_all(tProphVoices * v, const tProphSound * sound);     // notes §22: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 void proph_voices_render(tProphVoices * v, const tProphSound * sound, float * out, uint32_t frames, double gain);
 

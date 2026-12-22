@@ -737,6 +737,7 @@ static void ma_update_tick(void) {
 
 static const tSynthLibPanelUi    gPanelUi = {
     .product      = "ModAlike",
+    .cards        = true,
     .canvasWidth  = MA_CANVAS_W,
     .sections     = kSections,
     .sectionCount = COUNT(kSections),
@@ -788,6 +789,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .version            = MA_VERSION_STRING,
 
     .isInstrument       = false,
+    .wantsBypass        = true,
     .vst3SubCategory    = "Fx|Modulation",
     .inputs             = gInputs,
     .numInputs          =                         1,

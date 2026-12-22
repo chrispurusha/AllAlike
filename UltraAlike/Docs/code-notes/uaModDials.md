@@ -8,7 +8,7 @@ false until a preset's values have been put on the dials (uaPlugin §24); until 
 stored, whatever the dials say.
 
 ## 2. The lists
-E-mu's own numbers and names, for what UltraAlike plays: three lowpass filter types, the 16 LFO shapes and Random, the
+E-mu's own numbers and names, for what UltraAlike plays: its filter types (all since 2026-12-22), the 16 LFO shapes and Random, the
 cord sources and destinations the voices model (uaBankVoice §17, §20). Each ends in Other, which is how a bank's value
 outside the list is shown; Other chosen on a dial leaves every voice its own.
 
@@ -28,3 +28,6 @@ shows each at rest - every rate and level 0 - and applying the dials gives it an
 acts on any source (owner, 2026-12-13: every modulation dial should work whatever the source holds). An empty
 envelope's output is 0, as an absent one's was. LFOs, lags and cords never needed the source to hold them.
 
+## 5. The morph settings and the voice's start (2026-12-22)
+The six morph settings (uaFilter §9), chorus, sample start and glide are dials as the others are. A voice with no filter
+shows its morph settings at 64, flat.

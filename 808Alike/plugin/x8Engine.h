@@ -41,15 +41,17 @@ typedef struct {
     double        hostRate, rate;                  // notes §1: the circuits run at rate, 1 or 2 times the host's
     int           over;
     tHalfband     hb[X8_VOICES];
-    double        knob[X8_VOICES][3];              // what tr808c_knobs() was last given
-    double        accent;                          // 0..1: how far over a normal step full velocity reaches
-    tX8Vari       vari[X8_VOICES];                 // notes §6: the Tune extras
-    double        decay[X8_VOICES];                // the Decay extras' factors
-    double        part[X8_VOICES][X8_PARTS];       // and the parts' values: the snare's own, the others' ratios
-    tFxVoiceDrive drive[X8_VOICES];                // notes §7: each voice's Gain, before its Level
-    int           gain[X8_VOICES];                 // the panel's 0..255
-    float         gainL[X8_VOICES], gainR[X8_VOICES];
-    uint16_t      own;                             // voices sent to their own outputs
+    double        knob[X8_VOICES][3];                 // what tr808c_knobs() was last given
+    double        accent;                             // 0..1: how far over a normal step full velocity reaches
+    tX8Vari       vari[X8_VOICES];                    // notes §6: the Tune extras
+    double        decay[X8_VOICES];                   // the Decay extras' factors
+    double        part[X8_VOICES][X8_PARTS];          // and the parts' values: the snare's own, the others' ratios
+    tFxVoiceDrive drive[X8_VOICES];                   // notes §7: each voice's Gain, before its Level
+    int           gain[X8_VOICES];                    // the panel's 0..255
+    tFxRamp       gainL[X8_VOICES], gainR[X8_VOICES]; // notes §4
+    int           glide;                              // samples
+    bool          plain;                              // notes §7: Anti-alias off
+    uint16_t      own;                                // voices sent to their own outputs
     struct {
         uint32_t offset;
         uint8_t  key, velocity;
@@ -72,6 +74,7 @@ void x8_mix(tX8Engine * e, int voice, double gain, double pan, bool own); // pan
 void x8_accent(tX8Engine * e, double accent);
 void x8_gain(tX8Engine * e, int voice, int gain);                         // notes §7: the panel's 0..255, 128 unity
 void x8_sample_sets(tX8Engine * e, bool on);
+void x8_antialias(tX8Engine * e, bool on);                                // notes §7
 void x8_tune(tX8Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
 void x8_decay(tX8Engine * e, int voice, double factor);                   // tr808c_decay()'s
 void x8_parts(tX8Engine * e, int voice, const double * values);           // the snare's values, the others' ratios

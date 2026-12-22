@@ -85,7 +85,7 @@ sixth power).
 | E9 loss | `1 - loss`, where loss = `L(loss) + L(track)(pitch - 88)/128 + modulation`, clipped to 0..1 |
 | CB dispersion | `L(inharm) + L(track)(pitch - 88)/128`, clipped to 0..0.95 |
 | C8 gain | `-(1 - (1 - L(decay))^2 + L(track)(64 - key) x 2/127)` held; `-(L(release)^3 + ...)` released |
-| C0, C4 lengths | the period less 3 samples, the loss filter's delay and four allpass delays, split by Position (capped at 255/256) |
+| C0, C4 lengths | the period and the filters' corrections, split by Position (§10a) |
 | E0 gate | full scale while held, 0 after |
 
 **Two notes, not one.** Loss and Inharmonicity track the sounding pitch: the host rewrites them as the pitch moves,
@@ -93,12 +93,22 @@ an octave transposition included. Decay and Release track the key played, and ar
 note-off. A sweep that only moves the key cannot tell them apart; two programs with OSC1 an octave up and one with a
 pitch envelope did.
 
-**The filters' delays are tables.** What the host takes off the period for the loss low-pass and for each dispersion
-allpass is not the filters' phase delay at the note, nor at any one frequency (the best single frequency still misses
-by 2 samples). `kLossDelay` and `kAllpassDelay` are the host's own values at each dial step, read off the sweep; the
-lengths then land within a sample, and within 2 at the top of Inharmonicity.
+**The filters' delays are tables** (§10a), not the filters' phase delays at the note.
 
 **The period stops at 5870 samples**, a little below 8 Hz; lower keys play that.
+
+## §10a The lengths, exactly (2026-12-22)
+In 65536ths of a sample: L = period + loss correction + dispersion correction + 65536. Each correction is a table of
+256 entries read by its word's top 15 bits over 128, straight between entries on the low seven (`prophPluckTables.inc`).
+With r = (32767 - Position) / 2, line A is 2 r L / 65536 and line B 2 (32767 - r) L / 65536, neither under a sample.
+
+The fraction matters more than the pitch it moves: line B is read straight between two samples, which damps the
+highs most at half a sample and not at all at a whole one. The fitted corrections used until then were 0.1-0.4
+samples out - 2 cents - and on a bell-like string took its 4 kHz partial down 29 dB in 0.9 s where the instrument
+loses 11.
+
+A string that never dies (Release 99) still rings with what was played before when the next program comes, so on the
+instrument such a program's level depends on its predecessor by up to 20 dB; here every voice starts it empty.
 
 ## §11 Held a tick
 The host makes the Pluck's words once per control tick, as the instrument's host does, and the program holds them

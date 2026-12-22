@@ -68,7 +68,10 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
-A second change while a tail still plays replaces it.
+A second change while a tail still plays replaces it; the replaced one's next 5 ms are rendered there and then, fading,
+and mixed in under the new sound (`tail_drop()`, 2026-12-22: it was cut, a tick). The tail also keeps the chord headroom
+(§22) it was heard with, without which a polyphonic sound jumped up as it was handed over, and lets go only the notes
+still held.
 
 The instance holds two voice sets and swaps them (2026-12-16): at a change of sound the live set becomes the tail as
 it is, and the other set, its voices switched off, becomes live with the held keys, smoothing and DC blocker carried
@@ -132,3 +135,12 @@ a block from the latest voice's sources.
 The GLOBAL page's Effects switch takes the five effect balances (Distortion, Wah, Chorus/Flanger, Delay, Reverb) to 0
 after their modulation (§24a), for the sounding program and for a tail alike; the program's EQ, pan and output level
 stay, as they are not effects with a balance. The switch was on the page but reached nothing until then.
+
+## §26 The performance knobs (2026-12-22)
+A knob is a parameter of the plug-in (Knob 1-5 on the PE page) and answers CC#19-23. Turning one sets the parameters it
+is assigned to (patch notes §11), as on the instrument: their dials move, the host hears of each, and the program is
+edited. A turn is a knob standing away from where it last acted (`knobAt`, in its 0-127 steps), looked at once a block and acted
+on when a second block still finds it so. Loading a program sets `knobAt` with it, and the project and undo carry it, so
+neither turns a knob: a dial moved by hand after its knob stays as it was left. (A project is restored one parameter at a
+time and its own state last; a knob acting at once would have overwritten the dials restored before it.) The knobs and
+their controllers carry SYNTHLIB_PARAM_META, as an Audio Unit must declare a parameter that moves others.

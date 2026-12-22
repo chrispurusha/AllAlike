@@ -12,7 +12,6 @@
 - The CPU's side: the D/A's actual KCV steps, the gate and TRIG timing
 - Factory sounds and patterns of our own (both preset lists open empty)
 - Hear the voice against a real SH-101 if one is to hand
-- VCF MOD depth: check VR20's law and R191 (±4.9 octaves at full with the triangle, notes §17) and the resonance under fast cutoff modulation; a resonant lead with deep VCF MOD is where it shows
 - Help (owner 2026-12-21): the panel's Help menu has Playing, The Panel, The Arpeggio, The Sequencer, The Randomizer and The Effects; still to come, a user's guide: each control, presets, the sequencer; shared layout across 101Alike, 303Alike, 808Alike and 909Alike
 - Anti-alias switch (every Alike's standing order): Off would run the voice at the host's rate with no latency; check the voice at 44.1/48 kHz first
 - Hear the plug-in in a host: portamento modes, ENV triggers, the bender and mod wheel depths, the output level
@@ -24,3 +23,4 @@
 - Anti-alias switch: the VCO is band-limited and the voice runs at twice the rate below 88.2 kHz, so there is no aliasing to switch; revisit if the filter's tanh is heard
 - Velocity laws (a101Plugin.md §12): 2 on the Freq scale and 30 dB at full amount are first guesses; tune by ear
 - The SH-101's own sequencer (100 notes, key-transpose) is not reproduced; ours is 303Alike's
+- Try a host's bypass button (built 2026-12-22, SynthLib synthlibOnOff notes): it fades out and back with no click and the sequencer comes back in time

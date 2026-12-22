@@ -23,7 +23,7 @@
 
 #include "uaCache.h"
 #include "uaResample.h"
-#include "uaStretch.h"
+#include "synthlibStretch.h"
 
 #define BUDGET_BYTES     ((size_t)256 * 1024 * 1024)     // notes §5
 #define SAFETY_WAKE_S    (1)                             // a request whose signal was missed waits no longer than this
@@ -279,15 +279,13 @@ static bool cancelled(void * user) {
     return atomic_load(&((tUaCache *)user)->quit);
 }
 
-// The source frames [from, from + count) as played - backwards when reversed - into a new buffer for the stretcher
-static float * played(const tUaSample * s, int channel, bool reverse, uint32_t from, uint32_t count) {
+// The first count source frames as played - backwards when reversed - into a new buffer for the stretcher
+static float * played(const tUaSample * s, int channel, bool reverse, uint32_t count) {
     float * out = (float *)malloc(((size_t)count + 1) * sizeof(float));
 
     if (out != NULL) {
         for (uint32_t i = 0; i < count; i++) {
-            uint32_t at = from + i;
-
-            out[i] = s->data[channel][reverse ? (s->frames - 1 - at) : at];
+            out[i] = s->data[channel][reverse ? (s->frames - 1 - i) : i];
         }
     }
     return out;
@@ -308,22 +306,23 @@ static bool render(tUaCache * c, const tUaSample * s, tUaCacheKey key, const tUa
         return true;
     }
     bool     stereo = (right != NULL);
-    float *  inL    = played(s, 0, key.reverse, plan->protectIn, plan->regionIn);
-    float *  inR    = stereo ? played(s, 1, key.reverse, plan->protectIn, plan->regionIn) : NULL;
+    uint32_t whole  = plan->protectIn + plan->regionIn;  // notes §7: the stretcher sees what came before its part
+    float *  inL    = played(s, 0, key.reverse, whole);
+    float *  inR    = stereo ? played(s, 1, key.reverse, whole) : NULL;
     float *  keepL  = (float *)malloc(((size_t)fade + 1) * sizeof(float));
     float *  keepR  = (float *)malloc(((size_t)fade + 1) * sizeof(float));
     bool     ok     = (inL != NULL) && (!stereo || (inR != NULL)) && (keepL != NULL) && (keepR != NULL);
 
     if (ok) {
-        double pitch = key.step * key.hostRate / s->rate;
+        tSynthLibSound sound = {inL, stereo ? inR : inL, whole, s->rate, 0.0};
 
         memcpy(keepL, left + plan->protectOut, fade * sizeof(float));
 
         if (stereo) {
             memcpy(keepR, right + plan->protectOut, fade * sizeof(float));
         }
-        ok = ua_stretch_render(inL, inR, plan->regionIn, s->rate, key.hostRate, pitch, left + plan->protectOut,
-                               stereo ? right + plan->protectOut : NULL, plan->regionOut, cancelled, c);
+        ok = synthlib_stretch_render(&sound, plan->protectIn, key.hostRate, key.step * key.hostRate / s->rate, left + plan->protectOut,
+                                     stereo ? right + plan->protectOut : NULL, plan->regionOut, cancelled, c);
     }
 
     for (uint32_t i = 0; ok && (i < fade); i++) {

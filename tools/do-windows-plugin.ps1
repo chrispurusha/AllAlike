@@ -61,17 +61,13 @@ function Build-Product([string]$product, $t, [string]$archName) {
     $sources += @(Get-ChildItem "$dir\plugin\*HardwareWin.c" | ForEach-Object FullName)
     $sources += "$AllAlike\tools\windows\alikeWin.c"
 
-    # A product's own C++ (OneShot's osStretch.cpp) goes to the C++ compiler; one that uses Rubber Band gets its
-    # single-file build, as the zsh script does
+    # A product's own C++ goes to the C++ compiler
     $productCxx = @($sources | Where-Object { $_ -like '*.cpp' })
     $sources = @($sources | Where-Object { $_ -notlike '*.cpp' })
-    if ($productCxx.Count -gt 0 -and (Select-String -Path $productCxx -Pattern 'rubberband/' -SimpleMatch -Quiet)) {
-        $productCxx += "$Third\rubberband\single\RubberBandSingle.cpp"
-    }
     foreach ($s in $sources + $productCxx + $slSources + $slCxx) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
 
     $incs = @("$dir\src", "$dir\plugin", "$SynthLib\src", "$SynthLib\audio", "$SynthLib\plugin",
-              "$Third\glfw\include", "$Third\freetype\include", "$Third\rubberband") | ForEach-Object { Quote "-I$_" }
+              "$Third\glfw\include", "$Third\freetype\include") | ForEach-Object { Quote "-I$_" }
     $base = @('-O2', '-include', (Quote "$Win\winCompat.h"), '-include', (Quote "$AllAlike\tools\windows\alikeCompat.h"),
               '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1')
     if ($env:SYNTHLIB_RELEASE_BUILD) { $base += '-DSYNTHLIB_RELEASE_BUILD=1' }    # a release: the weekly update check

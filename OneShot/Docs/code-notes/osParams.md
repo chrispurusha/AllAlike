@@ -98,3 +98,13 @@ in orange, the dials the original drum had: Accent, Decay, Tone, Level (CT 2026-
 Velocity is how far note velocity reaches the level, shown as a percentage; the body's Drive as a percentage of
 its 0-6 range; its Curve as the power of the sweep (1 is a straight line). A readout that rounds to zero drops
 its minus sign, so a level of -0.01 dB reads 0.0 dB, not -0.0.
+
+## 19. Perc
+Source's fourth choice, a layer made by osPerc (its notes). The list reads Sample, Perc, Drum, Body, and that order is
+what keeps old saves right. Source is stored normalized, so with the list one longer a saved Drum (0.5) rounds to step
+2 and a saved Body (1.0) is step 3, which is where those two now sit.
+
+The controls are appended after the drum's, so no saved id moves. The page is PLAY, TONE, NOISE, NOISE SHAPE and MIX, then the
+shared Pitch, Envelope, Filter, Saturation and Output. Tone controls are greyed at 100% Mix (all noise), noise
+controls at 0%, and Stretch, Bright and Damping with a single partial. Level is before the layer's own stages, as the
+body's is. Anti-alias and Precision do not change it.

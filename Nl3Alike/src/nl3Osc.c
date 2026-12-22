@@ -146,9 +146,10 @@ double nl3_saw(const tNl3Steps * s, double phase, double increment, bool clean) 
     return (0.5 * (phase + step)) - (clean ? 0.0 : (increment / SAW_TILT));
 }
 
-// notes §9: falls from 1 at phase -1 to -1 at 0 and back; the corner nearer the phase is band-limited
-double nl3_triangle(const tNl3Steps * s, double phase, double increment) {
-    double other  = phase - 1.0;
+// notes §9: falls from 1 at phase -1 to -1 at 0 and back; the corner nearer the phase is band-limited. Width (notes §24)
+// brings the two halves together, which flattens the top and bottom and lowers it, to nothing at full
+double nl3_triangle(const tNl3Steps * s, double phase, double increment, double width) {
+    double other  = phase + width - 1.0;
 
     other = (other < -1.0) ? (other + 2.0) : other;
     double raw    = fabs(phase) - fabs(other);
@@ -157,15 +158,15 @@ double nl3_triangle(const tNl3Steps * s, double phase, double increment) {
         return 0.5 * raw;
     }
     bool   valley = fabs(phase) < fabs(other);
-    double place  = fmin(fabs(valley ? phase : other) / increment * NL3_STEP_RESOLUTION, INDEX_LAST);
+    double place  = fmin(fmax(0.0, 1.0 - fmax(fabs(phase), fabs(other))) / increment * NL3_STEP_RESOLUTION, INDEX_LAST);
     int    i      = (int)place;
     double corner = s->corner[i] + ((place - i) * (s->corner[i + 1] - s->corner[i]));
 
     return (0.5 * (raw - ((valley ? -corner : corner) * increment))) + (increment * increment * synthlib_word_value(TRIANGLE_LIFT));
 }
 
-tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment) {
-    int64_t      other  = nl3_phase_advance(phase, 0x800000);
+tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynthLibWord increment, tSynthLibWord width) {
+    int64_t      other  = nl3_phase_advance(phase, width - 0x800000);
     int64_t      raw    = llabs((int64_t)phase) - llabs(other);
 
     if (increment <= 0) {
@@ -178,7 +179,7 @@ tSynthLibWord nl3_triangle_fixed(const tNl3Steps * s, tSynthLibWord phase, tSynt
     }
     int64_t      scale  = (INT64_C(0x200000) << 9) / ((int64_t)increment << shift); // notes §6, as the saw's
     bool         valley = llabs((int64_t)phase) < llabs(other);
-    int64_t      near   = valley ? llabs((int64_t)phase) : llabs(other);
+    int64_t      near   = 0x800000 - (valley ? llabs(other) : llabs((int64_t)phase));
     // notes §9: on the valley's side the index is formed negative, so the shift rounds it up
     int64_t      index  = valley ? -((-2 * near * scale) >> (24 - shift)) : ((2 * near * scale) >> (24 - shift));
 

@@ -56,6 +56,7 @@ int main(int argc, char ** argv) {
         memcpy(values, morphed, sizeof(values));
     }
     nl3_sound_from_values(values, &sound);
+    sound.oscReset = (getenv("NL3_RESET") != NULL);   // GLOBAL's Osc Reset
     uint32_t          frames = (uint32_t)(atof(argv[5]) * RATE);
     float *           out    = calloc(frames + BLOCK, sizeof(float));
     float *           right  = calloc(frames + BLOCK, sizeof(float));   // stereo: Unison spreads the voices
@@ -65,6 +66,7 @@ int main(int argc, char ** argv) {
     nl3_voices_set_fixed(&voices, getenv("NL3_FIXED") != NULL);    // the Arithmetic and Aliasing settings
     nl3_voices_set_clean(&voices, getenv("NL3_CLEAN") != NULL);
     nl3_voices_set_limit(&voices, 16);
+    nl3_voices_clock(&voices, 0.0, 120.0);
     nl3_voices_note_on(&voices, &sound, (uint8_t)atoi(argv[4]), (argc > 6) ? (float)(atof(argv[6]) / 127.0) : 1.0f);
 
     // NL3_CHORD="55,60,64": more notes with the first

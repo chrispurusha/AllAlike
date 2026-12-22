@@ -156,3 +156,7 @@ as a stereo sample is (§24), labelled with both voices and samples; the playhea
 the owner's library (2026-12-15): of 1,491 random banks, 105 hold such pairs; true stereo samples are in about
 four banks of ten; and 397 banks play the SAME sample in two voices (chorus, detune, delay) - those are two zones
 and stay two lanes.
+
+## 27. An effect's own settings (2026-12-22)
+Picking an algorithm on the EFFECTS page sets its dials to what the instrument gives it (uaEosFx §5). Only a pick from the
+list does so: a preset or the host moving the same parameter brings its own values (SynthLib's `chose` hook).

@@ -36,6 +36,10 @@ A21 (two sines): three notes from silence start at the same phase (0.99), and no
 (-0.38, -0.85), while the amp still dips as its A.EG restarts from Start Level. Restarting a sounding voice's
 oscillators was the skeleton's rule and jumped the wave mid-cycle, a thump on every such note.
 
+Two sources at one pitch (OSC 1 and the Sub in many basses) add or cancel by the phase between them, which on the
+instrument is whatever loading left: the same program after five different ones came out over a 12 dB range. Here they
+start together, the loudest case.
+
 ## §9
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
@@ -44,6 +48,14 @@ The skeleton's own key tracking (Filter Tracking, default 127: a Cutoff step a k
 It was added on top of the instrument's key tracking (§23), so every program tracked twice: A36 Club Bass, Lower
 Intensity -50 below key 60, was silent at C2 where the reference plays at -35 dB. The reference's cutoff words (DSP2
 C73, C93) at keys 36-72 are §23's law alone, with the resonance's lift. The parameter stays, unused, for its id.
+
+## §11 The noise (2026-12-22)
+Every OSC Set's program opens with the same generator, x = 5 x + 1 in 32 bits, once a sample; the Noise LPF (§32)
+follows it. It is not white: neighbouring samples agree by a fifth, so it has 1.8 dB more at the bottom and 1.8 dB less at
+the top. The mixer, the Comb, the Reed and the Pluck read the one sequence. It runs on through silence: a voice from
+silence takes the place the count of samples since the start gives it (`noise_at()`, 32 steps for any count), unison
+voices far apart. Until then each oscillator started it afresh, so every plucked note was the same burst; now the level
+varies from strike to strike as much as the instrument's (+-2.0 dB against +-2.2 on a muted bass).
 
 ## §12
 
@@ -56,7 +68,8 @@ voice had played, neither the Glide section nor the program's portamento glided 
 already been put in this order.
 
 ## §14 Output Level
-The program's Output Level (0-127) scales the voice linearly, Level / 83.2 against the level that plays at unity.
+The program's Output Level (0-127) scales the voice linearly, Level / 76.14 against the level that plays at unity
+(83.2 until 2026-12-22, which left everything 0.77 dB low: the same on bare oscillators and across 450 programs).
 Measured on the reference 2026-12-15 (A58, OSC 1 alone): 127, 126, 120, 100, 84 and 64 give -37.4, -37.4, -37.9,
 -39.5, -41.0 and -43.3 dB - 20 log10 of the ratio to within 0.1 dB. The skeleton had made 127 play as 84, 3.6 dB
 down, which left every program at 127 that much quiet.
@@ -113,8 +126,10 @@ not passed to the voices yet, so LFO Int.AT Control does nothing.
 Filter 1's cutoff modulation, in Cutoff steps (filter notes §11): 0.972 steps per unit of intensity times source,
 for each of Mod.EG with its Int., Mod.LFO with its Int. and Mod.Source with its Intensity, all measured with the
 source at full; and key tracking - above High Key, (note - High Key) times f(Higher Intensity), below Low Key,
-(Low Key - note) times f(Lower Intensity), nothing between, where f(i) is i/50 up to 50 and 1 + (i - 50)/100 above
-(1.49 at 99), sign kept. The cutoff is set again every 195 samples, as the instrument does, so its glide (filter
+(Low Key - note) times f(Lower Intensity), nothing between, where f(i) is i/50 up to 50 and 1 + (i - 50)/98 above
+(1.5 at 99), sign kept. The note here is the pitch as played: on its way from the last key while the portamento runs,
+and moved by the bender and After Touch bend (2026-12-22; 2 semitones of bend at 99 move the reference's cutoff 3.0
+steps). The Amps' key tracking (§24) follows the portamento but not the bends. The cutoff is set again every 195 samples, as the instrument does, so its glide (filter
 notes §2) runs the same way. Resonance modulation is not here yet.
 
 ## §24
@@ -253,12 +268,14 @@ Between Low Key and High Key the oscillator follows the keys. Below Low Key it m
 (50 is normal, 0 holds the pitch, negative turns the keyboard round), and above High Key `Higher Slope / 50`. The
 instrument's pitch words stop at 60 semitones below and 68 above C4, which the plug-in keeps (8.2 Hz to 13.3 kHz).
 
-## §39 Scales (2026-12-16)
-Scale Type 0 is equal temperament; 1-8 are twelve-note tables read off the pitch words at key C (types 1-2 two
-Pure tunings, 3 a quarter-tone scale on E and B, 4-6 historical temperaments, 7-8 Arabic scales), each turned to the
-Scale Key, which the trace confirmed. Types 9-11 and 13 change nothing; 12 is a 15-cent flat set above F; 14 and 15
-stretch the keyboard: about 9 cents flat at C1 to 7 cents sharp at C8, the same in every octave position (the table
-is read off thirteen keys and interpolated). Random Pitch moved no pitch word in the trace and is not modelled.
+## §39 Scales (2026-12-16, named 2026-12-22)
+Scale Type 0 is equal temperament. 1-8 are twelve-note tables read off the pitch words at key C, each turned to the
+Scale Key, which the trace confirmed: Pure Major, Pure Minor, Arabic (quarter tones on E and B), Pythagorean,
+Werckmeister, Kirnberger, Slendro and Pelog. 9 and 10 are the instrument's two user scales, flat until somebody edits
+them. Those are the instrument's own setting and not a program's, so here User Scale 1 is the plug-in's: twelve dials on
+GLOBAL, -100 to +100 cents a note, turned to the Scale Key as the others are (taken, not traced). User Scale 2, a value for
+each key of the keyboard, has no editor and plays in equal temperament. The program's four bits can hold 11-15 too, which
+the instrument never offers; they load as 10. Random Pitch is §41.
 
 ## §40 The program's portamento (2026-12-16)
 With the program's Portamento SW on, a new note glides from the pitch reached in a straight line in semitones taking
@@ -324,9 +341,10 @@ two sines, made it plain).
 
 ## §46 Carrying a set's state
 A voice set is its 32 voices followed by what the set holds for all of them: smoothing, the voice limit, the clock,
-the held keys and pedal, the free LFOs' phases, the edge table, Anti-alias and Arithmetic, the amp shape and the DC
-blocker. `proph_voices_carry()` copies that second part, from `cutoff` to the end, so the voices array must stay the
-first member. The plug-in uses it when it swaps its live set for the tail's (plugin notes §18).
+the held keys and pedal, the free LFOs' phases, the noise's place, the edge table, Anti-alias and Arithmetic and the
+amp shape. The DC blocker starts empty: carried over (until 2026-12-22), it played the old sound's offset back as a step
+wherever that sound had one. `proph_voices_carry()` copies that second part, from `cutoff` to the end, so the voices array must stay the
+first member, with the Brass's rest and the priming budget, which are each set's own, before `cutoff`. The plug-in uses it when it swaps its live set for the tail's (plugin notes §18).
 
 ## §47 Amp Start (GLOBAL)
 The instrument restarts the amp EG from its Start Level at every note, so a note into a sounding release dips: on A21
@@ -398,8 +416,9 @@ the engine renders, and `proph_voices_idle()` advances them while the plug-in sl
 2026-12-21 only a sounding voice's LFOs moved, so a note after a rest took up the LFO where the last one had left it.
 On the reference (one voice, a TRI LFO on OSC 1's pitch, Frequency 60, a period of 0.49 s) a note after 0.37 s and
 after 0.81 s of silence came in on the free-running phase, within 1 and 10 ms.
-A program arriving restarts every LFO that Key Sync does not, at the start a Key Sync note gives
-(`proph_voices_program_arrived()`, called as a load clears the old sound). The same reference sound sent back to it
+A program arriving restarts every LFO that Key Sync does not, at the start a Key Sync note gives, and holds it there
+until the program's first note (`proph_voices_program_arrived()`, called as a load clears the old sound; the note's
+turn is `free_lfos_restart()`, since 2026-12-22: the reference's LFO word stands still from the load to the first note). The same reference sound sent back to it
 as a current-program dump in the middle of a rest moved the LFO's phase by a third of a period. On the reference the
 restart lands 0.07-0.2 s after the dump begins, within the 0.2 s a 619-byte dump takes over MIDI; a plug-in's program
 arrives at once, so the restart is at the load. (The Z1 does the same, Z1Alike voices notes §58.)
@@ -407,3 +426,8 @@ Checked on a render of ours (the same sound, the LFO read off the pitch): a note
 silence, the second with the plug-in asleep, came in within 8 and 18 ms of the free-running phase, and a program change
 in the middle of a rest put the next note's LFO 0.22 s, nearly half a period, off it, its first peak a quarter period
 after the load. A program change to the program already playing loads nothing, so it moves nothing.
+
+## §51 Master Tune (GLOBAL, 2026-12-22)
+A4 at 420 to 460 Hz in whole hertz, held by the host and not in the sound. It is added in semitones, 12 log2(A4 / 440),
+where every oscillator's increment is made; the filters do not follow it. Measured at 420 and 460: -80.65 and +77.33
+cents (-80.5 and +77.0 wanted); at 440 the output is bit for bit as without it.
