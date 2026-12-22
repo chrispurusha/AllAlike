@@ -22,31 +22,27 @@
 #include <string.h>
 
 #include "z1ModOsc.h"
-#include "z1StdOsc.h"
 
-#define ONE                ((int32_t)0x7FFFFFFF)
-#define HALF               ((int32_t)0x3FFFFFFF)
-#define Q31                (2147483648.0)
-#define Q23                (8388608.0)
-#define GLIDE              ((int32_t)0x00FFFFFF) // notes §3: the depth moves 1/128 of the way a sample
-#define KEEP               ((int32_t)0x7F000000)
-#define EDGE_STEP          (7724)                // notes §2: Sync's edge word per 15-bit step of the shape
-#define FADE_TOP           (128.125)             // notes §2: the pitch at which the phase fade vanishes
-#define FADE_GAIN          (64.0)                // notes §2: the Z1's fade word against the Prophecy's
-#define M52                ((int64_t)0xFFFFFFFFFFFFF)
-#define ACC_TOP            ((int64_t)0x7FFFFFFFFFFF)
-#define RING_CARRIER       (2.0)             // notes §7: the carrier at no depth, Type 1, against the Cross carrier
-#define RING_CARRIER_2     (0.5)             // Type 2's carrier, of Type 1's
-#define RING_PRODUCT_1     (0.77)            // notes §7: the product's weight at full depth, Type 1
-#define RING_PRODUCT_2     (1.02)            // and Type 2
-#define RING_EDGE_ZERO     (1.2)             // notes §7, §8: Wave Edge 0 as a share of Edge 1's word, Ring
-#define CROSS_EDGE_ZERO    (0.155)           // Cross
-#define MOD_LEVEL          (0.55)            // notes §9: Ring, Cross and Sync against the Standard oscillator
-#define CROSS_SWING        (16800.0)         // notes §8: Cross's deviation in hertz at full depth, against this engine's OSC 2 sine
-#define CROSS_START        (0.25)            // and where its carrier starts, OSC 2 starting at 0
-#define CROSS_CURVE        (2.75)            // and the power of the depth it grows by
-#define MIDDLE_C           (261.6255653)
-#define SYNC_EDGE_ZERO     (0.69)            // and Sync's shape
+#define ONE               ((int32_t)0x7FFFFFFF)
+#define HALF              ((int32_t)0x3FFFFFFF)
+#define Q31               (2147483648.0)
+#define Q23               (8388608.0)
+#define GLIDE             ((int32_t)0x00FFFFFF)  // notes §3: the depth moves 1/128 of the way a sample
+#define KEEP              ((int32_t)0x7F000000)
+#define SOFTEN_TOP        (128.125)              // notes §12: the note at which Sync's softeners close
+#define M52               ((int64_t)0xFFFFFFFFFFFFF)
+#define ACC_TOP           ((int64_t)0x7FFFFFFFFFFF)
+#define RING_CARRIER      (2.0)              // notes §7: the carrier at no depth, Type 1, against the Cross carrier
+#define RING_CARRIER_2    (0.5)              // Type 2's carrier, of Type 1's
+#define RING_PRODUCT_1    (0.77)             // notes §7: the product's weight at full depth, Type 1
+#define RING_PRODUCT_2    (1.02)             // and Type 2
+#define SAW_EDGE_BASE     (0.125)            // notes §13: Ring's and Cross's Edge 0
+#define SAW_EDGE_SWING    (64.0)             // and what Edge 99 adds
+#define MOD_LEVEL         (0.55)             // notes §9: Ring, Cross and Sync against the Standard oscillator
+#define CROSS_SWING       (22360.0)          // notes §8: Cross's deviation in hertz at full depth, against this engine's OSC 2 sine
+#define CROSS_START       (0.25)             // and where its carrier starts, OSC 2 starting at 0
+#define CROSS_CURVE       (3.0)              // and the power of the depth it grows by
+#define MIDDLE_C          (261.6255653)
 
 // ---- the words - notes §2 ------------------------------------------------------------------------------------------
 
@@ -74,15 +70,28 @@ static int32_t word15(int32_t h) {
     return (h >= 0x7FFF) ? ONE : ((h <= 0) ? 0 : (h * 0x10002));
 }
 
-tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * s, double increment, double note, int32_t egValue, int32_t sourceValue) {
-    int32_t        shape = (s->syncShape < 0.5) ? (int32_t)lround(SYNC_EDGE_ZERO * fraction15(1)) : fraction15(dial(s->syncShape, 1, 99));   // notes §2, §8
-    double         fade  = floor(FADE_GAIN * pow(fmax(0.0, (FADE_TOP - note) / 8.0), 4.0));
+// notes §12: how sharply Sync softens a cycle's start or end at a note; a value of 1 is 256
+static int32_t soften_word(double shape, double note) {
+    int    v     = dial(shape, 0, 99);
+    double t     = fmax(v, floor(7.0 + (0.6 * v))) / 99.0;
+    double pitch = fmax(0.0, (SOFTEN_TOP - note) / 8.0);
+
+    return (int32_t)fmin(2147483647.0, t * t * pitch * pitch * Q31 / 256.0);
+}
+
+static int32_t saw_edge_word(double edge) {   // notes §13: the same at every key; a value of 1 is 256
+    double t = dial(edge, 0, 99) / 99.0;
+
+    return (int32_t)lround((SAW_EDGE_BASE + (SAW_EDGE_SWING * t * t)) * Q31 / 256.0);
+}
+
+tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * s, double increment, double note, double masterNote, int32_t egValue, int32_t sourceValue) {
     tZ1ModOscWords w;
 
     w.inc          = (int32_t)lround(fmin(fmax(increment * Q31, 1.0), 2147483647.0));
     w.depth        = word15(fraction15(dial(s->depth, 0, 99)) + moved(signed15(s->depthEgAmount), egValue) + moved(signed15(s->depthAmount), sourceValue));
-    w.edge         = EDGE_STEP * shape;
-    w.fade         = (int32_t)fmin(fade * shape, 2147483647.0);
+    w.edge         = soften_word(s->syncShape, note);
+    w.fade         = soften_word(s->syncShape, masterNote);
     w.type         = dial(s->type, 0, 2);
     w.input        = dial(s->input, 0, 3);
     w.ringCarrier  = dial(s->ringCarrier, 0, 3);
@@ -90,7 +99,7 @@ tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * s, double increment, doub
     w.slaveWave    = dial(s->slaveWave, 0, 3);
     w.perHz        = increment / (MIDDLE_C * pow(2.0, (note - 60.0) / 12.0));
     w.ringType     = dial(s->ringType, 0, 1);
-    w.sawEdge      = (s->sawEdge < 0.5) ? (int32_t)lround(((s->type == 0) ? RING_EDGE_ZERO : CROSS_EDGE_ZERO) * z1_std_osc_edge_word(1.0, increment)) : z1_std_osc_edge_word(s->sawEdge, increment);
+    w.sawEdge      = saw_edge_word(s->sawEdge);
     return w;
 }
 
@@ -139,6 +148,10 @@ static int32_t fourth_off(int32_t b) {   // 1 - (1 - b)^4
 
 static int32_t steep(int32_t c, int32_t x) {   // 256 c x, saturated
     return high((int64_t)high(times(c, x), 4) * 65536, 4);
+}
+
+static int32_t saw(const tZ1ModOscWords * w, int32_t phase) {   // notes §13
+    return high(times(phase, fourth_off(steep(w->sawEdge, wrap((int64_t)ONE - magnitude(phase))))), 0);
 }
 
 static int32_t sine(int32_t phase) {   // notes §1: 4 p (1 - |p|)
@@ -204,28 +217,39 @@ double z1_mod_osc_fixed(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOsc
 
     // Sync - notes §1
     bool    reset  = (master >= 0) && (high(times(o->last, master), 0) <= 0);
-    int32_t edge   = fourth_off(steep(w->edge, magnitude(o->last)));
+    int32_t start  = steep(w->edge, magnitude(o->last));   // notes §12
+    int32_t edge   = fourth_off(high(times(start, start), 0));
 
     o->last       = master;
     o->syncPhase  = reset ? 0 : wrap((int64_t)o->syncPhase + w->inc);
 
     int32_t fade   = fourth_off(steep(w->fade, wrap((int64_t)ONE - magnitude(o->syncPhase))));
-    int32_t saw0   = high(times(edge, o->syncPhase), 0);
-    int32_t sync   = (w->slaveWave == 1) ? wrap((int64_t)HALF - magnitude(saw0))   // notes §10: the Square starts low
-                     : ((w->slaveWave == 2) ? ((saw0 >= 0) ? -HALF : HALF) : ((w->slaveWave == 3) ? (sine(saw0) / 2) : high(times(saw0, fade) >> 1, 0)));
+    int32_t sync;
 
+    if (w->slaveWave == 1) {
+        sync = wrap((int64_t)HALF - magnitude(high(times(edge, o->syncPhase), 0)));
+    } else if (w->slaveWave == 2) {
+        int32_t flip  = fourth_off(steep(w->fade, magnitude(o->syncPhase)));
+        int32_t level = high(times(high(times(edge, flip), 0), fade) >> 1, 0);
+
+        sync = (o->syncPhase >= 0) ? -level : level;   // notes §10: the Square starts low
+    } else if (w->slaveWave == 3) {
+        sync = high(times(edge, sine(o->syncPhase)) >> 1, 0);
+    } else {
+        sync = high(times(high(times(edge, o->syncPhase), 0), fade) >> 1, 0);
+    }
     // Cross
     double  pushed = z1_cross_push(w, o->depth / Q31, x / Q23);   // notes §8
 
     o->depth      = high(times(w->depth, GLIDE) + times(o->depth, KEEP), 0);
     o->crossPhase = wrap((int64_t)w->inc + wrap((int64_t)o->crossPhase + (int64_t)llround(fmod(pushed, 2.0) * Q31)));
 
-    int32_t cross  = (w->crossCarrier == 1) ? z1_std_osc_shaped(o->crossPhase, w->sawEdge) : carrier(w->crossCarrier, o->crossPhase);   // notes §8
+    int32_t cross  = (w->crossCarrier == 1) ? saw(w, o->crossPhase) : carrier(w->crossCarrier, o->crossPhase);   // notes §8
 
     // Ring
     o->ringPhase  = wrap((int64_t)o->ringPhase + w->inc);
 
-    int32_t car    = (w->ringCarrier == 1) ? z1_std_osc_shaped(o->ringPhase, w->sawEdge) : carrier(w->ringCarrier, o->ringPhase);
+    int32_t car    = (w->ringCarrier == 1) ? saw(w, o->ringPhase) : carrier(w->ringCarrier, o->ringPhase);
     int32_t ring   = sample24(z1_ring(w, car / Q31, x / Q23)); // notes §7
 
     int64_t full   = 2 * (int64_t)sync;                        // notes §8: the Z1's slave at full scale
@@ -251,6 +275,10 @@ static double ffourth_off(double b) {
     return 1.0 - (a * a * a * a);
 }
 
+static double saw_float(const tZ1ModOscWords * w, double phase) {
+    return phase * ffourth_off(fmin(1.0, 256.0 * (w->sawEdge / Q31) * (1.0 - fabs(phase))));
+}
+
 static double fsine(double p) {
     return held(4.0 * p * (1.0 - fabs(p)));
 }
@@ -267,25 +295,35 @@ double z1_mod_osc_float(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOsc
     double x      = held(input_of(w, in));
     double master = held(master_of(w, in));
     bool   reset  = (master >= 0.0) && ((o->flast * master) < (1.0 / Q31));
-    double edge   = ffourth_off(fmin(1.0, 256.0 * (w->edge / Q31) * fabs(o->flast)));
+    double soft   = fmin(1.0, 256.0 * (w->edge / Q31) * fabs(o->flast));   // notes §12
+    double edge   = ffourth_off(soft * soft);
 
     o->flast       = master;
     o->fsyncPhase  = reset ? 0.0 : wrapped(o->fsyncPhase + (w->inc / Q31));
 
-    double fade   = ffourth_off(fmin(1.0, 256.0 * (w->fade / Q31) * (1.0 - fabs(o->fsyncPhase))));
-    double saw0   = edge * o->fsyncPhase;
-    double sync   = (w->slaveWave == 1) ? (0.5 - fabs(saw0))
-                    : ((w->slaveWave == 2) ? ((saw0 >= 0.0) ? -0.5 : 0.5) : ((w->slaveWave == 3) ? (0.5 * fsine(saw0)) : (0.5 * saw0 * fade)));
+    double phase  = o->fsyncPhase;
+    double fade   = ffourth_off(fmin(1.0, 256.0 * (w->fade / Q31) * (1.0 - fabs(phase))));
+    double sync;
+
+    if (w->slaveWave == 1) {
+        sync = 0.5 - fabs(edge * phase);
+    } else if (w->slaveWave == 2) {
+        double level = 0.5 * edge * fade * ffourth_off(fmin(1.0, 256.0 * (w->fade / Q31) * fabs(phase)));
+
+        sync = (phase >= 0.0) ? -level : level;
+    } else {
+        sync = 0.5 * edge * ((w->slaveWave == 3) ? fsine(phase) : (phase * fade));
+    }
     double pushed = z1_cross_push(w, o->fdepth, x);   // notes §8
 
     o->fdepth      = ((GLIDE / Q31) * (w->depth / Q31)) + ((KEEP / Q31) * o->fdepth);
     o->fcrossPhase = wrapped(o->fcrossPhase + (w->inc / Q31) + pushed);
 
-    double cross  = (w->crossCarrier == 1) ? z1_std_osc_shaped_float(o->fcrossPhase, w->sawEdge / Q31) : fcarrier(w->crossCarrier, o->fcrossPhase);   // notes §8
+    double cross  = (w->crossCarrier == 1) ? saw_float(w, o->fcrossPhase) : fcarrier(w->crossCarrier, o->fcrossPhase);   // notes §8
 
     o->fringPhase  = wrapped(o->fringPhase + (w->inc / Q31));
 
-    double car    = (w->ringCarrier == 1) ? z1_std_osc_shaped_float(o->fringPhase, w->sawEdge / Q31) : fcarrier(w->ringCarrier, o->fringPhase);
+    double car    = (w->ringCarrier == 1) ? saw_float(w, o->fringPhase) : fcarrier(w->ringCarrier, o->fringPhase);
     double ring   = held(z1_ring(w, car, x));                                                 // notes §7
 
     return MOD_LEVEL * ((w->type == 0) ? ring : ((w->type == 1) ? cross : held(2.0 * sync))); // notes §8, §9

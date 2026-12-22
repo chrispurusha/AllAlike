@@ -24,15 +24,8 @@ fixed point equals that, sample for sample, over 216,000 samples covering every 
 
 - Step: the oscillator's own pitch, as every other model's.
 - Cross Modulation Depth: the 15-bit dial word, its EG and source added before the law as everywhere (vpmOsc §4).
-- Sync's edge word is `7724 t` and its fade word `k t`, `t` Sync Modulator Shape's 15-bit value (for 0 see §8) and
-  `k = floor(((128.125 - pitch) / 8)^4)`, the pitch as a MIDI note: the fade narrows as the pitch rises and is gone
-  above note 128. The instrument computes `k` from its own pitch value; from the step this law is within 0.5%, and
-  off by one or two at the very top.
-- The Z1's fade word is 64 times that (`FADE_GAIN`, floored after the scaling, 2026-12-18): the Prophecy's closed the
-  fade too early, and the Z1's Sync stays bright higher up. With a saw slave at +0, +12, +17 and +24 semitones
-  (keys 60-100) and INIT SYNC1, the Prophecy's word left ours up to 35 dB short at the top keys (SYNC1 27 dB at key
-  96); with 64 every take lands within about 1 dB to key 100, the +24 slave 2-2.6 dB short at keys 96-100. 32 leaves the
-  top keys 2-8 dB short, 128 1-4 dB loud. Fading the other slave waves too changed INIT SYNC2 by 0.4 dB only.
+- Sync's edge and fade words, and the Saw carrier's: §12 and §13 (the Prophecy's laws, used until 2026-12-22, do not
+  hold on the Z1).
 
 ## §3 The glide
 
@@ -74,10 +67,7 @@ linearly (within 2-4%), so nothing shapes it. Depth 50 lands halfway on both ter
 this engine's OSC 2 sine, which sits 3.8 dB under the Z1's; that is folded into them.
 
 The carriers at no depth are the Z1's: Saw, a square, a triangle of odd harmonics at 1/n^2, and the parabolic sine
-(third harmonic -29 dB). Wave Edge shapes the Saw carrier exactly as the Standard oscillator's Edge shapes its saw
-(z1StdOsc §1, §2, the same code). Edge 50 already plays as 99; Edge 0 does not count as 1 here but as 1.2 times
-Edge 1's word (`RING_EDGE_ZERO`), which puts it 17.8 and 14.8 dB under Edge 50 (Types 1 and 2) within 1.6 dB of the Z1's;
-it was a fifth while the takes were read two octaves low.
+(third harmonic -29 dB). Wave Edge shapes the Saw carrier by a law of its own, shared with the Cross (§13).
 
 The Ring can go 6 dB past a full-scale word, so it leaves the oscillator divided by `Z1_MOD_RING_HEADROOM` and the
 voice restores it after the shapers, as for the Resonance oscillator (z1Voices §56). Both arithmetics compute it in
@@ -93,32 +83,22 @@ engine starts them.
 
 **Cross** is linear frequency modulation: the input adds to the carrier's frequency, in hertz, by
 
-    deviation = 10000 Hz x (depth)^2.75 x input       (input -1..1, depth 0..1)
+    deviation = 12390 Hz x depth^3 x input       (depth 0..1 in the dial's 16-bit steps, input a Standard sine)
 
-whatever the note: depth 50 at the same pitch on notes 36, 60 and 84 fits one deviation, not one index. Read from 26
-takes with OSC 2 a sine (and a saw, a triangle) at the same pitch, folded on one cycle and compared harmonic by
-harmonic with a model of this law: depths 5, 10 and 25 fit within 0.4-3 dB on all four carriers, and the power 2.75
-against a cube or a square settled it. Above depth 50 the spectrum turns on where OSC 2's cycle sits against the
-carrier's; the carrier starting an eighth of a cycle on (`CROSS_START`, OSC 2 starting at 0) fits the Square at depth
-25, the take that shows it most plainly (the pulse it becomes is uneven, -0.44 against +1). The Prophecy's law (a
-phase push by the depth times the input) played depth 5 with harmonics 50 dB too strong.
+whatever the note. Read again on 2026-12-22 (Captures/Z1/cross-2026-12-22) from a Triangle carrier under a sine at the
+same pitch, depths 5 to 65 on keys 36, 48 and 60. Free-running oscillators meet at an arbitrary phase, so each take is
+fitted for the swing with that phase left free; the three keys agree within 1% from depth 30 up, and the swings (105, 343, 813,
+1547, 3502 Hz at 20, 30, 40, 50, 65) are the cube within 3%. The earlier power of 2.75 came from comparing harmonics
+at one assumed phase. `CROSS_SWING` is the deviation over this engine's OSC 2 sine; fitted the same way, the engine's
+own output gives the Z1's swings. The carrier starts an eighth of a cycle on (`CROSS_START`).
 
-`CROSS_SWING` is that deviation over this engine's OSC 2 sine, 16800: swept on the engine itself against 15 takes
-(depths 10-99, all four carriers), it scores a mean 5.2 dB over the first ten harmonics, depths 10 and 25 within
-1.2-3.3 dB, depths 50-99 within 4-12. 10000 over the sine's 0.536 peak would be 18657, which scores 5.6. Depth 99
-is an index near 35 at the note, where the spectrum turns on the oscillators' phase and on a few percent of level,
-and only one take each was made; no one start fits them all.
-
-An earlier fit read the takes two octaves low, so its deviation came out a quarter of this (2500 Hz). Levels within -2.5 to -3.8
-dB, as a plain saw. Wave Edge shapes the Saw carrier as for the Ring (§7); Edge 0 is 0.155 of Edge 1's word
-(`CROSS_EDGE_ZERO`), 16.6 dB under Edge 50 as on the Z1 (a twentieth while the takes were read two octaves low).
+Wave Edge shapes the Saw carrier as for the Ring (§13). What a Cross hands to the other oscillator, and two of them
+fed by each other: z1Voices §74.
 
 **Sync**'s slave plays at full scale, twice the Prophecy's half scale: the Z1's Sync takes sit where its Standard saw
 does, and this engine's were 20 dB quiet (the clamp holds it to a word). With that, every Sync take lands at -3.2 dB,
 the four slave waves at 0, 7 and 12 semitones, other octaves and inputs alike, and the Saw and Triangle slaves'
-harmonics match within 1 dB. Modulator Shape works as in §1; its 0 is 0.69 of 1's word (`SYNC_EDGE_ZERO`), 23.9 dB
-under Shape 50 at no transposition, as on the Z1. Not reproduced: the Square slave's 3rd harmonic (-36 dB on the Z1, -55 here),
-and the Sine slave's top harmonics fall a few dB faster. A Noise master plays 17 dB quiet.
+harmonics match within 1 dB. Modulator Shape and all four slave waves follow §12 since 2026-12-22. A Noise master plays 17 dB quiet.
 
 ## §9 Level against the Standard oscillator (2026-12-17)
 
@@ -138,3 +118,33 @@ oscillators Sync Square, OSC 1 synced to the Sub) went from 7.7 dB quiet and a c
 (A088 0.78 to 0.90, A102, A118, A126, B077, B087). Turning the whole Sync output over instead made the Saw and Sine
 slaves worse (A023 0.99 to 0.84), so only the Square is turned.
 
+## §12 Sync's softeners on the Z1 (2026-12-22)
+
+Read from takes of a slave at 0, +7, +12 and +24 semitones, 15 Shapes, all four waves, keys 36-120 (Captures/Z1/
+modedge-2026-12-22), each fitted on up to 24 harmonics. With `S(x) = 1 - (1 - min(1, x))^4`, `m` the master's last
+sample, `p` the slave's phase, and a softener
+
+    s(note) = (V / 99)^2 x ((128.125 - note) / 8)^2        V = max(Shape, floor(7 + 0.6 Shape))
+
+the start of a cycle is softened by `start = S((s(slave's note) |m|)^2)` and its end by `end = S(s(master's note) (1 - |p|))`.
+Shape 0 and 1 therefore play alike, as do 2 and 3, and from about 18 up V is the Shape. The waves are:
+
+- Saw: `p start end`.
+- Triangle: `1/2 - |p start|`, with no end softener.
+- Square: `sign(p) start end S(s(master's note) |p|)` - its flip in mid-cycle is softened as its end is.
+- Sine: `start x 4p(1 - |p|)`: the start scales the sine, not its phase, and there is no end softener.
+
+The words hold `s / 256`; squaring the saturated `s |m|` is the same as saturating its square. The master's note is that
+of the other oscillator or the Sub; for the feedback and the noise, which have none, the slave's own is used, a guess.
+Before this the slave stayed up to 58 dB too loud at the top keys with a low Shape; now every harmonic down to -110 dB
+lands within 0.3 dB of a constant level, to key 108.
+
+## §13 The Ring's and Cross's Saw carrier (2026-12-22)
+
+The edge's width does not follow the pitch, as the Standard oscillator's does: with `S` as in §12 the carrier is
+
+    p S(w (1 - |p|))        w = 1/8 + 64 (Edge / 99)^2
+
+at every key, in Ring and Cross alike, both Ring Types. At Edge 0 that is nearly the parabolic sine. Read at Edges 0, 1,
+5, 10, 20, 30, 40, 50, 70 and 99 over keys 36-120. The Standard oscillator's law then, used here before, was 12 dB loud at Edge 0 in the low
+keys and 46 dB quiet at the top; now every harmonic is within 0.3 dB. The word holds `w / 256`.

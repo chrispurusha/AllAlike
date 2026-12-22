@@ -6,7 +6,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 - Listen first: everything built since 12-20 is checked by measurement only - each product's `Docs/to-test.md`
 - ProphAlike: single programs still off (A05 Comb feedback, A07 B23 A39 A55 bells, B037); User Scale 2; the hardware panel tab, first of all the Alikes
-- Z1Alike (needs the Z1): the rest of the 256 programs over 3 dB (Resonance at the top, Cross on Cross, same-pitch start phases), Low Lip Character in the top keys, Cutting test's timing, User Scale 2; then the owner's A/B list
+- Z1Alike (needs the Z1): the rest of the 256 programs over 3 dB (same-pitch start phases), Low Lip Character in the top keys, Cutting test's timing, User Scale 2; then the owner's A/B list
 - Pulse2Alike: FUZZ needs a new model, not another fit (p2Drive notes §15); LP12's stopband; the mod matrix's arithmetic sources; Restore Presets to the instrument (writes its memory: owner's go-ahead)
 - VoyAlike (needs the Voyager): the busses' other depths, LFO amount and S&H, the filter envelope's own times, osc 3's triangle and 3-1 FM's depth, the filter's other modes
 - UltraAlike (needs the E5000): the filters and effects built 2026-12-22 compared with the instrument

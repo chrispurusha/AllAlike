@@ -41,7 +41,7 @@ is the other oscillator, a sample late when OSC 1 hears OSC 2 as for the MOD osc
 note (§1): Makalimba's bands, fed from an Organ, ring at 262, 1384 and 2001 Hz on both. The laws of §1, §3 and §5 were
 fitted on the same-pitch saw and stand.
 
-An Organ reaches the input at half (`ORGAN_TO_RESON`, 0.5, in z1Voices). With one drawbar and no percussion it plays at
+An Organ reaches the input at half (z1Voices §74, where every type has its own scale). With one drawbar and no percussion it plays at
 the Z1's level straight out (+0.1 dB), but through a Resonance-0 band it ran 7.0 dB loud in ours against the saw's +0.7,
 for both drawbar waves tried; at half it is +1.0 (2026-12-18).
 
@@ -113,9 +113,9 @@ band's power in its width.
 Four bands on the same harmonic, fed by a saw from the other oscillator, sum alike on the Z1 and here: any two at 99
 5.6 dB over one, all four at 99, 80, 60 and 40 5.9 on the Z1 and 7.1 here. Fed by the noise at Resonance 50 they sum
 alike too (two +5.3 and +6.0, four +12.0 and +12.1), and band 1's Level is linear on both from 10 to 99. At
-Resonance 90, noise-fed, the Z1 sums less: bands 3 and 4 together +0.4 dB over one, 1 and 4 +4.0, all four at 99,
-80, 60, 40 +2.7 against our +9.0 (program 200, its Resonance alone). Not explained; a noise-fed band at Resonance 90
-wanders about 2 dB over these 3 s takes, which does not cover it.
+Resonance 90, noise-fed, the Z1 seemed to sum less: bands 3 and 4 together +0.4 dB over one, 1 and 4 +4.0, all four at 99,
+80, 60, 40 +2.7 against our +9.0 (program 200, its Resonance alone). That was the noise wandering: held for 4 s,
+twice each (resonsum-2026-12-22), two bands sum +7.7 dB and four +11.5, as plain addition does.
 
 ## §7 A modulated band moves in whole harmonics (2026-12-20)
 Harmonics modulation moves a band from harmonic to harmonic, never between them: the sum of the setting and its

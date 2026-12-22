@@ -28,30 +28,19 @@
 #define RAMP_OFFSET      ((int32_t)0x26666666) // notes §1: the ramp's offset
 #define FORM_K1          ((int32_t)0x00FFFFFF) // notes §1: Wave Form's glide
 #define FORM_K2          ((int32_t)0x7F000000)
-#define NOTE_60_INC      (16530145.0)          // notes §2: the step that is the edge table's note 60
-#define HAND_FROM        (85.0)                // notes §10: above this note a sine grows against the triangle
+#define HAND_FROM        (78.97)               // notes §10: above this key a sine grows against the triangle
 #define HAND_SPAN        (21.0)                // semitones
 #define HAND_SINE        (1.63)                // the sine across HAND_SPAN, of the triangle's scale
 #define HAND_TRIANGLE    (0.7)                 // what the triangle gives up across it
 #define SINE_GAIN        (1.072 / 2.0)         // notes §6: the Sine Level's scale, at half so the word holds it
 #define Q31              (2147483648.0)
 #define LIFT             (0.0328)              // notes §8: the wave's level against pitch, (1 - LIFT) / (1 - LIFT x step / middle C's)
+#define LIFT_BEND        (0.65)                // and how it eases off near the top
 #define LIFT_FLOOR       (0.5)                 // the denominator goes no lower
-#define MIDDLE_C_STEP    (2.0 * Q31 * 261.663 / 48000.0)
+#define MIDDLE_C_HZ      (261.663)
+#define MIDDLE_C_STEP    (2.0 * Q31 * MIDDLE_C_HZ / 48000.0)
 #define SHIFT_SIGN       (-1.0)                // notes §7: which way a positive Triangle Phase Shift moves the sine
 #define ACC_TOP          (((int64_t)1 << 47) - 1)
-
-// notes §2: the edge table, a word's scale per note at Edge 99
-static const uint16_t kEdge[128] = {
-    32764, 32764, 32764, 32764, 32764, 32764, 32764, 32764, 31752, 30763, 29798, 28856, 27936, 27039, 26163, 25308,
-    24475, 23663, 22871, 22099, 21346, 20614, 19900, 19204, 18528, 17869, 17228, 16604, 15998, 15408, 14835, 14277,
-    13736, 13210, 12700, 12204, 11723, 11257, 10804, 10365,  9940,  9528,  9129,  8742,  8368,  8007,  7657,  7318,
-    6991,   6675,  6370,  6075,  5791,  5517,  5253,  4998,  4753,  4516,  4289,  4071,  3861,  3659,  3465,  3279,
-    3100,   2929,  2765,  2608,  2458,  2315,  2178,  2047,  1922,  1803,  1689,  1581,  1478,  1380,  1288,  1200,
-    1116,   1037,   962,   892,   825,   762,   703,   647,   595,   546,   500,   457,   417,   379,   344,   312,
-    282,     254,   228,   204,   183,   162,   144,   127,   112,    98,    86,    74,    64,    55,    47,    40,
-    34,       28,    23,    19,    15,    12,    10,     7,     6,     4,     3,     2,     1,     1,     0,     0,
-};
 
 // ---- the controls' words - notes §2 ---------------------------------------------------------------------------
 
@@ -74,62 +63,40 @@ static int32_t form16(double v) {   // notes §6: Wave Form in hundredths, so 50
     return (int32_t)((v < 0.0) ? -floor(-v * 32767.0 / 100.0) : floor(v * 32767.0 / 100.0));
 }
 
-#define EDGE_FLOOR_STEP     (3380.0) // notes §9: the Z1's Edge 0 and 1
-#define EDGE_FLOOR_POWER    (0.29)
-#define EDGE_TOP_WORD       (36.0)   // notes §11: the table's floor at EDGE_TOP_AT, halving an octave up
-#define EDGE_TOP_AT         (111.0)
-#define EDGE_BASE_WORD      (27386.0) // notes §12: the Standard oscillator's edge word under its Edge, base + scale x table^rise
-#define EDGE_BASE_SCALE     (353.8)
-#define EDGE_BASE_RISE      (1.16)
+#define EDGE_LOW        (9.97)          // notes §13: an edge's steepness per Edge step in the lowest keys
+#define EDGE_LOW_HZ     (605.6)         // above them it falls as the pitch, in hertz
+#define EDGE_LOW_TOP    (48.5)          // to this note
+#define EDGE_CURVE      (0.514)         // then its logarithm bends down with the octaves above middle C
+#define EDGE_CURVE_1    (-0.9494)
+#define EDGE_CURVE_2    (-0.0443)
+#define EDGE_HIGH_HZ    (62.0)                                       // and falls as the pitch again at the very top
+#define EDGE_OFFSET     (2.0)                                        // Edge 0 is two steps
 
-static int32_t edge_step(int e) {   // Edge's 16-bit scale, in two straight halves meeting at a half
-    e = (e < 1) ? 1 : ((e > 99) ? 99 : e);
-    return (e == 50) ? 32768 : ((662 * e) - ((e < 50) ? 2 : 4));
-}
+static int32_t edge_word(double edge, double octave, double hertz) { // notes §13: a value of 1 is 1024
+    double low   = fmin(EDGE_LOW, EDGE_LOW_HZ / hertz);
+    double high  = fmax(exp(EDGE_CURVE + (EDGE_CURVE_1 * octave) + (EDGE_CURVE_2 * octave * octave)), EDGE_HIGH_HZ / hertz);
+    double steps = fmin(99.0, fmax(0.0, edge)) + EDGE_OFFSET;
 
-static double edge_note(double increment) {   // notes §2: the edge table's note, to the cent
-    double inc = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
-
-    return round(100.0 * (60.0 + (12.0 * log2(inc / NOTE_60_INC)))) / 100.0;
-}
-
-static double edge_table(double note) {   // notes §11: the table, held at its top line past where it runs out
-    int at = (int)fmin(127.0, fmax(0.0, ceil(note)));
-
-    return fmax((double)kEdge[at], EDGE_TOP_WORD * pow(2.0, -(ceil(note) - EDGE_TOP_AT) / 12.0));
-}
-
-int32_t z1_std_osc_edge_word(double edge, double increment) {   // notes §2; the Ring, Cross and Sync oscillators' law
-    double h    = edge_table(edge_note(increment));
-    double step = fmax(edge_step((int)lround(edge)), EDGE_FLOOR_STEP * pow(h / 32768.0, EDGE_FLOOR_POWER));   // notes §9
-
-    return (int32_t)(h * step);
-}
-
-static int32_t std_edge_word(double edge, double increment) {   // notes §12
-    double note = edge_note(increment);
-    int    at   = (int)fmin(127.0, fmax(0.0, ceil(note)));
-    double step = (lround(edge) < 1) ? 0.0 : edge_step((int)lround(edge));
-
-    return (int32_t)fmin(2147483647.0, (edge_table(note) * step) + EDGE_BASE_WORD + (EDGE_BASE_SCALE * pow((double)kEdge[at], EDGE_BASE_RISE)));
+    return (int32_t)fmin(2147483647.0, steps * ((octave < ((EDGE_LOW_TOP - 60.0) / 12.0)) ? low : high) * Q31 / 1024.0);
 }
 
 tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * s, double increment) {
-    double         inc  = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
-    double         note = round(100.0 * (60.0 + (12.0 * log2(inc / NOTE_60_INC)))) / 100.0; // notes §2: to the cent
-    int32_t        ramp = (lround(s->rampLevel) == 50) ? 16384 : fraction16(fmax(0.0, s->rampLevel));
-    double         hand = fmax(0.0, (note - HAND_FROM) / HAND_SPAN);                        // notes §10
+    double         inc    = fmin(fmax(increment * Q31, 1.0), 2147483647.0);
+    double         octave = log2(inc / MIDDLE_C_STEP);                                       // above middle C
+    int32_t        ramp   = (lround(s->rampLevel) == 50) ? 16384 : fraction16(fmax(0.0, s->rampLevel));
+    double         hand   = fmax(0.0, (60.0 + (12.0 * octave) - HAND_FROM) / HAND_SPAN);     // notes §10
     tZ1StdOscWords w;
 
     w.inc       = (int32_t)lround(inc);
-    w.edge      = std_edge_word(s->edge, increment);
+    w.edge      = edge_word(s->edge, octave, MIDDLE_C_HZ * inc / MIDDLE_C_STEP);
     w.half      = s->pulse ? MINUS_HALF : HALF;
     w.sine      = word16((int32_t)lround(ramp * HAND_SINE * hand / 4.0));   // at a quarter, read x4
     w.sineLevel = word16((int32_t)lround(SINE_GAIN * fraction16(fmin(99.0, fmax(0.0, s->sineLevel)))));
     w.ramp      = word16((int32_t)lround(ramp * fmax(0.0, 1.0 - (HAND_TRIANGLE * hand))));
-    double         lift = (1.0 - LIFT) / fmax(LIFT_FLOOR, 1.0 - (LIFT * inc / MIDDLE_C_STEP));             // notes §8
+    double         rise   = LIFT * inc / MIDDLE_C_STEP;
+    double         lift   = (1.0 - LIFT) / fmax(LIFT_FLOOR, 1.0 - (rise / (1.0 + (LIFT_BEND * rise * rise)))); // notes §8
 
-    w.wave      = (int32_t)floor(lift * fmin(99.0, fmax(0.0, s->waveLevel)) * (double)ONE / 99.0 / 2.0);   // at half: a saw is two saws summed, a pulse's products are doubled
+    w.wave      = (int32_t)floor(lift * fmin(99.0, fmax(0.0, s->waveLevel)) * (double)ONE / 99.0 / 2.0);       // at half: a saw is two saws summed, a pulse's products are doubled
     w.doubled   = s->pulse ? 1 : 0;
     w.form      = word16(form16(fmin(99.0, fmax(-99.0, s->waveForm))));
     w.shift     = (int32_t)lround(SHIFT_SIGN * copysign(fraction_of(fabs(fmin(99.0, fmax(-99.0, s->phaseShift)))), s->phaseShift) * (double)ONE); // notes §7: 50 a quarter cycle
@@ -177,15 +144,13 @@ static int32_t magnitude(int32_t a) {
     return ((a < 0) && (a != INT32_MIN)) ? -a : a;
 }
 
-int32_t z1_std_osc_shaped(int32_t phase, int32_t edge) {   // notes §1: phase x (1 - (1 - E)^4), E rising from the wrap
+static int32_t shaped(int32_t phase, int32_t edge) {   // notes §1: phase x (1 - (1 - E)^2), E rising from the wrap
     int32_t towards = wrap((int64_t)ONE - magnitude(phase));
     int32_t e1      = high(times(edge, towards), 4);
     int32_t e2      = high((int64_t)e1 << 16, 4);
     int32_t y       = wrap((int64_t)ONE - high((int64_t)e2 << 16, 2));
-    int32_t y2      = high(times(y, y), 0);
-    int32_t z       = wrap((int64_t)ONE - high(times(y2, y2), 0));
 
-    return high(times(phase, z), 0);
+    return high(times(phase, wrap((int64_t)ONE - high(times(y, y), 0))), 0);
 }
 
 void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscWords * w) {
@@ -197,9 +162,9 @@ double z1_std_osc_fixed(tZ1StdOsc * o, const tZ1StdOscWords * w) {
     o->phase = wrap((int64_t)o->phase + w->inc);
 
     int32_t p      = o->phase;
-    int32_t saw1   = sample24(times(HALF, z1_std_osc_shaped(p, w->edge)));
+    int32_t saw1   = sample24(times(HALF, shaped(p, w->edge)));
     int32_t p2     = wrap((int64_t)wrap((int64_t)wrap((int64_t)o->form + p) + w->half) + MINUS_HALF);
-    int32_t saw2   = sample24(times(w->half, z1_std_osc_shaped(p2, w->edge)));
+    int32_t saw2   = sample24(times(w->half, shaped(p2, w->edge)));
     int32_t square = high(times(p, p), 0);
     int32_t corner = wrap((int64_t)HALF - magnitude(p2));
     int32_t ramp   = wrap((int64_t)RAMP_OFFSET - wrap((int64_t)square - high(times(corner, corner), 0))) >> 8;
@@ -218,11 +183,10 @@ static double wrap1(double x) {
     return x - (2.0 * floor((x + 1.0) / 2.0));
 }
 
-double z1_std_osc_shaped_float(double phase, double edge) {
-    double e = clip1(1024.0 * edge * (1.0 - fabs(phase)));
-    double y = 1.0 - e;
+static double shaped_float(double phase, double edge) {
+    double y = 1.0 - clip1(1024.0 * edge * (1.0 - fabs(phase)));
 
-    return phase * (1.0 - (y * y * y * y));
+    return phase * (1.0 - (y * y));
 }
 
 double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w) {
@@ -238,7 +202,7 @@ double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w) {
     double q0   = wrap1(p - 0.5);
 
     return clip1(((4.0 * w->sine / Q31) * q0 * (1.0 - fabs(q0))) + ((4.0 * w->sineLevel / Q31) * q * (1.0 - fabs(q))) + ((w->ramp / Q31) * ramp)
-                 + ((w->wave / Q31) * (w->doubled ? 2.0 : 1.0) * ((0.5 * z1_std_osc_shaped_float(p, edge)) + (half * z1_std_osc_shaped_float(p2, edge)))));
+                 + ((w->wave / Q31) * (w->doubled ? 2.0 : 1.0) * ((0.5 * shaped_float(p, edge)) + (half * shaped_float(p2, edge)))));
 }
 
 void z1_std_osc_reset(tZ1StdOsc * o) {

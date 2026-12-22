@@ -56,12 +56,6 @@ typedef struct {
 // notes §2: increment is the phase's step a sample with a cycle running -1..1
 tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * sound, double increment);
 
-// notes §1, §2: the Edge word for a pitch, and a -1..1 phase (a 32-bit word in the fixed point, 1.0 = 2^31 for the
-// edge in the float) shaped by it near the wrap; z1ModOsc's Ring carrier uses the same
-int32_t z1_std_osc_edge_word(double edge, double increment);
-int32_t z1_std_osc_shaped(int32_t phase, int32_t edge);
-double z1_std_osc_shaped_float(double phase, double edge);
-
 // notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
 void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscWords * w);
 

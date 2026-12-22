@@ -877,8 +877,8 @@ Until then every note began both at phase 0, at the top of their beat. Pad of Wa
 0.35 s where the Z1 rises through its attack; now within 5 dB throughout. The Prophecy's Osc Trigger (Percussive /
 Ensemble), which no Z1 program sets and which left every program at Percussive, is no longer read or shown.
 
-Two Standard saws mixed at 70 each (near full scale together) on the Z1 also fall silent for about 40 ms every
-0.204 s, at any detune; at 40 each, or one alone, they do not. Not modelled; see todo.
+The 40 ms silences every 0.204 s in the first takes of two saws at 70 each were not the mixer: a retake of the same
+program bytes with the instrument's arpeggiator off has none (dt-same against dt-same-arpoff, 2026-12-22).
 
 
 ## §72 The bottom of the pitch range (2026-12-20)
@@ -902,3 +902,32 @@ Noise switched off) at keys 0, 6, 12, 18 and 24:
 As the other plug-ins have it: A4 at 420 to 460 Hz, held by the host and not in the program. Added in semitones to the
 oscillators' and the sub oscillator's pitch, whatever the oscillator type; the filters do not follow it. Measured on
 three steady programs at 420 and 460: within 1 cent of -80.5 and +77.0; at 440 bit for bit as without it.
+
+## §74 What an oscillator hands to the other (2026-12-22)
+An oscillator reaches the other's input (Input Select OSC, or VPM's modulator) at a scale of its own, which is not how
+loud it sounds. Read by playing each type as OSC 2, a fifth up, once straight out and once through OSC 1's Ring at
+depth 99 (Captures/Z1/handed-2026-12-22), against a Standard oscillator:
+
+| type | handed |
+|---|---|
+| Standard, Ring, Sync | 1 |
+| Cross | 2 |
+| VPM | 1.49 |
+| Organ | 0.5 |
+| E.Piano | 0.335 |
+| Comb | 0.30 |
+| Resonance | 0.22 |
+
+Two settings of the Comb, the VPM and the Resonance agree within 1 dB. Ring and Cross as the receiver both give Cross
+its 2 exactly; the Organ's half is what a Resonance oscillator's input had already shown. `osc_handed()`. The models
+that take the whole voice (Brass, Reed, Plucked, Bowed) leave no other oscillator to feed.
+
+Two Cross oscillators fed by each other each hear the other a sample late (`crossOther`). At equal depths they then
+stay identical, and either stop dead (depth 15 and 20 at key 36, 0 Hz) or hunt over their saw's steep edge at a
+quarter or a third of the sample rate (12 and 16 kHz), both as on the Z1. With OSC 2 hearing OSC 1 at once neither
+happened. Where the Z1's pair starts out unequal it runs on in the audio range instead; ours starts equal.
+
+Bank, this and the Cross law (z1ModOsc §8): Sunflower (200) 15 dB loud late to 3, its shape 9.2 to 6.2 dB; Radio Tuning
+(247) shape 12.2 to 5.9; VPM Bass 1 (081) 6.5 to 1.7; Bird Ambience (211) 9.9 to 5.2; Glassy Pad (185) 5.6 to 2.1. Digi
+Glass Vibe (143), a Comb into a Resonance inside a feedback loop, went from 2 dB loud late to 7 quiet.
+

@@ -46,9 +46,9 @@ typedef struct {
 typedef struct {
     int32_t inc;            // the oscillator's step, a cycle being 2^32
     int32_t depth;
-    int32_t edge;           // Sync: how the reset softens, from the master's last sample
+    int32_t edge;           // Sync, notes §12: how a cycle's start softens, from the master's last sample
     int32_t fade;           // Sync: and from the slave's phase
-    int32_t sawEdge;        // notes §7, §8: the Standard oscillator's Edge word at this pitch
+    int32_t sawEdge;        // notes §7, §13: the Saw carrier's Edge word
     double  perHz;          // notes §8: the phase step (a cycle being 2) of one hertz
     int     type, input, ringCarrier, crossCarrier, slaveWave, ringType;
 } tZ1ModOscWords;
@@ -68,9 +68,9 @@ typedef struct {
     bool    started;
 } tZ1ModOsc;
 
-// notes §2: increment is the step a sample with a cycle running -1..1, note its pitch as a MIDI note; egValue and
+// notes §2: increment is the step a sample with a cycle running -1..1, note its pitch as a MIDI note, masterNote that of what a Sync follows (§12); egValue and
 // sourceValue are the depth's modulators, 15-bit signed
-tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * sound, double increment, double note, int32_t egValue, int32_t sourceValue);
+tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * sound, double increment, double note, double masterNote, int32_t egValue, int32_t sourceValue);
 
 // notes §1: one sample, -1..1
 double z1_mod_osc_fixed(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOscInputs * in);

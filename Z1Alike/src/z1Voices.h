@@ -103,6 +103,7 @@ typedef struct {
     double           lastFiltered;                          // modOsc notes §4: the voice's last filtered sample, MOD's F.B.
     double           lastF1, lastF2;                        // vpmOsc notes §10: each filter's last sample, a VPM modulator's input
     double           vpmOther;                              // vpmOsc notes §6: OSC 2's last sample, for OSC 1
+    double           crossOther;                            // and OSC 1's, for a Cross fed by a Cross (notes §74)
     double           shaped[2];                             // notes §29: each wave shaper's last output
     double           stageLow, stageBand, peqX[2], peqY[2]; // notes §60: the model stages' high-pass and peaking band,
     double           shelfX, shelfY, boostLp;               // the Pluck's Low EQ and Low Boost

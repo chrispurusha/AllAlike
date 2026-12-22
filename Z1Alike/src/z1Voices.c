@@ -106,7 +106,12 @@ static double clamp_word(double x) {
 #define BOOST_CORNER        (8200.0)   // through a one-pole at this corner
 #define VPM_OUT_GAIN        (0.708)    // notes §45: -3 dB, the Z1's VPM against the Prophecy's
 #define RESON_HEADROOM      (16.0)     // notes §56: the Resonance oscillator passes the shapers' word this far down
-#define ORGAN_TO_RESON      (0.5)      // z1ResonOsc notes §2: an Organ reaches the other oscillator's Resonance input at half
+#define HANDED_CROSS        (2.0)      // notes §74
+#define HANDED_VPM          (1.49)
+#define HANDED_ORGAN        (0.5)
+#define HANDED_EPIANO       (0.335)
+#define HANDED_COMB         (0.30)
+#define HANDED_RESON        (0.22)
 #define COMB_HEADROOM       (256.0)    // notes §56: and the Comb
 
 typedef struct {
@@ -1176,6 +1181,7 @@ static void models_from_silence(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice 
     }
 
     vc->vpmOther     = 0.0;
+    vc->crossOther   = 0.0;
     z1_reed_osc_reset(&vc->reed);
     z1_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
     z1_bowed_osc_reset(&vc->bowed);   // z1BowedOsc notes §2: likewise bowed on
@@ -1227,6 +1233,7 @@ static void oscs_restart(tZ1Voices * v, tZ1Voice * vc, uint32_t k) {
     }
 
     vc->vpmOther   = 0.0;
+    vc->crossOther = 0.0;
     vc->oscRestart = true;
 }
 
@@ -1695,9 +1702,23 @@ static double osc_headroom(const tZ1Sound * sound, int c) {   // notes §56: how
     return sound->resonOn[c] ? RESON_HEADROOM : ((sound->bowedOn && (c == 0)) ? Z1_BOWED_HEADROOM : ((sound->pluckOn && (c == 0)) ? Z1_PLUCK_HEADROOM : (sound->combOn[c] ? COMB_HEADROOM : ((sound->modOn[c] && (sound->mod[c].type == 0)) ? Z1_MOD_RING_HEADROOM : 1.0))));
 }
 
+// notes §74: how strongly each oscillator type reaches the other's input, against how loud it sounds
+static double osc_handed(const tZ1Sound * sound, int c) {
+    if (sound->modOn[c]) {
+        return (sound->mod[c].type == 1) ? HANDED_CROSS : 1.0;
+    }
+    return sound->combOn[c] ? HANDED_COMB : (sound->vpmOn[c] ? HANDED_VPM : (sound->resonOn[c] ? HANDED_RESON : (sound->organOn[c] ? HANDED_ORGAN : (sound->epianoOn[c] ? HANDED_EPIANO : 1.0))));
+}
+
+static bool is_cross(const tZ1Sound * sound, int c) {
+    return sound->modOn[c] && (sound->mod[c].type == 1);
+}
+
 // notes §56: the other oscillator as an input, at its own level - a Ring, Comb or Resonance restored from its headroom
 static double other_osc(const tZ1Voice * vc, const tZ1Sound * sound, int o, const double * wave) {
-    return ((o == 0) ? vc->vpmOther : wave[0]) * osc_headroom(sound, 1 - o);
+    double osc1 = (is_cross(sound, 0) && is_cross(sound, 1)) ? vc->crossOther : wave[0];   // notes §74: two Cross oscillators each hear the other a sample late
+
+    return ((o == 0) ? vc->vpmOther : osc1) * osc_headroom(sound, 1 - o) * osc_handed(sound, 1 - o);
 }
 
 // vpmOsc notes §10: the modulator's input - the other oscillator, the Sub, or a filter's last sample
@@ -1994,9 +2015,10 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
         }
 
         for (int c = 0; c < 2; c++) {
-            double modNote = 60.0 + (12.0 * log2(vc->increment[c] * v->rate / (2.0 * MIDDLE_C_HZ)));
+            double master  = (sound->mod[c].input == 0) ? vc->increment[1 - c] : ((sound->mod[c].input == 3) ? vc->subIncrement : vc->increment[c]);   // modOsc notes §12
+            double perNote = v->rate / (2.0 * MIDDLE_C_HZ);
 
-            modWords[c] = z1_mod_osc_words(&sound->mod[c], vc->increment[c], modNote, mod_source(vc, sound, sound->mod[c].depthEg),
+            modWords[c] = z1_mod_osc_words(&sound->mod[c], vc->increment[c], 60.0 + (12.0 * log2(vc->increment[c] * perNote)), 60.0 + (12.0 * log2(fmax(master, 1e-9) * perNote)), mod_source(vc, sound, sound->mod[c].depthEg),
                                            mod_source(vc, sound, sound->mod[c].depthSource));
         }
 
@@ -2060,12 +2082,12 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                     tZ1ModOscInputs in = {other_osc(vc, sound, o, wave), osc_phase(vc, sound, 1 - o, v->fixedPoint), vc->lastFiltered, noiseNow, subNow, subPhase};
 
                     wave[o] = v->fixedPoint ? z1_mod_osc_fixed(&vc->mod[o], &modWords[o], &in) : z1_mod_osc_float(&vc->mod[o], &modWords[o], &in);
-                } else if ((o < 2) && sound->organOn[o]) {                                                                                                                                          // z1OrganOsc notes §1
+                } else if ((o < 2) && sound->organOn[o]) {                                                                                          // z1OrganOsc notes §1
                     wave[o] = z1_organ_osc_next(&vc->organ[o], &organWords[o]);
-                } else if ((o < 2) && sound->epianoOn[o] && !((o == 1) && (sound->brassOn || sound->pluckOn || sound->reedOn || sound->bowedOn))) {                                                 // z1EPianoOsc notes §1; notes §44
+                } else if ((o < 2) && sound->epianoOn[o] && !((o == 1) && (sound->brassOn || sound->pluckOn || sound->reedOn || sound->bowedOn))) { // z1EPianoOsc notes §1; notes §44
                     wave[o] = z1_epiano_osc_next(&vc->epiano[o], &epianoWords[o]);
-                } else if ((o < 2) && sound->resonOn[o]) {                                                                                                                                          // z1ResonOsc notes §1
-                    tZ1ResonOscInputs in = {subNow, noiseNow, vc->lastFiltered, ((o == 0) ? vc->vpmOther : wave[0]) * osc_headroom(sound, 1 - o) * (sound->organOn[1 - o] ? ORGAN_TO_RESON : 1.0)}; // z1ResonOsc notes §2: OSC 1 hears OSC 2 a sample late
+                } else if ((o < 2) && sound->resonOn[o]) {                                                                                          // z1ResonOsc notes §1
+                    tZ1ResonOscInputs in = {subNow, noiseNow, vc->lastFiltered, other_osc(vc, sound, o, wave)};                                     // z1ResonOsc notes §2: OSC 1 hears OSC 2 a sample late
 
                     wave[o] = z1_reson_osc_next(&vc->reson[o], &resonWords[o], &in) / RESON_HEADROOM;
                 } else if ((o < 2) && sound->vpmOn[o]) {   // vpmOsc notes §6: at the host's rate; OSC 1 hears OSC 2 a sample late
@@ -2180,6 +2202,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             mix2            += (into[0] * oscLevel2[0]) + (into[1] * oscLevel2[1]);
 
             vc->vpmOther     = wave[1];
+            vc->crossOther   = wave[0];
 
             mix             += subLevel * subNow;
             mix2            += subLevel2 * subNow;
