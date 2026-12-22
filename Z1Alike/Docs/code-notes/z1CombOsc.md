@@ -139,8 +139,7 @@ within 1 dB.
 
 `NOISE_LEVEL` sets the noise against the input wave. Measured at keys 48-84, Feedback 0, 50, 60, 70 and 90, Noise
 Level 25, 50 and 99: with the filter at Thru within 0.6 dB in every band (2.1 dB with Feedback 70); with the Low
-Pass and Resonance 74 within 0.5-2 dB (z1Voices notes §51 for that filter). Only the Pulse Noise (§13) keeps a white
-noise of its own.
+Pass and Resonance 74 within 0.5-2 dB (z1Voices notes §51 for that filter). The Pulse Noise (§13) is the same noise.
 
 ## §13 Pulse Noise and Impulse (2026-12-17)
 
@@ -156,9 +155,17 @@ High Damp 0, with its own Feedback law:
   cycle of a saw, about 1.3 samples at Width 0 (a single negative sample) and 50 at 99. Its height grows as
   `1 + 2.8 w^4`, scaled by Wave Level. Read off the Z1's output at 192 kHz at Feedback 0, where the comb passes the
   kick through untouched: fitted per Width within 3.4-4.8% of the peak (8% at 99, where the Z1 clips the ramp's end).
-- **Pulse Noise**: white noise under an envelope `1 - u^1.75`, over `2^(2.6 + 8.5 w)` samples (about 6 at Width 0,
-  2200 at 99), its height rising 21 dB along `min(1, w / 0.75)^1.6`, scaled by the mean of Wave Level and Noise
-  Level. The span and the envelope are read off the energy each burst has delivered by a given time, at Feedback 0.
+- **Pulse Noise**: the voice's Noise Generator after its filter (§12) under an envelope `1 - u^1.75`, over `2^(2.6 + 8.5 w)` samples (about 6 at Width 0,
+  2200 at 99), its height rising 21 dB along `min(1, w / 0.75)^1.6`, scaled by Wave Level alone. The span and the envelope are read off the energy each burst has delivered by a given time, at Feedback 0.
+
+Until 2026-12-22 the Pulse Noise was a white noise of its own, started from one seed at every note, and scaled by the
+mean of Wave Level and Noise Level. So every note of Digi Glass Vibe (143) had one and the same harmonic balance, a poor
+one, 7 dB quiet. On the Z1 the burst changes by up to 35 dB with the Noise Generator's filter (its Low Pass at 30, its
+High Pass at 80, with and without Resonance), Noise Level 0 leaves it as it was, Wave Level 50 takes 6 dB off and Wave
+Level 0 silences it. With the generator's own noise the harmonics follow the Z1's under every one of those filters.
+`PULSE_HEIGHT` is set over eight notes a take at Width 50, 75 and 99 and Feedback 0, 60 and 93: the burst's first period
+and the ring from 30 to 90 ms land within 2 dB once the rig's own 2.4 dB is counted, but for Width 50 at Feedback 0
+(5 dB quiet).
 
 With Feedback the ring after an Impulse matches the Z1's period by period: at High Damp 0 its decay is the same at
 every harmonic (0.12 dB a period at Feedback 60), and at High Damp 50 and 99 the decay at each harmonic up to 12 kHz is
@@ -166,8 +173,6 @@ within about 0.3 dB a period of the Z1's (§14). The kicks' levels against the Z
 falls into the noise: within 2-4 dB at every Width and Feedback taken, in both arithmetics.
 
 Not reproduced:
-- A Pulse Noise at Width 99 with Feedback 60 rings 8-10 dB over the Z1's: from Feedback 0 to 60 the Z1's long burst
-  gains about 1 dB, this one 8.
 - A long burst leaves a little low-frequency residue - the sum of its random values - that the output's coupling lets
   down slowly. On the Z1 it is 14 dB under this one at Width 99; it is whatever the draw gives, here and there, and in
   a program with Feedback near 99 it rings on below the note (Chronos Pad, 100-200 Hz).

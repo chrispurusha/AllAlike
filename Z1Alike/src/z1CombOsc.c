@@ -32,7 +32,6 @@
 #define GAIN_SCALE            (0.31)                // notes §11: the input's gain, GAIN_SCALE x cube root of (1 - feedback)
 #define HIGH_DAMP_TOP         (0.94)                // notes §14: 1 - the loop low-pass's centre tap, at High Damp 99, and its curve
 #define HIGH_DAMP_CURVE       (2.25)
-#define NOISE_SEED            (0x2545F491)          // notes §13: where the Pulse Noise starts, away from its quiet run up from 0
 #define COMB_SCALE            (4.0)                 // notes §15: the loop runs this far under its word
 #define WAVE_HEIGHT           (0.0526 / COMB_SCALE) // notes §11: the input wave at Wave Level 99, against the noise
 #define NOISE_LEVEL           (0.25 / COMB_SCALE)   // notes §12
@@ -52,7 +51,7 @@
 #define PULSE_RISE            (21.0)                // notes §13: its height from Width 0 to PULSE_RISE_END, dB, along (w / PULSE_RISE_END)^PULSE_RISE_CURVE
 #define PULSE_RISE_CURVE      (1.6)
 #define PULSE_RISE_END        (0.75)
-#define PULSE_HEIGHT          (0.15 / COMB_SCALE)  // from Width 75 up
+#define PULSE_HEIGHT          (0.19 / COMB_SCALE)  // from Width 75 up
 #define LINE_MASK             (Z1_COMB_LINE - 1)
 #define M52                   ((int64_t)0xFFFFFFFFFFFFF)
 #define ACC_TOP               ((int64_t)0x7FFFFFFFFFFF)
@@ -119,7 +118,7 @@ tZ1CombOscWords z1_comb_osc_words(const tZ1CombOscSound * s, double increment, d
     w.lpfCentre  = word(1.0 - (2.0 * outer));
     w.kick       = (s->input == 5)                                                       // notes §13
                    ? word(IMPULSE_HEIGHT * level * (dial(s->waveLevel) / 99.0) * (1.0 + (IMPULSE_RISE * pow(width, 4.0))))
-                   : word(PULSE_HEIGHT * 0.5 * level * ((dial(s->waveLevel) + dial(s->noiseLevel)) / 99.0) * pow(10.0, -PULSE_RISE * (1.0 - pow(opened, PULSE_RISE_CURVE)) / 20.0));
+                   : word(PULSE_HEIGHT * level * (dial(s->waveLevel) / 99.0) * pow(10.0, -PULSE_RISE * (1.0 - pow(opened, PULSE_RISE_CURVE)) / 20.0));
     w.kickSpan   = fmax(1.0, scale * ((s->input == 5) ? impulse : pulse));
     w.kickLength = (int32_t)ceil(w.kickSpan);
     w.input      = (s->input < 0) ? 0 : ((s->input > 5) ? 5 : s->input);
@@ -166,10 +165,6 @@ static int64_t from24(int32_t d) {   // a 24-bit sample loaded into the accumula
     return (int64_t)d * ((int64_t)1 << 24);
 }
 
-static void next_noise(tZ1CombOsc * o) {   // notes §13: the Pulse Noise's own white noise
-    o->lcg = wrap((int64_t)o->lcg * 5 + 1);
-}
-
 typedef struct {
     int32_t k, minusK, outer, centre;
 } tStage;
@@ -210,7 +205,6 @@ static double source(const tZ1CombOscWords * w, const tZ1CombOscInputs * in) {  
 double z1_comb_osc_fixed(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1CombOscInputs * in) {
     start(o, w);
 
-    next_noise(o);
     int64_t  m     = times(w->length, LENGTH_RATE) + times(o->length, ONE - LENGTH_RATE);
 
     o->feedback     = high(times(w->feedback, FEEDBACK_RATE) + times(o->feedback, ONE - FEEDBACK_RATE), 0);
@@ -229,8 +223,8 @@ double z1_comb_osc_fixed(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1Com
     o->kickLeft     = o->armed ? w->kickLength : o->kickLeft;
     o->armed        = false;
 
-    if (w->input >= 4) {                                                                                                                                                  // notes §13: a Pulse Noise or an Impulse when the note starts, then nothing
-        excite       = (o->kickLeft > 0) ? sample24(times24(w->kick, to24(kick_shape(o, w) * ((w->input == 4) ? (o->lcg / Q31) : 1.0))) * ((w->input == 4) ? 2 : 1)) : 0; // notes §13: the noise before its colour
+    if (w->input >= 4) {                                                                                                                                             // notes §13: a Pulse Noise or an Impulse when the note starts, then nothing
+        excite       = (o->kickLeft > 0) ? sample24(times24(w->kick, to24(kick_shape(o, w) * ((w->input == 4) ? in->noise : 1.0))) * ((w->input == 4) ? 2 : 1)) : 0; // notes §13: the noise before its colour
         o->kickLeft -= (o->kickLeft > 0) ? 1 : 0;
     } else {
         excite = sample24(times24(w->waveLevel, to24(source(w, in))) + times24(w->noiseLevel, to24(in->noise)));   // notes §12
@@ -271,7 +265,6 @@ double z1_comb_osc_float(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1Com
     double   feedbackRate = FEEDBACK_RATE / Q31;
     double   lengthRate   = LENGTH_RATE / Q31;
 
-    next_noise(o);
     o->ffeedback    += feedbackRate * ((w->feedback / Q31) - o->ffeedback);
     o->flength      += lengthRate * ((w->length / 65536.0) - o->flength);
 
@@ -293,7 +286,7 @@ double z1_comb_osc_float(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1Com
     o->armed         = false;
 
     if (w->input >= 4) {   // notes §13
-        excite       = (o->kickLeft > 0) ? clip1(((w->input == 4) ? 2.0 * (o->lcg / Q31) : 1.0) * (w->kick / Q31) * kick_shape(o, w)) : 0.0;
+        excite       = (o->kickLeft > 0) ? clip1(((w->input == 4) ? 2.0 * in->noise : 1.0) * (w->kick / Q31) * kick_shape(o, w)) : 0.0;
         o->kickLeft -= (o->kickLeft > 0) ? 1 : 0;
     } else {
         excite = clip1(((w->waveLevel / Q31) * clip1(source(w, in))) + ((w->noiseLevel / Q31) * clip1(in->noise)));
@@ -313,7 +306,6 @@ double z1_comb_osc_float(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1Com
 
 void z1_comb_osc_reset(tZ1CombOsc * o) {
     memset(o, 0, sizeof(*o));
-    o->lcg = NOISE_SEED;
 }
 
 void z1_comb_osc_trigger(tZ1CombOsc * o) {

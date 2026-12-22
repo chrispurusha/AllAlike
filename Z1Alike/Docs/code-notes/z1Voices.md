@@ -54,7 +54,14 @@ which makes the louder notes quieter instead. Which curve (Soft, Medium or Hard)
 
 ## §11 The noise
 White noise is a 32-bit xorshift (shifts of 13, 17 and 5) over a per-voice seed, scaled to -1..1. The seed is taken
-from the voice clock the first time a voice is started, so two voices, and two notes, never play the same noise. The generator's colour and level are the noise filter's and the mixer's (§32, §51).
+from the voice clock the first time a voice is started, so two notes never play the same noise. The generator's colour and level are the noise filter's and the mixer's (§32, §51).
+
+The voices of one unison note do share it, in pairs (measured on the Z1 2026-12-22, Noise alone): the second voice
+plays the first's noise 2 samples late at 48 kHz, the fourth the third's, the sixth the fifth's. So two voices are 6 dB
+over one low down and cancel at 12 kHz, three are such a pair and a voice of its own, six are three pairs; Detune
+changes nothing. `share_noise()` hands a voice the state of the one before it, and `whiteLag` is the delay. The level
+against one voice is within 0.5 dB of the Z1's in every band to 18 kHz. X Out There (009, 018), two voices of noise
+through a resonant Low Pass, was 6 dB quiet until then; one voice of the same noise always matched.
 
 ## §12
 
@@ -519,6 +526,10 @@ the resonant peaks in the same band within 1 dB. A first fit at Cutoff 99 alone 
 the lower cutoffs a third of an octave dark. Through the filter the noise is 12 dB above THRU on the Z1 and about 1 dB
 less here. The physical models' noise colour (§32) is this filter's word too, so it moves with it.
 
+The generator and its filter run on between notes on the Z1. A voice starting from silence used to begin with the filter
+empty, which a Comb's Pulse Noise, over in a few samples, was too short to survive under a low cutoff: 20 dB quiet at Low
+Pass 30. `noise_filter_fill()` passes 1024 samples through it first.
+
 A High Pass at a high cutoff with the Noise's mixer level at 99 drives Filter 1 past its words here (todo: Filter 1
 headroom), which the Z1 does not; the responses above were taken with the Noise at 50.
 ## §52 A route that moves an intensity
@@ -717,6 +728,12 @@ there, at Pressure EG 70 to 99 and with its LFO, PEQ, shaper and noise each swit
 those takes (keys 12-84), within 1.5 dB rms; the 2nd-order fit was twice as far out. With it, and the types' levels of
 reedOsc notes §10, the reed alone lands within 1 dB from key 12 to 84, where it was 7-17 dB loud below key 48 and 37 at
 key 0.
+
+The Brass passes the same kind of high-pass, at 180 Hz (`BRASS_LOW_CUT`, 2026-12-22): over the types at keys 24-96 ours
+stood 11 dB strong at 60 Hz, 7.6 at 90, 5 at 130, 3 at 270 and 1 at 1 kHz, by frequency and not by key, and with it
+within 2 dB. It comes after the Strength's clip; before it, a Strength of 91 came out 4 dB loud. Aboriginist, which
+plays its Brass two octaves down, was 10 dB loud and is within 0.3 dB, both channels summed (its panning swings each by
+25 dB).
 
 ## §61 The master's phase when the other oscillator is Sync, Cross or Ring (2026-12-17)
 

@@ -41,21 +41,24 @@ static const uint16_t      kCutoffBase[100] = {
 typedef struct {
     double   scale;          // the cutoff against the table
     double   least;          // the lowest cutoff, which modulation stops at; 0 closes the filter
+    double   floor;          // notes §14: or a floor the cutoff bends onto
     double   lift[11];
     uint32_t gain[11], damp[11];
 } tResonanceLaw;
 
-static const tResonanceLaw kFilterLaw       = {
+static const tResonanceLaw kFilterLaw = {
     1.893,// notes §12
+    0.0,
     0.0,
     {1.0000, 1.1097,     1.2235,     1.3372,     1.4469,     1.5435,     1.6367,     1.7092,     1.7621,     1.7939,     1.8036},
     {0x7FFFFFFF,0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0x6CF2175B, 0x2B5F3ECD, 0x08138562},
-    {0xAF3C05E6,0xBEB9591A, 0xCC91C881, 0xD8C41106, 0xE350D434, 0xEBCF523F, 0xF377445F, 0xF9123472, 0xFD065C19, 0xFF559FF3, 0xFFF688E3},
+    {0xAF3C05E6,0xBEB9591A, 0xCC91C881, 0xD8C41106, 0xE350D434, 0xEBCF523F, 0xF377445F, 0xF9123472, 0xFD065C19, 0xFF559FF3, 0xFFEEEA93},
 };
 // notes §13: the noise filter's
-static const tResonanceLaw kNoiseLaw        = {   // z1Voices notes §51
+static const tResonanceLaw kNoiseLaw  = {         // z1Voices notes §51
     1.0,
     14.0,
+    0.0,
     {1.0000,  1.2500,     1.5000,     1.7500,     1.9800,     2.2000,     2.3200,     2.3800,     2.4100,     2.4250,     2.4360},
     {0x74000000,0x74000000, 0x74000000, 0x74000000, 0x74000000, 0x74000000, 0x6A000000, 0x5C000000, 0x44000000, 0x24000000, 0x07840000},
     {0xC3D70A3E,0xD1EB851F, 0xDF000000, 0xEA000000, 0xF3000000, 0xFAE147AE, 0xFD800000, 0xFF000000, 0xFFA00000, 0xFFE00000, 0xFFF2E48F},
@@ -63,12 +66,13 @@ static const tResonanceLaw kNoiseLaw        = {   // z1Voices notes §51
 
 // notes §14: each band of a 2 Band Pass, the Z1's - no lift, a damping that falls faster and a gain that falls with it,
 // over Z1_BAND_LEVEL (the voice puts that back on the two bands' sum)
-static const tResonanceLaw kBandLaw         = {
+static const tResonanceLaw kBandLaw   = {
     1.893 * 1.276,
-    90.0,
-    {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
-    {0x7B439581, 0x6C49BA5E, 0x5AE147AE, 0x478D4FDF, 0x383126E9, 0x2CAC0831, 0x228F5C29, 0x1D70A3D7, 0x149BA5E3, 0x10E56042, 0x0E147AE1},
-    {0xB6C8B439, 0xCB645A1D, 0xDA1CAC08, 0xE954C986, 0xF2786C22, 0xF7F2E48F, 0xFBEDFA44, 0xFE147AE1, 0xFF34D6A1, 0xFFCBE61D, 0xFFF62B6B},
+    0.0,
+    80.0,
+    {1.0,                 1.0,        1.0,        1.0,        1.0,        1.0,        1.0,        1.0,        1.0,        1.0,        1.0},
+    {0x7B439581,   0x6C49BA5E, 0x5AE147AE, 0x478D4FDF, 0x383126E9, 0x2CAC0831, 0x20D4FDF4, 0x195182AA, 0x128F5C29, 0x0DD2F1AA, 0x09FF2E49},
+    {0xB6C8B439,   0xCB645A1D, 0xDA1CAC08, 0xE954C986, 0xF2786C22, 0xF7F2E48F, 0xFBEDFA44, 0xFE76C8B4, 0xFF63199D, 0xFFD42CA9, 0xFFF822BC},
 };
 
 #define CUTOFF_CEILING    (9067.0)              // notes §11: the highest target modulation reaches
@@ -125,6 +129,13 @@ static double word11(const uint32_t * t, double r) {
     return table11(v, r);
 }
 
+static int32_t damping11(const uint32_t * t, double r) {   // notes §12: even steps of ratio between the points
+    int    i = (int)fmin(9.0, floor(r / 10.0));
+    double lo = (double)(int32_t)t[i], hi = (double)(int32_t)t[i + 1];
+
+    return (int32_t)lround(lo * pow(hi / lo, (r - (10.0 * i)) / ((i == 9) ? 9.0 : 10.0)));
+}
+
 // notes §10: a 0..99 level in 32767ths, 50 exactly a half
 static int64_t level16(double v) {
     double l = fmin(99.0, fmax(0.0, v));
@@ -152,14 +163,16 @@ static double cutoff_base(double c) {
 static void set_by_law(tZ1Filter * f, tZ1FilterSet * s, const tResonanceLaw * law, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim) {
     double  top  = (law == &kNoiseLaw) ? NOISE_CEILING : CUTOFF_CEILING;
     double  base = fmin(top, cutoff_base(cutoff + steps)) * pow(2.0, keys / 12.0);   // notes §5, §11, §11a: modulation adds steps through the table to the ceiling; key tracking semitones after
-    base          = fmin(top, fmax(law->least, floor(base)));
+
+    base          = fmax(law->least, floor(base));
+    base          = fmin(top, (law->floor > 0.0) ? pow(pow(fmax(0.0, base), 4.0) + pow(law->floor, 4.0), 0.25) : base);
     double  r    = fmin(99.0, fmax(0.0, resonance));
     int32_t t    = (int32_t)fmin(32767.0, lround(base * law->scale * table11(law->lift, r)));
 
     s->type       = (type < Z1_FILTER_TYPES) ? type : 1;
     s->target     = t << 16;
     s->gainTarget = trimmed_gain((int32_t)lround(word11(law->gain, r)), trim);
-    s->dampTarget = (int32_t)lround(word11(law->damp, r));
+    s->dampTarget = damping11(law->damp, r);
 
     if (t != f->lastTarget) {   // notes §2: the step is set once, from the last target to the new one
         int32_t delta = t - f->lastTarget;

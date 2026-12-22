@@ -73,6 +73,8 @@ high-pass to the takes' harmonics within 2.5 dB RMS. The law before it, 0.1 x th
 damping of -1 at Resonance 0, put the Z1's Brass 8-12 dB hot with its fundamental 20-30 dB too strong; with it the
 harmonic shape is within 3-4 dB RMS at every key and the level within +3 to +7 dB. Checked again 2026-12-22 on the types' own
 values, each Tone take against the Tone 50 one: the law's word is the best fit at every setting.
+The word never goes below 0.001, about where the dial has it at 10: at 0 it let the bore's offset through, and a
+program with its Strength up then clipped one side, 5.6 dB quiet against the Z1, which plays Tone 0 and 9 alike.
 The mute keeps the earlier line from 0x02800000 to 0x0CCC0000.
 
 ## §6 Between notes
@@ -116,6 +118,8 @@ Horn2 and Reed Brass are three times as loud as the rest whatever their values: 
 
 ### Where it stands
 FIXED and FLOAT play the same path. At keys 36, 48, 60, 72 and 84 every type is within 2-6 cents of the Z1 (they were
-up to 54 out), within 5 dB of level, 2 dB in the median, and its first sixteen harmonics are mostly within 5 dB; the
-lowest key's fundamental is 6-9 dB strong, and above 9 kHz the top keys fall 8-18 dB short. A Reed or Brass note soon
-after another is quieter on the Z1 (reedOsc notes §11), which is not modelled.
+up to 54 out), within 5 dB of level, 2 dB in the median, and its first sixteen harmonics are mostly within 5 dB; the lowest keys'
+fundamental, then 6-9 dB strong, is the voice's low cut (z1Voices notes §60), and above 9 kHz the top keys fall 8-18 dB short. A Reed or Brass note soon
+after another is quieter on the Z1 (reedOsc notes §11), which is not modelled. Brass2 is
+slow to start: on the Z1 it is up within 100 ms, here in 200-500 below key 60, whichever of its values is moved by 10;
+no factory program uses it.

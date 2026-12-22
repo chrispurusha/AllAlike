@@ -47,6 +47,7 @@
 #define Z1_LEVEL_ROUTES    (5)
 #define Z1_LFOS            (2)
 #define Z1_MAX_VOICES      (32)
+#define Z1_WHITE_KEPT      (16)   // notes §11: samples of noise kept: 2 at 48 kHz are 8 at 192
 #define Z1_VOLUME_UNITY    (83.2) // voices notes §14: the Volume that plays at unity
 
 // notes §6: how the two filters are put together
@@ -117,6 +118,10 @@ typedef struct {
     double           glideRate;                             // semitones a second, for a straight glide
     double           glideSpan;                             // notes §40a: the whole glide, from where it began; 0 when none
     uint32_t         noiseSeed;
+    uint32_t         whiteSeed;                             // notes §11: the Noise Generator's own, its last samples and how late it plays them
+    float            white[Z1_WHITE_KEPT];
+    uint32_t         whiteAt, whiteLag;
+    bool             noiseCold;                             // notes §51: its filter is to be filled before the note
     double           noiseLow, noiseLast;
     tZ1Env           env[Z1_MOD_ENVS];
     tZ1ModEg         eg[Z1_MOD_EGS];                       // modulators notes: EG 1-4

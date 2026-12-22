@@ -32,8 +32,10 @@
 #define VELOCITY_FLOOR      (0.0157)
 #define VELOCITY_RANGE      (0.98)
 #define RING_GAIN           (2.0)
-#define NOISE_THRU          (0.25)      // notes §51: the noise around its filter against through it
-#define GLIDE_AT_64         (0.183)     // voices notes §12
+#define NOISE_LAG           (2.0 / 48000.0) // notes §11: how late a unison pair's second voice plays their noise
+#define NOISE_FILL          (1024)          // notes §51: samples the noise filter takes in before a note from silence
+#define NOISE_THRU          (0.25)          // notes §51: the noise around its filter against through it
+#define GLIDE_AT_64         (0.183)         // voices notes §12
 #define GLIDE_DOUBLING      (11.2)
 #define GLIDE_CURVE         (0.41)
 #define GLIDE_LANDING       (2.5)
@@ -97,6 +99,7 @@ static double clamp_word(double x) {
 #define REED_FLOOR_CLIP     (2048.0)   // and its CLIP table's word at 0, of 32768
 #define BRASS_STRENGTH      (8.6)      // notes §60: the Brass's Strength, its gain at 99 less one
 #define REED_LOW_CUT        (168.6)    // notes §60: Hz, the Reed's first-order high-pass
+#define BRASS_LOW_CUT       (180.0)    // the Brass's
 #define PICKUP_DELAY        (0.144e-3) // notes §60: the Pluck's pickup, a difference across this many seconds,
 #define PICKUP_GAIN         (1.82)     // at this gain
 #define PICKUP_COMB_SPAN    (384.0)    // notes §60: its Position, a comb this many samples at 48 kHz longer at 99,
@@ -236,7 +239,7 @@ static void modulators_gate(tZ1Voice * vc, const tZ1Sound * sound, bool on) {
 static void reset_more_filters(tZ1Voice * vc) {
     z1_filter_reset(&vc->bandFilter[0]);
     z1_filter_reset(&vc->bandFilter[1]);
-    z1_filter_reset(&vc->noiseFilter);
+    vc->noiseCold = true;
 }
 
 static double level_fraction(double v);
@@ -474,9 +477,9 @@ static tStageWords stage_words(const tZ1Voice * vc, const tZ1Sound * sound, doub
         return w;
     }
 
-    if (sound->reedOn) {   // notes §60: every Reed passes a first-order high-pass, whatever its HPF
+    if (sound->reedOn || sound->brassOn) {   // notes §60: every Reed and Brass passes a first-order high-pass, whatever its settings
         w.lowOn = true;
-        w.lowA  = 1.0 / (1.0 + (2.0 * M_PI * REED_LOW_CUT / rate));
+        w.lowA  = 1.0 / (1.0 + (2.0 * M_PI * (sound->reedOn ? REED_LOW_CUT : BRASS_LOW_CUT) / rate));
     }
 
     if (sound->reedOn && (m->hpfFc > 0.0)) {   // notes §60: the coefficient is the setting cubed, at 48 kHz
@@ -1057,6 +1060,19 @@ static void unison_phase(tZ1Voices * v, tZ1Voice * vc, uint32_t k) {
     vc->sub.fphase = (double)vc->sub.phase / 2147483648.0;
 }
 
+// notes §11: a note's second, fourth and sixth unison voices play the noise of the one before, a little late
+static void share_noise(const tZ1Voices * v, tZ1Voice * vc, const tZ1Voice * before, uint32_t k) {
+    if ((k & 1u) && (before != NULL)) {
+        vc->whiteSeed = before->whiteSeed;
+        vc->whiteAt   = before->whiteAt;
+        vc->whiteLag  = (uint32_t)lround(fmin(Z1_WHITE_KEPT - 1, NOISE_LAG * v->rate));
+        memcpy(vc->white, before->white, sizeof(vc->white));
+        return;
+    }
+    vc->whiteLag  = 0;
+    vc->whiteSeed = vc->whiteSeed ? vc->whiteSeed : (uint32_t)(((v->clock + 1) * 2654435761u) | 1u);
+}
+
 static void models_from_silence(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc, uint32_t k);
 static void oscs_restart(tZ1Voices * v, tZ1Voice * vc, uint32_t k);
 static void oscs_run_on(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc);
@@ -1077,6 +1093,7 @@ static void mono_voice(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc, uin
     }
     vc->active      = true;
     vc->gate        = true;
+    share_noise(v, vc, (k > 0) ? (vc - 1) : NULL, k);
     start_glide(v, sound, vc, note, over, velocity);   // notes §12a: from the note it was on, so before taking the new one
     vc->note        = note;
 
@@ -1285,12 +1302,13 @@ static void voice_gate_on(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc, 
     }
 }
 
-// notes §65, §59: one voice of a poly note, the k-th of its n unison voices
-static void poly_voice(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * pick, const tZ1Voice * first, uint8_t note, float velocity, uint32_t k, uint32_t n) {
+// notes §65, §59: one voice of a poly note, the k-th of its n unison voices; first and before are its first and the one before
+static void poly_voice(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * pick, const tZ1Voice * first, const tZ1Voice * before, uint8_t note, float velocity, uint32_t k, uint32_t n) {
     bool fromSilence = voice_silent(pick);   // notes §46: before this note wakes it
 
     pick->active      = true;
     pick->gate        = true;
+    share_noise(v, pick, before, k);
     start_glide(v, sound, pick, note, false, velocity);
     pick->note        = note;    // notes §12a: after the glide has read the note it was on
     pick->velocity    = velocity;
@@ -1356,10 +1374,10 @@ void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, floa
     v->heldCount = 0;
 
     // notes §65, §59: Piano restarts the key's own voices, Stack lets them go and takes others; else free voices; else the oldest
-    uint32_t   n     = unison_count(v, sound, note);
-    uint32_t   own   = 0;
+    uint32_t   n   = unison_count(v, sound, note);
+    uint32_t   own = 0;
     tZ1Voice * keep[Z1_MAX_VOICES];
-    tZ1Voice * first = NULL;
+    tZ1Voice * first = NULL, * before = NULL;
 
     n            = (n < v->limit) ? n : v->limit;
 
@@ -1385,8 +1403,9 @@ void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, floa
         if (pick == NULL) {
             pick = steal_voice(v);   // notes §59b
         }
-        poly_voice(v, sound, pick, first, note, velocity, k, n);
-        first = (first == NULL) ? pick : first;
+        poly_voice(v, sound, pick, first, before, note, velocity, k, n);
+        first  = (first == NULL) ? pick : first;
+        before = pick;
     }
 }
 
@@ -1519,13 +1538,9 @@ static double smooth_advance(tZ1Smooth * s, uint32_t frames) {
 
 // voices notes §11: white noise in -1..1
 static double next_white(tZ1Voice * vc) {
-    uint32_t x = vc->noiseSeed;
-
-    x            ^= x << 13;
-    x            ^= x >> 17;
-    x            ^= x << 5;
-    vc->noiseSeed = x;
-    return ((double)x / 2147483648.0) - 1.0;
+    vc->whiteAt            = (vc->whiteAt + 1) % Z1_WHITE_KEPT;
+    vc->white[vc->whiteAt] = (float)next_random(&vc->whiteSeed);
+    return vc->white[(vc->whiteAt + Z1_WHITE_KEPT - vc->whiteLag) % Z1_WHITE_KEPT];
 }
 
 // notes §32: how much of the noise's range the oscillators that take it in hear, as the DSP's one-pole word
@@ -1539,6 +1554,17 @@ static void noise_filter_set(tZ1Voice * vc, const tZ1Sound * sound) {
     double                 steps = route_value(vc, sound, &n->mod[0]) + route_value(vc, sound, &n->mod[1]);
 
     z1_filter_set_noise(&vc->noiseFilter, &vc->noiseSet, n->type, sound->noiseLpf, steps, n->resonance, n->trim);
+}
+
+// notes §51: the generator runs on between notes, so a note finds its filter full; the note's own noise is not used up
+static void noise_filter_fill(tZ1Voice * vc, bool fixedPoint) {
+    uint32_t seed = vc->whiteSeed;
+
+    for (int i = 0; vc->noiseCold && (i < NOISE_FILL) && (vc->noiseSet.type != 0); i++) {
+        (void)z1_filter_process(&vc->noiseFilter, &vc->noiseSet, next_random(&seed), fixedPoint);
+    }
+
+    vc->noiseCold = false;
 }
 
 static double next_noise(tZ1Voice * vc, bool fixedPoint) {
@@ -1812,6 +1838,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             }
 
             noise_filter_set(vc, sound);   // notes §51
+            noise_filter_fill(vc, v->fixedPoint);
 
             for (int k = 0; k < 2; k++) {   // notes §24
                 vc->ampTarget[k] = amp_target(vc, sound, &sound->amp[k]);

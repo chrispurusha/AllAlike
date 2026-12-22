@@ -70,7 +70,7 @@ typedef struct {
 
 // One oscillator's running state, for both arithmetics (notes §1)
 typedef struct {
-    int32_t  lcg, feedback, length, phase, kickLeft;
+    int32_t  feedback, length, phase, kickLeft;
     int32_t  allpassA[2], allpassB[2];   // the last two outputs of each comb's interpolator
     int32_t  lineA[Z1_COMB_LINE], lineB[Z1_COMB_LINE];
     double   ffeedback, flength, fphase;

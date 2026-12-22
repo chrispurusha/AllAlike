@@ -31,6 +31,7 @@
 #define ZONE_JUMP        (0.08)       // notes §3: a length this much off the last note's is another partial
 #define NOISE_TOP        (0x40000000) // notes §5: the noise at 99, against the pressure
 #define TONE_TOP         (1.07)       // notes §5: the open bell's word at Tone 99, the dial cubed
+#define TONE_LEAST       (0.001)      // notes §5: and its least, which keeps the bore's offset out
 #define DAMPING_TOP      (0.885)      // notes §5: the bell's damping at Resonance 0
 #define MUTE_FLOOR       (0x02800000)
 #define MUTE_TOP         (0x0CCC0000)
@@ -146,7 +147,7 @@ tZ1BrassOscWords z1_brass_osc_words(const tZ1BrassOsc * o, const tZ1BrassOscSoun
     w.breath      = word(blown);
     w.noise       = (int32_t)round(NOISE_TOP * level(s->noiseLevel));   // notes §5
     w.lip         = word(lip);
-    w.bellFilter  = s->bellType ? (int32_t)round(MUTE_FLOOR + ((MUTE_TOP - MUTE_FLOOR) * level(s->bellTone))) : word(TONE_TOP * pow(level(s->bellTone), 3.0));
+    w.bellFilter  = s->bellType ? (int32_t)round(MUTE_FLOOR + ((MUTE_TOP - MUTE_FLOOR) * level(s->bellTone))) : word(fmax(TONE_LEAST, TONE_TOP * pow(level(s->bellTone), 3.0)));
     w.bellDamping = word(-DAMPING_TOP * (1.0 - (DAMPING_SPAN * level(s->bellResonance))));
     w.bellTap     = s->bellType ? 0x6A000000 : 0x69000000;              // notes §5: the bell filter's band-pass, or its high-pass
     w.noiseLpf    = noiseLpf;

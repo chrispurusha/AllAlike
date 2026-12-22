@@ -110,7 +110,14 @@ within 0.02-0.15 dB, with:
 - the input gain the Prophecy's up to 70, then 1.4 dB lower at 80 and 2.5 dB lower at 90; -24.0 dB at 99.
 With these the plug-in gives the Z1's coefficients within 1%, its damping within 3% and its level within 1 dB, except
 the content above about 15 kHz (HPF/BPF at Cutoff 99, a resonance there), which is the oscillator's and the output's,
-not the filter's. Filter 2 runs the same code and was checked the same way (Cutoff 20, 50, 80 at Resonance 0, 50,
+not the filter's.
+
+The damping between those points runs in even steps of ratio, and its value at 99 is 1.80 times the one those fits gave
+(2026-12-22): a saw's harmonics hardly show how sharp the top is, so the ring was timed instead, noise cut off at once
+and the filter left sounding. At Cutoff 30 and Resonance 90, 95 and 99 the Z1 falls 78, 21 and 7.4 dB a second; ours
+fell 73, 35 and 4.1, now 73, 20.5 and 7.4. LPF, HPF and BPF ring alike.
+
+Filter 2 runs the same code and was checked the same way (Cutoff 20, 50, 80 at Resonance 0, 50,
 90, through PARA and Amp 2): within 0.5% of the Z1's coefficients and its gain.
 
 ## §13. The noise filter's own law
@@ -132,9 +139,16 @@ through Filter 1, band A alone (band B's Input Trim at 0), band B alone and both
 - damps less at every Resonance, more so as it rises (0.57 of full at 0, 0.11 at 50, 0.016 at 80);
 - takes an input gain that falls with Resonance from the first step, to about a tenth at 99; the two bands' sum is
   then raised by `Z1_BAND_LEVEL` (1.2), the level of a band at Resonance 0 against the BPF's;
-- never goes below 90 of the table (about Cutoff 18), where the BPF closes at 0.
+- does not close: its cutoff bends onto a floor of 80 of the table, (c^4 + 80^4)^(1/4), where the BPF closes at 0. The
+  Z1's band peaks at 100, 123 and 185 Hz at Cutoff 15, 22 and 30; a hard stop at 90 gave 112, 115 and 184.
 The bands, A, B and both, land within about 1 dB of the Z1 in level and shape (rms 0.4-2.2 dB over the passband) from
-Cutoff 15 to 65 at Resonance 0 to 70, at Input Trim 45 as at 99. At Resonance 85 and 99 the level holds within 2.5 dB but
-the shape at low cutoffs (Cutoff 30) does not: the Z1's band there is broader than any SVF fits. The plain BPF is
-unchanged. Over the 15 factory programs using a 2 Band Pass, the summed gap at key 60 falls from 174 to 144 dB.
+Cutoff 15 to 65 at Resonance 0 to 99, at Input Trim 45 as at 99.
+
+The damping and gain from Resonance 60 up are from 2026-12-22. Fitted to two seconds of noise they had come out too
+sharp and too loud, and the Z1's band at 85 and 99 had looked broader than this structure allows: at those settings the
+filter has not settled in the time, so the peak's width in such a take means nothing. Timed by its ring after the noise
+stops, band A falls 48, 25.5, 9.6, 5.6 and 2.4 dB a second at Resonance 80, 85, 92, 95 and 99 (Cutoff 30), and in
+proportion to the cutoff from 22 to 65; ours within 10%. The gain is set by the skirts, which settle at once.
+
+Over the 15 factory programs using a 2 Band Pass, the summed gap at key 60 falls from 174 to 144 dB.
 
