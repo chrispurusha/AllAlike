@@ -195,6 +195,10 @@ bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]) {
 // notes §2
 #define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager" // under $HOME
 #define PRESETS_FOLDER    "Library/Application Support/VoyAlike"                         // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/VoyAlike"
+#endif
 #define PRESETS_FILE      "sounds.syx"                                                   // notes §2: presets.syx held the Pulse 2's format, which loses most of a sound
 #define VOICES_FILE       "voices.txt"                                                   // beside presets.syx
 
@@ -309,7 +313,7 @@ const char * vy_patch_sounds_folder(void) {
     return folder;
 }
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/VoyAlike.syx at the top of the drive, else Content/ in the plug-in's own folder

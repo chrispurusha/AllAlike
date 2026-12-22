@@ -22,7 +22,7 @@ they are shown and saved now, and come alive as each part is built.
 ## 3. Hand-edited since the generator fell behind
 `tools/gen_params.py` has not kept up: Same Note, Headroom, Aftertouch, Receive CCs, the GLOBAL page's sections and
 Osc Reset are in `p2Params.c/.h` only, so rerunning it would lose them. Until it is brought up to date, edit the
-output by hand, and append new ids after the last (`kP2ParamOscReset`, 2026-12-19, is after the CC In rows).
+output by hand, and append new ids after the last (`kP2ParamDriveFade`, 2026-12-22, after Osc Reset and the CC In rows).
 
 ## 4. Osc Reset (2026-12-19)
 OFF / ON, OFF by default, a list like Hiss and Thump: a new note starts the oscillators at fixed phases (p2Plugin

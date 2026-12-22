@@ -253,6 +253,8 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "even with the oscillators silent, larger at higher Volume and with a fast amp attack (a slow attack turns "
     "it into a dip). Off leaves only the sound itself - for a sound that will be layered, or a mix whose low end "
     "the bump would crowd.\n\n"
+    "Drive Fade (on by default): with a drive curve on, the Pulse 2 turns its output down as the filter closes, so a "
+    "dark sound can fade out on low notes. Off keeps it sounding.\n\n"
     "Same Note (with Voices above 1): Piano, the default, gives a key struck again its own voice back, as a piano's "
     "damper does - the better choice with a sustain pedal, where repeated notes would otherwise pile up and use every "
     "voice. Stack lets each strike ring on and takes another voice.\n\n"

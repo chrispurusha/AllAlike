@@ -1,7 +1,7 @@
 # AllAlike
 
 Reproductions of synthesizers, drum machines and their effects, and a sample player, as VST3 and Audio Unit plug-ins
-for macOS and Windows, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
+for macOS, Windows and (experimentally) Linux, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
 
 **This page describes the code in this repository as it stands (2026-12-21), which is usually ahead of the latest
@@ -158,15 +158,21 @@ cd AllAlike/Pulse2Alike && ./do-plugin
 Each plug-in builds and releases on its own, from its own folder. See
 [SynthLib's build notes](https://github.com/chrispurusha/SynthLib/blob/main/Docs/build.md) for what it needs.
 
+Windows and Linux VST3s are cross-built on the Mac: `tools/do-windows-plugin all` (llvm-mingw), and
+`../SynthLib/tools/do-linux-plugin Pulse2Alike` (zig), which takes any of the folders here.
+
 ## Releases
 
 Every plug-in carries AllAlike's own version, from the `VERSION` file here: a build (`./do-plugin`, `./do-plugins`,
 the Windows scripts) reads it unless a version is given. Change it there, once, for a new version.
 
-`./do-release` builds every plug-in into one `.dmg`, `AllAlike-<version>.dmg`, then the same for Windows into one `AllAlike-<version>-windows.zip` (an `x64` and an `arm64` folder of VST3s; `./do-release-windows` alone builds just that), tagged `V<version>`, with the same arguments.
+`./do-release` builds every plug-in into one `.dmg`, `AllAlike-<version>.dmg`, then the same for Windows into one `AllAlike-<version>-windows.zip` (an `x64` and an `arm64` folder of VST3s; `./do-release-windows` alone builds just that), then for Linux into one
+`AllAlike-<version>-linux.tar.gz` (VST3s, each bundle holding x86_64 and aarch64; `./do-release-linux` alone builds just
+that, `ALLALIKE_RELEASE_SKIP_LINUX=1` leaves it out), tagged `V<version>`, with the same arguments. The Linux synths keep
+their presets and settings in `~/.config/<plug-in>`.
 
 **Updating Sn2Alike from 1.0.9 or earlier:** its parameters have moved, so load the preset again in each project. This and what
-to expect from each plug-in: [Docs/release-expectations.txt](Docs/release-expectations.txt), which both `Read Me First.txt`s
-include - edit it for each release.
+to expect from each plug-in: [Docs/release-expectations.txt](Docs/release-expectations.txt), which every `Read Me First.txt`
+includes - edit it for each release.
 
 GPLv3. See [LICENSE](LICENSE).

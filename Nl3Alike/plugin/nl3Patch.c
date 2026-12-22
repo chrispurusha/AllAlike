@@ -30,6 +30,10 @@
 
 #define SOUNDS_FOLDER       "Library/Mobile Documents/com~apple~CloudDocs/Patches/Nord Lead 3"  // under $HOME
 #define PRESETS_FOLDER      "Library/Application Support/Nl3Alike"                              // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/Nl3Alike"
+#endif
 #define PRESETS_FILE        "Presets.syx"
 
 // notes §1: one message
@@ -416,7 +420,7 @@ static int by_name(const void * a, const void * b) {
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/Nl3Alike.syx at the top of the drive, else Content/ in the plug-in's own folder

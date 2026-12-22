@@ -1,0 +1,75 @@
+#!/bin/zsh
+#
+# do-release-linux - builds every plug-in ./do-release ships, as VST3, for a Linux release, on this Mac, and packs it for GitHub.
+#
+#   ./do-release-linux beta|patch|minor|major|final   as ./do-release, from the newest tag
+#   ./do-release-linux 0.9.0-rc1                      a version as given; none reuses the newest tag
+#   ./do-release-linux beta ~/tmp                     into a different directory (default: the Desktop)
+#
+# Writes ONE .tar.gz, AllAlike-<version>-linux.tar.gz: the plug-ins (both architectures in each
+# bundle), "Read Me First.txt", LICENSE.txt and Licences/. The plug-ins and their lines are do-release-windows's list.
+# ./do-release runs this after the Windows .zip. Never creates or pushes the tag. Needs zig and the Linux sysroot
+# (../SynthLib/Docs/build.md, "Linux"); the version, checks and packing are ../SynthLib/tools/releaseLinux.zsh.
+
+set -e
+cd ${0:a:h}
+source ../SynthLib/tools/releaseLinux.zsh
+
+release_begin AllAlike "$@"
+
+# name|one line for the Read Me, read from do-release-windows so the two cannot drift
+eval "$(sed -n '/^PRODUCTS=(/,/^)/p' do-release-windows)"
+NAMES=(${PRODUCTS%%|*})
+(( ${#NAMES} > 0 )) || release_error "no plug-ins found in do-release-windows"
+release_plugins $NAMES
+release_plugin_licences
+cp LICENSE "$STAGE/$ARCHIVE/LICENSE.txt"
+
+LIST=""
+for entry in $PRODUCTS; do LIST+="    ${entry%%|*}: ${entry#*|}"$'\n'; done
+
+release_read_me <<EOF
+AllAlike $VERSION_CLEAN for Linux (experimental)
+Reproductions of synthesizers as VST3 plug-ins for 64-bit Linux: Intel and AMD PCs, and 64-bit ARM.
+
+$LIST
+$(<Docs/release-expectations.txt)
+
+INSTALLING
+
+Each plug-in is a FOLDER ending in .vst3, holding the builds for both kinds of machine; the host picks its own.
+Copy the ones you want, whole, into ~/.vst3 and rescan the plug-ins in the host:
+
+    mkdir -p ~/.vst3
+    cp -r Pulse2Alike.vst3 ~/.vst3/
+
+They need a host that shows VST3 editors on X11 or XWayland, OpenGL, ALSA and glibc 2.31 or later: Ubuntu 20.04,
+Debian 11, Fedora 32 and anything newer. On Ubuntu or Debian, if something is missing:
+
+    sudo apt install libgl1 libx11-6 libasound2 fonts-liberation
+
+(libasound2t64 in place of libasound2 on Ubuntu 24.04 and later.) The text is drawn in Arial if it is installed,
+otherwise in Liberation Sans.
+
+The ARM builds have been tried in REAPER, in a virtual machine; the Intel and AMD ones have been built but not yet run.
+
+Sending sounds to and reading them from the instruments themselves is not in the Linux builds yet: those menu
+items report that there is no MIDI. Nor is Check for Updates.
+
+SOUNDS
+
+Each synthesizer keeps its presets and settings in ~/.config/<plug-in>, and the presets start empty. To fill them, use Import Presets in its Presets or File menu, with .syx or .mid files of the instrument's
+own sounds. No sounds ship with these plug-ins.
+UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
+
+LICENCE
+
+GPL version 3 - see LICENSE.txt.
+
+Portions of this software are copyright (C) The FreeType Project (www.freetype.org). All rights reserved.
+This software is based in part on the work of the FreeType Team. Its licence, and the VST3 SDK's, are in
+the Licences folder.
+
+Built from AllAlike $(git describe --always --dirty --abbrev=12)
+EOF
+release_pack

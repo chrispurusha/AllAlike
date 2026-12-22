@@ -54,7 +54,7 @@ The last tab. Its sections, in this order:
    | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
    | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |
    | Osc Reset | OFF / ON | ON starts every new note's oscillators at the same phase, a voice still sounding too (declicked, SynthLib's `synthlibDeclick.h`); OFF, the default, as the instrument - ProphAlike, Z1Alike, Pulse2Alike, VoyAlike (2026-12-19), Sn2Alike, TiAlike, Nl3Alike (2026-12-22) |
-   | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump (Pulse2Alike); Delay, Reverb (TiAlike) |
+   | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump, Drive Fade (Pulse2Alike); Delay, Reverb (TiAlike) |
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
    (Pulse2Alike: its Oversample does that job). Headroom follows Maths, or Anti-alias's place where there is no Maths

@@ -219,6 +219,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamReceiveCc,       "Receive CCs",          "CC In",      eSynthLibUnitIndexed,     0.0,   1.0,      0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     SYNTHLIB_CC_IN_ROWS(kP2ParamCcIn),   // SynthLib synthlibCcIn notes §1
     {kP2ParamOscReset,        "Osc Reset",            "Osc Reset",  eSynthLibUnitIndexed,     0.0,   1.0,      0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamDriveFade,       "Drive Fade",           "Drive Fade", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -455,6 +456,7 @@ const char * const * p2_param_names(uint32_t id) {
 
         case kP2ParamReceiveCc:
         case kP2ParamOscReset:
+        case kP2ParamDriveFade:
         case kP2ParamAftertouch: return kNamesHiss;   // OFF, ON
 
         default: return NULL;
@@ -614,6 +616,7 @@ static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
     {kP2ParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
     {kP2ParamHiss,       "Hiss",       eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamThump,      "Thump",      eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},
+    {kP2ParamDriveFade,  "Drive Fade", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
 };
 static const char *const kNamesChannel[]    = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tP2Control  kHardware[]        = {

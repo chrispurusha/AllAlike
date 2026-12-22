@@ -561,6 +561,13 @@ within 1 dB from Level 16), and a saw at Level 30 through LP12 with the cutoff s
 not the 6 the structure alone gives. HP12's (118 - cutoff)/32 measured as it stands: FUZZ - NONE at cutoff 104
 -13.4 dB on the instrument, -15.5 in the engine, both shut from 110. It replaced the fitted quiet-input loss of
 p2Drive notes §5: through BP12 (the gate open) the drive's output does not fall with a quieter input (p2Drive §7).
+Low notes (2026-12-22): keytrack is in the cutoff sum, so a driven sound with a low cutoff fades out going down the keyboard.
+Of the library's 119 driven sounds nine lose more than 3 dB to the gate, all of it below about note 36 but for P003 (P003,
+P192, P256, P267, P277, P278, P325, P360, P388). The instrument does the same as far as it was recorded: P003 falls to its
+floor at note 48 and holds at 60, 65 and 72, as here, and with the engine's keytrack taken out 48 holds too. Nothing below
+note 48 has been recorded with a drive on.
+GLOBAL's Drive Fade (2026-12-22, owner) Off holds the gate open; On, the default, is the instrument. A plug-in setting, not part of
+a sound, so it holds for every preset.
 
 ## 56. Legato: the return to a held key, glide modes and triggers (2026-10-25)
 Letting go of the sounding key while others are held goes back to the newest of them (it stayed on the released

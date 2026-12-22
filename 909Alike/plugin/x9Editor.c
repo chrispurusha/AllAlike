@@ -34,7 +34,13 @@
 #include "x9Plugin.h"
 #include "x9Engine.h"
 
+#if defined (_WIN32)
+#define FONT_PATH    alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#elif defined (__linux__)
+#define FONT_PATH    alike_font_path()        // tools/linux/alikeLinux.c: Arial, or Liberation Sans
+#else
 #define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
+#endif
 #define TAB_Y        (58.0)
 #define PAGE_Y       (90.0)
 #define COUNT(a)           ((uint32_t)(sizeof(a) / sizeof((a)[0])))

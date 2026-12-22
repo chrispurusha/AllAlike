@@ -30,6 +30,12 @@
 
 #define SOUNDS_FOLDER       "Library/Application Support/ProphAlike/Patches"    // under $HOME
 #define PRESETS_FOLDER      "Library/Application Support/ProphAlike"            // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef SOUNDS_FOLDER
+#define SOUNDS_FOLDER    ".config/ProphAlike/Patches"
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/ProphAlike"
+#endif
 #define PRESETS_FILE        "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 535 bytes packed seven to eight
@@ -473,7 +479,7 @@ static int by_name(const void * a, const void * b) {
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/ProphAlike.syx at the top of the drive, else Content/ in the plug-in's own folder

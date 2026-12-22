@@ -273,3 +273,9 @@ again whichever start: third octaves 4.0/5.1 -> 4.6-4.8/5.9-6.2 dB (attack, sust
 FUZZ's mechanism, and better cycles do not make better sounds with this model: do not fit it to the same takes again.
 
 What only Drive and the curve decide is worked out when they change, not every sample.
+
+## 16. A change of curve starts the drive afresh (2026-12-22)
+§15's moving ceilings are TUBE's alone: FUZZ's follow at a rate of zero, so whatever TUBE had left in `ceiling` stayed there for
+good. Past the opposite ceiling, the clipper can no longer give the mean the coupling asks for, and `coupled` ran away: FUZZ fell
+to silence, and TUBE after it, until the engine was reset. NONE does not use the state, so it still played. The state is now
+cleared when the curve changes. `tools/do-drivecheck` switches curves at 400 moments and holds each to a fresh drive's level.

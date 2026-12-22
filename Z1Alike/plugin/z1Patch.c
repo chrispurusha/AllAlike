@@ -30,6 +30,12 @@
 
 #define SOUNDS_FOLDER       "Library/Application Support/Z1Alike/Patches"    // under $HOME
 #define PRESETS_FOLDER      "Library/Application Support/Z1Alike"            // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef SOUNDS_FOLDER
+#define SOUNDS_FOLDER    ".config/Z1Alike/Patches"
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/Z1Alike"
+#endif
 #define PRESETS_FILE        "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 576 bytes packed seven to eight
@@ -698,7 +704,7 @@ static int by_name(const void * a, const void * b) {
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/Z1Alike.syx at the top of the drive, else Content/ in the plug-in's own folder

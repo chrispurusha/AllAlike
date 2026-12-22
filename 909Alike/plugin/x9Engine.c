@@ -111,6 +111,9 @@ bool x9_sample_folder(char * out, size_t size) {
 #ifdef _WIN32
     const char * base   = getenv("APPDATA");
     const char * format = "%s/909Alike/Samples";
+#elif defined (__linux__)
+    const char * base   = getenv("HOME");
+    const char * format = "%s/.config/909Alike/Samples";
 #else
     const char * base   = getenv("HOME");
     const char * format = "%s/Library/Application Support/909Alike/Samples";

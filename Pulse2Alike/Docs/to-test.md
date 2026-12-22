@@ -89,4 +89,5 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once
 - Receive CCs (2026-12-16, SynthLib synthlibCcIn notes): GLOBAL > HARDWARE > CC In On, then the instrument's knobs (Cutoff, envelopes, oscillators, the mod matrix) move the plug-in's, the panel following and the host recording them; Off moves nothing; the CC In button fits the HARDWARE section
 - TUBE rebuilt (2026-12-22, p2Drive notes §15): by ear against the instrument - P039, P202 and P246 improved most, P029's attack got worse; chords through it; no clicks as Drive is turned
+- Drive Fade (2026-12-22, plugin notes §55): GLOBAL > PLUG-IN, Off - P003, P192 and P325 with their drive hold on low notes; On fades as the instrument does
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn

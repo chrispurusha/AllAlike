@@ -31,6 +31,10 @@
 
 #define SOUNDS_FOLDER          "Library/Mobile Documents/com~apple~CloudDocs/Patches/VirusPatches" // under $HOME
 #define PRESETS_FOLDER         "Library/Application Support/TiAlike"                               // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/TiAlike"
+#endif
 #define PRESETS_FILE           "Presets.syx"
 
 // notes §1: where things sit in the message
@@ -675,7 +679,7 @@ static int by_name(const void * a, const void * b) {
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/TiAlike.syx at the top of the drive, else Content/ in the plug-in's own folder

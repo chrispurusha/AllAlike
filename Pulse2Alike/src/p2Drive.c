@@ -110,6 +110,7 @@ static void set_drive(tP2Drive * d, const tCurveShape * c, int curve, double dri
     d->setDrive = drive;
 
     if (curve != d->setCurve) {
+        d->coupled  = d->ceiling = d->lowPass = d->dcBlock = 0.0;   // notes §16: nothing of the other curve's stays
         d->coupling = one_pole(c->couplingHz, d->rate);
         d->rise     = one_pole(c->riseHz, d->rate);
         d->fall     = one_pole(c->fallHz, d->rate);

@@ -30,6 +30,10 @@
 
 #define SOUNDS_FOLDER       "Library/Mobile Documents/com~apple~CloudDocs/Patches/Supernova2"    // under $HOME
 #define PRESETS_FOLDER      "Library/Application Support/Sn2Alike"                               // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/Sn2Alike"
+#endif
 #define PRESETS_FILE        "Presets.syx"
 
 // notes §1: where things sit in the two messages
@@ -762,7 +766,7 @@ static int by_name(const void * a, const void * b) {
 // ---- the presets - notes §5 ---------------------------------------------------------------------------------
 
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/Sn2Alike.syx at the top of the drive, else Content/ in the plug-in's own folder

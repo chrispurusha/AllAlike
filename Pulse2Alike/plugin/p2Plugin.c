@@ -852,7 +852,7 @@ static void glide_step(tP2Plugin * p, double dt) {
 static void drive_gate(tP2Plugin * p, double dt) {
     double target = 1.0;
 
-    if (plain_int(p, kP2ParamDriveCurve) != 0) {
+    if ((plain_int(p, kP2ParamDriveCurve) != 0) && (plain_int(p, kP2ParamDriveFade) != 0)) {
         bool   fewer   = (unison_mode(p) != 0) || (para_voices(p) > 0);
         double dial1   = fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc1Level) + p->mod[eModOsc1Level]));
         double dial2   = fewer ? 0.0 : fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc2Level) + p->mod[eModOsc2Level]));

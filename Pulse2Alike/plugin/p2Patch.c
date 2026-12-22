@@ -155,6 +155,10 @@ bool p2_patch_save_file(const char * path, const uint8_t dump[P2_DUMP_LENGTH]) {
 // notes §2
 #define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Pulse2"   // under $HOME
 #define PRESETS_FOLDER    "Library/Application Support/Pulse2Alike"                       // beside prefs.txt
+#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
+#undef PRESETS_FOLDER
+#define PRESETS_FOLDER    ".config/Pulse2Alike"
+#endif
 #define PRESETS_FILE      "presets.syx"
 #define VOICES_FILE       "voices.txt"                                                    // beside presets.syx
 
@@ -176,7 +180,7 @@ const char * p2_patch_sounds_folder(void) {
     return folder;
 }
 
-#if defined (__linux__)
+#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
 #include "synthlibPluginFiles.h"
 
 // on the MPC: the user's AllAlike Presets/Pulse2Alike.syx at the top of the drive, else Content/ in the plug-in's own folder
