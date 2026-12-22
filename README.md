@@ -168,7 +168,8 @@ the Windows scripts) reads it unless a version is given. Change it there, once, 
 
 `./do-release` builds every plug-in into one `.dmg`, `AllAlike-<version>.dmg`, then the same for Windows into one `AllAlike-<version>-windows.zip` (an `x64` and an `arm64` folder of VST3s; `./do-release-windows` alone builds just that), then for Linux into one
 `AllAlike-<version>-linux.tar.gz` (VST3s, each bundle holding x86_64 and aarch64; `./do-release-linux` alone builds just
-that, `ALLALIKE_RELEASE_SKIP_LINUX=1` leaves it out), tagged `V<version>`, with the same arguments. The Linux synths keep
+that, `ALLALIKE_RELEASE_SKIP_LINUX=1` leaves it out), and last the plug-ins the Akai MPC and Force can run into one
+`AllAlike-<version>-mpc.zip` (`./do-release-mpc`, `ALLALIKE_RELEASE_SKIP_MPC=1`; [Docs/mpc.md](Docs/mpc.md)), tagged `V<version>`, with the same arguments. The Linux synths keep
 their presets and settings in `~/.config/<plug-in>`.
 
 **Updating Sn2Alike from 1.0.9 or earlier:** its parameters have moved, so load the preset again in each project. This and what

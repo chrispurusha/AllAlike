@@ -12,7 +12,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - UltraAlike (needs the E5000): the filters and effects built 2026-12-22 compared with the instrument
 - Sn2Alike: Performances
 - Nl3Alike: glide in plain Poly - confirm on the instrument
-- Bypass for hosts (`.wantsBypass`, one line): on in the others since 2026-12-22, to add in ProphAlike, Z1Alike, Pulse2Alike, VoyAlike and UltraAlike
 - Level meters on the pages: not started
 - Transition assist (owner 2026-12-22): help building the last bars of a 16-bar phrase - kick and bass cuts, filter and echo throws, risers, a drop back on the one - after the way the owner's reference albums do it
 
@@ -41,7 +40,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 ## Host on/off (owner 2026-12-20), every Alike
 - Switched off and on by the host: BUILT in both wrappers (SynthLib synthlibOnOff notes; VST3 2026-12-20, Audio Unit 2026-12-22): a 10 ms fade-in when the host starts calling again. In a plug-in from its next build; check a device switched off and on in Live for a click
 - Confirm what Live sends when a device is switched off (reported: it just stops calling process()) - touch /tmp/<name>-log, switch it off and on, read /tmp/<name>.log
-- Bypass for hosts with a bypass button (`wantsBypass`, synthlibPlugin.h notes §31): BUILT 2026-12-22 in Sn2Alike, TiAlike, Nl3Alike, ModAlike (crossfades to its dry input), OneShot, 101Alike, 303Alike, 808Alike, 909Alike. Left: the one line in Pulse2Alike, VoyAlike, ProphAlike, Z1Alike, UltraAlike; try it in Bitwig, Cubase or Reaper and in Logic
+- Bypass for hosts with a bypass button (`wantsBypass`, synthlibPlugin.h notes §31): in every Alike since 2026-12-22; try it in Bitwig, Cubase or Reaper and in Logic
 - After a bypass a delay's or reverb's old tail comes back where it stopped, in the synths whose effects are not cleared with their voices (Sn2Alike, TiAlike, Nl3Alike): hear whether it matters
 - Idle when silent: an instrument with no voice sounding and its effects' tails gone skips its render and reports silence, which most hosts never switch off; each engine's tail test differs (delays, reverbs)
 

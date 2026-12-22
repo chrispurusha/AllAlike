@@ -1,0 +1,112 @@
+#!/bin/zsh
+#
+# do-release-mpc - builds the plug-ins the Akai MPC and Force can run (./do-mpc's list) for a release, on this Mac.
+#
+#   ./do-release-mpc beta|patch|minor|major|final   as ./do-release, from the newest tag
+#   ./do-release-mpc 0.9.0-rc1                      a version as given; none reuses the newest tag
+#   ./do-release-mpc beta ~/tmp                     into a different directory (default: the Desktop)
+#
+# Writes ONE .zip, AllAlike-<version>-mpc.zip: "VST2 Plugins" with a folder per plug-in (32-bit and 64-bit ARM in each),
+# "Read Me First.txt", LICENSE.txt and Licences/. No sounds: every program is Init. ./do-release runs this last. Never
+# creates or pushes the tag. Needs the MPC plug-in SDK beside this repo, or $MPC_SDK (Docs/mpc.md).
+
+set -e
+cd ${0:a:h}
+source ../SynthLib/tools/releaseLinux.zsh
+
+RELEASE_PLATFORM=mpc
+release_begin AllAlike "$@"
+SDK=${${MPC_SDK:-../mpc-plugin-builder-sdk}:a}
+[[ -f $SDK/LICENSE ]] || release_error "no MPC plug-in SDK at $SDK (set MPC_SDK, or ALLALIKE_RELEASE_SKIP_MPC=1)"
+unset MPC_CONTENT    # a release carries nobody's bank
+OUT="$STAGE/$ARCHIVE"
+
+eval "$(sed -n '/^ALL=(/p' do-mpc)"                            # what the MPC runs
+eval "$(sed -n '/^PRODUCTS=(/,/^)/p' do-release)"              # name|the prefix of its version setting|its line
+LIST=""
+print "==> plug-ins for the MPC (32-bit + 64-bit ARM): ${ALL[*]}"
+
+for name in $ALL; do
+    entry=${${(M)PRODUCTS:#$name|*}[1]}
+    [[ -n $entry ]] || release_error "$name is in do-mpc but not in do-release"
+    rest=${entry#*|}
+
+    if ! env "${rest%%|*}_VERSION=$VERSION_CLEAN" ./do-mpc $name > "$STAGE/build.log" 2>&1; then
+        tail -25 "$STAGE/build.log" >&2
+        release_error "the MPC build of $name failed (log above)."
+    fi
+    folder="$name/build/mpc/Chris Purusha - VST - $name"
+    slug=${(L)name}
+    [[ $(file -b "$folder/VST/$slug-arm32.so") == *"ELF 32-bit"*ARM* ]] || release_error "$name has no 32-bit ARM build"
+    [[ $(file -b "$folder/VST/$slug-arm64.so") == *"ELF 64-bit"*aarch64* ]] || release_error "$name has no 64-bit ARM build"
+    grep -q -F "\"$VERSION_CLEAN\"" "$folder/plugin.json" || release_error "$name's plugin.json does not say $VERSION_CLEAN"
+    [[ ! -e "$folder/Content" ]] || release_error "$name carries a Content folder, which a release must not"
+    mkdir -p "$OUT/VST2 Plugins"
+    cp -R "$folder" "$OUT/VST2 Plugins/"
+    LIST+="    $name: ${rest#*|}"$'\n'
+done
+
+cp LICENSE "$OUT/LICENSE.txt"
+mkdir -p "$OUT/Licences"
+cp $SDK/LICENSE "$OUT/Licences/MPC Plugin Builder SDK LICENSE.txt"
+
+# CRLF, so Notepad on an older Windows shows it as lines
+sed $'s/$/\r/' > "$OUT/Read Me First.txt" <<EOF
+AllAlike $VERSION_CLEAN for the Akai MPC and Force (experimental)
+Plug-ins that run on the MPC itself, with no computer.
+
+$LIST
+WHAT YOU NEED
+
+A standalone MPC or a Force on MPC OS 3.10.1 or later, with External Plugin Support on: Preferences > Enhancements
+(Beta) > Enable Enhancements, then External Plugin Support. Akai does not support third-party plug-ins, and the MPC
+says so when they are switched on.
+
+They have been played on a first-generation MPC Live. The 64-bit builds, for the MPC Live III and MPC XL, have been built
+and checked with Akai's tools but not yet run on a machine. The MPC Sample loads effects only, and these are instruments.
+
+INSTALLING
+
+1. Unzip this on a computer. It holds a folder called "VST2 Plugins", with one folder for each plug-in.
+2. Connect the MPC's drive to the computer: put the MPC in Computer mode over USB, or use its SSD, SD card or a USB
+   stick. Save your project on the MPC first.
+3. If there is no "VST2 Plugins" folder at the top of that drive, copy the whole folder across. If there is one, copy the
+   plug-in folders you want into it. Replace a folder of the same name to update it.
+4. Eject the drive and give it back to the MPC, then restart it or open its plug-in browser. The plug-ins are listed
+   under External Plugins.
+
+YOUR OWN SOUNDS
+
+No sounds come with these: every program is Init. To play a bank of the instrument's own sounds, put it in the folder
+"AllAlike Presets" at the top of the same drive (a plug-in makes it the first time it loads), named after the plug-in:
+
+    TiAlike.syx   Pulse2Alike.syx   Sn2Alike.syx   Nl3Alike.syx   ProphAlike.syx
+
+A bank is a SysEx file of the instrument's sound dumps, or the presets file of the same plug-in on a computer, renamed.
+Reload the plug-in on its track to see it. Remove the file to go back to Init. Updating never touches this folder.
+
+OneShot plays the WAV and AIFF files in "AllAlike Samples/OneShot", and UltraAlike the SFZ, E4B and EXB banks and the
+WAV and AIFF files in "AllAlike Samples/UltraAlike", both at the top of the drive: the first 128, in name order.
+
+IF THE MPC STRUGGLES
+
+Fewer Voices is less work, and so is Anti-alias Off, which is how Sn2Alike, Nl3Alike and ProphAlike start here. If a
+sound jumps when a pad is touched, set Aftertouch to Off (TiAlike, Pulse2Alike, Nl3Alike).
+
+The machines have no panel for these: their parameters are on the MPC's own plug-in screens and Q-Links.
+
+LICENCE
+
+GPL version 3 - see LICENSE.txt. Source: https://github.com/chrispurusha/AllAlike
+Built with Akai's MPC Plugin Builder SDK (MIT, Copyright (c) 2026 inMusic Brands, Inc.); its licence is in the Licences
+folder. MPC and Akai Professional are trademarks of inMusic Brands, Inc., who have nothing to do with these plug-ins.
+
+Built from AllAlike $(git describe --always --dirty --abbrev=12) with SynthLib $SYNTHLIB_COMMIT
+EOF
+
+ZIP="$DIST/$ARCHIVE.zip"
+mkdir -p "$DIST"
+rm -f "$ZIP"
+( cd "$OUT" && zip -qrX "$ZIP" . -x '*.DS_Store' )    # no enclosing folder: Extract All makes one
+print "\ndone: $ZIP ($(du -h "$ZIP" | cut -f1))"
+print "contents: VST2 Plugins/ (${#ALL} plug-ins), Read Me First.txt, LICENSE.txt, Licences/"

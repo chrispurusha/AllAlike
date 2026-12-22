@@ -2045,6 +2045,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .numOutputs         =                                            1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §23: the tempo and song position, for the arpeggiator and the synced delay
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

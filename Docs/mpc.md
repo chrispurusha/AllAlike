@@ -1,6 +1,6 @@
 # AllAlike on the Akai MPC and Force
 
-The plug-ins built by `./do-mpc` run on the MPC and Force as their own VST2 plug-ins (MPC OS 3.10.1 or later, with External Plugin Support switched on under Preferences > Enhancements). Not released yet; this is what a release's Read Me will say.
+The plug-ins built by `./do-mpc` run on the MPC and Force as their own VST2 plug-ins (MPC OS 3.10.1 or later, with External Plugin Support switched on under Preferences > Enhancements). `./do-release` packs them, last, into `AllAlike-<version>-mpc.zip` (`./do-release-mpc` alone does just that; `ALLALIKE_RELEASE_SKIP_MPC=1` leaves it out), with a shorter version of this page as its Read Me.
 
 ## Installing
 

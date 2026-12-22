@@ -1770,6 +1770,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .numOutputs         =                         1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §26: the host tempo and song position
+    .wantsBypass        = true,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,
