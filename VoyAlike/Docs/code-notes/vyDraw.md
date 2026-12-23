@@ -156,4 +156,6 @@ The TOUCH page draws the Voyager's Touch Surface below its three axis sections: 
 dot and crosshair, and an A strip beside it. A press in either holds the pointer until it is released, so a drag
 moves the axis and never a dial (vyPlugin wraps the panel's press, keepsPointer, dragTo and release for this); the
 whole drag is one Undo step. The pad shows the parameters, so incoming touch controllers move the dot as well.
+The pad runs on down to the foot of the page (owner, 2026-12-22), past its section's own card, which is drawn again to
+its height (`PAD_CARD`), and has the instrument's surface's proportions, 1.29 wide to 1 high.
 The arpeggiator's step editor that was here went with the arpeggiator (§7 is history).

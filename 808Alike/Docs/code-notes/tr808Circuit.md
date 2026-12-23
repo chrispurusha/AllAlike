@@ -422,3 +422,9 @@ noise stepped the generator and its R130/C202 pole itself, so when two or three 
 two or three times a sample and the noise each heard came out brighter and different from a voice heard alone. Now
 `tr808c_frame()` steps it once a sample, before the voices, and each voice reads `noiseNow`, as the 909's circuit does
 (`tr909Circuit.md` §1). A caller must call it once a sample while any voice may sound, or the noise stands still.
+
+## 27. Sounding, and settled (2026-12-22)
+
+`tr808c_sounding()`: awake and over its floor within the last 30 ms, longer than half a cycle of the lowest drum or the gaps in the
+clap. `tr808c_settle()` puts every voice to sleep with its quiet time run out, so that a value set later wakes it for one sample, not
+half a second.

@@ -55,6 +55,8 @@ typedef struct {
     void (*init)(void * user);                                 // every sound parameter to its default
     const char * (*name)(void * user);
     void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
+    double (*tempo)(void * user);                              // the host's, beats a minute
 } tProphPatchHost;
 
 void proph_draw_set_host(const tProphPatchHost * host);  // static storage
@@ -71,8 +73,17 @@ int proph_draw_preset(void);
 void proph_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A, B and any added, of 64
 void proph_draw_store_preset_browser(void);
 void proph_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
+void proph_draw_compare(void);
 void proph_draw_revert_preset(void);
 void proph_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void proph_draw_export_presets(void);
+
+// for the front panel
+void proph_draw_step_preset(int direction);
+void proph_draw_step_category(int direction);                             // to the next of the same Program Category
+void proph_draw_load_number(int number);
+void proph_draw_rest(void * user, char * label, char * name, size_t len); // "A012", NULL to leave it, and the sound's name
+void proph_draw_play_key(void * user, int note, double velocity);
+double proph_draw_tempo(void);
 
 #endif // __TI_DRAW_H__

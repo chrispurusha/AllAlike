@@ -37,21 +37,24 @@ typedef struct {          // notes §6: a voice run faster or slower than the ho
 } tX9Vari;
 
 typedef struct {
-    tTr909Circuit circuit;
-    double        hostRate, rate;        // notes §1: the circuits run at rate, 1 or 2 times the host's
-    int           over;
-    tHalfband     hb[X9_VOICES];
-    double        knob[X9_VOICES][3];
-    double        accent;                             // 0..1: how far over a normal step full velocity reaches
-    tX9Vari       vari[X9_VOICES];                    // notes §6: the Tune extras, or a hat's clock
-    double        decay[X9_VOICES];                   // the Decay extras' factors
-    double        part[X9_VOICES][X9_PARTS];          // and the parts' ratios to the board's
-    tFxVoiceDrive drive[X9_VOICES];                   // notes §8: each voice's Gain, before its Level
-    int           gain[X9_VOICES];                    // the panel's 0..255
-    tFxRamp       gainL[X9_VOICES], gainR[X9_VOICES]; // notes §4
-    int           glide;                              // samples
-    bool          plain;                              // notes §8: Anti-alias off
-    uint16_t      own;                                // voices sent to their own outputs
+    tTr909Circuit * circuit;
+    tTr909Circuit * spare, * rest;  // notes §9: the tail's, and the circuit as it starts
+    bool            tail;           // this engine is a tail: it takes no hits,
+    uint16_t        done;           // and these voices of it have finished
+    double          hostRate, rate; // notes §1: the circuits run at rate, 1 or 2 times the host's
+    int             over;
+    tHalfband       hb[X9_VOICES];
+    double          knob[X9_VOICES][3];
+    double          accent;                             // 0..1: how far over a normal step full velocity reaches
+    tX9Vari         vari[X9_VOICES];                    // notes §6: the Tune extras, or a hat's clock
+    double          decay[X9_VOICES];                   // the Decay extras' factors
+    double          part[X9_VOICES][X9_PARTS];          // and the parts' ratios to the board's
+    tFxVoiceDrive   drive[X9_VOICES];                   // notes §8: each voice's Gain, before its Level
+    int             gain[X9_VOICES];                    // the panel's 0..255
+    tFxRamp         gainL[X9_VOICES], gainR[X9_VOICES]; // notes §4
+    int             glide;                              // samples
+    bool            plain;                              // notes §8: Anti-alias off
+    uint16_t        own;                                // voices sent to their own outputs
     struct {
         uint32_t offset;
         uint8_t  key, velocity;
@@ -84,6 +87,9 @@ void x9_decay(tX9Engine * e, int voice, double factor);                   // the
 void x9_parts(tX9Engine * e, int voice, const double * ratios);           // over the board's
 int x9_part_count(int voice);                                             // how many x9_parts() takes, 0 none
 void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset);
+bool x9_ringing(tX9Engine * e);                                           // any voice still sounding
+void x9_hand_over(tX9Engine * e, tX9Engine * tail);                       // notes §9: what sounds goes to tail, e at rest with the same settings
+void x9_tail_end(tX9Engine * tail);                                       // lets go of the sample sets it plays
 // own: a pair per voice, or NULLs; meter: the same, every voice's after its Level and Pan, or NULL. notes §7
 void x9_render(tX9Engine * e, float * left, float * right, float *const * own, float *const * meter, uint32_t frames);
 int x9_key_voice(uint8_t key);                                                                   // notes §2: -1 for a key that plays nothing

@@ -56,6 +56,9 @@ typedef struct {
     void (*init)(void * user);                                 // every sound parameter to its default
     const char * (*name)(void * user);
     void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
+    void (*panic)(void * user);
+    double (*tempo)(void * user);
 } tNl3PatchHost;
 
 void nl3_draw_set_host(const tNl3PatchHost * host);    // static storage
@@ -75,5 +78,16 @@ void nl3_draw_store_preset(int number);    // 0: back to the preset it came from
 void nl3_draw_revert_preset(void);
 void nl3_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void nl3_draw_export_presets(void);
+
+// for the front panel
+void nl3_draw_step_preset(int direction);
+void nl3_draw_step_bank(int direction);
+void nl3_draw_load_number(int number);
+void nl3_draw_step_sort(void);
+void nl3_draw_rest(char * label, char * name, size_t len);     // "1:12*" and the sound's name
+const char * nl3_draw_category(void);
+void nl3_draw_play_key(void * user, int note, double velocity);
+void nl3_draw_panic(void * user);
+double nl3_draw_tempo(void);
 
 #endif // __TI_DRAW_H__

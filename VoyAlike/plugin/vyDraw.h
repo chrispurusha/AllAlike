@@ -79,6 +79,9 @@ void vy_draw_save_patch(bool chooseFile);                // false: over the curr
 void vy_draw_init_patch(void);
 bool vy_draw_pad_press(void * user, double x, double y); // notes §21: the touch pad, on the TOUCH page
 bool vy_draw_pad_held(void);
+void vy_draw_step_preset(int direction);                 // the front panel's
+void vy_draw_rest(void * user, char * upper, char * lower, size_t len);
+bool vy_draw_clip(void);
 void vy_draw_pad_drag(void * user, double x, double y);
 void vy_draw_pad_release(void);
 void vy_draw_rename(void);                    // the File menu: edit the name, as a press on it does

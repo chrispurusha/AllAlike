@@ -113,6 +113,7 @@ SOURCES=(
     "$HERE/plugin/tiPatch.c"
     "$HERE/plugin/tiHardware.c"
     "$HERE/plugin/tiDraw.c"
+    "$HERE/plugin/tiFrontPanel.c"
     "$HERE/plugin/tiMenu.c"
     "$HERE/plugin/tiPrefs.c"
     "$HERE/plugin/tiPlugin.c"

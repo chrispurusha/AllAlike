@@ -108,6 +108,7 @@ SOURCES=(
     "$HERE/plugin/sn2Params.c"
     "$HERE/plugin/sn2Patch.c"
     "$HERE/plugin/sn2Draw.c"
+    "$HERE/plugin/sn2FrontPanel.c"
     "$HERE/plugin/sn2Menu.c"
     "$HERE/plugin/sn2Prefs.c"
     "$HERE/plugin/sn2Hardware.c"

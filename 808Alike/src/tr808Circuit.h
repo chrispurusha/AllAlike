@@ -113,5 +113,7 @@ void tr808c_part(tTr808Circuit * c, eTcPart part, double ratio);                
 void tr808c_snare(tTr808Circuit * c, const double part[eTcSdParts]);             // notes §9
 void tr808c_frame(tTr808Circuit * c);                                            // notes §26: once a sample, before any voice
 bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate);                 // notes §25: still sounding
+bool tr808c_sounding(tTr808Circuit * c, int voice);                              // notes §27: over its floor in the last few milliseconds
+void tr808c_settle(tTr808Circuit * c);                                           // notes §27: asleep until hit
 float tr808c_sample(tTr808Circuit * c, int voice);                               // one 96 kHz sample, at the mixer's scale
 #endif

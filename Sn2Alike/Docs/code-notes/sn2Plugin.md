@@ -53,6 +53,9 @@ Run from the panel's sync, so it needs the editor open. A changed sound goes who
 ## 15. A new sound starts with empty effects
 The delay, chorus and reverb kept running across a change of sound, so a long delay left by one preset went on echoing under the next, near-forever if the new sound's feedback was high (A003 to A004, 2026-11-02). Loading a sound sets a flag, and the audio thread clears the effects before its next block - never the loading thread, which may be the main one. The swap is already faded to silence, so nothing audible is cut. The instrument does the same: its echoes stop on a program change (checked by ear 2026-11-02).
 
+The clearing is done at the top of the block, before its notes are played (2026-12-22). It was done as the first stretch
+was rendered, after them, so a note in the same block as a program change, or in a new instance's first, was silenced.
+
 ## 16. Output headroom
 The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 2026-11-08, as Pulse2Alike's), so
 the loudest programs stay under a host's full scale. It is applied after the output ceiling, so the instrument's

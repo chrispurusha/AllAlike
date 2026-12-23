@@ -197,9 +197,14 @@ static void action_about(int index) {
 static void action_panel_help(int index) {
     (void)index;
     show_alert("The Panel",
-               "A work in progress: three oscillators (Saw, Square and Double Saw), noise and the ring modulators, the filter in all twelve types, "
-               "the envelopes, glide, mono and legato, the effects and the arpeggiator (ARP page). Not yet: several modulation routes and "
-               "performances - see the todo list.\n\n"
+               "Three oscillators (Saw, Square, Double Saw or the audio input), noise and the ring modulators, the filter in all "
+               "twelve types, the envelopes, LFOs and modulation routes, glide, unison, the effects and the arpeggiator (ARP page). "
+               "Performances are not read.\n\n"
+               "PANEL is the instrument's front panel. A menu button opens its section in the display, page - and page + turn "
+               "the pages, the two knobs beside it change the values, and the same menu button closes it. Dimmed controls "
+               "are not in this plug-in.\n\n"
+               "Maths (GLOBAL page) chooses floating point, the faster, or the instrument's own "
+               "fixed-point arithmetic.\n\n"
                "Patches: < Prev and Next > step through the presets, A000-L127 and any banks added after them, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
                "Singles, choosing one when it holds several. The name beside them edits on a click. A Single keeps "
                "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (after L come M ... Z, then AA, AB and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
@@ -209,7 +214,7 @@ static void action_panel_help(int index) {
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Lists (the oscillator's shape, the filter's mode) open a menu of their values on a click.\n\n"
-               "Same Note (PLUG-IN, GLOBAL page): Piano, the default, gives a key struck again its own voice back, as a piano's "
+               "Same Note (PLUG-IN, GLOBAL page): Program, the default, does as the program says (Poly 1 or Poly 2). Piano gives a key struck again its own voice back, as a piano's "
                "damper does - the better choice with a sustain pedal, where repeated notes would otherwise pile up and use every "
                "voice. Stack lets each strike ring on and takes another voice.\n\n"
                "Osc Reset (PLUG-IN, GLOBAL page): On starts every new note's oscillators at the same phase, a voice still sounding too, "
@@ -219,6 +224,10 @@ static void action_panel_help(int index) {
                "most of all at a high Soften.\n\n"
                "Headroom (PLUG-IN, GLOBAL page): how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB, the "
                "default, keeps the loudest sounds under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
+               "Tails (PLUG-IN, GLOBAL page): On, the default, lets the notes and echoes of the sound you leave play out when another is "
+               "loaded. Off cuts them, as the instrument does.\n\n"
+               "CC In (HARDWARE, GLOBAL page; Receive CCs in the host): On lets the Supernova II's own knobs, sent as MIDI controllers, "
+               "move the plug-in. Off by default.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/sn2alike-log, then reload the plug-in; the log is "
                "/tmp/sn2alike.log.");
 }

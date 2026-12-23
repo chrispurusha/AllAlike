@@ -41,8 +41,7 @@ them:
 
 ## Releasing
 
-    ./do-release 0.1.0-beta.1     # the first release (there is no tag yet)
-    ./do-release beta             # after that: beta / patch / minor / major / final bump the newest TiAlike-V* tag
+    ./do-release beta             # beta / patch / minor / major / final bump the newest TiAlike-V* tag
 
 Builds both plug-ins (universal, ad-hoc signed) into a `.dmg` on the Desktop with a `Read Me First.txt`, the licence
 and the third-party licences. It never tags: it prints the `git tag` command to run once the `.dmg` has been checked.

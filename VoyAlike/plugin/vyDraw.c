@@ -50,6 +50,7 @@
 #include "synthlibPopups.h"
 #include "synthlibGlobals.h"
 
+#include "vyFrontPanel.h"
 #include "vyMenu.h"
 #include "vyParams.h"
 #include "vyPatch.h"
@@ -333,6 +334,14 @@ static void on_store_slot(bool confirmed, uint32_t bank1Indexed, uint32_t locati
     if (confirmed) {
         vy_draw_store_preset(slot_number(bank1Indexed, location1Indexed));
     }
+}
+
+void vy_draw_step_preset(int direction) {
+    step_patch(direction);
+}
+
+bool vy_draw_clip(void) {
+    return gClip;
 }
 
 void vy_draw_load_preset_browser(void) {
@@ -699,6 +708,18 @@ static const char * current_name(void) {
     return ((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "";
 }
 
+void vy_draw_rest(void * user, char * upper, char * lower, size_t len) {
+    char label[16] = "Sound";
+
+    (void)user;
+
+    if (gPreset > 0) {
+        vy_preset_label(gPreset, label, sizeof(label));
+    }
+    snprintf(upper, len, "%s%s", label, ((gPreset > 0) && gPresetEdited) ? "  edited" : "");
+    snprintf(lower, len, "%s", current_name());
+}
+
 static void on_rename(void * context, const char * name) {
     (void)context;
 
@@ -721,18 +742,28 @@ void vy_draw_rename(void) {
 
 // ---- the Touch Surface, on the TOUCH page - notes §21 ----------------------------------------------------------
 
-#define PAD_X      (370.0)   // on the TOUCH PAD card, beside the TOUCH GATE section (vyPlugin notes §107)
-#define PAD_Y      (208.0)
-#define PAD_W      (351.0)
-#define PAD_H      (68.0)
-#define PAD_A_W    (24.0)
-#define PAD_GAP    (6.0)
-#define PAD_DOT    (5.0)
+#define PAD_X       (566.0)  // on the TOUCH PAD card, right of each axis's own dial
+#define PAD_Y       (208.0)
+#define PAD_W       (129.0)  // the instrument's proportions
+#define PAD_H       (100.0)
+#define PAD_CARD    {{364.0, 186.0}, {400.0, 127.0}}  // its section's, carried on down the page
+#define PAD_A_W     (24.0)
+#define PAD_GAP     (6.0)
+#define PAD_DOT     (5.0)
 
 static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_W, PAD_H}};
 static const tRectangle kPadA    = {{PAD_X + PAD_W + PAD_GAP, PAD_Y}, {PAD_A_W, PAD_H}};
 static int              gPadHeld = -1;     // 0 the X/Y square, 1 the A strip, -1 neither
 static const tVyPage *  gPanelUiPages;     // vy_draw_init's
+
+static bool page_is(const char * title) {
+    return (gPanelUiPages != NULL) && (strcmp(gPanelUiPages[synthlib_panel_ui_page()].title, title) == 0);
+}
+
+// the front panel's surface has no strip for A: its spot's size shows it, and Shift with a drag up or down sets it
+static tRectangle pad_area(void) {
+    return page_is("PANEL") ? vy_front_pad() : kPad;
+}
 
 static double pad_fraction(double at, double from, double size) {
     return fmin(1.0, fmax(0.0, (at - from) / size));
@@ -758,13 +789,29 @@ static void draw_pad(void) {
     render_text(mainArea, (tRectangle){{kPadA.coord.x + 8.0, kPadA.coord.y + 3.0}, {0.0, LABEL_H}}, "A");
 }
 
+static void draw_front_pad(void) {
+    tRectangle pad  = vy_front_pad();
+    double     a    = gValue[kVyParamTouchA];
+    bool       held = gPadHeld == 0;
+    double     r    = 3.0 + (9.0 * a);
+    tCoord     spot = {pad.coord.x + (gValue[kVyParamTouchX] * pad.size.w), pad.coord.y + ((1.0 - gValue[kVyParamTouchY]) * pad.size.h)};
+
+    spot.x = fmin(pad.coord.x + pad.size.w - r, fmax(pad.coord.x + r, spot.x));
+    spot.y = fmin(pad.coord.y + pad.size.h - r, fmax(pad.coord.y + r, spot.y));
+    set_rgb_colour(held ? (tRgb){0.95, 0.62, 0.35}
+                                                   : (tRgb){0.36, 0.25, 0.18});
+    render_circle_part(mainArea, spot, r, 32, 0, 32);
+    set_rgb_colour(held ? (tRgb)RGB_WHITE : (tRgb){0.62, 0.44, 0.32});
+    render_circle_part(mainArea, spot, 1.8, 16, 0, 16);
+}
+
 bool vy_draw_pad_press(void * user, double x, double y) {
     tCoord at = {x, y};
 
-    if ((gPanelUiPages == NULL) || (strcmp(gPanelUiPages[synthlib_panel_ui_page()].title, "TOUCH") != 0)) {
+    if (!page_is("TOUCH") && !page_is("PANEL")) {
         return false;
     }
-    gPadHeld = within_rectangle(at, kPad) ? 0 : (within_rectangle(at, kPadA) ? 1 : -1);
+    gPadHeld = within_rectangle(at, pad_area()) ? 0 : ((page_is("TOUCH") && within_rectangle(at, kPadA)) ? 1 : -1);
 
     if (gPadHeld < 0) {
         return false;
@@ -778,9 +825,13 @@ bool vy_draw_pad_held(void) {
 }
 
 void vy_draw_pad_drag(void * user, double x, double y) {
-    if (gPadHeld == 0) {
-        synthlib_panel_ui_edit(user, kVyParamTouchX, pad_fraction(x, kPad.coord.x, PAD_W));
-        synthlib_panel_ui_edit(user, kVyParamTouchY, 1.0 - pad_fraction(y, kPad.coord.y, PAD_H));
+    tRectangle pad = pad_area();
+
+    if ((gPadHeld == 0) && page_is("PANEL") && shift_modifier_held()) {
+        synthlib_panel_ui_edit(user, kVyParamTouchA, 1.0 - pad_fraction(y, pad.coord.y, pad.size.h));
+    } else if (gPadHeld == 0) {
+        synthlib_panel_ui_edit(user, kVyParamTouchX, pad_fraction(x, pad.coord.x, pad.size.w));
+        synthlib_panel_ui_edit(user, kVyParamTouchY, 1.0 - pad_fraction(y, pad.coord.y, pad.size.h));
     } else if (gPadHeld == 1) {
         synthlib_panel_ui_edit(user, kVyParamTouchA, 1.0 - pad_fraction(y, kPadA.coord.y, PAD_H));
     }
@@ -855,6 +906,10 @@ static void draw_patch_bar(double clipEnd) {
 
 static void draw_before(void * user) {
     (void)user;
+
+    if (page_is("TOUCH")) {
+        synthlib_panel_ui_draw_card((tRectangle)PAD_CARD, NULL, (tRgb)RGB_WHITE);
+    }
     // the clip lamp just after the title, and nothing to its right may start before it ends
     tRectangle clipRect = {{MARGIN_X + get_text_width("VoyAlike", 18.0, eNoCache) + 10.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}};
 
@@ -869,8 +924,10 @@ static tSynthLibPanelUi gPanelUi;   // below
 static void draw_after(void * user) {
     (void)user;
 
-    if ((gPanelUi.pages != NULL) && (strcmp(gPanelUi.pages[synthlib_panel_ui_page()].title, "TOUCH") == 0)) {
+    if (page_is("TOUCH")) {
         draw_pad();
+    } else if (page_is("PANEL")) {
+        draw_front_pad();
     }
 }
 
@@ -936,6 +993,8 @@ static tSynthLibPanelUi gPanelUi = {
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
     .cards       = true,
+    .front       = &gVyFrontPanel,
+    .frontPage   = VY_FRONT_PAGE,
     .paramCount  = kVyParamCount,
     .envSeconds  = vy_env_view_seconds,
     .envLevel    = vy_env_view_level,

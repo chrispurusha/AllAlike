@@ -246,7 +246,7 @@ C052 Flangepad (Filter 2 high pass with a strong envelope), C029 CrstlCave (Spli
 
 Built from the instrument's own: the note choice of each mode, the 63 preset patterns (each a list of steps with a
 length, duration and velocity), the 96-a-quarter clock and the Arp Clock divisions, Note Length, Swing and the step
-velocity rule (tiArp notes). Against the reference plug-in: Up, Down, Up&Down, As Played over chords played in and out
+velocity rule (tiArp notes). Against the reference: Up, Down, Up&Down, As Played over chords played in and out
 of order and one to four octaves, note for note; 63 of 64 patterns onset for onset within 6 ms; swing at 0, 64 and 127
 and six clock divisions within 2 ms; the velocity contour of a crescendo pattern step for step. A pattern starts from
 its first step on the clock's next tick after the first key (renders that play a note straight after loading seemed

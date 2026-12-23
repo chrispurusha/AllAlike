@@ -510,6 +510,17 @@ static int pitch(tVyVoyagerCc * s, const double current[kVyParamCount], int osc,
     return (osc > 0) ? put(ids, normalized, n, (osc == 1) ? kVyParamOsc2Octave : kVyParamOsc3Octave, s->octave[osc]) : n;
 }
 
+// an octave or KB Track move leaves the Frequency knob where it stood, so where that was is read first (notes §18)
+static void hold_freq(tVyVoyagerCc * s, const double current[kVyParamCount], int osc) {
+    if ((osc > 0) && (s->freq[osc] < 0)) {
+        double span   = (osc == 2) ? osc3_span(current_plain(current, kVyParamOsc3Keytrack) >= 0.5) : OSC2_FREQ_SEMITONES;
+        double now    = current_plain(current, kOscSemiId[osc]) + ((current_plain(current, kOscDetuneId[osc]) - 64.0) / 128.0);
+        int    octave = (s->octave[osc] >= 0) ? s->octave[osc] : octave_for(current, osc, now, span);
+
+        s->freq[osc] = (int)fmin(FULL, fmax(0.0, freq_knob(now - (12.0 * (octave - OCTAVE_8FT)), span)));
+    }
+}
+
 static int level(tVyVoyagerCc * s, const double current[kVyParamCount], int osc, uint32_t ids[], double normalized[]) {
     if (s->level[osc] < 0) {
         s->level[osc] = (int)lround(current_plain(current, kOscLevelId[osc]) * VOYAGER_STEPS);
@@ -634,6 +645,7 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
         case 73: return put(ids, normalized, 0, kVyParamPedShaping, position(value, 96, 4));
 
         case 74: case 75: case 76:
+            hold_freq(s, current, control - 74);
             s->octave[control - 74] = position(value, 80, 6);
             return pitch(s, current, control - 74, -1, ids, normalized);
 
@@ -649,6 +661,7 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
 
         case 79:     // vyPlugin notes §110: the Freq knob stays where it is, and its range changes
         {
+            hold_freq(s, current, 2);
             int n = pitch(s, current, 2, on, ids, normalized);
 
             return put(ids, normalized, n, kVyParamOsc3Keytrack, on);

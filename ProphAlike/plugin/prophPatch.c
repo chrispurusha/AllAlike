@@ -32,9 +32,9 @@
 #define PRESETS_FOLDER      "Library/Application Support/ProphAlike"            // beside prefs.txt
 #if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
 #undef SOUNDS_FOLDER
-#define SOUNDS_FOLDER    ".config/ProphAlike/Patches"
+#define SOUNDS_FOLDER       ".config/ProphAlike/Patches"
 #undef PRESETS_FOLDER
-#define PRESETS_FOLDER    ".config/ProphAlike"
+#define PRESETS_FOLDER      ".config/ProphAlike"
 #endif
 #define PRESETS_FILE        "Presets.syx"
 
@@ -706,6 +706,10 @@ static int knob_parameter(int number, int oscSet) {
     }
 
     return -1;
+}
+
+int proph_patch_knob_target(const double normalized[kProphParamCount], uint32_t assign) {
+    return knob_parameter((int)lround(normalized[assign] * 255.0), (int)lround(normalized[kProphPOSCSet] * gProphParams[kProphPOSCSet].stepCount));
 }
 
 // notes §11

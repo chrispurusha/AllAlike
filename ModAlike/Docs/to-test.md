@@ -13,7 +13,7 @@ Built; tried in Ableton Live (owner, 2026-11-22), these not yet checked one by o
 - The latency (31 samples) is compensated: a dry and a processed track stay aligned
 - Each effect against the instrument itself, same settings, through its inputs (the engine's modules are Confirmed; the plug-in's
   level and stereo handling are not)
-- Flanger Range (2026-11-14, G2Alike reference §70.2): turning Range no longer zippers - Range and FB glide over 125 ms as every dial does
+- Flanger Range (2026-11-14): turning Range no longer zippers - Range and FB glide over 125 ms as every dial does
 - Double-click a dial: back to its default, undoable in the host
 - Shift-drag a dial: a quarter of the movement, in each dial mode but Rotary
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): the effects not chosen grey, not dimmed; Anti-alias and Stage flip buttons (Anti-alias grey at 96 kHz); PLUG-IN (was ENGINE) steel blue in the order Anti-alias, Maths, Rate, Stage; OUTPUT sage

@@ -50,6 +50,14 @@ bool z1_draw_pad_held(void);
 void z1_draw_pad_drag(void * user, double x, double y);
 void z1_draw_pad_release(void * user);
 
+// the front panel's
+void z1_draw_pad_move(void * user, double x, double y, bool letGo);
+void z1_draw_step_preset(int way);                                               // as Prev and Next
+void z1_draw_load_number(int number);
+void z1_draw_rest(char * label, char * name, size_t len);                        // "A012*" and the sound's name
+void z1_draw_play_key(void * user, int note, double velocity);
+double z1_draw_tempo(void);
+
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
     // a Single chosen: from a file (path, its index there) or a preset (path "", preset 1..Z1_PRESETS)
@@ -59,6 +67,8 @@ typedef struct {
     void (*init)(void * user);                                 // every sound parameter to its default
     const char * (*name)(void * user);
     void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
+    double (*tempo)(void * user);
 } tZ1PatchHost;
 
 void z1_draw_set_host(const tZ1PatchHost * host);     // static storage
@@ -75,6 +85,7 @@ int z1_draw_preset(void);
 void z1_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
 void z1_draw_store_preset_browser(void);
 void z1_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
+void z1_draw_compare(void);
 void z1_draw_revert_preset(void);
 void z1_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void z1_draw_export_presets(void);

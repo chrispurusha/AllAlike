@@ -38,6 +38,21 @@ ModAlike (OneShot and UltraAlike had them already). Shared colours also: `RGB_SE
 performance controllers - BEND / WHEEL, VELOCITY, CONTROL, PERFORMANCE. In a table that mixes a shared colour with
 numbers, name the numbers (`#define COLOUR_X {r, g, b}`): uncrustify cannot align a table of mixed shapes.
 
+## The PANEL page
+
+The tab before GLOBAL (2026-12-22): the instrument's own front panel, drawn, on SynthLib's `synthlibFrontPanel` and a
+table of the product's (`*FrontPanel.c`). In every Alike that reproduces an instrument, but not UltraAlike. The rules:
+- the rack, desktop or keyboard version (owner, per instrument), its layout, true proportions (never stretched to the window; blanking plates fill the rest) and colours; no maker's name or logo
+- one look for every knob on a panel, at the hardware's different sizes; lettering shrinks to stay inside its own space
+- buttons visibly press, rockers show their throw; lamps, legends and what a knob turns follow the instrument
+- the display has the instrument's own menus, names and order, but only what the plug-in has
+- a control with no counterpart stays, dimmed, and says so when pressed
+- each instrument's knobs are drawn as its own; the plug-in's extra controls in the same style (101Alike)
+- presses are shallow
+- a pad's X and Y have dials of their own beside it or on a tab, so that a host can map one alone
+- a keyboard too wide to read slides under the page (Z1Alike, PpgAlike)
+- everything on it is on the other tabs too
+
 ## The GLOBAL page
 
 The last tab. Its sections, in this order:
@@ -46,6 +61,7 @@ The last tab. Its sections, in this order:
 
    | Control | Choices | What it is |
    |---|---|---|
+   | Tune | 420-460 Hz | A4, where it sits here (Sn2Alike, TiAlike, ProphAlike, Z1Alike) |
    | Voices | 1-32 (or the plug-in's most) | how many voices the instance plays |
    | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back (Sn2Alike adds PROGRAM between them, its default: as the program says) |
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
@@ -54,13 +70,14 @@ The last tab. Its sections, in this order:
    | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
    | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |
    | Osc Reset | OFF / ON | ON starts every new note's oscillators at the same phase, a voice still sounding too (declicked, SynthLib's `synthlibDeclick.h`); OFF, the default, as the instrument - ProphAlike, Z1Alike, Pulse2Alike, VoyAlike (2026-12-19), Sn2Alike, TiAlike, Nl3Alike (2026-12-22) |
-   | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump, Drive Fade (Pulse2Alike); Delay, Reverb (TiAlike) |
+   | Tails | OFF / ON | ON lets the sound you leave play out, its echoes too; OFF cuts it. On by default, but Off in 101Alike, 303Alike, 808Alike and 909Alike |
+   | then the plug-in's own | | e.g. Oversample, Anomalies, Hiss, Thump, Drive Fade (Pulse2Alike); Delay, Reverb (TiAlike); Amp Start (ProphAlike, Z1Alike); Smooth Scan (PpgAlike); Sample Sets (808Alike, 909Alike) |
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
    (Pulse2Alike: its Oversample does that job). Headroom follows Maths, or Anti-alias's place where there is no Maths
    (Pulse2Alike, ProphAlike, whose Maths sits on its own page), and then the plug-in's own.
 
-2. **HARDWARE** - only in a plug-in that can follow its instrument: Link, Channel, and SysEx ID, a list (not the MIDI port, which is the MIDI menu's; the instrument's SysEx
+2. **HARDWARE** - only in a plug-in that can follow its instrument: Link, Channel, CC In (Receive CCs in a host), and SysEx ID, a list (not the MIDI port, which is the MIDI menu's; the instrument's SysEx
    device id) where it is a setting of its own (Nl3Alike; on the Supernova II it is the Global MIDI channel). Link is here and nowhere else - no Link HW button in the patch bar (CT 2026-11-17). When Link is on
    but cannot work, its button turns amber and says why: NO PORT (no MIDI output chosen), BUSY (another instance
    holds the instrument).
@@ -83,15 +100,24 @@ Sn2Alike and TiAlike.
 
 Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its width and is never drawn or clicked.
 
-## Where each plug-in stands (2026-11-17)
+## Where each plug-in stands (2026-12-22)
 
-| | PLUG-IN | HARDWARE | then |
-|---|---|---|---|
-| Nl3Alike | Voices, Same Note, Anti-alias, Maths, Headroom, Aftertouch | Link, Channel, SysEx ID | - |
-| Sn2Alike | Voices, Same Note, Anti-alias, Maths, Headroom | Link, Channel | PLAY (Mode, Type, Envs Trig), EFFECTS |
-| Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, OvrSmp, Anomalies, Hiss, Thump | Link, Channel | PERFORMANCE |
-| TiAlike | Voices, Same Note, Anti-alias, Maths, Headroom, Pressure, Aftertouch, Delay, Reverb, Tails | Link | PLAY, UNISON, CONTROL |
-| ModAlike | Anti-alias, Maths, Rate, Stage (an effect: no Voices or Same Note) | - | - |
+| | PLUG-IN | HARDWARE |
+|---|---|---|
+| Nl3Alike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Aftertouch, Osc Reset, Tails | Link, Channel, SysEx ID, CC In |
+| Sn2Alike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Osc Reset, Tails | Link, Channel, CC In |
+| TiAlike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Pressure, Aftertouch, Osc Reset, Tails, Delay, Reverb | Link, CC In |
+| ProphAlike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Osc Reset, Tails, Amp Start | Link, Channel, CC In |
+| Z1Alike | the same | Link, Channel |
+| Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Hiss, Thump, Drive Fade | Link, Channel, CC In |
+| VoyAlike | Voices, Same Note, Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Thump | Link, Channel, CC In |
+| PpgAlike | Anti-alias, Headroom, Tails, Smooth Scan | - |
+| 101Alike | Headroom, Osc Reset, Tails, Effects | - |
+| 303Alike | Headroom, Tails, Smooth, Effects | - |
+| 808Alike, 909Alike | Anti-alias, Headroom, Tails, Sample Sets | - |
+| ModAlike | Anti-alias, Maths, Rate, Stage (an effect) | - |
+
+VoyAlike's Headroom starts at -12 DB, the others' at -6.
 
 UltraAlike waits for its GUI overhaul (its `Docs/todo.md`: plug-in settings are a section called GLOBAL). OneShot checked 2026-11-17: one page, no plug-in settings or hardware, so no GLOBAL page. Saved projects from
 before 2026-11-17 load the moved parameters wrongly - say so in the release notes.

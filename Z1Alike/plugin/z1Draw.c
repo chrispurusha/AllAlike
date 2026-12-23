@@ -26,6 +26,7 @@
 #include <stdlib.h>
 
 #include "z1Draw.h"
+#include "z1FrontPanel.h"
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "z1Hardware.h"
@@ -377,6 +378,36 @@ static void step_patch(int direction) {
     load_preset((int)order[next] + 1);
 }
 
+void z1_draw_step_preset(int way) {
+    step_patch(way);
+}
+
+void z1_draw_load_number(int number) {
+    if (number != gPreset) {
+        load_preset(number);
+    }
+}
+
+void z1_draw_rest(char * label, char * name, size_t len) {
+    label[0] = '\0';
+
+    if (gPreset > 0) {
+        z1_preset_label(gPreset, label, 8);
+        strcat(label, gPresetEdited ? "*" : "");
+    }
+    snprintf(name, len, "%s", host_name());
+}
+
+void z1_draw_play_key(void * user, int note, double velocity) {
+    if (gHost != NULL) {
+        gHost->playKey(user, note, velocity);
+    }
+}
+
+double z1_draw_tempo(void) {
+    return ((gHost != NULL) && (gUser != NULL)) ? gHost->tempo(gUser) : 120.0;
+}
+
 static int gStoreTo;
 
 static void on_store_confirmed(bool confirmed) {
@@ -473,6 +504,19 @@ void z1_draw_store_preset_browser(void) {
 
 static void on_revert_confirmed(bool confirmed) {
     if (confirmed) {
+        load_preset(gPreset);
+    }
+}
+
+// The front panel's COMPARE: the preset it came from, then the edits back
+void z1_draw_compare(void) {
+    static char name[64];
+
+    if (synthlib_panel_ui_compare_back(gUser)) {
+        gHost->rename(gUser, name);
+    } else if (gPreset != 0) {
+        snprintf(name, sizeof(name), "%s", gHost->name(gUser));
+        synthlib_panel_ui_compare_keep(gUser);
         load_preset(gPreset);
     }
 }
@@ -818,6 +862,15 @@ void z1_draw_pad_release(void * user) {
     }
 }
 
+void z1_draw_pad_move(void * user, double x, double y, bool letGo) {
+    synthlib_panel_ui_edit(user, kZ1ParamPadX, x);
+    synthlib_panel_ui_edit(user, kZ1ParamPadY, y);
+
+    if (letGo) {
+        z1_draw_pad_release(user);
+    }
+}
+
 static void draw_after(void * user) {
     (void)user;
 
@@ -1004,7 +1057,7 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
     }
 
     if (paramId >= kZ1ParamSw1Function) {   // z1Params notes §27: the switches and Pad Hold act; their functions not yet
-        return (paramId <= kZ1ParamFootSw);   // z1Params notes §35: the functions and modes act too
+        return paramId <= kZ1ParamFootSw;   // z1Params notes §35: the functions and modes act too
     }
 
     if (((paramId >= gZ1BlockFields[0].paramId) && (paramId < kZ1ParamOsc1Type)) || (paramId >= kZ1PBOSC1CombInputSelect)) {
@@ -1020,6 +1073,8 @@ static tSynthLibPanelUi gPanelUi = {
     .sectionsTop = PAGE_Y,
     .cards       = true,
     .paramCount  = kZ1ParamCount,
+    .front       = &gZ1FrontPanel,
+    .frontPage   = Z1_FRONT_PAGE,
     .envSeconds  = z1_env_view_seconds,
     .envLevel    = z1_env_view_level,
     .tick        = tick,

@@ -76,4 +76,10 @@ void sn2_draw_revert_preset(void);
 void sn2_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
 void sn2_draw_export_presets(void);
 
+// for the front panel, sn2FrontPanel.c
+void sn2_draw_step_preset(int direction);
+void sn2_draw_step_bank(int direction);
+bool sn2_draw_clip(void);
+void sn2_draw_rest(void * user, char * upper, char * lower, size_t len);
+
 #endif // __TI_DRAW_H__

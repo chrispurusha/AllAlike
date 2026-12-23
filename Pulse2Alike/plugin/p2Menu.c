@@ -211,9 +211,9 @@ static void action_about(int index) {
 }
 
 // notes §2: one alert per topic; each about 11 wrapped lines at most, or it runs off the 320-high panel
-#define HELP_TOPICS    (5)
+#define HELP_TOPICS    (6)
 
-static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "Sounds and Program Changes", "Linking a Pulse 2", "Plug-in Settings", "Anomalies"};
+static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Pulse 2", "Plug-in Settings", "Anomalies"};
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
@@ -224,6 +224,11 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The name field: click to rename the sound (14 characters, capitals); Return keeps it, Escape drops it. "
     "It reaches a file at the next save.\n\n"
     "< Prev and Next > step through the presets in the order the Sort menu sets, or the .syx files in the current sound's folder; Load... opens the file browser.",
+    "PANEL is the whole unit. The button of a row lights it, and the six dials turn what that row says; the oscillator and "
+    "envelope buttons, pressed again, take the next one.\n\n"
+    "The Selection dial changes the program, or steps through an open list; the arrows go in and out of one.\n\n"
+    "With its row lit, the lowest button is Shift: press it, then another row's button for what is written at its left - "
+    "Utility, Store, Global or Mod.",
 
     "The plug-in keeps 500 presets, P001-P500, as the instrument does. Program changes play them: bank select "
     "(CC 32) picks the hundred, bank 0 for P001-P100 up to bank 4 for P401-P500. < Prev and Next > step through "
@@ -261,6 +266,10 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "Osc Reset (off by default): On starts the three oscillators together at the same place on every note the amp "
     "envelope starts again, a note still sounding too (the jump softened over about a millisecond), so each note "
     "begins alike; Off lets them run free, as on the instrument.\n\n"
+    "Headroom: how far under the instrument's own level the plug-in plays, 0 to -30 dB, -6 by default.\n\n"
+    "Aftertouch (on by default): Off ignores every pressure, for controllers whose pads press at a touch.\n\n"
+    "CC In (HARDWARE, off by default; Receive CCs in the host): On lets the Pulse 2's own knobs, sent as MIDI "
+    "controllers, move the plug-in.\n\n"
     "Tune (420-460 Hz) and Transpose (+-24) shift every sound. A new instance starts at 440 and 0.\n\n"
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/pulse2alike-log, reload "
     "the plug-in, read /tmp/pulse2alike.log.",

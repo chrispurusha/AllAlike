@@ -98,6 +98,7 @@ FREETYPE_LIB="$SL/build/libfreetype.a"
 SOURCES=(
     "$HERE/src/tb303Circuit.c"
     "$HERE/plugin/a303Plugin.c"
+    "$HERE/plugin/a303FrontPanel.c"
     "$HERE/plugin/a303Menu.c"
 )
 

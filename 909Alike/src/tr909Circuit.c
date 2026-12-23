@@ -31,6 +31,7 @@
 #define NOISE_HZ        (320e3)    // notes §1: IC31's clock
 #define QUIET_V         (3e-5)     // notes §2: asleep once the output stays under this
 #define QUIET_S         (0.5)
+#define SOUNDING_S      (0.03)     // notes §7
 #define SETTLE_S        (0.5)      // notes §2: the VCO has no DC point; it runs in
 #define C14_F           (0.033e-6) // notes §2: the parts CIRCUIT's dials move
 #define R59_R           (47e3)
@@ -568,6 +569,23 @@ bool tr909c_awake(const tTr909Circuit * c, int voice) {   // notes §6
 
         default:
             return false;
+    }
+}
+
+bool tr909c_sounding(const tTr909Circuit * c, int voice) {   // notes §7
+    const tTcMetal * m     = ((voice == 7) || (voice == 8)) ? &c->hats : ((voice == 9) ? &c->crash : &c->ride);
+    double           quiet = (voice == 0) ? c->bd.quiet : (voice == 1) ? c->sd.quiet : (voice <= 4) ? c->tom[voice - 2].quiet : (voice == 5) ? c->rs.quiet : (voice == 6) ? c->cp.quiet : (m->running ? 0.0 : m->quiet);
+
+    return tr909c_awake(c, voice) && (quiet < SOUNDING_S);
+}
+
+void tr909c_settle(tTr909Circuit * c) {   // notes §7
+    c->bd.awake = c->sd.awake = c->rs.awake = c->cp.awake = false;
+    c->bd.quiet = c->sd.quiet = c->rs.quiet = c->cp.quiet = 2.0 * QUIET_S;
+
+    for (int i = 0; i < 3; i++) {
+        c->tom[i].awake = false;
+        c->tom[i].quiet = 2.0 * QUIET_S;
     }
 }
 

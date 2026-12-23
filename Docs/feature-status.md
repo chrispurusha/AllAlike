@@ -1,7 +1,7 @@
 # Feature status
 
 Where each plug-in stands: what is **missing**, what is **built but needs more work**, and what is **built but not
-yet checked** in a host or against the instrument. Updated 2026-12-21. This overview covers every plug-in; detailed
+yet checked** in a host or against the instrument. Updated 2026-12-22. This overview covers every plug-in; detailed
 per-product status is summarized below and the working lists remain in each product's `Docs/`.
 
 This is a summary for planning. The working lists stay in each plug-in's `Docs/todo.md` (one line per item) and
@@ -10,9 +10,9 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 
 | Plug-in | Current state | Scope |
 |---|---|---|
-| Pulse2Alike | Beta: the whole instrument plays; model still has open measurement work | One sound per instance, optional extra voices |
-| TiAlike | Ready for beta (owner, 2026-11-14): voice nearly complete, effects partly | One Single per instance, a voice limit, no Multi |
-| Sn2Alike | Nearly ready for beta (owner, 2026-11-14) | One program per instance (to confirm), no performances yet |
+| Pulse2Alike | Out of beta (1.1.1): the whole instrument plays; model still has open measurement work | One sound per instance, optional extra voices |
+| TiAlike | Out of beta (1.1.1): voice nearly complete, effects partly | One Single per instance, a voice limit, no Multi |
+| Sn2Alike | Out of beta (1.1.1) | One program per instance (to confirm), no performances yet |
 | Nl3Alike | Out of beta (owner, 2026-12-10) | One Program per instance |
 | UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; filters, envelopes, LFOs and most cords since 2026-12-13; every filter type, both effects, chorus and crossfades 2026-12-22, not yet checked against the instrument | One preset or loose sample per instance |
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
@@ -20,6 +20,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
+| PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument, not in the releases | One program per instance |
 | 101Alike, 303Alike, 808Alike, 909Alike | Alpha plug-ins since 2026-12-21: circuit voices simulated from the service notes; step sequencers and randomizers of our own, presets, meters | - |
 
 ## Across all of them
@@ -32,8 +33,12 @@ Built across them since 2026-12-14:
 - **Switched off and on by the host** (2026-12-20, the VST3 wrapper): a 10 ms fade-in when processing resumes, and
   silence reported while it is; the Audio Unit's fade-in 2026-12-22.
 - **Bypass** (2026-12-22, SynthLib `synthlibOnOff.h`): for a host's bypass button, a 10 ms fade and then no processing.
-  In Sn2Alike, TiAlike, Nl3Alike, ModAlike (to its dry input), OneShot, 101Alike, 303Alike, 808Alike and 909Alike;
-  Pulse2Alike, VoyAlike, ProphAlike, Z1Alike and UltraAlike to follow.
+  In every Alike (ModAlike's to its dry input); not yet tried in a host with a bypass button.
+- **Tails**: a change of sound lets the one before play out. On by default in Sn2Alike, TiAlike, Nl3Alike, ProphAlike,
+  Z1Alike and PpgAlike; 101Alike, 303Alike, 808Alike and 909Alike have it since 2026-12-22 (SynthLib `synthlibTails.h`),
+  Off by default. Not in Pulse2Alike, VoyAlike or UltraAlike.
+- **Names in the host** (2026-12-22): a choice reads in a host's parameter list as it does on the panel (SynthLib
+  `synthlib_panel_value_name()`): Sn2Alike, TiAlike, ProphAlike and Z1Alike.
 - **Receive CCs** (2026-12-16): the instrument's own controllers move the plug-in, a HARDWARE On/Off - VoyAlike,
   Pulse2Alike, Nl3Alike, TiAlike and Sn2Alike; ProphAlike and Z1Alike send their panel edits as SysEx, which a VST3
   host does not pass.
@@ -122,7 +127,7 @@ Missing everywhere, or built in one and wanted in the others:
 - **Windows releases** (2026-11-14): `./do-release` builds the Windows half too, one `.zip` with an `x64` and an `arm64` folder of every plug-in in `do-plugins` (Nl3Alike, OneShot and ModAlike added then, ProphAlike, Z1Alike and VoyAlike since; ModAlike's engine library builds for Windows). Untested on Windows.
 - **Linux releases** (2026-12-22): `./do-release` builds the Linux half last, one `.tar.gz` of every plug-in the Windows zip has, x86_64 and aarch64 in each bundle. The aarch64 builds draw in REAPER in a VM; x86_64 has not been run. Presets are in `~/.config/<plug-in>` there; no hardware MIDI link and no update check yet.
 - **MPC releases** (2026-12-22): `./do-release` ends with one `.zip` of the seven plug-ins the Akai MPC runs (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, OneShot, UltraAlike), 32-bit and 64-bit ARM, no sounds in it. Played on an MPC Live; the 64-bit builds have not been run.
-- **Panel pages, in common** (CT 2026-11-06): OSC, FILTER, AMP, ENV, LFO, MOD, then the instrument's own pages (ARP, TABLES beside OSC, the effects), GLOBAL always last. Short names as on the instruments' panels; a new Alike follows the same.
+- **Panel pages, in common** (CT 2026-11-06): OSC, FILTER, AMP, ENV, LFO, MOD, then the instrument's own pages (ARP, TABLES beside OSC, the effects), GLOBAL always last, and before it PANEL, the instrument's own front panel (every instrument but UltraAlike, 2026-12-22). Short names as on the instruments' panels; a new Alike follows the same.
 - **The panel code** (`p2Draw.c`, copied as `tiDraw.c` and `sn2Draw.c`) is three near-copies: a fix in one probably belongs in all three until it moves into SynthLib.
 
 ## Pulse2Alike
@@ -197,7 +202,6 @@ delays, the sine LFO's Symmetry.
 ## Sn2Alike
 
 **Missing**
-- **Oscillator:** the audio-input types (they play as a Saw).
 - **Performances:** not read at all.
 - **Voices:** VCO drift; the instrument's pool of 24.
 
@@ -328,7 +332,7 @@ start with a program's first note; bender and portamento move the filters; the f
 their four pages; chords and program changes without drop-outs or ticks.
 
 **Needs more work** (`ProphAlike/Docs/todo.md`): a list of single programs still off, most of which vary on the instrument
-itself; User Scale 2; the hardware panel tab.
+itself; User Scale 2.
 
 **Built, not yet checked** - `ProphAlike/Docs/to-test.md`: the above by ear, the arpeggiator in a host, the mod wheel
 picked up after a reopen, effect balance and resonance following the wheel.

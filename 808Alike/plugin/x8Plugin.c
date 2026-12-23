@@ -25,6 +25,7 @@
 #include "synthlibPlugin.h"
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
+#include "synthlibTails.h"
 #include "x8Plugin.h"
 #include "x8Engine.h"
 #include "fxVoiceDrive.h"
@@ -97,6 +98,12 @@ static const tSynthLibParam gParams[kParamCount] = {
     DIAL(kOhGain,        "OH Gain",        "Gain",                          128), DIAL(kCyGain,               "CY Gain",        "Gain",                                                                              128),
     DIAL(kCbGain,        "CB Gain",        "Gain",                          128),
     LIST(kAntiAlias,     "Anti-alias",     "AA",                               1,                         1),
+    LIST(kTails,         "Tails",          "Tails",                            1,                         0),
+    LIST(kLtConga,       "LT/Conga",       "Sound",                            1,                         0),
+    LIST(kMtConga,       "MT/Conga",       "Sound",                            1,                         0),
+    LIST(kHtConga,       "HT/Conga",       "Sound",                            1,                         0),
+    LIST(kRsClaves,      "Rim/Claves",     "Sound",                            1,                         0),
+    LIST(kCpMaracas,     "Clap/Maracas",   "Sound",                            1,                         0),
 };
 
 _Static_assert(kCbR45 == kBdC41 + eTcParts - 1, "the CIRCUIT dials follow eTcPart");
@@ -181,6 +188,7 @@ static const tVoiceParams kVoice[X8_VOICES] = {
 };
 
 #define METER_FRAMES    (4096)
+#define TAIL_FRAMES     (256)
 
 typedef struct {
     tX8Engine       engine;
@@ -194,9 +202,14 @@ typedef struct {
     tDrRand         rand;           // notes §9: the editor's
     atomic_int      recall;         // notes §7: a program change's slot + 1, 0 none
     atomic_int      presetSlot[2];  // 1-based, 0 none
+    tX8Engine       tail;           // notes §15: the last kit's hits
+    tSynthLibTails  tails;
+    float           tailGain;       // its Volume and Headroom
+    bool            tailTaken;      // by this program change
+    float           tailBuf[2 + 2 * X8_VOICES][TAIL_FRAMES];
 } tX8Synth;
 
-static const uint8_t      kTrackKeys[X8_TRACKS] = X8_TRACK_KEYS;
+static const uint8_t  kTrackKeys[X8_TRACKS] = X8_TRACK_KEYS;
 
 tDsPlug * x8_seq(void * inst) {
     return &((tX8Synth *)inst)->seq;
@@ -208,8 +221,8 @@ tDrRand * x8_rand(void * inst) {
 
 // ---- Presets - notes §7 ------------------------------------------------------------------------------------------
 
-static uint32_t           gKitIds[kParamCount];
-static const uint32_t     kPatternIds[]         = {kSeqScale, kSeqShuffle, kSeqFlam, kSeqAccent};
+static uint32_t       gKitIds[kParamCount];
+static const uint32_t kPatternIds[]         = {kSeqScale, kSeqShuffle, kSeqFlam, kSeqAccent};
 
 static void pattern_clear(void * extra) {
     dseq_clear(extra);
@@ -223,17 +236,17 @@ static void pattern_write(const void * extra, FILE * f) {
     dseq_write(extra, f);
 }
 
-static tSlpDesc           gLists[2]             = {
+static tSlpDesc       gLists[2]             = {
     {"808Alike", "Kit Presets.txt",     "Kit",     gParams, kParamCount, gKitIds,     0, NULL, 0,                  0, NULL,          NULL,         NULL         },
     {"808Alike", "Pattern Presets.txt", "Pattern", gParams, kParamCount, kPatternIds, 4, NULL, 0, sizeof(tDsPattern), pattern_clear, pattern_read, pattern_write},
 };
 
 static bool in_kit(uint32_t id) {   // the sound: not the routing, the sequencer's, the plug-in's own
-    return (id <= kVolume) || ((id >= kSdTune) && (id <= kCbTune)) || ((id >= kBdGain) && (id <= kCbGain));
+    return (id <= kVolume) || ((id >= kSdTune) && (id <= kCbTune)) || ((id >= kBdGain) && (id <= kCbGain)) || ((id >= kLtConga) && (id <= kCpMaracas));
 }
 
-static tSynthLibParam     gOpening[kParamCount]; // notes §14: gParams, opening on the first presets
-static bool               gOpenKit;
+static tSynthLibParam gOpening[kParamCount];     // notes §14: gParams, opening on the first presets
+static bool           gOpenKit;
 
 __attribute__((constructor)) static void kit_ids(void) {
     uint32_t n = 0;
@@ -310,6 +323,7 @@ static void * x8_create(const tSynthLibPluginDesc * desc) {
 
     fx_ramp_at(&s->gain, master_gain(s));
     s->rateOk = true;
+    synthlib_tails_init(&s->tails);
     levels_init(s, 48000.0);
     dsq_init(&s->seq, X8_TRACKS);
     drand_init(&s->rand, (uint32_t)(uintptr_t)s ^ (uint32_t)time(NULL));
@@ -340,7 +354,8 @@ static uint32_t x8_latency_samples(void * inst) {
 static void x8_set_sample_rate(void * inst, double sampleRate) {   // not on the audio thread
     tX8Synth * s = (tX8Synth *)inst;
 
-    s->rateOk = x8_set_rate(&s->engine, sampleRate);
+    s->tails.on = false;   // the tail plays the engine's sets, made afresh here
+    s->rateOk   = x8_set_rate(&s->engine, sampleRate);
     synthlib_plugin_latency_changed(s);
     levels_init(s, sampleRate);
 }
@@ -366,11 +381,72 @@ static void x8_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
 
 static void x8_set_param(void * inst, uint32_t id, double normalized);
 
+static bool tails(tX8Synth * s) {
+    return list_value(s, kTails) == 1;
+}
+
+static void tail_take(tX8Synth * s) {   // notes §15: before the first value moves
+    if (!x8_ringing(&s->engine)) {   // nothing to keep, and a tail already playing may go on
+        synthlib_tails_none(&s->tails);
+    } else if (synthlib_tails_ready(&s->tails)) {
+        x8_hand_over(&s->engine, &s->tail);
+        s->tailGain = master_gain(s);
+        synthlib_tails_start(&s->tails);
+    }
+}
+
+static void tail_render(tX8Synth * s, float ** out, uint32_t numOut, uint32_t frames) {   // after the master gain: it has its own
+    float *  buf[2 + 2 * X8_VOICES];
+    uint32_t channels = (numOut < 2u + 2u * X8_VOICES) ? numOut : 2u + 2u * X8_VOICES;
+
+    for (int c = 0; c < 2 + 2 * X8_VOICES; c++) {   // a voice whose own output is off is in the mix, as it was
+        buf[c] = (((uint32_t)c < channels) && (out[c] != NULL)) ? s->tailBuf[c] : NULL;
+    }
+
+    for (uint32_t at = 0; s->tails.on && (at < frames); at += TAIL_FRAMES) {
+        uint32_t n = (frames - at < TAIL_FRAMES) ? frames - at : TAIL_FRAMES;
+        float *  to[2 + 2 * X8_VOICES];
+
+        x8_render(&s->tail, buf[0], buf[1], &buf[2], NULL, n);
+
+        for (uint32_t c = 0; c < channels; c++) {
+            to[c] = (out[c] != NULL) ? out[c] + at : NULL;
+
+            for (uint32_t i = 0; (to[c] != NULL) && (i < n); i++) {
+                buf[c][i] *= s->tailGain;
+            }
+        }
+
+        if (!synthlib_tails_add(&s->tails, to, (const float *const *)buf, channels, n, s->engine.hostRate, HUGE_VAL) || !x8_ringing(&s->tail)) {
+            x8_tail_end(&s->tail);
+            s->tails.on = false;   // its last voice has finished
+        }
+    }
+}
+
+void x8_before_load(void * inst, const tSlpDesc * list) {
+    tX8Synth * s = (tX8Synth *)inst;
+
+    if (tails(s) && (list == &gLists[0])) {
+        synthlib_tails_begin(&s->tails);
+    }
+}
+
+static void recall_param(void * inst, uint32_t id, double normalized) {   // the first value that differs takes the tail
+    tX8Synth * s = (tX8Synth *)inst;
+
+    if (tails(s) && !s->tailTaken) {
+        tail_take(s);
+        s->tailTaken = true;
+    }
+    x8_set_param(inst, id, normalized);
+}
+
 static void recall_program(tX8Synth * s) {   // notes §7
     int    recall = atomic_load(&s->recall);
     double now[kParamCount];
 
-    if (recall <= 0) {
+    if ((recall <= 0) || (tails(s) && x8_ringing(&s->engine) && !synthlib_tails_ready(&s->tails))) {   // notes §15: the last tail fades first
         return;
     }
 
@@ -378,7 +454,9 @@ static void recall_program(tX8Synth * s) {   // notes §7
         now[i] = atomic_load(&s->values[i]);
     }
 
-    if (slp_recall(&gLists[0], recall - 1, s, x8_set_param, now)) {
+    s->tailTaken = false;
+
+    if (slp_recall(&gLists[0], recall - 1, s, recall_param, now)) {
         atomic_store(&s->recall, 0);
         atomic_store(&s->presetSlot[0], recall);
     }
@@ -416,6 +494,15 @@ static void circuit_block(tX8Synth * s) {   // notes §10, §11: the engine pass
     }
 }
 
+static uint8_t track_key(tX8Synth * s, int track) {       // notes §16
+    static const uint8_t kOther[] = {64, 63, 62, 75, 70}; // LT to CP's: the congas, claves and maracas
+
+    if ((track >= 2) && (track <= 6) && (value(s, kLtConga + (uint32_t)(track - 2)) >= 0.5)) {
+        return kOther[track - 2];
+    }
+    return kTrackKeys[track];
+}
+
 static void sequencer_block(tX8Synth * s, const tSynthLibTransport * tr, uint32_t frames) {   // notes §8
     tDsEvent ev[DSEQ_EVENTS];
     uint16_t mutes = 0, solos = 0;
@@ -432,7 +519,7 @@ static void sequencer_block(tX8Synth * s, const tSynthLibTransport * tr, uint32_
     int      n = dsq_block(&s->seq, tr, list_value(s, kSeqSync) == 1, &k, frames, s->engine.hostRate, ev, DSEQ_EVENTS);
 
     for (int i = 0; i < n; i++) {
-        x8_note(&s->engine, kTrackKeys[ev[i].track], ev[i].velocity, ev[i].offset);
+        x8_note(&s->engine, track_key(s, ev[i].track), ev[i].velocity, ev[i].offset);
     }
 }
 
@@ -454,6 +541,10 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
     float *    own[2 * X8_VOICES] = {NULL}; // notes §3: each voice's own pair, after Main
 
+    if (synthlib_tails_wanted(&s->tails)) {   // notes §15
+        tail_take(s);
+    }
+
     for (int v = 0; v < X8_VOICES; v++) {
         const tVoiceParams * p = &kVoice[v];
 
@@ -470,15 +561,15 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
     recall_program(s);
     circuit_block(s);
     sequencer_block(s, transport, frames);
-    float *    meter[2 * X8_VOICES];   // notes §5
+    float * meter[2 * X8_VOICES];      // notes §5
 
     for (int c = 0; c < 2 * X8_VOICES; c++) {
         meter[c] = s->meterBuf[c];
     }
 
     x8_render(&s->engine, out[0], out[1], own, (frames <= METER_FRAMES) ? meter : NULL, frames);
-    float      gain = master_gain(s);
-    tFxRamp    from = s->gain;   // notes §2: Volume and Headroom glide too
+    float   gain = master_gain(s);
+    tFxRamp from = s->gain;      // notes §2: Volume and Headroom glide too
 
     fx_ramp_to(&from, gain, s->engine.glide);
 
@@ -494,6 +585,7 @@ static void x8_process(void * inst, const float *const * in, uint32_t numIn, flo
         }
     }
 
+    tail_render(s, out, numOut, frames);
     sllv_write(&s->levels, out[0], out[1], frames);   // notes §5: what leaves by the main output
 
     for (int v = 0; (v < X8_VOICES) && (frames <= METER_FRAMES); v++) {   // and what each voice sends, to its own or the mix
@@ -624,7 +716,7 @@ bool x8_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §
 }
 
 static bool x8_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double n, char * out, size_t len) {
-    static const char *const kHeadroomText[] = {"-30 dB", "-24 dB", "-18 dB", "-12 dB", "-9 dB", "-6 dB", "-3 dB", "0 dB"};
+    static const char *const kHeadroomText[] = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 
     (void)desc;
     (void)inst;
@@ -638,8 +730,15 @@ static bool x8_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
-    if ((id == kSampleSets) || (id == kAntiAlias) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X8_TRACKS))) {
+    if ((id == kSampleSets) || (id == kAntiAlias) || (id == kTails) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X8_TRACKS))) {
         snprintf(out, len, "%s", (n >= 0.5) ? "On" : "Off");
+        return true;
+    }
+
+    if ((id >= kLtConga) && (id <= kCpMaracas)) {
+        static const char *const kSounds[5][2] = {{"Tom", "Conga"}, {"Tom", "Conga"}, {"Tom", "Conga"}, {"Rim Shot", "Claves"}, {"Clap", "Maracas"}};
+
+        snprintf(out, len, "%s", kSounds[id - kLtConga][(n >= 0.5) ? 1 : 0]);
         return true;
     }
 

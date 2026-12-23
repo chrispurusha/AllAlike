@@ -37,21 +37,24 @@ typedef struct {          // notes §6: a voice run faster or slower than the ho
 } tX8Vari;
 
 typedef struct {
-    tTr808Circuit circuit;
-    double        hostRate, rate;                  // notes §1: the circuits run at rate, 1 or 2 times the host's
-    int           over;
-    tHalfband     hb[X8_VOICES];
-    double        knob[X8_VOICES][3];                 // what tr808c_knobs() was last given
-    double        accent;                             // 0..1: how far over a normal step full velocity reaches
-    tX8Vari       vari[X8_VOICES];                    // notes §6: the Tune extras
-    double        decay[X8_VOICES];                   // the Decay extras' factors
-    double        part[X8_VOICES][X8_PARTS];          // and the parts' values: the snare's own, the others' ratios
-    tFxVoiceDrive drive[X8_VOICES];                   // notes §7: each voice's Gain, before its Level
-    int           gain[X8_VOICES];                    // the panel's 0..255
-    tFxRamp       gainL[X8_VOICES], gainR[X8_VOICES]; // notes §4
-    int           glide;                              // samples
-    bool          plain;                              // notes §7: Anti-alias off
-    uint16_t      own;                                // voices sent to their own outputs
+    tTr808Circuit * circuit;
+    tTr808Circuit * spare, * rest;  // notes §8: the tail's, and the circuit as it starts
+    bool            tail;           // this engine is a tail: it takes no hits,
+    uint16_t        done;           // and these voices of it have finished
+    double          hostRate, rate; // notes §1: the circuits run at rate, 1 or 2 times the host's
+    int             over;
+    tHalfband       hb[X8_VOICES];
+    double          knob[X8_VOICES][3];                 // what tr808c_knobs() was last given
+    double          accent;                             // 0..1: how far over a normal step full velocity reaches
+    tX8Vari         vari[X8_VOICES];                    // notes §6: the Tune extras
+    double          decay[X8_VOICES];                   // the Decay extras' factors
+    double          part[X8_VOICES][X8_PARTS];          // and the parts' values: the snare's own, the others' ratios
+    tFxVoiceDrive   drive[X8_VOICES];                   // notes §7: each voice's Gain, before its Level
+    int             gain[X8_VOICES];                    // the panel's 0..255
+    tFxRamp         gainL[X8_VOICES], gainR[X8_VOICES]; // notes §4
+    int             glide;                              // samples
+    bool            plain;                              // notes §7: Anti-alias off
+    uint16_t        own;                                // voices sent to their own outputs
     struct {
         uint32_t offset;
         uint8_t  key, velocity;
@@ -80,6 +83,9 @@ void x8_decay(tX8Engine * e, int voice, double factor);                   // tr8
 void x8_parts(tX8Engine * e, int voice, const double * values);           // the snare's values, the others' ratios
 int x8_part_count(int voice);                                             // how many x8_parts() takes, 0 none
 void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset);
+bool x8_ringing(tX8Engine * e);                                           // any voice still sounding
+void x8_hand_over(tX8Engine * e, tX8Engine * tail);                       // notes §8: what sounds goes to tail, e at rest with the same settings
+void x8_tail_end(tX8Engine * tail);                                       // lets go of the sample sets it plays
 // own: a pair per voice, or NULLs; meter: the same, every voice's after its Level and Pan, or NULL. notes §5
 void x8_render(tX8Engine * e, float * left, float * right, float *const * own, float *const * meter, uint32_t frames);
 int x8_key_voice(uint8_t key, bool * alternate);                                                 // notes §2: -1 for a key that plays nothing

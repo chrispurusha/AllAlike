@@ -135,3 +135,7 @@ Byte 129 bit 0: 0 Single, 1 Multi. 313 of 1,024 presets have Multi. Two overlapp
 6000: in Multi both envelopes attack again on the second key and again on the return to the first, from about where
 they stand; in Single neither. That is the Trigger dials' RET1, so Multi sets both to it and Single to SNG1. With a slow
 attack (10000) the level dips by about half for some 20 ms first, which is not modelled.
+
+## 18. An octave or KB Track move with Frequency unheard (2026-12-22)
+The first octave (or KB Track) controller used to read the Frequency knob back from the pitch after taking the new
+switch, so the knob was thrown to its end and the pitch hardly moved. It is now read first, from the switch as it was.

@@ -4,7 +4,7 @@ Reproductions of synthesizers, drum machines and their effects, and a sample pla
 for macOS, Windows and (experimentally) Linux, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
 
-**This page describes the code in this repository as it stands (2026-12-21), which is usually ahead of the latest
+**This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
 
 ## Plug-ins
@@ -39,33 +39,30 @@ Multi mode; fixed point beyond the envelopes and biquad.
 **In the code:** three oscillators (Saw, Square, Double Saw) with width, Soften, sync, skew and formant width, two ring
 modulators, noise and FM; all twelve filter types at 12, 18 and 24 dB with overdrive; three envelopes, two LFOs with
 tempo sync and the modulation routes; poly and mono, unison 2-8, glide; the arpeggiator with its pattern banks; Chorus,
-Delay, Reverb, Distortion, EQ and auto-pan in every effects order; floating point or the instrument's own fixed-point
+Phaser, the comb, Delay, Reverb, Distortion, EQ and auto-pan in every effects order; the audio-input oscillators; floating point or the instrument's own fixed-point
 arithmetic (Maths); the anti-alias switch. Programs as `.syx` and `.mid`, banks A-L and added banks, Read from
 Hardware, Link, Receive CCs.
 
-**Not yet:** the Phaser (plays as a chorus), the comb, Pan Type, the gated reverbs' gates, aftertouch, the audio-input
-oscillators, Performances; FLOAT and FIXED still differ on a few programs.
+**Not yet:** Performances; FLOAT and FIXED still differ on a few programs.
 
 ### [Nl3Alike](Nl3Alike/) - inspired by the Clavia Nord Lead 3
 
 **In the code:** Saw, Pulse, Triangle, Sine, Noise and Dual Sine with sync; all six Osc Mod types; every filter type and
 the six multi modes; the amp, filter and mod envelopes; two LFOs, each to twelve destinations; the four morph groups;
-vibrato; unison, mono and legato, glide, Chord Memory; the arpeggiator with Sub and Mask; the instrument's fixed point
+vibrato; unison, mono and legato with note priority, glide, Transpose, Chord Memory; the arpeggiator with Sub, Mask and
+Keyboard Sync; the LFOs' Clock, Mono, Smooth and Special waves; the instrument's fixed point
 for the oscillators and filter; the anti-alias switch. Programs read and written byte for byte, eight banks and added
 banks, Read from Hardware, Link, Receive CCs.
 
-**Not yet:** LFO Clock, Divisor and Mono, Transpose and the arpeggiator's Keyboard Sync (on the panel, do nothing); the
-LFOs' Smooth and Special waves (play as Random and Triangle); Mono's note priority outside the arpeggiator; Chord Memory
-in Mono; fixed point for DM, DIST and RM.
+**Not yet:** fixed point for DM, DIST and RM; Chord Memory with the arpeggiator and Unison is unchecked.
 
 ### [ProphAlike](ProphAlike/) - inspired by the Korg Prophecy
 
 **In the code:** every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer
 with its wave shapers, noise and feedback; both filters and their routing (Filter 1 exact in fixed point); the
-envelopes, LFOs and pitch section; the effects; the arpeggiator. The Prophecy's programs load and play.
+envelopes, LFOs and pitch section; the performance knobs; the effects; the arpeggiator. The Prophecy's programs load and play.
 
-**Not yet:** many programs still differ from a Prophecy, some a lot - EG and LFO details, the Amp EG's curves, Brass and
-Reed starts, the Performance Editor knobs ([ProphAlike/Docs/todo.md](ProphAlike/Docs/todo.md)).
+**Not yet:** some programs still differ from a Prophecy ([ProphAlike/Docs/todo.md](ProphAlike/Docs/todo.md)).
 
 ### [Z1Alike](Z1Alike/) - inspired by the Korg Z1
 
@@ -86,14 +83,24 @@ Dumps; Link and Receive CCs.
 **Not yet:** the busses' depths other than pitch, the LFO's amount and S&H, the filter's other modes, osc 3's triangle
 and 3-1 FM - built but still to measure.
 
+### [PpgAlike](PpgAlike/) - inspired by the PPG Wave 2.3
+
+**In the code:** eight voices, thirty wavetables with the sub oscillator, the envelopes, LFO and modulation in the
+instrument's own whole numbers; its analogue filter and amplifier as circuit models; Anti-alias and Smooth Scan switches;
+preset banks. **It needs your own Wave 2.3 V6 ROM**, and is silent without it.
+
+**Not yet:** compared with an instrument; two of its 32 wavetables; the arpeggiator and sequencer; in the releases
+([PpgAlike/Docs/todo.md](PpgAlike/Docs/todo.md)).
+
 ### [UltraAlike](UltraAlike/) - inspired by the E-mu Ultra samplers
 
 **In the code:** EOS `.E4B` and Emulator X `.exb` banks, SFZ instruments, WAV and AIFF; zones by key and velocity with
-loops and release samples; the E5000's amp envelope and interpolation, measured; 2-, 4- and 6-pole lowpass filters;
-filter and auxiliary envelopes, two LFOs and eighteen cords a voice; voice limit, stealing, sustain and bend.
+loops and release samples; the E5000's amp envelope and interpolation, measured; all 21 filter
+types (only the lowpasses measured against an E5000); filter and auxiliary envelopes, two LFOs and eighteen cords a
+voice; key and velocity crossfades, chorus and glide; the two effects; voice limit, stealing, sustain and bend.
 
-**Not yet:** the other Z-plane filter types; key and velocity crossfades; the Solo modes (all play mono), glide and
-chorus; the cord sources VEnv, noise, MIDI A-L, clocks and function generators.
+**Not yet:** the Solo modes' differences (all play mono) and the glide's curves; the filter types only Emulator X has; what was
+built on 2026-12-22 is not yet compared with an E5000.
 
 ### [ModAlike](ModAlike/) - a Phaser, Chorus and Flanger effect
 

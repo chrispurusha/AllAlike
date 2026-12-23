@@ -56,6 +56,9 @@ A sequenced accent and slide drive the voice's own accent and slide.
 Two rows at the top: sounds, and patterns (the sequencer's settings with the pattern). The **Presets** menu stores,
 renames and removes them; a host's program change loads a sound. There are no factory presets yet.
 
+**Tails** on **GLOBAL** (off by default) lets a note still sounding when the preset changes end in its old sound, with
+its echoes; the next note plays the new preset. Off, the sounding note turns into the new preset.
+
 ## MIDI
 
 - One voice, the last key held plays.

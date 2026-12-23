@@ -364,3 +364,9 @@ Ours, for 101Alike's TB-303 Accent. `sh101v_accent()` sets the next note's amoun
 accented note charges a sweep towards the ENV's level, rising in 47 ms and falling in 250 ms (a TB-303's accent
 sweep, roughly), which adds up to `amount x 1.5` octaves to the VCF's control, and lifts the output by
 `1 + amount x level` (up to 6 dB at the ENV's peak). An unaccented note lets the sweep fall.
+
+## 26. A voice at rest (2026-12-22)
+
+`sh101v_rest()` silences a voice at once for a plug-in that has handed its note to another: the filter, the VCA and both
+envelopes go to their states at power-on. What runs whether or not a note sounds keeps running: the VCO and its dividers, the
+LFO, the noise, the pitch CV and the panel.

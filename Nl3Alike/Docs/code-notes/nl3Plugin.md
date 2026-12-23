@@ -63,6 +63,9 @@ The delay, chorus and reverb kept running across a change of sound, so a long de
 The Nord Lead 3 has no effects: the engine's output goes through the effects stage's bypass, which only spreads it
 to two channels (2026-11-07). The effects code stays until the outputs are rebuilt.
 
+The clearing is done at the top of the block, before its notes are played (2026-12-22). It was done as the first stretch
+was rendered, after them, so a note in the same block as a program change, or in a new instance's first, was silenced.
+
 ## 16. Output headroom
 The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 2026-11-08, as Pulse2Alike's and
 Sn2Alike's), so the loudest sounds stay under a host's full scale. It is applied after the output ceiling, so the instrument's clipping is unchanged; `tools/nl3render` renders the engine itself
@@ -148,3 +151,8 @@ GLOBAL > HARDWARE > CC In, Off by default (SynthLib synthlibCcIn notes). With it
 switches play the plug-in through the controllers Link sends them on (§14), the other way: a knob takes the value as
 it is, a switch the position whose share of 0-127 holds it, controller 44 the single or multi filter mode. The
 plug-in now has a MIDI mapping of its own, the controllers its parameters name first, as before.
+
+## 27. The front panel's keys (2026-12-22)
+
+The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
+start of its next block, on the plug-in's own voices.

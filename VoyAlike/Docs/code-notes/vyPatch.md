@@ -76,6 +76,9 @@ place of the Voyager's presets. Program changes and the panel read the
 full-resolution values; the comparisons that mark a sound edited use dumps made from them. Import, Export and the
 hardware backup are still the Pulse 2's and are to be redone for the Voyager.
 
+The sounds folder (2026-12-22) is iCloud Drive's `Patches/Voyager` where that exists, otherwise `Voyager` in the plug-in's
+own folder beside prefs.txt, so it works for a user without the first.
+
 ## 11. Added banks
 
 Beside the Voyager's own 128 presets, every All Presets Dump (`F0 04 01 00 01`, 18734 bytes) in the sounds folder's

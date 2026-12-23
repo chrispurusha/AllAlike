@@ -25,6 +25,7 @@
 #include "synthlibPlugin.h"
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
+#include "synthlibTails.h"
 #include "x9Plugin.h"
 #include "x9Engine.h"
 #include "fxVoiceDrive.h"
@@ -83,6 +84,7 @@ static const tSynthLibParam gParams[kParamCount] = {
     DIAL(kOhGain,        "OH Gain",        "Gain",                          128), DIAL(kCrGain,               "CR Gain",        "Gain",                                                                              128),
     DIAL(kRdGain,        "RD Gain",        "Gain",                          128),
     LIST(kAntiAlias,     "Anti-alias",     "AA",                               1,                         1),
+    LIST(kTails,         "Tails",          "Tails",                            1,                         0),
 };
 
 _Static_assert(kRdGain - kBdGain == X9_VOICES - 1, "a Gain per voice");
@@ -144,6 +146,7 @@ static const tVoiceParams kVoice[X9_VOICES] = {
 };
 
 #define METER_FRAMES    (4096)
+#define TAIL_FRAMES     (256)
 
 typedef struct {
     tX9Engine       engine;
@@ -157,9 +160,14 @@ typedef struct {
     tDrRand         rand;           // notes §9: the editor's
     atomic_int      recall;         // notes §7: a program change's slot + 1, 0 none
     atomic_int      presetSlot[2];  // 1-based, 0 none
+    tX9Engine       tail;           // notes §14: the last kit's hits
+    tSynthLibTails  tails;
+    float           tailGain;       // its Volume and Headroom
+    bool            tailTaken;      // by this program change
+    float           tailBuf[2 + 2 * X9_VOICES][TAIL_FRAMES];
 } tX9Synth;
 
-static const uint8_t      kTrackKeys[X9_TRACKS] = X9_TRACK_KEYS;
+static const uint8_t kTrackKeys[X9_TRACKS] = X9_TRACK_KEYS;
 
 tSlLevels * x9_levels(void * inst) {
     return &((tX9Synth *)inst)->levels;
@@ -273,6 +281,7 @@ static void * x9_create(const tSynthLibPluginDesc * desc) {
 
     fx_ramp_at(&s->gain, master_gain(s));
     s->rateOk = true;
+    synthlib_tails_init(&s->tails);
     levels_init(s, 48000.0);
     dsq_init(&s->seq, X9_TRACKS);
     drand_init(&s->rand, (uint32_t)(uintptr_t)s ^ (uint32_t)time(NULL));
@@ -301,7 +310,8 @@ static uint32_t x9_latency_samples(void * inst) {
 static void x9_set_sample_rate(void * inst, double sampleRate) {   // not on the audio thread
     tX9Synth * s = (tX9Synth *)inst;
 
-    s->rateOk = x9_set_rate(&s->engine, sampleRate);
+    s->tails.on = false;   // the tail plays the engine's sets, made afresh here
+    s->rateOk   = x9_set_rate(&s->engine, sampleRate);
     synthlib_plugin_latency_changed(s);
     levels_init(s, sampleRate);
 }
@@ -327,11 +337,72 @@ static void x9_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
 
 static void x9_set_param(void * inst, uint32_t id, double normalized);
 
+static bool tails(tX9Synth * s) {
+    return list_value(s, kTails) == 1;
+}
+
+static void tail_take(tX9Synth * s) {   // notes §14: before the first value moves
+    if (!x9_ringing(&s->engine)) {   // nothing to keep, and a tail already playing may go on
+        synthlib_tails_none(&s->tails);
+    } else if (synthlib_tails_ready(&s->tails)) {
+        x9_hand_over(&s->engine, &s->tail);
+        s->tailGain = master_gain(s);
+        synthlib_tails_start(&s->tails);
+    }
+}
+
+static void tail_render(tX9Synth * s, float ** out, uint32_t numOut, uint32_t frames) {   // after the master gain: it has its own
+    float *  buf[2 + 2 * X9_VOICES];
+    uint32_t channels = (numOut < 2u + 2u * X9_VOICES) ? numOut : 2u + 2u * X9_VOICES;
+
+    for (int c = 0; c < 2 + 2 * X9_VOICES; c++) {   // a voice whose own output is off is in the mix, as it was
+        buf[c] = (((uint32_t)c < channels) && (out[c] != NULL)) ? s->tailBuf[c] : NULL;
+    }
+
+    for (uint32_t at = 0; s->tails.on && (at < frames); at += TAIL_FRAMES) {
+        uint32_t n = (frames - at < TAIL_FRAMES) ? frames - at : TAIL_FRAMES;
+        float *  to[2 + 2 * X9_VOICES];
+
+        x9_render(&s->tail, buf[0], buf[1], &buf[2], NULL, n);
+
+        for (uint32_t c = 0; c < channels; c++) {
+            to[c] = (out[c] != NULL) ? out[c] + at : NULL;
+
+            for (uint32_t i = 0; (to[c] != NULL) && (i < n); i++) {
+                buf[c][i] *= s->tailGain;
+            }
+        }
+
+        if (!synthlib_tails_add(&s->tails, to, (const float *const *)buf, channels, n, s->engine.hostRate, HUGE_VAL) || !x9_ringing(&s->tail)) {
+            x9_tail_end(&s->tail);
+            s->tails.on = false;   // its last voice has finished
+        }
+    }
+}
+
+void x9_before_load(void * inst, const tSlpDesc * list) {
+    tX9Synth * s = (tX9Synth *)inst;
+
+    if (tails(s) && (list == &gLists[0])) {
+        synthlib_tails_begin(&s->tails);
+    }
+}
+
+static void recall_param(void * inst, uint32_t id, double normalized) {   // the first value that differs takes the tail
+    tX9Synth * s = (tX9Synth *)inst;
+
+    if (tails(s) && !s->tailTaken) {
+        tail_take(s);
+        s->tailTaken = true;
+    }
+    x9_set_param(inst, id, normalized);
+}
+
 static void recall_program(tX9Synth * s) {   // notes §7
     int    recall = atomic_load(&s->recall);
     double now[kParamCount];
 
-    if (recall <= 0) {
+    if ((recall <= 0) || (tails(s) && x9_ringing(&s->engine) && !synthlib_tails_ready(&s->tails))) {   // notes §14: the last tail fades first
         return;
     }
 
@@ -339,7 +410,9 @@ static void recall_program(tX9Synth * s) {   // notes §7
         now[i] = atomic_load(&s->values[i]);
     }
 
-    if (slp_recall(&gLists[0], recall - 1, s, x9_set_param, now)) {
+    s->tailTaken = false;
+
+    if (slp_recall(&gLists[0], recall - 1, s, recall_param, now)) {
         atomic_store(&s->recall, 0);
         atomic_store(&s->presetSlot[0], recall);
     }
@@ -410,6 +483,10 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
     float *    own[2 * X9_VOICES] = {NULL}; // notes §3: each voice's own pair, after Main
 
+    if (synthlib_tails_wanted(&s->tails)) {   // notes §14
+        tail_take(s);
+    }
+
     for (int v = 0; v < X9_VOICES; v++) {
         const tVoiceParams * p = &kVoice[v];
 
@@ -426,15 +503,15 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
     recall_program(s);
     circuit_block(s);
     sequencer_block(s, transport, frames);
-    float *    meter[2 * X9_VOICES];   // notes §6
+    float * meter[2 * X9_VOICES];      // notes §6
 
     for (int c = 0; c < 2 * X9_VOICES; c++) {
         meter[c] = s->meterBuf[c];
     }
 
     x9_render(&s->engine, out[0], out[1], own, (frames <= METER_FRAMES) ? meter : NULL, frames);
-    float      gain = master_gain(s);
-    tFxRamp    from = s->gain;   // notes §2: Volume and Headroom glide too
+    float   gain = master_gain(s);
+    tFxRamp from = s->gain;      // notes §2: Volume and Headroom glide too
 
     fx_ramp_to(&from, gain, s->engine.glide);
 
@@ -450,6 +527,7 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
         }
     }
 
+    tail_render(s, out, numOut, frames);
     sllv_write(&s->levels, out[0], out[1], frames);   // notes §6: what leaves by the main output
 
     for (int v = 0; (v < X9_VOICES) && (frames <= METER_FRAMES); v++) {   // and what each voice sends, to its own or the mix
@@ -572,7 +650,7 @@ bool x9_dial_text(uint32_t id, double n, char * out, size_t len) {   // notes §
 }
 
 static bool x9_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_t id, double n, char * out, size_t len) {
-    static const char *const kHeadroomText[] = {"-30 dB", "-24 dB", "-18 dB", "-12 dB", "-9 dB", "-6 dB", "-3 dB", "0 dB"};
+    static const char *const kHeadroomText[] = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 
     (void)desc;
     (void)inst;
@@ -586,7 +664,7 @@ static bool x9_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         return true;
     }
 
-    if ((id == kSampleSets) || (id == kAntiAlias) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X9_TRACKS))) {
+    if ((id == kSampleSets) || (id == kAntiAlias) || (id == kTails) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X9_TRACKS))) {
         snprintf(out, len, "%s", (n >= 0.5) ? "On" : "Off");
         return true;
     }

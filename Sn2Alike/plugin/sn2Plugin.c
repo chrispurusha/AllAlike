@@ -371,14 +371,6 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
     t->lastGain  = gain;
     t->haveLast  = true;
 
-    if (atomic_exchange(&t->clearEffects, false)) {
-        sn2_effects_reset(&t->effects);   // notes §15
-        sn2_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
-        sn2_arp_reset(&t->arp);           // notes §19a
-        t->gateHeld = false;
-        gate_follow(t, sound);
-    }
-
     while (frames > 0) {
         uint32_t chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
@@ -845,8 +837,12 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
         tail_take(t);   // notes §19a: before the arpeggiator plans this block
     }
 
-    if (atomic_load(&t->clearEffects)) {
-        sn2_arp_reset(&t->arp);   // notes §19a: a change of sound stops the arpeggiator
+    // notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
+    if (atomic_exchange(&t->clearEffects, false)) {
+        sn2_effects_reset(&t->effects);
+        sn2_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
+        sn2_arp_reset(&t->arp);           // notes §19a
+        t->gateHeld = false;              // gate_follow() below strikes it again
     }
     double       gain   = sn2_volume_gain(t->values[kSn2ParamVolume]);
     double       master = t->values[kSn2ParamMaster];
@@ -1142,6 +1138,8 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
         snprintf(out, len, "%s", (step > 0) ? "Single" : "Multi");
     } else if (id == kSn2ParamFilterSlope) {
         snprintf(out, len, "%s", slopes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+    } else if (synthlib_panel_value_name(gSn2Pages, gSn2PageCount, id, value, out, len)) {
+        return true;
     } else {
         snprintf(out, len, "%ld", lround(gSn2Params[id].plainMin) + step);
     }

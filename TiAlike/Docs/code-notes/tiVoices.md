@@ -456,7 +456,7 @@ An LFO with Keytrigger off runs from the moment the sound is loaded, whether clo
 wherever it has got to and two notes struck apart agree; loading another sound starts them again (ti_voices_new_sound
 keeps the time as `loaded`, and restarts the Mono LFOs). A voice's phase at a note is rate times the seconds since the
 load, from the bottom of the wave (phase 0) 2.8 ms before it - LFO 3 from 0.134 of a cycle further round. Fitted to
-reference plug-in renders (the Single sent at the start, notes at 0.3 and 0.55 s, rates 2.3 to 7.7 Hz): LFO 1 and
+reference renders (the Single sent at the start, notes at 0.3 and 0.55 s, rates 2.3 to 7.7 Hz): LFO 1 and
 LFO 3 within 0.007 of a cycle (2026-12-02; before, half a cycle out).
 
 The instrument run another way starts elsewhere: in the probe a free LFO is at half a cycle 24 ms before its first

@@ -997,6 +997,8 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         int         bank = (t != NULL) ? ((int)lround(t->values[kTiParamBank] * 127.0) % ti_presets_banks()) : 0;
 
         snprintf(out, len, "%s", ti_presets_name((bank * TI_BANK_SIZE) + (int)step + 1));
+    } else if (synthlib_panel_value_name(gTiPages, gTiPageCount, id, value, out, len)) {
+        return true;
     } else {
         snprintf(out, len, "%ld", lround(gTiParams[id].plainMin) + step);
     }

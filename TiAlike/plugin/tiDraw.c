@@ -28,6 +28,7 @@
 
 #include "tiDraw.h"
 #include "synthlibPanelUi.h"
+#include "tiFrontPanel.h"
 #include "synthlibNameField.h"
 #include "tiParams.h"
 #include "tiUserTable.h"
@@ -398,6 +399,30 @@ static void step_patch(int direction) {
     int             next = (at < 0) ? ((direction > 0) ? 0 : (ti_presets_count() - 1)) : ((((at + direction) % ti_presets_count()) + ti_presets_count()) % ti_presets_count());
 
     load_preset((int)order[next] + 1);
+}
+
+// the front panel's own buttons and display - tiFrontPanel.c
+void ti_draw_step_preset(int direction) {
+    step_patch(direction);
+}
+
+void ti_draw_step_bank(int direction) {
+    int count = ti_presets_count();
+
+    if (count > 0) {
+        load_preset(((((gPreset > 0) ? (gPreset - 1) : 0) + (direction * TI_BANK_SIZE) + count) % count) + 1);
+    }
+}
+
+void ti_draw_rest(void * user, char * upper, char * lower, size_t len) {
+    (void)user;
+    char label[12] = "";
+
+    if (gPreset > 0) {
+        ti_preset_label(gPreset, label, sizeof(label));
+    }
+    snprintf(upper, len, "%s", host_name());
+    snprintf(lower, len, "%s%s%s", (label[0] != '\0') ? label : "Single", (gPreset > 0) ? "  " : "", (gPreset > 0) ? kCategoryNames[slot_category(gPreset)] : "");
 }
 
 static int gStoreTo;
@@ -1118,6 +1143,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = ti_env_view_seconds,
     .envLevel    = ti_env_view_level,
     .tick        = tick,
+    .front       = &gTiFrontPanel,
+    .frontPage   = TI_FRONT_PAGE,
     .hooks       = {
         .drawBefore  = draw_before,      .press                = press,             .release              = release,   .key   = key, .names = names, .text = text,
         .drawControl = draw_table_steps, .pressControl         = press_table_steps, .drawDial             = draw_dial,

@@ -91,3 +91,4 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - TUBE rebuilt (2026-12-22, p2Drive notes §15): by ear against the instrument - P039, P202 and P246 improved most, P029's attack got worse; chords through it; no clicks as Drive is turned
 - Drive Fade (2026-12-22, plugin notes §55): GLOBAL > PLUG-IN, Off - P003, P192 and P325 with their drive hold on low notes; On fades as the instrument does
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. Store and Utility from the Selection dial, Shift, the class filter, the Global and Sound lists

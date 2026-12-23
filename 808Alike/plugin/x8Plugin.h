@@ -118,6 +118,12 @@ enum {   // new ones at the end: a saved project names them by number
     kCyGain,
     kCbGain,
     kAntiAlias,           // notes §13: GLOBAL's
+    kTails,               // notes §15: GLOBAL's
+    kLtConga,             // notes §16: which of its two sounds a track plays
+    kMtConga,
+    kHtConga,
+    kRsClaves,
+    kCpMaracas,
     kParamCount
 };
 
@@ -136,5 +142,7 @@ void x8_set_preset_slot(void * inst, int list, int slot);
 bool x8_part_text(uint32_t id, double normalized, bool rev1, char * out, size_t len); // notes §11
 bool x8_dial_text(uint32_t id, double normalized, char * out, size_t len);            // notes §2
 void * x8_editor_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height);
+
+void x8_before_load(void * inst, const tSlpDesc * list);   // the main thread, before a preset's values. notes §15
 
 #endif // X8_PLUGIN_H

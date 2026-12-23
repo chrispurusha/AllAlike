@@ -315,6 +315,7 @@ double nl3_env_view_seconds(uint32_t paramId, double normalized, void * user);
 double nl3_env_view_level(uint32_t paramId, double normalized, void * user);
 
 // A value in its unit, from every parameter's normalised value; false where its number says it best
+uint32_t nl3_param_knob_target(const double * values, uint32_t id);   // voices notes §45: what a knob edits as the sound stands
 bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len);
 
 #endif // __NL3_PARAMS_H__

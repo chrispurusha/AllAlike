@@ -86,3 +86,15 @@ the normal peak of every drum but the hats (0.36 to 0.84), so Gain's middle woul
 puts back the top its averaging takes (SynthLib fxModules.md §V3; until 2026-12-21 it cost up to 1.4 dB from 15 to
 20 kHz). Off is the plain curve: Gain's middle then leaves every hit sample for sample as it was, bar those that
 pass the knee, and a hard-driven one folds about 19 dB more.
+
+## 8. A change of kit (2026-12-22)
+
+`x8_hand_over()` leaves what sounds in a second engine, the tail, and starts this one at rest with the same settings, which the
+new kit's values then move. The circuits are about 3.2 MB, so they are pointers: the engine's goes to the tail, the spare
+comes back as a copy of `rest`, the circuit as it starts (40 to 200 us, on the audio thread, once a change). The tail shares the engine's sample sets and
+gives back its hits' references in `x8_tail_end()`.
+
+**A voice is let go of as soon as it is silent** (the owner): one not sounding at the change never enters the tail (`done`), each other leaves it when it
+finishes, and with nothing sounding there is no tail at all. "Sounding" is the circuit's `tr808c_sounding()`, not
+`awake`: a circuit stays awake for up to half a second of silence, and wakes to settle when a value moves. For the same reason `rest` is
+marked settled: when all of them woke at once the 808 cost 800 us more a block of 128 for half a second; now nothing measurable.

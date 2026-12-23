@@ -30,6 +30,7 @@
 #include "drumSeqGrid.h"
 
 #include "x8Plugin.h"
+#include "x8FrontPanel.h"
 
 #if defined (_WIN32)
 #define FONT_PATH    alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
@@ -52,11 +53,12 @@ static const tSynthLibControl kBd[]                  = {KNOB(kBdTune, "Tune"), K
 static const tSynthLibControl kSd[]                  = {   // notes §12: the board first, a click flipping it
     {kSdBoard, "Board", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kBoards, {0, 0, 0}}, KNOB(kSdTune, "Tune"), KNOB(kSdTone, "Tone"), KNOB(kSdSnappy, "Snappy"), MIX(kSd),
 };
-static const tSynthLibControl kLt[]                  = {KNOB(kLtTuning, "Tuning"), KNOB(kLtDecay, "Decay"), MIX(kLt)};
-static const tSynthLibControl kMt[]                  = {KNOB(kMtTuning, "Tuning"), KNOB(kMtDecay, "Decay"), MIX(kMt)};
-static const tSynthLibControl kHt[]                  = {KNOB(kHtTuning, "Tuning"), KNOB(kHtDecay, "Decay"), MIX(kHt)};
-static const tSynthLibControl kRs[]                  = {KNOB(kRsTune, "Tune"), MIX(kRs)};
-static const tSynthLibControl kCp[]                  = {KNOB(kCpTune, "Tune"), MIX(kCp)};
+#define SOUND(id, first, second)    {id, "Sound", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, (const char *const[]){first, second}, {0, 0, 0}} // notes §16
+static const tSynthLibControl kLt[]                  = {SOUND(kLtConga, "TOM", "CONGA"), KNOB(kLtTuning, "Tuning"), KNOB(kLtDecay, "Decay"), MIX(kLt)};
+static const tSynthLibControl kMt[]                  = {SOUND(kMtConga, "TOM", "CONGA"), KNOB(kMtTuning, "Tuning"), KNOB(kMtDecay, "Decay"), MIX(kMt)};
+static const tSynthLibControl kHt[]                  = {SOUND(kHtConga, "TOM", "CONGA"), KNOB(kHtTuning, "Tuning"), KNOB(kHtDecay, "Decay"), MIX(kHt)};
+static const tSynthLibControl kRs[]                  = {SOUND(kRsClaves, "RIM", "CLAVES"), KNOB(kRsTune, "Tune"), MIX(kRs)};
+static const tSynthLibControl kCp[]                  = {SOUND(kCpMaracas, "CLAP", "MARACAS"), KNOB(kCpTune, "Tune"), MIX(kCp)};
 static const tSynthLibControl kCb[]                  = {KNOB(kCbTune, "Tune"), MIX(kCb)};
 static const tSynthLibControl kCy[]                  = {KNOB(kCyTone, "Tone"), KNOB(kCyDecay, "Decay"), MIX(kCy)};
 static const tSynthLibControl kOh[]                  = {KNOB(kOhTune, "Tune"), KNOB(kOhDecay, "Decay"), MIX(kOh)};
@@ -76,6 +78,7 @@ static const char *const      kSetNames[]            = {"Off", "On"};
 static const tSynthLibControl kGlobal[]              = {
     {kAntiAlias,  "Anti-alias",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §13
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
+    {kTails,      "Tails",       eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §15
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
 };
 
@@ -150,6 +153,7 @@ static const tSynthLibPage    kPages[]               = {
     {"808",     kVoices,  COUNT(kVoices) },
     {"SEQ",     kSeqPage, COUNT(kSeqPage)},
     {"CIRCUIT", kCircuit, COUNT(kCircuit)},
+    {"PANEL",   NULL,                   0},   // x8FrontPanel.h X8_FRONT_PAGE
     {"GLOBAL",  kGlobals, COUNT(kGlobals)},
 };
 
@@ -301,7 +305,7 @@ static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra)
     dsq_unlock(x8_seq(user), true);
 }
 
-static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
+static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 376.0};
 
 static bool press_top(void * user, tCoord at) {
     return slpb_press(user, at) || dsg_press(&kGrid, user, at);
@@ -383,7 +387,8 @@ static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
                "the board itself sits above it, REV 2 or REV 1, a click flipping it as on the 808 tab; the parts "
                "keep their dials, each a multiple of the new board's value. Tone is the 808 tab's, here too.\n\n"
                "The preset bar: Kit saves and loads the drums' sound (the 808 and CIRCUIT tabs; GLOBAL "
-               "stays as it is); Pat the pattern. A host's program change loads that Kit. Presets has the same commands.\n\n"
+               "stays as it is); Pat the pattern. A host's program change loads that Kit. Presets has the same commands. "
+               "GLOBAL's Tails On lets hits still ringing end in the old kit's sound.\n\n"
                "The meters top right show the main output; CLIP lights for a while when it reaches full scale. "
                "On GLOBAL, each drum's meter is under its MAIN/OWN.\n\n"
                "Dials drag; Controls sets how. A double-click returns a dial to its default.");
@@ -410,28 +415,44 @@ static void action_about(int index) {
     show_alert("About", synthlib_about_text("808Alike"));
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole machine. The dials and the switches under the drums are the sound; "
+               "START plays.\n\n"
+               "The mode dial: 1ST PART and 2ND PART have the 16 keys write steps for the drum "
+               "INSTRUMENT SELECT points at, MANUAL PLAY and PLAY have them pick patterns 1 to 16. The "
+               "red button, then a key, sets the last step; at PATTERN CLEAR it clears.\n\n"
+               "1ST PART is variations A and B, 2ND PART C and D. TAP plays E or F while held. Tempo is "
+               "the host's.\n\n"
+               "A faint control has nothing to do in the plug-in; pressing it says so.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[7];
+    static tMenuItem items[8];
 
     items[0] = (tMenuItem){
         "The Panel...", (tRgb)RGB_GREY_3, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Gain, Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", (tRgb)RGB_GREY_3, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
+        "Gain, Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        "Editing a Pattern...", (tRgb)RGB_GREY_3, action_edit_help, 0, NULL, 0, 0.0, NULL
+        "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
+        "Editing a Pattern...", (tRgb)RGB_GREY_3, action_edit_help, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+        "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
+        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[7] = (tMenuItem){
         NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
     };
     open_context_menu(anchor, items, 0, 0.0);
@@ -447,17 +468,19 @@ static const tMenuBarItem          kMenuBar[] = {
 // ---- The view -------------------------------------------------------------------------------------------------
 
 static const tSynthLibPanelUi      gPanelUi   = {
-    .product     = "808Alike",
-    .canvasWidth = X8_CANVAS_W,
-    .tabsTop     = TAB_Y,
-    .sectionsTop = PAGE_Y,
-    .cards       = true,
+    .product      = "808Alike",
+    .canvasWidth  = X8_CANVAS_W,
+    .tabsTop      = TAB_Y,
+    .sectionsTop  = PAGE_Y,
+    .cards        = true,
     .tabsAsTitled = true,
-    .paramCount  = kParamCount,
-    .pages       = kPages,
-    .pageCount   = COUNT(kPages),
-    .menuBar     = kMenuBar,
-    .hooks       = {
+    .paramCount   = kParamCount,
+    .pages        = kPages,
+    .pageCount    = COUNT(kPages),
+    .menuBar      = kMenuBar,
+    .front        = &gX8FrontPanel,
+    .frontPage    = X8_FRONT_PAGE,
+    .hooks        = {
         .units          = panel_units,
         .drawBefore     = draw_levels,
         .drawBeside     = draw_beside,
@@ -476,6 +499,7 @@ static const tSynthLibPluginDesc * gDesc;   // the defaults a double-click retur
 static void panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
     slpb_init(&kBar);
+    slpb_set_around(x8_before_load, NULL);
 
     for (uint32_t i = 0; (gDesc != NULL) && (i < gDesc->numParams); i++) {
         synthlib_panel_ui_set_default(gDesc->params[i].id, gDesc->params[i].defaultNormalized);

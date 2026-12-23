@@ -11,28 +11,30 @@ opens with the wrong settings. In each such project:
     5. Save the project.
 
 Your preset library (Presets.syx) is not affected. Projects using the other plug-ins should open as before.
-Keep a copy of a project you care about before opening it in a new version: these are betas, and later ones may move
-parameters again.
+Keep a copy of a project you care about before opening it in a new version: later ones may move parameters again.
 
 WHAT TO EXPECT
 
-Pulse2Alike, TiAlike and Sn2Alike are betas; Nl3Alike is out of beta. UltraAlike is an alpha: it plays banks (.E4B, .exb), SFZ and
-loose samples, and now has its filter (the lowpasses; the other Z-plane types not yet), filter and auxiliary
-envelopes, LFOs and most of the modulation cords; its saved projects may not survive an update.
+Pulse2Alike, TiAlike, Sn2Alike and Nl3Alike are out of beta. UltraAlike is an alpha: it plays banks (.E4B, .exb), SFZ and
+loose samples with every filter type (only the lowpasses compared with an E5000), envelopes, LFOs, modulation cords,
+crossfades, chorus and the two effects; its saved projects may not survive an update.
 OneShot and ModAlike are usable but work in progress. ProphAlike is a work in progress: the whole voice and the
-effects are built and its programs play, many still differing from a Prophecy. Z1Alike is a work in progress,
+effects are built and its programs play, some still differing from a Prophecy. Z1Alike is a work in progress,
 incomplete and approximate: every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted
 to a Z1, and it loads Z1 programs and EXB-MOSS programs from a Triton or Karma .PCG. VoyAlike is new and early:
 oscillators, filter, envelopes and glide fitted to a Voyager, and it loads the Voyager's presets.
+101Alike, 303Alike, 808Alike and 909Alike are alphas, their voices simulated from the service notes. They come without
+factory sounds, and 909Alike's hats and cymbals need your own samples (see its Help).
 
 Sn2Alike sounds different from 1.0.9, and closer to the instrument: the EQ, Distortion and dry level now follow
 measurements of it, so most sounds with effects on have more bass. FLOAT (the default) is the fast one; FIXED
-follows the instrument's own arithmetic and costs more. They agree closely on most sounds, not on all. Not built yet:
-the arpeggiator (programs that use it play as plain notes), the Phaser (it plays as a chorus), the comb, Performances,
-and the audio inputs. Its chorus, delay and reverb levels are still approximate.
+follows the instrument's own arithmetic and costs more. They agree closely on most sounds, not on all. The
+arpeggiator, Phaser, comb and audio inputs are built; Performances are not.
 
-Nl3Alike: the LFOs' Clock, Divisor and Mono, Transpose and the arpeggiator's Keyboard Sync are on the
-panel but do nothing yet, and the LFOs' Smooth and Special waves play as Random and Triangle.
+Nl3Alike: the LFOs' Clock, Divisor and Mono and their Smooth and Special waves, Transpose and the arpeggiator's
+Keyboard Sync, which did nothing before, now work, so programs that use them sound different.
+
+Sn2Alike, Nl3Alike, ProphAlike and Z1Alike no longer drop a note sent at the same moment as a program change.
 
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long

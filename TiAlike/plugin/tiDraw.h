@@ -87,4 +87,9 @@ void ti_draw_transfer_tick(void);
 void ti_draw_load_table(int osc);                // notes §16: a file browser; the file's folder is then the one
 void ti_draw_step_table(int osc, int direction); // the next (+1) or previous (-1) table file in that folder, wrapping                   // on the editor's frame
 
+// for the front panel, tiFrontPanel.c
+void ti_draw_step_preset(int direction);
+void ti_draw_step_bank(int direction);
+void ti_draw_rest(void * user, char * upper, char * lower, size_t len);
+
 #endif // __TI_DRAW_H__

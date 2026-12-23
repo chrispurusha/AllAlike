@@ -50,6 +50,7 @@
 #include "synthlibPopups.h"
 #include "synthlibGlobals.h"
 
+#include "p2FrontPanel.h"
 #include "p2Menu.h"
 #include "p2Params.h"
 #include "p2Patch.h"
@@ -209,6 +210,14 @@ static void load_preset(int number) {
     }
 }
 
+void p2_draw_load_preset(int number) {
+    load_preset(number);
+}
+
+bool p2_draw_preset_edited(void) {
+    return gPresetEdited;
+}
+
 static void fill_slot_items(void);
 static const char *const kClassNames[];
 static tBankBrowserItem  gSlotItems[];
@@ -313,6 +322,21 @@ static void fill_slot_items(void) {
             0, (uint32_t)n                                  // bank 0: one list numbered 1-500 (SynthLib bankBrowser notes §9)
         };
     }
+}
+
+int p2_draw_preset_class(int number) {
+    uint8_t dump[P2_DUMP_LENGTH];
+
+    p2_presets_dump(number, dump);
+    return (dump[CLASS_BYTE] < CLASS_COUNT) ? dump[CLASS_BYTE] : (int)(CLASS_COUNT - 1);
+}
+
+const char * p2_draw_class_name(int kind) {
+    return kClassNames[kind];
+}
+
+int p2_draw_class_count(void) {
+    return (int)CLASS_COUNT;
 }
 
 static int slot_number(uint32_t bank1Indexed, uint32_t location1Indexed) {
@@ -685,6 +709,10 @@ static const char * current_name(void) {
     return ((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "";
 }
 
+const char * p2_draw_name(void) {
+    return current_name();
+}
+
 static void on_rename(void * context, const char * name) {
     (void)context;
 
@@ -715,6 +743,11 @@ void p2_draw_rename(void) {
 
 static const char *const kStepEvents[] = {"OFF", "SOFT", "NORM", "HARD", "EVEN", "ODD", "OCT+", "1ST", "RESET"};
 static const char *const kStepTimes[]  = {"25%", "50%", "75%", "100%"};
+
+const char * p2_draw_step_text(int field, int value) {
+    return (field == 0) ? kStepEvents[value] : ((field == 1) ? kStepTimes[value] : ((value != 0) ? "ON" : "OFF"));
+}
+
 static tRectangle        gStepCell[ARP_STEPS][3];       // event, time, glide
 static int               gStepMenuStep = -1, gStepMenuField = -1;
 
@@ -947,6 +980,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = p2_env_view_seconds,
     .envLevel    = p2_env_view_level,
     .tick        = tick,
+    .front       = &gP2FrontPanel,
+    .frontPage   = P2_FRONT_PAGE,
     .hooks       = {
         .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = key, .warning = warning,
     },

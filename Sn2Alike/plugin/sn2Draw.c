@@ -29,6 +29,7 @@
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "sn2Hardware.h"
+#include "sn2FrontPanel.h"
 #include "sn2Params.h"
 
 #include "synthlibUpdate.h"
@@ -375,6 +376,34 @@ static void step_patch(int direction) {
     int             next = (at < 0) ? ((direction > 0) ? 0 : (sn2_presets_count() - 1)) : ((((at + direction) % sn2_presets_count()) + sn2_presets_count()) % sn2_presets_count());
 
     load_preset((int)order[next] + 1);
+}
+
+// the front panel's own buttons and display - sn2FrontPanel.c
+void sn2_draw_step_preset(int direction) {
+    step_patch(direction);
+}
+
+void sn2_draw_step_bank(int direction) {
+    int count = sn2_presets_count();
+
+    if (count > 0) {
+        load_preset(((((gPreset > 0) ? (gPreset - 1) : 0) + (direction * SN2_BANK_SIZE) + count) % count) + 1);
+    }
+}
+
+bool sn2_draw_clip(void) {
+    return gClip;
+}
+
+void sn2_draw_rest(void * user, char * upper, char * lower, size_t len) {
+    (void)user;
+    char label[12] = "";
+
+    if (gPreset > 0) {
+        sn2_preset_label(gPreset, label, sizeof(label));
+    }
+    snprintf(upper, len, "%s%s%s", label, (label[0] != '\0') ? "  " : "", host_name());
+    snprintf(lower, len, "%s", ((gPreset > 0) && gPresetEdited) ? "Program, edited" : "Program");
 }
 
 static int gStoreTo;
@@ -832,6 +861,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = sn2_env_view_seconds,
     .envLevel    = sn2_env_view_level,
     .tick        = tick,
+    .front       = &gSn2FrontPanel,
+    .frontPage   = SN2_FRONT_PAGE,
     .hooks       = {
         .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning,
     },

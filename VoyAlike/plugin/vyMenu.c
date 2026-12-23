@@ -218,6 +218,7 @@ static void action_about(int index) {
 static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "Sounds and Program Changes", "Linking a Voyager", "Plug-in Settings", "Anomalies"};
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
+    "PANEL is the instrument's front panel. EDIT and MASTER open its pages: -1 and +1 turn them, ENTER goes into one, CURSOR and -1 +1 change its values.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
     "round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
     "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -227,11 +228,11 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "It reaches a file at the next save.\n\n"
     "< Prev and Next > step through the presets in the order the Sort menu sets, or the .syx files in the current sound's folder; Load... opens the file browser.",
 
-    "The plug-in keeps the Voyager's 128 presets, 1-128, read from your own Voyager dumps in iCloud Drive's "
-    "Patches/Voyager folder: \"NNN Name.syx\" single presets, and an All Presets Dump for any number missing. "
+    "The plug-in keeps the Voyager's 128 presets, 1-128, read from your own Voyager dumps in a folder named "
+    "Voyager beside the plug-in's settings (Library/Application Support/VoyAlike on a Mac), or, where it exists, in iCloud Drive's Patches/Voyager: \"NNN Name.syx\" single presets, and an All Presets Dump for any number missing. "
     "Program changes 0-127 play them. < Prev and Next > step through them; P012* means the sound has been edited "
     "since.\n\n"
-    "More banks: every All Presets Dump in Patches/Voyager/Banks, in name order, is a bank after the Voyager's own "
+    "More banks: every All Presets Dump in that folder's Banks folder, in name order, is a bank after the Voyager's own "
     "(2:001-2:128, 3:001 and on, up to 16). Bank Select 1 on with a program change plays them; they can be loaded "
     "and stepped through but not stored into.\n\n"
     "Presets > Store Preset puts the sound as it is into a slot, which then plays in place of the Voyager's; "
@@ -260,6 +261,10 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "Osc Reset (off by default): On starts the three oscillators together at the same place on every note the amp "
     "envelope starts again, a note still sounding too (the jump softened over about a millisecond), so each note "
     "begins alike; Off lets them run free, as on the instrument.\n\n"
+    "Headroom: how far under the instrument's own level the plug-in plays, 0 to -30 dB, -12 by default.\n\n"
+    "Aftertouch (on by default): Off ignores every pressure, for controllers whose pads press at a touch.\n\n"
+    "CC In (HARDWARE, off by default; Receive CCs in the host): On lets the Voyager's own knobs, sent as MIDI "
+    "controllers, move the plug-in.\n\n"
     "Tune (420-460 Hz) and Transpose (+-24) shift every sound. A new instance starts at 440 and 0.\n\n"
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/voyalike-log, reload "
     "the plug-in, read /tmp/voyalike.log.",

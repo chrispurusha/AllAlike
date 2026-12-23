@@ -173,7 +173,7 @@ static bool sampled_hit(tX8Engine * e, int voice, bool alternate, uint8_t veloci
         return false;
     }
 
-    if ((voice == CLOSED_HAT) && tr808c_awake(&e->circuit, OPEN_HAT, false)) {
+    if ((voice == CLOSED_HAT) && tr808c_awake(e->circuit, OPEN_HAT, false)) {
         return false;   // the circuit's open hat rings: its own closed hat chokes it
     }
 
@@ -199,7 +199,7 @@ static float plays(tX8Engine * e, int v) {
 
 static void apply_knobs(tX8Engine * e, int v) {
     sset_row_put(&e->cin[v], 0, e->knob[v], 3, CIN_KNOBS);
-    tr808c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+    tr808c_knobs(e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
 }
 
 static bool start(tX8Engine * e, double hostRate) {           // notes §1
@@ -207,9 +207,11 @@ static bool start(tX8Engine * e, double hostRate) {           // notes §1
     e->glide      = (int)(FX_VOICE_DRIVE_GLIDE_S * hostRate); // notes §4
     e->over       = (hostRate < 80000.0) ? 2 : 1;
     e->rate       = hostRate * e->over;
-    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
-    e->chokeFade  = (float)pow(1e-3, 1.0 / (0.150 * e->rate));   // the closed hat on the open: -60 dB in 150 ms
-    tr808c_init(&e->circuit, e->rate);
+    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate)); // a cut hit: -60 dB in 5 ms
+    e->chokeFade  = (float)pow(1e-3, 1.0 / (0.150 * e->rate)); // the closed hat on the open: -60 dB in 150 ms
+    tr808c_init(e->circuit, e->rate);
+    memcpy(e->rest, e->circuit, sizeof(tTr808Circuit));        // notes §8
+    tr808c_settle(e->rest);
 
     for (int v = 0; v < X8_VOICES; v++) {
         hb_reset(&e->hb[v]);
@@ -219,13 +221,13 @@ static bool start(tX8Engine * e, double hostRate) {           // notes §1
         fx_voice_drive_set(&e->drive[v], e->gain[v]);
         fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
-        tr808c_decay(&e->circuit, v, e->decay[v]);
+        tr808c_decay(e->circuit, v, e->decay[v]);
         e->vari[v] = (tX8Vari){
             e->vari[v].ratio, 0.0, 0.0f, 0.0f
         };
 
         if (x8_part_count(v) > 0) {
-            apply_parts(&e->circuit, v, e->part[v]);
+            apply_parts(e->circuit, v, e->part[v]);
         }
     }
 
@@ -237,7 +239,14 @@ static bool start(tX8Engine * e, double hostRate) {           // notes §1
 
 bool x8_init(tX8Engine * e, double hostRate) {
     memset(e, 0, sizeof(*e));
+    e->circuit = calloc(1, sizeof(tTr808Circuit));
+    e->spare   = calloc(1, sizeof(tTr808Circuit));
+    e->rest    = calloc(1, sizeof(tTr808Circuit));
 
+    if ((e->circuit == NULL) || (e->spare == NULL) || (e->rest == NULL)) {
+        x8_free(e);
+        return false;
+    }
     tTr808Circuit * board = malloc(sizeof(tTr808Circuit));   // the board's parts, as the circuit starts
 
     if (board == NULL) {
@@ -284,6 +293,10 @@ bool x8_set_rate(tX8Engine * e, double hostRate) {   // not on the audio thread
 
 void x8_free(tX8Engine * e) {
     sets_free(e);
+    free(e->circuit);
+    free(e->spare);
+    free(e->rest);
+    e->circuit = e->spare = e->rest = NULL;
 }
 
 uint32_t x8_latency(const tX8Engine * e) {
@@ -353,7 +366,7 @@ void x8_decay(tX8Engine * e, int voice, double factor) {
         return;
     }
     e->decay[voice] = factor;
-    tr808c_decay(&e->circuit, voice, factor);
+    tr808c_decay(e->circuit, voice, factor);
     sset_row_put(&e->cin[voice], ROW_DECAY, &factor, 1, CIN_DECAY);
 }
 
@@ -364,7 +377,7 @@ void x8_parts(tX8Engine * e, int voice, const double * values) {
         return;
     }
     memcpy(e->part[voice], values, (size_t)n * sizeof(double));
-    apply_parts(&e->circuit, voice, values);
+    apply_parts(e->circuit, voice, values);
     sset_row_put(&e->cin[voice], ROW_PARTS, values, n, CIN_PARTS);
 }
 
@@ -382,6 +395,10 @@ void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
     }
 }
 
+static bool rings(tX8Engine * e, int v) {
+    return (e->playing & (1u << v)) || tr808c_sounding(e->circuit, v);
+}
+
 // ---- Rendering --------------------------------------------------------------------------------------------------
 
 static void play(tX8Engine * e, uint8_t key, uint8_t velocity) {
@@ -397,15 +414,19 @@ static void play(tX8Engine * e, uint8_t key, uint8_t velocity) {
     }
 
     if (!sampled_hit(e, voice, alternate, velocity)) {
-        tr808c_hit(&e->circuit, voice, gate_volts(velocity, e->accent), alternate);
+        tr808c_hit(e->circuit, voice, gate_volts(velocity, e->accent), alternate);
     }
 }
 
 static void one_sample(tX8Engine * e, float out[X8_VOICES]) {
-    tr808c_frame(&e->circuit);
+    tr808c_frame(e->circuit);
 
     for (int v = 0; v < X8_VOICES; v++) {
-        out[v] = vari_sample(&e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        if (e->done & (1u << v)) {
+            out[v] = 0.0f;
+            continue;
+        }
+        out[v] = vari_sample(e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
         fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §7: live and set alike, at the circuits' rate
     }
 }
@@ -429,8 +450,12 @@ void x8_render(tX8Engine * e, float * left, float * right, float *const * own, f
         }
 
         for (int v = 0; v < X8_VOICES; v++) {
-            float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
+            float x = (e->done & (1u << v)) ? 0.0f : ((e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v]);
             float xl, xr;
+
+            if (e->tail && !rings(e, v)) {   // notes §8
+                e->done |= (uint16_t)(1u << v);
+            }
 
             if (x == 0.0f) {   // notes §4: a silent voice takes its level at once
                 fx_ramp_at(&e->gainL[v], e->gainL[v].target);
@@ -467,4 +492,59 @@ void x8_render(tX8Engine * e, float * left, float * right, float *const * own, f
     }
     e->eventCount = 0;
     sset_block(e->sets, false);
+}
+
+// ---- A change of kit - notes §8 ---------------------------------------------------------------------------------
+
+bool x8_ringing(tX8Engine * e) {
+    for (int v = 0; v < X8_VOICES; v++) {
+        if (!(e->done & (1u << v)) && rings(e, v)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void x8_hand_over(tX8Engine * e, tX8Engine * tail) {   // the audio thread; the last tail over
+    *tail            = *e;
+    tail->eventCount = 0;
+    tail->tail       = true;
+
+    for (int v = 0; v < X8_VOICES; v++) {   // a silent voice is let go of at once
+        tail->done |= rings(e, v) ? 0u : (uint16_t)(1u << v);
+    }
+
+    e->circuit       = e->spare;
+    e->spare         = tail->circuit;
+    memcpy(e->circuit, e->rest, sizeof(tTr808Circuit));
+
+    for (int v = 0; v < X8_VOICES; v++) {   // its settings, already in the sets' rows
+        tr808c_knobs(e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+        tr808c_decay(e->circuit, v, e->decay[v]);
+        e->vari[v] = (tX8Vari){
+            e->vari[v].ratio, 0.0, 0.0f, 0.0f
+        };
+
+        if (x8_part_count(v) > 0) {
+            apply_parts(e->circuit, v, e->part[v]);
+        }
+        hb_reset(&e->hb[v]);
+        fx_voice_drive_reset(&e->drive[v]);
+
+        for (int k = 0; k < 2; k++) {   // the tail has the hits; the render played last stays, so the next differs
+            memset(e->sound[v][k].play, 0, sizeof(e->sound[v][k].play));
+        }
+    }
+
+    e->playing = 0;
+}
+
+void x8_tail_end(tX8Engine * tail) {
+    for (int v = 0; v < X8_VOICES; v++) {
+        sset_sound_cut(tail->sets, &tail->sound[v][0]);
+        sset_sound_cut(tail->sets, &tail->sound[v][1]);
+    }
+
+    tail->playing = 0;
 }

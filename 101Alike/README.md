@@ -12,7 +12,7 @@ neighbours.
 
 ## Controls
 
-Six tabs: **101**, **ARP**, **SEQ**, **EXTRAS**, **CIRCUIT** and **GLOBAL**. The **101** tab is the SH-101's panel
+Seven tabs: **101**, **ARP**, **SEQ**, **EXTRAS**, **CIRCUIT**, **PANEL** (the instrument's own front panel) and **GLOBAL**. The **101** tab is the SH-101's panel
 in the order the signal meets it:
 
 - **MODULATOR**: Rate, Wave (Triangle, Square, Random, Noise), Env Trig (Gate+Trig, Gate, LFO)
@@ -70,6 +70,9 @@ velocity 120 (against 90), heard through VELOCITY and TB-303 Accent.
 
 Two rows at the top: sounds, and patterns (the sequencer's settings with the pattern). The **Presets** menu stores,
 renames and removes them; a host's program change loads a sound. There are no factory presets yet.
+
+**Tails** on **GLOBAL** (off by default) lets a note still sounding when the preset changes end in its old sound, with
+its echoes; the next note plays the new preset. Off, the sounding note turns into the new preset.
 
 ## MIDI
 

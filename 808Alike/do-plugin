@@ -72,6 +72,7 @@ SOURCES=(
     "$HERE/plugin/x8Engine.c"
     "$HERE/plugin/x8Plugin.c"
     "$HERE/plugin/x8Editor.c"
+    "$HERE/plugin/x8FrontPanel.c"
 )
 
 # THESE MUST MATCH plugin/x8Plugin.c - the bundle identifier especially, which the wrapper

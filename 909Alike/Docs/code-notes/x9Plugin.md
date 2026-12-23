@@ -101,3 +101,11 @@ sound's (or kit's) values into the defaults of a copy of the parameter table, wh
 generic panel and a reset agree with what the instance opens on; at create it loads that pattern into the
 sequencer. The slot shown starts at 1 then, else none. A host restoring a saved project replaces it all, as before.
 With no presets stored, nothing changes.
+
+## 14. Tails: a change of kit (2026-12-22)
+
+Off, a kit change moves the values under ringing drums: no click, but the ring turns into the new kit's, by up to its own level. The owner had
+not heard it as a fault and asked for protection as an option, so **Tails is Off by default**. On, what rings goes to `tail`
+(x9Engine.md §9) through SynthLib's `synthlibTails`, and plays out with its own Volume and Headroom, on the outputs it was on.
+Checks: six changes, live and from Sample Sets, each ringing hit identical to the same hit with no change; the new kit's hits
+match a fresh instance's within its own variation. The meters show the tail in the main output, not per drum.

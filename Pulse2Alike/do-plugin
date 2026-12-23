@@ -101,6 +101,7 @@ SOURCES=(
     "$HERE/src/p2Drive.c"
     "$HERE/src/p2Arp.c"
     "$HERE/plugin/p2Draw.c"
+    "$HERE/plugin/p2FrontPanel.c"
     "$HERE/plugin/p2Menu.c"
     "$HERE/plugin/p2Params.c"
     "$HERE/plugin/p2Patch.c"

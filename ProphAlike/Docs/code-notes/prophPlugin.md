@@ -45,6 +45,9 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+A change of sound clears the effects and the old notes at the top of the block, before its own notes are played
+(2026-12-22): done while rendering, it silenced a note arriving in the same block as the program change.
+
 ## §16
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
@@ -144,3 +147,8 @@ on when a second block still finds it so. Loading a program sets `knobAt` with i
 neither turns a knob: a dial moved by hand after its knob stays as it was left. (A project is restored one parameter at a
 time and its own state last; a knob acting at once would have overwritten the dials restored before it.) The knobs and
 their controllers carry SYNTHLIB_PARAM_META, as an Audio Unit must declare a parameter that moves others.
+
+## §27 The front panel's keys (2026-12-22)
+
+The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
+start of its next block, on the plug-in's own voices.

@@ -30,12 +30,16 @@
 #include "synthlibDefs.h"
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
+#include "synthlibTails.h"
 #include "synthlibPresets.h"
 #include "synthlibPresetBar.h"
 #include "synthlibPanelView.h"
 #include "synthlibPanelUi.h"
 #include "synthlibUpdate.h"
+#include "synthlibKeyRing.h"
+#include "a101FrontPanel.h"
 #include "a101Menu.h"
+#include "a101Params.h"
 #include "a101Arp.h"
 #include "monoSeq.h"
 #include "monoRand.h"
@@ -66,80 +70,10 @@
 #define ACCENT_VELOCITY         (100)    // notes §13: a note harder than this is accented
 #define SLIDE303_S              (0.022)  // notes §13: a TB-303's slide, R93 x C35
 
-static const uint8_t gProcessorUid[16]  = {0xE3, 0x0A, 0x83, 0x09, 0x9B, 0xF1, 0x46, 0x1E, 0x9A, 0x99, 0xFD, 0xD7, 0x38, 0x2C, 0x02, 0x60};
-static const uint8_t gControllerUid[16] = {0xB7, 0x53, 0xB6, 0x85, 0x8D, 0x74, 0x48, 0x75, 0xAE, 0x99, 0xE8, 0x76, 0xB8, 0x67, 0xB4, 0x18};
+static const uint8_t        gProcessorUid[16]    = {0xE3, 0x0A, 0x83, 0x09, 0x9B, 0xF1, 0x46, 0x1E, 0x9A, 0x99, 0xFD, 0xD7, 0x38, 0x2C, 0x02, 0x60};
+static const uint8_t        gControllerUid[16]   = {0xB7, 0x53, 0xB6, 0x85, 0x8D, 0x74, 0x48, 0x75, 0xAE, 0x99, 0xE8, 0x76, 0xB8, 0x67, 0xB4, 0x18};
 
 // ---- Parameters - ids are saved in projects; a new one goes at the end ----------------------------------------
-
-enum {
-    kModRate = 0,   // MODULATOR
-    kModWave,
-    kVcoMod,        // VCO
-    kRange,
-    kPulseWidth,
-    kPwmSource,
-    kMixPulse,      // SOURCE MIXER
-    kMixSaw,
-    kMixSub,
-    kSubMode,
-    kMixNoise,
-    kVcfFreq,       // VCF
-    kVcfRes,
-    kVcfEnv,
-    kVcfMod,
-    kVcfKybd,
-    kVcaMode,       // VCA
-    kEnvTrig,       // ENV
-    kAttack,
-    kDecay,
-    kSustain,
-    kRelease,
-    kTune,          // the controller
-    kPortamento,
-    kPortaMode,
-    kTranspose,
-    kBendVco,
-    kBendVcf,
-    kLfoMod,
-    kVolume,
-    kHeadroom,      // the plug-in's
-    kBend,
-    kModWheel,
-    kProgram,                                   // notes §7: a host's program change
-    kSeqFirst,                                  // notes §6: monoSeq.h's eMseqP*, in its order
-    kRandFirst = kSeqFirst + eMseqParams,       // monoRand.h's eMrand*
-    kPart0     = kRandFirst + eMrandParams,     // notes §9: sh101Circuit.h's parts
-    kArpMode   = kPart0 + eShcParts,            // notes §10: the ARPEGGIO switch
-    kArpRate,
-    kHold,
-    kPedal,                                     // the sustain pedal, holding as HOLD does
-    kVelVcf,                                    // notes §12: ours, Off as the instrument has none
-    kVelVca,
-    kSeqOn,                                     // notes §6: ours, the sequencer plays in place of the arpeggio
-    kSlide303,                                  // notes §13: ours, a TB-303's slide and accent
-    kAccent303,
-    kVelEnv,                                    // notes §12: velocity to the VCF's envelope
-    kBendRange,                                 // notes §14: GLOBAL's
-    kMasterTune,
-    kOscReset,
-    kVcfEnvMode,                                // notes §15: ours, the VCF's own ADSR
-    kFAttack,
-    kFDecay,
-    kFSustain,
-    kFRelease,
-    kScatterType,                               // notes §16: ours
-    kScatterDepth,
-    kArpOn,                                     // notes §10: the ARPEGGIO switch's on, kArpMode its type
-    kR196,                                      // notes §9: where R196 sits
-    kAmpTone,                                   // notes §17: the effects, on SynthLib's fx modules
-    kCrusher,
-    kReverb,
-    kDelayLevel,
-    kDelayTime,
-    kDelaySync,
-    kEffects,                                   // GLOBAL's: Off is the voice alone
-    kParamCount
-};
 
 enum {   // notes §2: the PORTAMENTO switch
     ePortaOn,
@@ -225,6 +159,7 @@ static const tSynthLibParam gParams[kParamCount] = {   // defaults: the voice's 
     {kDelayTime,    "Delay Time",       "Dly Time",   eSynthLibUnitGeneric,     0.0, 255.0,                   128.0 / 255.0, 255, NONE,                                                                  0},
     {kDelaySync,    "Delay Sync",       "Dly Sync",   eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
     {kEffects,      "Effects",          "Effects",    eSynthLibUnitIndexed,     0.0,   1.0,                             1.0,   1, NONE,                     LIST                                          },
+    {kTails,        "Tails",            "Tails",      eSynthLibUnitIndexed,     0.0,   1.0,                             0.0,   1, NONE,                     LIST                                          },
 };
 
 _Static_assert(eShcParts == 12, "a parameter for each of the circuit's parts");
@@ -243,7 +178,8 @@ static const char *const    kFEnvNames[2]      = {"Shared", "Own"};
 static const char *const    kArpTypeNames[6]   = {"Up", "U&D", "Down", "Up 2 Oct", "U&D 2 Oct", "Down 2 Oct"};   // notes §10
 static const char *const    kR196Names[2]      = {"Drawn", "Board"};
 
-#define FX_CHUNK    (256)   // notes §17: the effects run on blocks of this many samples at most
+#define FX_CHUNK        (256) // notes §17: the effects run on blocks of this many samples at most
+#define TAIL_SILENCE    (4.1) // notes §19: seconds, longer than the longest echo
 
 // ---- The voice - notes §1, §2 ----------------------------------------------------------------------------------
 
@@ -253,36 +189,51 @@ typedef struct {
     bool     on;
 } tEvent;
 
+typedef struct {   // notes §19: a voice with what follows it, one playing and one its tail
+    tSh101Voice voice;
+    tHalfband   hb;
+    float       gainNow;
+    tFxTone     tone;                      // notes §17
+    tFxCrusher  crusher;
+    tFxDelay    delay;
+    tFxReverb   reverb;
+    bool        delayOk, reverbOk; // their lines were allocated
+    float       dry[FX_CHUNK];
+    float       target;            // the gain it glides to
+    bool        fx;                // its Effects
+    bool        unheard;           // no note since it took over: its values jump, not glide
+} tLine;
+
 typedef struct {
-    _Atomic double value[kParamCount];
-    tSh101Voice    voice;
-    double         hostRate;
-    int            oversample;   // notes §3
-    tHalfband      hb;
-    tEvent         event[EVENTS_MAX];
-    int            eventCount;
-    uint8_t        held[KEYS_HELD];
-    int            heldCount;
-    uint8_t        sustained[KEYS_HELD];   // keys let go while HOLD held them
-    int            sustainedCount;
-    bool           holding;
-    float          gainNow;
-    double         velocity;               // notes §12: the last note's, 0..1
-    double         partNow[eShcParts];     // notes §9: the values the circuit has, -1 not yet given
-    tSlLevels      levels;                 // notes §11
-    atomic_int     presetSlot;             // notes §7: 1-based, 0 none
-    atomic_int     patternSlot;
-    atomic_int     recall;                 // a program change's slot + 1, 0 none
-    tMseqPlug      sp;                     // notes §6
-    tMrand         rand;                   // the editor's
-    tArp           arp;                    // notes §10
-    tFxTone        tone;                   // notes §17
-    tFxCrusher     crusher;
-    tFxDelay       delay;
-    tFxReverb      reverb;
-    bool           delayOk, reverbOk;      // their lines were allocated
-    double         tempo;                  // the host's, kept when it stops
-    float          dry[FX_CHUNK];
+    _Atomic double   value[kParamCount];
+    double           hostRate;
+    int              oversample; // notes §3
+    tEvent           event[EVENTS_MAX];
+    int              eventCount;
+    uint8_t          held[KEYS_HELD];
+    int              heldCount;
+    tSynthLibKeyRing panelKeys;            // notes §20
+    uint8_t          sustained[KEYS_HELD]; // keys let go while HOLD held them
+    int              sustainedCount;
+    bool             holding;
+    double           velocity;           // notes §12: the last note's, 0..1
+    double           partNow[eShcParts]; // notes §9: the values the circuit has, -1 not yet given
+    tSlLevels        levels;             // notes §11
+    atomic_int       presetSlot;         // notes §7: 1-based, 0 none
+    atomic_int       patternSlot;
+    atomic_int       recall;             // a program change's slot + 1, 0 none
+    tMseqPlug        sp;                 // notes §6
+    tMrand           rand;               // the editor's
+    tArp             arp;                // notes §10
+    double           tempo;              // the host's, kept when it stops
+    tLine            line[2];            // notes §19
+    tLine *          v;                  // the one the keys play
+    tLine *          tail;
+    tSynthLibTails   tails;
+    bool             tailTaken; // by this program change
+    int              tailNote;  // the key its note waits for, -1 none
+    tSh101Voice      rest;      // as the voice starts
+    uint8_t          noteNow;
 } t101;
 
 static double norm(const t101 * s, int id) {
@@ -306,7 +257,7 @@ static void apply_parts(t101 * s) {
 
         if (n != s->partNow[i]) {
             s->partNow[i] = n;
-            sh101c_part(&s->voice.c, (eShcPart)i, part_value(i, n));
+            sh101c_part(&s->v->voice.c, (eShcPart)i, part_value(i, n));
         }
     }
 }
@@ -349,12 +300,12 @@ static void read_panel(t101 * s) {                                              
         .fRelease   = (float)norm(s,                      kFRelease),
     };
 
-    sh101v_panel(&s->voice, &p);
-    sh101v_tuning(&s->voice, 420.0 + norm(s, kMasterTune) * 40.0, 1.0 + norm(s, kBendRange) * 23.0); // notes §14
-    sh101v_osc_reset(&s->voice, pick(s, kOscReset) == 1);
-    s->voice.c.r196Board = (pick(s, kR196) == 1);                                                    // notes §9
-    sh101v_bend(&s->voice, (float)(norm(s, kBend) * 2.0 - 1.0));
-    sh101v_mod_wheel(&s->voice, (float)norm(s, kModWheel));
+    sh101v_panel(&s->v->voice, &p);
+    sh101v_tuning(&s->v->voice, 420.0 + norm(s, kMasterTune) * 40.0, 1.0 + norm(s, kBendRange) * 23.0); // notes §14
+    sh101v_osc_reset(&s->v->voice, pick(s, kOscReset) == 1);
+    s->v->voice.c.r196Board = (pick(s, kR196) == 1);                                                    // notes §9
+    sh101v_bend(&s->v->voice, (float)(norm(s, kBend) * 2.0 - 1.0));
+    sh101v_mod_wheel(&s->v->voice, (float)norm(s, kModWheel));
     apply_parts(s);
 }
 
@@ -362,30 +313,43 @@ static float velocity_gain(const t101 * s) {   // notes §12
     return (float)pow(10.0, -norm(s, kVelVca) * VEL_VCA_DB * (1.0 - s->velocity) / 20.0);
 }
 
-static void set_rate(t101 * s, double rate) {
+static void line_rate(t101 * s, double rate) {   // s->v's
     s->hostRate       = rate;
     s->oversample     = (rate < 80000.0) ? 2 : 1;
-    sh101v_init(&s->voice, rate * s->oversample);
-    hb_reset(&s->hb);
+    sh101v_init(&s->v->voice, rate * s->oversample);
+    hb_reset(&s->v->hb);
     s->heldCount      = 0;
     s->sustainedCount = 0;
+
+    s->rest           = s->v->voice;
 
     for (int i = 0; i < eShcParts; i++) {   // the circuit starts at the board's: give it the dials' again
         s->partNow[i] = -1.0;
     }
 
     apply_parts(s);
+    fx_tone_set_rate(&s->v->tone, rate);   // notes §17: at the host's rate, after the voice's decimation
+    fx_crusher_set_rate(&s->v->crusher, rate);
+
+    if (s->v->delayOk) {
+        s->v->delayOk = fx_delay_set_rate(&s->v->delay, rate);
+    }
+
+    if (s->v->reverbOk) {
+        s->v->reverbOk = fx_reverb_set_rate(&s->v->reverb, rate);
+    }
+}
+
+static void set_rate(t101 * s, double rate) {   // not on the audio thread
+    for (int k = 1; k >= 0; k--) {
+        s->v = &s->line[k];
+        line_rate(s, rate);
+    }
+
+    s->tail     = &s->line[1];
+    s->tailNote = -1;
+    synthlib_tails_init(&s->tails);
     sllv_init(&s->levels, rate);
-    fx_tone_set_rate(&s->tone, rate);   // notes §17: at the host's rate, after the voice's decimation
-    fx_crusher_set_rate(&s->crusher, rate);
-
-    if (s->delayOk) {
-        s->delayOk = fx_delay_set_rate(&s->delay, rate);
-    }
-
-    if (s->reverbOk) {
-        s->reverbOk = fx_reverb_set_rate(&s->reverb, rate);
-    }
 }
 
 static int knob255(const t101 * s, int id) {
@@ -396,39 +360,39 @@ static void read_effects(t101 * s, const tSynthLibTransport * transport) {   // 
     if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
         s->tempo = transport->tempo;
     }
-    fx_tone_set(&s->tone, knob255(s, kAmpTone));
-    fx_crusher_set(&s->crusher, knob255(s, kCrusher));
+    fx_tone_set(&s->v->tone, knob255(s, kAmpTone));
+    fx_crusher_set(&s->v->crusher, knob255(s, kCrusher));
 
-    if (s->delayOk) {
-        fx_delay_set_tempo(&s->delay, s->tempo);
-        fx_delay_set(&s->delay, eFxDelayEcho, knob255(s, kDelayTime), knob255(s, kDelayLevel), pick(s, kDelaySync) == 1);
+    if (s->v->delayOk) {
+        fx_delay_set_tempo(&s->v->delay, s->tempo);
+        fx_delay_set(&s->v->delay, eFxDelayEcho, knob255(s, kDelayTime), knob255(s, kDelayLevel), pick(s, kDelaySync) == 1);
     }
 
-    if (s->reverbOk) {
-        fx_reverb_set(&s->reverb, knob255(s, kReverb));
+    if (s->v->reverbOk) {
+        fx_reverb_set(&s->v->reverb, knob255(s, kReverb));
     }
 }
 
-static void effects(t101 * s, float ** out, uint32_t numOut, uint32_t at, uint32_t n) {   // notes §17: out[0] holds each sample's gain
+static void effects(tLine * v, float ** out, uint32_t numOut, uint32_t at, uint32_t n) {   // notes §17: out[0] holds each sample's gain
     float * l = out[0] + at;
     float * r = (numOut > 1u) ? out[1] + at : NULL;
     float   right[FX_CHUNK];
 
-    fx_tone_process(&s->tone, s->dry, (int)n);
-    fx_crusher_process(&s->crusher, s->dry, (int)n);
+    fx_tone_process(&v->tone, v->dry, (int)n);
+    fx_crusher_process(&v->crusher, v->dry, (int)n);
 
     for (uint32_t k = 0; k < n; k++) {
-        s->dry[k] *= l[k];
+        v->dry[k] *= l[k];
     }
 
-    if (s->delayOk) {
-        fx_delay_process(&s->delay, s->dry, l, right, (int)n);
+    if (v->delayOk) {
+        fx_delay_process(&v->delay, v->dry, l, right, (int)n);
     } else {
-        memcpy(l, s->dry, n * sizeof(float));
+        memcpy(l, v->dry, n * sizeof(float));
     }
 
-    if (s->reverbOk) {   // it hears the echoes
-        fx_reverb_process(&s->reverb, l, l, right, (int)n);
+    if (v->reverbOk) {   // it hears the echoes
+        fx_reverb_process(&v->reverb, l, l, right, (int)n);
     } else {
         memcpy(right, l, n * sizeof(float));
     }
@@ -452,21 +416,28 @@ static bool slide303(const t101 * s) {
     return pick(s, kSlide303) == 1;
 }
 
+static void tail_release(t101 * s);
+
 static void voice_on(t101 * s, uint8_t note, uint8_t velocity, bool legato, bool glide) {
-    s->velocity = (velocity - 1) / 126.0;
+    tail_release(s);   // notes §19: one note at a time, as ever
+    s->noteNow    = note;
+    s->v->unheard = false;
+    legato        = legato && s->v->voice.gate;
+    s->velocity   = (velocity - 1) / 126.0;
     read_panel(s);
-    sh101v_accent(&s->voice, norm(s, kAccent303), velocity > ACCENT_VELOCITY);   // notes §13
+    sh101v_accent(&s->v->voice, norm(s, kAccent303), velocity > ACCENT_VELOCITY);   // notes §13
 
     if (slide303(s) && legato) {   // notes §13: a TB-303's slide, the envelopes running on
-        sh101v_slide(&s->voice, note, SLIDE303_S);
+        sh101v_slide(&s->v->voice, note, SLIDE303_S);
     } else {
-        sh101v_note_on(&s->voice, note, legato, glide && !slide303(s));
+        sh101v_note_on(&s->v->voice, note, legato, glide && !slide303(s));
     }
     sllv_note(&s->levels, note, true);
 }
 
 static void voice_off(t101 * s, uint8_t note) {
-    sh101v_note_off(&s->voice);
+    tail_release(s);
+    sh101v_note_off(&s->v->voice);
     sllv_note(&s->levels, note, false);
 }
 
@@ -497,6 +468,11 @@ static void key_on(t101 * s, uint8_t note, uint8_t velocity) {
 }
 
 static void key_off(t101 * s, uint8_t note) {
+    if (!s->holding && (note == s->tailNote)) {
+        tail_release(s);
+        sllv_note(&s->levels, note, false);
+    }
+
     if (s->holding) {   // notes §10: HOLD keeps the note until it lets go
         for (int i = 0; i < s->heldCount; i++) {
             if ((s->held[i] == note) && (s->sustainedCount < KEYS_HELD)) {
@@ -516,9 +492,9 @@ static void key_off(t101 * s, uint8_t note) {
             if (s->heldCount == 0) {
                 voice_off(s, note);
             } else if (last && slide303(s)) {   // back to the key still held, as a legato note
-                sh101v_slide(&s->voice, s->held[s->heldCount - 1], SLIDE303_S);
+                sh101v_slide(&s->v->voice, s->held[s->heldCount - 1], SLIDE303_S);
             } else if (last) {
-                sh101v_note_on(&s->voice, s->held[s->heldCount - 1], true, glides(s, true));
+                sh101v_note_on(&s->v->voice, s->held[s->heldCount - 1], true, glides(s, true));
             }
             return;
         }
@@ -526,6 +502,7 @@ static void key_off(t101 * s, uint8_t note) {
 }
 
 static void release_sustained(t101 * s) {   // HOLD let go: the keys already up go now
+    tail_release(s);
     s->holding = false;
 
     while (s->sustainedCount > 0) {
@@ -600,11 +577,16 @@ static void * a101_create(const tSynthLibPluginDesc * desc) {
 
     s->velocity = 1.0;
     s->tempo    = 120.0;
-    fx_tone_init(&s->tone, 44100.0);
-    fx_crusher_init(&s->crusher, 44100.0);
-    s->delayOk  = fx_delay_init(&s->delay, 44100.0, 4.0);   // notes §17: off the audio thread
-    fx_delay_set_voice(&s->delay, eFxDelayVoiceMono);
-    s->reverbOk = fx_reverb_init(&s->reverb, 44100.0);
+
+    for (int k = 0; k < 2; k++) {
+        s->v           = &s->line[k];
+        fx_tone_init(&s->v->tone, 44100.0);
+        fx_crusher_init(&s->v->crusher, 44100.0);
+        s->v->delayOk  = fx_delay_init(&s->v->delay, 44100.0, 4.0);   // notes §17: off the audio thread
+        fx_delay_set_voice(&s->v->delay, eFxDelayVoiceMono);
+        s->v->reverbOk = fx_reverb_init(&s->v->reverb, 44100.0);
+    }
+
     set_rate(s, 44100.0);
     read_panel(s);
     mseqp_init(&s->sp);
@@ -624,8 +606,12 @@ static void a101_destroy(void * inst) {
     slp_leave(&gSounds);
     slp_leave(&gPatterns);
     mseqp_free(&s->sp);
-    fx_delay_free(&s->delay);
-    fx_reverb_free(&s->reverb);
+
+    for (int k = 0; k < 2; k++) {
+        fx_delay_free(&s->line[k].delay);
+        fx_reverb_free(&s->line[k].reverb);
+    }
+
     free(inst);
 }
 
@@ -651,18 +637,20 @@ static void a101_reset(void * inst) {
     s->heldCount      = 0;
     s->sustainedCount = 0;
     s->eventCount     = 0;
-    sh101v_note_off(&s->voice);
+    sh101v_note_off(&s->v->voice);
+    s->tails.on       = false;
+    s->tailNote       = -1;
     mseqp_reset(&s->sp);
     arp_reset(&s->arp);
-    fx_tone_reset(&s->tone);
-    fx_crusher_reset(&s->crusher);
+    fx_tone_reset(&s->v->tone);
+    fx_crusher_reset(&s->v->crusher);
 
-    if (s->delayOk) {
-        fx_delay_reset(&s->delay);
+    if (s->v->delayOk) {
+        fx_delay_reset(&s->v->delay);
     }
 
-    if (s->reverbOk) {
-        fx_reverb_reset(&s->reverb);
+    if (s->v->reverbOk) {
+        fx_reverb_reset(&s->v->reverb);
     }
 }
 
@@ -691,17 +679,86 @@ static void a101_note_off(void * inst, uint8_t channel, uint8_t note, float velo
 
 static void a101_set_param(void * inst, uint32_t id, double normalized);
 
+// ---- A change of preset - notes §19 ---------------------------------------------------------------------------------
+
+static bool tails(const t101 * s) {
+    return norm(s, kTails) >= 0.5;
+}
+
+static void tail_release(t101 * s) {   // its note ends as it would have
+    if (s->tailNote >= 0) {
+        sh101v_note_off(&s->tail->voice);
+        s->tailNote = -1;
+    }
+}
+
+static void tail_take(t101 * s) {   // on the audio thread, before the first value moves
+    tLine *   old = s->v, * next = s->tail;
+    tFxDelay  spare = next->delay;
+    tFxReverb room  = next->reverb;
+    bool      spareOk = next->delayOk, roomOk = next->reverbOk;
+
+    if (!synthlib_tails_ready(&s->tails)) {
+        return;
+    }
+    *next             = *old;
+    next->delay       = spare;
+    next->reverb      = room;
+    sh101v_rest(&next->voice, &s->rest);
+    hb_reset(&next->hb);
+    fx_tone_reset(&next->tone);
+    fx_crusher_reset(&next->crusher);
+    next->delayOk     = spareOk;
+    next->reverbOk    = roomOk;
+
+    if (next->delayOk) {
+        fx_delay_set_tempo(&next->delay, s->tempo);
+        fx_delay_reset(&next->delay);
+    }
+
+    if (next->reverbOk) {
+        fx_reverb_reset(&next->reverb);
+    }
+    next->unheard     = true;
+    s->v              = next;
+    s->tail           = old;
+    s->tailNote       = (old->voice.gate) ? s->noteNow : -1;
+    s->heldCount      = 0;
+    s->sustainedCount = 0;
+    synthlib_tails_start(&s->tails);
+}
+
+static void a101_before_load(void * inst, const tSlpDesc * list) {   // the main thread, before a preset's values
+    t101 * s = (t101 *)inst;
+
+    if (tails(s) && (list == &gSounds)) {
+        synthlib_tails_begin(&s->tails);
+    }
+}
+
+static void recall_param(void * inst, uint32_t id, double normalized) {   // the first value that differs takes the tail
+    t101 * s = (t101 *)inst;
+
+    if (tails(s) && !s->tailTaken) {
+        tail_take(s);
+        s->tailTaken = true;
+    }
+    a101_set_param(inst, id, normalized);
+}
+
 static void recall_program(t101 * s) {   // notes §7: on the audio thread, the lock only tried
     int recall = atomic_load(&s->recall);
 
-    if (recall > 0) {
+    if ((recall > 0) && (!tails(s) || synthlib_tails_ready(&s->tails))) {   // notes §19: the last tail fades first
         double now[kParamCount];
 
         for (int i = 0; i < kParamCount; i++) {
             now[i] = norm(s, i);
         }
 
-        if (slp_recall(&gSounds, recall - 1, s, a101_set_param, now)) {
+        s->tailTaken = false;
+
+        if (slp_recall(&gSounds, recall - 1, s, recall_param, now)) {
             atomic_store(&s->recall, 0);
             atomic_store(&s->presetSlot, recall);
         }
@@ -789,6 +846,71 @@ static void arp_event(t101 * s, const tArpEvent * e) {
     }
 }
 
+static void line_sample(const t101 * s, tLine * v, float ** out, uint32_t numOut, uint32_t i, uint32_t frames, uint32_t * start) {   // start: the first sample the effects have not yet had
+    float y;
+
+    if (s->oversample == 2) {
+        float a = sh101v_sample(&v->voice);
+        y = hb_decimate(&v->hb, a, sh101v_sample(&v->voice));
+    } else {
+        y = sh101v_sample(&v->voice);
+    }
+    v->gainNow += 0.001f * (v->target - v->gainNow);   // notes §4
+
+    if (v->fx) {   // notes §17: Tone and Crusher hear the voice at full Volume; the Level follows them
+        v->dry[i - *start] = isfinite(y) ? y * OUT_SCALE : 0.0f;
+        out[0][i]          = v->gainNow / OUT_SCALE;
+
+        if ((i + 1u - *start == FX_CHUNK) || (i + 1u == frames)) {
+            effects(v, out, numOut, *start, i + 1u - *start);
+            *start = i + 1u;
+        }
+        return;
+    }
+    y          *= v->gainNow;
+    y           = isfinite(y) ? y : 0.0f;
+    out[0][i]   = y;
+
+    if (numOut > 1u) {
+        out[1][i] = y;
+    }
+}
+
+static void tail_render(t101 * s, float ** out, uint32_t numOut, uint32_t frames) {   // notes §19
+    for (uint32_t at = 0; s->tails.on && (at < frames); at += FX_CHUNK) {
+        uint32_t n = (frames - at < FX_CHUNK) ? frames - at : FX_CHUNK, start = 0u, channels = (numOut > 1u) ? 2u : 1u;
+        float    part[2][FX_CHUNK];
+        float *  buf[2] = {part[0], part[1]}, * to[2] = {out[0] + at, (numOut > 1u) ? out[1] + at : NULL};
+
+        for (uint32_t i = 0; i < n; i++) {
+            line_sample(s, s->tail, buf, channels, i, n, &start);
+        }
+
+        if (!synthlib_tails_add(&s->tails, to, (const float *const *)buf, channels, n, s->hostRate, TAIL_SILENCE)) {
+            s->tailNote = -1;
+        }
+    }
+}
+
+// notes §20: the drawn panel's keys and PLAY
+
+void a101_panel_key(void * inst, int note, double velocity) {
+    synthlib_key_ring_put(&((t101 *)inst)->panelKeys, note, velocity);
+}
+
+void a101_run(void * inst, bool start) {
+    mseqp_play(&((t101 *)inst)->sp, start);
+}
+
+static void panel_keys(t101 * s) {
+    uint8_t note;
+    float   velocity;
+
+    while (synthlib_key_ring_take(&s->panelKeys, &note, &velocity)) {
+        queue(s, note, velocity, 0u, velocity > 0.0f);
+    }
+}
+
 static void a101_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
     t101 *   s      = (t101 *)inst;
@@ -801,7 +923,12 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
         s->eventCount = 0;
         return;
     }
+
+    if (synthlib_tails_wanted(&s->tails)) {   // notes §19
+        tail_take(s);
+    }
     recall_program(s);
+    panel_keys(s);
     read_panel(s);
     run_sequencer(s, frames, transport);
     run_arpeggio(s, frames, transport);
@@ -814,9 +941,19 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
     if (fx) {
         read_effects(s, transport);
     }
+    s->v->target = target;
+    s->v->fx     = fx;
+
+    if (s->v->unheard) {
+        s->v->gainNow = target;
+
+        if (fx && s->v->delayOk) {
+            fx_delay_settle(&s->v->delay);
+        }
+    }
 
     for (uint32_t i = 0; i < frames; i++) {
-        bool  noted = false;
+        bool noted = false;
 
         while ((sv < s->sp.seq.evCount) && (s->sp.seq.ev[sv].offset <= i)) {
             seq_event(s, &s->sp.seq.ev[sv++]);
@@ -834,35 +971,9 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
         }
 
         if (noted) {
-            target = level * velocity_gain(s);
+            s->v->target = level * velocity_gain(s);
         }
-        float y;
-
-        if (s->oversample == 2) {
-            float a = sh101v_sample(&s->voice);
-            y = hb_decimate(&s->hb, a, sh101v_sample(&s->voice));
-        } else {
-            y = sh101v_sample(&s->voice);
-        }
-        s->gainNow += 0.001f * (target - s->gainNow);   // notes §4
-
-        if (fx) {   // notes §17: Tone and Crusher hear the voice at full Volume; the Level follows them
-            s->dry[i - start] = isfinite(y) ? y * OUT_SCALE : 0.0f;
-            out[0][i]         = s->gainNow / OUT_SCALE;
-
-            if ((i + 1u - start == FX_CHUNK) || (i + 1u == frames)) {
-                effects(s, out, numOut, start, i + 1u - start);
-                start = i + 1u;
-            }
-            continue;
-        }
-        y          *= s->gainNow;
-        y           = isfinite(y) ? y : 0.0f;
-        out[0][i]   = y;
-
-        if (numOut > 1u) {
-            out[1][i] = y;
-        }
+        line_sample(s, s->v, out, numOut, i, frames, &start);
     }
 
     while (sv < s->sp.seq.evCount) {
@@ -877,6 +988,7 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
         key_event(s, &s->event[ev++]);
     }
     s->eventCount = 0;
+    tail_render(s, out, numOut, frames);
     sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);   // notes §11: the main output
 }
 
@@ -935,6 +1047,8 @@ static const char * const * list_names(uint32_t id) {
         case kDelaySync:  return kOffOnNames;
 
         case kEffects:    return kOffOnNames;
+
+        case kTails:    return kOffOnNames;
 
         case kArpOn:      return kOffOnNames;
 
@@ -1171,6 +1285,7 @@ static const tSynthLibControl kVelControls[]     = {     // notes §12: ours, no
 static const tSynthLibControl kPluginControls[]  = {     // notes §14: GLOBAL
     {kHeadroom, "Headroom", eSynthLibControlDial, 7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
     TOGGLE(kOscReset, "Osc Reset"),
+    TOGGLE(kTails, "Tails"),
     TOGGLE(kEffects, "Effects"),
 };
 #define FX255(id, label)    {id, label, eSynthLibControlDial, 255, 0.0, 1.0, "%.0f", NULL, {kEffects, 1, 1}}
@@ -1284,11 +1399,12 @@ static const tSynthLibPage    kPages[]           = {
     {"SEQ",     kSeqPage,     COUNT(kSeqPage)    },
     {"EXTRAS",  kExtrasPage,  COUNT(kExtrasPage) },
     {"CIRCUIT", kCircuitPage, COUNT(kCircuitPage)},
+    {"PANEL",   NULL,                           0},   // a101FrontPanel.h A101_FRONT_PAGE
     {"GLOBAL",  kGlobalPage,  COUNT(kGlobalPage) },
 };
 
 #define SEQ_PAGE         (2)     // kPages' SEQ
-#define A101_CANVAS_W    (900.0)
+#define A101_CANVAS_W    (970.0) // seven tabs beside the preset rows
 #define A101_CANVAS_H    (532.0) // the title, the preset rows, the tabs, three rows of controls or SEQ's pattern
 #define TAB_Y            (58.0)
 #define PAGE_Y           (90.0)
@@ -1341,7 +1457,7 @@ static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra)
     mseqp_unlock(&((t101 *)user)->sp, true);
 }
 
-#define BAR_X    (416.0)   // notes §5: clear of the sixth tab
+#define BAR_X    (486.0)   // notes §5: clear of the seventh tab
 
 static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, BAR_X};
 
@@ -1470,6 +1586,8 @@ static const tSynthLibPanelUi gPanelUi = {
     .pageCount    = COUNT(kPages),
     .menuBar      = gA101MenuBar,
     .tick         = a101_update_tick,
+    .front        = &gA101FrontPanel,
+    .frontPage    = A101_FRONT_PAGE,
     .hooks        = {
         .units          = a101_panel_units,
         .lit            = panel_lit,
@@ -1488,6 +1606,7 @@ static const tSynthLibPanelUi gPanelUi = {
 static void a101_panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
     slpb_init(&kBar);
+    slpb_set_around(a101_before_load, NULL);
     mseqt_init(&kTab);
 
     for (uint32_t i = 0; i < kParamCount; i++) {

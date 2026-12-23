@@ -32,6 +32,7 @@
 #include "drumSeqGrid.h"
 
 #include "x9Plugin.h"
+#include "x9FrontPanel.h"
 #include "x9Engine.h"
 
 #if defined (_WIN32)
@@ -76,6 +77,7 @@ static const char *const      kSetNames[]            = {"Off", "On"};
 static const tSynthLibControl kGlobal[]              = {
     {kAntiAlias,  "Anti-alias",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §12
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
+    {kTails,      "Tails",       eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §14
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
 };
 
@@ -140,6 +142,7 @@ static const tSynthLibPage    kPages[]               = {
     {"909",     kVoices,  COUNT(kVoices) },
     {"SEQ",     kSeqPage, COUNT(kSeqPage)},
     {"CIRCUIT", kCircuit, COUNT(kCircuit)},
+    {"PANEL",   NULL,                   0},   // x9FrontPanel.h X9_FRONT_PAGE
     {"GLOBAL",  kGlobals, COUNT(kGlobals)},
 };
 
@@ -281,7 +284,7 @@ static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra)
     dsq_unlock(x9_seq(user), true);
 }
 
-static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
+static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 376.0};
 
 static bool press_top(void * user, tCoord at) {
     return slpb_press(user, at) || dsg_press(&kGrid, user, at);
@@ -377,7 +380,8 @@ static void action_more_help(int index) {   // notes §1, §5-§7, §10, §11
                "turn one to fit a different value, a quarter to four times the board's, the dial's middle. Each "
                "drum's BOARD is lit while all its parts are the board's, and a click puts them back.\n\n"
                "The preset bar: Kit saves and loads the drums' sound; Pat the pattern. A host's program change loads "
-               "that Kit. Presets has the same commands.\n\n"
+               "that Kit. Presets has the same commands. GLOBAL's Tails On lets hits still ringing end in the old "
+               "kit's sound.\n\n"
                "The meters top right show the main output; CLIP lights for a while when it reaches full scale. "
                "On GLOBAL, each drum's meter is under its MAIN/OWN.\n\n"
                "Dials drag; Controls sets how. A double-click returns a dial to its default.");
@@ -404,31 +408,46 @@ static void action_about(int index) {
     show_alert("About", synthlib_about_text("909Alike"));
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole machine. The dials are the sound; START plays.\n\n"
+               "PATTERN PLAY 1 to 3 have the 16 keys pick patterns 1 to 48. Press the lit one again to "
+               "write: a key steps through on, soft and off. INSTRUMENT SELECT, then a key, chooses the "
+               "drum.\n\n"
+               "LAST STEP, SCALE and SHUFFLE/FLAM take a key next. CLEAR clears the drum, with SHIFT the "
+               "variation; BACK and FWD change variation. Tempo is the host's.\n\n"
+               "A faint control has nothing to do in the plug-in; pressing it says so.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[8];
+    static tMenuItem items[9];
 
     items[0] = (tMenuItem){
         "The Panel...", (tRgb)RGB_GREY_3, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Gain, Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", (tRgb)RGB_GREY_3, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
+        "Gain, Circuit, Presets, Meters...", (tRgb)RGB_GREY_3, action_more_help, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        "Editing a Pattern...", (tRgb)RGB_GREY_3, action_edit_help, 0, NULL, 0, 0.0, NULL
+        "The Sequencer...", (tRgb)RGB_GREY_3, action_seq_help, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
+        "Editing a Pattern...", (tRgb)RGB_GREY_3, action_edit_help, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "Hat and Cymbal Samples...", (tRgb)RGB_GREY_3, action_rom_help, 0, NULL, 0, 0.0, NULL
+        "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
-        "About 909Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+        "Hat and Cymbal Samples...", (tRgb)RGB_GREY_3, action_rom_help, 0, NULL, 0, 0.0, NULL
     };
     items[7] = (tMenuItem){
+        "About 909Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[8] = (tMenuItem){
         NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
     };
     open_context_menu(anchor, items, 0, 0.0);
@@ -444,17 +463,19 @@ static const tMenuBarItem          kMenuBar[] = {
 // ---- The view -------------------------------------------------------------------------------------------------
 
 static const tSynthLibPanelUi      gPanelUi   = {
-    .product     = "909Alike",
-    .canvasWidth = X9_CANVAS_W,
-    .tabsTop     = TAB_Y,
-    .sectionsTop = PAGE_Y,
-    .cards       = true,
+    .product      = "909Alike",
+    .canvasWidth  = X9_CANVAS_W,
+    .tabsTop      = TAB_Y,
+    .sectionsTop  = PAGE_Y,
+    .cards        = true,
     .tabsAsTitled = true,
-    .paramCount  = kParamCount,
-    .pages       = kPages,
-    .pageCount   = COUNT(kPages),
-    .menuBar     = kMenuBar,
-    .hooks       = {
+    .paramCount   = kParamCount,
+    .pages        = kPages,
+    .pageCount    = COUNT(kPages),
+    .menuBar      = kMenuBar,
+    .front        = &gX9FrontPanel,
+    .frontPage    = X9_FRONT_PAGE,
+    .hooks        = {
         .units          = panel_units,
         .drawBefore     = draw_top,
         .drawBeside     = draw_beside,
@@ -473,6 +494,7 @@ static const tSynthLibPluginDesc * gDesc;   // the defaults a double-click retur
 static void panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
     slpb_init(&kBar);
+    slpb_set_around(x9_before_load, NULL);
 
     for (uint32_t i = 0; (gDesc != NULL) && (i < gDesc->numParams); i++) {
         synthlib_panel_ui_set_default(gDesc->params[i].id, gDesc->params[i].defaultNormalized);

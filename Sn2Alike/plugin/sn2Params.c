@@ -1030,6 +1030,7 @@ const tSn2Page           gSn2Pages[]          = {
     {"DRIVE",   kDrivePage,       COUNT(kDrivePage)      },
     {"EFFECTS", kEffectsPage,     COUNT(kEffectsPage)    },
     {"ARP",     kArpPage,         COUNT(kArpPage)        },
+    {"PANEL",   NULL,                                   0}, // sn2FrontPanel.h SN2_FRONT_PAGE
     {"GLOBAL",  kGlobalPage,      COUNT(kGlobalPage)     },
 };
 const uint32_t           gSn2PageCount        = sizeof(gSn2Pages) / sizeof(gSn2Pages[0]);

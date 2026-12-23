@@ -105,6 +105,7 @@ SOURCES=(
     "$HERE/plugin/z1Params.c"
     "$HERE/plugin/z1Patch.c"
     "$HERE/plugin/z1Draw.c"
+    "$HERE/plugin/z1FrontPanel.c"
     "$HERE/plugin/z1Menu.c"
     "$HERE/plugin/z1Prefs.c"
     "$HERE/plugin/z1Hardware.c"

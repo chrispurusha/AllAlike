@@ -30,12 +30,16 @@
 #include "synthlibDefs.h"
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
+#include "synthlibTails.h"
 #include "synthlibPresets.h"
 #include "synthlibPresetBar.h"
 #include "synthlibPanelView.h"
 #include "synthlibPanelUi.h"
 #include "synthlibUpdate.h"
+#include "synthlibKeyRing.h"
+#include "a303FrontPanel.h"
 #include "a303Menu.h"
+#include "a303Params.h"
 #include "monoSeq.h"
 #include "monoRand.h"
 #include "monoSeqTab.h"
@@ -71,42 +75,10 @@
 #define COND_WIDTH              (0.08)
 #define COND_NOISE              (1e-3)
 
-static const uint8_t gProcessorUid[16]  = {0x29, 0x77, 0x3B, 0xCC, 0x9A, 0x27, 0x43, 0x25, 0x98, 0xF4, 0xA9, 0xE3, 0x68, 0x0B, 0x77, 0x09};
-static const uint8_t gControllerUid[16] = {0xEE, 0x2B, 0xC9, 0xC0, 0xB8, 0xF2, 0x43, 0x1C, 0x8E, 0x22, 0x41, 0x8E, 0x15, 0xE5, 0xDE, 0x50};
+static const uint8_t        gProcessorUid[16]    = {0x29, 0x77, 0x3B, 0xCC, 0x9A, 0x27, 0x43, 0x25, 0x98, 0xF4, 0xA9, 0xE3, 0x68, 0x0B, 0x77, 0x09};
+static const uint8_t        gControllerUid[16]   = {0xEE, 0x2B, 0xC9, 0xC0, 0xB8, 0xF2, 0x43, 0x1C, 0x8E, 0x22, 0x41, 0x8E, 0x15, 0xE5, 0xDE, 0x50};
 
 // ---- Parameters - ids are saved in projects; a new one goes at the end ----------------------------------------
-
-enum {
-    kTuning = 0,
-    kWaveform,
-    kCutoff,
-    kResonance,
-    kEnvMod,
-    kDecay,
-    kAccent,
-    kVolume,
-    kSoftAttack,
-    kBendRange,
-    kHeadroom,
-    kBend,
-    kProgram,                                   // notes §7: a host's program change
-    kSeqFirst,                                  // notes §6: monoSeq.h's eMseqP*, in its order
-    kRandFirst  = kSeqFirst + eMseqParams,      // monoRand.h's eMrand*
-    kPart0      = kRandFirst + eMrandParams,    // notes §9: tb303Circuit.h's parts
-    kMasterTune = kPart0 + eTbcParts,           // notes §11: GLOBAL's
-    kVcfTrim,                                   // notes §12: TM3
-    kSmooth,                                    // notes §13: Smooth Cutoff
-    kCondition,                                 // notes §14
-    kDriveType,                                 // notes §15: the effects, on SynthLib's fx modules
-    kDriveTone,
-    kDriveDepth,
-    kDelayType,
-    kDelayTime,
-    kDelayLevel,
-    kDelaySync,
-    kEffects,                                   // GLOBAL's: Off is the voice alone
-    kParamCount
-};
 
 #define LIST    SYNTHLIB_PARAM_LIST
 #define SEQ(k)        (kSeqFirst + (k))
@@ -147,6 +119,7 @@ static const tSynthLibParam gParams[kParamCount] = {
     {kDelayLevel, "Delay Level",   "Dly Lev",  eSynthLibUnitGeneric,        0.0, 255.0,                             0.0, 255, SYNTHLIB_MIDI_NONE,                                                    0},
     {kDelaySync,  "Delay Sync",    "Dly Sync", eSynthLibUnitIndexed,        0.0,   1.0,                             0.0,   1, SYNTHLIB_MIDI_NONE,       LIST                                          },
     {kEffects,    "Effects",       "Effects",  eSynthLibUnitIndexed,        0.0,   1.0,                             1.0,   1, SYNTHLIB_MIDI_NONE,       LIST                                          },
+    {kTails,      "Tails",         "Tails",    eSynthLibUnitIndexed,        0.0,   1.0,                             0.0,   1, SYNTHLIB_MIDI_NONE,       LIST                                          },
 };
 
 _Static_assert(eTbcParts == 15, "a parameter for each of the circuit's parts");
@@ -166,6 +139,7 @@ enum {   // notes §14: the unit's deviations past its parts'
 };
 
 #define FX_CHUNK          (256)   // notes §15: the effects run on blocks of this many samples at most
+#define TAIL_SILENCE      (4.1)   // notes §17: seconds, longer than the longest echo
 #define FULL_PEAK         (0.627) // notes §15: our note-36 saw, filter open, at full Volume
 #define DRIVE_IN_SCALE    (FX_DRIVE_INPUT_SCALE * 0.49 / FULL_PEAK)
 
@@ -177,19 +151,30 @@ typedef struct {
     bool     on;
 } tEvent;
 
+typedef struct {   // notes §17: a voice with what follows it, one playing and one its tail
+    tTb303Circuit circuit;
+    tTbcIn        in;
+    tHalfband     hb;
+    int           lowLeft; // internal samples the gate is held low before rising again
+    float         gainNow;
+    tFxDrive      drive;   // notes §15
+    tFxDelay      delay;
+    bool          delayOk; // its lines were allocated
+    float         dry[FX_CHUNK];
+    float         target;  // the gain it glides to
+    bool          fx;      // its Effects
+    bool          unheard; // no note since it took over: its values jump, not glide
+} tLine;
+
 typedef struct {
     _Atomic double   value[kParamCount];
-    tTb303Circuit    circuit;
-    tTbcIn           in;
     double           hostRate;
     int              oversample; // notes §3: internal samples a host sample, 1 or 2
-    tHalfband        hb;
     tEvent           event[EVENTS_MAX];
     int              eventCount;
     uint8_t          held[KEYS_HELD];
     int              heldCount;
-    int              lowLeft;            // internal samples the gate is held low before rising again
-    float            gainNow;
+    tSynthLibKeyRing panelKeys;          // notes §18
     double           partNow[eTbcParts]; // notes §9: the values the circuit has, -1 not yet given
     tSlLevels        levels;             // notes §10
     atomic_int       presetSlot;         // notes §7: 1-based, 0 none
@@ -204,12 +189,16 @@ typedef struct {
     double           drift;              // notes §14: the slow tuning drift, unit variance
     uint64_t         driftRng;
     double           cutNow;             // notes §13: the cutoff the voice is given
-    tFxDrive         drive;              // notes §15
-    tFxDelay         delay;
-    bool             delayOk;            // its lines were allocated
     bool             fxNow;              // the Effects switch the latency was reported for
     double           tempo;              // the host's, kept when it stops
-    float            dry[FX_CHUNK];
+    tLine            line[2];            // notes §17
+    tLine *          v;                  // the one the keys play
+    tLine *          tail;
+    tSynthLibTails   tails;
+    bool             tailTaken; // by this program change
+    int              tailNote;  // the key its note waits for, -1 none
+    tTb303Circuit    rest;      // as the circuit starts
+    uint8_t          noteNow;
 } t303;
 
 static double plain(const t303 * s, int id) {
@@ -273,7 +262,7 @@ static void apply_parts(t303 * s) {
 
         if (all || (n != s->partNow[i])) {
             s->partNow[i] = n;
-            tb303c_part(&s->circuit, (eTbcPart)i, part_value(i, n) * (1.0 + cond * tolerance(i) * s->dev[i]));
+            tb303c_part(&s->v->circuit, (eTbcPart)i, part_value(i, n) * (1.0 + cond * tolerance(i) * s->dev[i]));
         }
     }
 }
@@ -285,36 +274,48 @@ static void condition(t303 * s, uint32_t frames) {   // notes §14: the toleranc
     if (atomic_load(&s->seed) != s->seedNow) {
         unit_draw(s, atomic_load(&s->seed));
     }
-    s->drift       = a * s->drift + sqrt(1.0 - a * a) * gauss(&s->driftRng);
-    s->in.cvTune   = (float)(cond * (COND_CV_OCT * s->dev[eDevCv] + COND_DRIFT_OCT * s->drift));
-    s->in.fcTune   = (float)(cond * COND_FC_OCT * s->dev[eDevFc]);
-    s->in.resoTune = (float)(cond * COND_RESO * s->dev[eDevReso]);
-    s->in.width    = (float)(1.0 + cond * COND_WIDTH * fabs(s->dev[eDevWidth]));
-    s->in.noise    = (float)(cond * COND_NOISE);
+    s->drift          = a * s->drift + sqrt(1.0 - a * a) * gauss(&s->driftRng);
+    s->v->in.cvTune   = (float)(cond * (COND_CV_OCT * s->dev[eDevCv] + COND_DRIFT_OCT * s->drift));
+    s->v->in.fcTune   = (float)(cond * COND_FC_OCT * s->dev[eDevFc]);
+    s->v->in.resoTune = (float)(cond * COND_RESO * s->dev[eDevReso]);
+    s->v->in.width    = (float)(1.0 + cond * COND_WIDTH * fabs(s->dev[eDevWidth]));
+    s->v->in.noise    = (float)(cond * COND_NOISE);
 }
 
-static void set_rate(t303 * s, double rate) {
+static void line_rate(t303 * s, double rate) {   // s->v's
     s->hostRate   = rate;
     s->oversample = (rate < 80000.0) ? 2 : 1;
-    tb303c_init(&s->circuit, rate * s->oversample);
-    hb_reset(&s->hb);
+    tb303c_init(&s->v->circuit, rate * s->oversample);
+    hb_reset(&s->v->hb);
     s->heldCount  = 0;
-    s->in.gate    = 0.0f;
-    s->lowLeft    = 0;
+    s->v->in.gate = 0.0f;
+    s->v->lowLeft = 0;
 
     for (int i = 0; i < eTbcParts; i++) {   // the circuit starts at the board's: give it the dials' again
         s->partNow[i] = -1.0;
     }
 
     s->condNow    = -1.0;
+    s->rest       = s->v->circuit;
 
     apply_parts(s);
-    sllv_init(&s->levels, rate);
-    fx_drive_set_rate(&s->drive, rate);   // notes §15: at the host's rate, after the voice's decimation
+    fx_drive_set_rate(&s->v->drive, rate);   // notes §15: at the host's rate, after the voice's decimation
 
-    if (s->delayOk) {
-        s->delayOk = fx_delay_set_rate(&s->delay, rate);
+    if (s->v->delayOk) {
+        s->v->delayOk = fx_delay_set_rate(&s->v->delay, rate);
     }
+}
+
+static void set_rate(t303 * s, double rate) {   // not on the audio thread
+    for (int k = 1; k >= 0; k--) {
+        s->v = &s->line[k];
+        line_rate(s, rate);
+    }
+
+    s->tail     = &s->line[1];
+    s->tailNote = -1;
+    synthlib_tails_init(&s->tails);
+    sllv_init(&s->levels, rate);
 }
 
 static int knob255(const t303 * s, int id) {
@@ -325,11 +326,11 @@ static void read_effects(t303 * s, const tSynthLibTransport * transport) {   // 
     if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
         s->tempo = transport->tempo;
     }
-    fx_drive_set(&s->drive, (eFxDriveType)lround(plain(s, kDriveType)), knob255(s, kDriveTone), knob255(s, kDriveDepth));
+    fx_drive_set(&s->v->drive, (eFxDriveType)lround(plain(s, kDriveType)), knob255(s, kDriveTone), knob255(s, kDriveDepth));
 
-    if (s->delayOk) {
-        fx_delay_set_tempo(&s->delay, s->tempo);
-        fx_delay_set(&s->delay, (eFxDelayType)lround(plain(s, kDelayType)), knob255(s, kDelayTime), knob255(s, kDelayLevel),
+    if (s->v->delayOk) {
+        fx_delay_set_tempo(&s->v->delay, s->tempo);
+        fx_delay_set(&s->v->delay, (eFxDelayType)lround(plain(s, kDelayType)), knob255(s, kDelayTime), knob255(s, kDelayLevel),
                      norm(s, kDelaySync) >= 0.5);
     }
 }
@@ -352,30 +353,35 @@ static double cutoff_now(t303 * s, uint32_t frames) {   // notes §13: 0 frames:
 }
 
 static void read_knobs(t303 * s, uint32_t frames) {   // notes §1
-    s->in.cutoff    = (float)cutoff_now(s, frames);
-    s->in.resonance = (float)norm(s, kResonance);
-    s->in.envMod    = a_law(norm(s, kEnvMod));
-    s->in.decay     = (float)norm(s, kDecay);
-    s->in.accent    = (float)norm(s, kAccent);
-    s->in.wave      = (norm(s, kWaveform) >= 0.5) ? 1 : 0;
-    s->in.tune      = (float)(plain(s, kTuning) / 12.0);
-    s->in.bend      = (float)((norm(s, kBend) * 2.0 - 1.0) * plain(s, kBendRange) / 12.0);
-    s->in.master    = (float)log2(plain(s, kMasterTune) / 440.0);
-    tb303c_soft(&s->circuit, plain(s, kSoftAttack) / 1000.0);
-    tb303c_tm3(&s->circuit, plain(s, kVcfTrim) * 1000.0);   // notes §12
+    s->v->in.cutoff    = (float)cutoff_now(s, frames);
+    s->v->in.resonance = (float)norm(s, kResonance);
+    s->v->in.envMod    = a_law(norm(s, kEnvMod));
+    s->v->in.decay     = (float)norm(s, kDecay);
+    s->v->in.accent    = (float)norm(s, kAccent);
+    s->v->in.wave      = (norm(s, kWaveform) >= 0.5) ? 1 : 0;
+    s->v->in.tune      = (float)(plain(s, kTuning) / 12.0);
+    s->v->in.bend      = (float)((norm(s, kBend) * 2.0 - 1.0) * plain(s, kBendRange) / 12.0);
+    s->v->in.master    = (float)log2(plain(s, kMasterTune) / 440.0);
+    tb303c_soft(&s->v->circuit, plain(s, kSoftAttack) / 1000.0);
+    tb303c_tm3(&s->v->circuit, plain(s, kVcfTrim) * 1000.0);   // notes §12
     condition(s, frames);
     apply_parts(s);
 }
 
-static void play_note(t303 * s, uint8_t note, bool accent, bool slide) {   // notes §2
-    s->in.cv       = (float)(4.75 + (note - 69) / 12.0);
-    s->in.accentOn = accent ? 1.0f : 0.0f;
-    s->in.slide    = slide ? 1.0f : 0.0f;
+static void tail_release(t303 * s);
 
-    if (!slide && (s->in.gate > 0.5f)) {
-        s->lowLeft = (int)ceil(RETRIGGER_S * s->hostRate * s->oversample);
+static void play_note(t303 * s, uint8_t note, bool accent, bool slide) { // notes §2
+    tail_release(s);                                                     // notes §17: one note at a time, as ever
+    s->noteNow        = note;
+    s->v->unheard     = false;
+    s->v->in.cv       = (float)(4.75 + (note - 69) / 12.0);
+    s->v->in.accentOn = accent ? 1.0f : 0.0f;
+    s->v->in.slide    = slide ? 1.0f : 0.0f;
+
+    if (!slide && (s->v->in.gate > 0.5f)) {
+        s->v->lowLeft = (int)ceil(RETRIGGER_S * s->hostRate * s->oversample);
     }
-    s->in.gate     = 1.0f;
+    s->v->in.gate     = 1.0f;
     sllv_note(&s->levels, note, true);
 }
 
@@ -399,6 +405,11 @@ static void key_on(t303 * s, uint8_t note, uint8_t velocity) {
 }
 
 static void key_off(t303 * s, uint8_t note) {
+    if (note == s->tailNote) {
+        tail_release(s);
+        sllv_note(&s->levels, note, false);
+    }
+
     for (int i = 0; i < s->heldCount; i++) {
         if (s->held[i] == note) {
             bool last = (i == s->heldCount - 1);
@@ -408,10 +419,11 @@ static void key_off(t303 * s, uint8_t note) {
             sllv_note(&s->levels, note, false);
 
             if (s->heldCount == 0) {
-                s->in.gate = 0.0f;
+                s->v->in.gate = 0.0f;
             } else if (last) {   // back to the key still held, sliding as a held note does
-                s->in.cv    = (float)(4.75 + (s->held[s->heldCount - 1] - 69) / 12.0);
-                s->in.slide = 1.0f;
+                s->noteNow     = s->held[s->heldCount - 1];
+                s->v->in.cv    = (float)(4.75 + (s->held[s->heldCount - 1] - 69) / 12.0);
+                s->v->in.slide = 1.0f;
             }
             return;
         }
@@ -422,19 +434,20 @@ static void seq_event(t303 * s, const tMseqEvent * e) {   // notes §6: a step, 
     if (e->on) {
         play_note(s, e->note, e->accent != 0, e->slide != 0);
     } else {
-        s->in.gate = 0.0f;
+        tail_release(s);
+        s->v->in.gate = 0.0f;
         sllv_note(&s->levels, e->note, false);
     }
 }
 
-static float internal_sample(t303 * s) {
-    tTbcIn in = s->in;
+static float internal_sample(tLine * v) {
+    tTbcIn in = v->in;
 
-    if (s->lowLeft > 0) {
+    if (v->lowLeft > 0) {
         in.gate = 0.0f;
-        s->lowLeft--;
+        v->lowLeft--;
     }
-    return tb303c_sample(&s->circuit, &in);
+    return tb303c_sample(&v->circuit, &in);
 }
 
 // ---- Presets - notes §7 ----------------------------------------------------------------------------------------
@@ -499,14 +512,20 @@ static void * a303_create(const tSynthLibPluginDesc * desc) {
         atomic_store(&s->value[id], gOpening[id].defaultNormalized);
     }
 
-    s->in.cv    = 4.75f;
     atomic_store(&s->seed, (uint64_t)(uintptr_t)s ^ ((uint64_t)time(NULL) << 20) ^ (uint64_t)clock());   // notes §14: a unit of its own
     s->driftRng = atomic_load(&s->seed) ^ 0xD1B54A32D192ED03ull;
     unit_draw(s, atomic_load(&s->seed));
     s->tempo    = 120.0;
-    fx_drive_init(&s->drive, 44100.0);
-    fx_drive_set_input_scale(&s->drive, DRIVE_IN_SCALE);
-    s->delayOk  = fx_delay_init(&s->delay, 44100.0, 4.0);  // notes §15: off the audio thread
+
+    for (int k = 0; k < 2; k++) {
+        s->v          = &s->line[k];
+        s->v->in.cv   = 4.75f;
+        s->v->gainNow = 0.0f;
+        fx_drive_init(&s->v->drive, 44100.0);
+        fx_drive_set_input_scale(&s->v->drive, DRIVE_IN_SCALE);
+        s->v->delayOk = fx_delay_init(&s->v->delay, 44100.0, 4.0);   // notes §15: off the audio thread
+    }
+
     s->fxNow    = true;
     set_rate(s, 44100.0);
     read_knobs(s, 0u);
@@ -526,14 +545,15 @@ static void a303_destroy(void * inst) {
     slp_leave(&gSounds);
     slp_leave(&gPatterns);
     mseqp_free(&s->sp);
-    fx_delay_free(&s->delay);
+    fx_delay_free(&s->line[0].delay);
+    fx_delay_free(&s->line[1].delay);
     free(inst);
 }
 
 static uint32_t a303_latency(void * inst) {   // notes §3, §15
     t303 * s = (t303 *)inst;
 
-    return ((s->oversample == 2) ? HALFBAND_LATENCY : 0u) + (s->fxNow ? (uint32_t)fx_drive_latency(&s->drive) : 0u);
+    return ((s->oversample == 2) ? HALFBAND_LATENCY : 0u) + (s->fxNow ? (uint32_t)fx_drive_latency(&s->v->drive) : 0u);
 }
 
 static void a303_prepare(void * inst, const tSynthLibSetup * setup) {
@@ -552,13 +572,15 @@ static void a303_reset(void * inst) {
     t303 * s = (t303 *)inst;
 
     s->heldCount  = 0;
-    s->in.gate    = 0.0f;
+    s->v->in.gate = 0.0f;
     s->eventCount = 0;
+    s->tails.on   = false;
+    s->tailNote   = -1;
     mseqp_reset(&s->sp);
-    fx_drive_reset(&s->drive);
+    fx_drive_reset(&s->v->drive);
 
-    if (s->delayOk) {
-        fx_delay_reset(&s->delay);
+    if (s->v->delayOk) {
+        fx_delay_reset(&s->v->delay);
     }
 }
 
@@ -587,17 +609,80 @@ static void a303_note_off(void * inst, uint8_t channel, uint8_t note, float velo
 
 static void a303_set_param(void * inst, uint32_t id, double normalized);
 
+// ---- A change of preset - notes §17 ---------------------------------------------------------------------------------
+
+static bool tails(const t303 * s) {
+    return norm(s, kTails) >= 0.5;
+}
+
+static void tail_release(t303 * s) {   // its note ends as it would have
+    if (s->tailNote >= 0) {
+        s->tail->in.gate = 0.0f;
+        s->tailNote      = -1;
+    }
+}
+
+static void tail_take(t303 * s) {   // on the audio thread, before the first value moves
+    tLine *  old = s->v, * next = s->tail;
+    tFxDelay spare   = next->delay;
+    bool     spareOk = next->delayOk;
+
+    if (!synthlib_tails_ready(&s->tails)) {
+        return;
+    }
+    *next          = *old;
+    next->delay    = spare;
+    next->circuit  = s->rest;
+    next->in.gate  = 0.0f;
+    next->in.slide = 0.0f;
+    next->lowLeft  = 0;
+    hb_reset(&next->hb);
+    fx_drive_reset(&next->drive);
+    next->delayOk  = spareOk;
+
+    if (next->delayOk) {
+        fx_delay_reset(&next->delay);
+    }
+    s->condNow     = -1.0;     // the parts, given to it afresh
+    next->unheard  = true;
+    s->v           = next;
+    s->tail        = old;
+    s->tailNote    = (old->in.gate > 0.5f) ? s->noteNow : -1;
+    s->heldCount   = 0;
+    synthlib_tails_start(&s->tails);
+}
+
+static void a303_before_load(void * inst, const tSlpDesc * list) {   // the main thread, before a preset's values
+    t303 * s = (t303 *)inst;
+
+    if (tails(s) && (list == &gSounds)) {
+        synthlib_tails_begin(&s->tails);
+    }
+}
+
+static void recall_param(void * inst, uint32_t id, double normalized) {   // the first value that differs takes the tail
+    t303 * s = (t303 *)inst;
+
+    if (tails(s) && !s->tailTaken) {
+        tail_take(s);
+        s->tailTaken = true;
+    }
+    a303_set_param(inst, id, normalized);
+}
+
 static void recall_program(t303 * s) {   // notes §7: on the audio thread, the lock only tried
     int recall = atomic_load(&s->recall);
 
-    if (recall > 0) {
+    if ((recall > 0) && (!tails(s) || synthlib_tails_ready(&s->tails))) {   // notes §17: the last tail fades first
         double now[kParamCount];
 
         for (int i = 0; i < kParamCount; i++) {
             now[i] = norm(s, i);
         }
 
-        if (slp_recall(&gSounds, recall - 1, s, a303_set_param, now)) {
+        s->tailTaken = false;
+
+        if (slp_recall(&gSounds, recall - 1, s, recall_param, now)) {
             atomic_store(&s->recall, 0);
             atomic_store(&s->presetSlot, recall);
         }
@@ -636,22 +721,22 @@ static void key_event(t303 * s, const tEvent * e) {
     }
 }
 
-static void effects(t303 * s, float ** out, uint32_t numOut, uint32_t at, uint32_t n) {   // notes §15: out[0] holds each sample's gain
+static void effects(tLine * v, float ** out, uint32_t numOut, uint32_t at, uint32_t n) {   // notes §15: out[0] holds each sample's gain
     float * l = out[0] + at;
     float * r = (numOut > 1u) ? out[1] + at : NULL;
     float   right[FX_CHUNK];
 
-    fx_drive_process(&s->drive, s->dry, (int)n);
+    fx_drive_process(&v->drive, v->dry, (int)n);
 
     for (uint32_t k = 0; k < n; k++) {
-        s->dry[k] *= l[k];
+        v->dry[k] *= l[k];
     }
 
-    if (s->delayOk) {
-        fx_delay_process(&s->delay, s->dry, l, right, (int)n);
+    if (v->delayOk) {
+        fx_delay_process(&v->delay, v->dry, l, right, (int)n);
     } else {
-        memcpy(l, s->dry, n * sizeof(float));
-        memcpy(right, s->dry, n * sizeof(float));
+        memcpy(l, v->dry, n * sizeof(float));
+        memcpy(right, v->dry, n * sizeof(float));
     }
 
     for (uint32_t k = 0; k < n; k++) {
@@ -660,6 +745,83 @@ static void effects(t303 * s, float ** out, uint32_t numOut, uint32_t at, uint32
         if (r != NULL) {
             r[k] = isfinite(right[k]) ? right[k] : 0.0f;
         }
+    }
+}
+
+static void line_sample(const t303 * s, tLine * v, float ** out, uint32_t numOut, uint32_t i, uint32_t frames, uint32_t * start) {   // start: the first sample the effects have not yet had
+    float y;
+
+    if (s->oversample == 2) {
+        float a = internal_sample(v);
+        y = hb_decimate(&v->hb, a, internal_sample(v));
+    } else {
+        y = internal_sample(v);
+    }
+    v->gainNow += 0.001f * (v->target - v->gainNow);   // notes §4: Volume without zipper noise
+
+    if (v->fx) {   // notes §15: the drive hears the voice at full Volume; the Volume follows it
+        v->dry[i - *start] = isfinite(y) ? y * OUT_SCALE : 0.0f;
+        out[0][i]          = v->gainNow / OUT_SCALE;
+
+        if ((i + 1u - *start == FX_CHUNK) || (i + 1u == frames)) {
+            effects(v, out, numOut, *start, i + 1u - *start);
+            *start = i + 1u;
+        }
+        return;
+    }
+    y          *= v->gainNow;
+    y           = isfinite(y) ? y : 0.0f;
+    out[0][i]   = y;
+
+    if (numOut > 1u) {
+        out[1][i] = y;
+    }
+}
+
+static void tail_render(t303 * s, float ** out, uint32_t numOut, uint32_t frames) {   // notes §17
+    for (uint32_t at = 0; s->tails.on && (at < frames); at += FX_CHUNK) {
+        uint32_t n = (frames - at < FX_CHUNK) ? frames - at : FX_CHUNK, start = 0u, channels = (numOut > 1u) ? 2u : 1u;
+        float    part[2][FX_CHUNK];
+        float *  buf[2] = {part[0], part[1]}, * to[2] = {out[0] + at, (numOut > 1u) ? out[1] + at : NULL};
+
+        for (uint32_t i = 0; i < n; i++) {
+            line_sample(s, s->tail, buf, channels, i, n, &start);
+        }
+
+        if (!synthlib_tails_add(&s->tails, to, (const float *const *)buf, channels, n, s->hostRate, TAIL_SILENCE)) {
+            s->tailNote = -1;
+        }
+    }
+}
+
+// notes §18: what the drawn panel's buttons do past its parameters
+
+void a303_panel_key(void * inst, int note, double velocity) {
+    synthlib_key_ring_put(&((t303 *)inst)->panelKeys, note, velocity);
+}
+
+int a303_pattern(void * inst) {
+    return atomic_load(&((t303 *)inst)->patternSlot);
+}
+
+bool a303_running(void * inst) {
+    bool running;
+    int  step, variation;
+
+    mseqp_now(&((t303 *)inst)->sp, &running, &step, &variation);
+    return running;
+}
+
+void a303_run(void * inst, bool start) {
+    mseqp_play(&((t303 *)inst)->sp, start);
+}
+
+static void panel_keys(t303 * s) {
+    uint8_t note;
+    float   velocity;
+
+    while (synthlib_key_ring_take(&s->panelKeys, &note, &velocity)) {
+        queue(s, note, velocity, 0u, velocity > 0.0f);
     }
 }
 
@@ -676,22 +838,37 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
         s->eventCount = 0;
         return;
     }
+
+    if (synthlib_tails_wanted(&s->tails)) {   // notes §17
+        tail_take(s);
+    }
     recall_program(s);
-    read_knobs(s, frames);
+    panel_keys(s);
+    read_knobs(s, s->v->unheard ? 0u : frames);
     run_sequencer(s, frames, transport);
-    seq = s->sp.seq.ev;
+    seq          = s->sp.seq.ev;
     float              target = OUT_SCALE * a_law(norm(s, kVolume)) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
     bool               fx     = (norm(s, kEffects) >= 0.5);
     uint32_t           start  = 0u;   // notes §15: the first sample of the chunk the effects have not yet had
 
     if (fx != s->fxNow) {   // notes §15: the drive's latency comes and goes with the switch
         s->fxNow = fx;
-        fx_drive_reset(&s->drive);
+        fx_drive_reset(&s->v->drive);
         synthlib_plugin_latency_changed(inst);
     }
 
     if (fx) {
         read_effects(s, transport);
+    }
+    s->v->target = target;
+    s->v->fx     = fx;
+
+    if (s->v->unheard) {
+        s->v->gainNow = target;
+
+        if (fx && s->v->delayOk) {
+            fx_delay_settle(&s->v->delay);
+        }
     }
 
     for (uint32_t i = 0; i < frames; i++) {
@@ -702,33 +879,7 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
         while ((ev < s->eventCount) && (s->event[ev].offset <= i)) {
             key_event(s, &s->event[ev++]);
         }
-        float y;
-
-        if (s->oversample == 2) {
-            float a = internal_sample(s);
-            y = hb_decimate(&s->hb, a, internal_sample(s));
-        } else {
-            y = internal_sample(s);
-        }
-        s->gainNow += 0.001f * (target - s->gainNow);   // notes §4: Volume without zipper noise
-
-        if (fx) {   // notes §15: the drive hears the voice at full Volume; the Volume follows it
-            s->dry[i - start] = isfinite(y) ? y * OUT_SCALE : 0.0f;
-            out[0][i]         = s->gainNow / OUT_SCALE;
-
-            if ((i + 1u - start == FX_CHUNK) || (i + 1u == frames)) {
-                effects(s, out, numOut, start, i + 1u - start);
-                start = i + 1u;
-            }
-            continue;
-        }
-        y          *= s->gainNow;
-        y           = isfinite(y) ? y : 0.0f;
-        out[0][i]   = y;
-
-        if (numOut > 1u) {
-            out[1][i] = y;
-        }
+        line_sample(s, s->v, out, numOut, i, frames, &start);
     }
 
     while (sv < s->sp.seq.evCount) {
@@ -739,6 +890,7 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
         key_event(s, &s->event[ev++]);
     }
     s->eventCount = 0;
+    tail_render(s, out, numOut, frames);
     sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);   // notes §10: the main output
 }
 
@@ -847,6 +999,7 @@ static bool param_text(uint32_t id, double n, char * out, size_t len) {
 
         case kDelaySync:
         case kEffects:
+        case kTails:
             snprintf(out, len, "%s", kOffOnNames[(n >= 0.5) ? 1 : 0]);
             return true;
 
@@ -994,6 +1147,7 @@ static const tSynthLibControl kCondControls[]   = {    // notes §12, §14: the 
 };
 static const tSynthLibControl kPluginControls[] = {    // notes §11: GLOBAL
     {kHeadroom, "Headroom", eSynthLibControlDial, 7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
+    TOGGLE(kTails, "Tails"),
     TOGGLE(kSmooth, "Smooth"),
     TOGGLE(kEffects, "Effects"),
 };
@@ -1099,6 +1253,7 @@ static const tSynthLibPage    kPages[]          = {
     {"303",     kMainPage,    COUNT(kMainPage)   },
     {"SEQ",     kSeqPage,     COUNT(kSeqPage)    },
     {"CIRCUIT", kCircuitPage, COUNT(kCircuitPage)},
+    {"PANEL",   NULL,                           0},   // a303FrontPanel.h A303_FRONT_PAGE
     {"GLOBAL",  kGlobalPage,  COUNT(kGlobalPage) },
 };
 
@@ -1156,7 +1311,9 @@ static void bar_write_extra(void * user, const tSlpDesc * d, const void * extra)
     mseqp_unlock(&((t303 *)user)->sp, true);
 }
 
-static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, 0.0};
+#define BAR_X    (376.0)   // clear of the fifth tab
+
+static const tSlpBarHost kBar = {bar_list, bar_current, bar_set_current, bar_read_extra, bar_write_extra, bar_second, BAR_X};
 
 // The sequencer's tab - notes §6
 
@@ -1244,6 +1401,8 @@ static const tSynthLibPanelUi gPanelUi = {
     .pageCount    = COUNT(kPages),
     .menuBar      = gA303MenuBar,
     .tick         = a303_update_tick,
+    .front        = &gA303FrontPanel,
+    .frontPage    = A303_FRONT_PAGE,
     .hooks        = {
         .units          = a303_panel_units,
         .drawBefore     = draw_before,
@@ -1261,6 +1420,7 @@ static const tSynthLibPanelUi gPanelUi = {
 static void a303_panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);
     slpb_init(&kBar);
+    slpb_set_around(a303_before_load, NULL);
     mseqt_init(&kTab);
 
     for (uint32_t i = 0; i < kParamCount; i++) {

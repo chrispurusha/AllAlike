@@ -50,6 +50,7 @@
 #include "menuBar.h"
 #include "synthlibPopups.h"
 
+#include "prophFrontPanel.h"
 #include "prophMenu.h"
 #include "prophPatch.h"
 #include "prophPrefs.h"
@@ -377,6 +378,61 @@ static void step_patch(int direction) {
     load_preset((int)order[next] + 1);
 }
 
+// ---- What the front panel calls - prophFrontPanel notes §2 ---------------------------------------------------
+
+void proph_draw_step_preset(int direction) {
+    step_patch(direction);
+}
+
+void proph_draw_load_number(int number) {
+    load_preset(number);
+}
+
+static int category_of(int number) {
+    static double normalized[kProphParamCount];
+
+    proph_patch_from_single(proph_presets_single(number), normalized);
+    return (int)lround(normalized[kProphPProgramCategory] * gProphParams[kProphPProgramCategory].stepCount);
+}
+
+void proph_draw_step_category(int direction) {
+    int count = proph_presets_count();
+    int from  = (gPreset > 0) ? (gPreset - 1) : 0;
+
+    for (int k = 1; (gPreset > 0) && (k < count); k++) {
+        int at = (((from + (direction * k)) % count) + count) % count;
+
+        if (category_of(at + 1) == category_of(gPreset)) {
+            load_preset(at + 1);
+            return;
+        }
+    }
+}
+
+void proph_draw_rest(void * user, char * label, char * name, size_t len) {
+    (void)user;
+
+    if (label != NULL) {
+        label[0] = '\0';
+
+        if (gPreset > 0) {
+            proph_preset_label(gPreset, label, 8);
+            strcat(label, gPresetEdited ? "*" : "");
+        }
+    }
+    snprintf(name, len, "%s", host_name());
+}
+
+void proph_draw_play_key(void * user, int note, double velocity) {
+    if (gHost != NULL) {
+        gHost->playKey(user, note, velocity);
+    }
+}
+
+double proph_draw_tempo(void) {
+    return ((gHost != NULL) && (gUser != NULL)) ? gHost->tempo(gUser) : 120.0;
+}
+
 static int gStoreTo;
 
 static void on_store_confirmed(bool confirmed) {
@@ -473,6 +529,19 @@ void proph_draw_store_preset_browser(void) {
 
 static void on_revert_confirmed(bool confirmed) {
     if (confirmed) {
+        load_preset(gPreset);
+    }
+}
+
+// The front panel's COMPARE: the preset it came from, then the edits back
+void proph_draw_compare(void) {
+    static char name[64];
+
+    if (synthlib_panel_ui_compare_back(gUser)) {
+        gHost->rename(gUser, name);
+    } else if (gPreset != 0) {
+        snprintf(name, sizeof(name), "%s", gHost->name(gUser));
+        synthlib_panel_ui_compare_keep(gUser);
         load_preset(gPreset);
     }
 }
@@ -934,6 +1003,8 @@ static tSynthLibPanelUi gPanelUi = {
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
     .cards       = true,
+    .front       = &gProphFrontPanel,
+    .frontPage   = PROPH_FRONT_PAGE,
     .paramCount  = kProphParamCount,
     .envSeconds  = proph_env_view_seconds,
     .envLevel    = proph_env_view_level,

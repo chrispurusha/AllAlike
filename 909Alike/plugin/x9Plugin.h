@@ -117,6 +117,7 @@ enum {   // new ones at the end: a saved project names them by number
     kCrGain,
     kRdGain,
     kAntiAlias,           // notes §12: GLOBAL's
+    kTails,               // notes §14: GLOBAL's
     kParamCount
 };
 
@@ -134,5 +135,7 @@ int x9_preset_slot(void * inst, int list);
 void x9_set_preset_slot(void * inst, int list, int slot);
 bool x9_dial_text(uint32_t id, double normalized, char * out, size_t len);   // notes §2
 void * x9_editor_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height);
+
+void x9_before_load(void * inst, const tSlpDesc * list);   // the main thread, before a preset's values. notes §14
 
 #endif // X9_PLUGIN_H

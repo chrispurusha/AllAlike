@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibKeyRing.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -149,6 +150,7 @@ typedef struct {
     tZ1Arp             arp;
     uint8_t            arpPatterns[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
     bool               arpTaken[128];   // keys it took, whose release is its too
+    tSynthLibKeyRing   panelKeys;       // notes §28: the front panel's
     bool               arpPassed[128];  // and those of them the voices play as well (Keyboard)
     bool               arpWasOn;
     double             arpTick;         // its clock, in MIDI clocks: the host's song position while it plays
@@ -402,19 +404,10 @@ static tZ1EffectSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound);
 static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tZ1EffectsSound effects = z1_effects_sound(t->values, t->tempo);
 
-    if (atomic_exchange(&t->tailWanted, false)) {
-        tail_take(t);
-    }
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
     t->lastFx    = effects;
     t->lastGain  = gain;
     t->haveLast  = true;
-
-    if (atomic_exchange(&t->clearEffects, false)) {
-        z1_effects_reset(&t->effects);               // notes §15
-        z1_voices_all_off(t->voices);                // the old sound's notes stop too, rather than playing on in the new one
-        z1_voices_program_arrived(t->voices, sound); // voices notes §58, §67
-    }
 
     while (frames > 0) {
         uint32_t       chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
@@ -1319,6 +1312,28 @@ static void z1_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
     queue((tZ1Plugin *)inst, (tZ1Event){sampleOffset, note, false, 0.0f});
 }
 
+// notes §28: notes played on the front panel, at the block's start
+static void take_panel_keys(tZ1Plugin * t) {
+    uint8_t note;
+    float   velocity;
+
+    while (synthlib_key_ring_take(&t->panelKeys, &note, &velocity)) {
+        if (velocity > 0.0f) {
+            z1_note_on(t, 0, note, velocity, 0);
+        } else {
+            z1_note_off(t, 0, note, 0.0f, 0);
+        }
+    }
+}
+
+static void z1_play_key(void * user, int note, double velocity) {
+    synthlib_key_ring_put(&((tZ1Plugin *)user)->panelKeys, note, velocity);
+}
+
+static double z1_tempo(void * user) {
+    return ((tZ1Plugin *)user)->tempo;
+}
+
 static void z1_load_single(void * user, const uint8_t * single, const char * path, int index, int preset);
 
 // A new instance plays A000, first audio block or first editor frame; with no presets it stays on Init
@@ -1559,11 +1574,25 @@ static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport *
     t->eventCount = t->arpEventCount;
 }
 
+// notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
+static void take_new_sound(tZ1Plugin * t, const tZ1Sound * sound) {
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+
+    if (atomic_exchange(&t->clearEffects, false)) {
+        z1_effects_reset(&t->effects);
+        z1_voices_all_off(t->voices);                // the old sound's notes stop too, rather than playing on in the new one
+        z1_voices_program_arrived(t->voices, sound); // voices notes §58, §67
+    }
+}
+
 static void z1_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tZ1Plugin * t      = (tZ1Plugin *)inst;
 
     take_start_preset(t);
+    take_panel_keys(t);
     take_program_change(t);
     double      gain   = z1_volume_gain(t->values[kZ1ParamVolume]);
     double      master = t->values[kZ1ParamMaster];
@@ -1571,6 +1600,7 @@ static void z1_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     (void)in;
     (void)numIn;
+    take_new_sound(t, &sound);
 
     if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
         t->tempo = transport->tempo;    // notes §13: otherwise the last the host gave
@@ -1806,6 +1836,8 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", (step > 0) ? "Legato" : "Retrigger");
     } else if (id == kZ1ParamFilterSlope) {
         snprintf(out, len, "%s", slopes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+    } else if (synthlib_panel_value_name(gZ1Pages, gZ1PageCount, id, value, out, len)) {
+        return true;
     } else {
         snprintf(out, len, "%ld", lround(gZ1Params[id].plainMin) + step);
     }
@@ -2064,8 +2096,8 @@ static void hardware_link(tZ1Plugin * t, void * user) {
 }
 
 static const tZ1PatchHost gPatchHost = {
-    .load = z1_load_faded, .save   = z1_save_patch, .storePreset = z1_store_preset, .init = z1_init_patch,
-    .name = z1_sound_name, .rename = z1_rename,
+    .load = z1_load_faded, .save   = z1_save_patch, .storePreset = z1_store_preset, .init  = z1_init_patch,
+    .name = z1_sound_name, .rename = z1_rename,     .playKey     = z1_play_key,     .tempo = z1_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so

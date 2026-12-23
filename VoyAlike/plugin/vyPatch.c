@@ -193,7 +193,7 @@ bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]) {
 }
 
 // notes §2
-#define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager" // under $HOME
+#define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager" // under $HOME, used where it exists
 #define PRESETS_FOLDER    "Library/Application Support/VoyAlike"                         // beside prefs.txt
 #if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
 #undef PRESETS_FOLDER
@@ -307,9 +307,15 @@ void vy_preset_label(int number, char * out, size_t len) {
 }
 
 const char * vy_patch_sounds_folder(void) {
-    static char folder[1024];
+    static char  folder[1024];
+    const char * home = getenv("HOME") ? getenv("HOME") : "";
+    struct stat  st;
 
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", SOUNDS_FOLDER);
+    snprintf(folder, sizeof(folder), "%s/%s", home, SOUNDS_FOLDER);
+
+    if ((stat(folder, &st) != 0) || !S_ISDIR(st.st_mode)) {   // notes §10
+        snprintf(folder, sizeof(folder), "%s/%s/Voyager", home, PRESETS_FOLDER);
+    }
     return folder;
 }
 

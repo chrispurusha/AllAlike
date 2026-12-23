@@ -97,3 +97,9 @@ until it sleeps, calling `tr909c_frame()` before each sample as the engine does.
 
 `tr909c_stop()` silences the hats at once (`tr909Metal.md` §10), for a caller that plays a hat some other way: on the
 board any hat's hit restarts the counter and cuts the one ringing.
+
+## 7. Sounding, and settled (2026-12-22)
+
+`tr909c_sounding()`: awake and over its floor within the last 30 ms, longer than half a cycle of the lowest drum or the gaps in the
+clap. `tr909c_settle()` puts every voice to sleep with its quiet time run out, so that a value set later wakes it for one sample, not
+half a second.

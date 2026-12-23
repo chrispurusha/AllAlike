@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "synthlibKeyRing.h"
 #include "synthlibHeadroom.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
@@ -122,6 +123,8 @@ typedef struct {
     int                preset;                   // 1..nl3_presets_count(), 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
+    tSynthLibKeyRing   keys;        // notes §27: the front panel's
+    _Atomic bool       wantPanic;   // and its Panic
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
     double             clipUntil;
     // notes §14: the link to the instrument
@@ -307,17 +310,10 @@ static void count_quiet(tNl3Plugin * t, const float * l, const float * r, uint32
 }
 
 static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
-    if (atomic_exchange(&t->tailWanted, false)) {
-        tail_take(t);
-    }
     t->lastSound = *sound;   // notes §20: what a tail taken at the next change keeps
     t->lastGain  = gain;
     t->haveLast  = true;
 
-    if (atomic_exchange(&t->clearEffects, false)) {
-        nl3_effects_reset(&t->effects);   // notes §15
-        nl3_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
-    }
     const tNl3Sound * given = sound;
 
     while (frames > 0) {
@@ -552,6 +548,36 @@ static void nl3_note_off(void * inst, uint8_t channel, uint8_t note, float veloc
     queue((tNl3Plugin *)inst, (tNl3Event){sampleOffset, note, false, 0.0f});
 }
 
+// notes §27: notes played on the front panel, at the block's start
+static void take_panel_keys(tNl3Plugin * t) {
+    uint8_t note;
+    float   velocity;
+
+    if (atomic_exchange(&t->wantPanic, false)) {
+        nl3_voices_all_off(&t->voices);
+    }
+
+    while (synthlib_key_ring_take(&t->keys, &note, &velocity)) {
+        if (velocity > 0.0f) {
+            nl3_note_on(t, 0, note, velocity, 0);
+        } else {
+            nl3_note_off(t, 0, note, 0.0f, 0);
+        }
+    }
+}
+
+static void nl3_play_key(void * user, int note, double velocity) {
+    synthlib_key_ring_put(&((tNl3Plugin *)user)->keys, note, velocity);
+}
+
+static void nl3_panic(void * user) {
+    atomic_store(&((tNl3Plugin *)user)->wantPanic, true);
+}
+
+static double nl3_tempo(void * user) {
+    return ((tNl3Plugin *)user)->tempo;
+}
+
 static void nl3_load_single(void * user, const uint8_t * single, const char * path, int index, int preset);
 
 // A new instance plays 1:1, first audio block or first editor frame; with no presets it stays on Init
@@ -597,12 +623,26 @@ static void render_span(tNl3Plugin * t, const tNl3Sound * sound, float * left, f
     }
 }
 
+// notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
+static void take_new_sound(tNl3Plugin * t) {
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+
+    if (atomic_exchange(&t->clearEffects, false)) {
+        nl3_effects_reset(&t->effects);
+        nl3_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
+    }
+}
+
 static void nl3_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                         uint32_t frames, const tSynthLibTransport * transport) {
     tNl3Plugin * t      = (tNl3Plugin *)inst;
 
     take_start_preset(t);
     take_program_change(t);
+    take_new_sound(t);
+    take_panel_keys(t);
     double       gain   = nl3_volume_gain(t->values[kNl3ParamLevel]);
     double       master = t->values[kNl3ParamMaster];
     tNl3Sound    sound  = make_sound(t);
@@ -1206,6 +1246,7 @@ static void hardware_link(tNl3Plugin * t, void * user) {
 static const tNl3PatchHost gPatchHost = {
     .load = nl3_load_faded, .save   = nl3_save_patch, .storePreset = nl3_store_preset, .init = nl3_init_patch,
     .name = nl3_sound_name, .rename = nl3_rename,
+    .playKey = nl3_play_key, .panic = nl3_panic, .tempo = nl3_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so

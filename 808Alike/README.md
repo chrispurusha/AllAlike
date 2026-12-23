@@ -46,6 +46,9 @@ variation alone.
 The preset bar keeps two lists, Kits (the sound) and Patterns, in `~/Library/Application Support/808Alike/`. A host's
 program change loads a kit. No factory presets yet.
 
+**Tails** on **GLOBAL** (off by default) lets drums still ringing when the kit changes end in their old sound. Off, a
+ringing drum turns into the new kit's.
+
 ## CIRCUIT tab
 
 The parts behind each drum's pitch and decay, named and valued as in the service notes, each from a quarter to four

@@ -1152,6 +1152,7 @@ const tZ1Page gZ1Pages[] = {
     {"PE 3/4", kS_PE34, COUNT(kS_PE34)},
     {"CONTROL", kControllersPage, COUNT(kControllersPage)},
     {"ARP", kArpPage, COUNT(kArpPage)},
+    {"PANEL", NULL, 0},                              // Z1_FRONT_PAGE
     {"GLOBAL", kGlobalPage, COUNT(kGlobalPage)},
 };
 const uint32_t gZ1PageCount = COUNT(gZ1Pages);

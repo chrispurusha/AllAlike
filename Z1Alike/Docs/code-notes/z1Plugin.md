@@ -48,6 +48,9 @@ and notes reach the Z1 from the host with the notes, not from Link.
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+A change of sound clears the effects and the old notes at the top of the block, before its own notes are played
+(2026-12-22): done while rendering, it silenced a note arriving in the same block as the program change.
+
 ## §16
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
@@ -143,3 +146,7 @@ source, 0..1 (a controller's value / 127). The depth is the same as a fraction o
 a block from the latest voice's sources.
 The Prophecy's effects this described no longer play (2026-12-18); the Z1's effects' modulation is z1Effect notes §3.
 
+## §28 The front panel's keys (2026-12-22)
+
+The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
+start of its next block, on the plug-in's own voices.

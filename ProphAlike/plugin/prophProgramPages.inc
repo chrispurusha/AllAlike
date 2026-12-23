@@ -1673,6 +1673,7 @@ const tProphPage gProphPages[] = {
     {"PE 3/4", kS_PE34, COUNT(kS_PE34)},
     {"CONTROL", kControllersPage, COUNT(kControllersPage)},
     {"ARP", kArpPage, COUNT(kArpPage)},
+    {"PANEL", NULL, 0},   // PROPH_FRONT_PAGE
     {"GLOBAL", kGlobalPage, COUNT(kGlobalPage)},
 };
 const uint32_t gProphPageCount = COUNT(gProphPages);

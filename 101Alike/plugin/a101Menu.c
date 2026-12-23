@@ -76,7 +76,8 @@ static void action_panel_help(int index) {
                "GLOBAL: Headroom lowers the output in steps; Osc Reset starts the VCO's cycle afresh on a new "
                "note; Effects Off bypasses the effects; the bender, TRANSPOSE; Master sets A, 420 to 460 Hz.\n\n"
                "Presets: the top row is the sound, the row under it the pattern; the Presets menu stores, renames "
-               "and removes them. A program change loads a sound. The meters, the scope and CLIP show the output.\n\n"
+               "and removes them. A program change loads a sound. GLOBAL's Tails On lets the note you leave, and its "
+               "echoes, end in the old sound; the next note plays the new one. The meters, the scope and CLIP show the output.\n\n"
                "Dials drag; Controls sets how, and the Classic or Shaded Look. "
                "A diagnostic log: touch /tmp/x101alike-log, reload; read /tmp/x101alike.log.");
 }
@@ -143,8 +144,18 @@ static void action_effects_help(int index) {
                "Reverb is a small plate's level.");
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole instrument, with this plug-in's own controls in the same style: the "
+               "filter's separate envelope, and the effects to the right of the keys. The control moved "
+               "shows its value.\n\n"
+               "The keys play. PLAY starts and stops the sequencer, LOAD opens the SEQ tab to write one, "
+               "and KEY TRANSPOSE has the keys move the running pattern.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[9];
+    static tMenuItem items[10];
 
     items[0] = (tMenuItem){
         "Playing...", ITEM, action_playing_help, 0, NULL, 0, 0.0, NULL
@@ -153,24 +164,27 @@ static void open_help_menu(tCoord anchor) {
         "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "The Arpeggio...", ITEM, action_arp_help, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        "The Sequencer...", ITEM, action_seq_help, 0, NULL, 0, 0.0, NULL
+        "The Arpeggio...", ITEM, action_arp_help, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        "The Randomizer...", ITEM, action_rand_help, 0, NULL, 0, 0.0, NULL
+        "The Sequencer...", ITEM, action_seq_help, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "The Effects...", ITEM, action_effects_help, 0, NULL, 0, 0.0, NULL
+        "The Randomizer...", ITEM, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "The Effects...", ITEM, action_effects_help, 0, NULL, 0, 0.0, NULL
     };
     items[7] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+    };
+    items[8] = (tMenuItem){
         "About 101Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
-    items[8] = END_OF_MENU;
+    items[9] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

@@ -1126,7 +1126,7 @@ static const tNl3Section kGlobalPage[]        = {SECTION_RGB("PLUG-IN", RGB_SECT
 #define PAGE(title, sections)    {title, sections, sizeof(sections) / sizeof(sections[0])}
 const tNl3Page           gNl3Pages[]          = {
     PAGE("OSC",  kOscPage),  PAGE("FILTER", kFilterPage), PAGE("AMP",   kAmpPage),        PAGE("LFO",   kLfoPage),        PAGE("MOD", kModPage),
-    PAGE("PLAY", kPlayPage), PAGE("ARP",    kArpPage),    PAGE("WHEEL", kMorphWheelPage), PAGE("TOUCH", kMorphTouchPage), PAGE("VEL", kMorphVelocityPage),PAGE("KBD",kMorphKbdPage), PAGE("GLOBAL", kGlobalPage),
+    PAGE("PLAY", kPlayPage), PAGE("ARP",    kArpPage),    PAGE("WHEEL", kMorphWheelPage), PAGE("TOUCH", kMorphTouchPage), PAGE("VEL", kMorphVelocityPage),PAGE("KBD",kMorphKbdPage), {"PANEL", NULL, 0}, PAGE("GLOBAL", kGlobalPage),
 };
 const uint32_t           gNl3PageCount        = sizeof(gNl3Pages) / sizeof(gNl3Pages[0]);
 
@@ -1494,6 +1494,10 @@ static uint32_t morph_shape_target(const double * v, uint32_t id) {
         return (o == 0) ? kNl3ParamOsc1NoiseSeed : kNl3ParamOsc2NoiseSeed;
     }
     return (o == 0) ? kNl3ParamOsc1SyncTune : kNl3ParamOsc2SyncTune;
+}
+
+uint32_t nl3_param_knob_target(const double * values, uint32_t id) {
+    return morph_shape_target(values, id);
 }
 
 bool nl3_morph_values(const double * v, float velocity, int note, double * out) {

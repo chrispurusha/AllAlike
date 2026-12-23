@@ -10,7 +10,7 @@
 # Result: <Product>/build/mpc/<Vendor> - VST - <Product>/.
 #
 # THE SOURCES AND DEFINES ARE THE PRODUCT'S do-plugin's, read from it as tools/do-windows-plugin does, less the
-# editor (*Draw.c, *Menu.c, *Prefs.c) and with *HardwareWin.c, the stand-in with no MIDI, for *Hardware.c. The
+# editor (*Draw.c, *FrontPanel.c, *Menu.c, *Prefs.c) and with *HardwareWin.c, the stand-in with no MIDI, for *Hardware.c. The
 # product's own source decides what else an editor-less build leaves out.
 #
 # PARAMETER 0 IS A SPARE that does nothing (SYNTHLIB_VST2_SPARE_PARAM0, SynthLib's synthlibPluginVst2.c notes §10):
@@ -45,6 +45,7 @@ DIR=$ROOT/$PRODUCT
 HERE=$DIR
 eval "$(sed -n '/^PLUGIN_NAME=/,/^AU_VERSION=/p; /^SOURCES=(/,/^)/p; /^DEFS=/p' $DIR/do-plugin)"
 SOURCES=(${SOURCES:#*Draw.c})
+SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
 SOURCES=(${SOURCES:#*Prefs.c})
 SOURCES=(${SOURCES:#*Hardware.c})

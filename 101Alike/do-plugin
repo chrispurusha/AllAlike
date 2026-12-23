@@ -98,6 +98,7 @@ FREETYPE_LIB="$SL/build/libfreetype.a"
 SOURCES=(
     "$HERE/src/sh101Circuit.c"
     "$HERE/plugin/a101Plugin.c"
+    "$HERE/plugin/a101FrontPanel.c"
     "$HERE/plugin/a101Menu.c"
     "$HERE/plugin/a101Arp.c"
 )

@@ -132,6 +132,8 @@ static void action_panel_help(int index) {
                "(Released) or the oldest (Oldest). Same Note Piano (the default) fades a key's last note when it is struck "
                "again, as a piano's damper does - the better choice with a sustain pedal, where repeated notes would otherwise "
                "pile up and use every voice. Stack lets each strike ring on, as the E5000 itself does.\n\n"
+               "GLOBAL: Anti-alias On, the default, plays samples through a clean resampler; Off uses the E5000's own interpolation. "
+               "Headroom is how far under full level the plug-in plays, 0 to -30 dB, -6 by default.\n\n"
                "Dials: drag to turn, Shift-drag for fine steps; double-click one to put it back to its default. Controls: Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "The project keeps the bank's or sample's path and the preset, not the samples: a moved file shows as Missing.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/ultraalike-log, then reload the plug-in; the log is "

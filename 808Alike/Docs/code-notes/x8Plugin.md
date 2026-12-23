@@ -134,3 +134,17 @@ sound's (or kit's) values into the defaults of a copy of the parameter table, wh
 generic panel and a reset agree with what the instance opens on; at create it loads that pattern into the
 sequencer. The slot shown starts at 1 then, else none. A host restoring a saved project replaces it all, as before.
 With no presets stored, nothing changes.
+
+## 15. Tails: a change of kit (2026-12-22)
+
+Off, a kit change moves the values under ringing drums: no click, but the ring turns into the new kit's, by up to its own level. The owner had
+not heard it as a fault and asked for protection as an option, so **Tails is Off by default**. On, what rings goes to `tail`
+(x8Engine.md §8) through SynthLib's `synthlibTails`, and plays out with its own Volume and Headroom, on the outputs it was on.
+Checks: six changes, live and from Sample Sets, each ringing hit identical to the same hit with no change; the new kit's hits
+match a fresh instance's within its own variation. The meters show the tail in the main output, not per drum.
+
+## 16. Which of its two sounds a track plays (2026-12-22)
+
+Three toms, the rim shot and the clap share a circuit with the congas, claves and maracas. Five parameters, saved with the
+kit, choose; `track_key()` turns a track of the sequencer into the key of the sound chosen (64, 63, 62, 75, 70). A key played
+from MIDI always has its own sound, and a dragged clip still has the first sound's keys.

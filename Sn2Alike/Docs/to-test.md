@@ -68,3 +68,4 @@ Finished work not yet checked against the instrument.
 - Audio In (2026-12-22, sn2Plugin notes §26-27): route a track to Sn2Alike's side-chain in Live, set an oscillator to Audio In 1 or 2 (left, right) and play; PLAY > Gate On sounds it with no key down
 - Osc Reset (2026-12-22, voices notes §29): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
+- PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear

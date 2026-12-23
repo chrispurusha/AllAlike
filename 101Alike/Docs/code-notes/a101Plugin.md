@@ -183,3 +183,27 @@ sound's (or kit's) values into the defaults of a copy of the parameter table, wh
 generic panel and a reset agree with what the instance opens on; at create it loads that pattern into the
 sequencer. The slot shown starts at 1 then, else none. A host restoring a saved project replaces it all, as before.
 With no presets stored, nothing changes.
+
+## 19. Tails: a change of preset (2026-12-22)
+
+Without it a preset change moves the values under a sounding note: no click, but the note turns into the new sound half
+way, by up to its own level or more (measured 2026-12-22 over four changes). The owner had not heard it as a fault and
+asked for protection as an option, so **Tails is Off by default** and Off is sample for sample what it was.
+
+On, the voice is a `tLine` - voice, decimator, gain, Tone, Crusher, Delay and Reverb - and there are two. The change (`tail_take()`, through SynthLib's `synthlibTails`)
+leaves the playing one as the tail with the values it had and gives the keys the other, at rest. Checks: a released or
+held note through a change is identical to the same note with no change, eight pairs of presets.
+
+- **The old note ends when it would have**: at its key's release, the sequencer's or arpeggio's note off, or the next note, as the voice is
+  monophonic. A key held through the change goes on sounding the old preset; the next key plays the new one.
+- **A voice not yet heard takes its values at once** (`unheard`): the Volume and the echo time
+  do not glide from the old preset's.
+- The tail is over after 4.1 s under -100 dB, longer than the longest echo.
+- A second change while a tail sounds fades it over 5 ms first.
+- Only the sound row does this; a pattern changes no sound. The tail costs a second voice while it lasts.
+
+## 20. The front panel's keys and PLAY (2026-12-22)
+
+The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
+start of its next block, on the plug-in's own voices. The canvas is 970 wide
+so that seven tabs clear the preset rows.

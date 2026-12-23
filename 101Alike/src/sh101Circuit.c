@@ -717,6 +717,29 @@ void sh101v_accent(tSh101Voice * v, double amount, bool on) {   // notes §25
     v->accentOn     = on && (amount > 0.0);
 }
 
+void sh101v_rest(tSh101Voice * v, const tSh101Voice * start) {   // notes §26
+    memcpy(v->c.s, start->c.s, sizeof(v->c.s));
+    memcpy(v->c.v, start->c.v, sizeof(v->c.v));
+    memcpy(v->c.gateWas, start->c.gateWas, sizeof(v->c.gateWas));
+    v->c.in        = start->c.in;
+    v->c.dFb       = start->c.dFb;
+    v->c.vGate     = start->c.vGate;
+    v->c.xGate     = start->c.xGate;
+    v->c.xEnv      = start->c.xEnv;
+
+    for (int e = 0; e < 2; e++) {
+        v->c.env[e].level  = start->c.env[e].level;
+        v->c.env[e].attack = start->c.env[e].attack;
+    }
+
+    v->gate        = false;
+    v->trigLeft    = 0;
+    v->slideTau    = 0.0;
+    v->accentOn    = false;
+    v->accentGain  = 1.0;
+    v->accentSweep = 0.0;
+}
+
 void sh101v_bend(tSh101Voice * v, float lever) {
     v->bendTarget = fmin(fmax(lever, -1.0f), 1.0f);
 }

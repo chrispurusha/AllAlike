@@ -267,7 +267,9 @@ static void action_help_panel(int index) {
     (void)index;
     show_alert("The Panel",
                "The tabs along the top choose a page: OSC, TABLES, FILTER, AMP, ENV, LFO, the matrix (MOD 1-3, MOD 4-6), "
-               "DRIVE, MOD FX, EFFECTS, ARP and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
+               "DRIVE, MOD FX, EFFECTS, ARP, PANEL and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
+               "PANEL is the instrument's front panel. EDIT opens a section's menu in the display, < PARAMETERS > turns its "
+               "pages, the VALUE knobs change what it shows, and EXIT closes it. Dimmed controls are not in this plug-in.\n\n"
                "Dials: drag to turn, with Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -333,8 +335,14 @@ static void action_help_global(int index) {
                "so far). The two differ only far below the signal.\n\n"
                "Headroom - how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB (the default) keeps the "
                "loudest sounds under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
+               "Aftertouch - Off ignores every pressure, for controllers whose pads press at a touch. On is the default.\n\n"
+               "Tails - On, the default, lets the notes and echoes of the sound you leave play out when another is loaded. Off cuts "
+               "them, as the instrument does.\n\n"
                "Delay and Reverb - switch those effects off for this instance, to use the host's instead.\n\n"
-               "HARDWARE: Link - follows the sound on a connected Virus TI (see The Virus TI).\n\n"
+               "HARDWARE: Link - follows the sound on a connected Virus TI (see The Virus TI). CC In (Receive CCs in the host) - On "
+               "lets the instrument's own knobs, sent as MIDI controllers, move the plug-in; off by default.\n\n"
+               "The INPUT page brings audio in through the plug-in's side-chain: through the voices, as an envelope follower, the "
+               "vocoder or the Atomizer.\n\n"
                "PLAY, UNISON and CONTROL are the Single's own key mode, unison and controller settings.");
 }
 

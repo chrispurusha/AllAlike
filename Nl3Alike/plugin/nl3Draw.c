@@ -26,6 +26,7 @@
 #include <stdlib.h>
 
 #include "nl3Draw.h"
+#include "nl3FrontPanel.h"
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "nl3Hardware.h"
@@ -665,6 +666,61 @@ void nl3_draw_export_presets(void) {
     open_file_browser_write(on_export_chosen, "Nl3Alike Presets.syx");
 }
 
+// ---- for the front panel - frontPanel notes §2 -------------------------------------------------------------
+
+void nl3_draw_step_preset(int direction) {
+    step_patch(direction);
+}
+
+void nl3_draw_step_bank(int direction) {
+    int count = nl3_presets_count();
+    int to    = ((gPreset > 0) ? gPreset : 1) + (direction * NL3_BANK_SIZE);
+
+    if (count > 0) {
+        load_preset((((to - 1) % count) + count) % count + 1);
+    }
+}
+
+void nl3_draw_load_number(int number) {
+    if (number != gPreset) {
+        load_preset(number);
+    }
+}
+
+void nl3_draw_step_sort(void) {
+    bank_browser_set_sort_mode((bank_browser_sort_mode() + 1) % 3);
+}
+
+void nl3_draw_rest(char * label, char * name, size_t len) {
+    label[0] = '\0';
+
+    if (gPreset > 0) {
+        nl3_preset_label(gPreset, label, 8);
+        strcat(label, gPresetEdited ? "*" : "");
+    }
+    snprintf(name, len, "%s", host_name());
+}
+
+const char * nl3_draw_category(void) {
+    return (gPreset > 0) ? kCategoryNames[slot_category(gPreset)] : kCategoryNames[CATEGORY_COUNT - 1];
+}
+
+void nl3_draw_play_key(void * user, int note, double velocity) {
+    if (gHost != NULL) {
+        gHost->playKey(user, note, velocity);
+    }
+}
+
+void nl3_draw_panic(void * user) {
+    if (gHost != NULL) {
+        gHost->panic(user);
+    }
+}
+
+double nl3_draw_tempo(void) {
+    return ((gHost != NULL) && (gUser != NULL)) ? gHost->tempo(gUser) : 120.0;
+}
+
 // ---- the name field - notes §10 ---------------------------------------------------------------------------
 
 static const char * current_name(void) {
@@ -838,6 +894,8 @@ static tSynthLibPanelUi gPanelUi = {
     .tabsTop     = TAB_Y,
     .sectionsTop = PAGE_Y,
     .cards       = true,
+    .front       = &gNl3FrontPanel,
+    .frontPage   = NL3_FRONT_PAGE,
     .paramCount  = kNl3ParamCount,
     .envSeconds  = nl3_env_view_seconds,
     .envLevel    = nl3_env_view_level,

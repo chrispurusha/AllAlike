@@ -5,7 +5,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 ## Remaining work at the 2026-12-22 check-in (each product's own `Docs/todo.md` has the detail)
 
 - Listen first: everything built since 12-20 is checked by measurement only - each product's `Docs/to-test.md`
-- ProphAlike: single programs still off (A05 Comb feedback, A07 B23 A39 A55 bells, B037); User Scale 2; the hardware panel tab, first of all the Alikes
+- ProphAlike: single programs still off (A05 Comb feedback, A07 B23 A39 A55 bells, B037); User Scale 2
 - Z1Alike (needs the Z1): the rest of the 256 programs over 3 dB (same-pitch start phases), Low Lip Character in the top keys, Cutting test's timing, User Scale 2; then the owner's A/B list
 - Pulse2Alike: FUZZ needs a new model, not another fit (p2Drive notes §15); LP12's stopband; the mod matrix's arithmetic sources; Restore Presets to the instrument (writes its memory: owner's go-ahead)
 - VoyAlike (needs the Voyager): the busses' other depths, LFO amount and S&H, the filter envelope's own times, osc 3's triangle and 3-1 FM's depth, the filter's other modes
@@ -54,7 +54,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Waves drawn for the oscillators, and LFO shapes, in the Alikes
 
 ## Panels, every Alike
-- A hardware panel tab (owner 2026-12-22), eventually on every Alike, ProphAlike first: the instrument's own front panel, its knobs, buttons, wheels and display working the plug-in's parameters. Slightly stylised (owner), so the panels look like one family: each instrument's layout, proportions and colours, drawn with shared parts For all the synths; UltraAlike perhaps not (owner, 12-22).
+- UltraAlike has no PANEL tab; perhaps not (owner, 12-22). The drawn panels are to serve SynthPatchLibEdit too: their tables still carry plug-in hooks
 - GUI refresh (owner 2026-12-22), after the Z1's Brass and the missing features, planned with the hardware panel tab: a more rational layout and a more contemporary look on every Alike, in the manner of the owner's newer editors; one plug-in mocked up for the owner to judge first. Some knobs become sliders - to try first: envelope stages, mixer and oscillator levels, drawbars; cutoff, resonance, tuning and modulation amounts stay knobs
   - One shared piece in SynthLib: the parts (knob, slider, button, LED, wheel, ribbon, display, printed legend) in the new look, and a table per product placing them, each naming a parameter or an action. Drawn, not pictures, so it is sharp at any size and needs no file in the bundle
   - Controls follow the hardware's behaviour: pages and shift states, and what each knob edits on the page shown. ProphAlike's five knobs with their four pages (PE 1-4), wheels, ribbon and arpeggiator buttons are in the plug-in already

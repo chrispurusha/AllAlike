@@ -25,6 +25,7 @@
 #define A_TAPER        (1.507)    // an "A" pot, 15 % at half travel
 #define QUIET_V        (3e-5)     // notes §4: asleep once the output stays under this
 #define QUIET_S        (0.5)
+#define SOUNDING_S     (0.03)     // notes §27
 #define CP_QUIET_V     (2e-3)     // notes §17: the clap's noise leak through Q70
 #define MA_QUIET_S     (0.05)     // notes §24: the maracas' window is shut by then
 #define OPAMP_SAT_V    (13.5)     // notes §2: a 4558's swing on +-15 V
@@ -2197,6 +2198,27 @@ bool tr808c_awake(tTr808Circuit * c, int voice, bool alternate) {   // notes §2
     tTcVoice * v = ((voice == 5) && alternate) ? &c->cl : (((voice == 6) && alternate) ? &c->ma : voice_of(c, voice));
 
     return (v != NULL) && v->awake;
+}
+
+bool tr808c_sounding(tTr808Circuit * c, int voice) {   // notes §27
+    for (int alternate = 0; alternate < 2; alternate++) {
+        tTcVoice * v = ((voice == 5) && alternate) ? &c->cl : (((voice == 6) && alternate) ? &c->ma : voice_of(c, voice));
+
+        if ((v != NULL) && v->awake && (v->quiet < SOUNDING_S)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void tr808c_settle(tTr808Circuit * c) {   // notes §27
+    tTcVoice * all[] = {&c->bd, &c->sd, &c->tom[0], &c->tom[1], &c->tom[2], &c->rs, &c->cp, &c->cb, &c->cl, &c->ma, &c->ch, &c->oh, &c->cy};
+
+    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+        all[i]->awake = false;
+        all[i]->quiet = 2.0 * QUIET_S;
+    }
 }
 
 float tr808c_sample(tTr808Circuit * c, int voice) {   // notes §24: the rim shot and claves, the clap and maracas, sound together

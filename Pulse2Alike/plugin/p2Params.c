@@ -706,6 +706,7 @@ const tP2Page            gP2Pages[]         = {
     {"LFO",    kPage4Sections, COUNT(kPage4Sections)},
     {"MOD",    kPage5Sections, COUNT(kPage5Sections)},
     {"ARP",    kPage6Sections, COUNT(kPage6Sections)},
+    {"PANEL",  NULL,           0                    }, // p2FrontPanel.h P2_FRONT_PAGE
     {"GLOBAL", kPage7Sections, COUNT(kPage7Sections)},
 };
 const uint32_t           gP2PageCount       = sizeof(gP2Pages) / sizeof(gP2Pages[0]);

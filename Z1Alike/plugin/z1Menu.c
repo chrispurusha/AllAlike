@@ -194,39 +194,64 @@ static void action_about(int index) {
     static char text[2048];
 
     snprintf(text, sizeof(text), "%s\n\nIncomplete and approximate: fitted to measurements of a Z1's sound, not built from Korg's own design, "
-             "so parts are missing and it may never be an exact reproduction. "
-             "Effects and Unison are not built.", synthlib_about_text("Z1Alike"));
+             "so parts are missing and it may never be an exact reproduction.", synthlib_about_text("Z1Alike"));
     show_alert("About", text);
 }
 
 static void action_panel_help(int index) {
     (void)index;
     show_alert("The Panel",
-               "A work in progress. The current oscillator, filter, envelopes, effects, patch loading and hardware controls "
-               "are inherited scaffolding and have not been validated against the Korg Prophecy. They are not a model "
-               "of the instrument yet. See Docs/design.md and Docs/todo.md.\n\n"
+               "A work in progress: every oscillator type, the filters, envelopes, LFOs, Unison, the effects and the arpeggiator "
+               "play, most of them fitted to measurements of a Z1, so programs can still sound different from one. "
+               "Docs/todo.md lists what is off.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Osc Reset (GLOBAL page, PLUG-IN): ON starts every retriggered note's oscillators at the same phase, a voice still sounding too, for a bass that starts the same each time; OFF, the default, as the Z1.\n\n"
+               "Same Note (PLUG-IN, GLOBAL page; with Voices above 1): Piano, the default, gives a key struck again its own voice back, "
+               "as a piano's damper does. Stack lets each strike ring on and takes another voice.\n\n"
+               "Anti-alias (PLUG-IN, GLOBAL page): On, the default, keeps the oscillators clean. Off plays them as the instrument "
+               "makes them, aliases included.\n\n"
+               "Headroom (PLUG-IN, GLOBAL page): how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB, the "
+               "default, keeps the loudest sounds under full scale.\n\n"
+               "Tails (PLUG-IN, GLOBAL page): On, the default, lets the notes and echoes of the sound you leave play out when another is "
+               "loaded. Off cuts them, as the instrument does.\n\n"
+               "Amp Start (PLUG-IN, GLOBAL page): where a retriggered note's amp envelope starts - Zero, or Current, the level it had "
+               "reached.\n\n"
+               "Link (HARDWARE, GLOBAL page): a Z1 on the port chosen in the MIDI menu follows this sound.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/z1alike-log, then reload the plug-in; the log is "
                "/tmp/z1alike.log.");
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole keyboard; drag the small picture under it to slide it along.\n\n"
+               "A section key opens its pages in the display: PAGE and TAB turn them, the five knobs "
+               "under the display work what is shown, and PROG leaves. In PROG the number keys choose a "
+               "program.\n\n"
+               "WRITE stores the sound. COMPARE plays the stored one; press it again for your edits. The "
+               "X-Y pad's two axes also have dials on the CONTROL tab.\n\n"
+               "A faint control has nothing to do in the plug-in; pressing it says so.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[4];
+    static tMenuItem items[5];
 
     items[0] = (tMenuItem){
         "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+    };
+    items[3] = (tMenuItem){
         "About Z1Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = END_OF_MENU;
+    items[4] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

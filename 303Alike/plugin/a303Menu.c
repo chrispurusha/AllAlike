@@ -69,7 +69,8 @@ static void action_panel_help(int index) {
                "Off bypasses DRIVE and DELAY. Bend is "
                "the bend's reach, Ctrl Keys the control keys (Help > Playing); Master sets A, 420 to 460 Hz.\n\n"
                "Presets: the top row is the sound, the row under it the pattern; the Presets menu stores, renames "
-               "and removes them. A program change loads a sound. The meters, the scope and CLIP show the output.\n\n"
+               "and removes them. A program change loads a sound. GLOBAL's Tails On lets the note you leave, and its "
+               "echoes, end in the old sound; the next note plays the new one. The meters, the scope and CLIP show the output.\n\n"
                "Dials drag; Controls sets how, and the Classic or Shaded Look. "
                "A diagnostic log: touch /tmp/x303alike-log, reload; read /tmp/x303alike.log.");
 }
@@ -135,8 +136,18 @@ static void action_rand_help(int index) {
                "RANDOMIZES: the parts GEN and MOD may change - Pitch, Gate, Accent, Slide. The rest stay.");
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole machine. Its knobs are the sound; the one turned shows its value.\n\n"
+               "RUN/STOP plays the sequencer, and PATT. GROUP and the pattern keys choose a pattern. "
+               "With PITCH MODE on, the keys play the voice.\n\n"
+               "Write patterns on the SEQ tab.\n\n"
+               "A faint control has nothing to do in the plug-in; pressing it says so.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[9];
+    static tMenuItem items[10];
 
     items[0] = (tMenuItem){
         "Playing...", ITEM, action_playing_help, 0, NULL, 0, 0.0, NULL
@@ -145,24 +156,27 @@ static void open_help_menu(tCoord anchor) {
         "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "Condition...", ITEM, action_condition_help, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        "The Effects...", ITEM, action_effects_help, 0, NULL, 0, 0.0, NULL
+        "Condition...", ITEM, action_condition_help, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        "The Sequencer...", ITEM, action_seq_help, 0, NULL, 0, 0.0, NULL
+        "The Effects...", ITEM, action_effects_help, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "The Randomizer...", ITEM, action_rand_help, 0, NULL, 0, 0.0, NULL
+        "The Sequencer...", ITEM, action_seq_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "The Randomizer...", ITEM, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[7] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+    };
+    items[8] = (tMenuItem){
         "About 303Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
-    items[8] = END_OF_MENU;
+    items[9] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

@@ -202,7 +202,7 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamA84Lfo2Keyfollow,                "LFO 2 Key",               "Key",               eSynthLibUnitGeneric,   0.0,         127.0,                                        0.000000,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kTiParamA85Lfo2Keytrigger,               "LFO 2 Trigger",           "Trigger",           eSynthLibUnitGeneric,   0.0,         127.0,                                        0.000000,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kTiParamB19Lfo2Clock,                    "LFO 2 Clock",             "Clock",             eSynthLibUnitIndexed,   0.0,          21.0,                                        0.000000,                21, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kTiParamA86ShapeLfo2Amount,              "LFO 2 Shape",             "Shape",             eSynthLibUnitGeneric, -64.0,          63.0,                                        0.503937,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kTiParamA86ShapeLfo2Amount,              "LFO 2 To Shape",          "Shape",             eSynthLibUnitGeneric, -64.0,          63.0,                                        0.503937,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kTiParamA87FmLfo2Amount,                 "LFO 2 FM",                "FM",                eSynthLibUnitGeneric, -64.0,          63.0,                                        0.503937,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kTiParamA89Cutoff2Lfo2Amount,            "LFO 2 Cutoff 2",          "Cutoff 2",          eSynthLibUnitGeneric, -64.0,          63.0,                                        0.503937,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kTiParamA90PanLfo2Amount,                "LFO 2 Pan",               "Pan",               eSynthLibUnitGeneric, -64.0,          63.0,                                        0.503937,               127, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -584,9 +584,9 @@ static const tTiControl  kVoices[]                      = {
     {kTiParamPressureMode, "Pressure",   eSynthLibControlChoice,                 2,   0.0, 1.0, NULL, kPressureModes, {0, 0, 0}},
     {kTiParamAftertouch,   "Aftertouch", eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
+    {kTiParamTails,        "Tails",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamDelayOn,      "Delay",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamReverbOn,     "Reverb",     eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
-    {kTiParamTails,        "Tails",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
 };
 static const tTiControl  kHardware[]                    = {
     {kTiParamHwLink,    "Link",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
@@ -936,6 +936,7 @@ const tTiPage            gTiPages[]                     = {
     {"MOD FX",  kModulationPage,  COUNT(kModulationPage) },
     {"EFFECTS", kDelayPage,       COUNT(kDelayPage)      },
     {"ARP",     kArpPage,         COUNT(kArpPage)        },
+    {"PANEL",   NULL,                                   0}, // tiFrontPanel.h TI_FRONT_PAGE
     {"GLOBAL",  kGlobalPage,      COUNT(kGlobalPage)     },
 };
 const uint32_t           gTiPageCount                   = sizeof(gTiPages) / sizeof(gTiPages[0]);

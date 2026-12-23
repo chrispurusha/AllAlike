@@ -59,6 +59,8 @@ void tr909c_knobs(tTr909Circuit * c, int voice, double a, double b, double third
 void tr909c_frame(tTr909Circuit * c);                                                                                    // notes §1: once a sample, before any voice
 void tr909c_stop(tTr909Circuit * c, int voice);                                                                          // notes §6: the hats silent at once
 bool tr909c_awake(const tTr909Circuit * c, int voice);                                                                   // notes §6: still sounding
+bool tr909c_sounding(const tTr909Circuit * c, int voice);                                                                // notes §7: over its floor in the last few milliseconds
+void tr909c_settle(tTr909Circuit * c);                                                                                   // notes §7: asleep until hit
 float tr909c_sample(tTr909Circuit * c, int voice);
 void tr909c_sd_parts(tTr909Circuit * c, double c69, double c71);                                                         // tr909Snare.md: ratios to the board's
 void tr909c_tom_parts(tTr909Circuit * c, int which, double vco1, double vco2, double vco3);                              // tr909Tom.md: 0 low, 1 mid, 2 high

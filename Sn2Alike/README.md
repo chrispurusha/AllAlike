@@ -9,8 +9,7 @@ arpeggiator with its pattern banks, EQ, distortion, comb, chorus and phaser, del
 instrument's own fixed point (Maths). Programs load and save as `.syx` and `.mid`, banks A-L and any added after them;
 a Supernova can follow along (Link) or be read from.
 
-Not built yet: four of the arpeggiator's settings (Constant pitch, RT
-Transpose, Output Ranging, Mute) and Performances. Known problems are at the top of [`Docs/todo.md`](Docs/todo.md).
+Not built yet: Performances. Known problems are at the top of [`Docs/todo.md`](Docs/todo.md).
 
 One of the plug-ins in [AllAlike](../README.md), built on [SynthLib](https://github.com/chrispurusha/SynthLib).
 

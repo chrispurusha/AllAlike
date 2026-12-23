@@ -105,6 +105,7 @@ SOURCES=(
     "$HERE/plugin/prophParams.c"
     "$HERE/plugin/prophPatch.c"
     "$HERE/plugin/prophDraw.c"
+    "$HERE/plugin/prophFrontPanel.c"
     "$HERE/plugin/prophMenu.c"
     "$HERE/plugin/prophPrefs.c"
     "$HERE/plugin/prophHardware.c"

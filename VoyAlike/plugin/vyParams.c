@@ -893,15 +893,15 @@ static const tVyControl  kTouchGate[]         = {   // vyPlugin notes §107
     {kVyParamTsMemory,       "Memory",  eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
     {kVyParamTsMemModBus,    "Mod Bus", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesOffOn,       {0, 0, 0}},
 };
-// under the surface itself, which vyDraw.c draws: the places it takes
+// each axis alone, for a host's learn (vyDraw notes §21); then the places the surface takes, which vyDraw.c draws
 static const tVyControl  kTouchPad[]          = {
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
-    {0, NULL, eSynthLibControlGap, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kVyParamTouchX, "X",  eSynthLibControlDial, 16383, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kVyParamTouchY, "Y",  eSynthLibControlDial, 16383, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kVyParamTouchA, "A",  eSynthLibControlDial, 16383, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {             0, NULL, eSynthLibControlGap,      0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {             0, NULL, eSynthLibControlGap,      0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {             0, NULL, eSynthLibControlGap,      0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {             0, NULL, eSynthLibControlGap,      0, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 
 static const tVySection  kPageTouchSections[] = {
@@ -926,6 +926,7 @@ const tVyPage            gVyPages[]           = {
     {"BUSSES", kPageBusSections,   COUNT(kPageBusSections)  },
     {"MAPS",   kPageMapSections,   COUNT(kPageMapSections)  },
     {"TOUCH",  kPageTouchSections, COUNT(kPageTouchSections)},
+    {"PANEL",  NULL,                                       0},   // VY_FRONT_PAGE
     {"GLOBAL", kPage7Sections,     COUNT(kPage7Sections)    },
 };
 const uint32_t           gVyPageCount         = sizeof(gVyPages) / sizeof(gVyPages[0]);

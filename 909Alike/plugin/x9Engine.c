@@ -373,7 +373,7 @@ static bool sampled_hit(tX9Engine * e, int voice, uint8_t velocity) {
     }
 
     if ((voice == CLOSED_HAT) || (voice == OPEN_HAT)) {   // the circuit's hats, if they ring, cut as its restart would
-        tr909c_stop(&e->circuit, voice);
+        tr909c_stop(e->circuit, voice);
     }
     e->playing |= (uint16_t)(1u << voice);
     return true;
@@ -390,7 +390,7 @@ static float plays(tX9Engine * e, int v) {
     if ((v == 9) || (v == 10)) {   // rendered alone, but on the board the other's network lifts the shared accent
         int other = 19 - v;
 
-        if ((e->playing & (1u << other)) || tr909c_awake(&e->circuit, other)) {
+        if ((e->playing & (1u << other)) || tr909c_awake(e->circuit, other)) {
             out *= PAIR_GAIN;
         }
     }
@@ -406,7 +406,7 @@ static void apply_knobs(tX9Engine * e, int v) {
         sset_row_put(&e->cin[15 - v], 0, e->knob[v], 3, CIN_KNOBS);
         memcpy(e->knob[15 - v], e->knob[v], sizeof(e->knob[v]));
     }
-    tr909c_knobs(&e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+    tr909c_knobs(e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
 }
 
 static bool start(tX9Engine * e, double hostRate) {           // notes §1
@@ -414,9 +414,11 @@ static bool start(tX9Engine * e, double hostRate) {           // notes §1
     e->glide      = (int)(FX_VOICE_DRIVE_GLIDE_S * hostRate); // notes §4
     e->over       = (hostRate < 80000.0) ? 2 : 1;
     e->rate       = hostRate * e->over;
-    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate));   // a cut hit: -60 dB in 5 ms
-    tr909c_init(&e->circuit, e->rate);
-    rom_give(&e->circuit);
+    e->retrigFade = (float)pow(1e-3, 1.0 / (0.005 * e->rate)); // a cut hit: -60 dB in 5 ms
+    tr909c_init(e->circuit, e->rate);
+    memcpy(e->rest, e->circuit, sizeof(tTr909Circuit));        // notes §9
+    tr909c_settle(e->rest);
+    rom_give(e->circuit);
 
     for (int v = 0; v < X9_VOICES; v++) {
         double ratio = tr909c_clocked(v) ? e->part[v][0] : e->vari[v].ratio;
@@ -428,14 +430,14 @@ static bool start(tX9Engine * e, double hostRate) {           // notes §1
         fx_voice_drive_set(&e->drive[v], e->gain[v]);
         fx_voice_drive_reset(&e->drive[v]);
         apply_knobs(e, v);
-        tr909c_decay(&e->circuit, v, e->decay[v]);
+        tr909c_decay(e->circuit, v, e->decay[v]);
         e->vari[v] = (tX9Vari){
             1.0, 0.0, 0.0f, 0.0f
         };
-        apply_tune(&e->circuit, &e->vari[v], v, ratio);
+        apply_tune(e->circuit, &e->vari[v], v, ratio);
 
         if (x9_part_count(v) > 0) {
-            apply_parts(&e->circuit, v, e->part[v]);
+            apply_parts(e->circuit, v, e->part[v]);
         }
     }
 
@@ -447,6 +449,14 @@ static bool start(tX9Engine * e, double hostRate) {           // notes §1
 
 bool x9_init(tX9Engine * e, double hostRate) {
     memset(e, 0, sizeof(*e));
+    e->circuit = calloc(1, sizeof(tTr909Circuit));
+    e->spare   = calloc(1, sizeof(tTr909Circuit));
+    e->rest    = calloc(1, sizeof(tTr909Circuit));
+
+    if ((e->circuit == NULL) || (e->spare == NULL) || (e->rest == NULL)) {
+        x9_free(e);
+        return false;
+    }
     x9_rom_load();
 
     for (int v = 0; v < X9_VOICES; v++) {
@@ -490,6 +500,10 @@ bool x9_set_rate(tX9Engine * e, double hostRate) {   // not on the audio thread
 
 void x9_free(tX9Engine * e) {
     sets_free(e);
+    free(e->circuit);
+    free(e->spare);
+    free(e->rest);
+    e->circuit = e->spare = e->rest = NULL;
 }
 
 uint32_t x9_latency(const tX9Engine * e) {
@@ -556,7 +570,7 @@ void x9_tune(tX9Engine * e, int voice, double ratio) {   // notes §6
     if (clocked) {
         e->part[voice][0] = ratio;   // a clocked voice has no parts: its ratio is kept here
     }
-    apply_tune(&e->circuit, &e->vari[voice], voice, ratio);
+    apply_tune(e->circuit, &e->vari[voice], voice, ratio);
     sset_row_put(&e->cin[voice], ROW_TUNE, &ratio, 1, CIN_TUNE);
 }
 
@@ -565,7 +579,7 @@ void x9_decay(tX9Engine * e, int voice, double factor) {
         return;
     }
     e->decay[voice] = factor;
-    tr909c_decay(&e->circuit, voice, factor);
+    tr909c_decay(e->circuit, voice, factor);
     sset_row_put(&e->cin[voice], ROW_DECAY, &factor, 1, CIN_DECAY);
 }
 
@@ -576,7 +590,7 @@ void x9_parts(tX9Engine * e, int voice, const double * ratios) {
         return;
     }
     memcpy(e->part[voice], ratios, (size_t)n * sizeof(double));
-    apply_parts(&e->circuit, voice, ratios);
+    apply_parts(e->circuit, voice, ratios);
     sset_row_put(&e->cin[voice], ROW_PARTS, ratios, n, CIN_PARTS);
 }
 
@@ -592,6 +606,10 @@ void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
         e->event[at].key      = key;
         e->event[at].velocity = velocity;
     }
+}
+
+static bool rings(tX9Engine * e, int v) {
+    return (e->playing & (1u << v)) || tr909c_sounding(e->circuit, v);
 }
 
 // ---- Rendering --------------------------------------------------------------------------------------------------
@@ -611,15 +629,19 @@ static void play(tX9Engine * e, uint8_t key, uint8_t velocity) {
     }
 
     if (!sampled_hit(e, voice, velocity)) {
-        tr909c_hit(&e->circuit, voice, gate_of(velocity, e->accent));
+        tr909c_hit(e->circuit, voice, gate_of(velocity, e->accent));
     }
 }
 
 static void one_sample(tX9Engine * e, float out[X9_VOICES]) {
-    tr909c_frame(&e->circuit);
+    tr909c_frame(e->circuit);
 
     for (int v = 0; v < X9_VOICES; v++) {
-        out[v] = vari_sample(&e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        if (e->done & (1u << v)) {
+            out[v] = 0.0f;
+            continue;
+        }
+        out[v] = vari_sample(e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
         fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §8: live and set alike, at the circuits' rate
     }
 }
@@ -643,8 +665,12 @@ void x9_render(tX9Engine * e, float * left, float * right, float *const * own, f
         }
 
         for (int v = 0; v < X9_VOICES; v++) {
-            float x = (e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v];
+            float x = (e->done & (1u << v)) ? 0.0f : ((e->over == 2) ? hb_decimate(&e->hb[v], a[v], b[v]) : a[v]);
             float xl, xr;
+
+            if (e->tail && !rings(e, v)) {   // notes §9
+                e->done |= (uint16_t)(1u << v);
+            }
 
             if (x == 0.0f) {   // notes §4: a silent voice takes its level at once
                 fx_ramp_at(&e->gainL[v], e->gainL[v].target);
@@ -681,4 +707,58 @@ void x9_render(tX9Engine * e, float * left, float * right, float *const * own, f
     }
     e->eventCount = 0;
     sset_block(e->sets, false);
+}
+
+// ---- A change of kit - notes §9 ---------------------------------------------------------------------------------
+
+bool x9_ringing(tX9Engine * e) {
+    for (int v = 0; v < X9_VOICES; v++) {
+        if (!(e->done & (1u << v)) && rings(e, v)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void x9_hand_over(tX9Engine * e, tX9Engine * tail) {   // the audio thread; the last tail over
+    *tail            = *e;
+    tail->eventCount = 0;
+    tail->tail       = true;
+
+    for (int v = 0; v < X9_VOICES; v++) {   // a silent voice is let go of at once
+        tail->done |= rings(e, v) ? 0u : (uint16_t)(1u << v);
+    }
+
+    e->circuit       = e->spare;
+    e->spare         = tail->circuit;
+    memcpy(e->circuit, e->rest, sizeof(tTr909Circuit));
+    tr909metal_pair(&e->circuit->crash, &e->circuit->ride);   // the copy's pointers, its own
+    rom_give(e->circuit);
+
+    for (int v = 0; v < X9_VOICES; v++) {   // its settings, already in the sets' rows
+        tr909c_knobs(e->circuit, v, e->knob[v][0], e->knob[v][1], e->knob[v][2]);
+        tr909c_decay(e->circuit, v, e->decay[v]);
+        e->vari[v] = (tX9Vari){
+            1.0, 0.0, 0.0f, 0.0f
+        };
+        apply_tune(e->circuit, &e->vari[v], v, tr909c_clocked(v) ? e->part[v][0] : tail->vari[v].ratio);
+
+        if (x9_part_count(v) > 0) {
+            apply_parts(e->circuit, v, e->part[v]);
+        }
+        hb_reset(&e->hb[v]);
+        fx_voice_drive_reset(&e->drive[v]);
+        memset(e->sound[v].play, 0, sizeof(e->sound[v].play));   // the tail has the hits; the render played last stays, so the next differs
+    }
+
+    e->playing = 0;
+}
+
+void x9_tail_end(tX9Engine * tail) {
+    for (int v = 0; v < X9_VOICES; v++) {
+        sset_sound_cut(tail->sets, &tail->sound[v]);
+    }
+
+    tail->playing = 0;
 }

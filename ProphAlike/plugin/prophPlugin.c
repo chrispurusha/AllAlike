@@ -26,6 +26,7 @@
 #include "synthlibHeadroom.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
+#include "synthlibKeyRing.h"
 #include "synthlibBackdoor.h"
 #include "synthlibResample.h"
 #include "synthlibLog.h"
@@ -118,6 +119,7 @@ typedef struct {
     tProphFx           fx;   // the program's own effects
     double             hostRate;
     double             tempo;
+    tSynthLibKeyRing   keys;         // notes §27: the front panel's
     float              engine[ENGINE_FRAMES];
     float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
     tProphEvent        events[MAX_EVENTS];
@@ -450,19 +452,10 @@ static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound)
 static void render_host(tProphPlugin * t, const tProphSound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     tProphEffectsSound effects = proph_effects_sound(t->values, t->tempo);
 
-    if (atomic_exchange(&t->tailWanted, false)) {
-        tail_take(t);
-    }
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
     t->lastFx    = effects;
     t->lastGain  = gain;
     t->haveLast  = true;
-
-    if (atomic_exchange(&t->clearEffects, false)) {
-        proph_effects_reset(&t->effects);        // notes §15
-        proph_voices_all_off(t->voices);         // the old sound's notes stop too, rather than playing on in the new one
-        proph_voices_program_arrived(t->voices); // voices notes §50
-    }
 
     while (frames > 0) {
         uint32_t      chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
@@ -1106,6 +1099,28 @@ static void proph_note_off(void * inst, uint8_t channel, uint8_t note, float vel
     queue((tProphPlugin *)inst, (tProphEvent){sampleOffset, note, false, 0.0f});
 }
 
+// notes §27: notes played on the front panel, at the block's start
+static void take_panel_keys(tProphPlugin * t) {
+    uint8_t note;
+    float   velocity;
+
+    while (synthlib_key_ring_take(&t->keys, &note, &velocity)) {
+        if (velocity > 0.0f) {
+            proph_note_on(t, 0, note, velocity, 0);
+        } else {
+            proph_note_off(t, 0, note, 0.0f, 0);
+        }
+    }
+}
+
+static void proph_play_key(void * user, int note, double velocity) {
+    synthlib_key_ring_put(&((tProphPlugin *)user)->keys, note, velocity);
+}
+
+static double proph_tempo(void * user) {
+    return ((tProphPlugin *)user)->tempo;
+}
+
 static void proph_load_single(void * user, const uint8_t * single, const char * path, int index, int preset);
 
 // A new instance plays A000, first audio block or first editor frame; with no presets it stays on Init
@@ -1363,12 +1378,27 @@ static void take_knobs(tProphPlugin * t) {
     }
 }
 
+// notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
+static void take_new_sound(tProphPlugin * t) {
+    if (atomic_exchange(&t->tailWanted, false)) {
+        tail_take(t);
+    }
+
+    if (atomic_exchange(&t->clearEffects, false)) {
+        proph_effects_reset(&t->effects);
+        proph_voices_all_off(t->voices);         // the old sound's notes stop too, rather than playing on in the new one
+        proph_voices_program_arrived(t->voices); // voices notes §50
+    }
+}
+
 static void proph_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                           uint32_t frames, const tSynthLibTransport * transport) {
     tProphPlugin * t      = (tProphPlugin *)inst;
 
     take_start_preset(t);
     take_program_change(t);
+    take_panel_keys(t);
+    take_new_sound(t);
     take_knobs(t);
     double         gain   = proph_volume_gain(t->values[kProphParamVolume]);
     double         master = t->values[kProphParamMaster];
@@ -1552,6 +1582,13 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
         return true;
     }
 
+    if (id == kProphPOSC2Octave) {   // on no page of its own
+        static const char *const octaves[] = {"32'", "16'", "8'", "4'"};
+
+        snprintf(out, len, "%s", octaves[(step < 0) ? 0 : ((step > 3) ? 3 : step)]);
+        return true;
+    }
+
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
         snprintf(out, len, "%s", proph_presets_name(program_number(((tProphPlugin *)inst)->values[kProphParamBank], value)));
         return true;
@@ -1621,6 +1658,8 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
         snprintf(out, len, "%s", (step > 0) ? "Legato" : "Retrigger");
     } else if (id == kProphParamFilterSlope) {
         snprintf(out, len, "%s", slopes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
+    } else if (synthlib_panel_value_name(gProphPages, gProphPageCount, id, value, out, len)) {
+        return true;
     } else {
         snprintf(out, len, "%ld", lround(gProphParams[id].plainMin) + step);
     }
@@ -1893,8 +1932,8 @@ static void hardware_link(tProphPlugin * t, void * user) {
 }
 
 static const tProphPatchHost gPatchHost = {
-    .load = proph_load_faded, .save   = proph_save_patch, .storePreset = proph_store_preset, .init = proph_init_patch,
-    .name = proph_sound_name, .rename = proph_rename,
+    .load = proph_load_faded, .save   = proph_save_patch, .storePreset = proph_store_preset, .init  = proph_init_patch,
+    .name = proph_sound_name, .rename = proph_rename,     .playKey     = proph_play_key,     .tempo = proph_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so

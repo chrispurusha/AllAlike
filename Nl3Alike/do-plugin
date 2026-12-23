@@ -104,6 +104,7 @@ SOURCES=(
     "$HERE/plugin/nl3Params.c"
     "$HERE/plugin/nl3Patch.c"
     "$HERE/plugin/nl3Draw.c"
+    "$HERE/plugin/nl3FrontPanel.c"
     "$HERE/plugin/nl3Menu.c"
     "$HERE/plugin/nl3Prefs.c"
     "$HERE/plugin/nl3Hardware.c"

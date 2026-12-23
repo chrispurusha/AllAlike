@@ -20,7 +20,7 @@ only: nothing has been changed. The work is listed in `todo.md` beside this file
 ## 2. Why 101Alike needed no declick and the others may
 
 101Alike's oscillator runs at 96 kHz behind its VCF. A reset step there measured no larger than the saw's own edges and
-added no energy above 8 kHz. Most engines here run firmware-exact naive oscillators at the host rate, or at 4x with a
+added no energy above 8 kHz. Most engines here run bit-exact naive oscillators at the host rate, or at 4x with a
 FIR, and soften only the wave's own wrap. A jump anywhere else is an unfiltered step, and clearing the FIR history
 (Sn2Alike, ProphAlike) cuts its output abruptly as well. Sn2Alike's restrike measurement shows the effect is audible.
 

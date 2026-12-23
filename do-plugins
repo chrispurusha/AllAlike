@@ -9,7 +9,7 @@
 
 cd ${0:a:h}
 
-PRODUCTS=(Pulse2Alike TiAlike Sn2Alike Nl3Alike UltraAlike OneShot ModAlike ProphAlike Z1Alike VoyAlike 808Alike 909Alike 303Alike 101Alike)
+PRODUCTS=(Pulse2Alike TiAlike Sn2Alike Nl3Alike UltraAlike OneShot ModAlike ProphAlike Z1Alike VoyAlike 808Alike 909Alike 303Alike 101Alike PpgAlike)
 FAILED=()
 
 for product in $PRODUCTS; do

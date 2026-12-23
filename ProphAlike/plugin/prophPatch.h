@@ -78,5 +78,6 @@ typedef struct {
 
 // notes §11: what performance knob 0-4 sets, standing where its value says, on every page switched on; how many
 uint32_t proph_patch_knob(const double normalized[kProphParamCount], int knob, tProphKnobEdit out[PROPH_KNOB_PAGES]);
+int proph_patch_knob_target(const double normalized[kProphParamCount], uint32_t assign);   // the host parameter a PE's own Parameter names, -1 for none
 
 #endif // __TI_PATCH_H__

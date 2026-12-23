@@ -65,7 +65,14 @@ void p2_draw_open_patch(void);
 void p2_draw_store_preset(int number);            // 0: back to the preset it came from; both confirm first
 void p2_draw_revert_preset(void);
 int p2_draw_preset(void);
-void p2_draw_backup(void);                        // notes §11: Backup Pulse 2 to Presets, after a confirm
+bool p2_draw_preset_edited(void);
+void p2_draw_load_preset(int number);
+const char * p2_draw_name(void);                          // the sound's, as it is now
+int p2_draw_preset_class(int number);                     // notes §4: 0 up
+const char * p2_draw_class_name(int kind);
+int p2_draw_class_count(void);
+const char * p2_draw_step_text(int field, int value); // notes §7: a step's event, time or glide
+void p2_draw_backup(void);                            // notes §11: Backup Pulse 2 to Presets, after a confirm
 void p2_draw_cancel_backup(void);
 bool p2_draw_backing_up(void);
 void p2_draw_set_backup(bool running, int asked, int found);

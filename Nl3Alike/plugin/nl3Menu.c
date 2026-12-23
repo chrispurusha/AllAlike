@@ -198,12 +198,12 @@ static void action_panel_help(int index) {
     (void)index;
     show_alert("The Panel",
                "Every oscillator, Osc Mod type, filter mode, envelope, LFO, morph group and the arpeggiator play, measured on the "
-               "instrument; a few panel controls do nothing yet (the README lists them). Maths (GLOBAL page) chooses floating "
+               "instrument; the README lists what is still to do. Maths (GLOBAL page) chooses floating "
                "point or the instrument's fixed-point arithmetic, for the stages that have it.\n\n"
                "Patches: < Prev and Next > step through the presets, 1:1-8:128 and any banks added after them, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
                "Singles, choosing one when it holds several. The name beside them edits on a click. A Single keeps "
                "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (9:, 10: and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
-               "Link (GLOBAL page): the Nord Lead 3 follows this sound. Play it from the host on the instrument's own MIDI channel: Link sends no notes, so a key sounds once. Choose its output in the MIDI menu; Device is the instrument's. Only its edit buffer is written, never a stored program.\n\n"
+               "Link (GLOBAL page): the Nord Lead 3 follows this sound. Play it from the host on the instrument's own MIDI channel: Link sends no notes, so a key sounds once. Choose its output in the MIDI menu; Channel and SysEx ID must match the instrument's own. Only its edit buffer is written, never a stored program.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -219,23 +219,42 @@ static void action_panel_help(int index) {
                "top end.\n\n"
                "Headroom (PLUG-IN, GLOBAL page): how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB, the "
                "default, keeps the loudest sounds under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"
+               "Tails (PLUG-IN, GLOBAL page): On, the default, lets the notes and echoes of the sound you leave play out when another is "
+               "loaded. Off cuts them, as the instrument does.\n\n"
+               "Aftertouch (PLUG-IN, GLOBAL page): Off ignores every pressure, for controllers whose pads press at a touch. On is the default.\n\n"
+               "CC In (HARDWARE, GLOBAL page; Receive CCs in the host): On lets the Nord Lead 3's own knobs, sent as MIDI controllers, "
+               "move the plug-in. Off by default.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/nl3alike-log, then reload the plug-in; the log is "
                "/tmp/nl3alike.log.");
 }
 
+static void action_panel_tab_help(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the whole keyboard. A ring of lamps shows where each knob stands; the buttons "
+               "under a column of lamps step through it.\n\n"
+               "SHIFT gives a control its second legend. Hold a morph button and turn a knob to set how "
+               "far that morph moves it.\n\n"
+               "The menu buttons open the display's pages.\n\n"
+               "A faint control has nothing to do in the plug-in; pressing it says so.");
+}
+
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[4];
+    static tMenuItem items[5];
 
     items[0] = (tMenuItem){
         "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+    };
+    items[3] = (tMenuItem){
         "About Nl3Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
-    items[3] = END_OF_MENU;
+    items[4] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 

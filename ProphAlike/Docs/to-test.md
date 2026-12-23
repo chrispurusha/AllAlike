@@ -43,3 +43,4 @@ The current implementation is temporary scaffolding and has not been validated a
 - Master Tune (2026-12-22): GLOBAL > Tune, A4 420-460 Hz, stays put across a change of sound and comes back with the project
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - Scales (2026-12-22): COMMON > Scale by name; User 1 follows GLOBAL's twelve USER SCALE dials on a held note's next strike
+- PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the ribbon and wheels, typed program numbers, WRITE; COMPARE after a rename
