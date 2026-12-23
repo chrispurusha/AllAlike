@@ -469,9 +469,14 @@ output is 3 dB below the Prophecy-shaped one, which brings its level to the Z1's
 
 The Z1's Offset is the level law at full scale (v/99, 50 a half), where the Prophecy's is a quarter of it: with Clip
 50 and Offset +50 the Z1's cycle sits on the ceiling but for a dip after each edge, and this law matches it at keys
-48, 60 and 72 (cycle correlation 0.95-0.98; a quarter gave 0.4, twice it clips the whole cycle). Our level there is
-3-5 dB above the Z1's. Wave Shape and the shaper's Balance were not read for the Standard oscillator before
+48, 60 and 72 (cycle correlation 0.95-0.98; a quarter gave 0.4, twice it clips the whole cycle). Wave Shape and the shaper's Balance were not read for the Standard oscillator before
 2026-12-17 (z1Params notes §28), so every Standard program played its oscillator straight past the shaper.
+
+The shaper's full scale is 1.07 of an oscillator's here (`SHAPER_FULL`, 2026-12-22): Offset 99 reaches it, and Offset plus
+the input clips at it. RESO's folds move by half a turn for 13 steps of Offset at Shape 50, so they fix it closely.
+Twenty takes at Shape 0-99, Offset -57 to 99 and Balance 12, 50 and 99, CLIP and RESO, subtracted from ours over fifteen
+harmonics: 20-42 dB down in every one, where RESO with an Offset had nothing left to subtract (-2 to -8 dB) at 1.0.
+Offset 99 needs the clip there as well as the scale.
 
 Balance's modulation adds in the dial's units and is held to 0..99: Balance + Intensity x source, Output Gain that and
 Thru Gain 99 less (z1Params notes §36). Measured on the Z1 2026-12-18 with Wave Shape Input Level 0, so that only the
@@ -511,6 +516,11 @@ itself plays a BPF; the second band has its own Input Trim, Cutoff, Resonance, k
 own cutoff modulation names, with no LFO of its own. INIT 2BPF and -24dB 2BPF land within 1-3 dB of the Z1
 (2026-12-18, once the type was read right, z1Filter §3); TALK-4BPF, both filters 2BPF, sits 3-7 dB loud. Each band plays on its own law, not the BPF's (z1Filter notes §14,
 2026-12-20).
+
+Filter 2's is at half the level, both bands, unless Filter 1 is a 2 Band Pass as well (2026-12-22): Aboriginist's Sub
+OSC through one and the same setting, on Filter 1 with Filter 2 at each type, and on Filter 2 with Filter 1 at each
+type, plays at one level but for Filter 2 with Filter 1 at LPF, HPF, BPF or BRF, 6.0 dB down on every harmonic.
+Filter 1 does not change with Filter 2's type, and the two together add in full.
 
 ## §51 The noise generator's filter
 The noise generator passes its own filter (Type, Cutoff with two modulation sources in Cutoff steps, Resonance, Input

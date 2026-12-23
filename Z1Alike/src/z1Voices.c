@@ -95,6 +95,7 @@ static double clamp_word(double x) {
 }
 
 #define SHAPER_OUT_GAIN     (2.163)    // notes §45: +6.7 dB, the Z1's shaped output against the Prophecy's
+#define SHAPER_FULL         (1.07)     // notes §45: the shaper's full scale, against an oscillator's here
 #define REED_WORD           (0.5)      // notes §60: the Z1's reed word against ours, which the Reed's shaper sees
 #define REED_FLOOR_CLIP     (2048.0)   // and its CLIP table's word at 0, of 32768
 #define BRASS_STRENGTH      (8.6)      // notes §60: the Brass's Strength, its gain at 99 less one
@@ -418,7 +419,7 @@ static void shaper_step(tZ1Voice * vc, const tShaperWords w[2], const double wav
     double last[2] = {vc->shaped[0], vc->shaped[1]};
 
     for (int o = 0; o < 2; o++) {
-        double x = w[o].shape * clamp_word(w[o].offset + (w[o].gain * wave[o]) + (w[o].feedback * last[o]) + (w[o].cross * last[1 - o]));
+        double x = w[o].shape * SHAPER_FULL * clamp_word(w[o].offset + (((w[o].gain * wave[o]) + (w[o].feedback * last[o]) + (w[o].cross * last[1 - o])) / SHAPER_FULL));
 
         if (w[o].reso) {   // wraps, then the parabolic sine
             x -= 2.0 * floor((x + 1.0) / 2.0);
@@ -1784,10 +1785,15 @@ static double osc_phase(const tZ1Voice * vc, const tZ1Sound * sound, int o, bool
 }
 
 // notes §50: Filter 1 (k 0) or Filter 2, a 2 Band Pass its two bands together
-static double filter_both(tZ1Voice * vc, uint32_t type, int k, double x, bool fixedPoint) {
-    double y = z1_filter_process(k ? &vc->filter2 : &vc->filter, k ? &vc->filter2Set : &vc->filterSet, x, fixedPoint);
+static double filter_both(tZ1Voice * vc, const tZ1Sound * sound, int k, double x, bool fixedPoint) {
+    double y     = z1_filter_process(k ? &vc->filter2 : &vc->filter, k ? &vc->filter2Set : &vc->filterSet, x, fixedPoint);
 
-    return (type == Z1_FILTER_2BPF) ? (Z1_BAND_LEVEL * (y + z1_filter_process(&vc->bandFilter[k], &vc->bandSet[k], x, fixedPoint))) : y;
+    if ((k ? sound->filter2Type : sound->filterType) != Z1_FILTER_2BPF) {
+        return y;
+    }
+    double level = ((k == 1) && (sound->filterType != Z1_FILTER_2BPF)) ? (Z1_BAND_LEVEL / 2.0) : Z1_BAND_LEVEL;
+
+    return level * (y + z1_filter_process(&vc->bandFilter[k], &vc->bandSet[k], x, fixedPoint));
 }
 
 static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutoff, double res, const tZ1EgShape * amp, const tZ1EnvShape * mods,
@@ -2127,7 +2133,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                     wave[o] = stage_step(vc, &stage, z1_brass_osc_fixed(&vc->brass, &brassWords));
                 } else if ((o == 0) && sound->pluckOn) {                                                                                                                // pluckOsc notes §1: at the host's rate in both modes
                     vc->pluck.generator         = noiseNow;                                                                                                             // pluckOsc notes §5a
-                    vc->pluck.generatorFiltered = (vc->noiseSet.type >= 2);
+                    vc->pluck.generatorFiltered = (vc->noiseSet.type >= 1);
                     wave[o]                     = stage_step(vc, &stage, v->fixedPoint ? z1_pluck_osc_fixed(&vc->pluck, &vc->pluckWords) : z1_pluck_osc_float(&vc->pluck, &vc->pluckWords)) / Z1_PLUCK_HEADROOM;
                 } else if ((o == 0) && sound->bowedOn) {                                                                                                                // z1BowedOsc notes §1: at the host's rate in both modes
                     wave[o] = stage_step(vc, &stage, v->fixedPoint ? z1_bowed_osc_fixed(&vc->bowed, &bowedWords) : z1_bowed_osc_float(&vc->bowed, &bowedWords)) / Z1_BOWED_HEADROOM;
@@ -2246,8 +2252,8 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             mix             += fbLevel * vc->lastOut; // notes §30
             mix2            += fbLevel2 * vc->lastOut;
 
-            double f1     = (FILTER_OUT * filter_both(vc, sound->filterType, 0, mix * FILTER_IN, v->fixedPoint)) + (around * BYPASS_GAIN);
-            double f2     = FILTER_OUT * filter_both(vc, sound->filter2Type, 1, ((sound->routing == 2) ? mix2 * FILTER_IN : f1 / FILTER_OUT), v->fixedPoint);
+            double f1     = (FILTER_OUT * filter_both(vc, sound, 0, mix * FILTER_IN, v->fixedPoint)) + (around * BYPASS_GAIN);
+            double f2     = FILTER_OUT * filter_both(vc, sound, 1, ((sound->routing == 2) ? mix2 * FILTER_IN : f1 / FILTER_OUT), v->fixedPoint);
             double a1, a2;   // notes §24: SERI1 F1 -> F2 to Amp 1, Output2 to Amp 2; SERI2 Amp 2 hears F1; PARA side by side
 
             for (int k = 0; k < 2; k++) {

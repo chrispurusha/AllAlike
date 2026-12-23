@@ -7,7 +7,7 @@ The phase P is a wrapping 32-bit word, a cycle being 2^32. Near the wrap a saw i
 - The second saw runs at P + Wave Form + 1/2 - 1/2 for SAW, or + Wave Form - 1/2 - 1/2 for PULSE, and is weighted by +1/2 or -1/2. The first saw plus the second makes a saw, a double saw or a pulse whose width is Wave Form.
 - The ramp is offset - P^2 + (1/2 - |P2|)^2: a triangle for SAW, the pulse's integral for PULSE.
 - The sine is (P - 1/2)(1 - |P - 1/2|).
-- The output is sine x Q + ramp x R + wave x (saw1/2 + saw2), saturated.
+- The output is wave x (saw1/2 + saw2) - sine x Q - ramp x R, saturated (the Z1's signs, §7).
 - Wave Form glides one pole toward its word, once a sample (k1 0x00FFFFFF, k2 0x7F000000).
 
 ## §2 The words
@@ -36,8 +36,10 @@ The Z1's Standard oscillator is §1's, with two differences measured at note 60:
   against its saw at Wave Level 99, at every pitch, where the ramp's own sine share (§2, above note 84) would make
   it at the top only.
 
-Saw, pulse, sine and Wave Form 50 match the Z1's in shape and within 0.3 dB in level at notes 48, 60 and 72. The
-triangle has the Z1's shape but is 0.4-0.7 dB quiet, and Wave Form +99 and a pulse at 90 are still off in their
+The Triangle Level has the same extra gain, 1.07 (`TRIANGLE_GAIN`, 2026-12-22; its word is held at half): at v/99 it was
+0.6 dB quiet at every harmonic.
+
+Saw, pulse, sine and Wave Form 50 match the Z1's in shape and within 0.3 dB in level at notes 48, 60 and 72. Wave Form +99 and a pulse at 90 are still off in their
 harmonics (rms 31 and 16 dB).
 
 Wave Form +-99 is full scale (2026-12-20). A sawtooth and a pulse through the shaper's thru at Wave Form -99 to +99
@@ -47,15 +49,20 @@ pulse at 90 0.8 dB further off. With 99 at full scale every setting from -75 to 
 waveform folded on its period at 0.993-0.999; the saw at +-99 is 1.0 dB quiet. At Edge 0 the thru is 0.5-0.7 dB
 quiet at every Wave Form (at Edge 99 it is exact), not modelled.
 
-## §7 Triangle Phase Shift (2026-12-18)
-The Triangle Phase Shift (-99..99, stored signed after the Sine Level) turns the sine against the saw: 50 is a quarter
-cycle (exactly a half of the half cycle, as the Z1's other levels), 99 nearly a half, a positive value backwards.
-With no shift the sine sits a quarter cycle behind the saw's fundamental; -50 brings it into phase, so the two add,
-and +50 into opposition, so a sine a little weaker than the saw's fundamental all but cancels it. Measured on a
-sawtooth with Sine Level 60 at -50, 45 at +50 and a square with 99 at -50, keys 36-96: the fundamental's level and
-phase against the second harmonic, and the whole level within 0.3 dB to key 72. Without the shift the first was
-2.5 dB quiet and the second 5.5 dB loud. Whether the triangle moves with it is not yet measured, so it is applied
-to the sine alone.
+## §7 The sine and the triangle against the wave (2026-12-22)
+The Sine and the Triangle enter the sum inverted against the saw or pulse. At Wave Form 0 both sit a quarter cycle from
+the wave's fundamental, so their sign cannot be heard in the levels there, and until 2026-12-22 they were added. With
+Wave Form at +61 and -61 it can: a saw at 60 with a sine at 60 had its fundamental at -25.6 and -30.4 dB on the Z1 and at
+-30.3 and -25.6 here, exactly the wrong way round.
+
+The Triangle Phase Shift (-99..99, stored signed after the Sine Level) turns the sine and the triangle together against
+the wave: 50 is a quarter cycle (exactly a half of the half cycle, as the Z1's other levels), 99 nearly a half; a positive
+value moves them forwards. -50 brings the sine into phase with the saw's fundamental, so the two add, and +50 into
+opposition. It moved only the sine until 2026-12-22; a saw with a triangle at Shift 50 has its third harmonic 6 dB down.
+
+Checked on twenty takes at key 60 (Captures/Z1/worst-2026-12-22, x067-std): saw and pulse, Wave Form -61, 0 and +61, sine
+and triangle at 48-99, each lined up in time on the Z1's and subtracted over fifteen harmonics: the rest is 24-44 dB
+down in every one, in both arithmetics, where the mixed ones had nothing left to subtract (-1 to -8 dB) before.
 
 ## §8 The wave's level against pitch (2026-12-18)
 The Z1's saw and pulse grow louder up the keyboard while its sine and triangle do not: against the same wave at note
@@ -75,7 +82,7 @@ Superseded 2026-12-22 by §13: the Edge laws fitted with the Prophecy's fourth-p
 ## §10 The triangle's handover to the sine (2026-12-18)
 High up the Z1 sets a sine against the triangle. Its fundamental alone moves (the 3rd harmonic falls only 6 dB by
 key 100): -29 dB to key 78, -39 at 86, a null of -52 at 90-92, back to -35 at 98 and -33 at 100. Phase Shift moves
-none of it (Shift 50 is identical to 0), so the handover's sine is computed unshifted, apart from the Sine Level's.
+none of it (Shift 50 is identical to 0): the triangle and this sine turn together (§7).
 Above key 79 a share `hand = (key - 78.97) / 21` grows without limit; the triangle keeps
 `1 - 0.7 hand` of its level (nothing from key 109 up) and the sine takes `1.63 hand` of the triangle's scale, in
 opposite phase to its fundamental. The sine's word is held at a quarter and read x4, as the Sine Level's is, since it

@@ -33,13 +33,13 @@
 #define HAND_SINE        (1.63)                // the sine across HAND_SPAN, of the triangle's scale
 #define HAND_TRIANGLE    (0.7)                 // what the triangle gives up across it
 #define SINE_GAIN        (1.072 / 2.0)         // notes §6: the Sine Level's scale, at half so the word holds it
+#define TRIANGLE_GAIN    (1.07 / 2.0)          // and the Triangle Level's
 #define Q31              (2147483648.0)
 #define LIFT             (0.0328)              // notes §8: the wave's level against pitch, (1 - LIFT) / (1 - LIFT x step / middle C's)
 #define LIFT_BEND        (0.65)                // and how it eases off near the top
 #define LIFT_FLOOR       (0.5)                 // the denominator goes no lower
 #define MIDDLE_C_HZ      (261.663)
 #define MIDDLE_C_STEP    (2.0 * Q31 * MIDDLE_C_HZ / 48000.0)
-#define SHIFT_SIGN       (-1.0)                // notes §7: which way a positive Triangle Phase Shift moves the sine
 #define ACC_TOP          (((int64_t)1 << 47) - 1)
 
 // ---- the controls' words - notes §2 ---------------------------------------------------------------------------
@@ -90,16 +90,16 @@ tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * s, double increment) {
     w.inc       = (int32_t)lround(inc);
     w.edge      = edge_word(s->edge, octave, MIDDLE_C_HZ * inc / MIDDLE_C_STEP);
     w.half      = s->pulse ? MINUS_HALF : HALF;
-    w.sine      = word16((int32_t)lround(ramp * HAND_SINE * hand / 4.0));   // at a quarter, read x4
+    w.sine      = word16((int32_t)lround(ramp * HAND_SINE * TRIANGLE_GAIN * hand / 2.0));   // at a quarter, read x4
     w.sineLevel = word16((int32_t)lround(SINE_GAIN * fraction16(fmin(99.0, fmax(0.0, s->sineLevel)))));
-    w.ramp      = word16((int32_t)lround(ramp * fmax(0.0, 1.0 - (HAND_TRIANGLE * hand))));
+    w.ramp      = word16((int32_t)lround(TRIANGLE_GAIN * ramp * fmax(0.0, 1.0 - (HAND_TRIANGLE * hand))));
     double         rise   = LIFT * inc / MIDDLE_C_STEP;
     double         lift   = (1.0 - LIFT) / fmax(LIFT_FLOOR, 1.0 - (rise / (1.0 + (LIFT_BEND * rise * rise)))); // notes §8
 
     w.wave      = (int32_t)floor(lift * fmin(99.0, fmax(0.0, s->waveLevel)) * (double)ONE / 99.0 / 2.0);       // at half: a saw is two saws summed, a pulse's products are doubled
     w.doubled   = s->pulse ? 1 : 0;
     w.form      = word16(form16(fmin(99.0, fmax(-99.0, s->waveForm))));
-    w.shift     = (int32_t)lround(SHIFT_SIGN * copysign(fraction_of(fabs(fmin(99.0, fmax(-99.0, s->phaseShift)))), s->phaseShift) * (double)ONE); // notes §7: 50 a quarter cycle
+    w.shift     = (int32_t)lround(copysign(fraction_of(fabs(fmin(99.0, fmax(-99.0, s->phaseShift)))), s->phaseShift) * (double)ONE); // notes §7: 50 a quarter cycle
     return w;
 }
 
@@ -165,14 +165,15 @@ double z1_std_osc_fixed(tZ1StdOsc * o, const tZ1StdOscWords * w) {
     int32_t saw1   = sample24(times(HALF, shaped(p, w->edge)));
     int32_t p2     = wrap((int64_t)wrap((int64_t)wrap((int64_t)o->form + p) + w->half) + MINUS_HALF);
     int32_t saw2   = sample24(times(w->half, shaped(p2, w->edge)));
-    int32_t square = high(times(p, p), 0);
-    int32_t corner = wrap((int64_t)HALF - magnitude(p2));
+    int32_t at     = wrap((int64_t)p + w->shift);     // notes §7: the triangle and the sine, moved against the saws
+    int32_t at2    = wrap((int64_t)p2 + w->shift);
+    int32_t square = high(times(at, at), 0);
+    int32_t corner = wrap((int64_t)HALF - magnitude(at2));
     int32_t ramp   = wrap((int64_t)RAMP_OFFSET - wrap((int64_t)square - high(times(corner, corner), 0))) >> 8;
-    int32_t q      = wrap((int64_t)wrap((int64_t)p + MINUS_HALF) + w->shift);
+    int32_t q      = wrap((int64_t)at + MINUS_HALF);
     int32_t sine   = high(times(q, wrap((int64_t)ONE - magnitude(q))), 0);
-    int32_t q0     = wrap((int64_t)p + MINUS_HALF);   // notes §10: the handover's sine, unshifted
-    int32_t sine0  = high(times(q0, wrap((int64_t)ONE - magnitude(q0))), 0);
-    int64_t m      = (4 * times(w->sine, sine0)) + (4 * times(w->sineLevel, sine)) + times24(w->ramp, ramp) + ((times24(w->wave, saw2) + times24(w->wave, saw1)) << w->doubled);
+    int64_t under  = (4 * times(w->sine, sine)) + (4 * times(w->sineLevel, sine)) + (2 * times24(w->ramp, ramp));
+    int64_t m      = ((times24(w->wave, saw2) + times24(w->wave, saw1)) << w->doubled) - under;   // notes §7: they enter inverted
 
     return sample24(m) / 8388608.0;
 }
@@ -190,19 +191,20 @@ static double shaped_float(double phase, double edge) {
 }
 
 double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w) {
-    double edge = w->edge / Q31;
-    double half = w->half / Q31;
+    double edge  = w->edge / Q31;
+    double half  = w->half / Q31;
 
     o->fphase = wrap1(o->fphase + (w->inc / Q31));
 
-    double p    = o->fphase;
-    double p2   = wrap1(p + o->fform + half - 0.5);
-    double ramp = (RAMP_OFFSET / Q31) - (p * p) + ((0.5 - fabs(p2)) * (0.5 - fabs(p2)));
-    double q    = wrap1(p - 0.5 + (w->shift / Q31));
-    double q0   = wrap1(p - 0.5);
+    double p     = o->fphase;
+    double p2    = wrap1(p + o->fform + half - 0.5);
+    double at    = wrap1(p + (w->shift / Q31));
+    double at2   = wrap1(p2 + (w->shift / Q31));
+    double ramp  = (RAMP_OFFSET / Q31) - (at * at) + ((0.5 - fabs(at2)) * (0.5 - fabs(at2)));
+    double q     = wrap1(at - 0.5);
+    double under = ((4.0 * (w->sine + (double)w->sineLevel) / Q31) * q * (1.0 - fabs(q))) + ((2.0 * w->ramp / Q31) * ramp);
 
-    return clip1(((4.0 * w->sine / Q31) * q0 * (1.0 - fabs(q0))) + ((4.0 * w->sineLevel / Q31) * q * (1.0 - fabs(q))) + ((w->ramp / Q31) * ramp)
-                 + ((w->wave / Q31) * (w->doubled ? 2.0 : 1.0) * ((0.5 * shaped_float(p, edge)) + (half * shaped_float(p2, edge)))));
+    return clip1(((w->wave / Q31) * (w->doubled ? 2.0 : 1.0) * ((0.5 * shaped_float(p, edge)) + (half * shaped_float(p2, edge)))) - under);
 }
 
 void z1_std_osc_reset(tZ1StdOsc * o) {

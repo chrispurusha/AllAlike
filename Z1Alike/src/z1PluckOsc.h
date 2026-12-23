@@ -83,7 +83,7 @@ typedef struct {
     int32_t  pushAgo[Z1_PLUCK_LINE];
     float    fpushAgo[Z1_PLUCK_LINE];
     double   generator;                    // notes §5a: the noise generator's output this sample, as the mixer hears it
-    bool     generatorFiltered;            // and whether its High or Band Pass feeds the string
+    bool     generatorFiltered;            // and whether it is filtered at all (not Thru)
     bool     started;
 } tZ1PluckOsc;
 

@@ -64,9 +64,12 @@ with only the generator's settings changed (Thru, Trim 99, Cutoff 99 to High Pas
 Pluck noise rose 6 dB from 1.5 to 20 kHz and fell 3 dB below; here it did not move. So the Pluck hears the generator
 after its filter: at High Pass and Band Pass `generator` (the voice's noise as the mixer hears it, z1Voices notes §51)
 replaces the program's noise, and as Thru reaches the mixer at a quarter, the noise is taken four times up
-(`GENERATOR_GAIN`) once past the Pluck's own noise filter, so the filter keeps its headroom. At Thru and Low Pass the
-program's own noise stays: fed the same way it came out 4-7 dB bright at 14-20 kHz there, against takes the program's
-noise already matched.
+(`GENERATOR_GAIN`) once past the Pluck's own noise filter, so the filter keeps its headroom. At Thru the
+program's own noise stays. At Low Pass it did too until 2026-12-22 (fed the same way it had come out 4-7 dB bright at
+14-20 kHz), but the program's one-pole has no resonance: Korgiami (021, Low Pass 99 with Resonance 39,
+Noise 90) was 10-13 dB short from 4 to 8 kHz in every take with its noise on and right with it off. Fed by the generator
+it is within 4 dB there at key 60 and 6 dB at key 84, and five added Plucks at Low Pass and Resonance 0 are as close as before or closer. The Reed's
+noise was tried the same way and is better left as it is.
 
 Against the hybrid take the top bands then sit within 2 dB (they were 7-10 dB short). Over the 19 added Pluck takes
 the mean gap went from 2.99/4.16/10.62 to 2.79/4.12/9.47 (with §17g); the factory Plucks and the 98 takes did not
@@ -166,6 +169,13 @@ interpolation between two samples, which loses at high frequencies - about 0.02 
 and most of a high note's level within its first 50 ms. The host here gives line B a whole number of samples and
 line A, whose read is an allpass, the whole fraction: the pitch is unchanged and nothing is lost, and the Decay 99
 note holds on every key as the Z1's does.
+
+While the lengths move (a String Position modulated by an LFO, a vibrato, a glide) the two are smoothed as before and
+only then split again, line B rounded to a whole sample and line A given the rest (2026-12-22). Until then line B glided
+through the fractions between and lost its highs there: Distorted Thang's String Position moved by LFO3 at +25 to +75
+left 8-16 kHz at -120 dB after 0.8 s, where the Z1 keeps -61 to -65 (-65 to -75 here now) and a Position held still was
+right already. Two notes of one such program can still differ by 15 dB on the Z1, quiet or loud, where ours come out
+alike; why is not known.
 
 Its start level and harmonics, 12-15 dB and 20-35 dB under the Z1's when this was written, are §13's. 
 
@@ -288,8 +298,8 @@ String Position's mod adds to the Position at its intensity: by a constant sourc
 Positions 25 and 50, +99 as the far end, and Position 50 with -50 as Position 0, at keys 48, 60 and 72, on the Z1 and
 here alike.
 
-Distorted Thang moves its Position 50 by LFO3 at +53, the Z1's Saw Up '180 with Key Sync, which starts at 0 and
-rises (z1Modulators notes §4a; it was loaded as the saw that starts at the bottom until 2026-12-18). The Z1's take has
+Distorted Thang moves its Position 50 by LFO3 at +53, a Triangle '90 with Key Sync by Timbre (this note called it a Saw
+Up '180 until 2026-12-22). The Z1's take has
 its notches at harmonics 3 and 6, as Position 30 does here with the mod off; its level gap is §17's.
 
 

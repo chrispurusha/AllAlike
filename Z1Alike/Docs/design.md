@@ -21,7 +21,7 @@ Prophecy ("the instrument" there); a section headed "The Z1's ..." is where the 
 ### Fitted to the Z1
 - **Standard oscillator** (stdOsc notes §6): the Prophecy's oscillator with the Z1's Wave Form law (v/100) and its
   own Sine Level, a third level beside Wave and Triangle. Saw, pulse, sine and Wave Form 50 match the Z1 within
-  0.3 dB at notes 48-72; the triangle is 0.4-0.7 dB quiet; Wave Form +99 and a pulse at 90 differ in harmonics.
+  0.3 dB at notes 48-72; the triangle too since 2026-12-22; Wave Form +99 and a pulse at 90 differ in harmonics.
 - **Wave shaper** (voices notes §45): Clip at a fixed +6.7 dB, with no Feedback or Cross Loop, as on the Z1; Clip
   50 and 99 within 0.1 dB.
 - **VPM, Type 2** (vpmOsc notes §7): the Prophecy's table with the modulator as frequency modulation at a fixed

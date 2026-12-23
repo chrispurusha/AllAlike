@@ -32,16 +32,15 @@
 #define SOFTEN_TOP        (128.125)              // notes §12: the note at which Sync's softeners close
 #define M52               ((int64_t)0xFFFFFFFFFFFFF)
 #define ACC_TOP           ((int64_t)0x7FFFFFFFFFFF)
-#define RING_CARRIER      (2.0)              // notes §7: the carrier at no depth, Type 1, against the Cross carrier
-#define RING_CARRIER_2    (0.5)              // Type 2's carrier, of Type 1's
-#define RING_PRODUCT_1    (0.77)             // notes §7: the product's weight at full depth, Type 1
-#define RING_PRODUCT_2    (1.02)             // and Type 2
-#define SAW_EDGE_BASE     (0.125)            // notes §13: Ring's and Cross's Edge 0
-#define SAW_EDGE_SWING    (64.0)             // and what Edge 99 adds
-#define MOD_LEVEL         (0.55)             // notes §9: Ring, Cross and Sync against the Standard oscillator
-#define CROSS_SWING       (22360.0)          // notes §8: Cross's deviation in hertz at full depth, against this engine's OSC 2 sine
-#define CROSS_START       (0.25)             // and where its carrier starts, OSC 2 starting at 0
-#define CROSS_CURVE       (3.0)              // and the power of the depth it grows by
+#define RING_CARRIER      (2.0)     // notes §7: the carrier at no depth, Type 1, against the Cross carrier
+#define RING_CARRIER_2    (0.5)     // Type 2's carrier, of Type 1's
+#define RING_PRODUCT      (0.928)   // notes §7: the product with the input, both Types
+#define SAW_EDGE_BASE     (0.125)   // notes §13: Ring's and Cross's Edge 0
+#define SAW_EDGE_SWING    (64.0)    // and what Edge 99 adds
+#define MOD_LEVEL         (0.55)    // notes §9: Ring, Cross and Sync against the Standard oscillator
+#define CROSS_SWING       (22360.0) // notes §8: Cross's deviation in hertz at full depth, against this engine's OSC 2 sine
+#define CROSS_START       (0.25)    // and where its carrier starts, OSC 2 starting at 0
+#define CROSS_CURVE       (3.0)     // and the power of the depth it grows by
 #define MIDDLE_C          (261.6255653)
 
 // ---- the words - notes §2 ------------------------------------------------------------------------------------------
@@ -189,7 +188,8 @@ static int32_t carrier(int choice, int32_t phase) {   // 0 Sin, 1 Saw, 2 Squ, 3 
 // notes §7: the Z1's Ring - the carrier faded into its product with the input as the depth rises
 static double z1_ring(const tZ1ModOscWords * w, double car, double x) {
     double d = w->depth / Q31;
-    double y = (w->ringType == 0) ? (((1.0 - d) * car) + (d * RING_PRODUCT_1 * car * x)) : (((1.0 - d) * RING_CARRIER_2 * car) + (d * RING_PRODUCT_2 * car * x));
+    double r = fmin(1.0, fmax(-1.0, RING_PRODUCT * car * x));
+    double y = (w->ringType == 0) ? (((1.0 - d) * car) + (d * r)) : (((1.0 - d) * RING_CARRIER_2 * car) + (d * 2.0 * r * (1.0 - fabs(r))));
 
     return RING_CARRIER * y / Z1_MOD_RING_HEADROOM;
 }

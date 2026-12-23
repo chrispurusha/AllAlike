@@ -52,19 +52,27 @@ slave the sign of the reset saw at half scale, and the Sine slave the parabolic 
 four played at full scale since (§8). The Sub runs whenever a MOD reads it, not only while it is heard. The Ring and
 the Cross have their own laws (§7, §8).
 
-## §7 The Z1's Ring (2026-12-17)
+## §7 The Z1's Ring (2026-12-17, its products 2026-12-22)
 
-The Z1's Ring is not the Prophecy's: there is no shaping of the product, and Modulation Depth fades the carrier into
-it. With the carrier c and the input x, both -1..1, and d the depth 0..1:
+Modulation Depth fades the carrier into its product with the input. With the carrier c, the input x and `r = c x`, all
+-1..1, and d the depth 0..1:
 
-- Type 1: (1 - d) c + d 0.77 c x
-- Type 2: (1 - d) c / 2 + d 1.02 c x
+- Type 1: (1 - d) c + d r
+- Type 2: ((1 - d) c + d 4r(1 - |r|)) / 2
 
 times `RING_CARRIER`, which puts the carrier at no depth 6 dB above the Cross carrier, as on the Z1 (a Saw carrier:
--25.9 dB against -31.8). Read from 36 takes with OSC 2 a sine at the same pitch, folded onto one cycle: the
-carrier-plus-product form fits the sine-carrier cycles within 1-2% at depths 0, 50 and 99, and the input enters
-linearly (within 2-4%), so nothing shapes it. Depth 50 lands halfway on both terms. The product weights are against
-this engine's OSC 2 sine, which sits 3.8 dB under the Z1's; that is folded into them.
+-25.9 dB against -31.8). So Type 2 is the instrument's own shaped product (§1), the carrier unshaped beside it, and Type
+1 leaves the shaper out. `RING_PRODUCT` puts this engine's Standard oscillator on the Z1's word.
+
+Read from takes with OSC 2 a tritone up (Captures/Z1/ring-2026-12-22), so that the two phases drift past every pair of
+values: every m f1 + n f2 fitted at once (what is left is 35-50 dB down), the two phases taken from the sum and
+difference tones, and the output laid against c x. It is a single curve of c x: a line for Type 1; for Type 2 0.109,
+0.207, 0.30, 0.375, 0.430, 0.464, 0.485, 0.508 at c x = 1/16 to 1/2 in steps of 1/16, the parabola within 0.012, and the
+same curve with OSC 2 at half and a quarter of its level. At depth 50 every product is 6.0 dB down and as shaped as at
+99. Sine and Triangle carriers, a sine or a saw as the input and depths 0, 50 and 99 now land within 0.1 dB in every
+term down to -80 dB. The first form (2026-12-17), read from OSC 2 at the carrier's own pitch, had no shaper: Type 2's
+3f1 + f2 terms were 13 dB short, its products 1 dB and Type 1's 1.6 dB quiet, and Ring Streamer (012), two Rings
+hearing each other, 12-20 dB short in its upper harmonics.
 
 The carriers at no depth are the Z1's: Saw, a square, a triangle of odd harmonics at 1/n^2, and the parabolic sine
 (third harmonic -29 dB). Wave Edge shapes the Saw carrier by a law of its own, shared with the Cross (§13).
@@ -72,12 +80,6 @@ The carriers at no depth are the Z1's: Saw, a square, a triangle of odd harmonic
 The Ring can go 6 dB past a full-scale word, so it leaves the oscillator divided by `Z1_MOD_RING_HEADROOM` and the
 voice restores it after the shapers, as for the Resonance oscillator (z1Voices §56). Both arithmetics compute it in
 floating point; the fixed point takes its carrier from the instrument's words.
-
-Against the 37 takes: within 1.6-4.5 dB, centred on the -3.2 dB a plain saw sits at, across the four carriers, both
-Types and depths 0-99, and the Saw carrier's harmonics within 1-2 dB. Not reproduced: the Z1's products carry more
-4th harmonic (Type 2 sine x sine -12 dB, here -49), OSC 2's saw as the input plays 7 dB quiet with too much
-fundamental. The fold relates the input's phase to the carrier's only as this
-engine starts them.
 
 ## §8 The Z1's Cross and Sync (2026-12-17)
 
