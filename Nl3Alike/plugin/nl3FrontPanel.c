@@ -541,8 +541,8 @@ static void own(void* user,uint32_t id,const double* values,tSynthLibFrontOwn* o
         out->at    = values[param];
         return;
     }
-    out->steps = (nl3_presets_count() > 1) ? (nl3_presets_count() - 1) : 1;
-    out->at    = (double)((nl3_draw_preset() > 0) ? (nl3_draw_preset() - 1) : 0) / out->steps;
+    out->steps = (preset_banks_count(nl3_presets()) > 1) ? (preset_banks_count(nl3_presets()) - 1) : 1;
+    out->at    = (double)((preset_panel_preset() > 0) ? (preset_panel_preset() - 1) : 0) / out->steps;
     out->reset = out->at;
 }
 
@@ -554,7 +554,11 @@ static void turn(void* user,uint32_t id,double at) {
     if (on_page(ePageMask)) {
         synthlib_front_panel_edit(user,(gMaskAt < 0) ? kNl3ParamArpMaskLength : (kNl3ParamArpMask1 + (uint32_t)gMaskAt),at);
     } else if (gMenu < 0) {
-        nl3_draw_load_number((int)lround(at * (nl3_presets_count() - 1)) + 1);
+        int number = (int)lround(at * (preset_banks_count(nl3_presets()) - 1)) + 1;
+
+        if (number != preset_panel_preset()) {
+            preset_panel_load(number);
+        }
     }
 }
 
@@ -626,7 +630,7 @@ static void go_down(int way) {
     } else if (gShift && (way > 0)) {
         nl3_draw_step_sort();
     } else {
-        nl3_draw_step_bank(-way);
+        preset_panel_step_bank(-way);
     }
 }
 
@@ -638,9 +642,9 @@ static void go_across(const double* values,int way) {
 
         gMaskAt = (gMaskAt + way < -1) ? -1 : ((gMaskAt + way > last) ? last : (gMaskAt + way));
     } else if (on_page(ePageName)) {
-        nl3_draw_rename();
+        preset_panel_rename();
     } else if (gMenu < 0) {
-        nl3_draw_step_preset(way);
+        preset_panel_step(way);
     }
 }
 
@@ -702,13 +706,13 @@ static void press(void* user,uint32_t id,const int32_t* group,const double* valu
         case kPressClock: case kPressMidi: case kPressSynth: case kPressSound:
 
             if (gShift && (id == kPressSound)) {
-                nl3_draw_init_patch();
+                preset_panel_init_sound();
             } else {
                 open_menu((int)(id - kPressClock),0);
             }
             break;
 
-        case kPressStore: nl3_draw_store_preset_browser();
+        case kPressStore: preset_panel_store_browser();
             break;
 
         case kPressUp: go_down(-1);
@@ -896,7 +900,7 @@ static void rest(void* user, char * upper, char * lower, size_t len) {
         snprintf(upper, len, "%s", page()->title);
 
         if (on_page(ePageName)) {
-            nl3_draw_rest(label, lower, len);
+            preset_panel_rest(label, len, lower, len);
         } else if (on_page(ePageCategory)) {
             snprintf(lower, len, "%s", nl3_draw_category());
         } else {
@@ -904,7 +908,7 @@ static void rest(void* user, char * upper, char * lower, size_t len) {
         }
         return;
     }
-    nl3_draw_rest(label, lower, len);
+    preset_panel_rest(label, len, lower, len);
     snprintf(upper, len, "Prg %s", label);
 }
 

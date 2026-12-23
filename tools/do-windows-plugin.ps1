@@ -22,7 +22,7 @@ $Win = "$G2\platform\windows"
 $Sdk = if ($env:VST3_SDK) { $env:VST3_SDK } else { "$env:USERPROFILE\Documents\vst3sdk" }
 if (-not (Test-Path "$Sdk\pluginterfaces")) { throw "VST3 SDK not found at $Sdk - set VST3_SDK" }
 if ($Products -contains 'all') {
-    $Products = @('Pulse2Alike', 'TiAlike', 'Sn2Alike', 'Nl3Alike', 'UltraAlike', 'OneShot', 'ModAlike', 'ProphAlike', 'Z1Alike')
+    $Products = @(Get-Content "$AllAlike\products.txt" | Where-Object { $_ -match '^[^#].*\|' } | ForEach-Object { ($_ -split '\|')[0] })
 }
 $G2AMDir = if ($env:G2AM_DIR) { $env:G2AM_DIR } else { Join-Path (Split-Path -Parent $AllAlike) 'G2AlikeMaths' }
 
@@ -41,24 +41,19 @@ function Build-Product([string]$product, $t, [string]$archName) {
     $script = Get-Content "$dir\do-plugin" -Raw
 
     $name = [regex]::Match($script, '(?m)^PLUGIN_NAME="([^"]+)"').Groups[1].Value
-    $verMatch = [regex]::Match($script, '(?m)^([A-Z0-9]+_VERSION)="\$\{\1:-([^}]*)\}"')
-    $verVar = $verMatch.Groups[1].Value
-    # the default is AllAlike's own version, read from its VERSION file
-    $version = if ($env:ALIKE_WIN_VERSION) { $env:ALIKE_WIN_VERSION } elseif ($verMatch.Groups[2].Value -like '*VERSION*') { (Get-Content (Join-Path $AllAlike 'VERSION') -Raw).Trim() } else { $verMatch.Groups[2].Value }
+    $prefix = [regex]::Match($script, '(?m)^PREFIX=(\w+)').Groups[1].Value
+    $version = if ($env:ALIKE_WIN_VERSION) { $env:ALIKE_WIN_VERSION } else { (Get-Content (Join-Path $AllAlike 'VERSION') -Raw).Trim() }
     $core = ($version -split '-')[0] -split '\.'
     $auVersion = ([int]$core[0] -shl 16) -bor ([int]$core[1] -shl 8) -bor [int]$core[2]
 
-    # DEFS, with the version filled in and zsh's quoting taken off: -DX="\"v\"" is the argument -DX="v"
-    $defsLine = [regex]::Match($script, '(?m)^DEFS=\((.*)\)\s*$').Groups[1].Value
-    $defs = foreach ($tok in [regex]::Matches($defsLine, '(?:"(?:\\.|[^"])*"|\S)+')) {
-        $d = $tok.Value.Replace("`$$verVar", $version).Replace('$AU_VERSION', "$auVersion")
-        $d = $d -replace '="\\"(.*?)\\""', '="$1"'
-        Quote $d
-    }
+    # As SynthLib's tools/doPlugin.zsh sets them
+    $defs = @((Quote "-D${prefix}_VERSION_STRING=`"$version`""), (Quote "-DSYNTHLIB_VERSION_STRING=`"$version`""), "-D${prefix}_AU_VERSION=$auVersion")
 
-    $sources = @(Read-ZshArray "$dir\do-plugin" 'SOURCES' ([ordered]@{ HERE = $dir; SL = $SynthLib }) |
-                 Where-Object { $_ -notlike '*Hardware.c' })
-    $sources += @(Get-ChildItem "$dir\plugin\*HardwareWin.c" | ForEach-Object FullName)
+    $sources = @(Read-ZshArray "$dir\do-plugin" 'SOURCES' ([ordered]@{ HERE = $dir; SL = $SynthLib }))
+    foreach ($stand in @(Get-ChildItem "$dir\plugin\*HardwareWin.c")) {    # a link to the instrument with a Windows stand-in
+        $mac = $stand.Name -replace 'Win\.c$', '.c'
+        $sources = @($sources | Where-Object { (Split-Path $_ -Leaf) -ne $mac }) + $stand.FullName
+    }
     $sources += "$AllAlike\tools\windows\alikeWin.c"
 
     # A product's own C++ goes to the C++ compiler
@@ -67,7 +62,7 @@ function Build-Product([string]$product, $t, [string]$archName) {
     foreach ($s in $sources + $productCxx + $slSources + $slCxx) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
 
     $incs = @("$dir\src", "$dir\plugin", "$SynthLib\src", "$SynthLib\audio", "$SynthLib\plugin",
-              "$Third\glfw\include", "$Third\freetype\include") | ForEach-Object { Quote "-I$_" }
+              "$Third\glfw\include", "$Third\freetype\include") + @($sources + $productCxx | Split-Path -Parent | Select-Object -Unique) | ForEach-Object { Quote "-I$_" }
     $base = @('-O2', '-include', (Quote "$Win\winCompat.h"), '-include', (Quote "$AllAlike\tools\windows\alikeCompat.h"),
               '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1')
     if ($env:SYNTHLIB_RELEASE_BUILD) { $base += '-DSYNTHLIB_RELEASE_BUILD=1' }    # a release: the weekly update check

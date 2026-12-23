@@ -26,7 +26,7 @@ but not version 2", so a GPLv3 project must take the FTL.
 
 **Binary redistribution obligation (FTL §2):** a binary distribution must provide, *in the
 distribution documentation*, a disclaimer stating the software is based in part on the work of the
-FreeType Team. Mandatory, not a courtesy — `do-release` must write it into the `.dmg`'s
+FreeType Team. Mandatory, not a courtesy — AllAlike's `do-release` must write it into the `.dmg`'s
 `Read Me First.txt` and copy `FTL.TXT` into the disk image, and fail rather than ship without them.
 
 Reached through SynthLib's renderer, which the editor draws with.
@@ -44,7 +44,7 @@ Since 2025 the SDK is MIT, **not** the older dual GPLv3/proprietary arrangement,
 proprietary-licence question does not arise.
 
 **Binary redistribution obligation (MIT):** the copyright and permission notice must travel with
-the binary — `do-release` must copy the SDK's `LICENSE.txt` into the `.dmg`.
+the binary — AllAlike's `do-release` must copy the SDK's `LICENSE.txt` into the `.dmg`.
 
 ---
 
@@ -53,7 +53,7 @@ the binary — `do-release` must copy the SDK's `LICENSE.txt` into the `.dmg`.
 | Library | Why it should be absent |
 |---|---|
 | **GLFW** (zlib/libpng) | A plug-in is handed a window by its host and never creates one. GenBridge compiles it out; verify the same holds here. |
-| **libusb** (LGPL v2.1) | Used by G2-Edit to talk to a Nord G2. This project speaks CoreMIDI and CoreAudio only. |
+| **libusb** (LGPL v2.1) | Used by G2Alike to talk to a Nord G2. This project speaks CoreMIDI and CoreAudio only. |
 
 Everything else should be an Apple system framework: CoreAudio, CoreMIDI, CoreFoundation,
 Cocoa/AppKit, Metal, QuartzCore, libc++, libobjc, libSystem.

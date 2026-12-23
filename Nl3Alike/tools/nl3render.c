@@ -27,7 +27,7 @@ int main(int argc, char ** argv) {
     if (argc < 6) {
         return 1;
     }
-    int               count = nl3_patch_read_file(argv[1], gPrograms, NL3_MAX_SINGLES);
+    int               count = nl3_patch_read_file(argv[1], gPrograms[0], NL3_MAX_SINGLES);
     int               index = atoi(argv[2]);
 
     if (index >= count) {

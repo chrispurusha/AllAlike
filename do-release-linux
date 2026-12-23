@@ -7,26 +7,25 @@
 #   ./do-release-linux beta ~/tmp                     into a different directory (default: the Desktop)
 #
 # Writes ONE .tar.gz, AllAlike-<version>-linux.tar.gz: the plug-ins (both architectures in each
-# bundle), "Read Me First.txt", LICENSE.txt and Licences/. The plug-ins and their lines are do-release-windows's list.
+# bundle), "Read Me First.txt", LICENSE.txt and Licences/. The plug-ins and their lines are products.txt's.
 # ./do-release runs this after the Windows .zip. Never creates or pushes the tag. Needs zig and the Linux sysroot
-# (../SynthLib/Docs/build.md, "Linux"); the version, checks and packing are ../SynthLib/tools/releaseLinux.zsh.
+# (../SynthLib/Docs/build.md, "Linux"); the version, checks and packing are ../SynthLib/tools/release.zsh.
 
 set -e
 cd ${0:a:h}
-source ../SynthLib/tools/releaseLinux.zsh
+source ../SynthLib/tools/release.zsh
 
 release_begin AllAlike "$@"
 
-# name|one line for the Read Me, read from do-release-windows so the two cannot drift
-eval "$(sed -n '/^PRODUCTS=(/,/^)/p' do-release-windows)"
+# products.txt: name|what it is
+PRODUCTS=("${(@f)$(grep -v '^#' products.txt)}")
 NAMES=(${PRODUCTS%%|*})
-(( ${#NAMES} > 0 )) || release_error "no plug-ins found in do-release-windows"
-release_plugins $NAMES
-release_plugin_licences
-cp LICENSE "$STAGE/$ARCHIVE/LICENSE.txt"
-
 LIST=""
 for entry in $PRODUCTS; do LIST+="    ${entry%%|*}: ${entry#*|}"$'\n'; done
+
+release_linux_plugins $NAMES
+release_plugin_licences
+cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
 release_read_me <<EOF
 AllAlike $VERSION_CLEAN for Linux (experimental)
@@ -59,7 +58,8 @@ items report that there is no MIDI. Nor is Check for Updates.
 SOUNDS
 
 Each synthesizer keeps its presets and settings in ~/.config/<plug-in>, and the presets start empty. To fill them, use Import Presets in its Presets or File menu, with .syx or .mid files of the instrument's
-own sounds. No sounds ship with these plug-ins.
+own sounds. No instrument's sounds ship with these plug-ins;
+PpgAlike has eight starter presets of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
 
 LICENCE
@@ -73,3 +73,4 @@ the Licences folder.
 Built from AllAlike $(git describe --always --dirty --abbrev=12)
 EOF
 release_pack
+release_tag_hint

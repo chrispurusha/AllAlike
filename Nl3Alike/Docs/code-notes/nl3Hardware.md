@@ -1,7 +1,9 @@
 # nl3Hardware.c
 
+Ports, ownership, pacing and the read itself are SynthLib's `hardwareLink` (its notes); here are only the instrument's own messages.
+
 ## 1. Who owns the instrument
-One instance on the machine, by a file lock beside the presets, so two instances cannot fight over the edit buffer.
+One instance on the machine: SynthLib hardwareLink notes §2.
 
 ## 2. What is sent
 Only Slot A: the whole program as one Program Dump from a Slot (command 20, Slot 0), which places it in the Slot and

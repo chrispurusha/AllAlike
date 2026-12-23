@@ -19,8 +19,7 @@ Voyager, the plug-in's own settings, and Anomalies. They describe what the plug-
 with the presets (vyPatch notes).
 
 ## 3. Presets
-Load Preset..., Store Preset to P012 (back to the one it came from), Store Preset to..., Revert to Stored P012, and
-import and export of all 128 (vyDraw notes §4, §10). Store and Revert are greyed with no preset.
+File, Presets and Sort are SynthLib's presetPanel (its notes §6).
 
 ## 4. Voyager
 What talks to the instrument: Send Sound to Voyager (once, as a Panel Dump) and MIDI Port, the port it is on, by
@@ -30,5 +29,4 @@ Pulse2Alike's Store Sound to Slot and Backup to Presets are still in vyDraw.c an
 their text is the Pulse 2's (500 slots), to be rewritten for the Voyager's 128 or removed if they come back.
 
 ## 5. Sort
-The preset browser's order as a top-level menu - Bank / Location, Category, A-Z - shared with the other Alikes
-through SynthLib (`bank_browser_sort_mode()`); Prev/Next follow it (vyDraw §15).
+presetPanel notes §3, §6.

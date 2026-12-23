@@ -10,7 +10,7 @@
 # Result: <Product>/build/mpc/<Vendor> - VST - <Product>/.
 #
 # THE SOURCES AND DEFINES ARE THE PRODUCT'S do-plugin's, read from it as tools/do-windows-plugin does, less the
-# editor (*Draw.c, *FrontPanel.c, *Menu.c, *Prefs.c) and with *HardwareWin.c, the stand-in with no MIDI, for *Hardware.c. The
+# editor (*Draw.c, *FrontPanel.c, *Menu.c, *Prefs.c). SynthLib's hardwareLink sends nothing in an editor-less build. The
 # product's own source decides what else an editor-less build leaves out.
 #
 # PARAMETER 0 IS A SPARE that does nothing (SYNTHLIB_VST2_SPARE_PARAM0, SynthLib's synthlibPluginVst2.c notes §10):
@@ -39,22 +39,21 @@ SDK=${SDK:A}
 ZIG=${ZIG:-$(print -l $SDK/.sdk-tools/zigenv/lib/python*/site-packages/ziglang/zig(N) | head -1)}
 [[ -x $ZIG ]] || { echo "error: no zig - run the SDK's tools/build.py on one of its examples once, or set ZIG" >&2; exit 1; }
 
-# The product's name, version, SOURCES and DEFS, with HERE and SL where its do-plugin expects them
+# The product's own settings: PLUGIN_NAME, SOURCES, DEFS (SynthLib doPlugin.zsh notes §4)
 DIR=$ROOT/$PRODUCT
 (
-HERE=$DIR
-eval "$(sed -n '/^PLUGIN_NAME=/,/^AU_VERSION=/p; /^SOURCES=(/,/^)/p; /^DEFS=/p' $DIR/do-plugin)"
+DO_PLUGIN_READ=1
+source $DIR/do-plugin
 SOURCES=(${SOURCES:#*Draw.c})
 SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
 SOURCES=(${SOURCES:#*Prefs.c})
-SOURCES=(${SOURCES:#*Hardware.c})
-SOURCES+=($DIR/plugin/*HardwareWin.c(N))
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c
-          $SL/audio/synthlibResample.c $SL/audio/synthlibInput.c $SL/src/synthlibTap.c $SL/src/presetBanks.c)   # the presets store, without its menus
+          $SL/audio/synthlibResample.c $SL/audio/synthlibInput.c $SL/src/synthlibTap.c $SL/src/presetBanks.c $SL/src/soundFiles.c $SL/src/hardwareLink.c)   # the presets store, without its menus
 grep -qs '"emuBank.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/src/emuBank.c)   # UltraAlike's banks and SFZ
-grep -qs '"synthlibStretch.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/audio/synthlibStretch.c $SL/audio/synthlibBetween.c $SL/audio/synthlibFft.c)
+[[ -n ${(M)SOURCES:#*/808Alike/src/*} ]] && SOURCES+=($SL/src/circuitSolver.c $SL/src/fxVoiceDrive.c)   # OneShot's kicks
+grep -qs '"sampler[A-Z][A-Za-z]*.h"' $DIR/plugin/*.[ch] $DIR/src/*.[ch] && SOURCES+=($SL/audio/sampler{Voice,Cache,Sample,Resample,Envelope}.c $SL/audio/synthlibStretch.c $SL/audio/synthlibBetween.c $SL/audio/synthlibFft.c)   # OneShot and UltraAlike
 # A product's own C++ is compiled apart, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
 CXX_SOURCES=(${(M)SOURCES:#*.cpp})
 SOURCES=(${SOURCES:#*.cpp})
@@ -63,11 +62,11 @@ SOURCES=(${SOURCES:#*.cpp})
 # products default Anti-alias to Off is ../do-mpc's table: it saves time in some and costs it in TiAlike.
 MPC_CHEAPER=(-DSYNTHLIB_RESAMPLE_HALF_WIDTH=24u -DSYNTHLIB_RESAMPLE_EQUAL_PASSES=1)
 SLUG=${(L)PLUGIN_NAME}
-VERSION=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
+VERSION=$VERSION_STRING
 
 FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
        -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
-       -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
+       ${${(u)SOURCES:h}/#/-I} -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
        -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
 

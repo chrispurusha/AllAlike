@@ -22,6 +22,7 @@
 #include <time.h>
 
 #include "vyFrontPanel.h"
+#include "presetPanel.h"
 #include "vyDraw.h"
 #include "vyLfo.h"
 #include "vyParams.h"
@@ -347,9 +348,9 @@ static bool is_mix(uint32_t id) {
 
 // what a mixer switch took away holds while its level stays at 0 and the preset is the same
 static double switched_off(int mix, const double * values) {
-    if (gSwitchedPreset != vy_draw_preset()) {
+    if (gSwitchedPreset != preset_panel_preset()) {
         memset(gSwitchedOff, 0, sizeof(gSwitchedOff));
-        gSwitchedPreset = vy_draw_preset();
+        gSwitchedPreset = preset_panel_preset();
     }
 
     if (values[kMixLevel[mix]] > 0.0) {
@@ -499,7 +500,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             if (open) {
                 synthlib_front_panel_select(kGroupCursor, inside ? 0 : 1);
             } else {
-                vy_draw_load_preset_browser();
+                preset_panel_load_browser();
             }
             break;
 
@@ -519,7 +520,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             } else if (open) {
                 synthlib_front_panel_page(way);
             } else {
-                vy_draw_step_preset(way);
+                preset_panel_step(way);
             }
             break;
 

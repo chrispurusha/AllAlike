@@ -52,8 +52,9 @@ typedef struct {
     uint8_t   verbRoom;
     float     verbPre[TI_REVERB_PRE];
     uint32_t  verbPreAt, verbHalf;
+    double    verbPhase;                   // notes §9c: -1..1
     double    verbTone[4], verbSum, verbLast[2], verbMid[2];
-    bool      delayAllowed, reverbAllowed;   // notes §8: the plug-in's global switches
+    bool      delayAllowed, reverbAllowed; // notes §8: the plug-in's global switches
     double    bpm;
     float     delayLine[2][TI_DELAY_LINE];
     uint32_t  delayAt;
@@ -119,8 +120,6 @@ typedef struct {
 
 
 // notes §2: laws the saturation curves of the same names share
-double ti_dist_corner(bool low, double intensity);
-double ti_dist_high_pass_pole(double amount, double rate);
 double ti_dist_step(double intensity);
 double ti_dist_hold(double intensity);
 // The dials' laws, as the panel's units read them

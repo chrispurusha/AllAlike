@@ -107,8 +107,8 @@ AllAlike's `./do-mpc TiAlike` builds TiAlike for the Akai MPC and Force (its fla
 (`synthlibPluginVst2.c`). Those
 machines show no plug-in window - their screen is laid out from JSON skins - and have no MIDI port to the instrument,
 so the build defines `SYNTHLIB_NO_EDITOR`, which leaves out everything from the panel's clip hold to
-`ti_create_view()` (the panel, the instrument link, the backdoor) and the descriptor's `createView`. It compiles
-`tiHardwareWin.c`, the stand-in with no MIDI, in place of `tiHardware.c`.
+`ti_create_view()` (the panel, the instrument link, the backdoor) and the descriptor's `createView`. SynthLib's
+`hardwareLink` sends nothing there.
 The MPC build defaults to 8 voices (`TI_DEFAULT_VOICES`), not 16: the MPC Live and Force are 32-bit Cortex-A17s, and Akai's
 guide asks for a whole instrument under about 15% of one core. `do-mpc` ends by running the SDK's host simulator and
 validator on the result.
@@ -183,3 +183,10 @@ sides. The block's input is copied before the output is cleared, as a host may h
 the voices run at a rate of their own SynthLib's synthlibInput converts it, a little over a millisecond late.
 A sound that uses the input never sleeps (§22): Static, the Atomizer and a held carrier sound with no key down.
 The Atomizer's line is 2 MB and is the last thing in the voices, so a tail (§19) copies it only for a sound that plays it.
+
+## 26. Settings turned while it plays (2026-12-23)
+
+A host may set a parameter from a thread of its own while the audio thread renders; an Audio Unit's window does. Most
+only store a value the next block reads. The Voice Limit and Arithmetic rearrange the voices themselves, and doing that under a
+block being rendered could crash it. `ti_set_param()` leaves a mark in `edits`, and `take_edits()` does the work at the
+start of the next block.

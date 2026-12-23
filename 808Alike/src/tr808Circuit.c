@@ -1962,9 +1962,9 @@ void tr808c_snare(tTr808Circuit * c, const double part[eTcSdParts]) {
     sd_values(c);
 }
 
-void tr808c_init(tTr808Circuit * c, double rate) {
+void tr808c_init_bass(tTr808Circuit * c, double rate) {
     memset(c, 0, sizeof(*c));
-    c->rate       = rate;
+    c->rate = rate;
 
     for (int i = 0; i < eTcParts; i++) {
         c->ratio[i] = 1.0;
@@ -1973,6 +1973,10 @@ void tr808c_init(tTr808Circuit * c, double rate) {
     bd_build(&c->bd, rate);
     tr808c_knobs(c, 0, 0.5, 0.5, 0.5);
     pc_dc(&c->bd.c);
+}
+
+void tr808c_init(tTr808Circuit * c, double rate) {
+    tr808c_init_bass(c, rate);
 
     double a = 1.0 - exp(-2.0 * M_PI * WN_POLE_HZ / rate);   // notes §10: the sum's rms 1/sqrt(3), then the pole's
 

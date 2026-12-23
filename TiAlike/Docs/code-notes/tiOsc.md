@@ -152,6 +152,16 @@ changes every sample, it landed anywhere, and every restart gave a spike of abou
 10-34 dB above the instrument's from 1 kHz up on a synced sine (B092 with Anti-alias off scored 3.3/4.2, now 1.1/1.4;
 the band-limited oscillator never had it).
 
+### 9b. Fast oscillators and high rates
+A pass takes in one point at most. When FM drives the oscillator so fast that a pass crosses several, only the newest
+counts, and the filter then spans five passes, not five points - which is what keeps deep FM's top end down. Taking in
+every point left 16 kHz 10 dB hot at FM 80 (48 kHz); now 4, and the average over 27 FM settings went from 4.2 to 2.9 dB
+rms. Oscillators at a steady pitch never cross two, so nothing else changes.
+
+Above 50 kHz there are twice as many points in a cycle, so the filter's roll-off moves up an octave with the rate. With
+the single count a saw was 11 dB dark at 21.5 kHz at 88.2 and 96 kHz; it is now level with the instrument to there
+(2026-12-23).
+
 ## 10. Anti-alias off: Osc 3
 Osc 3 runs at the host's rate, a sample at a time, and each sample is the plain wave's average over the phase that
 sample spans - worked exactly from the wave's integral, so a step is spread across the sample it falls in. Saw, square

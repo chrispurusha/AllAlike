@@ -31,7 +31,7 @@ Release dials show; the real release comes at the real note off. The original sa
 shaped by the envelope over it, and the envelope as a green line. Tune and Keys are not taken into account.
 
 ## 6. Start on the waveform
-A yellow line where the note starts - snapped as the voice snaps it, through the same `os_voices_start_frame()` - with
+A yellow line where the note starts - snapped as the voice snaps it, through the same `sampler_voices_start_frame()` - with
 the part before it dim and the envelope starting there. Gate's nominal note off is halfway from the start to the end.
 The controls are 50 units wide so that PITCH, PLAY and OUTPUT (eleven controls) fit one row.
 
@@ -45,7 +45,7 @@ are laid over it in played order.
 the file browser lays itself out below the menu bar with all its rows.
 
 ## 9. Protect on the waveform
-A purple line where the protected part ends, while stretching - snapped, as the copy is built (osVoice §11). The waveform and the envelope over it are not redrawn
+A purple line where the protected part ends, while stretching - snapped, as the copy is built (samplerVoice §11). The waveform and the envelope over it are not redrawn
 stretched: the envelope's times stretch with the sample, so the picture is the same.
 
 ## 10. Double-click a dial
@@ -101,7 +101,7 @@ With Shift held, dragging a dial moves it a quarter as far for the same distance
 angle, is unchanged. Added across the Alikes 2026-11-14.
 
 ## 19. Normalise on the waveform
-The waveform is drawn at Normalise's gain (osSample notes §7), so turning it up grows the sample in the display; the
+The waveform is drawn at Normalise's gain (samplerSample notes §7), so turning it up grows the sample in the display; the
 corner says the gain applied and the most there is ("Normalise +4.2 dB of +8.4"), and says nothing for a sample
 already at full scale. Each column shows the extremes of either channel (it was their average), so the zoom matches
 what Normalise measures: at 100% the tallest column reaches the top.
@@ -148,7 +148,7 @@ heading is drawn.
 
 ## 27. What the browser lists
 Each button that opens the file browser sets its filter (SynthLib fileBrowser §7) first. Load... and Wave... list
-only audio files OneShot can read (`os_sample_is_audio_file()`, the same test as the Sample list). Load Preset and
+only audio files OneShot can read (`sampler_sample_is_audio_file()`, the same test as the Sample list). Load Preset and
 Save Preset list only `.oneshot` files. Folders always show.
 
 ## 28. The tab is the instance's
@@ -189,5 +189,5 @@ those (CT 2026-12-15).
 
 ## 32. The playhead (owner 2026-12-15)
 A white line on the waveform where the newest note still sounding is, in the sample's frames as played, so a loop
-or a Start/End change can be watched working. It is the audio thread's position after its last block (osVoice
+or a Start/End change can be watched working. It is the audio thread's position after its last block (samplerVoice
 notes §15), read each frame, and is drawn only while it falls in the view.

@@ -3,7 +3,7 @@
 A reproduction inspired by the Novation Supernova II, as a VST3 and Audio Unit instrument for macOS 12 or later.
 Not affiliated with or endorsed by Novation.
 
-**Beta.** Programs load and play through the three oscillators (sync, skew, formant width, soften, FM, ring and noise),
+Programs load and play through the three oscillators (sync, skew, formant width, soften, FM, ring and noise),
 the filter in all its types, the envelopes, both LFOs (tempo sync among them), the modulation routes, unison, glide, the
 arpeggiator with its pattern banks, EQ, distortion, comb, chorus and phaser, delay, reverb and auto-pan, in floating point or in the
 instrument's own fixed point (Maths). Programs load and save as `.syx` and `.mid`, banks A-L and any added after them;

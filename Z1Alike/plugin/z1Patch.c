@@ -16,46 +16,34 @@
  */
 // Notes: Docs/code-notes/z1Patch.md - "// notes §k" refers there.
 
-#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 #include "z1Patch.h"
 #include "presetBanks.h"
+#include "soundFiles.h"
+#include "synthlibPluginFiles.h"
 
-#include <sys/stat.h>
-
-#define SOUNDS_FOLDER       "Library/Application Support/Z1Alike/Patches"    // under $HOME
-#define PRESETS_FOLDER      "Library/Application Support/Z1Alike"            // beside prefs.txt
-#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
-#undef SOUNDS_FOLDER
-#define SOUNDS_FOLDER    ".config/Z1Alike/Patches"
-#undef PRESETS_FOLDER
-#define PRESETS_FOLDER    ".config/Z1Alike"
-#endif
-#define PRESETS_FILE        "Presets.syx"
+#define SOUNDS_FOLDER      "Library/Application Support/Z1Alike/Patches"     // under $HOME
+#define PRESETS_FILE       "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 576 bytes packed seven to eight
-#define PROGRAM_BYTES       (576)
-#define PACKED_AT           (6)
-#define PACKED_BYTES        (Z1_SINGLE_LENGTH - PACKED_AT - 1)
-#define PROGRAM_DUMP        (0x40)
-#define BANK_DUMP           (0x4C)
-#define MODEL_ID            (0x46)
-#define NAME_AT             (0)
-#define OSC1_TYPE_AT        (154)   // notes §10: each oscillator's type, then its block
-#define OSC_BLOCK           (52)
-#define RING_TYPE           (4)
-#define CENTER_KEY_AT       (5)     // notes §17: the pitch slope's, in an oscillator's block
-#define VOICE_ASSIGN_AT     (18)    // notes §15: bits 3-4, 0 Mono-Multi, 1 Mono-Single, 2 Poly
-#define SUB_AT              (258)   // notes §12: the sub oscillator's own octave, semitone and fine tune
-#define LARGEST_MESSAGE     (256 * 1024)
-
-#define MAX_FILE_BYTES      (16 * 1024 * 1024)
-#define MAX_FOLDER_FILES    (4096)
+#define PROGRAM_BYTES      (576)
+#define PACKED_AT          (6)
+#define PACKED_BYTES       (Z1_SINGLE_LENGTH - PACKED_AT - 1)
+#define PROGRAM_DUMP       (0x40)
+#define BANK_DUMP          (0x4C)
+#define MODEL_ID           (0x46)
+#define NAME_AT            (0)
+#define OSC1_TYPE_AT       (154)    // notes §10: each oscillator's type, then its block
+#define OSC_BLOCK          (52)
+#define RING_TYPE          (4)
+#define CENTER_KEY_AT      (5)      // notes §17: the pitch slope's, in an oscillator's block
+#define VOICE_ASSIGN_AT    (18)     // notes §15: bits 3-4, 0 Mono-Multi, 1 Mono-Single, 2 Poly
+#define SUB_AT             (258)    // notes §12: the sub oscillator's own octave, semitone and fine tune
+#define LARGEST_MESSAGE    (256 * 1024)
 
 static const uint8_t kHeader[6] = {0xF0, 0x42, 0x30, MODEL_ID, PROGRAM_DUMP, 0x01};
 
@@ -121,12 +109,14 @@ static bool korg_message(const uint8_t * m, size_t len, uint8_t command) {
 }
 
 // notes §2: a program dump is a Single; a bank dump is split into its programs
-static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[Z1_SINGLE_LENGTH], int count, int capacity) {
+#define SINGLE(singles, i)    ((singles) + ((size_t)(i) * Z1_SINGLE_LENGTH))
+
+static int add_if_single(const uint8_t * m, size_t len, uint8_t * singles, int count, int capacity) {
     static uint8_t programs[LARGEST_MESSAGE];
 
     if ((count < capacity) && (len == Z1_SINGLE_LENGTH) && korg_message(m, len, PROGRAM_DUMP)) {
-        memcpy(singles[count], m, Z1_SINGLE_LENGTH);
-        singles[count][2] = 0x30;
+        memcpy(SINGLE(singles, count), m, Z1_SINGLE_LENGTH);
+        SINGLE(singles, count)[2] = 0x30;
         return count + 1;
     }
 
@@ -136,125 +126,12 @@ static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[Z1_SIN
 
             if ((made >= PROGRAM_BYTES) && ((made % PROGRAM_BYTES) == 0)) {
                 for (size_t p = 0; (p < made) && (count < capacity); p += PROGRAM_BYTES) {
-                    single_of(&programs[p], singles[count++]);
+                    single_of(&programs[p], SINGLE(singles, count++));
                 }
 
                 break;
             }
         }
-    }
-    return count;
-}
-
-static int from_syx(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
-    int count = 0;
-
-    for (size_t i = 0; i < n; i++) {
-        if (d[i] != 0xF0) {
-            continue;
-        }
-        size_t end = i + 1;
-
-        while ((end < n) && (d[end] != 0xF7)) {
-            end++;
-        }
-
-        if (end >= n) {
-            break;
-        }
-        count = add_if_single(&d[i], end + 1 - i, singles, count, capacity);
-        i     = end;
-    }
-
-    return count;
-}
-
-static bool vlq(const uint8_t * d, size_t n, size_t * i, uint32_t * value) {
-    *value = 0;
-
-    for (int k = 0; (k < 4) && (*i < n); k++) {
-        uint8_t b = d[(*i)++];
-
-        *value = (*value << 7) | (b & 0x7Fu);
-
-        if ((b & 0x80u) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-// notes §2: every SysEx event of every track; an F7 event continues the message before it
-static int from_mid(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
-    static uint8_t pending[LARGEST_MESSAGE];
-    int            count = 0;
-    size_t         i     = 14;
-
-    while ((i + 8 <= n) && (count < capacity)) {
-        uint32_t length = ((uint32_t)d[i + 4] << 24) | ((uint32_t)d[i + 5] << 16) | ((uint32_t)d[i + 6] << 8) | d[i + 7];
-        size_t   j      = i + 8;
-        size_t   end    = (j + length <= n) ? (j + length) : n;
-        size_t   have   = 0;
-        bool     open   = false;
-        uint8_t  status = 0;
-
-        if (memcmp(&d[i], "MTrk", 4) != 0) {
-            i = end;
-            continue;
-        }
-
-        while (j < end) {
-            uint32_t delta, size;
-
-            if (!vlq(d, end, &j, &delta) || (j >= end)) {
-                break;
-            }
-            uint8_t  b = d[j];
-
-            if (b == 0xFF) {
-                j += 2;
-
-                if (!vlq(d, end, &j, &size)) {
-                    break;
-                }
-                j += size;
-            } else if ((b == 0xF0) || (b == 0xF7)) {
-                j++;
-
-                if (!vlq(d, end, &j, &size) || (j + size > end)) {
-                    break;
-                }
-
-                if (b == 0xF0) {
-                    pending[0] = 0xF0;
-                    have       = 1;
-                    open       = true;
-                }
-
-                for (uint32_t k = 0; open && (k < size); k++) {
-                    if (have >= sizeof(pending)) {
-                        open = false;   // too long for a Single
-                    } else {
-                        pending[have++] = d[j + k];
-                    }
-                }
-
-                j += size;
-
-                if (open && (have > 0) && (pending[have - 1] == 0xF7)) {
-                    count = add_if_single(pending, have, singles, count, capacity);
-                    open  = false;
-                }
-            } else {
-                if ((b & 0x80u) != 0) {
-                    status = b;
-                    j++;
-                }
-                j += (((status & 0xF0u) == 0xC0u) || ((status & 0xF0u) == 0xD0u)) ? 1 : 2;
-            }
-        }
-        i = end;
     }
     return count;
 }
@@ -324,10 +201,13 @@ static uint32_t big_endian(const uint8_t * d) {
 }
 
 // notes §18: every bank of 604-byte programs, each on the Init program's effects and settings
-static int from_pcg(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
+static int from_pcg(const uint8_t * d, size_t n, uint8_t * singles, int capacity) {
     uint8_t init[Z1_SINGLE_LENGTH], base[PROGRAM_BYTES], program[PROGRAM_BYTES];
     int     count = 0;
 
+    if ((n < 24) || (memcmp(d, "KORG", 4) != 0)) {
+        return -1;
+    }
     z1_patch_init_single(init);
     program_of(init, base);
 
@@ -345,7 +225,7 @@ static int from_pcg(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LEN
         for (uint32_t p = 0; (p < programs) && (count < capacity); p++) {
             memcpy(program, base, PROGRAM_BYTES);
             moss_to_program(&d[at + (p * MOSS_PROGRAM_BYTES)], program);
-            single_of(program, singles[count++]);
+            single_of(program, SINGLE(singles, count++));
         }
 
         i = at + (programs * MOSS_PROGRAM_BYTES) - 1;
@@ -354,38 +234,8 @@ static int from_pcg(const uint8_t * d, size_t n, uint8_t(*singles)[Z1_SINGLE_LEN
     return count;
 }
 
-int z1_patch_read_file(const char * path, uint8_t(*singles)[Z1_SINGLE_LENGTH], int capacity) {
-    FILE *    f = fopen(path, "rb");
-    uint8_t * d;
-    long      n;
-    int       count;
-
-    if (f == NULL) {
-        return 0;
-    }
-
-    if ((fseek(f, 0, SEEK_END) != 0) || ((n = ftell(f)) <= 0) || (n > MAX_FILE_BYTES) || (fseek(f, 0, SEEK_SET) != 0)) {
-        fclose(f);
-        return 0;
-    }
-    d = (uint8_t *)malloc((size_t)n);
-
-    if ((d == NULL) || (fread(d, 1, (size_t)n, f) != (size_t)n)) {
-        free(d);
-        fclose(f);
-        return 0;
-    }
-    fclose(f);
-
-    if ((n >= 14) && (memcmp(d, "MThd", 4) == 0)) {
-        count = from_mid(d, (size_t)n, singles, capacity);
-    } else if ((n >= 24) && (memcmp(d, "KORG", 4) == 0)) {
-        count = from_pcg(d, (size_t)n, singles, capacity);
-    } else {
-        count = from_syx(d, (size_t)n, singles, capacity);
-    }
-    free(d);
-    return count;
+int z1_patch_read_file(const char * path, uint8_t * singles, int capacity) {
+    return sound_file_read(path, LARGEST_MESSAGE - 1, add_if_single, from_pcg, singles, capacity);
 }
 
 static int32_t raw_value(const uint8_t program[PROGRAM_BYTES], const tZ1ProgramField * f) {
@@ -627,9 +477,9 @@ void z1_patch_arp_from_single(const uint8_t single[Z1_SINGLE_LENGTH], double nor
     int     pattern, bits, resolution;
 
     program_of(single, program);
-    pattern    = program[ARP_AT];
-    bits       = program[ARP_AT + 1];
-    resolution = program[ARP_AT + 4];
+    pattern                           = program[ARP_AT];
+    bits                              = program[ARP_AT + 1];
+    resolution                        = program[ARP_AT + 4];
     normalized[kZ1ParamArpPattern]    = ((pattern < 20) ? pattern : 0) / 19.0;
     normalized[kZ1ParamArpLatch]      = bits & 1;
     normalized[kZ1ParamArpKeySync]    = (bits >> 1) & 1;
@@ -674,14 +524,7 @@ void z1_patch_init_single(uint8_t out[Z1_SINGLE_LENGTH]) {
 }
 
 bool z1_patch_save_file(const char * path, const uint8_t single[Z1_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(single, 1, Z1_SINGLE_LENGTH, f) == Z1_SINGLE_LENGTH;
-    return (fclose(f) == 0) && ok;
+    return sound_file_write(path, single, Z1_SINGLE_LENGTH);
 }
 
 const char * z1_patch_sounds_folder(void) {
@@ -691,127 +534,19 @@ const char * z1_patch_sounds_folder(void) {
     return folder;
 }
 
-static bool patch_file_name(const char * name) {
-    size_t n = strlen(name);
-
-    return (name[0] != '.') && (n > 4) && ((strcasecmp(name + n - 4, ".syx") == 0) || (strcasecmp(name + n - 4, ".mid") == 0) || (strcasecmp(name + n - 4, ".pcg") == 0));
-}
-
-static int by_name(const void * a, const void * b) {
-    return strcasecmp(*(const char *const *)a, *(const char *const *)b);
-}
-
-// ---- the presets - notes §5 ---------------------------------------------------------------------------------
-
-
-#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
-#include "synthlibPluginFiles.h"
-
-// on the MPC: the user's AllAlike Presets/Z1Alike.syx at the top of the drive, else Content/ in the plug-in's own folder
-// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
-const char * z1_presets_path(void) {
-    static char path[1024];
-    char        dir[1024];
-
-    if (synthlib_plugin_user_bank((const void *)z1_presets_path, 4, "AllAlike Presets", "Z1Alike", path, sizeof(path))) {
-        return path;
-    }
-
-    if (!synthlib_plugin_library_dir((const void *)z1_presets_path, 2, dir, sizeof(dir))) {
-        return "";
-    }
-    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
-    return path;
-}
-#else
-
-const char * z1_presets_path(void) {
-    static char path[1024];
-
-    snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
-    return path;
-}
-#endif
-
-// slots past what was found are Init, and each is addressed to its own place
-static void fill_and_address(uint8_t singles[Z1_PRESETS][Z1_SINGLE_LENGTH], int found) {
-    for (int i = 0; i < Z1_PRESETS; i++) {
-        if (i >= found) {
-            z1_patch_init_single(singles[i]);
-        }
-        z1_patch_address(singles[i], i + 1);
-    }
-}
-
-// notes §6: in file order from A000; what is left over is Init
-int z1_presets_read_file(const char * path, uint8_t singles[Z1_PRESETS][Z1_SINGLE_LENGTH]) {
-    int count = z1_patch_read_file(path, singles, Z1_PRESETS);
-
-    fill_and_address(singles, count);
-    return count;
-}
-
-// notes §6: every .syx and .mid in the folder, in name order, one after the other
-int z1_presets_read_folder(const char * folder, uint8_t singles[Z1_PRESETS][Z1_SINGLE_LENGTH]) {
-    const char *    names[MAX_FOLDER_FILES];
-    int             files = 0, count = 0;
-    DIR *           dir = opendir(folder);
-    struct dirent * e;
-    char            path[2048];
-
-    if (dir == NULL) {
-        return 0;
-    }
-
-    while (((e = readdir(dir)) != NULL) && (files < MAX_FOLDER_FILES)) {
-        if (patch_file_name(e->d_name)) {
-            names[files++] = strdup(e->d_name);
-        }
-    }
-    closedir(dir);
-    qsort(names, (size_t)files, sizeof(names[0]), by_name);
-
-    for (int i = 0; i < files; i++) {
-        if ((names[i] != NULL) && (count < Z1_PRESETS)) {
-            snprintf(path, sizeof(path), "%s/%s", folder, names[i]);
-            count += z1_patch_read_file(path, &singles[count], Z1_PRESETS - count);
-        }
-        free((void *)names[i]);
-    }
-
-    fill_and_address(singles, count);
-    return count;
-}
-
 // ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
 
-static const char * (*gStartFolder)(void);
-static void         (*gChanged)(int bank, int to);
+const char * z1_presets_path(void) {
+    static char path[1024];
 
-static const char * start_folder(void) {
-    return (gStartFolder != NULL) ? gStartFolder() : z1_patch_sounds_folder();
+    return synthlib_plugin_presets_path("AllAlike Presets", "Z1Alike", PRESETS_FILE, path, sizeof(path));
 }
 
-static void banks_changed(int bank, int to) {
-    if (gChanged != NULL) {
-        gChanged(bank, to);
-    }
-}
+void z1_preset_label(int number, char * out, size_t len) {
+    char letters[8];
 
-static void init_single(uint8_t * out) {
-    z1_patch_init_single(out);
-}
-
-static void address_single(uint8_t * single, int number) {
-    z1_patch_address(single, number);
-}
-
-static void name_single(const uint8_t * single, char * out) {
-    z1_patch_name(single, out);
-}
-
-static int read_singles(const char * path, uint8_t * singles, int capacity) {
-    return z1_patch_read_file(path, (uint8_t(*)[Z1_SINGLE_LENGTH]) singles, capacity);
+    preset_banks_letters(((number - 1) / Z1_BANK_SIZE) + 1, letters, sizeof(letters));
+    snprintf(out, len, "%s%03d", letters, ((number - 1) % Z1_BANK_SIZE));   // the instrument counts from 000
 }
 
 tPresetBanks * z1_presets(void) {
@@ -827,57 +562,12 @@ tPresetBanks * z1_presets(void) {
             .maxBanks      = Z1_MAX_BANKS,
             .numberedBanks = false,
             .path          = z1_presets_path,
-            .initSingle    = init_single,
-            .address       = address_single,
-            .name          = name_single,
-            .readFile      = read_singles,
-            .startFolder   = start_folder,
-            .changed       = banks_changed,
+            .initSingle    = z1_patch_init_single,
+            .address       = z1_patch_address,
+            .name          = z1_patch_name,
+            .readFile      = z1_patch_read_file,
+            .label         = z1_preset_label,
         });
     }
     return pb;
-}
-
-void z1_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
-    gStartFolder = startFolder;
-    gChanged     = changed;
-}
-
-void z1_preset_label(int number, char * out, size_t len) {
-    char letters[8];
-
-    preset_banks_letters(((number - 1) / Z1_BANK_SIZE) + 1, letters, sizeof(letters));
-    snprintf(out, len, "%s%03d", letters, ((number - 1) % Z1_BANK_SIZE));   // the instrument counts from 000
-}
-
-int z1_presets_banks(void) {
-    return preset_banks_banks(z1_presets());
-}
-
-int z1_presets_count(void) {
-    return preset_banks_count(z1_presets());
-}
-
-bool z1_presets_refresh(void) {
-    return preset_banks_refresh(z1_presets());
-}
-
-const uint8_t * z1_presets_single(int number) {
-    return preset_banks_single(z1_presets(), number);
-}
-
-const char * z1_presets_name(int number) {
-    return preset_banks_name(z1_presets(), number);
-}
-
-bool z1_presets_store(int number, const uint8_t single[Z1_SINGLE_LENGTH]) {
-    return preset_banks_store(z1_presets(), number, single);
-}
-
-bool z1_presets_store_all(const uint8_t singles[][Z1_SINGLE_LENGTH], int count) {
-    return preset_banks_store_all(z1_presets(), (const uint8_t *)singles, count);
-}
-
-bool z1_presets_write_file(const char * path) {
-    return preset_banks_write_file(z1_presets(), path);
 }

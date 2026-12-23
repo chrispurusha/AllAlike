@@ -62,7 +62,7 @@ Every comparison starts from a known Single sent as SysEx into the edit buffer, 
 ## 5. The project's infrastructure (2026-10-26)
 
 As Pulse2Alike's: SynthLib beside it, `do-plugin` (VST3 and Audio Unit, universal, installed as built),
-`do-release` (a `.dmg` with the licences), `do-uncrustify`, the licence and `THIRD_PARTY.md`. The panel is
+AllAlike's `do-release`, `do-uncrustify`, the licence and `THIRD_PARTY.md`. The panel is
 Pulse2Alike's, driven by tables of pages and sections (`plugin/tiParams.c`), so it grows a section at a time as the
 engine does. See `findings.md` for the first build's checks.
 

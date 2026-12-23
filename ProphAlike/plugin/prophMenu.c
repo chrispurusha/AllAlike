@@ -25,161 +25,17 @@
 #include "synthlibVersion.h"
 #include "synthlibUpdate.h"
 #include "contextMenu.h"
-#include "bankBrowser.h"
-#include "presetBanks.h"
+#include "presetPanel.h"
 #include "alertDialog.h"
 
 #include "prophDraw.h"
-#include "prophHardware.h"
+#include "hardwareLinkMenu.h"
 #include "prophMenu.h"
 #include "synthlibPanelUi.h"
-#include "prophPatch.h"
-#include "prophPrefs.h"
 
 #define ITEM             (tRgb)RGB_GREY_3
 #define ITEM_DISABLED    (tRgb)RGB_GREY_5
 #define END_OF_MENU      (tMenuItem){NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL}
-
-// ---- File -------------------------------------------------------------------------------------------------
-
-static void action_open(int index) {
-    (void)index;
-    proph_draw_open_patch();
-}
-
-static void action_save(int index) {
-    (void)index;
-    proph_draw_save_patch(false);
-}
-
-static void action_save_as(int index) {
-    (void)index;
-    proph_draw_save_patch(true);
-}
-
-static void action_init(int index) {
-    (void)index;
-    proph_draw_init_patch();
-}
-
-static void action_rename(int index) {
-    (void)index;
-    proph_draw_rename();
-}
-
-static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[6];
-    bool             haveFile = proph_draw_has_patch_file();
-
-    items[0] = (tMenuItem){
-        "Open Patch...", ITEM, action_open, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "Save Patch", haveFile ? ITEM : ITEM_DISABLED, haveFile ? action_save : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// ---- Presets - notes §1 -----------------------------------------------------------------------------------
-
-static void action_load_preset(int index) {
-    (void)index;
-    proph_draw_load_preset_browser();
-}
-
-static void action_store(int index) {
-    (void)index;
-    proph_draw_store_preset(0);
-}
-
-static void action_store_to(int index) {
-    (void)index;
-    proph_draw_store_preset_browser();
-}
-
-static void action_revert(int index) {
-    (void)index;
-    proph_draw_revert_preset();
-}
-
-static void action_import(int index) {
-    proph_draw_import_presets(gContextMenu.items[index].param != 0);
-}
-
-static void action_export(int index) {
-    (void)index;
-    proph_draw_export_presets();
-}
-
-static void action_read_hardware(int index) {
-    (void)index;
-    proph_draw_read_hardware();
-}
-
-// notes §1a: after the last bank, from a file or every file in a folder (SynthLib presetBanks notes §7)
-static void action_add_banks(int index) {
-    preset_banks_add(proph_presets(), gContextMenu.items[index].param != 0);
-}
-
-static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[12];
-    uint32_t         bankColumns;
-    tMenuItem *      banks    = preset_banks_menu(proph_presets(), ITEM, ITEM_DISABLED, &bankColumns);
-    static char      storeLabel[32], revertLabel[40];
-    int              preset   = proph_draw_preset();
-    char             label[8] = "";
-
-    if (preset > 0) {
-        proph_preset_label(preset, label, sizeof(label));
-    }
-    snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
-    snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[0]  = (tMenuItem){
-        "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
-    };
-    items[1]  = (tMenuItem){
-        storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[2]  = (tMenuItem){
-        "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
-    };
-    items[3]  = (tMenuItem){
-        revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[4]  = (tMenuItem){
-        "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
-    };
-    items[5]  = (tMenuItem){
-        "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
-    };
-    items[6]  = (tMenuItem){
-        "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
-    };
-    items[7]  = (tMenuItem){
-        "Add Banks from File...", ITEM, action_add_banks, 0, NULL, 0, 0.0, NULL
-    };
-    items[8]  = (tMenuItem){
-        "Add Banks from Folder...", ITEM, action_add_banks, 1, NULL, 0, 0.0, NULL
-    };
-    items[9]  = (tMenuItem){
-        "Banks", ITEM, NULL, 0, banks, bankColumns, 0.0, NULL
-    };
-    items[10] = (tMenuItem){
-        "Read from Hardware...", ITEM, action_read_hardware, 0, NULL, 0, 0.0, NULL
-    };
-    items[11] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
 
 // ---- Help -------------------------------------------------------------------------------------------------
 
@@ -250,65 +106,12 @@ static void open_help_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-// ---- MIDI -------------------------------------------------------------------------------------------------
-
-static char gPortNames[PROPH_HARDWARE_MAX_PORTS][256];
-static char gPortLabels[PROPH_HARDWARE_MAX_PORTS][260];
-
-static void action_port(int index) {
-    proph_set_hw_port(gPortNames[gContextMenu.items[index].param]);
-    (void)proph_hardware_identify_start(proph_hw_port());   // hardware notes §4: the SysEx ID follows from the reply
-}
-
-static void open_midi_menu(tCoord anchor) {
-    static tMenuItem items[PROPH_HARDWARE_MAX_PORTS + 2];
-    int              count = 0;
-
-    for (int i = 0; i < proph_hardware_port_count(); i++) {
-        if (proph_hardware_port_name(i, gPortNames[count], sizeof(gPortNames[count]))) {
-            snprintf(gPortLabels[count], sizeof(gPortLabels[count]), "%s%s", (strcmp(gPortNames[count], proph_hw_port()) == 0) ? "* " : "", gPortNames[count]);
-            items[count] = (tMenuItem){
-                gPortLabels[count], ITEM, action_port, count, NULL, 0, 0.0, NULL
-            };
-            count++;
-        }
-    }
-
-    if (count == 0) {
-        items[count++] = (tMenuItem){
-            "No MIDI outputs", ITEM_DISABLED, NULL, 0, NULL, 0, 0.0, NULL
-        };
-    }
-    items[count] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// ---- Sort - notes §2: the order the preset browser lists in and Prev/Next step through ---------------------------
-
-static void action_sort(int index) {
-    bank_browser_set_sort_mode((int32_t)gContextMenu.items[index].param);
-}
-
-static void open_sort_menu(tCoord anchor) {
-    static tMenuItem items[3];
-    int32_t          mode = bank_browser_sort_mode();
-
-    items[0] = (tMenuItem){
-        (mode != 2) ? "* Bank / Location" : "Bank / Location", ITEM, action_sort, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        (mode == 2) ? "* A-Z" : "A-Z", ITEM, action_sort, 2, NULL, 0, 0.0, NULL
-    };
-    items[2] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
 static const tMenuBarItem gMenuBar[] = {
-    {"File",     open_file_menu                      },
-    {"Presets",  open_presets_menu                   },
-    {"Sort",     open_sort_menu                      },
+    {"File",     preset_panel_file_menu              },
+    {"Presets",  preset_panel_presets_menu           },
+    {"Sort",     preset_panel_sort_menu              },
     {"Controls", synthlib_panel_ui_open_controls_menu},
-    {"MIDI",     open_midi_menu                      },
+    {"MIDI",     hardware_link_port_menu             },
     {"Help",     open_help_menu                      },
     {NULL,       NULL                                },
 };

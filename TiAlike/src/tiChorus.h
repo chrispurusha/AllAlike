@@ -49,7 +49,7 @@ typedef struct {
     double z[2];
 } tTiChorusSection;
 
-// notes §26e: one microphone's side of the Rotary Speaker
+// tiEffects notes §26e: one microphone's side of the Rotary Speaker
 typedef struct {
     tTiChorusPole shelf, high;
     tTiChorusTap  direct, echo[5];

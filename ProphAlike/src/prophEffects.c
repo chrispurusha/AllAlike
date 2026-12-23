@@ -397,7 +397,7 @@ void proph_effects_process(tProphEffects * e, const tProphEffectsSound * s, cons
             }
         }
 
-        // voices notes §16
+        // notes §16
         double place   = 0.5 + ((64.0 - s->pan) / 128.0) + (panSwing * sin(2.0 * M_PI * e->panPhase));
 
         e->panPhase = fmod(e->panPhase + panStep, 1.0);

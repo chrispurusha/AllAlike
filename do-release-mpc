@@ -12,46 +12,36 @@
 
 set -e
 cd ${0:a:h}
-source ../SynthLib/tools/releaseLinux.zsh
+source ../SynthLib/tools/release.zsh
 
-RELEASE_PLATFORM=mpc
 release_begin AllAlike "$@"
 SDK=${${MPC_SDK:-../mpc-plugin-builder-sdk}:a}
 [[ -f $SDK/LICENSE ]] || release_error "no MPC plug-in SDK at $SDK (set MPC_SDK, or ALLALIKE_RELEASE_SKIP_MPC=1)"
 unset MPC_CONTENT    # a release carries nobody's bank
-OUT="$STAGE/$ARCHIVE"
 
 eval "$(sed -n '/^ALL=(/p' do-mpc)"                            # what the MPC runs
-eval "$(sed -n '/^PRODUCTS=(/,/^)/p' do-release)"              # name|the prefix of its version setting|its line
 LIST=""
 print "==> plug-ins for the MPC (32-bit + 64-bit ARM): ${ALL[*]}"
 
 for name in $ALL; do
-    entry=${${(M)PRODUCTS:#$name|*}[1]}
-    [[ -n $entry ]] || release_error "$name is in do-mpc but not in do-release"
-    rest=${entry#*|}
-
-    if ! env "${rest%%|*}_VERSION=$VERSION_CLEAN" ./do-mpc $name > "$STAGE/build.log" 2>&1; then
-        tail -25 "$STAGE/build.log" >&2
-        release_error "the MPC build of $name failed (log above)."
-    fi
+    entry=$(grep "^$name|" products.txt) || release_error "$name is in do-mpc but not in products.txt"
+    prefix=$(DO_PLUGIN_READ=1; source $name/do-plugin; print -r -- $PREFIX)
+    release_build env "${prefix}_VERSION=$VERSION_CLEAN" ./do-mpc $name
     folder="$name/build/mpc/Chris Purusha - VST - $name"
     slug=${(L)name}
     [[ $(file -b "$folder/VST/$slug-arm32.so") == *"ELF 32-bit"*ARM* ]] || release_error "$name has no 32-bit ARM build"
     [[ $(file -b "$folder/VST/$slug-arm64.so") == *"ELF 64-bit"*aarch64* ]] || release_error "$name has no 64-bit ARM build"
     grep -q -F "\"$VERSION_CLEAN\"" "$folder/plugin.json" || release_error "$name's plugin.json does not say $VERSION_CLEAN"
     [[ ! -e "$folder/Content" ]] || release_error "$name carries a Content folder, which a release must not"
-    mkdir -p "$OUT/VST2 Plugins"
-    cp -R "$folder" "$OUT/VST2 Plugins/"
-    LIST+="    $name: ${rest#*|}"$'\n'
+    mkdir -p "$RELEASE_DIR/VST2 Plugins"
+    cp -R "$folder" "$RELEASE_DIR/VST2 Plugins/"
+    LIST+="    $name: ${entry#*|}"$'\n'
 done
 
-cp LICENSE "$OUT/LICENSE.txt"
-mkdir -p "$OUT/Licences"
-cp $SDK/LICENSE "$OUT/Licences/MPC Plugin Builder SDK LICENSE.txt"
+cp LICENSE "$RELEASE_DIR/LICENSE.txt"
+release_licence $SDK/LICENSE "MPC Plugin Builder SDK LICENSE.txt"
 
-# CRLF, so Notepad on an older Windows shows it as lines
-sed $'s/$/\r/' > "$OUT/Read Me First.txt" <<EOF
+release_read_me <<EOF
 AllAlike $VERSION_CLEAN for the Akai MPC and Force (experimental)
 Plug-ins that run on the MPC itself, with no computer.
 
@@ -101,12 +91,7 @@ GPL version 3 - see LICENSE.txt. Source: https://github.com/chrispurusha/AllAlik
 Built with Akai's MPC Plugin Builder SDK (MIT, Copyright (c) 2026 inMusic Brands, Inc.); its licence is in the Licences
 folder. MPC and Akai Professional are trademarks of inMusic Brands, Inc., who have nothing to do with these plug-ins.
 
-Built from AllAlike $(git describe --always --dirty --abbrev=12) with SynthLib $SYNTHLIB_COMMIT
+Built from AllAlike $(git describe --always --dirty --abbrev=12)
 EOF
-
-ZIP="$DIST/$ARCHIVE.zip"
-mkdir -p "$DIST"
-rm -f "$ZIP"
-( cd "$OUT" && zip -qrX "$ZIP" . -x '*.DS_Store' )    # no enclosing folder: Extract All makes one
-print "\ndone: $ZIP ($(du -h "$ZIP" | cut -f1))"
-print "contents: VST2 Plugins/ (${#ALL} plug-ins), Read Me First.txt, LICENSE.txt, Licences/"
+release_pack "VST2 Plugins/ (${#ALL} plug-ins), Read Me First.txt, LICENSE.txt, Licences/"
+release_tag_hint

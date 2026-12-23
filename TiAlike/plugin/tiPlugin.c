@@ -38,8 +38,9 @@
 #include "tiParams.h"
 #include "synthlibCcIn.h"
 #include "tiHardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "tiPatch.h"
-#include "tiPrefs.h"
 #include "tiOsc.h"
 #include "tiUserTable.h"
 #include "tiArp.h"
@@ -107,7 +108,7 @@ typedef struct {
     uint8_t                base[TI_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char                   patchPath[1024];
     int                    patchIndex;             // its place in that file
-    int                    preset;                 // 1..ti_presets_count(), 0 none
+    int                    preset;                 // from 1, 0 none
     double                 presetsChecked;
     // notes §9: Link, on the editor's frame
     int                    hwLock;
@@ -119,6 +120,7 @@ typedef struct {
     double                 clipUntil;
     _Atomic bool           startPreset;  // notes §11
     _Atomic int            wantPreset;   // a program change waiting for the fade
+    _Atomic uint32_t       edits;        // notes §26: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool           clearEffects; // notes §12: a new sound starts with empty effects, the old one's echoes gone
     tSynthLibResampler     resampler;    // notes §13: only when the host runs at a rate the instrument does not
     tSynthLibResampler     resamplerR;
@@ -169,7 +171,7 @@ static void * ti_create(const tSynthLibPluginDesc * desc) {
     }
 
     synthlib_swap_fade_init(&t->fade);
-    ti_presets_refresh();
+    preset_banks_refresh(ti_presets());
     t->startPreset       = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
@@ -183,7 +185,9 @@ static void * ti_create(const tSynthLibPluginDesc * desc) {
     t->hostRate          = 48000.0;
     ti_voices_set_limit(&t->voices, voice_limit(t));
 #ifndef SYNTHLIB_NO_EDITOR
-    ti_prefs_init();
+    ti_hardware_init();
+    synthlib_panel_ui_prefs_init("TiAlike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("hardwarePort", "Virus TI (its own USB port)");
 #endif
     synthlib_log_line("created - TiAlike %s", TIA_VERSION_STRING);
     return t;
@@ -200,7 +204,7 @@ static void ti_destroy(void * inst) {
         ti_osc_user_table_free(t->retired[k]);
     }
 
-    ti_hardware_release(&((tTiPlugin *)inst)->hwLock);
+    hardware_link_release(&((tTiPlugin *)inst)->hwLock);
     synthlib_resample_free(&((tTiPlugin *)inst)->resampler);
     synthlib_resample_free(&((tTiPlugin *)inst)->resamplerR);
     synthlib_input_free(&((tTiPlugin *)inst)->input);
@@ -680,12 +684,29 @@ static double master_tune(double normalized) {
     return 12.0 * log2((420.0 + (normalized * 40.0)) / 440.0);
 }
 
+// notes §26
+#define EDIT_LIMIT         (1u)
+#define EDIT_ARITHMETIC    (2u)
+
+static void take_edits(tTiPlugin * t) {
+    uint32_t edits = atomic_exchange(&t->edits, 0u);
+
+    if ((edits & EDIT_LIMIT) != 0u) {
+        ti_voices_set_limit(&t->voices, voice_limit(t));
+    }
+
+    if ((edits & EDIT_ARITHMETIC) != 0u) {
+        ti_voices_set_fixed(&t->voices, t->values[kTiParamArithmetic] >= 0.5);
+    }
+}
+
 static void ti_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tTiPlugin * t        = (tTiPlugin *)inst;
 
     atomic_fetch_add(&t->blocks, 1u);
     ti_osc_set_user_tables(atomic_load(&t->userTable[0]), atomic_load(&t->userTable[1]));   // notes §15
+    take_edits(t);
     take_start_preset(t);
     take_program_change(t);
 
@@ -827,10 +848,10 @@ static bool tails(const tTiPlugin * t) {
 
 // notes §10: already on it, nothing happens, edits and all
 static void program_change(tTiPlugin * t, int program) {
-    int bank   = (int)lround(t->values[kTiParamBank] * 127.0) % ti_presets_banks();
+    int bank   = (int)lround(t->values[kTiParamBank] * 127.0) % preset_banks_banks(ti_presets());
     int number = (bank * TI_BANK_SIZE) + program + 1;
 
-    if ((number != t->preset) && (ti_presets_single(number)[0] == 0xF0)) {
+    if (number != t->preset) {
         atomic_store(&t->wantPreset, number);
 
         if (!tails(t)) {   // notes §19: with Tails, no fade - the old sound carries on beside the new
@@ -841,17 +862,23 @@ static void program_change(tTiPlugin * t, int program) {
 
 // notes §11
 static void take_start_preset(tTiPlugin * t) {
-    if (atomic_exchange(&t->startPreset, false) && (ti_presets_single(1)[0] == 0xF0)) {
-        ti_load_single(t, ti_presets_single(1), "", 0, 1);
+    uint8_t single[TI_SINGLE_LENGTH];
+
+    if (atomic_exchange(&t->startPreset, false) && preset_banks_copy(ti_presets(), 1, single)) {
+        ti_load_single(t, single, "", 0, 1);
     }
 }
 
 static void take_program_change(tTiPlugin * t) {
-    int number = atomic_load(&t->wantPreset);
+    uint8_t single[TI_SINGLE_LENGTH];
+    int     number = atomic_load(&t->wantPreset);
 
     if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
-        ti_load_single(t, ti_presets_single(number), "", 0, number);
+
+        if (preset_banks_copy(ti_presets(), number, single)) {
+            ti_load_single(t, single, "", 0, number);
+        }
         synthlib_swap_fade_end(&t->fade);
     }
 }
@@ -869,12 +896,12 @@ static void ti_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kTiParamVoiceLimit) {
-        ti_voices_set_limit(&t->voices, voice_limit(t));
+        atomic_fetch_or(&t->edits, EDIT_LIMIT);
     } else if (id == kTiParamProgram) {
         program_change(t, (int)lround(normalized * 127.0));
     } else if (id == kTiParamBank) {
     } else if (id == kTiParamArithmetic) {
-        ti_voices_set_fixed(&t->voices, normalized >= 0.5);
+        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if ((id >= kTiParamBend) && (id <= kTiParamSostenuto)) {
         ti_voices_control(&t->voices, (tTiControlId)(id - kTiParamBend), (id == kTiParamBend) ? ((2.0 * normalized) - 1.0) : normalized);
     } else if ((id >= kTiParamMpePressure) && (id <= kTiParamMpePressureLast)) {
@@ -994,9 +1021,9 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", (step != 0) ? "On" : "Off");
     } else if (id == kTiParamProgram) {   // notes §10: the stored sound the program change would load
         tTiPlugin * t    = (tTiPlugin *)inst;
-        int         bank = (t != NULL) ? ((int)lround(t->values[kTiParamBank] * 127.0) % ti_presets_banks()) : 0;
+        int         bank = (t != NULL) ? ((int)lround(t->values[kTiParamBank] * 127.0) % preset_banks_banks(ti_presets())) : 0;
 
-        snprintf(out, len, "%s", ti_presets_name((bank * TI_BANK_SIZE) + (int)step + 1));
+        snprintf(out, len, "%s", preset_banks_name(ti_presets(), (bank * TI_BANK_SIZE) + (int)step + 1));
     } else if (synthlib_panel_value_name(gTiPages, gTiPageCount, id, value, out, len)) {
         return true;
     } else {
@@ -1106,10 +1133,10 @@ static bool ti_store_preset(void * user, int number) {
 
     current_single(user, single);
 
-    if (!ti_presets_store(number, single)) {
+    if (!preset_banks_store(ti_presets(), number, single)) {
         return false;
     }
-    memcpy(t->base, ti_presets_single(number), TI_SINGLE_LENGTH);
+    memcpy(t->base, preset_banks_single(ti_presets(), number), TI_SINGLE_LENGTH);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -1172,8 +1199,8 @@ static bool preset_edited(tTiPlugin * t, void * user) {
     }
     current_values(user, values);
     memcpy(stored, values, sizeof(stored));
-    ti_patch_from_single(ti_presets_single(t->preset), stored);
-    ti_patch_name(ti_presets_single(t->preset), name);
+    ti_patch_from_single(preset_banks_single(ti_presets(), t->preset), stored);
+    ti_patch_name(preset_banks_single(ti_presets(), t->preset), name);
 
     for (uint32_t id = 0; id < kTiParamCount; id++) {
         if (sound_param(id) && (fabs(stored[id] - values[id]) > 1e-6)) {
@@ -1195,9 +1222,13 @@ static double now_seconds(void) {
 }
 
 static const tTiPatchHost gPatchHost = {
-    .load      = ti_load_faded, .save      = ti_save_patch, .storePreset = ti_store_preset, .init = ti_init_patch,
-    .name      = ti_sound_name, .rename    = ti_rename,
-    .loadTable = ti_load_table, .tableName = ti_table_name, .tablePath   = ti_table_path,
+    .sound     = {
+        .load = ti_load_faded, .save = ti_save_patch, .storePreset = ti_store_preset,
+        .init = ti_init_patch, .name = ti_sound_name, .rename      = ti_rename,
+    },
+    .loadTable = ti_load_table,
+    .tableName = ti_table_name,
+    .tablePath = ti_table_path,
 };
 
 static void ti_panel_init(void) {
@@ -1213,12 +1244,12 @@ static void ti_panel_init(void) {
 // notes §9: the instrument follows the sound; a few changed bytes go singly, anything more as the whole sound
 static void hardware_link(tTiPlugin * t, void * user) {
     if (synthlib_plugin_param_value(user, kTiParamHwLink) < 0.5) {
-        ti_hardware_release(&t->hwLock);
+        hardware_link_release(&t->hwLock);
         t->hwSent = false;
         return;
     }
 
-    if (!ti_hardware_claim(&t->hwLock)) {
+    if (!hardware_link_claim(&t->hwLock)) {
         return;
     }
     uint8_t single[TI_SINGLE_LENGTH];
@@ -1241,7 +1272,7 @@ static void hardware_link(tTiPlugin * t, void * user) {
             }
         }
     } else if ((now_seconds() - t->hwSentAt) >= LINK_SOUND_SECONDS) {
-        tTiHardwareResult r = ti_hardware_send_sound(single);
+        tHardwareResult r = ti_hardware_send_sound(single);
 
         t->hwSentAt = now_seconds();
         synthlib_log_line("Link: sound sent (result %d)", (int)r);
@@ -1267,11 +1298,11 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > ti_presets_count())) {
+    if ((number < 1) || (number > preset_banks_count(ti_presets()))) {
         return false;
     }
-    (void)ti_presets_refresh();
-    ti_load_faded(user, ti_presets_single(number), "", 0, number);
+    (void)preset_banks_refresh(ti_presets());
+    ti_load_faded(user, preset_banks_single(ti_presets(), number), "", 0, number);
     return true;
 }
 
@@ -1286,7 +1317,7 @@ static void ti_panel_sync(void * user) {
     synthlib_backdoor_poll("tialike", &gBackdoor, user);
     tTiPlugin * t = (tTiPlugin *)user;
 
-    ti_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&((tTiPlugin *)user)->clipped, false)) {
         ((tTiPlugin *)user)->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -1297,10 +1328,10 @@ static void ti_panel_sync(void * user) {
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
         t->presetsChecked = now_seconds();
-        (void)ti_presets_refresh();
+        (void)preset_banks_refresh(ti_presets());
     }
-    ti_draw_set_patch(t->patchPath, t->patchIndex);   // this instance's, every sync
-    ti_draw_set_preset(t->preset, preset_edited(t, user));
+    preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync
+    preset_panel_set_preset(t->preset, preset_edited(t, user));
 
     take_start_preset((tTiPlugin *)user);   // notes §11
 
@@ -1338,16 +1369,16 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "TiAlike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/TiAlike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = TIA_VERSION_STRING,
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = gInputs,
-    .numInputs          =                                         1,
+    .numInputs          =                                          1,
     .outputs            = gOutputs,
-    .numOutputs         =                                         1,
+    .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §23: the host tempo and song position
     .wantsBypass        = true,

@@ -119,7 +119,7 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
 - DC is taken out on the summed voices, not in each voice: a one-pole DC blocker on each side before the effects, y[n] = g (x[n] - x[n-1]) + p y[n-1] with p = 0.998058 at 44.1 kHz (a corner of 13.6 Hz) and g = (1 + p) / 2, the instrument's own coefficients; at other rates p is p^(44100 / rate). The oscillators' DC goes through the filters, as the instrument's words show (a synced saw at Osc 2 +7 holds -0.30 of its rms as DC there on both sides), and is gone on the summed bus. The old 15 Hz high pass ahead of the filters is gone (2026-12-06). Not yet certain: only checked at 44.1 kHz.
 - The Classic oscillators are emphasised before the filters (§7h).
 - The output is inverted against the oscillators.
-- Noise is white at Color 64, a low pass below it and a shelf away from the lows above it.
+- Noise is white at Color 64, a low pass below it and a high pass above it (§7i).
 
 
 Init Phase sets Osc 2's phase against Osc 1, value/128 of a cycle, and above 0 every note starts its oscillators from there, so a run of notes is identical from one to the next. The DC block and the emphasis start clean on such a note: a voice left to keep its own would bring back whatever DC its last note ended on, and a run of notes would drift. At 0 the oscillators run free, so two at the same pitch sit at a different phase on every note, and their sum and ring product change from note to note.
@@ -191,6 +191,20 @@ Not yet certain:
 - An extra pass the instrument makes on some blocks with Classic Osc 1 at Balance 0 is not understood.
 
 The emphasis does not explain all of the top end: above about note 100 the instrument's Classic saw is already darker before the emphasis (15 dB down at note 120 against note 48, where ours is flat). That is the oscillator's own band limit, open in the todo.
+
+## 7i. Noise Color
+With t = 1.5 (Color/128 - 1/2): above 64 a high pass at place t, below it a low pass at place t + 127/128 (tiTone notes
+§1) with a make-up gain, 8 times 1, 1, 0.40625, 0.203125, 0.125 over quarter steps of the place. The result is held to
+full scale. At every block of 64 samples the low pass starts again from b0/2 instead of where it had got to: the
+instrument loses the memory there, and it is heard, since a dark setting has not settled within a block.
+
+The noise is not plain random numbers either. It comes from adding along a ring of 64 words, each sum turned one bit
+to the left with its carry, and the filtered noise is written over the same ring - so the colour feeds back into the
+generator. Neighbouring samples then lean against each other (correlation -0.19 at Color 0, -0.14 at 32) and the lows
+come out 2 to 3 dB weaker than the same filter gives on white noise. Rebuilt word for word, 15552 samples at Color 0 and
+110 match the instrument's exactly. Ours stirs the first four words from the voice's own generator each block, so voices
+differ. Levels against Color 64 are within 0.3 dB of the instrument's at 44.1 and 48 kHz and 0.8 at 96 (they were up to
+4.7 dB loud at Color 0).
 
 ## 7a. Osc 2 Detune drifts
 Up to Detune 92 Osc 2's detune is not fixed: it is the dial's cents times (1 + 0.273 d), where d is a triangle of
@@ -436,7 +450,7 @@ Above Osc Volume 64 the drive sets two things across nine points: the gain into 
 
 Bit Reducer (8) rounds to a step set over nine points of drive: the step is 2 / (16384 n) in the instrument's units, n running 1/16, 1/32, 1/64, 1/128, 1/192, 1/256, 1/384, 1/512, 1/1024 and interpolated between, in n (1/step) as the table holds it. Its harmonics cannot be compared closely with reference renders (rounding a saw makes them depend on the exact level and phase), but its level can: a loud signal keeps its level whatever the step, and only a quiet one shows how coarse the step is. With Resonance high the filter's output is quiet, and at Osc Volume 125-127 the step passes it and the reference falls 15-25 dB (B120 Voltage, whose Osc 1 cut out for most of each note). Against reference renders at Resonance 0, 64, 96 and 110 and Osc Volume 100-127, the factor 2 is the best single one (1.75 and 2.25 both worse): within 0.8 dB at Resonance 0 and 0.3 dB at 64, and at 96 to Osc Volume 123. Above that the reference keeps a floor 47-50 dB down where ours rounds to silence; that floor is not modelled. The step had been half this (2026-12-06), so a quiet filter never fell silent at all.
 
-Low Pass and High Pass (11 and 13, and 12 and 14 with key follow) are bilinear one-poles: low pass y = q (x + x[-1]) + (1 - 2q) y[-1], high pass y = (1 - q)(x - x[-1]) + (1 - 2q) y[-1]. The corner moves over the digital filters' 32 third-octave points (tiFilter notes §1), from 19.7 Hz to 22969 Hz, q = t / (1 + t) with t = tan(pi f / rate) at each point and interpolated between them. The point is 31 x control, the control 1 - drive for low pass and drive for high pass, so low pass closes and high pass opens as Osc Volume rises above 64; key follow adds (note - 60) x 0.535 / 128, about half an octave of corner per octave of note. Against reference renders, a saw at Osc Volume 72-120 and notes 48 and 72: levels within 0.7 dB and harmonics within 1 dB where the oscillator itself agrees (median error 0.95 dB, was 2.9).
+Low Pass and High Pass (11 and 13, and 12 and 14 with key follow) are the one-pole of tiTone notes §1. The place is 1 - drive for the low pass and drive for the high pass, so low pass closes and high pass opens as Osc Volume rises above 64; key follow adds (note - 60) x 0.536133 / 128, about half an octave of corner per octave of note. Against reference renders, a saw at Osc Volume 72-120 and notes 48 and 72: levels within 0.7 dB and harmonics within 1 dB where the oscillator itself agrees.
 
 ## 17a. The Rectifier at a note's start
 The Rectifier's fold carries a constant offset, drive x (1 + 0.96 drive) x 0.638, there even in silence, and its DC

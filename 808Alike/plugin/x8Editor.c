@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "synthlibDefs.h"
+#include "synthlibUpdate.h"
 #include "synthlibVersion.h"
 #include "contextMenu.h"
 #include "alertDialog.h"
@@ -409,6 +410,15 @@ static void action_rand_help(int index) {   // notes §9
     show_alert("The Randomizer", dsg_help(2));
 }
 
+static void update_tick(void) {
+    SYNTHLIB_UPDATE_TICK("808Alike", "chrispurusha/AllAlike");
+}
+
+static void action_check_for_updates(int index) {
+    (void)index;
+    synthlib_update_check_now();
+}
+
 static void action_about(int index) {
     (void)index;
     SYNTHLIB_APP_INIT();
@@ -429,7 +439,7 @@ static void action_panel_tab_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[8];
+    static tMenuItem items[9];
 
     items[0] = (tMenuItem){
         "The Panel...", (tRgb)RGB_GREY_3, action_panel_help, 0, NULL, 0, 0.0, NULL
@@ -450,9 +460,12 @@ static void open_help_menu(tCoord anchor) {
         "The Randomizer...", (tRgb)RGB_GREY_3, action_rand_help, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
-        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+        "Check for Updates...", (tRgb)RGB_GREY_3, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[7] = (tMenuItem){
+        "About 808Alike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[8] = (tMenuItem){
         NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
     };
     open_context_menu(anchor, items, 0, 0.0);
@@ -478,6 +491,7 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .pages        = kPages,
     .pageCount    = COUNT(kPages),
     .menuBar      = kMenuBar,
+    .tick         = update_tick,
     .front        = &gX8FrontPanel,
     .frontPage    = X8_FRONT_PAGE,
     .hooks        = {

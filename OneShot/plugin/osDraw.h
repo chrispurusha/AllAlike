@@ -23,7 +23,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "osSample.h"
+#include "samplerSample.h"
 #include "meterView.h"
 
 #define OS_CANVAS_W    (860.0)   // notes §8
@@ -33,7 +33,7 @@
 // notes §14: each for one layer, 0..OS_LAYERS-1
 typedef struct {
     bool (*load)(void * user, int layer, const char * path, char * error, size_t errorLength); // a sample chosen
-    const tOsSample * (*sample)(void * user, int layer);                                       // the one loaded, or NULL; main thread
+    const tSamplerSample * (*sample)(void * user, int layer);                                  // the one loaded, or NULL; main thread
     const char * (*path)(void * user, int layer);                                              // its path, kept even when the file could not be read
     void (*audition)(void * user, int layer, bool stack);                                      // at its root key: that layer alone, or every layer the key reaches
     void (*auditionWhenMade)(void * user, int layer);                                          // the stack, once a preset's made layers are made
@@ -55,7 +55,7 @@ typedef struct {
     void (*setTab)(void * user, int tab);
     bool (*savePreset)(void * user, const char * path, char * error, size_t errorLength);      // osPreset notes
     bool (*loadPreset)(void * user, const char * path, char * error, size_t errorLength);      // every layer; false only when unreadable
-    double (*playhead)(void * user, int layer);                                                // osVoice notes §15: frames as played, -1 none
+    double (*playhead)(void * user, int layer);                                                // samplerVoice notes §15: frames as played, -1 none
 } tOsSampleHost;
 
 void os_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with OneShot's part added

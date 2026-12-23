@@ -3,17 +3,13 @@
 The panel's menu bar, modelled on SynthPatchLibEdit's, with only the items that make sense without the instrument
 connected (no Device, Backup or Restore; those talk to the hardware).
 
-- **File:** Open Patch..., Load Patch by Number, Save Patch (over the current file, after a confirm; disabled with
-  no file), Save Patch As... (suggests "NNN NAME.syx"), Init Patch..., Reload Patch Library (rescans the folder,
-  for a backup made while the plug-in is open).
+- **File, Presets, Sort:** SynthLib's presetPanel (§3).
 - **Controls:** dial drag direction (rotary is not offered yet: a drag hides and holds the pointer). Anomalies
   stays on the Global page only.
 - **Help:** About.
 
 ## 1. Load Patch by Number
-Three short levels (bank of 100, ten sounds, the sounds by name), so no level is wider or taller than the
-panel. It is rebuilt each time the File menu opens, so a save or a reload shows straight away. A number with no
-file in the library is greyed. The action reads the sound number from the item's param.
+(Removed.) The Load Preset browser took its place.
 
 ## 2. Help
 Five topics (Anomalies has its own since 2026-10-26), each one SynthLib alert (word-wrapped; the alert takes up to
@@ -22,8 +18,7 @@ panel, sounds and program changes, linking a Pulse 2, and the plug-in's own sett
 plug-in does now; the sounds topic changes with the presets file (design §7).
 
 ## 3. Presets
-Load Preset..., Store Preset to P012 (back to the one it came from), Store Preset to..., Revert to Stored P012, and
-import and export of all 500 (p2Draw notes §4, §10). Store and Revert are greyed with no preset.
+File, Presets and Sort are SynthLib's presetPanel (its notes §6).
 
 ## 4. Pulse 2
 What talks to the instrument: Send Sound to Pulse 2 (its edit buffer), Store Sound to Pulse 2 Slot... (one slot's
@@ -31,5 +26,4 @@ flash, P001-P499, after a confirm; p2Draw notes §13) and Backup Pulse 2 to Pres
 while one runs, and the other two disabled meanwhile. Restore Presets to Pulse 2 waits (CT).
 
 ## 5. Sort
-The preset browser's order as a top-level menu - Bank / Location, Category, A-Z - shared with the other Alikes
-through SynthLib (`bank_browser_sort_mode()`); Prev/Next follow it (p2Draw §15).
+presetPanel notes §3, §6.

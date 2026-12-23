@@ -5,6 +5,5 @@
 - Wavetables 30 and 31; the ROM's other versions (V5).
 - Two programs at once (groups A and B), the arpeggiator and sequencer.
 - Velocity to filter and loudness: our own scale (code-notes/wvControl.md section 6).
-- Not in `do-release` yet.
 - Starter presets: made before the filter and loudness were right; to be redone by ear.
-- Windows, Linux and MPC builds.
+- Windows and Linux: built, not yet run. No MPC build.

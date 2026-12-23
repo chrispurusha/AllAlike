@@ -146,7 +146,7 @@ enum {
     kVyParamMasterTune,
     kVyParamTranspose,
     kVyParamVoices,
-    kVyParamSameNote,   // notes §57: Stack or Piano, with Voices above 1
+    kVyParamSameNote,   // vyPlugin notes §57: Stack or Piano, with Voices above 1
     kVyParamControlX,   // the instrument's global CONTROL X: which CC is the CONTROL-X mod source
     kVyParamControlXIn, //   that controller's value, as it arrives
     kVyParamThump,      // the VCA's control leaking into the output (vyPlugin notes §43); appended, so nothing renumbers
@@ -192,12 +192,12 @@ enum {
     kVyParamReceiveCc,    // GLOBAL: the Voyager's panel controllers move the plug-in (vyPlugin notes §83); appended
     kVyParamCcIn,         //   controller 0's value as it arrives; one per controller, to 119
     kVyParamCcInLast = kVyParamCcIn + 119,
-    kVyParamFilterAPoles, // notes §84: the pole switches, 0-3 = 1-4 poles; appended
+    kVyParamFilterAPoles, // vyPlugin notes §84: the pole switches, 0-3 = 1-4 poles; appended
     kVyParamFilterBPoles,
-    kVyParamOsc3Wave,     // notes §85: osc 3's own continuous Wave; appended
-    kVyParamOsc3Keytrack, // notes §87: osc 3's KB Track and Freq Range switches; appended
+    kVyParamOsc3Wave,     // vyPlugin notes §85: osc 3's own continuous Wave; appended
+    kVyParamOsc3Keytrack, // vyPlugin notes §87: osc 3's KB Track and Freq Range switches; appended
     kVyParamOsc3Range,
-    kVyParamTouchX,       // notes §88: the Touch Surface - where each axis is, then each axis's settings; appended
+    kVyParamTouchX,       // vyPlugin notes §88: the Touch Surface - where each axis is, then each axis's settings; appended
     kVyParamTouchY,
     kVyParamTouchA,
     kVyParamTsxDest,
@@ -244,7 +244,7 @@ extern const tSynthLibParam gVyParams[kVyParamCount];
 extern const tVyPage        gVyPages[];
 extern const uint32_t       gVyPageCount;
 
-// notes §3: the instrument's 128 sound bytes (a sound dump's data), mapped onto the parameters
+// The instrument's 128 sound bytes (a sound dump's data), mapped onto the parameters
 #define VY_SOUND_BYTES          (128)
 #define VY_SOUND_BYTE_UNUSED    (0xFFFFFFFFu)
 #define VY_SOUND_NAME_OFFSET    (113)

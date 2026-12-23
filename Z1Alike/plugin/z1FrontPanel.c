@@ -582,6 +582,13 @@ static void turn(void * user, uint32_t id, double at) {
     }
 }
 
+// a dial that stays on the same program loads nothing
+static void load_other(int number) {
+    if (number != preset_panel_preset()) {
+        preset_panel_load(number);
+    }
+}
+
 // ---- The figures --------------------------------------------------------------------------------------------
 
 static void enter(void * user) {
@@ -589,7 +596,7 @@ static void enter(void * user) {
 
     if (gEntry[0] == '\0') {
         if (gSection < 0) {
-            z1_draw_load_preset_browser();
+            preset_panel_load_browser();
         }
         return;
     }
@@ -599,10 +606,10 @@ static void enter(void * user) {
 
         synthlib_front_panel_edit(user, id, (high > low) ? fmin(1.0, fmax(0.0, (atof(gEntry) - low) / (high - low))) : 0.0);
     } else if (gSection < 0) {
-        int bank = (z1_draw_preset() > 0) ? ((z1_draw_preset() - 1) / Z1_BANK_SIZE) : 0;
+        int bank = (preset_panel_preset() > 0) ? ((preset_panel_preset() - 1) / Z1_BANK_SIZE) : 0;
 
         if (atoi(gEntry) < Z1_BANK_SIZE) {
-            z1_draw_load_number((bank * Z1_BANK_SIZE) + atoi(gEntry) + 1);
+            load_other((bank * Z1_BANK_SIZE) + atoi(gEntry) + 1);
         }
     }
     gEntry[0] = '\0';
@@ -628,11 +635,11 @@ static void press_digit(void * user, char figure) {
 // ---- The buttons --------------------------------------------------------------------------------------------
 
 static void step_bank(int across) {
-    int number = (z1_draw_preset() > 0) ? (z1_draw_preset() - 1) : 0;
+    int number = (preset_panel_preset() > 0) ? (preset_panel_preset() - 1) : 0;
     int bank   = (number / Z1_BANK_SIZE) ^ across;
 
-    if (bank < z1_presets_banks()) {
-        z1_draw_load_number((bank * Z1_BANK_SIZE) + (number % Z1_BANK_SIZE) + 1);
+    if (bank < preset_banks_banks(z1_presets())) {
+        load_other((bank * Z1_BANK_SIZE) + (number % Z1_BANK_SIZE) + 1);
     }
 }
 
@@ -641,7 +648,7 @@ static void step_value(void * user, int way) {
         gEntry[0] = '\0';
         synthlib_front_panel_step(user, way);
     } else {
-        z1_draw_step_preset(way);
+        preset_panel_step(way);
     }
 }
 
@@ -699,7 +706,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             break;
 
         case kPressCompare:
-            z1_draw_compare();
+            preset_panel_compare();
             break;
 
         case kPressPageDown:
@@ -733,11 +740,11 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             break;
 
         case kPressWrite:
-            z1_draw_store_preset_browser();
+            preset_panel_store_browser();
             break;
 
         case kPressUtility:
-            z1_draw_init_patch();
+            preset_panel_init_sound();
             break;
 
         case kPressSign:
@@ -827,7 +834,7 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
     char label[24] = "";
 
     (void)user;
-    z1_draw_rest(label, lower, len);
+    preset_panel_rest(label, len, lower, len);
 
     if ((gEntry[0] != '\0') && (label[0] != '\0')) {
         snprintf(label + 1, sizeof(label) - 1, "%s_", gEntry);

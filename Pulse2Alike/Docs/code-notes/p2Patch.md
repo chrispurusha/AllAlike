@@ -5,13 +5,10 @@
 parameters in its own order (`gP2SoundBytes` maps each onto a plug-in parameter). Bytes 113-126 are the name.
 
 ## 2. The presets
-P001-P500 live in one file, `~/Library/Application Support/Pulse2Alike/presets.syx` beside the prefs (design §7):
-500 sound dumps back to back, slot n at byte (n - 1) x 137, so the file is itself a valid multi-message `.syx`.
-It is read once per process into a cache that a program change reads, so a program change does no file access.
-Every slot always holds a sound: one the file does not have (no file, a short one, or bytes that are not a sound
-dump) is INIT, as an empty slot on the instrument is. Reading never writes the file; the first store creates it.
-Single sounds still come and go as their own `.syx` files (File menu); `p2_patch_sounds_folder()` is only where the
-file browser starts.
+P001-P500 live in one file, `~/Library/Application Support/Pulse2Alike/presets.syx` beside the prefs (design §7), held by SynthLib's
+presetBanks as one bank of 500. The file is a valid multi-message `.syx`, each sound addressed to its slot. A slot it has no sound for
+is INIT, and with no file one of 500 INITs is made. Single sounds come and go as their own `.syx` files (File menu);
+`p2_patch_sounds_folder()` is only where the file browser starts.
 
 ## 3. Program numbers
 100 sounds to a bank: bank select mod 5, programs above 99 clamped (findings, "program change").
@@ -24,35 +21,21 @@ against the library: 406 of 407 files write back byte for byte. P500 holds 119 i
 that parameter's range, and is written clamped.
 
 ## 5. The cache is a seqlock per slot
-The main thread writes a slot (a save into the library, Reload Patch Library), and the audio thread reads it on
-a program change. Each slot has a generation, odd while it is being written. The reader copies the dump and keeps
-the copy only if the generation was even and unchanged: no lock, and no torn sound.
+presetBanks notes §2: the audio thread takes a copy of one sound, with no lock and no file access.
 
 ## 6. The presets file, written through
 A slot's dump is addressed to it: bytes 5-6 are (n - 1) as two 7-bit bytes, as the instrument numbers a slot in
-its own dumps (P206 is `01 4D`, P500 is `03 73`), checksum recomputed. A store puts the dump in the cache and then
-rewrites that slot's 137 bytes in place in the file (`pwrite`); if the file is missing or not 68,500 bytes, the
-whole cache is written instead, through a temporary file renamed over it, so a failed write never leaves half a
-file. Every store and every read notes the file's modification time; `p2_presets_refresh()` re-reads the file when
-that time has moved, which is how one instance sees another process's store. Within a process the cache is shared,
-so every instance sees a store at once. INIT is every parameter at its default, named INIT, device byte 00. With
-no presets file, the first read makes one of the 500 INITs.
+its own dumps (P206 is `01 4D`, P500 is `03 73`), checksum recomputed. INIT is every parameter at its default, named INIT, device byte 00.
 
-A dump carries no voice count, so `voices.txt` beside `presets.syx` holds one: a line `NNN V` for each of the 500,
-and a preset with no line (a hand-edited file) is 1. With no file, one is made with every preset at 1. A store writes the
-instance's Voices with the dump; an import or a backup puts every preset back to 1. Loading a preset - on the panel
-or by program change - sets Voices from it, so a preset never stored with more plays one voice. A host project
-restores its own Voices, as it does the rest of the sound. The counts are cached beside the dumps (atomic bytes, so
-the audio thread's program change reads them) and re-read when the file's modification time moves.
+A dump carries no voice count, so `voices.txt` beside `presets.syx` holds one for each preset (presetBanks notes §9). A store writes the
+instance's Voices with the dump; an import or a backup puts every preset back to 1. Loading a preset - on the panel or by program change - sets
+Voices from it, so a preset never stored with more plays one voice. A host project restores its own Voices, as it does the rest of
+the sound.
 
 ## 7. Import and export
-A `.syx` file of any length is read dump by dump: each goes to the slot it is addressed to, or, when it is
-addressed to the edit buffer (`7F 00`), to the slot after the last one placed. Bytes that are not a sound dump are
-skipped one at a time until one starts. A folder is read as `NNN Name.syx` files, NNN the slot - the format of the
-instrument's backup in `iCloud Drive/Patches/Pulse2` and of an export. Either way the slots with no sound become
-INIT, and nothing is stored until the panel's confirm. Exporting writes the 500 as one file, or as 500 `NNN Name.syx`
-files with the name's trailing spaces dropped and `/` and `:` made `-`. Checked: the 407-sound library imported,
-exported as a file and as a folder and re-imported, identical each way (2026-10-23).
+Each sound of a `.syx` goes to the slot it is addressed to, the first to claim it, or, when it is addressed to the edit buffer
+(`7F 00`), to the slot after the last one placed. In a folder, `NNN Name.syx` goes to slot NNN - the format of the instrument's backup in `iCloud Drive/Patches/Pulse2` and of an export.
+Slots with no sound become INIT. Exporting writes the 500 as one file, or as 500 `NNN Name.syx` files.
 
 ## 8. P500, the random sound generator (2026-11-06)
 On the instrument P500 is not a stored sound: recalling it makes a new random one, named RANDOM (six recalls
@@ -70,4 +53,3 @@ already showing does nothing, as §20 of p2Plugin has it). p2_random_sound makes
 Both recalls (a program change on the audio thread, the Presets menu on the main thread) go through it; the dump
 it made is the sound's base for a save and for the edited mark (P500* only once edited). The slot's stored INIT
 is never played.
-

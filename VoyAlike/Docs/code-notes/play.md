@@ -1,6 +1,6 @@
 # play.c - notes
 
-The playing half of the EXT IN rig. `tone` (G2-Edit) plays one sine; this plays any designed signal: a sweep,
+The playing half of the EXT IN rig. `tone` (G2Alike) plays one sine; this plays any designed signal: a sweep,
 noise, a multitone. Same AUHAL approach as `tone`, at the device's own rate and channel count, silent on
 every channel not named.
 

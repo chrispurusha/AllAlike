@@ -20,7 +20,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
-| PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument, not in the releases | One program per instance |
+| PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument | One program per instance |
 | 101Alike, 303Alike, 808Alike, 909Alike | Alpha plug-ins since 2026-12-21: circuit voices simulated from the service notes; step sequencers and randomizers of our own, presets, meters | - |
 
 ## Across all of them

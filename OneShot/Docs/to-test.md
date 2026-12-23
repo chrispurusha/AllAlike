@@ -10,7 +10,7 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Space and the arrow keys reach the panel in Live (a host may take them for its own transport)
 - Envelope by ear: AHR on a long sample (Hold and Release shortening it, the curve's tail), Gate cutting AHR short, AHDSR with Gate, Attack on a hit
 - The envelope drawn on the waveform follows every dial; Hold at its top reads Inf and leaves the sample whole
-- By ear, hats and cymbals in a 48 kHz project and pitched up: no grit (the interpolator, osResample notes)
+- By ear, hats and cymbals in a 48 kHz project and pitched up: no grit (the interpolator, samplerResample notes)
 - Automating Decay, Sustain and the curves while notes sound: no clicks
 - Reset in Live: every control back to default, the sample kept, and Live's Undo brings the settings back
 - Pan and Volume automated fast in Live: no zipper
@@ -45,7 +45,7 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Windows (x64 and arm64, `tools/do-windows-plugin OneShot` from AllAlike): loads in a host, the panel draws (font), Load and Prev/Next with Windows paths, stretching
 - Panel buttons (2026-11-14, SynthLib buttonPress.h §1): Prev/Next/Load/Reset, tabs, Mute, Clear, 2x Oversample and the toggles light while held and act on the release, and not at all when released off the button; Play still sounds at the press
 - Shift-drag a dial: a quarter of the movement, in each dial mode but Rotary
-- Normalise (11-16, osSample notes §7): 0% by default; turning it up grows the waveform and the corner shows the gain and the most there is; at 100% the peak is at full scale and it goes no further
+- Normalise (11-16, samplerSample notes §7): 0% by default; turning it up grows the waveform and the corner shows the gain and the most there is; at 100% the peak is at full scale and it goes no further
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): Off buttons dimmed in their section's colour, not grey; OUTPUT sage, PLAY rose; greyed controls still read as unavailable
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Tails (Controls > Tails): with it on, hold a long note and step to the next sample - the old note should release under the new one rather than fade at once; saved with the project (osPlugin notes §12)
@@ -65,9 +65,8 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Precision 32-bit sweeps the Classic body in float (osBody notes §13): it should sound the same as 64-bit
 - 2x Oversample Linear / Min Phase: the host's latency 0 with Min Phase (Live's plug-in delay readout), 23 frames with Linear while a layer saturates; by ear the same
 - Drum source (BUILT 2026-12-15, osParams notes §17): Source's list on each tab picks Drum; the 808 kick plays at its own pitch on any key with Key Track off; Accent, Tune, Tone, Decay and Level remake it; a Body save still opens as Body
-- Drum Sweep and Sweep Time (BUILT 2026-12-15, osDrum notes §6): the default 808 kick should drop like the original's in its first 100 ms; Sweep 0 a steady pitch
 - Preset Load... button beside < Preset / Preset >; with Play on Load on, stepping or loading a preset plays its stack once (Drum/Body layers wait to be made) (12-15)
-- Drum page: Model, Tune, Sweep, Time, then Accent, Decay, Tone, Level together in orange; the 808 kick's attack click, Decay curve and Tune by capacitors - listen against the reference (12-15)
+- Drum page (rebuilt 2026-12-23, osDrum notes): 808 and 909 kicks from 808Alike's and 909Alike's circuits; Model swaps the page; Gain; CIRCUIT's parts and BOARD; Sweep and Time as percentages; an older save still sounds near what it was; how quickly a dragged dial is heard (a render is 0.07-0.3 s)
 - New panel layout (12-15): presets, Play, Auto-play, scope and meters on the top row; the shown layer's sample row under the tabs (only Reset on Drum/Body); four rows of sections on every page; CLIP lamp; scope and meters while playing, in a host
 - File > Init Preset... (12-15): every layer empty, controls and Global at defaults, preset named Init; File menu now Init / Load / Save Preset / Load Sample only
 - Drum/Body "Rendering..." indicator while the sample is made (12-15), e.g. dragging Decay on a Drum layer
@@ -78,3 +77,4 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - Stretch, Sync and Protect on real kits, now stretched by SynthLib's own stretcher (2026-12-22): x0.5 to x4 by ear; the same in UltraAlike
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
+- Drum strikes (12-23): a kick played soft to hard sounds struck, not turned down; no step in level between velocities; the 909's repeats differ slightly; LC Vel / HC Vel with the filter on

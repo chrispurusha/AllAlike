@@ -52,7 +52,7 @@ typedef struct {
     bool   started;
 } tTiOscPoints;
 
-int ti_osc_points_per_cycle(double frequency);
+int ti_osc_points_per_cycle(double frequency, double rate);
 double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment);
 // notes §9: Osc 2 synced to Osc 1, made on Osc 1's points; Osc 1's phase and increment, then Osc 2's
 double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase, double slaveIncrement, double restart);

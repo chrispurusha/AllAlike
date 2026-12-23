@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "vyParams.h"
+#include "presetBanks.h"
 
 // A sound dump's bytes to normalized parameter values (parameters a sound does not carry keep theirs) and the
 // sound's name. False if it is not a VoyAlike sound; vy_patch_load_file also reads a Voyager's single or Panel Dump.
@@ -48,7 +49,7 @@ void vy_patch_to_syx(const double normalized[kVyParamCount], const uint8_t * bas
 bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]);
 int vy_patch_param_byte(uint32_t paramId, double normalized);   // its sound byte (= its CC value), -1 if none
 
-// notes §2, §6: the presets - P001..P500 in one file, read once into a cache that program changes read
+// notes §2, §6: the presets - the slots in one file, in SynthLib's presetBanks, over the Voyager's own
 #define VY_PATCH_SLOTS          (128)      // vyVoyager notes §1: the Voyager's one bank, 1-128
 #define VY_PRESET_VOICES_MAX    (32)       // the Voices parameter's range
 #define VY_ADDED_BANKS          (15)       // notes §11: banks 2-16, read only
@@ -56,27 +57,18 @@ int vy_patch_param_byte(uint32_t paramId, double normalized);   // its sound byt
 
 const char * vy_patch_sounds_folder(void);                 // where single .syx files are looked for first
 const char * vy_presets_path(void);
-const char * vy_presets_voices_path(void);                 // notes §6: each preset's voice count, beside the presets
-void vy_presets_make_folder(void);
 int vy_patch_file_number(const char * path);               // "NNN Name.syx" in any folder -> NNN, else 0
 void vy_patch_address(uint8_t dump[VY_DUMP_LENGTH], int number);
 void vy_patch_init_dump(int number, uint8_t dump[VY_DUMP_LENGTH]);
-void vy_presets_load(void);                                                                              // once per process
-bool vy_presets_refresh(void);                                                                           // main thread: re-read if the file changed; true if so
-bool vy_presets_store(int number, const uint8_t dump[VY_DUMP_LENGTH], int voices);                       // main thread; false if not written
-bool vy_presets_store_all(const uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]);
+tPresetBanks * vy_presets(void);                           // the slots; any thread, read once before it is first given out
 
-bool vy_patch_cached(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]);   // audio thread
+// notes §10: a preset as it plays - the slot's, the Voyager's own where nothing is stored, or an added bank's
+bool vy_presets_values(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]); // any thread, at full resolution
 void vy_presets_dump(int number, uint8_t dump[VY_DUMP_LENGTH]);                                            // main thread
-bool vy_presets_values(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]); // main thread
 const char * vy_presets_name(int number);                                                                  // main thread
-int vy_presets_voices(int number);                                                                         // any thread: 1 unless stored with more
-int vy_presets_read_file(const char * path, uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]);                // notes §7
-int vy_presets_read_folder(const char * folder, uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]);
-bool vy_presets_write_file(const char * path);
-int vy_presets_write_folder(const char * folder);          // files written, of 500
+uint8_t vy_presets_category(int number);                                                                   // main thread
 int vy_patch_program_number(int bank, int program);
-int vy_presets_count(void);                                // 128 for each bank, the Voyager's own and those added
-void vy_preset_label(int number, char * out, size_t len);  // "P012", or "3:012" in an added bank
+int vy_presets_count(void);                                                                                // 128 for each bank, the Voyager's own and those added
+void vy_preset_label(int number, char * out, size_t len);                                                  // "P012", or "3:012" in an added bank
 
 #endif // __P2_PATCH_H__

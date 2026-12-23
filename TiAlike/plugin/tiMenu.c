@@ -26,176 +26,17 @@
 #include "synthlibUpdate.h"
 #include "contextMenu.h"
 #include "alertDialog.h"
-#include "bankBrowser.h"
-#include "presetBanks.h"
+#include "presetPanel.h"
 
 #include "tiDraw.h"
+#include "hardwareLinkMenu.h"
 #include "tiHardware.h"
-#include "tiPrefs.h"
 #include "tiMenu.h"
 #include "synthlibPanelUi.h"
-#include "tiPatch.h"
-#include "tiPrefs.h"
 
 #define ITEM             (tRgb)RGB_GREY_3
 #define ITEM_DISABLED    (tRgb)RGB_GREY_5
 #define END_OF_MENU      (tMenuItem){NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL}
-
-// ---- File -------------------------------------------------------------------------------------------------
-
-static void action_open(int index) {
-    (void)index;
-    ti_draw_open_patch();
-}
-
-static void action_save(int index) {
-    (void)index;
-    ti_draw_save_patch(false);
-}
-
-static void action_save_as(int index) {
-    (void)index;
-    ti_draw_save_patch(true);
-}
-
-static void action_init(int index) {
-    (void)index;
-    ti_draw_init_patch();
-}
-
-static void action_rename(int index) {
-    (void)index;
-    ti_draw_rename();
-}
-
-static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[6];
-    bool             haveFile = ti_draw_has_patch_file();
-
-    items[0] = (tMenuItem){
-        "Open Patch...", ITEM, action_open, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "Save Patch", haveFile ? ITEM : ITEM_DISABLED, haveFile ? action_save : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// ---- Presets - notes §1 -----------------------------------------------------------------------------------
-
-static void action_load_preset(int index) {
-    (void)index;
-    ti_draw_load_preset_browser();
-}
-
-static void action_store(int index) {
-    (void)index;
-    ti_draw_store_preset(0);
-}
-
-static void action_store_to(int index) {
-    (void)index;
-    ti_draw_store_preset_browser();
-}
-
-static void action_revert(int index) {
-    (void)index;
-    ti_draw_revert_preset();
-}
-
-static void action_import(int index) {
-    ti_draw_import_presets(gContextMenu.items[index].param != 0);
-}
-
-static void action_export(int index) {
-    (void)index;
-    ti_draw_export_presets();
-}
-
-// notes §1a: after the last bank, from a file or every file in a folder (SynthLib presetBanks notes §7)
-static void action_add_banks(int index) {
-    preset_banks_add(ti_presets(), gContextMenu.items[index].param != 0);
-}
-
-static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[11];
-    uint32_t         bankColumns;
-    tMenuItem *      banks    = preset_banks_menu(ti_presets(), ITEM, ITEM_DISABLED, &bankColumns);
-    static char      storeLabel[32], revertLabel[40];
-    int              preset   = ti_draw_preset();
-    char             label[8] = "";
-
-    if (preset > 0) {
-        ti_preset_label(preset, label, sizeof(label));
-    }
-    snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
-    snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[0]  = (tMenuItem){
-        "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
-    };
-    items[1]  = (tMenuItem){
-        storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[2]  = (tMenuItem){
-        "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
-    };
-    items[3]  = (tMenuItem){
-        revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[4]  = (tMenuItem){
-        "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
-    };
-    items[5]  = (tMenuItem){
-        "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
-    };
-    items[6]  = (tMenuItem){
-        "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
-    };
-    items[7]  = (tMenuItem){
-        "Add Banks from File...", ITEM, action_add_banks, 0, NULL, 0, 0.0, NULL
-    };
-    items[8]  = (tMenuItem){
-        "Add Banks from Folder...", ITEM, action_add_banks, 1, NULL, 0, 0.0, NULL
-    };
-    items[9]  = (tMenuItem){
-        "Banks", ITEM, NULL, 0, banks, bankColumns, 0.0, NULL
-    };
-    items[10] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// ---- Sort - notes §3: the order the preset browser lists in and Prev/Next step through -------------------------
-
-static void action_sort(int index) {
-    bank_browser_set_sort_mode((int32_t)gContextMenu.items[index].param);
-}
-
-static void open_sort_menu(tCoord anchor) {
-    static tMenuItem         items[4];
-    static const char *const kLabels[3][2] = {
-        {"Bank / Location", "* Bank / Location"}, {"Category", "* Category"}, {"A-Z", "* A-Z"}
-    };
-    int32_t                  mode          = bank_browser_sort_mode();
-
-    for (int i = 0; i < 3; i++) {
-        items[i] = (tMenuItem){
-            kLabels[i][mode == i], ITEM, action_sort, (uint32_t)i, NULL, 0, 0.0, NULL
-        };
-    }
-
-    items[3] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
 
 // ---- Wavetable - notes §4: a user wavetable for each oscillator; Prev/Next are beside its Wave on the panel ---
 
@@ -268,8 +109,6 @@ static void action_help_panel(int index) {
     show_alert("The Panel",
                "The tabs along the top choose a page: OSC, TABLES, FILTER, AMP, ENV, LFO, the matrix (MOD 1-3, MOD 4-6), "
                "DRIVE, MOD FX, EFFECTS, ARP, PANEL and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
-               "PANEL is the instrument's front panel. EDIT opens a section's menu in the display, < PARAMETERS > turns its "
-               "pages, the VALUE knobs change what it shows, and EXIT closes it. Dimmed controls are not in this plug-in.\n\n"
                "Dials: drag to turn, with Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -279,6 +118,15 @@ static void action_help_panel(int index) {
                "The CLIP lamp lights when the output reaches full scale.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/tialike-log; the log is /tmp/tialike.log. Remove the "
                "first file to stop it.");
+}
+
+static void action_help_panel_tab(int index) {
+    (void)index;
+    show_alert("The PANEL Tab",
+               "PANEL is the instrument's front panel.\n\n"
+               "EDIT opens a section's menu in the display, < PARAMETERS > turns its pages, the VALUE knobs change what it "
+               "shows, and EXIT closes it.\n\n"
+               "Dimmed controls are not in this plug-in.");
 }
 
 static void action_help_patches(int index) {
@@ -359,76 +207,44 @@ static void action_help_hardware(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[8];
+    static tMenuItem items[9];
 
     items[0] = (tMenuItem){
         "The Panel...", ITEM, action_help_panel, 0, NULL, 0, 0.0, NULL
     };
     items[1] = (tMenuItem){
-        "Patches and Presets...", ITEM, action_help_patches, 0, NULL, 0, 0.0, NULL
+        "The PANEL Tab...", ITEM, action_help_panel_tab, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "User Wavetables...", ITEM, action_help_tables, 0, NULL, 0, 0.0, NULL
+        "Patches and Presets...", ITEM, action_help_patches, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
-        "Global Settings...", ITEM, action_help_global, 0, NULL, 0, 0.0, NULL
+        "User Wavetables...", ITEM, action_help_tables, 0, NULL, 0, 0.0, NULL
     };
     items[4] = (tMenuItem){
-        "The Virus TI...", ITEM, action_help_hardware, 0, NULL, 0, 0.0, NULL
+        "Global Settings...", ITEM, action_help_global, 0, NULL, 0, 0.0, NULL
     };
     items[5] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+        "The Virus TI...", ITEM, action_help_hardware, 0, NULL, 0, 0.0, NULL
     };
     items[6] = (tMenuItem){
+        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
+    };
+    items[7] = (tMenuItem){
         "About TiAlike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
     };
-    items[7] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// ---- MIDI: where Link sends (tiHardware notes §1) ------------------------------------------------------------
-
-static char gPortNames[TI_HARDWARE_MAX_PORTS][256];
-static char gPortLabels[TI_HARDWARE_MAX_PORTS][260];
-static char gDefaultLabel[64];
-
-static void action_port(int index) {
-    int i = (int)gContextMenu.items[index].param;
-
-    ti_set_hw_port((i < 0) ? "" : gPortNames[i]);
-}
-
-static void open_midi_menu(tCoord anchor) {
-    static tMenuItem items[TI_HARDWARE_MAX_PORTS + 3];
-    int              count = 0, ports = 0;
-
-    snprintf(gDefaultLabel, sizeof(gDefaultLabel), "%sVirus TI (its own USB port)", (ti_hw_port()[0] == '\0') ? "* " : "");
-    items[count++] = (tMenuItem){
-        gDefaultLabel, ITEM, action_port, (uint32_t)-1, NULL, 0, 0.0, NULL
-    };
-
-    for (int i = 0; i < ti_hardware_port_count(); i++) {
-        if (ti_hardware_port_name(i, gPortNames[ports], sizeof(gPortNames[ports]))) {
-            snprintf(gPortLabels[ports], sizeof(gPortLabels[ports]), "%s%s", (strcmp(gPortNames[ports], ti_hw_port()) == 0) ? "* " : "", gPortNames[ports]);
-            items[count++] = (tMenuItem){
-                gPortLabels[ports], ITEM, action_port, (uint32_t)ports, NULL, 0, 0.0, NULL
-            };
-            ports++;
-        }
-    }
-
-    items[count]   = END_OF_MENU;
+    items[8] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
 static const tMenuBarItem gMenuBar[] = {
-    {"File",      open_file_menu                      },
-    {"Presets",   open_presets_menu                   },
-    {"Sort",      open_sort_menu                      },
+    {"File",      preset_panel_file_menu              },
+    {"Presets",   preset_panel_presets_menu           },
+    {"Sort",      preset_panel_sort_menu              },
     {"Wavetable", open_table_menu                     },
     {"Virus TI",  open_hardware_menu                  },
     {"Controls",  synthlib_panel_ui_open_controls_menu},
-    {"MIDI",      open_midi_menu                      },
+    {"MIDI",      hardware_link_port_menu             },
     {"Help",      open_help_menu                      },
     {NULL,        NULL                                },
 };

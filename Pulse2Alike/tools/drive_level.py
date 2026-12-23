@@ -2,6 +2,7 @@
 # The drive's output level against its input level: the instrument's (drive_sweep/, each FUZZ or TUBE take against
 # the NONE take at the same osc level and note) beside the engine's drive model run on that same NONE take.
 # p2Drive notes §4-5. usage: drive_level.py [curve 1=TUBE 2=FUZZ] [note 48/72/84] [loss: none|out|ceiling]
+# Notes: Docs/code-notes/p2Drive.md - "# notes §k" refers there.
 import os, sys
 
 import numpy as np

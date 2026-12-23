@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "envelopeView.h"
+#include "presetPanel.h"
 #include "synthlibTap.h"
 #include "synthlibPanelUi.h"
 
@@ -52,44 +53,21 @@ void ti_draw_set_mouse(double x, double y);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
-    // a Single chosen: from a file (path, its index there) or a preset (path "", preset 1..TI_PRESETS)
-    void (*load)(void * user, const uint8_t * single, const char * path, int index, int preset);
-    bool (*save)(void * user, const char * path);               // the sound as it is now; false if not written
-    bool (*storePreset)(void * user, int number);               // the same, into a preset
-    void (*init)(void * user);                                  // every sound parameter to its default
-    const char * (*name)(void * user);
-    void (*rename)(void * user, const char * name);             // notes §10: an edited name, on commit
+    tPresetPanelHost sound;                                     // SynthLib's presetPanel: files, presets and the name
     bool (*loadTable)(void * user, int osc, const char * path); // notes §16: a user wavetable for Osc 1 (0) or 2 (1)
     const char * (*tableName)(void * user, int osc);            // "" none loaded
     const char * (*tablePath)(void * user, int osc);
 } tTiPatchHost;
 
-void ti_draw_set_host(const tTiPatchHost * host);     // static storage
-void ti_draw_set_user(void * user);
-void ti_draw_set_patch(const char * path, int index); // this instance's file and its place in it; "" none
-void ti_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none
+void ti_draw_set_host(const tTiPatchHost * host); // static storage
 
-void ti_draw_open_patch(void);
-bool ti_draw_has_patch_file(void);               // a file of one Single, which Save may overwrite
-void ti_draw_save_patch(bool chooseFile);        // false: over the current file, after a confirm
-void ti_draw_init_patch(void);
-void ti_draw_rename(void);                       // the File menu: edit the name, as a press on it does
-int ti_draw_preset(void);
-void ti_draw_load_preset_browser(void);          // notes §11: SynthLib's bank browser, A-D of 128
-void ti_draw_store_preset_browser(void);
-void ti_draw_store_preset(int number);           // 0: back to the preset it came from; confirmed first
-void ti_draw_revert_preset(void);
-void ti_draw_import_presets(bool folder);        // notes §12: all 512, after a confirm
-void ti_draw_export_presets(void);
-void ti_draw_read_hardware(bool all);            // notes §14: A-D, or every bank A-W; then the import's confirm
-void ti_draw_write_hardware(int bank);           // notes §14: a RAM bank 1-4 from the presets, after a confirm
+void ti_draw_read_hardware(bool all);             // notes §14: A-D, or every bank A-W; then the import's confirm
+void ti_draw_write_hardware(int bank);            // notes §14: a RAM bank 1-4 from the presets, after a confirm
 void ti_draw_transfer_tick(void);
-void ti_draw_load_table(int osc);                // notes §16: a file browser; the file's folder is then the one
-void ti_draw_step_table(int osc, int direction); // the next (+1) or previous (-1) table file in that folder, wrapping                   // on the editor's frame
+void ti_draw_load_table(int osc);                 // notes §16: a file browser; the file's folder is then the one
+void ti_draw_step_table(int osc, int direction);  // the next (+1) or previous (-1) table file in that folder, wrapping                   // on the editor's frame
 
 // for the front panel, tiFrontPanel.c
-void ti_draw_step_preset(int direction);
-void ti_draw_step_bank(int direction);
 void ti_draw_rest(void * user, char * upper, char * lower, size_t len);
 
 #endif // __TI_DRAW_H__

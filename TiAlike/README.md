@@ -6,7 +6,7 @@ One instance plays one Single: patches are loaded per instance, with an adjustab
 is no Multi or performance mode. Each section of the engine is reproduced by measurement and checked against
 reference renders sample by sample (see [`Docs/design.md`](Docs/design.md)).
 
-**Beta.** A loaded Single plays through every oscillator model (Classic, HyperSaw, Wavetable, Wave PWM, Grain and Formant), Osc 3, sub, noise, ring, sync and FM, both filters (the analog modes included), the envelopes, three LFOs, the matrix, unison, the mono modes and the arpeggiator, then Distortion, the Filter Bank, Character, Phaser, Chorus, Delay (Classic, Tape and Pattern), Reverb and the EQ, in stereo; pressure as channel, poly or MPE; Smooth Mode. Each oscillator can also play a wavetable of your own, loaded from a PPG, Serum-style or Waldorf file, and a Global switch turns anti-aliasing off for the instrument's own aliasing. Maths FIXED plays the envelopes in the instrument's own arithmetic (the filter's biquad is in it always). Presets: Singles from `.syx` and `.mid`, 23 banks and any added after them, Link, and reading banks from a Virus TI (writing them is built, not yet tried). A side-chain brings audio in: through the voices with or without a key, as an FM source, into the filter as an envelope follower, through the vocoder, or cut into slices by the Atomizer. Not yet: Multi mode, soft knobs, Arp>Matrix (it plays the keys as held), and most Character types (fixed curves for now). What is built but still being matched to the instrument is in [`Docs/todo.md`](Docs/todo.md).
+A loaded Single plays through every oscillator model (Classic, HyperSaw, Wavetable, Wave PWM, Grain and Formant), Osc 3, sub, noise, ring, sync and FM, both filters (the analog modes included), the envelopes, three LFOs, the matrix, unison, the mono modes and the arpeggiator, then Distortion, the Filter Bank, Character, Phaser, Chorus, Delay (Classic, Tape and Pattern), Reverb and the EQ, in stereo; pressure as channel, poly or MPE; Smooth Mode. Each oscillator can also play a wavetable of your own, loaded from a PPG, Serum-style or Waldorf file, and a Global switch turns anti-aliasing off for the instrument's own aliasing. Maths FIXED plays the envelopes in the instrument's own arithmetic (the filter's biquad is in it always). Presets: Singles from `.syx` and `.mid`, 23 banks and any added after them, Link, and reading banks from a Virus TI (writing them is built, not yet tried). A side-chain brings audio in: through the voices with or without a key, as an FM source, into the filter as an envelope follower, through the vocoder, or cut into slices by the Atomizer. Not yet: Multi mode, soft knobs, Arp>Matrix (it plays the keys as held), and most Character types (fixed curves for now). What is built but still being matched to the instrument is in [`Docs/todo.md`](Docs/todo.md).
 
 ## Relationship to the sibling projects
 
@@ -41,10 +41,7 @@ them:
 
 ## Releasing
 
-    ./do-release beta             # beta / patch / minor / major / final bump the newest TiAlike-V* tag
-
-Builds both plug-ins (universal, ad-hoc signed) into a `.dmg` on the Desktop with a `Read Me First.txt`, the licence
-and the third-party licences. It never tags: it prints the `git tag` command to run once the `.dmg` has been checked.
+Released with the other plug-ins by AllAlike's `./do-release` (see [`../README.md`](../README.md)).
 
 ## Licence
 

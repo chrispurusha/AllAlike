@@ -51,42 +51,19 @@ changes: a drag still moves the parameter itself, from where it is. Nothing here
 
 
 ## 9. The patch bar
-`< Prev`, `Next >`, `Load...` and the name, as Pulse2Alike's. Prev and Next step through the presets (§11). Load...
-opens the Load Preset browser (§11), as Presets > Load Preset... does. Opening a file is the File menu's: SynthLib's
-file browser on a `.syx` or `.mid`; one Single loads at once; several open the bank browser on that file, in banks of
-128, to choose one. Beside the name: the preset (`A012`, `A012*` once edited), or the file and the Single's place in it
-(`My Bank 12/128`), the file's name cut to what fits before the panel's right margin.
-
-The file's Singles are read when it is opened and kept until another file is. The instance's file and place are set
-on every frame, so that setter reads nothing: it would replace the Singles the bank browser is choosing from with
-the current file's.
-
-Save Patch (over the current file) is offered only for a file holding one Single; saving over a bank would write one
-Single in place of it. Save Patch As always writes a one-Single `.syx`.
+SynthLib's presetPanel (its notes §1, §2), given this instrument's words and calls in `gPresetPanel`.
 
 ## 10. The name
-Ten characters, edited in place: a click starts it, Return or a click elsewhere keeps it, Escape drops it. Either
-case, as a Single's name is.
-
-The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
-Patch... starts the same edit, for a host where the panel is awkward to click into.
-
-Drawn as a button, grey with black text like the tabs, wide enough for ten W's (the widest capital) - the longest
-name a Single holds; it lightens while being edited.
+The bar's name field (presetPanel notes §1): as many characters as a sound's name holds, in either case.
 
 ## 11. Presets
-A001-W128 and any added banks through SynthLib's bank browser, banks of 128 (tiPatch notes §5, §6a). Prev/Next wrap through all of them in the
-order the browser lists them under the Sort menu (SynthLib bankBrowser.cpp notes §11, the same sort as the list); from
-no preset, Next is the first in that order and Prev the last. Store always confirms, naming what the slot holds; Revert loads the stored preset again.
+A001-W128 and any added banks, through presetPanel (its notes §3).
 
 ## 12. Import and export
-Import replaces all the presets after a confirm naming how many were found (tiPatch notes §6). Export writes them all as one
-`.syx`, which Import reads back.
+presetPanel notes §4; where the sounds go is tiPatch notes §6.
 
 ## 12a. Adding, moving and removing banks (2026-12-11)
-Add Banks and the Banks flyout are SynthLib's presetBanks (its notes §7). The editor gives it the folder to open and
-follows a move or a removal with its current preset (`banks_changed`), so Store and Revert still mean the preset it
-came from; removing the bank it came from leaves it on no preset.
+SynthLib's presetBanks (its notes §7); presetPanel keeps the current preset in step.
 
 ## 13. Names that follow the model
 An oscillator's Wave byte is a wave in the Classic and HyperSaw models and a wavetable in the others, so its control carries both lists and shows the one its model selects. The lists end at their last name, which is what sets the length of the menu.

@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import p2rig
 from osc_analyse import read
 
-TONE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'G2-Edit', 'tools', 'tone')
+TONE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'G2Alike', 'tools', 'tone')
 RATE = 192000
 LEVELS = (-30, -20, -10)
 HOLD_S = 2.0

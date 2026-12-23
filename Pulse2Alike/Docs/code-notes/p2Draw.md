@@ -30,20 +30,10 @@ open in columns of 8 rows (the 32 modulation targets as 4 columns), so a long li
 the lower row instead of scrolling.
 
 ## 4. Presets: Prev, Next, the label
-`< Prev` and `Next >` step through P001-P500 and wrap at both ends, as the instrument's own buttons do; from a sound
-opened as a numbered file (`004 Name.syx`) they step from its number; from any other (Init, an unnumbered file)
-Next goes to P001 and Prev to P500. `Load...` opens the Load Preset browser, as Presets > Load Preset... does.
-A single `.syx` is opened from the File menu, in SynthLib's in-window file browser, starting in the current file's
-folder or `iCloud Drive/Patches/Pulse2`. Both browsers are modal and drawn last; while one is open every press,
-release, hover and scroll is its own.
+SynthLib's presetPanel (its notes §1-§3), one numbered list of 500; the instrument's banks of 100 matter only to program changes (p2Patch
+notes §3). From a numbered file (`004 Name.syx`) Prev and Next step from its number.
 
-After the name: the preset (`P012`, grey; `P012*`, white, once edited - p2Plugin notes §48), or the file's name
-when the sound came from a file, cut to what fits before the panel's right margin. Load Preset... and Store Preset to... choose the slot in SynthLib's bank browser,
-as SynthPatchLibEdit and G2Alike choose a bank location: 500 named rows numbered 1-500, sortable A-Z. They go in unbanked (bank 0, SynthLib bankBrowser.cpp notes §9);
-the instrument's banks of 100 matter only to program changes (p2Patch notes §3). A store is
-always confirmed, naming what the slot holds now; so is Revert.
-
-The browsers also sort by category: each sound's CLASS, its last sound byte, under the 20 names the instrument
+The browsers sort by category: each sound's CLASS, its last sound byte, under the 20 names the instrument
 shows for it (ARP, ATMO, BASS, DRUM, FX, KEYS, LEAD, MONO, PAD, PERC, POLY, SEQ, DUB, LUSH, STRG, PLUK, WIND, NOIS,
 EXFX, INIT). The factory presets use 0-13. A value past the list is shown as INIT.
 
@@ -55,16 +45,8 @@ on the RELEASE (contextMenu acts on mouse-up), which is why p2_draw_release retu
 value menu is chosen there too. Keys come from SynthLib's panel view once a click has given it the keyboard.
 
 ## 6. The name field
-The sound's name, beside Prev/Next/Load, edited in place as SynthPatchLibEdit edits a program name: a click starts it,
-Return or a click elsewhere keeps it, Escape drops it. Typing is upper-cased and stops at 14 characters, which
-is the dump's name field and how the instrument's own sounds are named. The name goes to a file only at the
-next save. The file the sound came from is shown greyed after it.
-
-The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
-Patch... starts the same edit, for a host where the panel is awkward to click into.
-
-It is drawn as a button, grey with black text like the tabs, wide enough for 14 W's (the widest capital), the
-longest name the dump can hold; it lightens while being edited.
+The bar's name field (presetPanel notes §1): capitals, up to 14 characters, as the instrument's own sounds are named. It reaches a file
+only at the next save.
 
 ## 7. The arpeggiator's steps
 Below the ARP page's dials, the 16 steps, each three cells: its Event and Time (lists) and Glide (a toggle). A
@@ -85,9 +67,7 @@ sweep the siblings use). The panel view asks at each grab which kind of drag it 
 synthlibPanelView notes §12).
 
 ## 10. Import and export
-Presets > Import from File/Folder reads the sounds (p2Patch notes §7) and asks before replacing all 500, saying how
-many it found and that the rest become INIT; nothing is written unless confirmed. Export writes the 500 as they
-are, and reports only a failure.
+presetPanel notes §4; where the sounds go is p2Patch notes §7.
 
 ## 11. Backup progress
 Pulse 2 > Backup Pulse 2 to Presets... asks first (all 500 replaced; nothing on the instrument changes), then shows
@@ -115,9 +95,7 @@ start by `p2_draw_set_default()`), through the host like any edit, so it can be 
 not grab the dial. As OneShot's (osDraw notes §10), added across the Alikes 2026-11-14.
 
 ## 15. Prev/Next in the Sort menu's order
-Prev/Next step through P001-P500 in the order the Sort menu sets (Bank / Location, Category by each sound's CLASS,
-or A-Z; SynthLib's `bank_browser_sorted_order()`, as TiAlike, Sn2Alike and Nl3Alike), wrapping. From a numbered file
-they start from its number; from any other sound Next is the first in that order and Prev the last.
+presetPanel notes §3.
 
 ## 16. Shift for fine adjustment
 With Shift held, dragging a dial moves it a quarter as far for the same distance - the same on the Mac and Windows

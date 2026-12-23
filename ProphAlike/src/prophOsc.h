@@ -30,7 +30,7 @@ typedef enum {
     eTiOscShapes
 } tProphOscShape;
 
-// notes §4: fills PROPH_EDGE_POINTS values
+// prophEdge notes §4: fills PROPH_EDGE_POINTS values
 void proph_edge_build(double * edge);
 
 // notes §2: the edge table's stretch for a note's increment (cycles of -1..1 a sample) and a Soften of 0..127

@@ -27,7 +27,6 @@
 
 #include "sn2Draw.h"
 #include "synthlibPanelUi.h"
-#include "synthlibNameField.h"
 #include "sn2Hardware.h"
 #include "sn2FrontPanel.h"
 #include "sn2Params.h"
@@ -46,14 +45,12 @@
 #include "inputState.h"
 #include "fileBrowser.h"
 #include "bankBrowser.h"
-#include "presetBanks.h"
-#include "alertDialog.h"
+#include "presetPanel.h"
 #include "menuBar.h"
 #include "synthlibPopups.h"
 
 #include "sn2Menu.h"
 #include "sn2Patch.h"
-#include "sn2Prefs.h"
 
 #define gValue                    synthlib_panel_ui_values() // the panel holds the host's values
 
@@ -61,47 +58,22 @@
 #include <GLFW/glfw3.h>           // the key constants SynthLib's popups speak
 
 #if defined (_WIN32)
-#define FONT_PATH            alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#define FONT_PATH      alike_font_path()              // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #elif defined (__linux__)
-#define FONT_PATH            alike_font_path()        // tools/linux/alikeLinux.c: Arial, or Liberation Sans
+#define FONT_PATH      alike_font_path()              // tools/linux/alikeLinux.c: Arial, or Liberation Sans
 #else
-#define FONT_PATH            "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH      "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
 
-#define MARGIN_X             (16.0)
-#define TITLE_Y              (30.0)          // below the menu bar
-#define TAB_Y                (58.0)
-#define PAGE_Y               (90.0)
-#define PATCH_BAR_X          (300.0)
-#define PATCH_BUTTON_H       (14.0)
-#define PATCH_BUTTON_GAP     (6.0)
-#define NAME_FIELD_SIZING    "WWWWWWWWWW"        // SN2_SINGLE_NAME_LENGTH of the widest capital
-#define PRESET_COUNT_TEXT    "1536"
+#define MARGIN_X       (16.0)
+#define TITLE_Y        (30.0)                // below the menu bar
+#define TAB_Y          (58.0)
+#define PAGE_Y         (90.0)
+#define PATCH_BAR_X    (300.0)
 
-// notes §9: the patch bar
 static const tSn2PatchHost * gHost;
-static void *                gUser;
-static char                  gPatchPath[1024];
-static int                   gPatchIndex;
-static int                   gPreset;
-static bool                  gPresetEdited;
-static tRectangle            gPrevRect, gNextRect, gLoadRect;
-
-// notes §1 (SynthLib buttonPress.h): lit while held, acts on the release
-static tRectangle draw_held_button(const tRectangle * rect, const char * text, tRgb colour) {
-    return draw_button(mainArea, *rect, text, synthlib_button_held(rect) ? synthlib_button_held_colour(colour) : colour);
-}
-static bool                  gLinkBusy;
-
-// notes §9: the Singles of the file the sound came from, read again only when the file changes
-static uint8_t               gSingles[SN2_MAX_SINGLES][SN2_SINGLE_LENGTH];
-static int                   gSingleCount;
-static char                  gSinglesPath[1024];
-
-// notes §10: the sound's name, edited in place as Pulse2Alike's is
-static tSynthLibNameField    gName;
-
 static bool                  gClip;
+static bool                  gLinkBusy;
 
 // notes §18: the voices before the effects, for the oscilloscope and a meter, and what leaves the plug-in
 static const tSynthLibTap *  gTapVoices;
@@ -164,231 +136,32 @@ void sn2_draw_set_link_busy(bool busy) {
     gLinkBusy = busy;
 }
 
-// ---- Singles - notes §9 -----------------------------------------------------------------------------------
+// ---- Presets - notes §9: SynthLib's presetPanel does the work, this says what a sound is here --------------
 
-static const char * browser_start(void);
-static void banks_changed(int bank, int to);
+static uint8_t device(void) {
+    return (uint8_t)lround(gValue[kSn2ParamHwChannel] * 15.0);
+}
+
+static const tPresetPanelReader gReader      = {
+    .device   = device,
+    .expected =                                                                                 1424,
+    .silent   = "Nothing came back. Check the MIDI port, the Channel, and that MIDI runs both ways.",
+};
+
+static const tPresetPanelDesc   gPresetPanel = {
+    .banks        = sn2_presets,
+    .sound        = "Single",
+    .place        = ", from A000",
+    .soundsFolder = sn2_patch_sounds_folder,
+    .canvasWidth  = SN2_CANVAS_W,
+    .canvasHeight = SN2_CANVAS_H,
+    .top          = TITLE_Y,
+    .reader       = &gReader,
+};
 
 void sn2_draw_set_host(const tSn2PatchHost * host) {
     gHost = host;
-    sn2_presets_set_hooks(browser_start, banks_changed);
-}
-
-void sn2_draw_set_user(void * user) {
-    gUser = user;
-}
-
-static void read_singles(const char * path) {
-    if (strcmp(path, gSinglesPath) != 0) {
-        snprintf(gSinglesPath, sizeof(gSinglesPath), "%s", path);
-        gSingleCount = (path[0] != '\0') ? sn2_patch_read_file(path, gSingles, SN2_MAX_SINGLES) : 0;
-    }
-}
-
-// notes §9: no reading here - it runs every frame, while the bank browser may be choosing from another file
-void sn2_draw_set_patch(const char * path, int index) {
-    snprintf(gPatchPath, sizeof(gPatchPath), "%s", (path != NULL) ? path : "");
-    gPatchIndex = index;
-}
-
-static const char * host_name(void) {
-    return ((gHost != NULL) && (gUser != NULL)) ? gHost->name(gUser) : "";
-}
-
-static void load_single(int index) {
-    if ((gHost != NULL) && (gUser != NULL) && (index >= 0) && (index < gSingleCount)) {
-        gHost->load(gUser, gSingles[index], gSinglesPath, index, 0);
-        snprintf(gPatchPath, sizeof(gPatchPath), "%s", gSinglesPath);
-        gPatchIndex = index;
-        gPreset     = 0;   // a file is not a preset until it is stored to one
-    }
-}
-
-static tBankBrowserItem gSingleItems[SN2_MAX_SINGLES];
-static char             gSingleNames[SN2_MAX_SINGLES][SN2_SINGLE_NAME_LENGTH + 8];
-
-static void on_single_chosen(bool confirmed, uint32_t bank1Indexed, uint32_t location1Indexed) {
-    if (confirmed) {
-        load_single((int)(((bank1Indexed - 1) * SN2_BANK_SIZE) + (location1Indexed - 1)));
-    }
-}
-
-// notes §9: a file of several Singles opens SynthLib's bank browser, in banks of 128
-static void choose_single(void) {
-    char name[SN2_SINGLE_NAME_LENGTH + 1];
-
-    for (int i = 0; i < gSingleCount; i++) {
-        sn2_patch_name(gSingles[i], name);
-        snprintf(gSingleNames[i], sizeof(gSingleNames[0]), "%03d %s", (i % SN2_BANK_SIZE) + 1, name);
-        gSingleItems[i] = (tBankBrowserItem){
-            gSingleNames[i], 0, (uint32_t)((i / SN2_BANK_SIZE) + 1), (uint32_t)((i % SN2_BANK_SIZE) + 1)
-        };
-    }
-
-    open_bank_browser("Load Single", strrchr(gSinglesPath, '/') + 1, "Load", gSingleItems, (uint32_t)gSingleCount, NULL, 0, on_single_chosen);
-}
-
-static void open_file(const char * path) {
-    static char message[1200];
-
-    read_singles(path);
-
-    if (gSingleCount == 0) {
-        snprintf(message, sizeof(message), "No Singles found in %s", path);
-        show_alert("Open Patch", message);
-        gSinglesPath[0] = '\0';
-    } else if (gSingleCount == 1) {
-        load_single(0);
-    } else {
-        choose_single();
-    }
-}
-
-static void on_file_chosen(const char * path) {
-    if ((path != NULL) && (path[0] != '\0')) {
-        open_file(path);
-    }
-}
-
-static const char * browser_start(void) {
-    static char folder[1024];
-
-    snprintf(folder, sizeof(folder), "%s", gPatchPath);
-    char *      slash = strrchr(folder, '/');
-
-    if (slash != NULL) {
-        *slash = '\0';
-        return folder;
-    }
-    return sn2_patch_sounds_folder();
-}
-
-void sn2_draw_open_patch(void) {
-    set_file_browser_start_directory_provider(browser_start);
-    open_file_browser_read(on_file_chosen);
-}
-
-bool sn2_draw_has_patch_file(void) {
-    read_singles(gPatchPath);
-    return (strchr(gPatchPath, '/') != NULL) && (gSingleCount == 1);
-}
-
-static void save_to(const char * path) {
-    char failed[1400];
-
-    if ((gHost != NULL) && gHost->save(gUser, path)) {
-        gSinglesPath[0] = '\0';   // its bytes changed
-        sn2_draw_set_patch(path, 0);
-        gPreset         = 0;
-        return;
-    }
-    snprintf(failed, sizeof(failed), "Could not write %s", path);
-    show_alert("Save Patch", failed);
-}
-
-static void on_save_chosen(const char * path) {
-    char   full[1100];
-    size_t n;
-
-    if ((path == NULL) || (path[0] == '\0')) {
-        return;
-    }
-    snprintf(full, sizeof(full), "%s", path);
-    n = strlen(full);
-
-    if (((n < 4) || (strcasecmp(full + n - 4, ".syx") != 0)) && (n + 4 < sizeof(full))) {
-        strcat(full, ".syx");
-    }
-    save_to(full);
-}
-
-static void on_overwrite_confirmed(bool confirmed) {
-    if (confirmed) {
-        save_to(gPatchPath);
-    }
-}
-
-void sn2_draw_save_patch(bool chooseFile) {
-    static char message[1200];
-    static char suggested[64];
-
-    if (!chooseFile && sn2_draw_has_patch_file()) {
-        snprintf(message, sizeof(message), "Overwrite \"%s\" with the sound as it is now?", strrchr(gPatchPath, '/') + 1);
-        show_confirm("Save Patch", message, "Save", on_overwrite_confirmed);
-        return;
-    }
-    snprintf(suggested, sizeof(suggested), "%s.syx", (host_name()[0] != '\0') ? host_name() : "Untitled");
-    set_file_browser_start_directory_provider(browser_start);
-    open_file_browser_write(on_save_chosen, suggested);
-}
-
-static void on_init_confirmed(bool confirmed) {
-    if (confirmed && (gHost != NULL)) {
-        gHost->init(gUser);
-        sn2_draw_set_patch("", 0);
-    }
-}
-
-void sn2_draw_init_patch(void) {
-    show_confirm("Init Patch", "Set every sound parameter to its default? No file is changed.", "Init", on_init_confirmed);
-}
-
-// ---- the presets - notes §11 ------------------------------------------------------------------------------
-
-void sn2_draw_set_preset(int number, bool edited) {
-    gPreset       = number;
-    gPresetEdited = edited;
-}
-
-int sn2_draw_preset(void) {
-    return gPreset;
-}
-
-static void load_preset(int number) {
-    if ((gHost != NULL) && (gUser != NULL) && (number >= 1) && (number <= sn2_presets_count())) {
-        (void)sn2_presets_refresh();
-        gHost->load(gUser, sn2_presets_single(number), "", 0, number);
-        gPreset       = number;
-        gPresetEdited = false;
-        sn2_draw_set_patch("", 0);
-    }
-}
-
-static tBankBrowserItem gSlotItems[SN2_MAX_PRESETS];
-static void fill_slot_items(void);
-
-// notes §11: Prev/Next step through the presets in the order the browser lists them under the Sort menu, and wrap;
-// from no preset, Next is the first and Prev the last
-static void step_patch(int direction) {
-    static uint32_t order[SN2_MAX_PRESETS];
-    int             at   = -1;
-
-    fill_slot_items();
-    bank_browser_sorted_order(gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, bank_browser_sort_mode(), order);
-
-    for (int i = 0; (i < sn2_presets_count()) && (gPreset != 0); i++) {
-        if ((int)order[i] == (gPreset - 1)) {
-            at = i;
-            break;
-        }
-    }
-
-    int             next = (at < 0) ? ((direction > 0) ? 0 : (sn2_presets_count() - 1)) : ((((at + direction) % sn2_presets_count()) + sn2_presets_count()) % sn2_presets_count());
-
-    load_preset((int)order[next] + 1);
-}
-
-// the front panel's own buttons and display - sn2FrontPanel.c
-void sn2_draw_step_preset(int direction) {
-    step_patch(direction);
-}
-
-void sn2_draw_step_bank(int direction) {
-    int count = sn2_presets_count();
-
-    if (count > 0) {
-        load_preset(((((gPreset > 0) ? (gPreset - 1) : 0) + (direction * SN2_BANK_SIZE) + count) % count) + 1);
-    }
+    preset_panel_init(&gPresetPanel, &host->sound);
 }
 
 bool sn2_draw_clip(void) {
@@ -397,378 +170,11 @@ bool sn2_draw_clip(void) {
 
 void sn2_draw_rest(void * user, char * upper, char * lower, size_t len) {
     (void)user;
-    char label[12] = "";
-
-    if (gPreset > 0) {
-        sn2_preset_label(gPreset, label, sizeof(label));
-    }
-    snprintf(upper, len, "%s%s%s", label, (label[0] != '\0') ? "  " : "", host_name());
-    snprintf(lower, len, "%s", ((gPreset > 0) && gPresetEdited) ? "Program, edited" : "Program");
-}
-
-static int gStoreTo;
-
-static void on_store_confirmed(bool confirmed) {
-    char failed[1200];
-
-    if (!confirmed || (gHost == NULL) || (gUser == NULL)) {
-        return;
-    }
-
-    if (gHost->storePreset(gUser, gStoreTo)) {
-        gPreset       = gStoreTo;
-        gPresetEdited = false;
-        sn2_draw_set_patch("", 0);
-        return;
-    }
-    snprintf(failed, sizeof(failed), "Could not write %s", sn2_presets_path());
-    show_alert("Store Preset", failed);
-}
-
-// notes §11: always confirmed, naming what the slot holds now
-void sn2_draw_store_preset(int number) {
-    static char message[160];
-    char        label[8];
-
-    gStoreTo = (number > 0) ? number : gPreset;
-
-    if ((gStoreTo < 1) || (gStoreTo > sn2_presets_count())) {
-        return;
-    }
-    (void)sn2_presets_refresh();
-    sn2_preset_label(gStoreTo, label, sizeof(label));
-    snprintf(message, sizeof(message), "Store \"%s\" to %s, replacing \"%s\"?", host_name(), label, sn2_presets_name(gStoreTo));
-    show_confirm("Store Preset", message, "Store", on_store_confirmed);
-}
-
-static char gSlotNames[SN2_MAX_PRESETS][SN2_SINGLE_NAME_LENGTH + 8];
-
-static void fill_slot_items(void) {
-    (void)sn2_presets_refresh();
-
-    for (int n = 1; n <= sn2_presets_count(); n++) {
-        snprintf(gSlotNames[n - 1], sizeof(gSlotNames[0]), "%s", sn2_presets_name(n));   // the browser shows the slot
-        gSlotItems[n - 1] = (tBankBrowserItem){
-            gSlotNames[n - 1], 0, (uint32_t)(((n - 1) / SN2_BANK_SIZE) + 1), (uint32_t)(((n - 1) % SN2_BANK_SIZE) + 1)
-        };
-    }
-}
-
-static int slot_number(uint32_t bank1Indexed, uint32_t location1Indexed) {
-    return (int)(((bank1Indexed - 1) * SN2_BANK_SIZE) + location1Indexed);
-}
-
-static void on_load_slot(bool confirmed, uint32_t bank1Indexed, uint32_t location1Indexed) {
-    if (confirmed) {
-        load_preset(slot_number(bank1Indexed, location1Indexed));
-    }
-}
-
-static void on_store_slot(bool confirmed, uint32_t bank1Indexed, uint32_t location1Indexed) {
-    if (confirmed) {
-        sn2_draw_store_preset(slot_number(bank1Indexed, location1Indexed));
-    }
-}
-
-// "A001-W128, as banks A-W of 128."
-static const char * browser_message(void) {
-    static char message[80];
-    char        first[12], last[12], letters[8];
-
-    sn2_preset_label(1, first, sizeof(first));
-    sn2_preset_label(sn2_presets_count(), last, sizeof(last));
-    preset_banks_letters(sn2_presets_banks(), letters, sizeof(letters));
-    snprintf(message, sizeof(message), "%s-%s, as banks A-%s of 128.", first, last, letters);
-    return message;
-}
-
-// SynthLib's presetBanks moved or removed a bank (to 0), or stored a new set (-1): the preset this editor is on follows
-static void banks_changed(int bank, int to) {
-    if (bank > 0) {
-        gPreset = preset_banks_follow(gPreset, SN2_BANK_SIZE, bank, to);
-    }
-}
-
-void sn2_draw_load_preset_browser(void) {
-    fill_slot_items();
-    open_bank_browser_lettered("Load Preset", browser_message(), "Load", gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, 0, on_load_slot);
-}
-
-void sn2_draw_store_preset_browser(void) {
-    fill_slot_items();
-    open_bank_browser_lettered("Store Preset", "The slot to store the sound as it is now into.", "Store...", gSlotItems, (uint32_t)sn2_presets_count(), NULL, 0, 0,
-                               on_store_slot);
-}
-
-static void on_revert_confirmed(bool confirmed) {
-    if (confirmed) {
-        load_preset(gPreset);
-    }
-}
-
-void sn2_draw_revert_preset(void) {
-    static char message[160];
-    char        label[8];
-
-    if (gPreset == 0) {
-        return;
-    }
-    (void)sn2_presets_refresh();
-    sn2_preset_label(gPreset, label, sizeof(label));
-    snprintf(message, sizeof(message), "Discard the edits and go back to %s \"%s\"?", label, sn2_presets_name(gPreset));
-    show_confirm("Revert to Stored Preset", message, "Revert", on_revert_confirmed);
-}
-
-// ---- import and export - notes §12 ------------------------------------------------------------------------
-
-static uint8_t gImport[SN2_MAX_PRESETS][SN2_SINGLE_LENGTH];
-static int     gImportCount = SN2_PRESETS;   // how many of gImport a confirm stores: Import fills the instrument's own banks
-
-// a read from the instrument replaces its own banks; any added after them stay
-static void keep_added_banks(void) {
-    (void)sn2_presets_refresh();
-
-    for (int n = SN2_PRESETS + 1; n <= sn2_presets_count(); n++) {
-        memcpy(gImport[n - 1], sn2_presets_single(n), SN2_SINGLE_LENGTH);
-    }
-
-    gImportCount = (sn2_presets_count() > SN2_PRESETS) ? sn2_presets_count() : SN2_PRESETS;
-}
-
-static void on_import_confirmed(bool confirmed) {
-    char failed[1200];
-
-    if (confirmed && !sn2_presets_store_all((const uint8_t(*)[SN2_SINGLE_LENGTH]) gImport, gImportCount)) {
-        snprintf(failed, sizeof(failed), "Could not write %s", sn2_presets_path());
-        show_alert("Import Presets", failed);
-    }
-}
-
-static void confirm_import(int count, const char * from) {
-    static char message[1400];
-
-    if (count == 0) {
-        snprintf(message, sizeof(message), "No Singles found in %s", from);
-        show_alert("Import Presets", message);
-        return;
-    }
-    snprintf(message, sizeof(message), "Replace all " PRESET_COUNT_TEXT " presets with the %d Single%s in %s, from A001? Slots it has no Single for "
-             "become Init.", count, (count == 1) ? "" : "s", from);
-    show_confirm("Import Presets", message, "Replace", on_import_confirmed);
-}
-
-// notes §13: the instrument's whole backup, through the same confirm as a file
-static bool gReading;
-static char gReadStatus[64];
-static int  gReadCount;
-
-#define READ_EXPECTED    (1424)   // what the instrument holds
-
-static void draw_read_progress(void);
-
-static void draw_read_progress(void) {
-    if (gReadStatus[0] == '\0') {
-        return;
-    }
-    tRectangle box  = {{(SN2_CANVAS_W - 360.0) / 2.0, (SN2_CANVAS_H - 90.0) / 2.0}, {360.0, 90.0}};
-    double     frac = fmin(1.0, (double)gReadCount / READ_EXPECTED);
-    double     barY = box.coord.y + box.size.h - 18.0;
-    double     barW = box.size.w - 20.0;
-
-    draw_dialog_background_overlay();
-    draw_panel_chrome(mainArea, box, 24.0, "Reading from Hardware");
-    set_rgb_colour((tRgb)RGB_WHITE);
-    render_text(mainArea, (tRectangle){{box.coord.x + 10.0, box.coord.y + 34.0}, {0.0, 14.0}}, gReadStatus);
-    set_rgb_colour((tRgb){0.25, 0.25, 0.25});
-    render_rectangle(mainArea, (tRectangle){{box.coord.x + 10.0, barY}, {barW, 8.0}});
-    set_rgb_colour((tRgb)RGB_GREEN_ON);
-    render_rectangle(mainArea, (tRectangle){{box.coord.x + 10.0, barY}, {barW * frac, 8.0}});
-}
-
-void sn2_draw_read_hardware(void) {
-    if (gReading) {
-        return;
-    }
-
-    if (sn2_hw_port()[0] == '\0') {
-        show_alert("Read from Hardware", "Choose the instrument's output in the MIDI menu first.");
-        return;
-    }
-    tSn2HardwareResult r = sn2_hardware_read_start(sn2_hw_port(), (uint8_t)lround(gValue[kSn2ParamHwChannel] * 15.0));
-
-    if (r != eSn2HardwareSent) {
-        sn2_hardware_read_stop();
-        show_alert("Read from Hardware", "Could not reach the instrument on that MIDI port.");
-        return;
-    }
-    gReading   = true;
-    gReadCount = 0;
-    snprintf(gReadStatus, sizeof(gReadStatus), "Asking the instrument...");
-}
-
-void sn2_draw_read_tick(void) {
-    if (!gReading) {
-        return;
-    }
-    tSn2ReadState state = sn2_hardware_read_state();
-
-    if ((state == eSn2ReadWaiting) || (state == eSn2ReadReceiving)) {
-        if (state == eSn2ReadReceiving) {
-            gReadCount = sn2_hardware_read_programs();
-            snprintf(gReadStatus, sizeof(gReadStatus), "%d of %d programs", gReadCount, READ_EXPECTED);
-        }
-        return;
-    }
-    gReading       = false;
-    gReadStatus[0] = '\0';
-
-    if (state == eSn2ReadTimedOut) {
-        sn2_hardware_read_stop();
-        show_alert("Read from Hardware", "Nothing came back. Check the MIDI port, the Channel, and that MIDI runs both ways.");
-        return;
-    }
-    char          path[1100];
-
-    snprintf(path, sizeof(path), "%s", sn2_presets_path());
-    snprintf(strrchr(path, '/') + 1, 40, "From Hardware.syx");
-    bool          saved = sn2_hardware_read_save(path);
-
-    sn2_hardware_read_stop();
-
-    if (!saved) {
-        show_alert("Read from Hardware", "Could not write what came back.");
-        return;
-    }
-    int           found = sn2_presets_read_file(path, gImport);
-
-    keep_added_banks();
-    confirm_import(found, "the instrument");
-}
-
-static void on_import_file_chosen(const char * path) {
-    if ((path != NULL) && (path[0] != '\0')) {
-        gImportCount = SN2_PRESETS;
-        confirm_import(sn2_presets_read_file(path, gImport), path);
-    }
-}
-
-static void on_import_folder_chosen(const char * path) {
-    if ((path != NULL) && (path[0] != '\0')) {
-        gImportCount = SN2_PRESETS;
-        confirm_import(sn2_presets_read_folder(path, gImport), path);
-    }
-}
-
-static void on_export_chosen(const char * path) {
-    char message[1200];
-
-    if ((path != NULL) && (path[0] != '\0') && !sn2_presets_write_file(path)) {
-        snprintf(message, sizeof(message), "Could not write %s", path);
-        show_alert("Export Presets", message);
-    }
-}
-
-void sn2_draw_import_presets(bool folder) {
-    set_file_browser_start_directory_provider(browser_start);
-
-    if (folder) {
-        open_file_browser_folder(on_import_folder_chosen, "Import Presets from Folder");
-    } else {
-        open_file_browser_read(on_import_file_chosen);
-    }
-}
-
-void sn2_draw_export_presets(void) {
-    set_file_browser_start_directory_provider(browser_start);
-    open_file_browser_write(on_export_chosen, "Sn2Alike Presets.syx");
-}
-
-// ---- the name field - notes §10 ---------------------------------------------------------------------------
-
-static const char * current_name(void) {
-    return host_name();
-}
-
-static void on_rename(void * context, const char * name) {
-    (void)context;
-
-    if ((gHost != NULL) && (gUser != NULL)) {
-        gHost->rename(gUser, name);
-    }
-}
-
-static void draw_name_field(double x) {
-    gName.maxLength = SN2_SINGLE_NAME_LENGTH;
-    gName.capitals  = false;
-    gName.commit    = on_rename;
-    synthlib_name_field_draw(&gName, mainArea, x, TITLE_Y + 2.0, PATCH_BUTTON_H, NAME_FIELD_SIZING, current_name());
-}
-
-// The File menu's Rename: the same edit as a press on the name
-void sn2_draw_rename(void) {
-    synthlib_name_field_begin(&gName, current_name());
-}
-
-static void draw_patch_bar(void) {
-    char         label[160];
-    const char * base = strrchr(gPatchPath, '/');
-    double       x;
-
-    x         = PATCH_BAR_X;
-    gPrevRect = (tRectangle){{
-                                 x, TITLE_Y + 2.0
-                             }, {
-                                 52.0, PATCH_BUTTON_H
-                             }
-    };
-    gNextRect = (tRectangle){{
-                                 x + 58.0, TITLE_Y + 2.0
-                             }, {
-                                 52.0, PATCH_BUTTON_H
-                             }
-    };
-    gLoadRect = (tRectangle){{
-                                 x + 116.0, TITLE_Y + 2.0
-                             }, {
-                                 56.0, PATCH_BUTTON_H
-                             }
-    };
-    draw_held_button(&gPrevRect, "< Prev", (tRgb)RGB_GREY_7);
-    draw_held_button(&gNextRect, "Next >", (tRgb)RGB_GREY_7);
-    draw_held_button(&gLoadRect, "Load...", (tRgb)RGB_GREY_7);
-    draw_name_field(gLoadRect.coord.x + draw_button_bounds(gLoadRect).size.w + 2.0 * PATCH_BUTTON_GAP);
-
-    if (gPreset > 0) {
-        sn2_preset_label(gPreset, label, sizeof(label));
-        strcat(label, gPresetEdited ? "*" : "");
-        set_rgb_colour(gPresetEdited ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{gName.rect.coord.x + gName.rect.size.w + 8.0, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
-        return;
-    }
-
-    if (base == NULL) {
-        return;
-    }
-    // the file without its extension, and the Single's place in it when it holds more than one
-    snprintf(label, sizeof(label), "%s", base + 1);
-
-    if ((strlen(label) > 4) && (label[strlen(label) - 4] == '.')) {
-        label[strlen(label) - 4] = '\0';
-    }
-    // notes §9: the file's name is cut to fit before the panel's margin, keeping the Single's place after it
-    char place[24] = "";
-
-    if ((gSingleCount > 1) && (strcmp(gSinglesPath, gPatchPath) == 0)) {
-        snprintf(place, sizeof(place), " %d/%d", gPatchIndex + 1, gSingleCount);
-    }
-    x = gName.rect.coord.x + gName.rect.size.w + 8.0;
-
-    while ((label[0] != '\0') && (x + get_text_width(label, 11.0, eNoCache) + get_text_width(place, 11.0, eNoCache) > SN2_CANVAS_W - MARGIN_X)) {
-        label[strlen(label) - 1] = '\0';
-    }
-    strcat(label, place);
-    set_rgb_colour((tRgb)RGB_GREY_5);
-    render_text(mainArea, (tRectangle){{x, TITLE_Y + 4.0}, {0.0, 11.0}}, label);
+    char label[12];
+
+    preset_panel_label(label, sizeof(label));
+    snprintf(upper, len, "%s%s%s", label, (label[0] != '\0') ? "  " : "", preset_panel_name());
+    snprintf(lower, len, "%s", ((label[0] != '\0') && preset_panel_edited()) ? "Program, edited" : "Program");
 }
 
 #define CLIP_COLOUR    {1.0, 0.15, 0.1}
@@ -788,48 +194,22 @@ static void draw_before(void * user) {
                                     gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
                                     gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
     draw_levels();
-    draw_patch_bar();
+    preset_panel_draw(PATCH_BAR_X);
 }
 
-// notes §10: a press on the name edits it; anywhere else while editing keeps the edit, then acts as usual
 static bool press(void * user, tCoord at) {
     (void)user;
-
-    if (synthlib_name_field_press(&gName, at, current_name())) {
-        return true;
-    }
-    const tRectangle * buttons[] = {&gPrevRect, &gNextRect, &gLoadRect};
-
-    for (int i = 0; i < 3; i++) {
-        if (within_rectangle(at, draw_button_bounds(*buttons[i]))) {
-            if (i < 2) {   // Prev and Next repeat while held (SynthLib buttonPress.h notes §4)
-                synthlib_button_press_repeating(buttons[i]);
-            } else {
-                synthlib_button_press(buttons[i]);
-            }
-            return true;
-        }
-    }
-
-    return false;
+    return preset_panel_press(at);
 }
 
 static bool release(void * user, const void * held, tCoord at) {
     (void)user;
-
-    if (synthlib_button_clicked(held, &gPrevRect, draw_button_bounds(gPrevRect), at)) {
-        step_patch(-1);
-    } else if (synthlib_button_clicked(held, &gNextRect, draw_button_bounds(gNextRect), at)) {
-        step_patch(1);
-    } else if (synthlib_button_clicked(held, &gLoadRect, draw_button_bounds(gLoadRect), at)) {
-        sn2_draw_load_preset_browser();
-    }
-    return (held == &gPrevRect) || (held == &gNextRect) || (held == &gLoadRect);
+    return preset_panel_release(held, at);
 }
 
 static bool key(void * user, int glfwKey, unsigned int codepoint) {
     (void)user;
-    return synthlib_name_field_key(&gName, glfwKey, codepoint);
+    return preset_panel_key(glfwKey, codepoint);
 }
 
 // notes §16: Link on but not working - amber, saying why
@@ -840,14 +220,14 @@ static const char * warning(void * user, uint32_t paramId) {
         return NULL;
     }
 
-    if (sn2_hw_port()[0] == '\0') {
+    if (hardware_link_port()[0] == '\0') {
         return "NO PORT";
     }
     return gLinkBusy ? "BUSY" : NULL;
 }
 
 static void tick(void) {
-    draw_read_progress();
+    preset_panel_draw_progress();
     SYNTHLIB_UPDATE_TICK("Sn2Alike", "chrispurusha/AllAlike");
 }
 

@@ -9,7 +9,7 @@
 
 cd ${0:a:h}
 
-PRODUCTS=(Pulse2Alike TiAlike Sn2Alike Nl3Alike UltraAlike OneShot ModAlike ProphAlike Z1Alike VoyAlike 808Alike 909Alike 303Alike 101Alike PpgAlike)
+PRODUCTS=(${(f)"$(sed -n 's/^\([^#|]*\)|.*/\1/p' products.txt)"})
 FAILED=()
 
 for product in $PRODUCTS; do

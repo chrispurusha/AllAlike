@@ -1,3 +1,8 @@
+## 1. Speed
+Exponential, 12 steps an octave, 6.897 Hz at 64; the bottom is §6's and the slow shapes' §5's.
+
+## 2. A step
+The phase moves on by the rate over the time and wraps; S&H draws its next value at the wrap, so it holds one a cycle.
 
 ## 3. Phase
 FREE, RAND, 0, 90, 180, 270 (the instrument's own list; the manual does not describe it, and no CC reaches it).

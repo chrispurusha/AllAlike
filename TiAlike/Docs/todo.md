@@ -184,7 +184,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Delay top-end roll-off (2026-11-20, static saw, wet against dry): the reference's echo falls -0.7 dB at 6.4-9 kHz, -1.8 at 9-12.8k, -3.6 at 12.8-16k, -6.2 at 16-20k (about a two-pole low pass near 13.5 kHz at 48 kHz); ours is flat. Find whether it acts once or on every repeat (Feedback 111), and at 44.1 kHz. Send law, Feedback and Ping Pong levels match within 0.5 dB
 - Delay timing: the reference's echo comes 68 samples (1.4 ms at 48 kHz) sooner after the dry than ours at Delay Time 60 - likely its dry path running 1.4 ms late (see "the reference answers a note 1-1.5 ms after its sample"), to confirm at a second time
 - Delay: Tape Free against Tape Doppler (built alike, a change of time gliding over 0.2 s - how each moves when Time changes is not measured), order against the EQ.
-- Reverb: top octave 4-6 dB hot, tank modulation; plain Reverb at Time 0 decays slower than the reference's (8.8 dB over its tail)
+- Reverb: plain Reverb at Time 0 decays slower than the reference's (8.8 dB over its tail)
 - Analog filter modes: a high-frequency floor in the reference, 20 dB higher at 44.1 kHz than at 48, not in ours
 - Panel: controls with no effect yet: Distortion Tone, on Mint, Saffron, Onion and Pepper only (wavetable Sync, Formant, Detune and Smooth act since 11-02, on the models that use them)
 - Atomizer: with a slice held and every effect at nothing the instrument is not quite flat (100 Hz -0.8 dB, ripples 4-11 kHz), ours is (tiVoices notes §45); key 36, the beat tracker, does nothing
@@ -195,7 +195,7 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Oscillators at the very top: about 6 dB down at note 108 on every model - NOT REPRODUCED 2026-11-08: saw, pulse, wave 10 and sine at notes 60/96/102/108 (48 kHz, open filter, Osc 1 alone) match the reference in level within 0.2 dB; delete unless it shows again under other settings
 - Stored waves alias near -50 dB, by note range; ours are cleaner. Saw and pulse are 6 dB cleaner than PolyBLEP
 - Analog filter modes at high resonance; Osc 3 sine (blamed in real patches)
-- Anti-alias On should keep the instrument's top-octave roll-off without its aliases (tiOsc notes §9: harmonics 8-10 at C7 4-8 dB down on the instrument, not in the band-limited saw); also Anti-alias Off for the wavetable models and the HyperSaw, and N at sample rates other than 44.1 kHz (taken as the same by note)
+- Anti-alias On should keep the instrument's top-octave roll-off without its aliases (tiOsc notes §9: harmonics 8-10 at C7 4-8 dB down on the instrument, not in the band-limited saw); also Anti-alias Off for the wavetable models and the HyperSaw
 - Matrix: the new destinations (Contours, Interpolation, F-Shift/Spread, Unison, arp) not yet checked against the reference; effect modulation is by block. Osc 3 Detune's curve 3-7% deep above dial 96 (tiVoices notes §7b)
 - Filterbank Frequency Shifter driven by the matrix swings too far
 - Chorus: types other than Classic, sample and hold LFO shapes, the first cycle about 0.1 s ahead
@@ -237,3 +237,4 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Pulse near full width (124-126): ours 1.6-1.8 dB louder than the reference on a steady tone
 - Next to narrow, held still (Osc 2 drift off, fixed start phase): B120, B116, A086, G045, B094
 - LFO Keytrigger phase: with Keytrigger 40 the instrument writes the top-of-cycle phase at a voice's start (the same word as Keytrigger 1), where ours starts (40 - 1)/128 of a cycle on (voices notes §12); trace whether it adds the phase at its first update
+- Deep FM with Anti-alias off: still 1-2 dB hot at 10 kHz and 4 dB at 16 kHz (48 kHz host, tiOsc notes §9b)

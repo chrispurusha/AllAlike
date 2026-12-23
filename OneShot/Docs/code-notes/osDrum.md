@@ -1,54 +1,58 @@
 # osDrum.c / osDrum.h
 
 ## 1. What a drum voice is
-An analogue drum voice described as its circuit - resistors, capacitors, diodes, transistors and op-amps, at
-their nominal values - and simulated by osCircuit, one time step at a time. The result is rendered once into
-a sample, which the layer then plays like any other. Model picks the circuit.
+The bass drums of 808Alike and 909Alike, rendered once into a sample which the layer then plays like any other. The
+circuits are those plug-ins' own sources (`808Alike/src/tr808Circuit.c`, `909Alike/src/tr909Circuit.c` and the four
+files it includes), compiled in from beside this folder: what is corrected there is corrected here. Their notes say
+how each drum works. Only the bass drum is built and stepped (`tr808c_init_bass()`, `tr909c_init_bass()`). With the
+dials at their defaults OneShot's kick is the parent's, within 0.0005 of a peak of 1.2 to 1.4, times `KICK_GAIN`.
+Until 2026-12-23 the 808 kick was an older simulation of OneShot's own.
 
-## 2. The 808 kick
-A bridged-T network round an op-amp rings at about 50 Hz when struck. The strike is the trigger pulse: 1 ms
-at between 4 V (Accent 0) and 14 V (Accent 100%), shaped into a short spike by a capacitor and resistor into
-the op-amp's plus input. The same pulse discharges a hold capacitor through two transistors, which in the
-original turn on a third transistor across the network's damping resistor, R165; while it conducts the
-resonator is damped and tuned higher, and as it lets go the pitch falls. That transistor is not simulated
-(§6).
-A second op-amp feeds the resonator's output back into its middle through the Decay pot and a large
-capacitor, which sets how long it rings. Tone is a low-pass after it, whose resistor the Tone pot shunts.
-The output's two coupling capacitors are two first-order high-passes near 7.5 Hz, applied after the circuit.
-
-At nominal values it settles near 49.4 Hz and falls 20 dB in about 0.3 s with Decay at the middle.
+## 2. The strike
+The 808's trigger is 4 V at Accent 0 and 14 V at Accent 100%, 808Alike's range. The 909's is in §9.
 
 ## 3. Rate
-The circuit runs at the smallest whole multiple of the host's rate that reaches 176.4 kHz (four times 44.1 or
-48 kHz), so the trigger's edges and the rails' clipping are simulated well above audio, then comes down
-through a windowed sinc cutting at 0.45 of the host's rate.
+The circuit runs at the smallest whole multiple of the host's rate that reaches 88.2 kHz, then comes down through a
+windowed sinc cutting at 0.45 of the host's rate.
 
-## 4. Tune
-Tune names the pitch the drum settles at, 32 to 63 Hz; the circuit's own values give 49.4 Hz. It scales
-the resonator's two 15 nF capacitors by 49.4 / Tune. The resonator rings at f = 1 / (2 pi C sqrt(R167 Rs)),
-where Rs is R166 + R165 in parallel with the two feedback resistors (R161, R170). Scaling C moves the
-pitch while leaving the damping alone, so the ring lasts the same number of cycles at any Tune: a low kick
-rings longer in milliseconds, a high one shorter, as a tuned bridged-T does. Retuning by R165 instead would
-change the damping too and shorten low kicks, the wrong way round.
+## 4. The 808's Freq
+Freq names the pitch the drum settles at, 32 to 63 Hz; the board's own values give 49.4 Hz. It is 808Alike's Tune dial
+in Hz: that dial scales C41 and C42 together, so the ring keeps its number of cycles. The parts of §8 move the pitch
+as well and Freq then scales what they give; `settled_hz()` is that pitch.
 
 ## 5. Length
-The render is given 0.5 s plus up to 2.5 s more with Decay, and is cut where it has fallen 80 dB below its
-peak, with a 10 ms fade, so a short setting makes a short sample.
+The render is given 0.5 s plus up to 3.5 s more with Decay, longer in proportion for parts above the board's values,
+6 s at most. It is cut where it has fallen 80 dB below its peak, with a 10 ms fade. Some part values make the 808's
+network oscillate for good (C41 or R167 well up, C42 well down), as the circuit would: that sample is the whole
+length, faded at its end, and the layer's envelope shapes it.
 
-## 6. Sweep and the attack
-How the transistor across R165 behaves sets the drum's falling pitch, and a general transistor model gets it
-wrong: it conducts backwards in step with how far the resonator swings, which bends the pitch slowly over
-the whole ring, while the drum's own pitch falls on a fixed timing whatever its level. So R165 itself is the
-sweep: at the strike it is set so the resonator rings Sweep Hz above the settled pitch (counted at the scaled
-capacitors of §4), and that excess dies away exponentially with Sweep Time as its time constant. The
-transistor keeps one job: while the trigger's envelope (through R159, 100k) drives its base it is switched
-hard on and shorts R165, so the first few milliseconds ring heavily damped and the strike comes out as a
-click rather than the start of the sine. The defaults, +30.1 Hz and 21.2 ms with the click in, put the
-first 25 cycles of a mid-Tune, mid-Decay kick within half a millisecond of the drum's, the first cycle
-within 1 ms. Sweep 0 rings at the settled pitch after the click; both dials go well past the original.
+## 6. The 808's Sweep and Time
+The drum's falling pitch is its own, from the transistor across R165. Sweep and Time change it, as percentages of what
+it does: 100% leaves the circuit alone. Otherwise the drum is rendered twice. The first pass is the circuit as it is,
+whose zero crossings give the pitch over time as a ratio to the settled pitch (`drop_read()`). The second moves C41
+and C42 every half millisecond so that the excess over the settled pitch becomes Sweep times what it was, on a clock
+Time times as slow. Sweep 0% holds the pitch steady.
 
-## 7. Decay and Tone pots
-The Decay pot (VR6) is a 500k track whose usable travel, matched to the drum's ring times from shortest
-to longest, runs to 517k with a slight curve: R = 517k (1 - (1 - d)^1.18). That puts the -20 dB time within
-about 5% of the drum's at every position. The Tone pot is reverse-log (a 10% taper), so most of its travel
-leaves the output low-pass open and only the bottom of it darkens the kick.
+## 7. Decay and Tone
+Both pots are the circuit's, tapers included.
+
+## 8. Gain and the CIRCUIT section
+Gain is SynthLib's `fxVoiceDrive` into the parents' ceiling of 2.0, at the circuit's rate and before the layer's Level:
+0 dB at the middle, off at the bottom. The CIRCUIT section holds the parts the parent plug-in's CIRCUIT tab has for
+its bass drum, each from a quarter to four times the board's value: C41, C42, R167 and R166 in the 808. BOARD is lit
+while all four are at the board's values, and a click puts them back there.
+
+## 9. The 909 kick
+Its original dials are Tune, Attack and Decay, and its parts C14 and R59 (the oscillator's integrator), C9 (the
+sweep's envelope) and C8 (the level's). Accent, Decay, Level and Gain are the 808's parameters serving both; Tune and
+Attack are its own. Freq, Tone, Sweep and Time belong to the 808 and are not on its page. Accent 0 is a normal step,
+code 21 of the accent DAC, and 100% the top code, 63. Every render starts from the circuit's own power-on, so the
+noise in the click and the oscillator's start are the same each time.
+
+## 10. Velocity
+As 808Alike and 909Alike have it: velocity 100 is a normal step, below it the trigger falls in proportion, and
+above it the accent comes in, whole at 127. `os_drum_force()` gives a strike over the whole one, for a level.
+
+## 11. Variations
+The 909's noise generator runs on between hits, so each hit catches it somewhere else. A variation runs the circuit on
+for a while before the hit. The 808's kick has no noise and repeats exactly, so it has none.

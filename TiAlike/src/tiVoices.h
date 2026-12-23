@@ -33,6 +33,7 @@
 #include "synthlibDeclick.h"
 
 #define TI_MAX_VOICES      (32)
+#define TI_NOISE_BLOCK     (64)
 #define TI_INPUT_VOICES    (2)    // notes §44b: the pair Static plays the input through, after the keys' voices
 #define TI_PAGE            (128)
 
@@ -104,7 +105,11 @@ typedef struct {
     bool             fmHeldSet;
     double           out[4];                        // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
     bool             outSet;
-    double           noiseState;
+    double           noiseState, noiseLast;         // notes §7i: Noise Color's filter
+    double           noiseColor, noiseB0, noiseGain;
+    uint32_t         noiseAt;
+    int32_t          noiseRing[TI_NOISE_BLOCK];
+    float            noiseBlock[TI_NOISE_BLOCK];
     uint32_t         noise;
     double           emphasisLast[2];       // notes §7h: the Classic part's previous sample, each filter's side
     double           random;
@@ -112,7 +117,7 @@ typedef struct {
     uint32_t         driftSeed;
     double           ringDc;
     double           lfoFmRaw;             // LFO 2's word for the FM route, kept for FM Mode 0 on a Wavetable Osc 2
-    double           satState[3];          // [2]: notes §17a, the Rectifier's DC blocker already settled
+    double           satState[5];          // [2]: notes §17a, the Rectifier's DC blocker already settled; [3], [4]: a filter curve's place and coefficient
     double           punchLeft;            // samples
     double           punchSign;
     double           syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample

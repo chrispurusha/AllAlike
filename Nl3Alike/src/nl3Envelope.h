@@ -1,3 +1,4 @@
+// Notes: Docs/code-notes/nl3Envelope.md - "// notes §k" refers there.
 #ifndef __NL3_ENVELOPE_H__
 #define __NL3_ENVELOPE_H__
 

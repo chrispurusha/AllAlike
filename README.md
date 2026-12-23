@@ -89,7 +89,7 @@ and 3-1 FM - built but still to measure.
 instrument's own whole numbers; its analogue filter and amplifier as circuit models; Anti-alias and Smooth Scan switches;
 preset banks. **It needs your own Wave 2.3 V6 ROM**, and is silent without it.
 
-**Not yet:** compared with an instrument; two of its 32 wavetables; the arpeggiator and sequencer; in the releases
+**Not yet:** compared with an instrument; two of its 32 wavetables; the arpeggiator and sequencer
 ([PpgAlike/Docs/todo.md](PpgAlike/Docs/todo.md)).
 
 ### [UltraAlike](UltraAlike/) - inspired by the E-mu Ultra samplers

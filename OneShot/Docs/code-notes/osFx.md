@@ -65,3 +65,7 @@ Measured by `tools/osFxTest.c`, worst alias below 20 kHz at +18 dB on 5 kHz:
 
 At 23 kHz minimum phase is cleaner: -52 to -67 dB, against -26 to -41. A 1 kHz tone through the curve below the clip
 keeps its level to 0.005 dB.
+
+## 8. A cutoff moved by a note
+When velocity moves the cutoffs (osParams notes §20), the 10 ms glide would leave a hit's attack with the last note's
+filter. A note starts four quick sub-blocks instead, which arrive in under 3 ms without a click.

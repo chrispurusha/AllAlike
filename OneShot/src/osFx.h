@@ -68,6 +68,7 @@ typedef struct {
     double lowHz, highHz, hfHz;     // smoothed
     double gain, output, warmth;    // smoothed, linear
     bool   started;
+    int    quick;                   // notes §8: sub-blocks left of the quick glide
     // notes §6: oversampling - the base-rate inputs, the curve's two output phases, and the plain delay
     double up[2][OS_FX_HALF], even[2][OS_FX_HALF], odd[2][OS_FX_HALF];
     double delay[2][OS_FX_LATENCY];
@@ -78,6 +79,7 @@ typedef struct {
 } tOsFxState;
 
 void os_fx_reset(tOsFxState * s);
+void os_fx_strike(tOsFxState * s);   // notes §8: a note has moved the cutoffs: get there at once
 
 // In place; right may be NULL (mono)
 void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, float * right, uint32_t frames);

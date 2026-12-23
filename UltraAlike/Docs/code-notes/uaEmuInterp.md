@@ -6,7 +6,7 @@ at 192 kHz (Fireface) and 48 kHz (QU-24).
 
 ## 1. The kernels
 Seven fixed kernels, each a sinc at `cutoff` x the source's Nyquist under a Kaiser window (`halfLength` frames,
-`beta`), all in SOURCE frames - unlike uaResample's, which stretches with the pitch. Fitted per kernel to the main
+`beta`), all in SOURCE frames - unlike samplerResample's, which stretches with the pitch. Fitted per kernel to the main
 tone's level across the band (median error 0.2-0.75 dB, checked on notes held out of the fit) and the images'
 levels (within ~4 dB for 0-2, 7-14 dB for 3-6). Kernel 0, the one every note at or below +3 semitones uses, is flat
 to 20 kHz, -2 dB at 22.05 kHz, -14 dB at 29 kHz and below -55 dB from 39 kHz (source frequency): a slow roll-off

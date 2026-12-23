@@ -5,9 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "osEnvelope.h"
+#include "samplerEnvelope.h"
 #include "synthlibDefs.h"
 #include "osParams.h"
+#include "fxVoiceDrive.h"
 
 #define LIST            SYNTHLIB_PARAM_LIST
 #define NONE            SYNTHLIB_MIDI_NONE
@@ -19,102 +20,115 @@
 
 // id, title, short title, unit, plain min, plain max, default (normalized), steps, MIDI, flags
 const tSynthLibParam gOsParams[kOsParamCount] = {
-    {kOsParamVolume,        "Volume",          "Volume",  GEN,                          0.0,   127.0,  103.0 / 127.0,  127, NONE,    0},
-    {kOsParamPan,           "Pan",             "Pan",     GEN,                          0.0,   127.0,   64.0 / 127.0,  127, NONE,    0},
-    {kOsParamTune,          "Tune",            "Tune",    eSynthLibUnitSemitones,     -24.0,    24.0,            0.5,   48, NONE,    0},
-    {kOsParamFine,          "Fine Tune",       "Fine",    GEN,                        -50.0,    50.0,            0.5,  100, NONE,    0},
-    {kOsParamVelocity,      "Velocity",        "Vel",     GEN,                          0.0,   127.0,  100.0 / 127.0,  127, NONE,    0},
-    {kOsParamKeyTrack,      "Key Track",       "Keys",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamRootKey,       "Root Key",        "Root",    GEN,                          0.0,   127.0,   60.0 / 127.0,  127, NONE,    0},
-    {kOsParamMode,          "Mode",            "Mode",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamVoices,        "Voices",          "Voices",  IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
+    {kOsParamVolume,          "Volume",            "Volume",  GEN,                          0.0,   127.0,  103.0 / 127.0,  127, NONE,    0},
+    {kOsParamPan,             "Pan",               "Pan",     GEN,                          0.0,   127.0,   64.0 / 127.0,  127, NONE,    0},
+    {kOsParamTune,            "Tune",              "Tune",    eSynthLibUnitSemitones,     -24.0,    24.0,            0.5,   48, NONE,    0},
+    {kOsParamFine,            "Fine Tune",         "Fine",    GEN,                        -50.0,    50.0,            0.5,  100, NONE,    0},
+    {kOsParamVelocity,        "Velocity",          "Vel",     GEN,                          0.0,   127.0,  100.0 / 127.0,  127, NONE,    0},
+    {kOsParamKeyTrack,        "Key Track",         "Keys",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamRootKey,         "Root Key",          "Root",    GEN,                          0.0,   127.0,   60.0 / 127.0,  127, NONE,    0},
+    {kOsParamMode,            "Mode",              "Mode",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamVoices,          "Voices",            "Voices",  IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
     // notes §3: the envelope; its defaults leave a sample as it is
-    {kOsParamEnvMode,       "Envelope",        "Env",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamAttack,        "Attack",          "Attack",  GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
-    {kOsParamHold,          "Hold",            "Hold",    GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
-    {kOsParamDecay,         "Decay",           "Decay",   GEN,                          0.0,   127.0,   64.0 / 127.0,  127, NONE,    0},
-    {kOsParamSustain,       "Sustain",         "Sustain", GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
-    {kOsParamRelease,       "Release",         "Release", GEN,                          0.0,   127.0,   35.0 / 127.0,  127, NONE,    0},
-    {kOsParamAttackCurve,   "Attack Curve",    "A Curve", GEN,                       -100.0,   100.0,  100.0 / 200.0,  200, NONE,    0},
-    {kOsParamDecayCurve,    "Decay Curve",     "D Curve", GEN,                       -100.0,   100.0,  150.0 / 200.0,  200, NONE,    0},
-    {kOsParamReleaseCurve,  "Release Curve",   "R Curve", GEN,                       -100.0,   100.0,  150.0 / 200.0,  200, NONE,    0},
-    {kOsParamStart,         "Start",           "Start",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
-    {kOsParamSnap,          "Snap to Zero",    "Snap",    IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
-    {kOsParamReverse,       "Reverse",         "Rev",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamEnvMode,         "Envelope",          "Env",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamAttack,          "Attack",            "Attack",  GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
+    {kOsParamHold,            "Hold",              "Hold",    GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
+    {kOsParamDecay,           "Decay",             "Decay",   GEN,                          0.0,   127.0,   64.0 / 127.0,  127, NONE,    0},
+    {kOsParamSustain,         "Sustain",           "Sustain", GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
+    {kOsParamRelease,         "Release",           "Release", GEN,                          0.0,   127.0,   35.0 / 127.0,  127, NONE,    0},
+    {kOsParamAttackCurve,     "Attack Curve",      "A Curve", GEN,                       -100.0,   100.0,  100.0 / 200.0,  200, NONE,    0},
+    {kOsParamDecayCurve,      "Decay Curve",       "D Curve", GEN,                       -100.0,   100.0,  150.0 / 200.0,  200, NONE,    0},
+    {kOsParamReleaseCurve,    "Release Curve",     "R Curve", GEN,                       -100.0,   100.0,  150.0 / 200.0,  200, NONE,    0},
+    {kOsParamStart,           "Start",             "Start",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
+    {kOsParamSnap,            "Snap to Zero",      "Snap",    IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
+    {kOsParamReverse,         "Reverse",           "Rev",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
     // notes §6: time-stretching
-    {kOsParamStretch,       "Stretch",         "Stretch", GEN,                       -200.0,   200.0,            0.5,  400, NONE,    0},
-    {kOsParamSync,          "Tempo Sync",      "Sync",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamBaseTempo,     "Base Tempo",      "Base",    GEN,                         40.0,   240.0,            0.4,  400, NONE,    0},
-    {kOsParamProtect,       "Protect",         "Protect", GEN,                          0.0,  1000.0, 236.0 / 1000.0, 1000, NONE,    0},
-    {kOsParamEnd,           "End",             "End",     GEN,                          0.0,   100.0,            1.0, 1000, NONE,    0},
-    {kOsParamDelay,         "Delay",           "Delay",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
-    {kOsParamProtectSnap,   "Protect Snap",    "PSnap",   IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
-    {kOsParamLowKey,        "Low Key",         "Low",     GEN,                          0.0,   127.0,            0.0,  127, NONE,    0},
-    {kOsParamHighKey,       "High Key",        "High",    GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
-    {kOsParamMute,          "Mute",            "Mute",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamStretch,         "Stretch",           "Stretch", GEN,                       -200.0,   200.0,            0.5,  400, NONE,    0},
+    {kOsParamSync,            "Tempo Sync",        "Sync",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamBaseTempo,       "Base Tempo",        "Base",    GEN,                         40.0,   240.0,            0.4,  400, NONE,    0},
+    {kOsParamProtect,         "Protect",           "Protect", GEN,                          0.0,  1000.0, 236.0 / 1000.0, 1000, NONE,    0},
+    {kOsParamEnd,             "End",               "End",     GEN,                          0.0,   100.0,            1.0, 1000, NONE,    0},
+    {kOsParamDelay,           "Delay",             "Delay",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
+    {kOsParamProtectSnap,     "Protect Snap",      "PSnap",   IDX,                          0.0,     1.0,            1.0,    1, NONE, LIST},
+    {kOsParamLowKey,          "Low Key",           "Low",     GEN,                          0.0,   127.0,            0.0,  127, NONE,    0},
+    {kOsParamHighKey,         "High Key",          "High",    GEN,                          0.0,   127.0,            1.0,  127, NONE,    0},
+    {kOsParamMute,            "Mute",              "Mute",    IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
     // notes §11: the layer's filter and saturation
-    {kOsParamFilter,        "Filter",          "Filter",  IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamLowCut,        "Low Cut",         "LoCut",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
-    {kOsParamHighCut,       "High Cut",        "HiCut",   GEN,                          0.0,  1000.0,            1.0, 1000, NONE,    0},
-    {kOsParamSlope,         "Filter Slope",    "Slope",   IDX,                          0.0,     2.0,            0.5,    2, NONE, LIST},
-    {kOsParamSaturate,      "Saturation",      "Sat",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamSatMode,       "Sat Mode",        "Mode",    IDX,                          0.0,     2.0,            0.0,    2, NONE, LIST},
-    {kOsParamSatGain,       "Sat Gain",        "Gain",    GEN,                          0.0,    30.0,            0.0,   60, NONE,    0},
-    {kOsParamSatOutput,     "Sat Output",      "Output",  GEN,                        -30.0,     6.0,    60.0 / 72.0,   72, NONE,    0},
-    {kOsParamSatWarmth,     "Sat Warmth",      "Warmth",  GEN,                        -12.0,    12.0,            0.5,   48, NONE,    0},
-    {kOsParamSatHf,         "Sat HF",          "HF",      GEN,                          0.0,  1000.0,            1.0, 1000, NONE,    0},
-    {kOsParamNormalise,     "Normalise",       "Normal",  eSynthLibUnitPercent,         0.0,   100.0,            0.0,  100, NONE,    0},
+    {kOsParamFilter,          "Filter",            "Filter",  IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamLowCut,          "Low Cut",           "LoCut",   GEN,                          0.0,  1000.0,            0.0, 1000, NONE,    0},
+    {kOsParamHighCut,         "High Cut",          "HiCut",   GEN,                          0.0,  1000.0,            1.0, 1000, NONE,    0},
+    {kOsParamSlope,           "Filter Slope",      "Slope",   IDX,                          0.0,     2.0,            0.5,    2, NONE, LIST},
+    {kOsParamSaturate,        "Saturation",        "Sat",     IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamSatMode,         "Sat Mode",          "Mode",    IDX,                          0.0,     2.0,            0.0,    2, NONE, LIST},
+    {kOsParamSatGain,         "Sat Gain",          "Gain",    GEN,                          0.0,    30.0,            0.0,   60, NONE,    0},
+    {kOsParamSatOutput,       "Sat Output",        "Output",  GEN,                        -30.0,     6.0,    60.0 / 72.0,   72, NONE,    0},
+    {kOsParamSatWarmth,       "Sat Warmth",        "Warmth",  GEN,                        -12.0,    12.0,            0.5,   48, NONE,    0},
+    {kOsParamSatHf,           "Sat HF",            "HF",      GEN,                          0.0,  1000.0,            1.0, 1000, NONE,    0},
+    {kOsParamNormalise,       "Normalise",         "Normal",  eSynthLibUnitPercent,         0.0,   100.0,            0.0,  100, NONE,    0},
     // notes §12: Source, then the body's own controls - continuous, so a value written by a script is kept exactly
-    {kOsParamSource,        "Source",          "Source",  IDX,                          0.0,     3.0,            0.0,    3, NONE, LIST},
-    {kOsParamBodyStart,     "Body Start",      "Start",   eSynthLibUnitHertz,          20.0, 16000.0,        0.89631, FINE, NONE,    0},
-    {kOsParamBodyEnd,       "Body End",        "End",     eSynthLibUnitHertz,          10.0,   200.0,        0.53724, FINE, NONE,    0},
-    {kOsParamBodySweep,     "Body Sweep",      "Sweep",   eSynthLibUnitMilliseconds,    1.0,   200.0,        0.69624, FINE, NONE,    0},
-    {kOsParamBodyCurve,     "Body Curve",      "Curve",   GEN,                         0.01,     1.0,        0.02071, FINE, NONE,    0},
-    {kOsParamBodyShape,     "Body Shape",      "Shape",   IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamBodyChirp,     "Body Chirp",      "Chirp",   GEN,                          0.1,     1.4,      0.9 / 1.3, FINE, NONE,    0},
-    {kOsParamBodyDeep,      "Body Deep",       "Deep",    eSynthLibUnitHertz,           0.0,    50.0,            0.0, FINE, NONE,    0},
-    {kOsParamBodyAttack,    "Body Attack",     "Attack",  eSynthLibUnitMilliseconds,    0.0,    40.0,          0.025, FINE, NONE,    0},
-    {kOsParamBodyHold,      "Body Hold",       "Hold",    eSynthLibUnitMilliseconds,    0.0,  1500.0, 100.0 / 1500.0, FINE, NONE,    0},
-    {kOsParamBodyDecay,     "Body Decay",      "Decay",   eSynthLibUnitMilliseconds,   15.0,  5000.0,        0.42776, FINE, NONE,    0},
-    {kOsParamBodyPhase,     "Body Phase",      "Phase",   GEN,                          0.0,   360.0,            0.0, FINE, NONE,    0},
-    {kOsParamBodyDrive,     "Body Drive",      "Drive",   GEN,                          0.0,     6.0,            0.0, FINE, NONE,    0},
-    {kOsParamBodyDriveMode, "Body Drive Mode", "DMode",   IDX,                          0.0,     5.0,            0.0,    5, NONE, LIST},
-    {kOsParamBodyLowCut,    "Body Low Cut",    "LoCut",   IDX,                          0.0,     3.0,      2.0 / 3.0,    3, NONE, LIST},
-    {kOsParamBodyFadeTime,  "Fade Time",       "Time",    eSynthLibUnitMilliseconds,    0.0,   100.0,           0.15, FINE, NONE,    0},
-    {kOsParamBodyFadeWidth, "Fade Width",      "Width",   eSynthLibUnitMilliseconds,    2.5,    30.0,     7.5 / 27.5, FINE, NONE,    0},
-    {kOsParamBodyFadeCut,   "Fade Cut",        "Cut",     eSynthLibUnitPercent,         0.0,   100.0,            0.0, FINE, NONE,    0},
-    {kOsParamBodyLevel,     "Body Level",      "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
+    {kOsParamSource,          "Source",            "Source",  IDX,                          0.0,     3.0,            0.0,    3, NONE, LIST},
+    {kOsParamBodyStart,       "Body Start",        "Start",   eSynthLibUnitHertz,          20.0, 16000.0,        0.89631, FINE, NONE,    0},
+    {kOsParamBodyEnd,         "Body End",          "End",     eSynthLibUnitHertz,          10.0,   200.0,        0.53724, FINE, NONE,    0},
+    {kOsParamBodySweep,       "Body Sweep",        "Sweep",   eSynthLibUnitMilliseconds,    1.0,   200.0,        0.69624, FINE, NONE,    0},
+    {kOsParamBodyCurve,       "Body Curve",        "Curve",   GEN,                         0.01,     1.0,        0.02071, FINE, NONE,    0},
+    {kOsParamBodyShape,       "Body Shape",        "Shape",   IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamBodyChirp,       "Body Chirp",        "Chirp",   GEN,                          0.1,     1.4,      0.9 / 1.3, FINE, NONE,    0},
+    {kOsParamBodyDeep,        "Body Deep",         "Deep",    eSynthLibUnitHertz,           0.0,    50.0,            0.0, FINE, NONE,    0},
+    {kOsParamBodyAttack,      "Body Attack",       "Attack",  eSynthLibUnitMilliseconds,    0.0,    40.0,          0.025, FINE, NONE,    0},
+    {kOsParamBodyHold,        "Body Hold",         "Hold",    eSynthLibUnitMilliseconds,    0.0,  1500.0, 100.0 / 1500.0, FINE, NONE,    0},
+    {kOsParamBodyDecay,       "Body Decay",        "Decay",   eSynthLibUnitMilliseconds,   15.0,  5000.0,        0.42776, FINE, NONE,    0},
+    {kOsParamBodyPhase,       "Body Phase",        "Phase",   GEN,                          0.0,   360.0,            0.0, FINE, NONE,    0},
+    {kOsParamBodyDrive,       "Body Drive",        "Drive",   GEN,                          0.0,     6.0,            0.0, FINE, NONE,    0},
+    {kOsParamBodyDriveMode,   "Body Drive Mode",   "DMode",   IDX,                          0.0,     5.0,            0.0,    5, NONE, LIST},
+    {kOsParamBodyLowCut,      "Body Low Cut",      "LoCut",   IDX,                          0.0,     3.0,      2.0 / 3.0,    3, NONE, LIST},
+    {kOsParamBodyFadeTime,    "Fade Time",         "Time",    eSynthLibUnitMilliseconds,    0.0,   100.0,           0.15, FINE, NONE,    0},
+    {kOsParamBodyFadeWidth,   "Fade Width",        "Width",   eSynthLibUnitMilliseconds,    2.5,    30.0,     7.5 / 27.5, FINE, NONE,    0},
+    {kOsParamBodyFadeCut,     "Fade Cut",          "Cut",     eSynthLibUnitPercent,         0.0,   100.0,            0.0, FINE, NONE,    0},
+    {kOsParamBodyLevel,       "Body Level",        "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
     // notes §17: a Drum layer's
-    {kOsParamDrumModel,     "Drum Model",      "Model",   IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
-    {kOsParamDrumTune,      "Drum Tune",       "Tune",    eSynthLibUnitHertz,          32.0,    63.0,        0.64230, FINE, NONE,    0},
-    {kOsParamDrumTone,      "Drum Tone",       "Tone",    eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
-    {kOsParamDrumDecay,     "Drum Decay",      "Decay",   eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
-    {kOsParamDrumAccent,    "Drum Accent",     "Accent",  eSynthLibUnitPercent,         0.0,   100.0,            1.0, FINE, NONE,    0},
-    {kOsParamDrumLevel,     "Drum Level",      "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
-    {kOsParamDrumSweep,     "Drum Sweep",      "Sweep",   eSynthLibUnitHertz,           0.0,   200.0,  30.13 / 200.0, FINE, NONE,    0},
-    {kOsParamDrumSweepTime, "Drum Sweep Time", "SwTime",  eSynthLibUnitMilliseconds,    1.0,   500.0,        0.49157, FINE, NONE,    0},
+    {kOsParamDrumModel,       "Drum Model",        "Model",   IDX,                          0.0,     1.0,            0.0,    1, NONE, LIST},
+    {kOsParamDrumTune,        "Drum Tune",         "Tune",    eSynthLibUnitHertz,          32.0,    63.0,        0.64230, FINE, NONE,    0},
+    {kOsParamDrumTone,        "Drum Tone",         "Tone",    eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumDecay,       "Drum Decay",        "Decay",   eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumAccent,      "Drum Accent",       "Accent",  eSynthLibUnitPercent,         0.0,   100.0,            1.0, FINE, NONE,    0},
+    {kOsParamDrumLevel,       "Drum Level",        "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
+    {kOsParamDrumSweep,       "Drum Sweep",        "Sweep",   eSynthLibUnitPercent,         0.0,   663.8,  30.13 / 200.0, FINE, NONE,    0},
+    {kOsParamDrumSweepTime,   "Drum Sweep Time",   "SwTime",  eSynthLibUnitPercent,         5.0,  2217.0,        0.49157, FINE, NONE,    0},
     // notes §19: a Perc layer's own controls
-    {kOsParamPercMix,       "Perc Mix",        "Mix",     eSynthLibUnitPercent,         0.0,   100.0,            0.7, FINE, NONE,    0},
-    {kOsParamPercFreq,      "Perc Freq",       "Freq",    eSynthLibUnitHertz,          60.0,  6000.0,          0.258, FINE, NONE,    0},
-    {kOsParamPercPartials,  "Perc Partials",   "Parts",   GEN,                          1.0,     8.0,      2.0 / 7.0,    7, NONE,    0},
-    {kOsParamPercStretch,   "Perc Stretch",    "Strtch",  GEN,                          0.3,     1.7,           0.28, FINE, NONE,    0},
-    {kOsParamPercBright,    "Perc Bright",     "Bright",  eSynthLibUnitDecibels,      -18.0,     6.0,            0.5, FINE, NONE,    0},
-    {kOsParamPercSweep,     "Perc Sweep",      "Sweep",   eSynthLibUnitSemitones,       0.0,    24.0,            0.2, FINE, NONE,    0},
-    {kOsParamPercSweepTime, "Perc Sweep Time", "SwTime",  eSynthLibUnitMilliseconds,    2.0,   120.0,           0.45, FINE, NONE,    0},
-    {kOsParamPercToneDecay, "Perc Tone Decay", "TDecay",  eSynthLibUnitMilliseconds,   10.0,   900.0,            0.7, FINE, NONE,    0},
-    {kOsParamPercDamping,   "Perc Damping",    "Damp",    eSynthLibUnitPercent,         0.0,   100.0,            0.3, FINE, NONE,    0},
-    {kOsParamPercLow,       "Perc Low",        "Low",     eSynthLibUnitHertz,          60.0,  9000.0,           0.55, FINE, NONE,    0},
-    {kOsParamPercHigh,      "Perc High",       "High",    eSynthLibUnitHertz,         600.0, 20000.0,            0.8, FINE, NONE,    0},
-    {kOsParamPercRing,      "Perc Ring",       "Ring",    eSynthLibUnitPercent,         0.0,   100.0,            0.1, FINE, NONE,    0},
-    {kOsParamPercDarken,    "Perc Darken",     "Darken",  GEN,                          0.0,     3.0,            0.2, FINE, NONE,    0},
-    {kOsParamPercAttack,    "Perc Attack",     "Attack",  eSynthLibUnitMilliseconds,   0.05,    40.0,            0.0, FINE, NONE,    0},
-    {kOsParamPercDecay,     "Perc Decay",      "Decay",   eSynthLibUnitMilliseconds,    4.0,   700.0,           0.78, FINE, NONE,    0},
-    {kOsParamPercTail,      "Perc Tail",       "Tail",    eSynthLibUnitPercent,         0.0,    80.0,            0.0, FINE, NONE,    0},
-    {kOsParamPercTailTime,  "Perc Tail Time",  "TlTime",  eSynthLibUnitMilliseconds,   30.0,  1200.0,            0.7, FINE, NONE,    0},
-    {kOsParamPercBursts,    "Perc Bursts",     "Bursts",  GEN,                          1.0,     5.0,            0.0,    4, NONE,    0},
-    {kOsParamPercBurstTime, "Perc Burst Time", "BsTime",  eSynthLibUnitMilliseconds,    4.0,    22.0,           0.35, FINE, NONE,    0},
-    {kOsParamPercSeed,      "Perc Seed",       "Seed",    GEN,                          1.0,   100.0,            0.0,   99, NONE,    0},
-    {kOsParamPercLevel,     "Perc Level",      "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
+    {kOsParamPercMix,         "Perc Mix",          "Mix",     eSynthLibUnitPercent,         0.0,   100.0,            0.7, FINE, NONE,    0},
+    {kOsParamPercFreq,        "Perc Freq",         "Freq",    eSynthLibUnitHertz,          60.0,  6000.0,          0.258, FINE, NONE,    0},
+    {kOsParamPercPartials,    "Perc Partials",     "Parts",   GEN,                          1.0,     8.0,      2.0 / 7.0,    7, NONE,    0},
+    {kOsParamPercStretch,     "Perc Stretch",      "Strtch",  GEN,                          0.3,     1.7,           0.28, FINE, NONE,    0},
+    {kOsParamPercBright,      "Perc Bright",       "Bright",  eSynthLibUnitDecibels,      -18.0,     6.0,            0.5, FINE, NONE,    0},
+    {kOsParamPercSweep,       "Perc Sweep",        "Sweep",   eSynthLibUnitSemitones,       0.0,    24.0,            0.2, FINE, NONE,    0},
+    {kOsParamPercSweepTime,   "Perc Sweep Time",   "SwTime",  eSynthLibUnitMilliseconds,    2.0,   120.0,           0.45, FINE, NONE,    0},
+    {kOsParamPercToneDecay,   "Perc Tone Decay",   "TDecay",  eSynthLibUnitMilliseconds,   10.0,   900.0,            0.7, FINE, NONE,    0},
+    {kOsParamPercDamping,     "Perc Damping",      "Damp",    eSynthLibUnitPercent,         0.0,   100.0,            0.3, FINE, NONE,    0},
+    {kOsParamPercLow,         "Perc Low",          "Low",     eSynthLibUnitHertz,          60.0,  9000.0,           0.55, FINE, NONE,    0},
+    {kOsParamPercHigh,        "Perc High",         "High",    eSynthLibUnitHertz,         600.0, 20000.0,            0.8, FINE, NONE,    0},
+    {kOsParamPercRing,        "Perc Ring",         "Ring",    eSynthLibUnitPercent,         0.0,   100.0,            0.1, FINE, NONE,    0},
+    {kOsParamPercDarken,      "Perc Darken",       "Darken",  GEN,                          0.0,     3.0,            0.2, FINE, NONE,    0},
+    {kOsParamPercAttack,      "Perc Attack",       "Attack",  eSynthLibUnitMilliseconds,   0.05,    40.0,            0.0, FINE, NONE,    0},
+    {kOsParamPercDecay,       "Perc Decay",        "Decay",   eSynthLibUnitMilliseconds,    4.0,   700.0,           0.78, FINE, NONE,    0},
+    {kOsParamPercTail,        "Perc Tail",         "Tail",    eSynthLibUnitPercent,         0.0,    80.0,            0.0, FINE, NONE,    0},
+    {kOsParamPercTailTime,    "Perc Tail Time",    "TlTime",  eSynthLibUnitMilliseconds,   30.0,  1200.0,            0.7, FINE, NONE,    0},
+    {kOsParamPercBursts,      "Perc Bursts",       "Bursts",  GEN,                          1.0,     5.0,            0.0,    4, NONE,    0},
+    {kOsParamPercBurstTime,   "Perc Burst Time",   "BsTime",  eSynthLibUnitMilliseconds,    4.0,    22.0,           0.35, FINE, NONE,    0},
+    {kOsParamPercSeed,        "Perc Seed",         "Seed",    GEN,                          1.0,   100.0,            0.0,   99, NONE,    0},
+    {kOsParamPercLevel,       "Perc Level",        "Level",   eSynthLibUnitDecibels,      -60.0,     6.0,    60.0 / 66.0, FINE, NONE,    0},
+    {kOsParamDrumGain,        "Drum Gain",         "Gain",    IDX,                          0.0,   255.0,  128.0 / 255.0,  255, NONE,    0},
+    {kOsParamDrumC41,         "Drum C41",          "C41",     IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumC42,         "Drum C42",          "C42",     IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumR167,        "Drum R167",         "R167",    IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumR166,        "Drum R166",         "R166",    IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrum909Tune,     "Drum 909 Tune",     "Tune",    eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumAttack,      "Drum Attack",       "Attack",  eSynthLibUnitPercent,         0.0,   100.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumC14,         "Drum C14",          "C14",     IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumR59,         "Drum R59",          "R59",     IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumC9,          "Drum C9",           "C9",      IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamDrumC8,          "Drum C8",           "C8",      IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
+    {kOsParamLowCutVelocity,  "Low Cut Velocity",  "LC Vel",  GEN,                         -8.0,     8.0,            0.5,  320, NONE,    0}, // notes §20
+    {kOsParamHighCutVelocity, "High Cut Velocity", "HC Vel",  GEN,                         -8.0,     8.0,            0.5,  320, NONE,    0},
 };
 
 // notes §13: the Global tab's
@@ -194,6 +208,13 @@ double os_body_level(double normalized) {
     return level_gain(os_param_plain(kOsParamBodyLevel, normalized), normalized);
 }
 
+double os_cut_velocity_hz(uint32_t cut, const double values[kOsParamCount], double velocity) {
+    uint32_t by = (cut == kOsParamLowCut) ? kOsParamLowCutVelocity : kOsParamHighCutVelocity;
+    double   hz = os_cut_hz(values[cut]) * exp2(os_param_plain(by, values[by]) * (velocity - 1.0));
+
+    return fmin(os_cut_hz(1.0), fmax(os_cut_hz(0.0), hz));
+}
+
 double os_drum_level(double normalized) {
     return level_gain(os_param_plain(kOsParamDrumLevel, normalized), normalized);
 }
@@ -246,21 +267,37 @@ void os_body_settings(const double values[kOsParamCount], tOsBody * body) {
     };
 }
 
+double os_kick_part(double normalized) {   // osDrum notes §8: a quarter to four times the board's value
+    return pow(4.0, (2.0 * normalized) - 1.0);
+}
+
 void os_drum_settings(const double values[kOsParamCount], tOsDrum * drum) {
     *drum = (tOsDrum){
-        .model   = (tOsDrumModel)list_step(&gOsParams[kOsParamDrumModel], values[kOsParamDrumModel]),
-        .tuneHz  = os_param_plain(kOsParamDrumTune, values[kOsParamDrumTune]),
-        .tone    = os_param_plain(kOsParamDrumTone, values[kOsParamDrumTone]) / 100.0,
-        .decay   = os_param_plain(kOsParamDrumDecay, values[kOsParamDrumDecay]) / 100.0,
-        .accent  = os_param_plain(kOsParamDrumAccent, values[kOsParamDrumAccent]) / 100.0,
-        .sweepHz = os_param_plain(kOsParamDrumSweep, values[kOsParamDrumSweep]),
-        .sweepMs = os_param_plain(kOsParamDrumSweepTime, values[kOsParamDrumSweepTime]),
+        .model     = (tOsDrumModel)list_step(&gOsParams[kOsParamDrumModel], values[kOsParamDrumModel]),
+        .tuneHz    = os_param_plain(kOsParamDrumTune, values[kOsParamDrumTune]),
+        .tone      = os_param_plain(kOsParamDrumTone, values[kOsParamDrumTone]) / 100.0,
+        .decay     = os_param_plain(kOsParamDrumDecay, values[kOsParamDrumDecay]) / 100.0,
+        .accent    = os_param_plain(kOsParamDrumAccent, values[kOsParamDrumAccent]) / 100.0,
+        .velocity  = 127.0,
+        .sweep     = os_param_plain(kOsParamDrumSweep, values[kOsParamDrumSweep]) / 100.0,
+        .sweepTime = os_param_plain(kOsParamDrumSweepTime, values[kOsParamDrumSweepTime]) / 100.0,
+        .gain      = (int)lround(os_param_plain(kOsParamDrumGain, values[kOsParamDrumGain])),
+        .tune      = os_param_plain(kOsParamDrum909Tune, values[kOsParamDrum909Tune]) / 100.0,
+        .attack    = os_param_plain(kOsParamDrumAttack, values[kOsParamDrumAttack]) / 100.0,
     };
+
+    for (uint32_t i = 0; i < eOsKickParts; i++) {
+        drum->part[i] = os_kick_part(values[((drum->model == eOsDrum909Kick) ? kOsParamDrumC14 : kOsParamDrumC41) + i]);
+    }
+}
+
+bool os_drum_is_909(const double values[kOsParamCount]) {
+    return list_step(&gOsParams[kOsParamDrumModel], values[kOsParamDrumModel]) == eOsDrum909Kick;
 }
 
 bool os_drum_same(const double a[kOsParamCount], const double b[kOsParamCount]) {
-    for (uint32_t id = kOsParamDrumModel; id <= kOsParamDrumSweepTime; id++) {
-        if (a[id] != b[id]) {
+    for (uint32_t id = kOsParamDrumModel; id <= kOsParamDrumC8; id++) {
+        if ((a[id] != b[id]) && ((id <= kOsParamDrumSweepTime) || (id >= kOsParamDrumGain))) {
             return false;
         }
     }
@@ -468,6 +505,8 @@ bool os_param_active(uint32_t id, const double values[kOsParamCount]) {
 
         case kOsParamLowCut:
         case kOsParamHighCut:
+        case kOsParamLowCutVelocity:
+        case kOsParamHighCutVelocity:
         case kOsParamSlope:
             return step_of(kOsParamFilter, values[kOsParamFilter]) > 0;
 
@@ -486,15 +525,6 @@ bool os_param_active(uint32_t id, const double values[kOsParamCount]) {
         case kOsParamBodyFadeTime:
         case kOsParamBodyFadeWidth:
             return values[kOsParamBodyFadeCut] > 0.0;
-
-        case kOsParamDrumTune:   // notes §17: a model not built yet has nothing to set
-        case kOsParamDrumTone:
-        case kOsParamDrumDecay:
-        case kOsParamDrumAccent:
-        case kOsParamDrumLevel:
-        case kOsParamDrumSweep:
-        case kOsParamDrumSweepTime:
-            return step_of(kOsParamDrumModel, values[kOsParamDrumModel]) == eOsDrum808Kick;
 
         case kOsParamPercFreq:   // notes §19: the tone's are dead at all noise, the noise's at all tone
         case kOsParamPercPartials:
@@ -536,17 +566,17 @@ bool os_param_active(uint32_t id, const double values[kOsParamCount]) {
     }
 }
 
-tOsEnvShape os_env_shape(const double values[kOsParamCount]) {
-    return (tOsEnvShape){
+tSamplerEnvShape os_env_shape(const double values[kOsParamCount]) {
+    return (tSamplerEnvShape){
         .adsr         = step_of(kOsParamEnvMode, values[kOsParamEnvMode]) > 0,
-        .attack       = os_env_attack_time(stepped(values, kOsParamAttack)),
-        .hold         = os_hold_is_infinite(values[kOsParamHold]) ? -1.0 : os_env_time(stepped(values, kOsParamHold)),
-        .decay        = os_env_time(stepped(values, kOsParamDecay)),
+        .attack       = sampler_env_attack_time(stepped(values, kOsParamAttack)),
+        .hold         = os_hold_is_infinite(values[kOsParamHold]) ? -1.0 : sampler_env_time(stepped(values, kOsParamHold)),
+        .decay        = sampler_env_time(stepped(values, kOsParamDecay)),
         .sustain      = stepped(values, kOsParamSustain),
-        .release      = os_env_time(stepped(values, kOsParamRelease)),
-        .attackCurve  = os_env_curve(stepped(values, kOsParamAttackCurve)),
-        .decayCurve   = os_env_curve(stepped(values, kOsParamDecayCurve)),
-        .releaseCurve = os_env_curve(stepped(values, kOsParamReleaseCurve)),
+        .release      = sampler_env_time(stepped(values, kOsParamRelease)),
+        .attackCurve  = sampler_env_curve(stepped(values, kOsParamAttackCurve)),
+        .decayCurve   = sampler_env_curve(stepped(values, kOsParamDecayCurve)),
+        .releaseCurve = sampler_env_curve(stepped(values, kOsParamReleaseCurve)),
     };
 }
 
@@ -634,7 +664,7 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
     long                     step     = step_of(id, normalized);
 
     switch (id) {
-        case kOsParamNormalise:   // osSample notes §7: a share of the gain to full scale
+        case kOsParamNormalise:   // samplerSample notes §7: a share of the gain to full scale
             snprintf(out, len, "%ld%%", lround(normalized * 100.0));
             break;
 
@@ -694,11 +724,11 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
 
         case kOsParamDecay:
         case kOsParamRelease:
-            time_text(os_env_time((double)step / 127.0), out, len);
+            time_text(sampler_env_time((double)step / 127.0), out, len);
             break;
 
         case kOsParamAttack:
-            time_text(os_env_attack_time((double)step / 1000.0), out, len);
+            time_text(sampler_env_attack_time((double)step / 1000.0), out, len);
             break;
 
         case kOsParamStart:
@@ -734,6 +764,11 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
         case kOsParamLowCut:
         case kOsParamHighCut:
             hz_text(os_cut_hz(normalized), out, len);
+            break;
+
+        case kOsParamLowCutVelocity:
+        case kOsParamHighCutVelocity:
+            snprintf(out, len, "%+.2f oct", os_param_plain(id, normalized));
             break;
 
         case kOsParamSatHf:
@@ -792,6 +827,44 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
             snprintf(out, len, "%.0f deg", os_param_plain(id, normalized));
             break;
 
+        case kOsParamDrumGain:   // osDrum notes §8
+
+            if (step <= 0) {
+                snprintf(out, len, "-inf dB");
+            } else {
+                snprintf(out, len, (step == 128) ? "%.1f dB" : "%+.1f dB", fx_voice_drive_display_db((int)step));
+            }
+            break;
+
+        case kOsParamDrumC41:
+        case kOsParamDrumC42:
+            snprintf(out, len, "%.3g uF", 0.015 * os_kick_part(normalized));
+            break;
+
+        case kOsParamDrumC14:
+            snprintf(out, len, "%.3g uF", 0.033 * os_kick_part(normalized));
+            break;
+
+        case kOsParamDrumC9:
+        case kOsParamDrumC8:
+            snprintf(out, len, "%.3g uF", 0.33 * os_kick_part(normalized));
+            break;
+
+        case kOsParamDrum909Tune:
+        case kOsParamDrumAttack:
+            plain_text(&gOsParams[id], os_param_plain(id, normalized), out, len);
+            break;
+
+        case kOsParamDrumR167:
+        case kOsParamDrumR166:
+        case kOsParamDrumR59:
+        {
+            double k = ((id == kOsParamDrumR167) ? 1000.0 : ((id == kOsParamDrumR59) ? 47.0 : 6.8)) * os_kick_part(normalized);
+
+            snprintf(out, len, (k >= 1000.0) ? "%.3g M" : "%.3g k", (k >= 1000.0) ? k / 1000.0 : k);
+            break;
+        }
+
         case kOsParamBodyLevel:
         case kOsParamDrumLevel:
         case kOsParamPercLevel:
@@ -846,36 +919,37 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
 #define TOGGLE(id, label)           {id, label, eSynthLibControlToggle, 0, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}}
 #define COUNT(a)                    (sizeof(a) / sizeof((a)[0]))
 
-static const tSynthLibControl kPitch[]                 = {
+static const tSynthLibControl kPitch[]               = {
     DIAL(kOsParamTune,   "Tune"), DIAL(kOsParamFine,    "Fine"), TOGGLE(kOsParamKeyTrack, "Keys"), DIAL(kOsParamRootKey, "Root"),
     DIAL(kOsParamLowKey, "Low"),  DIAL(kOsParamHighKey, "High"),
 };
-static const tSynthLibControl kPlay[]                  = {
+static const tSynthLibControl kPlay[]                = {
     CHOICE(kOsParamMode, "Mode", kModes), CHOICE(kOsParamVoices, "Voices", kVoices), TOGGLE(kOsParamReverse, "Reverse"),
 };
-static const tSynthLibControl kTrim[]                  = {
+static const tSynthLibControl kTrim[]                = {
     DIAL(kOsParamDelay, "Delay"), DIAL(kOsParamStart, "Start"), DIAL(kOsParamEnd, "End"), TOGGLE(kOsParamSnap, "Snap"),
 };
-static const tSynthLibControl kOutput[]                = {
+static const tSynthLibControl kOutput[]              = {
     DIAL(kOsParamNormalise, "Normal"), DIAL(kOsParamVelocity, "Velocity"), DIAL(kOsParamPan, "Pan"), DIAL(kOsParamVolume, "Volume"),   // the signal's order
 };
 
-static const tSynthLibControl kEnvelope[]              = {
+static const tSynthLibControl kEnvelope[]            = {
     CHOICE(kOsParamEnvMode, "Type",   kEnvModes),           DIAL(kOsParamAttack, "Attack"),            DIAL(kOsParamHold, "Hold"),
     DIAL(kOsParamDecay,     "Decay"), DIAL(kOsParamSustain, "Sustain"),          DIAL(kOsParamRelease, "Release"),
 };
-static const tSynthLibControl kCurves[]                = {
+static const tSynthLibControl kCurves[]              = {
     DIAL(kOsParamAttackCurve, "Attack"), DIAL(kOsParamDecayCurve, "Decay"), DIAL(kOsParamReleaseCurve, "Release"),
 };
-static const tSynthLibControl kStretch[]               = {
+static const tSynthLibControl kStretch[]             = {
     DIAL(kOsParamStretch, "Stretch"), TOGGLE(kOsParamSync,        "Sync"), DIAL(kOsParamBaseTempo, "BPM"),
     DIAL(kOsParamProtect, "Protect"), TOGGLE(kOsParamProtectSnap, "Snap"),
 };
 
-static const tSynthLibControl kFilter[]                = {
-    TOGGLE(kOsParamFilter, "On"), DIAL(kOsParamLowCut, "Low Cut"), DIAL(kOsParamHighCut, "High Cut"), CHOICE(kOsParamSlope, "Slope", kSlopes),
+static const tSynthLibControl kFilter[]              = {
+    TOGGLE(kOsParamFilter, "On"),       DIAL(kOsParamLowCut,          "Low Cut"), DIAL(kOsParamLowCutVelocity, "LC Vel"),
+    DIAL(kOsParamHighCut,  "High Cut"), DIAL(kOsParamHighCutVelocity, "HC Vel"),  CHOICE(kOsParamSlope,        "Slope",  kSlopes),
 };
-static const tSynthLibControl kSaturate[]              = {
+static const tSynthLibControl kSaturate[]            = {
     TOGGLE(kOsParamSaturate, "On"),     CHOICE(kOsParamSatMode, "Mode", kSatModes),             DIAL(kOsParamSatGain, "Gain"),
     DIAL(kOsParamSatWarmth,  "Warmth"), DIAL(kOsParamSatHf,     "HF"),  DIAL(kOsParamSatOutput, "Output"),
 };
@@ -888,7 +962,7 @@ static const tSynthLibControl kSaturate[]              = {
 #define COLOUR_FILTER        {0.45, 0.80, 0.75}
 #define COLOUR_SATURATION    {0.90, 0.45, 0.40}
 // osDraw notes §29: every page in four rows - its own above, then Pitch and the envelope, then Filter to Output
-const tSynthLibSection        gOsSections[]            = {
+const tSynthLibSection        gOsSections[]          = {
     {"PLAY",         RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     false, {0, 0, 0}, NULL},
     {"TRIM",         COLOUR_TRIM,        kTrim,     COUNT(kTrim),     false, {0, 0, 0}, NULL},
     {"STRETCH",      COLOUR_STRETCH,     kStretch,  COUNT(kStretch),  true,  {0, 0, 0}, NULL},
@@ -900,21 +974,21 @@ const tSynthLibSection        gOsSections[]            = {
     {"OUTPUT",       RGB_SECTION_OUTPUT, kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL},
 };
 
-const uint32_t                gOsSectionCount          = COUNT(gOsSections);
+const uint32_t                gOsSectionCount        = COUNT(gOsSections);
 
 // notes §12: a Body layer's page - the body's controls where Trim and Stretch were, in the signal's order
-static const tSynthLibControl kSweep[]                 = {
+static const tSynthLibControl kSweep[]               = {
     DIAL(kOsParamBodyStart,   "Start"), DIAL(kOsParamBodyEnd, "End"),                 DIAL(kOsParamBodySweep, "Sweep"),              DIAL(kOsParamBodyCurve, "Curve"),
     CHOICE(kOsParamBodyShape, "Shape",  kShapes),             DIAL(kOsParamBodyChirp, "Chirp"),               DIAL(kOsParamBodyDeep, "Deep"),
 };
-static const tSynthLibControl kWave[]                  = {
+static const tSynthLibControl kWave[]                = {
     DIAL(kOsParamBodyPhase, "Phase"), CHOICE(kOsParamBodyLowCut, "Low Cut", kLowCuts), CHOICE(kOsParamBodyDriveMode, "Mode", kDrives),
     DIAL(kOsParamBodyDrive, "Drive"),
 };
-static const tSynthLibControl kBodyAmp[]               = {
+static const tSynthLibControl kBodyAmp[]             = {
     DIAL(kOsParamBodyAttack, "Attack"), DIAL(kOsParamBodyHold, "Hold"), DIAL(kOsParamBodyDecay, "Decay"),
 };
-static const tSynthLibControl kFade[]                  = {
+static const tSynthLibControl kFade[]                = {
     DIAL(kOsParamBodyFadeCut, "Cut"),   DIAL(kOsParamBodyFadeTime, "Time"), DIAL(kOsParamBodyFadeWidth, "Width"),
     DIAL(kOsParamBodyLevel,   "Level"),
 };
@@ -923,7 +997,7 @@ static const tSynthLibControl kFade[]                  = {
 #define COLOUR_WAVE     {0.90, 0.45, 0.40}
 #define COLOUR_BODY     {0.55, 0.80, 0.40}
 #define COLOUR_FADE     {0.45, 0.70, 0.90}
-const tSynthLibSection        gOsBodySections[]        = {
+const tSynthLibSection        gOsBodySections[]      = {
     {"PLAY",         RGB_SECTION_PLAY,   kPlay,     COUNT(kPlay),     false, {0, 0, 0}, NULL},
     {"SWEEP",        COLOUR_SWEEP,       kSweep,    COUNT(kSweep),    false, {0, 0, 0}, NULL},
     {"WAVE",         COLOUR_WAVE,        kWave,     COUNT(kWave),     false, {0, 0, 0}, NULL},
@@ -935,46 +1009,75 @@ const tSynthLibSection        gOsBodySections[]        = {
     {"SATURATION",   COLOUR_SATURATION,  kSaturate, COUNT(kSaturate), false, {0, 0, 0}, NULL},
     {"OUTPUT",       RGB_SECTION_OUTPUT, kOutput,   COUNT(kOutput),   false, {0, 0, 0}, NULL},
 };
-const uint32_t                gOsBodySectionCount      = COUNT(gOsBodySections);
+const uint32_t                gOsBodySectionCount    = COUNT(gOsBodySections);
 
-// notes §17: a Drum layer's page - the voice's own controls in place of the body's
-static const tSynthLibControl kDrum[]                  = { // notes §17: the reproduction's own, then the original's
+// notes §17: a Drum layer's page, by its model - what the reproduction adds, what the original had, then its circuit's parts
+#define BOARD(first)    {OS_DRUM_BOARD + (first), "Reset", eSynthLibControlCustom, 0, 0.0, 1.0, NULL, NULL, {0, 0, 0}} // osDrum notes §8
+
+static const tSynthLibControl k808Drum[]             = {
     CHOICE(kOsParamDrumModel, "Model", kDrumModels), DIAL(kOsParamDrumTune, "Freq"), DIAL(kOsParamDrumSweep, "Sweep"), DIAL(kOsParamDrumSweepTime, "Time"),
+    DIAL(kOsParamDrumGain,    "Gain"),
 };
-static const tSynthLibControl kDrumOriginal[]          = {
+static const tSynthLibControl k808Original[]         = {
     DIAL(kOsParamDrumAccent, "Accent"), DIAL(kOsParamDrumDecay, "Decay"), DIAL(kOsParamDrumTone, "Tone"), DIAL(kOsParamDrumLevel, "Level"),
+};
+static const tSynthLibControl k808Circuit[]          = {
+    BOARD(kOsParamDrumC41), DIAL(kOsParamDrumC41, "C41"), DIAL(kOsParamDrumC42, "C42"), DIAL(kOsParamDrumR167, "R167"), DIAL(kOsParamDrumR166, "R166"),
+};
+static const tSynthLibControl k909Drum[]             = {
+    CHOICE(kOsParamDrumModel, "Model", kDrumModels), DIAL(kOsParamDrumGain, "Gain"),
+};
+static const tSynthLibControl k909Original[]         = {
+    DIAL(kOsParamDrumAccent, "Accent"), DIAL(kOsParamDrum909Tune, "Tune"), DIAL(kOsParamDrumAttack, "Attack"), DIAL(kOsParamDrumDecay, "Decay"),
+    DIAL(kOsParamDrumLevel,  "Level"),
+};
+static const tSynthLibControl k909Circuit[]          = {
+    BOARD(kOsParamDrumC14), DIAL(kOsParamDrumC14, "C14"), DIAL(kOsParamDrumR59, "R59"), DIAL(kOsParamDrumC9, "C9"), DIAL(kOsParamDrumC8, "C8"),
 };
 
 #define COLOUR_DRUM             {0.85, 0.55, 0.85}
 #define COLOUR_DRUM_ORIGINAL    {0.98, 0.60, 0.20}
-char                          gOsDrumOriginalTitle[32] = "ORIGINAL 808";   // notes §17: named for the model shown
-const tSynthLibSection        gOsDrumSections[]        = {
-    {"PLAY",               RGB_SECTION_PLAY,     kPlay,         COUNT(kPlay),         false, {0, 0, 0}, NULL},
-    {"DRUM",               COLOUR_DRUM,          kDrum,         COUNT(kDrum),         false, {0, 0, 0}, NULL},
-    {gOsDrumOriginalTitle, COLOUR_DRUM_ORIGINAL, kDrumOriginal, COUNT(kDrumOriginal), true,  {0, 0, 0}, NULL},
-    {"PITCH",              COLOUR_PITCH,         kPitch,        COUNT(kPitch),        true,  {0, 0, 0}, NULL},
-    {"AMP ENVELOPE",       COLOUR_ENVELOPE,      kEnvelope,     COUNT(kEnvelope),     false, {0, 0, 0}, NULL},
-    {"FILTER",             COLOUR_FILTER,        kFilter,       COUNT(kFilter),       true,  {0, 0, 0}, NULL},
-    {"SATURATION",         COLOUR_SATURATION,    kSaturate,     COUNT(kSaturate),     false, {0, 0, 0}, NULL},
-    {"OUTPUT",             RGB_SECTION_OUTPUT,   kOutput,       COUNT(kOutput),       false, {0, 0, 0}, NULL},
+const tSynthLibSection        gOsDrum808Sections[]   = {
+    {"PLAY",         RGB_SECTION_PLAY,     kPlay,        COUNT(kPlay),        false, {0, 0, 0}, NULL},
+    {"DRUM",         COLOUR_DRUM,          k808Drum,     COUNT(k808Drum),     false, {0, 0, 0}, NULL},
+    {"ORIGINAL 808", COLOUR_DRUM_ORIGINAL, k808Original, COUNT(k808Original), true,  {0, 0, 0}, NULL},
+    {"CIRCUIT",      COLOUR_DRUM_ORIGINAL, k808Circuit,  COUNT(k808Circuit),  false, {0, 0, 0}, NULL},
+    {"PITCH",        COLOUR_PITCH,         kPitch,       COUNT(kPitch),       true,  {0, 0, 0}, NULL},
+    {"AMP ENVELOPE", COLOUR_ENVELOPE,      kEnvelope,    COUNT(kEnvelope),    false, {0, 0, 0}, NULL},
+    {"FILTER",       COLOUR_FILTER,        kFilter,      COUNT(kFilter),      true,  {0, 0, 0}, NULL},
+    {"SATURATION",   COLOUR_SATURATION,    kSaturate,    COUNT(kSaturate),    false, {0, 0, 0}, NULL},
+    {"OUTPUT",       RGB_SECTION_OUTPUT,   kOutput,      COUNT(kOutput),      false, {0, 0, 0}, NULL},
 };
-const uint32_t                gOsDrumSectionCount      = COUNT(gOsDrumSections);
+const uint32_t                gOsDrum808SectionCount = COUNT(gOsDrum808Sections);
+
+const tSynthLibSection        gOsDrum909Sections[]   = {
+    {"PLAY",         RGB_SECTION_PLAY,     kPlay,        COUNT(kPlay),        false, {0, 0, 0}, NULL},
+    {"DRUM",         COLOUR_DRUM,          k909Drum,     COUNT(k909Drum),     false, {0, 0, 0}, NULL},
+    {"ORIGINAL 909", COLOUR_DRUM_ORIGINAL, k909Original, COUNT(k909Original), true,  {0, 0, 0}, NULL},
+    {"CIRCUIT",      COLOUR_DRUM_ORIGINAL, k909Circuit,  COUNT(k909Circuit),  false, {0, 0, 0}, NULL},
+    {"PITCH",        COLOUR_PITCH,         kPitch,       COUNT(kPitch),       true,  {0, 0, 0}, NULL},
+    {"AMP ENVELOPE", COLOUR_ENVELOPE,      kEnvelope,    COUNT(kEnvelope),    false, {0, 0, 0}, NULL},
+    {"FILTER",       COLOUR_FILTER,        kFilter,      COUNT(kFilter),      true,  {0, 0, 0}, NULL},
+    {"SATURATION",   COLOUR_SATURATION,    kSaturate,    COUNT(kSaturate),    false, {0, 0, 0}, NULL},
+    {"OUTPUT",       RGB_SECTION_OUTPUT,   kOutput,      COUNT(kOutput),      false, {0, 0, 0}, NULL},
+};
+const uint32_t                gOsDrum909SectionCount = COUNT(gOsDrum909Sections);
 
 // notes §19: a Perc layer's page - the tone, the noise, then how they are mixed
-static const tSynthLibControl kPercTone[]              = {
+static const tSynthLibControl kPercTone[]            = {
     DIAL(kOsParamPercFreq, "Freq"), DIAL(kOsParamPercSweep, "Sweep"), DIAL(kOsParamPercSweepTime, "Time"), DIAL(kOsParamPercPartials, "Partials"), DIAL(kOsParamPercStretch, "Stretch"), DIAL(kOsParamPercBright, "Bright"), DIAL(kOsParamPercToneDecay, "Decay"), DIAL(kOsParamPercDamping, "Damping"),
 };
-static const tSynthLibControl kPercNoise[]             = {
+static const tSynthLibControl kPercNoise[]           = {
     DIAL(kOsParamPercSeed, "Seed"), DIAL(kOsParamPercLow, "Low"), DIAL(kOsParamPercHigh, "High"), DIAL(kOsParamPercRing, "Ring"), DIAL(kOsParamPercDarken, "Darken"),
 };
-static const tSynthLibControl kPercShape[]             = {
+static const tSynthLibControl kPercShape[]           = {
     DIAL(kOsParamPercBursts, "Bursts"), DIAL(kOsParamPercBurstTime, "Spacing"), DIAL(kOsParamPercAttack, "Attack"), DIAL(kOsParamPercDecay, "Decay"), DIAL(kOsParamPercTail, "Tail"), DIAL(kOsParamPercTailTime, "Tail Time"),
 };
-static const tSynthLibControl kPercMix[]               = {
+static const tSynthLibControl kPercMix[]             = {
     DIAL(kOsParamPercMix, "Mix"), DIAL(kOsParamPercLevel, "Level"),
 };
 
-const tSynthLibSection        gOsPercSections[]        = {
+const tSynthLibSection        gOsPercSections[]      = {
     {"PLAY",         RGB_SECTION_PLAY,   kPlay,      COUNT(kPlay),      false, {0, 0, 0}, NULL},
     {"TONE",         COLOUR_SWEEP,       kPercTone,  COUNT(kPercTone),  false, {0, 0, 0}, NULL},
     {"NOISE",        COLOUR_WAVE,        kPercNoise, COUNT(kPercNoise), true,  {0, 0, 0}, NULL},
@@ -986,25 +1089,25 @@ const tSynthLibSection        gOsPercSections[]        = {
     {"SATURATION",   COLOUR_SATURATION,  kSaturate,  COUNT(kSaturate),  false, {0, 0, 0}, NULL},
     {"OUTPUT",       RGB_SECTION_OUTPUT, kOutput,    COUNT(kOutput),    false, {0, 0, 0}, NULL},
 };
-const uint32_t                gOsPercSectionCount      = COUNT(gOsPercSections);
+const uint32_t                gOsPercSectionCount    = COUNT(gOsPercSections);
 
 // notes §13: the Global tab - absolute ids, shown with the panel's base at 0
 #define GDIAL(i, label)    DIAL(OS_GLOBAL_BASE + (i), label)
-static const tSynthLibControl kShape[]                 = {GDIAL(kOsGlobalPunch, "Punch"), GDIAL(kOsGlobalClip, "Clip")};
-static const tSynthLibControl kTone[]                  = {GDIAL(kOsGlobalShelf, "Shelf"), GDIAL(kOsGlobalEqGain, "EQ Gain"), GDIAL(kOsGlobalEqFreq, "EQ Freq")};
-static const tSynthLibControl kLevel[]                 = {GDIAL(kOsGlobalLevel, "Level")};
-static const tSynthLibControl kGlobalSat[]             = {
+static const tSynthLibControl kShape[]               = {GDIAL(kOsGlobalPunch, "Punch"), GDIAL(kOsGlobalClip, "Clip")};
+static const tSynthLibControl kTone[]                = {GDIAL(kOsGlobalShelf, "Shelf"), GDIAL(kOsGlobalEqGain, "EQ Gain"), GDIAL(kOsGlobalEqFreq, "EQ Freq")};
+static const tSynthLibControl kLevel[]               = {GDIAL(kOsGlobalLevel, "Level")};
+static const tSynthLibControl kGlobalSat[]           = {
     TOGGLE(OS_GLOBAL_BASE + kOsGlobalSaturate, "On"),     CHOICE(OS_GLOBAL_BASE + kOsGlobalSatMode, "Mode", kSatModes),               GDIAL(kOsGlobalSatGain, "Gain"),
     GDIAL(kOsGlobalSatWarmth,                  "Warmth"), GDIAL(kOsGlobalSatHf,                     "HF"),  GDIAL(kOsGlobalSatOutput, "Output"),
 };
-static const tSynthLibControl kQuality[]               = {
+static const tSynthLibControl kQuality[]             = {
     CHOICE(OS_GLOBAL_BASE + kOsGlobalAntiAlias, "Anti-alias", kOffOn), CHOICE(OS_GLOBAL_BASE + kOsGlobalPrecision, "Precision", kPrecision),
 };
-const tSynthLibSection        gOsGlobalSections[]      = {
+const tSynthLibSection        gOsGlobalSections[]    = {
     {"SHAPE",      COLOUR_SATURATION,  kShape,     COUNT(kShape),     false, {0, 0, 0}, NULL},
     {"TONE",       COLOUR_FILTER,      kTone,      COUNT(kTone),      false, {0, 0, 0}, NULL},
     {"SATURATION", COLOUR_SATURATION,  kGlobalSat, COUNT(kGlobalSat), false, {0, 0, 0}, NULL},
     {"OUTPUT",     RGB_SECTION_OUTPUT, kLevel,     COUNT(kLevel),     false, {0, 0, 0}, NULL},
     {"QUALITY",    COLOUR_STRETCH,     kQuality,   COUNT(kQuality),   true,  {0, 0, 0}, NULL},
 };
-const uint32_t                gOsGlobalSectionCount    = COUNT(gOsGlobalSections);
+const uint32_t                gOsGlobalSectionCount  = COUNT(gOsGlobalSections);

@@ -33,38 +33,13 @@
 #include "synthlibPanelUi.h"
 #include "p2Params.h"
 #include "p2Patch.h"
-#include "p2Prefs.h"
+#include "presetPanel.h"
 
 #define ITEM             (tRgb)RGB_GREY_3
 #define ITEM_DISABLED    (tRgb)RGB_GREY_5
 #define END_OF_MENU      (tMenuItem){NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL}
 
-// ---- File -------------------------------------------------------------------------------------------------
-
-static void action_open(int index) {
-    (void)index;
-    p2_draw_open_patch();
-}
-
-static void action_save(int index) {
-    (void)index;
-    p2_draw_save_patch(false);
-}
-
-static void action_save_as(int index) {
-    (void)index;
-    p2_draw_save_patch(true);
-}
-
-static void action_init(int index) {
-    (void)index;
-    p2_draw_init_patch();
-}
-
-static void action_rename(int index) {
-    (void)index;
-    p2_draw_rename();
-}
+// ---- the instrument ---------------------------------------------------------------------------------------
 
 static void action_send_to_hardware(int index) {
     (void)index;
@@ -76,34 +51,6 @@ static void action_store_to_hardware(int index) {
     p2_draw_store_to_hardware_browser();
 }
 
-static void action_load_preset(int index) {
-    (void)index;
-    p2_draw_load_preset_browser();
-}
-
-static void action_store_to(int index) {
-    (void)index;
-    p2_draw_store_preset_browser();
-}
-
-static void action_store(int index) {
-    (void)index;
-    p2_draw_store_preset(0);
-}
-
-static void action_revert(int index) {
-    (void)index;
-    p2_draw_revert_preset();
-}
-
-static void action_import(int index) {
-    p2_draw_import_presets(gContextMenu.items[index].param != 0);
-}
-
-static void action_export(int index) {
-    p2_draw_export_presets(gContextMenu.items[index].param != 0);
-}
-
 static void action_backup(int index) {
     (void)index;
     p2_draw_backup();
@@ -112,67 +59,6 @@ static void action_backup(int index) {
 static void action_cancel_backup(int index) {
     (void)index;
     p2_draw_cancel_backup();
-}
-
-static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[9];
-    bool             haveFile = p2_draw_has_patch_file();
-    int              i        = 0;
-
-    items[i++] = (tMenuItem){
-        "Open Patch...", ITEM, action_open, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Save Patch", haveFile ? ITEM : ITEM_DISABLED, haveFile ? action_save : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// notes §3
-static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[12];
-    static char      storeLabel[32], revertLabel[40];
-    int              preset = p2_draw_preset();
-    int              i      = 0;
-
-    snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to P%03d" : "Store Preset", preset);
-    snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored P%03d" : "Revert to Stored Preset", preset);
-    items[i++] = (tMenuItem){
-        "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        storeLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Export Presets to Folder...", ITEM, action_export, 1, NULL, 0, 0.0, NULL
-    };
-    items[i++] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
 }
 
 // notes §4: the instrument - only Store Sound to Pulse 2 Slot writes its memory, one slot, after a confirm
@@ -310,33 +196,10 @@ static void open_help_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-// ---- Sort - notes §5: the order the preset browser lists in and Prev/Next step through -------------------------
-
-static void action_sort(int index) {
-    bank_browser_set_sort_mode((int32_t)gContextMenu.items[index].param);
-}
-
-static void open_sort_menu(tCoord anchor) {
-    static tMenuItem         items[4];
-    static const char *const kLabels[3][2] = {
-        {"Bank / Location", "* Bank / Location"}, {"Category", "* Category"}, {"A-Z", "* A-Z"}
-    };
-    int32_t                  mode          = bank_browser_sort_mode();
-
-    for (int i = 0; i < 3; i++) {
-        items[i] = (tMenuItem){
-            kLabels[i][mode == i], ITEM, action_sort, (uint32_t)i, NULL, 0, 0.0, NULL
-        };
-    }
-
-    items[3] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
 static const tMenuBarItem gMenuBar[] = {
-    {"File",     open_file_menu                      },
-    {"Presets",  open_presets_menu                   },
-    {"Sort",     open_sort_menu                      },
+    {"File",     preset_panel_file_menu              },
+    {"Presets",  preset_panel_presets_menu           },
+    {"Sort",     preset_panel_sort_menu              },
     {"Pulse 2",  open_pulse2_menu                    },
     {"Controls", synthlib_panel_ui_open_controls_menu},
     {"Help",     open_help_menu                      },

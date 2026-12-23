@@ -826,13 +826,13 @@ static void press_enter(void * user, const double * values) {
     if (gEntry[0] != '\0') {
         enter_digits(user);
     } else if (gSection < 0) {
-        proph_draw_load_preset_browser();
+        preset_panel_load_browser();
     } else if (on_menu()) {
         gBlock     = gChoice;
         gBlockPage = 0;
         show(values);
     } else if ((entry() != NULL) && (entry()->kind == eEntryName)) {
-        proph_draw_rename();
+        preset_panel_rename();
     }
 }
 
@@ -866,9 +866,9 @@ static void press_digit(int digit) {
         gEntry[0] = '\0';
 
         if (number < BANK) {
-            int bank = (proph_draw_preset() > 0) ? ((proph_draw_preset() - 1) / BANK) : 0;
+            int bank = (preset_panel_preset() > 0) ? ((preset_panel_preset() - 1) / BANK) : 0;
 
-            proph_draw_load_number((bank * BANK) + number + 1);
+            preset_panel_load((bank * BANK) + number + 1);
         } else {
             notice("*PROGRAM NUMBER ERROR           <00 - 63>");
         }
@@ -876,12 +876,12 @@ static void press_digit(int digit) {
 }
 
 static void press_bank(int key) {
-    int now  = proph_draw_preset() - 1;
+    int now  = preset_panel_preset() - 1;
     int at   = (now >= 0) ? (now % BANK) : 0;
     int bank = key;
 
     if (key == kUpperCard) {   // notes §2: the banks added, one after another
-        int banks = proph_presets_count() / BANK;
+        int banks = preset_banks_count(proph_presets()) / BANK;
 
         if (banks <= kUpperCard) {
             notice("*PROGRAM READ ERROR <No bank added>");
@@ -890,7 +890,7 @@ static void press_bank(int key) {
         bank = ((now / BANK) >= kUpperCard) ? ((now / BANK) + 1) : kUpperCard;
         bank = (bank < banks) ? bank : kUpperCard;
     }
-    proph_draw_load_number((bank * BANK) + at + 1);
+    preset_panel_load((bank * BANK) + at + 1);
 }
 
 static void press_upper(void * user, int key, const double * values) {
@@ -942,10 +942,10 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
     }
 
     switch (id) {
-        case kPressWrite: proph_draw_store_preset_browser();
+        case kPressWrite: preset_panel_store_browser();
             break;
 
-        case kPressCompare: proph_draw_compare();
+        case kPressCompare: preset_panel_compare();
             break;
 
         case kPressMode:
@@ -980,7 +980,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             } else if (gSection >= 0) {
                 synthlib_front_panel_step(user, way);
             } else {
-                proph_draw_step_preset(way);
+                preset_panel_step(way);
             }
             break;
 
@@ -1025,7 +1025,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
 }
 
 static bool lit(void * user, uint32_t id, const int32_t * group, const double * values) {
-    int  bank = (proph_draw_preset() > 0) ? ((proph_draw_preset() - 1) / BANK) : -1;
+    int  bank = (preset_panel_preset() > 0) ? ((preset_panel_preset() - 1) / BANK) : -1;
     bool latch = values[kProphParamArpLatch] >= 0.5, sync = values[kProphParamArpKeySync] >= 0.5;
 
     (void)user;
@@ -1093,6 +1093,7 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
     size_t         n      = 0;
 
     follow(values);
+    (void)user;
 
     if (on_menu()) {
         snprintf(upper, len, "%s", entry()->title);
@@ -1110,7 +1111,7 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
 
     if ((entry() != NULL) && (entry()->kind == eEntryName)) {
         snprintf(upper, len, "%s", entry()->title);
-        proph_draw_rest(user, NULL, lower, len);
+        preset_panel_rest(NULL, 0, lower, len);
         return;
     }
 
@@ -1120,7 +1121,7 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
     }
     char label[16], name[32], category[24] = "";
 
-    proph_draw_rest(user, label, name, sizeof(name));
+    preset_panel_rest(label, len, name, sizeof(name));
     (void)synthlib_front_panel_text(kProphPProgramCategory, category, sizeof(category));
 
     if (gEntry[0] != '\0') {

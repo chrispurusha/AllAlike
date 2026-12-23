@@ -15,6 +15,12 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Level meters on the pages: not started
 - Transition assist (owner 2026-12-22): help building the last bars of a 16-bar phrase - kick and bass cuts, filter and echo throws, risers, a drop back on the one - after the way the owner's reference albums do it
 
+## The top of the panel (proposed 2026-12-23, owner to decide)
+
+- Pads: a row of one pad a drum under the tabs, shared through SynthLib - the name strip picks the drum, the face strikes it (harder further down) and lights whenever it is hit; for 808Alike and 909Alike
+- Play: an audition button in one place on every instrument, right of the preset bar - only OneShot has one
+- Copy, Paste and Load for one drum on the tab row: for 808Alike and 909Alike, where they apply to the picked pad
+
 ## Distribution
 
 - MPC/Force plug-ins (CT 2026-11-14): inMusic's official SDK (MIT) is cloned at GitHub/mpc-plugin-builder-sdk - a VST2-ABI .so (arm32 for Live/X/One/Key/Force, arm64 for Live III/XL), MPC OS 3.10.1+, 44.1 kHz fixed, no GUI (UI from ui.json skins + 16 Q-Links), state as a chunk, glibc 2.31, a few % of one core per instance (10-40x slower than a laptop). Route: a SynthLib wrapper from tSynthLibPluginDesc to its mpc::Plugin, and ui.json generated from our page/section tables; candidates OneShot and Pulse2Alike (measure first), ModAlike only once SOUND_ENGINE_MAX_ENGINES is settable (the MPC checks free memory before loading)
@@ -83,13 +89,9 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 ## Shared code into SynthLib (survey 2026-12-08, in order; moving any of it is CT's call)
 
 - Drawn panel: `*Draw.c` + `*Menu.c` + `*Prefs.c`, 8 copies (~490 / ~100 / ~24 lines shared) - a SynthLib panel UI driven by each product's page / section / control tables (flow layout, value menus, drag modes, double-click reset and toggles from OneShot, fitted text, the Controls menu, dial-mode prefs); products add their own widgets (arp steps, table step, presets bar); start from ModAlike's cut
-- `do-plugin` / `do-release`: 8 copies differing only in names, ids and env-var prefixes - one script driven by a per-product config (name, AU type/subtype, bundle ids, sources, extra libs), usable by G2Alike too
 - Note expression (Channel / Poly / MPE pressure, per-note bend, per-note CC): TiAlike only so far, wanted by Nl3Alike, Sn2Alike, UltraAlike - make it a SynthLib router (hidden per-channel params, the `midiMapping` callback, per-voice lookup) before the second copy
 - Host render loop in `*Plugin.c`, 8 copies (~220 lines shared): event queue with controller points, host-rate resampling, tails, swap fade - a shared "voices host" around an engine's render / note / control callbacks
-- Presets store `*Patch.c`, 5 copies (~205 lines shared): banks of fixed-size named records, files, import/export, the browser's data side; the record format stays per product
-- Hardware MIDI link `*Hardware.c` / `*HardwareWin.c`, 5 copies: the CoreMIDI and Windows port layer (pick a port, send and receive SysEx); each instrument's dialogue stays in its product
 - Band-limited edge tables `*Edge.c`: identical in Nl3Alike, ProphAlike, Sn2Alike - check where the coefficients came from before moving
-- Sample-player core (OneShot / UltraAlike `*Fx.c`, `*Resample.c`, `*Cache.c`, 94-98% alike): one shared core before they drift
 - Leave: `*Effects.c` in Nl3Alike / ProphAlike are copies of Sn2Alike's until each has its own effects (a fix in Sn2Alike's does not reach them); `*Params.c`, `*Arp.c` and envelopes are each product's own
 
 ## Akai MPC and Force (parked 11-21: TiAlike and Pulse2Alike load and play on the owner's MPC Live)

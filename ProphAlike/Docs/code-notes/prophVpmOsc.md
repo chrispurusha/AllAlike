@@ -58,6 +58,9 @@ The selectors hold mod source numbers: an EG selector 1..6 (EG1..EG4, P.EG, A.EG
 +-99, pivot G4 as for the modulator's pitch tracking (read off the words at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
 (prophCombOsc §9).
 
+## §4a Int. KTrk
+`EG Int + KTrk x (key - 67) / 12`, held to +-99: the last paragraph of §4.
+
 ## §5 Floating point
 
 Phases and words in doubles, wrapped where the fixed point wraps, saturated where it saturates. Without Feedback it

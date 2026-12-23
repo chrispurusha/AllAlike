@@ -44,12 +44,14 @@
 #include <unistd.h>
 #include "synthlibCcIn.h"
 #include "vyPatch.h"
+#include "presetPanel.h"
 #include "vyHardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "synthlibTap.h"
 #ifndef VY_NO_EDITOR
 #include "synthlibPanelView.h"
 #include "prefs.h"
-#include "vyPrefs.h"
 #endif
 
 // touch /tmp/voyalike-log, read /tmp/voyalike.log - see SynthLib's plugin/synthlibLog.h.
@@ -428,13 +430,12 @@ typedef struct tVyPlugin_ {
     double             hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
     int                hwLock;         // notes §49: this instance's hold on the instrument, -1 none
     bool               hwBusy;         // notes §49: Link on, but another instance owns the instrument
-    bool               backingUp;      // notes §50: this instance is reading the instrument's sounds
-    bool               backupLock;     //   and took the lock for it (Link did not already hold it)
     double             slewed;         // notes §40
     double             hissLp[8];      // notes §38: the same, for the two hiss sources
     uint32_t           faults;         // notes §47
     tSynthLibSwapFade  fade;
     _Atomic int        wantPreset;     // a program change waiting for the fade
+    _Atomic uint32_t   edits;          // notes §127: what a dial changed, for the audio thread to work out
     // notes §79: the Voyager's busses - the sample and hold, its smoothed copy, osc 3 as a source, the PGM Spacing
     double             shHeld, shSmooth, lfoPhaseWas, osc3Last, spacingMod, mod2;
     double             busPan;                   // notes §104: the PGM bus into PAN, On's units
@@ -2140,7 +2141,9 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
     p->hwChannelKnown      = -1.0;
     p->hwLock              = -1;
 #ifndef VY_NO_EDITOR
-    vy_prefs_init();
+    vy_hardware_init();
+    synthlib_panel_ui_prefs_init("VoyAlike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("voyagerPort", NULL);
 #endif
     p->filterEnv.timeScale = FILTER_ENV_TIME_SCALE;
     p->ampEnv.timeScale    = 1.0;
@@ -2151,7 +2154,7 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
 
     p->oversample          = 1 << plain_int(p, kVyParamOversample);
     build_decimator(p);
-    vy_presets_load();
+    (void)vy_presets();
     p->startPreset         = true;
     vy_filter_init(&p->filter, p->sampleRate * p->oversample);
     vy_filter_init(&p->filterB, p->sampleRate * p->oversample);
@@ -2201,13 +2204,7 @@ static void vy_destroy(void * inst) {
     }
 
 #ifndef VY_NO_EDITOR
-    if (((tVyPlugin *)inst)->backingUp) {
-        static uint8_t discard[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
-
-        vy_hardware_backup_cancel();
-        (void)vy_hardware_backup_take(discard);
-    }
-    vy_hardware_release(&((tVyPlugin *)inst)->hwLock);
+    hardware_link_release(&((tVyPlugin *)inst)->hwLock);
 #endif
     free(((tVyPlugin *)inst)->busOwned);
     free(inst);
@@ -2561,8 +2558,33 @@ static tVyPlugin * poly_engine(tVyPlugin * p, int i) {
 // notes §57: a change of voice count (a preset brings its own) - every voice lets go of what it holds. One voice keeps
 // every key in a list, the others one each; a key kept by the one way would never be released by the other, and was
 // played again when a later key went up
+static void release_sustained(tVyPlugin * p);
+
+// notes §127
+#define EDIT_OSCS          (1u)
+#define EDIT_OVERSAMPLE    (2u)
+#define EDIT_PEDAL_UP      (4u)
+
+static void take_edits(tVyPlugin * p) {
+    uint32_t edits = atomic_exchange(&p->edits, 0u);
+
+    if ((edits & EDIT_OVERSAMPLE) != 0u) {
+        apply_oversample(p);
+    }
+
+    if ((edits & EDIT_PEDAL_UP) != 0u) {
+        release_sustained(p);
+    }
+
+    if ((edits & EDIT_OSCS) != 0u) {
+        update_dcos(p);
+    }
+}
+
 static void voices_follow(tVyPlugin * p) {
     int voices = poly_voices(p);
+
+    take_edits(p);
 
     if (voices == p->voicesSeen) {
         return;
@@ -2835,6 +2857,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
         preset_change(p, atomic_exchange(&p->wantPreset, 0));
         synthlib_swap_fade_end(&p->fade);
     }
+    take_edits(p);
     // notes §30: a pulse is quieter than the DCO's saw; the three oscillators' share in the mix
     int32_t        shape1    = plain_int(p, kVyParamOsc1Shape);
     double         mix1      = (((shape1 == 1) || (shape1 == 2)) ? 1.0 : PULSE_LEVEL) * osc_pitch_gain(p, 0, shape1, true);   // notes §63
@@ -3221,7 +3244,7 @@ static void preset_change(tVyPlugin * p, int number) {
     }
     memcpy(values, p->param, sizeof(values));
 
-    if (!vy_patch_cached(number, values, name)) {
+    if (!vy_presets_values(number, values, name)) {
         return;
     }
 
@@ -3234,7 +3257,7 @@ static void preset_change(tVyPlugin * p, int number) {
     }
 
     // a preset plays with the voice count stored with it - 1 unless stored with more
-    values[kVyParamVoices] = voices_normalized(vy_presets_voices(number));
+    values[kVyParamVoices] = voices_normalized(preset_banks_extra(vy_presets(), number));
 
     if (values[kVyParamVoices] != p->param[kVyParamVoices]) {
         p->param[kVyParamVoices] = values[kVyParamVoices];
@@ -3292,6 +3315,8 @@ static void poly_follow(tVyPlugin * p, tVyPlugin * v) {
             }
         }
     }
+
+    take_edits(v);
 }
 
 static void poly_stop(tVyPlugin * p, int i) {
@@ -3634,15 +3659,16 @@ static void vy_set_param(void * inst, uint32_t id, double normalized) {
         p->touched[id - kVyParamTouchX] = p->touchWas || (fabs(normalized - gVyParams[id].defaultNormalized) > 1.0e-5);
     }
 
+    // notes §127: stored here, worked out by the audio thread
     if ((id == kVyParamSustain) && (normalized < 0.5) && (p->param[id] >= 0.5)) {
         p->param[id] = normalized;
-        release_sustained(p);
+        atomic_fetch_or(&p->edits, EDIT_PEDAL_UP);
         return;
     }
 
     if (id == kVyParamOversample) {
         p->param[id] = normalized;
-        apply_oversample(p);
+        atomic_fetch_or(&p->edits, EDIT_OVERSAMPLE);
         return;
     }
 
@@ -3658,7 +3684,7 @@ static void vy_set_param(void * inst, uint32_t id, double normalized) {
 
     if (id < kVyParamCount) {
         p->param[id] = normalized;
-        update_dcos(p);
+        atomic_fetch_or(&p->edits, EDIT_OSCS);
     }
 }
 
@@ -3841,18 +3867,15 @@ static void vy_edit_param(void * user, uint32_t id, double normalized);
 static const char * vy_sound_name(void * user);
 static void vy_rename(void * user, const char * name);
 static int vy_send_to_hardware(void * user);
-static int vy_store_to_hardware(void * user, int number);
 static void vy_load_preset(void * user, int number);
 static bool vy_store_preset(void * user, int number);
-static int vy_preset_number(void * user);
-static int vy_backup_start(void * user);
-static void vy_backup_cancel(void * user);
 
 static const tVyPatchHost gPatchHost = {
-    .load       = vy_load_patch,   .save         = vy_save_patch,    .init            = vy_init_patch,       .edit = vy_edit_param,
-    .name       = vy_sound_name,   .rename       = vy_rename,        .send            = vy_send_to_hardware,
-    .loadPreset = vy_load_preset,  .storePreset  = vy_store_preset,  .preset          = vy_preset_number,
-    .backup     = vy_backup_start, .cancelBackup = vy_backup_cancel, .storeToHardware = vy_store_to_hardware
+    .sound = {
+        .loadFile = vy_load_patch, .loadPreset = vy_load_preset, .save   = vy_save_patch, .storePreset = vy_store_preset,
+        .init     = vy_init_patch, .name       = vy_sound_name,  .rename = vy_rename,
+    },
+    .edit  = vy_edit_param, .send = vy_send_to_hardware,
 };
 
 static void vy_panel_init(void) {
@@ -4034,10 +4057,10 @@ static void vy_load_preset_now(void * user, int number) {
     char        name[VY_SOUND_NAME_LENGTH + 1];
     uint8_t     dump[VY_DUMP_LENGTH];
 
-    if ((number < 1) || (number > VY_PRESETS_MAX)) {
+    if ((number < 1) || (number > vy_presets_count())) {
         return;
     }
-    vy_presets_refresh();
+    preset_banks_refresh(vy_presets());
 
     vy_presets_dump(number, dump);
 
@@ -4055,7 +4078,7 @@ static void vy_load_preset_now(void * user, int number) {
         }
     }
 
-    load_value(user, kVyParamVoices, voices_normalized(vy_presets_voices(number)));
+    load_value(user, kVyParamVoices, voices_normalized(preset_banks_extra(vy_presets(), number)));
     touch_rest(p);
     memcpy(p->baseDump, dump, VY_DUMP_LENGTH);
     p->haveBase     = true;
@@ -4072,7 +4095,7 @@ static bool vy_store_preset(void * user, int number) {
 
     current_dump(user, "", dump);
 
-    if (!vy_presets_store(number, dump, host_voices(user))) {
+    if (!preset_banks_store_extra(vy_presets(), number, dump, host_voices(user))) {
         synthlib_log_line("could not store P%03d to %s", number, vy_presets_path());
         return false;
     }
@@ -4082,10 +4105,6 @@ static bool vy_store_preset(void * user, int number) {
     atomic_store(&p->programShown, number);
     synthlib_log_line("stored \"%s\" to P%03d", p->soundName, number);
     return true;
-}
-
-static int vy_preset_number(void * user) {
-    return ((tVyPlugin *)user)->preset;
 }
 
 // notes §48: edited since its recall or store - the sound's bytes against the preset's, address and checksum aside
@@ -4098,7 +4117,7 @@ static bool preset_edited(tVyPlugin * p, void * user) {
     current_dump(user, "", now);
 
     vy_presets_dump(p->preset, stored);
-    return !vy_patch_same_sound(now, stored) || (host_voices(user) != vy_presets_voices(p->preset));
+    return !vy_patch_same_sound(now, stored) || (host_voices(user) != preset_banks_extra(vy_presets(), p->preset));
 }
 
 // ---- the instrument, over USB MIDI (notes §41) --------------------------------------------------
@@ -4117,17 +4136,17 @@ static double now_seconds(void) {
 }
 
 // notes §41: the Voyager's Panel Dump asked for and awaited, so that what the plug-in does not model stays as it is
-static tVyHardwareResult hardware_base(uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
-    tVyHardwareResult result = vy_hardware_panel_request();
+static tHardwareResult hardware_base(uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    tHardwareResult result = vy_hardware_panel_request();
 
-    for (int i = 0; (result == eVyHardwareSent) && (i < 200); i++) {
+    for (int i = 0; (result == eHardwareSent) && (i < 200); i++) {
         if (vy_hardware_panel_poll(panel)) {
-            return eVyHardwareSent;
+            return eHardwareSent;
         }
         usleep(5000);
     }
 
-    return (result == eVyHardwareSent) ? eVyHardwareNoReply : result;
+    return (result == eHardwareSent) ? eHardwareNoReply : result;
 }
 
 static void current_values(void * user, double values[kVyParamCount]) {
@@ -4137,51 +4156,27 @@ static void current_values(void * user, double values[kVyParamCount]) {
 }
 
 static int vy_send_to_hardware(void * user) {
-    tVyPlugin *       p         = (tVyPlugin *)user;
-    bool              temporary = p->hwLock < 0;   // notes §49: a one-off send holds it only while it sends
-    uint8_t           panel[VY_VOYAGER_PANEL_LENGTH];
-    double            values[kVyParamCount];
-    tVyHardwareResult result;
+    tVyPlugin *     p         = (tVyPlugin *)user;
+    bool            temporary = p->hwLock < 0;     // notes §49: a one-off send holds it only while it sends
+    uint8_t         panel[VY_VOYAGER_PANEL_LENGTH];
+    double          values[kVyParamCount];
+    tHardwareResult result;
 
-    if (!vy_hardware_claim(&p->hwLock)) {
-        return (int)eVyHardwareBusy;
+    if (!hardware_link_claim(&p->hwLock)) {
+        return (int)eHardwareBusy;
     }
     result     = hardware_base(panel);
 
-    if (result == eVyHardwareSent) {
+    if (result == eHardwareSent) {
         current_values(user, values);
         vy_voyager_to_panel(values, p->soundName, panel);
         result = vy_hardware_send_panel(panel);
     }
 
     if (temporary) {
-        vy_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
     }
     p->hwValid = false;   // Link starts again from what the Voyager has now
-    return (int)result;
-}
-
-// Store Sound to Pulse 2 Slot: the sound as it is now, as one dump addressed to P<number> - one flash write on the
-// instrument (vyHardware notes §2). Not while a backup is asking; the lock as a one-off send
-static int vy_store_to_hardware(void * user, int number) {
-    tVyPlugin *       p         = (tVyPlugin *)user;
-    bool              temporary = p->hwLock < 0;
-    uint8_t           dump[VY_DUMP_LENGTH];
-    tVyHardwareResult result;
-
-    if (p->backingUp || !vy_hardware_claim(&p->hwLock)) {
-        return (int)eVyHardwareBusy;
-    }
-    current_dump(user, p->patchPath, dump);
-    result = vy_hardware_store_to_slot(dump, number);
-
-    if (temporary) {
-        vy_hardware_release(&p->hwLock);
-    }
-
-    if (result == eVyHardwareSent) {
-        synthlib_log_line("stored \"%s\" to the Pulse 2's P%03d", p->soundName, number);
-    }
     return (int)result;
 }
 
@@ -4192,28 +4187,23 @@ static int vy_store_to_hardware(void * user, int number) {
 // panel's own controller, or, without one (or many at once), as a Panel Dump written over the Voyager's, at most
 // every 0.1 s
 static void hardware_follow(tVyPlugin * p, void * user) {
-    tVyHardwareResult result  = eVyHardwareSent;
-    uint8_t           ccs[64][3];
-    uint32_t          ccIds[64];
-    int               ccCount = 0;
-    int               changes = 0;
-    int               channel = (int)lround(synthlib_plugin_param_value(user, kVyParamHwChannel) * 15.0);
-    double            now     = now_seconds();
-    double            values[kVyParamCount];
-
-    if (p->backingUp) {          // notes §50: the instrument is busy answering; Link catches up afterwards
-        p->hwValid = false;
-        return;
-    }
+    tHardwareResult result  = eHardwareSent;
+    uint8_t         ccs[64][3];
+    uint32_t        ccIds[64];
+    int             ccCount = 0;
+    int             changes = 0;
+    int             channel = (int)lround(synthlib_plugin_param_value(user, kVyParamHwChannel) * 15.0);
+    double          now     = now_seconds();
+    double          values[kVyParamCount];
 
     if (synthlib_plugin_param_value(user, kVyParamHwLink) < 0.5) {
         p->hwValid = false;
         p->hwBusy  = false;
-        vy_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
         return;
     }
     // notes §49: Link on but the instrument is another instance's - idle until it is free, then all of the sound
-    p->hwBusy = !vy_hardware_claim(&p->hwLock);
+    p->hwBusy = !hardware_link_claim(&p->hwLock);
 
     if (p->hwBusy) {
         p->hwValid = false;
@@ -4233,7 +4223,7 @@ static void hardware_follow(tVyPlugin * p, void * user) {
     if ((number >= 1) && (number <= VY_PATCH_SLOTS) && (number != p->hwProgram)) {
         uint8_t change[2] = {(uint8_t)(0xC0 | channel), (uint8_t)(number - 1)};
 
-        result        = vy_hardware_send(change, sizeof(change));
+        result        = hardware_link_send(change, sizeof(change));
         synthlib_log_line("Link: program %d on channel %d (result %d)", number, channel + 1, (int)result);
         p->hwProgram  = number;
         p->hwHaveBase = false;
@@ -4241,7 +4231,7 @@ static void hardware_follow(tVyPlugin * p, void * user) {
         p->hwAskAt    = now + HW_PROGRAM_SETTLE;
     }
 
-    if ((result == eVyHardwareSent) && !p->hwHaveBase) {
+    if ((result == eHardwareSent) && !p->hwHaveBase) {
         char name[VY_SOUND_NAME_LENGTH + 1];
 
         if (!p->hwAsked) {
@@ -4255,11 +4245,11 @@ static void hardware_follow(tVyPlugin * p, void * user) {
             p->hwDumpDue  = false;
             synthlib_log_line("Link: the Voyager plays \"%s\"", name);
         } else if ((now - p->hwAskedAt) > HW_REPLY_TIMEOUT) {
-            result = eVyHardwareNoReply;
+            result = eHardwareNoReply;
         }
     }
 
-    if ((result == eVyHardwareSent) && p->hwHaveBase) {
+    if ((result == eHardwareSent) && p->hwHaveBase) {
         current_values(user, values);
 
         for (uint32_t id = 0; id < kVyParamCount; id++) {
@@ -4294,26 +4284,28 @@ static void hardware_follow(tVyPlugin * p, void * user) {
                 p->hwLastDump = now;
             }
         } else {
-            for (int i = 0; (i < ccCount) && (result == eVyHardwareSent); i++) {
-                result              = vy_hardware_send(ccs[i], 3);
+            for (int i = 0; (i < ccCount) && (result == eHardwareSent); i++) {
+                result              = hardware_link_send(ccs[i], 3);
                 p->hwSent[ccIds[i]] = values[ccIds[i]];
             }
         }
     }
 
-    if (result != eVyHardwareSent) {
+    if (result != eHardwareSent) {
         synthlib_plugin_param_edited(user, kVyParamHwLink, 0.0);
         p->hwValid = false;
         vy_draw_hardware_problem((int)result);
     }
 }
 
+#define PREF_HW_CHANNEL    "voyagerChannel"    // 1-16
+
 // notes §46: the instrument's channel is the rig's, not the project's - kept in the prefs, given to each instance
 static void hardware_channel_pref(tVyPlugin * p, void * user) {
     double value = synthlib_plugin_param_value(user, kVyParamHwChannel);
 
     if (p->hwChannelKnown < 0.0) {
-        long channel = prefs_get_int(VY_PREF_HW_CHANNEL, 0);
+        long channel = prefs_get_int(PREF_HW_CHANNEL, 0);
 
         if ((channel >= 1) && (channel <= 16) && (value != (channel - 1) / 15.0)) {
             value = (channel - 1) / 15.0;
@@ -4322,64 +4314,8 @@ static void hardware_channel_pref(tVyPlugin * p, void * user) {
         p->hwChannelKnown = value;
     } else if (value != p->hwChannelKnown) {
         p->hwChannelKnown = value;
-        prefs_set_int(VY_PREF_HW_CHANNEL, lround(value * 15.0) + 1);
+        prefs_set_int(PREF_HW_CHANNEL, lround(value * 15.0) + 1);
     }
-}
-
-// notes §50: Backup Pulse 2 to Presets - the lock for its whole run, then all 500 stored at once
-static int vy_backup_start(void * user) {
-    tVyPlugin *       p    = (tVyPlugin *)user;
-    bool              held = p->hwLock >= 0;
-    tVyHardwareResult result;
-
-    if (p->backingUp) {
-        return (int)eVyHardwareBusy;
-    }
-
-    if (!vy_hardware_claim(&p->hwLock)) {
-        return (int)eVyHardwareBusy;
-    }
-    result        = vy_hardware_backup_start();
-
-    if (result != eVyHardwareSent) {
-        if (!held) {
-            vy_hardware_release(&p->hwLock);
-        }
-        return (int)result;
-    }
-    p->backingUp  = true;
-    p->backupLock = !held;
-    synthlib_log_line("backup started");
-    return (int)eVyHardwareSent;
-}
-
-static void vy_backup_cancel(void * user) {
-    if (((tVyPlugin *)user)->backingUp) {
-        vy_hardware_backup_cancel();
-    }
-}
-
-static void backup_follow(tVyPlugin * p) {
-    static uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
-    int            asked, found;
-
-    if (!p->backingUp) {
-        return;
-    }
-
-    if (!vy_hardware_backup_poll(&asked, &found)) {
-        vy_draw_set_backup(true, asked, found);
-        return;
-    }
-    found        = vy_hardware_backup_take(dumps);
-    p->backingUp = false;
-
-    if (p->backupLock) {
-        vy_hardware_release(&p->hwLock);
-    }
-    vy_draw_set_backup(false, asked, found);
-    synthlib_log_line("backup finished: %d asked, %d sounds", asked, found);
-    vy_draw_backup_done(found, (found > 0) && vy_presets_store_all(dumps));
 }
 
 // notes: a plain-text channel, off until /tmp/voyalike-backdoor exists
@@ -4413,7 +4349,7 @@ static void vy_panel_sync(void * user) {
     tVyPlugin * p      = (tVyPlugin *)user;
     int         number = atomic_load(&p->programShown);
 
-    vy_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&p->clipped, false)) {
         p->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -4428,7 +4364,7 @@ static void vy_panel_sync(void * user) {
     // notes §48: another process's store shows within a second
     if ((now_seconds() - p->presetsChecked) >= 1.0) {
         p->presetsChecked = now_seconds();
-        (void)vy_presets_refresh();
+        (void)preset_banks_refresh(vy_presets());
     }
 
     // a program change: the panel names it, and a save keeps its dump's bytes
@@ -4439,10 +4375,9 @@ static void vy_panel_sync(void * user) {
         p->patchPath[0] = '\0';
         p->preset       = number;
     }
-    vy_draw_set_patch(p->patchPath);      // notes §24: this instance's, every sync
-    vy_draw_set_preset(p->preset, preset_edited(p, user));
+    preset_panel_set_file(p->patchPath, 0);      // notes §24: this instance's, every sync
+    preset_panel_set_preset(p->preset, preset_edited(p, user));
     hardware_channel_pref(p, user);
-    backup_follow(p);
     hardware_follow(p, user);
     vy_draw_set_link_busy(p->hwBusy);
 
@@ -4511,7 +4446,7 @@ static const tSynthLibBus        gInputs[1]  = {{"Side-chain (EXT IN)", 2, true,
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "VoyAlike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/VoyAlike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = VYA_VERSION_STRING,
 

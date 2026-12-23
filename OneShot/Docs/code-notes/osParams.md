@@ -16,6 +16,10 @@ Chosen so a newly loaded sample sounds as it is (but 6 dB down, from Volume): AH
 the hold) and in AHDSR only in Gate mode, since One Shot ignores the note off that would start it; Root only with Keys
 On. A greyed control is drawn grey and ignores clicks; a host can still automate it, and it still does nothing.
 
+## 5. Sample Start
+As Attack's law: `1 ms x (2001^v - 1)`, so exponential above 1 ms, up to 2 s. The first 5 ms take about a quarter of the
+dial, where a drum's start is found.
+
 ## 6. Stretch
 Stretch is 2^(k/100) for k from -200 to +200: x0.25 to x4, a hundred steps an octave, x1 in the middle. Base BPM is
 40 to 240 in half-BPM steps, default 120. Protect has Start's law (0 to 2 s, exponential above 1 ms) and defaults to
@@ -84,15 +88,16 @@ Source's third choice. Its list is Sample, Drum, Body in step order: Body stays 
 made when the list was Sample and Body has it (a normalized 1.0), so those still open as Body; only the new
 choice takes the middle.
 
-A Drum layer's controls are appended after the body's, so no saved id moves: Model, Tune (the Hz it settles at, osDrum notes §4),
-Tone, Decay and Accent (the pots, 0-100%), and Level, before the layer's own stages like
-the body's. Model lists the 808 kick and the 909 kick; the 909 kick is not built yet, its controls are greyed
-and it renders a moment of silence. The page is the Sample page's PLAY, a DRUM section, then the shared
-Pitch, Envelope, Filter, Saturation and Output - nothing of Trim or Stretch, since the sample is made.
-Sweep and Sweep Time (osDrum notes §6), added after them, set the falling pitch; their defaults are the drum's.
-On the Drum page the DRUM section holds Model and the dials the reproduction adds - Freq (the Tune parameter,
-named so beside Pitch's Tune), Sweep and Time - and a section of its own, ORIGINAL 808 (or 909, after the model),
-in orange, the dials the original drum had: Accent, Decay, Tone, Level (CT 2026-12-15). Accent defaults to 100%, the hardest strike, which is what the click was matched at.
+A Drum layer's controls are appended after the body's, so no saved id moves; the ones added on 2026-12-23 (Gain, the
+808's parts, the 909's Tune, Attack and parts) come after Perc's, at the end. osDrum notes §4-§9 say what each does.
+
+There are two pages, by Model (`gOsDrum808Sections`, `gOsDrum909Sections`): PLAY, DRUM (Model, Gain and what the
+reproduction adds), ORIGINAL 808 or 909 in orange (the dials the drum had), CIRCUIT (its parts and BOARD), then the shared
+Pitch, Envelope, Filter, Saturation and Output - nothing of Trim or Stretch, since the sample is made. Freq is the
+Drum Tune parameter, named so beside Pitch's Tune. Accent defaults to 100%, the hardest strike.
+
+Sweep and Sweep Time read as percentages of the circuit's own drop since 2026-12-23; before that they were Hz and ms.
+Their ranges were chosen so the old defaults, as saved, are 100% now.
 
 ## 18. Readouts
 Velocity is how far note velocity reaches the level, shown as a percentage; the body's Drive as a percentage of
@@ -108,3 +113,9 @@ The controls are appended after the drum's, so no saved id moves. The page is PL
 shared Pitch, Envelope, Filter, Saturation and Output. Tone controls are greyed at 100% Mix (all noise), noise
 controls at 0%, and Stretch, Bright and Damping with a single partial. Level is before the layer's own stages, as the
 body's is. Anti-alias and Precision do not change it.
+
+## 20. Velocity to the cutoffs
+LC Vel and HC Vel, beside the dial each moves: -8 to +8 octaves, 0 by default. The dial is what a note at velocity 127
+gets; one at 0 is moved the whole amount, down for a positive setting (softer is darker, on High Cut) and up for a
+negative one. The filter is the layer's and not each voice's, so the newest note sets it for a tail still sounding
+too. The saturation needs no such dial: velocity's level comes before it, so a harder note already drives it more.

@@ -19,7 +19,7 @@ was made, with the AMP ENVELOPE dials' edits (§6). A loose sample plays as a on
 dials' envelope.
 
 ## 4. Anti-alias Off
-A note started with Anti-alias Off reads through the E5000's own kernels (uaEmuInterp) instead of uaResample: the
+A note started with Anti-alias Off reads through the E5000's own kernels (uaEmuInterp) instead of samplerResample: the
 kernel chosen once, from the note's ratio, at the note on. The loop seam is gathered the same either way; the reach
 around the seam and the end of a one-shot are the kernel's own length.
 

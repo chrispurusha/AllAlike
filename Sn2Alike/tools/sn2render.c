@@ -50,7 +50,7 @@ int main(int argc, char ** argv) {
     if (argc < 6) {
         return 1;
     }
-    int               count = sn2_patch_read_file(argv[1], gPrograms, SN2_MAX_SINGLES);
+    int               count = sn2_patch_read_file(argv[1], gPrograms[0], SN2_MAX_SINGLES);
     int               index = atoi(argv[2]);
 
     if (index >= count) {

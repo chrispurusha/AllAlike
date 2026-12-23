@@ -23,6 +23,8 @@ effects are built and its programs play, some still differing from a Prophecy. Z
 incomplete and approximate: every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted
 to a Z1, and it loads Z1 programs and EXB-MOSS programs from a Triton or Karma .PCG. VoyAlike is new and early:
 oscillators, filter, envelopes and glide fitted to a Voyager, and it loads the Voyager's presets.
+PpgAlike is new and early. It contains nothing of the instrument's: it needs your own Wave 2.3 V6 ROM (File > Load ROM)
+and is silent without it. It is not yet compared with an instrument.
 101Alike, 303Alike, 808Alike and 909Alike are alphas, their voices simulated from the service notes. They come without
 factory sounds, and 909Alike's hats and cymbals need your own samples (see its Help).
 

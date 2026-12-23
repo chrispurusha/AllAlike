@@ -24,6 +24,8 @@
 
 #define SUB             (32)        // notes §2: frames between coefficient updates
 #define SMOOTH_S        (0.010)     // how fast a cutoff or a gain follows its dial
+#define QUICK_SUBS      (4)         // notes §8
+#define QUICK_K         (0.75)
 #define TAPE_BIAS       (0.15)      // notes §3: Tape's lean, for its even harmonics
 #define WARMTH_HZ       (150.0)
 #define DC_HZ           (8.0)
@@ -255,6 +257,10 @@ static double db(double decibels) {
     return pow(10.0, decibels / 20.0);
 }
 
+void os_fx_strike(tOsFxState * s) {
+    s->quick = QUICK_SUBS;
+}
+
 void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, float * right, uint32_t frames) {
     int    channels = (right != NULL) ? 2 : 1;
     double k        = 1.0 - exp(-1.0 / (SMOOTH_S * rate));
@@ -284,9 +290,12 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
         double   gHigh  = tan(M_PI * fmin(s->highHz, 0.49 * rate) / rate);
         tCoef    low[2], high[2], hf;
 
+        double   kCut   = (s->quick > 0) ? QUICK_K : kSub;
+
+        s->quick  = (s->quick > 0) ? s->quick - 1 : 0;
         // notes §2: cutoffs glide in octaves, the coefficients worked out once a sub-block
-        s->lowHz  = exp(log(s->lowHz) + ((log(fx->lowHz) - log(s->lowHz)) * kSub));
-        s->highHz = exp(log(s->highHz) + ((log(fx->highHz) - log(s->highHz)) * kSub));
+        s->lowHz  = exp(log(s->lowHz) + ((log(fx->lowHz) - log(s->lowHz)) * kCut));
+        s->highHz = exp(log(s->highHz) + ((log(fx->highHz) - log(s->highHz)) * kCut));
         s->hfHz   = exp(log(s->hfHz) + ((log(fx->hfHz) - log(s->hfHz)) * kSub));
 
         for (int st = 0; st < stages; st++) {

@@ -53,36 +53,16 @@ changes: a drag still moves the parameter itself, from where it is. Nothing here
 
 
 ## 9. The patch bar
-`< Prev`, `Next >`, `Load...` and the name, as Pulse2Alike's. Prev and Next step through the presets (§11). Load...
-opens the Load Preset browser (§11), as Presets > Load Preset... does. Opening a file is the File menu's: SynthLib's
-file browser on a `.syx` or `.mid`; one Single loads at once; several open the bank browser on that file, in banks of
-128, to choose one. Beside the name: the preset (`A012`, `A012*` once edited), or the file and the Single's place in it
-(`My Bank 12/128`), the file's name cut to what fits before the panel's right margin.
-
-The file's Singles are read when it is opened and kept until another file is. The instance's file and place are set
-on every frame, so that setter reads nothing: it would replace the Singles the bank browser is choosing from with
-the current file's.
-
-Save Patch (over the current file) is offered only for a file holding one Single; saving over a bank would write one
-Single in place of it. Save Patch As always writes a one-Single `.syx`.
+SynthLib's presetPanel (its notes §1, §2), given this instrument's words and calls in `gPresetPanel`.
 
 ## 10. The name
-Ten characters, edited in place: a click starts it, Return or a click elsewhere keeps it, Escape drops it. Either
-case, as a Single's name is.
-
-The field itself is SynthLib's `synthlibNameField` (since 2026-12-15, one copy for every product), and File > Rename
-Patch... starts the same edit, for a host where the panel is awkward to click into.
-
-Drawn as a button, grey with black text like the tabs, wide enough for ten W's (the widest capital) - the longest
-name a Single holds; it lightens while being edited.
+The bar's name field (presetPanel notes §1): as many characters as a sound's name holds, in either case.
 
 ## 11. Presets
-1:1-8:128 through SynthLib's bank browser, the instrument's eight banks of 128 (nl3Patch notes §5). Prev/Next wrap through all 1024; from
-no preset, Next is 1:1. Store always confirms, naming what the slot holds; Revert loads the stored preset again.
+1:1-8:128 and any added banks, through presetPanel (its notes §3).
 
 ## 12. Import and export
-Import replaces all 1536 after a confirm naming how many were found (nl3Patch notes §6). Export writes the 512 as one
-`.syx`, which Import reads back.
+presetPanel notes §4; where the sounds go is nl3Patch notes §6.
 
 ## 13. Categories in the preset browsers
 Load Preset and Store Preset sort by category: each program's Sound Category (byte 23 of its dump) under the names

@@ -22,18 +22,18 @@
 
 #include "tiEffects.h"
 #include "tiLfo.h"
+#include "tiTone.h"
 #include "tiVoices.h"
 
-#define DELAY_COLOR_OFFSET    (0.5)  // notes §25a: third-octave points, fitted to reference renders at 44.1 kHz
-#define SHELF_SLOPE           (0.5)  // notes §1
-#define LOW_CORNER            (1.75)
-#define DIST_UNIT             (0.54)
-#define DIST_HIGH_PASS        (14.7)
-#define DIST_QUANTISED        (1.026)
-#define VERB_LEVEL            (0.87)
-#define BANK_LEVEL            (1.0)
-#define BANK_FLAT             (1.0) // a section\'s damping at its lowest Q
-#define PHASER_TICK           (64u) // notes §14
+#define SHELF_SLOPE       (0.5)      // notes §1
+#define LOW_CORNER        (1.75)
+#define DIST_UNIT         (0.54)
+#define DIST_HIGH_PASS    (14.7)
+#define DIST_QUANTISED    (1.026)
+#define VERB_STRIDE       (2u)      // notes §9: the tank runs at half the rate, whatever it is
+#define BANK_LEVEL        (1.0)
+#define BANK_FLAT         (1.0)     // a section\'s damping at its lowest Q
+#define PHASER_TICK       (64u)     // notes §14
 
 void ti_effects_init(tTiEffects * e, double rate) {
     memset(e, 0, sizeof(*e));
@@ -219,53 +219,14 @@ static void equalise(tTiEffects * e, const uint8_t * b, float * left, float * ri
     }
 }
 
-// notes §2: Low Pass and High Pass are first-order filters, their corners moved by Intensity
-static double corner_of(const double * hz, double intensity) {
-    static const double kAt[6] = {0, 16, 48, 80, 112, 127};
-
-    for (int i = 1; i < 6; i++) {
-        if (intensity <= kAt[i]) {
-            return hz[i - 1] * pow(hz[i] / hz[i - 1], (intensity - kAt[i - 1]) / (kAt[i] - kAt[i - 1]));
-        }
-    }
-
-    return hz[5];
-}
-
-double ti_dist_corner(bool low, double intensity) {
-    static const double kLow[6]  = {20000.0, 15000.0, 1700.0, 285.0, 47.0, 21.0};
-    static const double kHigh[6] = {10.0, 50.0, 280.0, 1900.0, 10500.0, 44000.0};
-
-    return corner_of(low ? kLow : kHigh, intensity);
-}
-
-static void one_pole(double hz, bool low, double mix, double rate, double * state, float * io, uint32_t frames) {
-    double a = 1.0 - exp(-2.0 * M_PI * fmin(hz, 0.45 * rate) / rate);
+// notes §12: Low Pass and High Pass
+static void dist_filter(bool low, double amount, double mix, double rate, double * state, double * last, float * io, uint32_t frames) {
+    double b0 = ti_tone_b0(low ? (1.0 - (amount / 128.0)) : (amount / 128.0), rate);
 
     for (uint32_t f = 0; f < frames; f++) {
         double x = io[f];
 
-        *state += a * (x - *state);
-        io[f]   = (float)(x + (mix * ((low ? *state : (x - *state)) - x)));
-    }
-}
-
-// notes §12
-double ti_dist_high_pass_pole(double amount, double rate) {
-    double hz = (amount <= 0.0) ? 0.0 : fmin(711.0 * pow(6.0, (amount - 64.0) / 32.0), 0.4715 * 48000.0) * rate / 48000.0;
-    double t  = tan(M_PI * hz / rate);
-
-    return (1.0 - t) / (1.0 + t);
-}
-
-static void high_pass(double amount, double mix, double rate, double * state, double * last, float * io, uint32_t frames) {
-    double p = ti_dist_high_pass_pole(amount, rate);
-    double g = 0.5 * (1.0 + p);
-
-    for (uint32_t f = 0; f < frames; f++) {
-        double x = io[f];
-
-        *state = (g * (x - *last)) + (p * *state);
+        *state = (low ? (b0 * (x + *last)) : ((1.0 - b0) * (x - *last))) + ((1.0 - (2.0 * b0)) * *state);
         *last  = x;
         io[f]  = (float)(x + (mix * (*state - x)));
     }
@@ -722,10 +683,8 @@ static void distort(tTiEffects * e, int ch, const uint8_t * b, const uint8_t * c
         return;
     }
 
-    if (curve == 10) {
-        one_pole(ti_dist_corner(true, b[101]), true, mix, e->rate, &e->distState[ch], io, frames);
-    } else if (curve == 11) {
-        high_pass(b[101], mix, e->rate, &e->distState[ch], &e->distLast[ch], io, frames);
+    if ((curve == 10) || (curve == 11)) {
+        dist_filter(curve == 10, b[101], mix, e->rate, &e->distState[ch], &e->distLast[ch], io, frames);
     } else {
         shaped(e, ch, (uint8_t)curve, b[101], mix, c, io, frames);
     }
@@ -749,19 +708,13 @@ static void glide_all(double * now, const double * target, int n, bool * gliding
     *gliding = true;
 }
 
-#define PHASER_RIGHT     (2.0 / 128.0)         // notes §14
-#define PHASER_OFFSET    (69238.0 / 8388608.0)
-#define PHASER_EVEN      (0.707)               // notes §3: either side's level at Mix 64
+#define PHASER_RIGHT    (2.0 / 128.0)          // notes §14
+#define PHASER_EVEN     (0.707)                // notes §3: either side's level at Mix 64
 
 static const double kPhaserWidthDb[7] = {11.0, 7.0, 3.0, 1.0, -4.0, -9.0, -14.0};   // notes §14: 1/Q down the Spread rows
 
-// notes §14: column k's centre, three columns to the octave
-static double phaser_column_hz(int k, double rate) {
-    return fmin(fmin(18.52 * exp2(k / 3.0), 21609.0), 0.49 * rate);
-}
-
-static double phaser_a2(int k, int row, double rate) {
-    double t = tan(M_PI * phaser_column_hz(k, rate) / rate);
+static double phaser_a2(int k, int row) {
+    double t = tan(M_PI * ti_tone_point(k));
     double w = t * pow(10.0, kPhaserWidthDb[row] / 20.0);
 
     return (1.0 - w + (t * t)) / (1.0 + w + (t * t));
@@ -781,14 +734,14 @@ static void phaser_tune(tTiEffects * e, const uint8_t * b) {
     double rf     = row - r;
 
     for (int ch = 0; ch < 2; ch++) {
-        double at  = fmin(fmax(word + (ch * PHASER_RIGHT) + PHASER_OFFSET, 0.0), 1.0 - (1.0 / 8388608.0));
+        double at  = fmin(fmax(word + (ch * PHASER_RIGHT) + ti_tone_rate_shift(e->rate), 0.0), 1.0 - (1.0 / 8388608.0));
         double pos = (512.0 + floor(at * 7424.0)) / 256.0;
         int    k   = (int)pos;
         double kf  = pos - k;
-        double a2  = mid_lerp(mid_lerp(phaser_a2(k, r, e->rate), phaser_a2(k + 1, r, e->rate), kf),
-                              mid_lerp(phaser_a2(k, r + 1, e->rate), phaser_a2(k + 1, r + 1, e->rate), kf), rf);
-        double c   = mid_lerp(cos(2.0 * M_PI * phaser_column_hz(k, e->rate) / e->rate),
-                              cos(2.0 * M_PI * phaser_column_hz(k + 1, e->rate) / e->rate), kf);
+        double a2  = mid_lerp(mid_lerp(phaser_a2(k, r), phaser_a2(k + 1, r), kf),
+                              mid_lerp(phaser_a2(k, r + 1), phaser_a2(k + 1, r + 1), kf), rf);
+        double c   = mid_lerp(cos(2.0 * M_PI * ti_tone_point(k)),
+                              cos(2.0 * M_PI * ti_tone_point(k + 1)), kf);
 
         e->apA2[ch] = a2;
         e->apA1[ch] = -c * (1.0 + a2);
@@ -1466,17 +1419,15 @@ static double line_read(const float * line, uint32_t size, uint32_t at, double b
     return line[i % size] + (frac * (line[(i + 1u) % size] - line[i % size]));
 }
 
-// notes §25a: Colour's corner, on the third-octave points the filters use: low pass below 64, high pass above
-static double color_q(double color, double rate) {
-    double x = 2.0 * ((0.75 * color / 128.0) - 0.375);
-    double p = (31.0 * ((color < 64) ? (x + 1.0) : x)) + DELAY_COLOR_OFFSET;
-    double t = tan(M_PI * fmin(19.7 * pow(2.0, p / 3.0), 0.49 * rate) / rate);
+// notes §25a: Colour's coefficient - low pass below 64, high pass above; half the rate moves the place
+static double color_q(double color, double shift, double rate) {
+    double x = 1.5 * ((color / 128.0) - 0.5);
 
-    return t / (1.0 + t);
+    return ti_tone_b0(((color <= 64.0) ? (x + 1.0) : x) + shift, rate);
 }
 
 static double delay_color_q(const tTiEffects * e, double color) {
-    return color_q(color, e->rate);
+    return color_q(color, 0.0, e->rate);
 }
 
 // notes §25a: Colour on what goes into the line, so each repeat is coloured again - a bilinear one-pole
@@ -1631,6 +1582,9 @@ static int32_t verb_step(int32_t r, int n) {
     }
     return r;
 }
+
+#define VERB_WOBBLE_STEP     (1678.0 / 8388608.0)
+#define VERB_WOBBLE_WORDS    (10.0)
 
 // notes §9: one sample of the tank at half rate, statement for statement
 static void verb_tank(tTiEffects * e, const double * c, double in, double * outL, double * outR) {
@@ -1841,12 +1795,20 @@ static void verb_tank(tTiEffects * e, const double * c, double in, double * outL
     a           -= x1 * y0;
     Y[r5]        = (float)a;
     r5           = verb_step(r5, n5);
-    a            = Y[r4];
+    // notes §9c: the last step reads up to ten words further back, there and back
+    e->verbPhase = fmod(e->verbPhase + VERB_WOBBLE_STEP + 1.0, 2.0) - 1.0;
+    double back  = fabs(e->verbPhase) * VERB_WOBBLE_WORDS;
+    int    whole = (int)back;
+
+    back        -= whole;
+    a            = Y[verb_step(r4, -whole)];
     r4           = verb_step(r4, 1);
-    y0           = Y[r4];
-    b            = Y[r5];
+    y0           = Y[verb_step(r4, -whole)];
+    y0          += back * (a - y0);
+    b            = Y[verb_step(r5, -whole)];
     r5           = verb_step(r5, 1);
-    y1           = Y[r5];
+    y1           = Y[verb_step(r5, -whole)];
+    y1          += back * (b - y1);
     n4           = verb_next(e);
     n5           = verb_next(e);
     n2           = verb_next(e);
@@ -1891,34 +1853,39 @@ static void verb_room(tTiEffects * e, int room) {
     e->verbIn    = 0;    // notes §9: the read points sit relative to the input
 }
 
-// notes §9: from Time and Damping, breakpoints; the rest of the set follows them
+// notes §9d: 0..1 at nine even steps, one curve a room
+static double verb_curve(int room, double at) {
+    static const double kCurve[4][9] = {
+        {0.0, 0.7179, 0.8409,  0.905, 0.9291, 0.9499, 0.9684, 0.9895, 1.0},
+        {0.0, 0.6041, 0.7683, 0.8592, 0.8942, 0.9249, 0.9523, 0.9772, 1.0},
+        {0.0, 0.5086, 0.7023, 0.8159, 0.8608, 0.9006, 0.9366, 0.9695, 1.0},
+        {0.0, 0.3932, 0.6138, 0.7551,  0.813, 0.8653, 0.9135, 0.9582, 1.0}
+    };
+    double              x            = 8.0 * fmin(fmax(at, 0.0), 1.0);
+    int                 i            = (int)fmin(x, 7.0);
+
+    return kCurve[room][i] + ((x - i) * (kCurve[room][i + 1] - kCurve[room][i]));
+}
+
+// notes §9d: 127 counts as 128
+static double verb_dial(double dial) {
+    return ((dial > 126.0) ? ((2.0 * dial) - 126.0) : dial) / 128.0;
+}
+
+// notes §9d: from Time and Damping; the rest of the set follows them
 static void verb_coefficients(const uint8_t * c, double * k) {
-    static const double kAt[14]    = {0, 8, 16, 24, 32, 48, 64, 80, 96, 108, 116, 122, 126, 127};
-    static const double kTime[14]  = {0, 0.03896, 0.15582, 0.25551, 0.37972, 0.57467, 0.66617, 0.75464, 0.84105, 0.90392, 0.94567, 0.97652, 0.99737, 1.0};
-    static const double kDampAt[9] = {0, 16, 32, 48, 64, 80, 96, 112, 127};
-    static const double kDamp[9]   = {0, 0.06239, 0.1621, 0.21955, 0.35975, 0.5239, 0.77369, 0.87122, 0.96265};
-    static const double kRoomy[4]  = {0.39, 0.58, 0.76, 1.0};
-    double              time = c[4], damp = c[5], g = 1.0, d = kDamp[8];
+    static const double kDamp[5] = {0.0, 0.0625, 0.25, 0.5, 1.0};
+    int                 room     = (c[3] > 3) ? 3 : c[3];
+    double              time     = verb_curve(room, verb_dial(c[4]));
+    double              open     = 4.0 * verb_dial(128.0 - c[5]);
+    int                 i        = (int)fmin(open, 3.0);
+    double              g        = fmin(time * time * (129.0 / 128.0), 1.0);
+    double              pass     = fmin((verb_curve(room, kDamp[i] + ((open - i) * (kDamp[i + 1] - kDamp[i]))) * (127.0 / 128.0)) + (4.0 / 128.0), 1.0);
 
-    for (int i = 1; i < 14; i++) {
-        if (time <= kAt[i]) {
-            g = kTime[i - 1] + (((time - kAt[i - 1]) / (kAt[i] - kAt[i - 1])) * (kTime[i] - kTime[i - 1]));
-            break;
-        }
-    }
-
-    for (int i = 1; i < 9; i++) {
-        if (damp <= kDampAt[i]) {
-            d = kDamp[i - 1] + (((damp - kDampAt[i - 1]) / (kDampAt[i] - kDampAt[i - 1])) * (kDamp[i] - kDamp[i - 1]));
-            break;
-        }
-    }
-
-    g    = 1.0 - ((1.0 - g) * kRoomy[(c[3] > 3) ? 3 : c[3]]);
     k[0] = g;
     k[1] = 0.7;
-    k[2] = g * (1.0 - d);
-    k[3] = d;
+    k[2] = g * pass;
+    k[3] = 1.0 - pass;
     k[4] = 0.66;
     k[5] = fmin(fmax(0.4 + (0.75 * g), 0.45), 0.62);
     k[6] = fmin(fmax(0.25 + (0.55 * g), 0.3), 0.48);
@@ -1961,15 +1928,14 @@ static void reverb(tTiEffects * e, const uint8_t * c, float * left, float * righ
     if (!e->reverbAllowed || (c[1] == 0) || (c[2] == 0)) {
         return;
     }
-    int      room   = (c[3] > 3) ? 3 : c[3];
-    double   send   = c[2];
-    double   preS   = verb_predelay(e, c);
-    double   wet    = VERB_LEVEL * delay_wet(send);
-    double   dry    = (send <= 96.0) ? 1.0 : ((127.0 - send) / 31.0);
-    uint32_t stride = (e->rate > 50000.0) ? 4u : 2u;      // notes §10
-    double   pre    = fmin(fmax(preS * e->rate / stride, 1.0), TI_REVERB_PRE - 2.0);
-    double   loop   = (c[1] >= 2) ? (c[9] / 128.0) : 0.0; // notes §9b
-    double   target[12];
+    int    room = (c[3] > 3) ? 3 : c[3];
+    double send = c[2];
+    double preS = verb_predelay(e, c);
+    double wet  = delay_wet(send);
+    double dry  = (send <= 96.0) ? 1.0 : ((127.0 - send) / 31.0);
+    double pre  = fmin(fmax(preS * e->rate / VERB_STRIDE, 1.0), TI_REVERB_PRE - 2.0);
+    double loop = (c[1] >= 2) ? (c[9] / 128.0) : 0.0;     // notes §9b
+    double target[12];
 
     if (e->verbRoom != room + 1) {
         verb_room(e, room);
@@ -1979,7 +1945,7 @@ static void reverb(tTiEffects * e, const uint8_t * c, float * left, float * righ
     target[0] = wet;
     target[1] = dry;
     target[2] = pre;
-    target[3] = color_q(c[6], e->rate / stride);   // notes §9b: Delay Colour's law, in the loop at the tank's rate
+    target[3] = color_q(c[6], TI_TONE_HALF_RATE, e->rate);   // notes §9b: Delay Colour's law, in the loop at half the rate
     target[4] = 0.0;
 
     for (uint32_t f = 0; f < frames; f++) {
@@ -1993,8 +1959,8 @@ static void reverb(tTiEffects * e, const uint8_t * c, float * left, float * righ
         e->verbSum += x;
         e->verbHalf++;
 
-        if (e->verbHalf >= stride) {
-            double in      = e->verbSum / stride;
+        if (e->verbHalf >= VERB_STRIDE) {
+            double in      = e->verbSum / VERB_STRIDE;
 
             e->verbHalf   = 0u;
             e->verbSum    = 0.0;
@@ -2015,7 +1981,7 @@ static void reverb(tTiEffects * e, const uint8_t * c, float * left, float * righ
             e->verbMid[1] = e->verbLast[1];
             verb_tank(e, k, in, &e->verbLast[0], &e->verbLast[1]);
         }
-        double along = (double)(e->verbHalf + 1u) / stride;
+        double along = (double)(e->verbHalf + 1u) / VERB_STRIDE;
         double l     = e->verbMid[0] + (along * (e->verbLast[0] - e->verbMid[0]));
         double r     = e->verbMid[1] + (along * (e->verbLast[1] - e->verbMid[1]));
 

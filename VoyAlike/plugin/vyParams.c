@@ -54,7 +54,7 @@ static const char *const kNamesShaperSource[]     = {   // vyPlugin notes §116
     "RESO",   "KB AMT",  "F.ATT",   "F.DEC",   "F.SUS",   "F.REL",   "F.ENV AMT", "A.ATT",   "A.DEC",   "A.SUS",  "A.REL",  "VOLUME",   "PHONES"
 };
 static const char *const kNamesPotAmount[]        = {"OFF", "25%", "50%", "100%"};
-static const char *const kNamesTouchDest[]        = {   // notes §88: the Pot Map destinations from LFO RATE, then KEY
+static const char *const kNamesTouchDest[]        = {   // vyPlugin notes §88: the Pot Map destinations from LFO RATE, then KEY
     "LFO RATE", "GLIDE", "MW AMT", "PED AMT",   "O1 OCT", "O1 WAVE", "O2 FREQ", "O2 OCT",  "O2 WAVE", "O3 FREQ", "O3 OCT",
     "O3 WAVE",  "EXT",   "O1 LEV", "O2 LEV",    "O3 LEV", "NOISE",   "CUTOFF",  "SPACING", "RESO",    "KB AMT",  "F.ATT",
     "F.DEC",    "F.SUS", "F.REL",  "F.ENV AMT", "A.ATT",  "A.DEC",   "A.SUS",   "A.REL",   "VOLUME",  "KEY"

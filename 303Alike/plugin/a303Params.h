@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+// Notes: Docs/code-notes/a303Plugin.md - "// notes §k" refers there.
 
 #ifndef __A303_PARAMS_H__
 #define __A303_PARAMS_H__

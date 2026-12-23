@@ -104,8 +104,10 @@ double sn2_filter_drive_bend(double overdrive) {
     return fmin(overdrive, 64.0) / 512.0;
 }
 
+#define DRIVE_FLOOR    (1.0 / 8388608.0)   // notes §5: a word's last bit - at 127 a sound dying away divided by nothing
+
 double sn2_filter_drive(double x, double word, double bend) {
-    double y = x / (1.0 + (word * (fabs(x) - 1.0)));
+    double y = x / fmax(1.0 + (word * (fabs(x) - 1.0)), DRIVE_FLOOR);
 
     return y * (1.0 - (bend * y * y));
 }

@@ -39,8 +39,9 @@
 #include "prophPatch.h"
 #include "prophFx.h"
 #include "prophArp.h"
-#include "prophPrefs.h"
 #include "prophHardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
 #include "prophEffects.h"
 #include "prophVoices.h"
@@ -131,21 +132,19 @@ typedef struct {
     uint8_t            base[PROPH_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;                // its place in that file
-    int                preset;                    // 1..proph_presets_count(), 0 none
+    int                preset;                    // from 1, 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
     double             clipUntil;
     // notes §14: the link to the instrument
-    int                hwLock;
-    bool               hwSent, hwExtensionDue;
-    double             hwFollowedAt;   // hardware notes §5: when the instrument's own edit last came in
-    double             hwSentAt;
-    uint8_t            hwLast[PROPH_SINGLE_LENGTH];
+    tHardwareSender    hw;                  // the link to the instrument, hardwareLink notes §3
+    double             hwFollowedAt;        // hardware notes §5: when the instrument's own edit last came in
     uint8_t            knobAt[PROPH_KNOBS]; // notes §26: where each performance knob last acted, 0-127
     bool               knobMoved[PROPH_KNOBS];
     _Atomic bool       startPreset;         // notes: a new instance plays A000
     _Atomic int        wantPreset;          // a program change waiting for the fade
+    _Atomic uint32_t   edits;               // notes §28: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool       clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tProphVoices *     tailVoices;          // notes §18: the last sound, playing out beside the new one
     tProphEffects      tailEffects;
@@ -215,9 +214,9 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
 
     knobs_settle(t);
 
-    t->hwLock      = -1;
+    t->hw.lock     = -1;
     synthlib_swap_fade_init(&t->fade);
-    proph_presets_refresh();
+    preset_banks_refresh(proph_presets());
     t->startPreset = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
@@ -240,14 +239,16 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     proph_arp_reset(&t->arp);
     arp_refresh(t, false);
 #ifndef SYNTHLIB_NO_EDITOR
-    proph_prefs_init();
+    proph_hardware_init();
+    synthlib_panel_ui_prefs_init("ProphAlike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("hardwarePort", NULL);
 #endif
     synthlib_log_line("created - ProphAlike %s", PROPH_VERSION_STRING);
     return t;
 }
 
 static void proph_destroy(void * inst) {
-    proph_hardware_release(&((tProphPlugin *)inst)->hwLock);
+    hardware_link_release(&((tProphPlugin *)inst)->hw.lock);
     synthlib_resample_free(&((tProphPlugin *)inst)->resampler);
     synthlib_resample_free(&((tProphPlugin *)inst)->resamplerR);
     free(inst);
@@ -835,7 +836,7 @@ static tProphPluckOscSound pluck_sound(const tProphPlugin * t) {
     };
 }
 
-// notes §29 (voices): OSC n's wave shaper
+// prophVoices notes §29 (voices): OSC n's wave shaper
 #define SHAPER_SOUND(t, n)                 {                                          \
        .inputGain      = plain(t, kProphPOSC ## n ## WaveShapeInputGain),             \
        .offset         = plain(t, kProphPOSC ## n ## WaveShapeInputOffset),           \
@@ -1125,13 +1126,16 @@ static void proph_load_single(void * user, const uint8_t * single, const char * 
 
 // A new instance plays A000, first audio block or first editor frame; with no presets it stays on Init
 static void take_start_preset(tProphPlugin * t) {
-    if (atomic_exchange(&t->startPreset, false) && (proph_presets_single(1)[0] == 0xF0)) {
-        proph_load_single(t, proph_presets_single(1), "", 0, 1);
+    uint8_t single[PROPH_SINGLE_LENGTH];
+
+    if (atomic_exchange(&t->startPreset, false) && preset_banks_copy(proph_presets(), 1, single)) {
+        proph_load_single(t, single, "", 0, 1);
     }
 }
 
 static void take_program_change(tProphPlugin * t) {
-    int number = atomic_load(&t->wantPreset);
+    uint8_t single[PROPH_SINGLE_LENGTH];
+    int     number = atomic_load(&t->wantPreset);
 
     if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
@@ -1139,7 +1143,10 @@ static void take_program_change(tProphPlugin * t) {
         if (tails(t)) {
             tail_take(t);   // notes §18: this is the audio thread, so at once
         }
-        proph_load_single(t, proph_presets_single(number), "", 0, number);
+
+        if (preset_banks_copy(proph_presets(), number, single)) {
+            proph_load_single(t, single, "", 0, number);
+        }
         synthlib_swap_fade_end(&t->fade);
     }
 }
@@ -1391,10 +1398,32 @@ static void take_new_sound(tProphPlugin * t) {
     }
 }
 
+// notes §28
+#define EDIT_LIMIT         (1u)
+#define EDIT_ARITHMETIC    (2u)
+#define EDIT_CLEAN         (4u)
+
+static void take_edits(tProphPlugin * t) {
+    uint32_t edits = atomic_exchange(&t->edits, 0u);
+
+    if ((edits & EDIT_LIMIT) != 0u) {
+        proph_voices_set_limit(t->voices, voice_limit(t));
+    }
+
+    if ((edits & EDIT_CLEAN) != 0u) {
+        proph_voices_set_clean(t->voices, t->values[kProphParamAntiAlias] >= 0.5);   // voices notes §17
+    }
+
+    if ((edits & EDIT_ARITHMETIC) != 0u) {
+        proph_voices_set_fixed(t->voices, t->values[kProphParamArithmetic] >= 0.5);   // filter notes §8
+    }
+}
+
 static void proph_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                           uint32_t frames, const tSynthLibTransport * transport) {
     tProphPlugin * t      = (tProphPlugin *)inst;
 
+    take_edits(t);
     take_start_preset(t);
     take_program_change(t);
     take_panel_keys(t);
@@ -1490,7 +1519,7 @@ static int program_number(double bankNormalized, double programNormalized) {
     int bank    = (int)lround(bankNormalized * 127.0);
     int program = (int)lround(programNormalized * 127.0);
 
-    return ((bank < proph_presets_banks()) && (program < PROPH_BANK_SIZE)) ? ((bank * PROPH_BANK_SIZE) + program + 1) : 0;
+    return ((bank < preset_banks_banks(proph_presets())) && (program < PROPH_BANK_SIZE)) ? ((bank * PROPH_BANK_SIZE) + program + 1) : 0;
 }
 
 static void proph_set_param(void * inst, uint32_t id, double normalized) {
@@ -1512,7 +1541,7 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
         int number = program_number(t->values[kProphParamBank], normalized);
 
         // already on it, nothing happens, edits and all
-        if ((number > 0) && (number != t->preset) && (proph_presets_single(number)[0] == 0xF0)) {
+        if ((number > 0) && (number != t->preset)) {
             atomic_store(&t->wantPreset, number);
 
             if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
@@ -1520,11 +1549,11 @@ static void proph_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kProphParamAntiAlias) {
-        proph_voices_set_clean(t->voices, normalized >= 0.5);   // voices notes §17
+        atomic_fetch_or(&t->edits, EDIT_CLEAN);
     } else if (id == kProphParamArithmetic) {
-        proph_voices_set_fixed(t->voices, normalized >= 0.5);   // filter notes §8
+        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if (id == kProphParamVoiceLimit) {
-        proph_voices_set_limit(t->voices, voice_limit(t));
+        atomic_fetch_or(&t->edits, EDIT_LIMIT);
     } else if ((id == kProphParamArpPattern) || (id == kProphParamArpStep)) {
         arp_refresh(t, true);   // notes §23
     } else if (arp_edit(id) != NULL) {
@@ -1590,7 +1619,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     }
 
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        snprintf(out, len, "%s", proph_presets_name(program_number(((tProphPlugin *)inst)->values[kProphParamBank], value)));
+        snprintf(out, len, "%s", preset_banks_name(proph_presets(), program_number(((tProphPlugin *)inst)->values[kProphParamBank], value)));
         return true;
     }
 
@@ -1783,10 +1812,10 @@ static bool proph_store_preset(void * user, int number) {
 
     current_single(user, single);
 
-    if (!proph_presets_store(number, single)) {
+    if (!preset_banks_store(proph_presets(), number, single)) {
         return false;
     }
-    memcpy(t->base, proph_presets_single(number), PROPH_SINGLE_LENGTH);
+    memcpy(t->base, preset_banks_single(proph_presets(), number), PROPH_SINGLE_LENGTH);
     knobs_settle(t);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
@@ -1832,8 +1861,8 @@ static bool preset_edited(tProphPlugin * t, void * user) {
     }
     current_values(user, values);
     memcpy(stored, values, sizeof(stored));
-    proph_patch_from_single(proph_presets_single(t->preset), stored);
-    proph_patch_name(proph_presets_single(t->preset), name);
+    proph_patch_from_single(preset_banks_single(proph_presets(), t->preset), stored);
+    proph_patch_name(preset_banks_single(proph_presets(), t->preset), name);
 
     for (uint32_t id = 0; id < kProphParamCount; id++) {
         if (sound_param(id) && (fabs(stored[id] - values[id]) > 1e-6)) {
@@ -1844,8 +1873,6 @@ static bool preset_edited(tProphPlugin * t, void * user) {
     return strcmp(name, t->soundName) != 0;
 }
 
-#define LINK_MIN_SECONDS       (0.5) // notes §14: a whole sound, at most this often
-#define LINK_EXT_SECONDS       (0.2) // the extension after the main message
 #define LINK_FOLLOW_SECONDS    (1.0) // hardware notes §5: how long the host has to take an incoming edit
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
@@ -1874,66 +1901,53 @@ static void follow_single(tProphPlugin * t, void * user, const uint8_t single[PR
     memcpy(t->base, single, PROPH_SINGLE_LENGTH);
     knobs_settle(t);
     t->haveBase     = true;
-    t->hwSent       = true;
+    t->hw.sent      = true;
     t->hwFollowedAt = now_seconds();
-    memcpy(t->hwLast, single, PROPH_SINGLE_LENGTH);
+    hardware_sender_has(&t->hw, single);
 }
 
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tProphPlugin * t, void * user) {
-    if (synthlib_plugin_param_value(user, kProphParamHwLink) < 0.5) {
-        (void)proph_hardware_follow(NULL, 0, false, NULL);
-        proph_hardware_release(&t->hwLock);
-        t->hwSent         = false;
-        t->hwExtensionDue = false;
-        proph_draw_set_link_busy(false);
-        return;
-    }
-    bool    busy   = !proph_hardware_claim(&t->hwLock);
+    tHardwareClaim  claim  = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kProphParamHwLink) >= 0.5);
+    uint8_t         device = (uint8_t)lround(synthlib_plugin_param_value(user, kProphParamHwDevice) * 15.0);   // hardware notes §2: the global channel
+    uint8_t         single[PROPH_SINGLE_LENGTH];
+    tHardwareResult result;
 
-    proph_draw_set_link_busy(busy);
+    proph_draw_set_link_busy(claim == eHardwareTaken);
 
-    if (busy) {
-        t->hwSent = false;      // all of the sound once the instrument is free
-        return;
-    }
-    uint8_t single[PROPH_SINGLE_LENGTH];
-    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kProphParamHwDevice) * 15.0);   // hardware notes §2: the global channel
-
-    if (t->hwExtensionDue) {
-        if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
-            (void)proph_hardware_send_extension(t->hwLast, proph_hw_port(), device);
-            t->hwExtensionDue = false;
-        }
+    if (claim != eHardwareHeld) {
+        (void)proph_hardware_follow(0, false, NULL);
         return;
     }
 
-    if (proph_hardware_follow(proph_hw_port(), device, synthlib_plugin_param_value(user, kProphParamReceiveCc) >= 0.5, single)) {
+    if (!hardware_sender_ready(&t->hw, device)) {
+        return;
+    }
+
+    if (proph_hardware_follow(device, synthlib_plugin_param_value(user, kProphParamReceiveCc) >= 0.5, single)) {
         follow_single(t, user, single);
         return;
     }
     current_single(user, single);
 
     if ((now_seconds() - t->hwFollowedAt) < LINK_FOLLOW_SECONDS) {
-        memcpy(t->hwLast, single, PROPH_SINGLE_LENGTH);   // hardware notes §5: the instrument's own edit is not sent back to it
+        hardware_sender_has(&t->hw, single);   // hardware notes §5: the instrument's own edit is not sent back to it
         return;
     }
 
-    if ((!t->hwSent || (memcmp(single, t->hwLast, PROPH_SINGLE_LENGTH) != 0)) && ((now_seconds() - t->hwSentAt) >= LINK_MIN_SECONDS)) {
-        tProphHardwareResult r = proph_hardware_send_main(single, proph_hw_port(), device);
-
-        memcpy(t->hwLast, single, PROPH_SINGLE_LENGTH);
-        t->hwSentAt       = now_seconds();
-        t->hwSent         = (r == eProphHardwareSent);
-        t->hwExtensionDue = t->hwSent;
-        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", proph_hw_port(), (int)r);
+    if (hardware_sender_send(&t->hw, single, device, &result)) {
+        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", hardware_link_port(), (int)result);
     }
     // notes §14: bend, wheel and pedal reach the instrument from the host with the notes, not from Link
 }
 
 static const tProphPatchHost gPatchHost = {
-    .load = proph_load_faded, .save   = proph_save_patch, .storePreset = proph_store_preset, .init  = proph_init_patch,
-    .name = proph_sound_name, .rename = proph_rename,     .playKey     = proph_play_key,     .tempo = proph_tempo,
+    .sound   = {
+        .load = proph_load_faded, .save = proph_save_patch, .storePreset = proph_store_preset,
+        .init = proph_init_patch, .name = proph_sound_name, .rename      = proph_rename,
+    },
+    .playKey = proph_play_key,
+    .tempo   = proph_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so
@@ -1999,11 +2013,11 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > proph_presets_count())) {
+    if ((number < 1) || (number > preset_banks_count(proph_presets()))) {
         return false;
     }
-    (void)proph_presets_refresh();
-    proph_load_faded(user, proph_presets_single(number), "", 0, number);
+    (void)preset_banks_refresh(proph_presets());
+    proph_load_faded(user, preset_banks_single(proph_presets(), number), "", 0, number);
     return true;
 }
 
@@ -2018,7 +2032,7 @@ static void proph_panel_sync(void * user) {
     synthlib_backdoor_poll("prophalike", &gBackdoor, user);
     tProphPlugin * t  = (tProphPlugin *)user;
 
-    proph_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -2026,21 +2040,21 @@ static void proph_panel_sync(void * user) {
     proph_draw_set_clip(now_seconds() < t->clipUntil);
     proph_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
-    proph_draw_read_tick();
-    int            id = proph_hardware_identified(); // hardware notes §4
+    preset_panel_read_tick();
+    int            id = hardware_link_identified(); // hardware notes §4
 
     if (id >= 0) {
-        proph_set_param(user, kProphParamHwDevice, (double)id / 15.0);   // hardware notes §4: the Prophecy's global channel
-        synthlib_plugin_param_edited(user, kProphParamHwDevice, (double)id / 15.0);
+        proph_set_param(user, kProphParamHwDevice, (double)(id & 0x0F) / 15.0);   // hardware notes §4: the Prophecy's global channel
+        synthlib_plugin_param_edited(user, kProphParamHwDevice, (double)(id & 0x0F) / 15.0);
     }
 
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
         t->presetsChecked = now_seconds();
-        (void)proph_presets_refresh();
+        (void)preset_banks_refresh(proph_presets());
     }
-    proph_draw_set_patch(t->patchPath, t->patchIndex);   // this instance's, every sync
-    proph_draw_set_preset(t->preset, preset_edited(t, user));
+    preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync
+    preset_panel_set_preset(t->preset, preset_edited(t, user));
 
     take_start_preset((tProphPlugin *)user);
 
@@ -2074,14 +2088,14 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "ProphAlike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/ProphAlike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = PROPH_VERSION_STRING,
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Synth",
     .outputs            = gOutputs,
-    .numOutputs         =                                            1,
+    .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §23: the tempo and song position, for the arpeggiator and the synced delay
     .wantsBypass        = true,

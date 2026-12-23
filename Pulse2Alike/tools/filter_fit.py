@@ -37,7 +37,7 @@ def load(d):
         quiet, mode, c, r = bool(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4) or 0)
         if c > MAX_CUTOFF or r not in RES:
             continue
-        # notes §3: at -30 dBFS a resonant peak drives the loop into compression; the -45 dBFS take replaces it
+        # at -30 dBFS a resonant peak drives the loop into compression; the -45 dBFS take replaces it
         if not quiet and os.path.exists(os.path.join(d, 'lvl45_' + os.path.basename(p))):
             continue
         level = -45.0 if quiet else fs.LEVEL_DB
@@ -67,7 +67,7 @@ def unpack(p):
 
 def model_db(p, mode, c, r, fso):
     beta, f_loop, k, mix, sh_a, sh_b, top1, top2, ratios = unpack(p)
-    # notes §1: the pole frequency from the measured oscillation frequency through the loop's phase condition
+    # the pole frequency from the measured oscillation frequency through the loop's phase condition
     phase = lambda fp: np.sum(np.arctan(fso / (fp * ratios))) + np.arctan(fso / f_loop) - np.pi
     fp = beta * brentq(phase, fso * 1e-3, fso * 1e3)
     s = 1j * GRID
@@ -100,7 +100,7 @@ def main():
     d = [a for a in sys.argv[1:] if not a.startswith('--')][0]
     takes, floor = load(d)
     so = selfosc_hz(d)
-    # notes §2: the floor was measured in one mode only; a take's own dynamic range bounds it as well
+    # the floor was measured in one mode only; a take's own dynamic range bounds it as well
     # a quieter sweep raises the floor, as measured relative to what was played, by the difference
     masks = [(t[3] > floor + (fs.LEVEL_DB - t[4]) + 10) & (t[3] > t[3].max() - 45) for t in takes]
 

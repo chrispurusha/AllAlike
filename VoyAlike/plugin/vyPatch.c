@@ -17,9 +17,7 @@
 // Notes: Docs/code-notes/vyPatch.md - "// notes §k" refers there.
 
 #include <dirent.h>
-#include <fcntl.h>
 #include <sys/stat.h>
-#include <unistd.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <pthread.h>
@@ -29,10 +27,13 @@
 #include <strings.h>
 
 #include "vyPatch.h"
+#include "soundFiles.h"
+#include "synthlibPluginFiles.h"
 #include "vyVoyager.h"
 
 // notes §1
 #define VALUE_MAX    (2097151.0)   // 21 bits
+#define INIT_NAME    "INIT"
 
 static const uint8_t kHeader[5] = {0xF0, 0x7D, 0x56, 0x59, 0x01};
 
@@ -91,7 +92,16 @@ bool vy_patch_same_sound(const uint8_t a[VY_DUMP_LENGTH], const uint8_t b[VY_DUM
     return true;
 }
 
-// A file's sound, with its category
+// A sound of its own or the Voyager's, with its category
+static bool sound_from(const uint8_t * d, size_t n, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1], uint8_t * category) {
+    if (vy_patch_from_syx(d, n, normalized, name)) {
+        *category = d[VY_DUMP_CATEGORY];
+        return true;
+    }
+    *category = (uint8_t)vy_voyager_category(d, n);
+    return vy_voyager_from_single(d, n, normalized, name) || vy_voyager_from_panel(d, n, normalized, name);
+}
+
 static bool file_sound(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1], uint8_t * category) {
     uint8_t buffer[VY_DUMP_LENGTH + 16];
     FILE *  f   = fopen(path, "rb");
@@ -102,13 +112,7 @@ static bool file_sound(const char * path, double normalized[kVyParamCount], char
     size_t  len = fread(buffer, 1, sizeof(buffer), f);
 
     fclose(f);
-
-    if (vy_patch_from_syx(buffer, len, normalized, name)) {
-        *category = buffer[VY_DUMP_CATEGORY];
-        return true;
-    }
-    *category = (uint8_t)vy_voyager_category(buffer, len);
-    return vy_voyager_from_single(buffer, len, normalized, name) || vy_voyager_from_panel(buffer, len, normalized, name);
+    return sound_from(buffer, len, normalized, name, category);
 }
 
 bool vy_patch_load_file(const char * path, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
@@ -182,49 +186,25 @@ void vy_patch_to_syx(const double normalized[kVyParamCount], const uint8_t * bas
 }
 
 bool vy_patch_save_file(const char * path, const uint8_t dump[VY_DUMP_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(dump, 1, VY_DUMP_LENGTH, f) == VY_DUMP_LENGTH;
-    return (fclose(f) == 0) && ok;
+    return sound_file_write(path, dump, VY_DUMP_LENGTH);
 }
 
 // notes §2
-#define SOUNDS_FOLDER     "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager" // under $HOME, used where it exists
-#define PRESETS_FOLDER    "Library/Application Support/VoyAlike"                         // beside prefs.txt
-#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
-#undef PRESETS_FOLDER
-#define PRESETS_FOLDER    ".config/VoyAlike"
-#endif
-#define PRESETS_FILE      "sounds.syx"                                                   // notes §2: presets.syx held the Pulse 2's format, which loses most of a sound
-#define VOICES_FILE       "voices.txt"                                                   // beside presets.syx
+#define SOUNDS_FOLDER    "Library/Mobile Documents/com~apple~CloudDocs/Patches/Voyager"  // under $HOME, used where it exists
+#define PRESETS_FILE     "sounds.syx"                                                    // notes §2: presets.syx held the Pulse 2's format, which loses most of a sound
+#define VOICES_FILE      "voices.txt"                                                    // beside presets.syx
 
-// notes §5: each slot is a seqlock - the main thread writes it, the audio thread copies it and keeps the copy only
-// if the generation did not move (odd = being written)
-static uint8_t          gCache[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
-static _Atomic uint32_t gGeneration[VY_PATCH_SLOTS];
-static char             gCacheName[VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
-static struct timespec  gFileTime;   // the presets file's modification time when last read or written
-// each preset's voice count, which a sound dump does not carry - 0 stands for 1, the default; read by the audio thread
-static _Atomic uint8_t  gVoices[VY_PATCH_SLOTS];
-static struct timespec  gVoicesTime; // the voices file's modification time when last read or written
-static pthread_once_t   gCacheOnce = PTHREAD_ONCE_INIT;
 // notes §10: the Voyager's own presets, read once from the sounds folder; a slot stored in the plug-in plays instead
-static double           gVoyager[VY_PATCH_SLOTS][kVyParamCount];
-static char             gVoyagerName[VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
-static uint8_t          gVoyagerCategory[VY_PATCH_SLOTS];
-static bool             gVoyagerHave[VY_PATCH_SLOTS];
-static bool             gVoyagerRead;
-static _Atomic bool     gStored[VY_PATCH_SLOTS];
+static double      gVoyager[VY_PATCH_SLOTS][kVyParamCount];
+static char        gVoyagerName[VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
+static uint8_t     gVoyagerCategory[VY_PATCH_SLOTS];
+static bool        gVoyagerHave[VY_PATCH_SLOTS];
 
 // notes §11: the banks added beside the Voyager's own, as their All Presets Dumps
 #define BANKS_FOLDER    "Banks"   // in the sounds folder
-static uint8_t          gBank[VY_ADDED_BANKS][VY_VOYAGER_BANK_LENGTH];
-static char             gBankName[VY_ADDED_BANKS][VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
-static _Atomic int      gBanks;
+static uint8_t     gBank[VY_ADDED_BANKS][VY_VOYAGER_BANK_LENGTH];
+static char        gBankName[VY_ADDED_BANKS][VY_PATCH_SLOTS][VY_SOUND_NAME_LENGTH + 1];
+static _Atomic int gBanks;
 
 #define MAX_BANK_FILES    (1024)
 
@@ -294,7 +274,7 @@ static int added_bank(int number, int * index) {
 }
 
 int vy_presets_count(void) {
-    vy_presets_load();
+    (void)vy_presets();
     return VY_PATCH_SLOTS * (1 + atomic_load(&gBanks));
 }
 
@@ -314,45 +294,21 @@ const char * vy_patch_sounds_folder(void) {
     snprintf(folder, sizeof(folder), "%s/%s", home, SOUNDS_FOLDER);
 
     if ((stat(folder, &st) != 0) || !S_ISDIR(st.st_mode)) {   // notes §10
-        snprintf(folder, sizeof(folder), "%s/%s/Voyager", home, PRESETS_FOLDER);
+        (void)synthlib_plugin_settings_path("VoyAlike", "Voyager", folder, sizeof(folder));
     }
     return folder;
 }
 
-#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
-#include "synthlibPluginFiles.h"
-
-// on the MPC: the user's AllAlike Presets/VoyAlike.syx at the top of the drive, else Content/ in the plug-in's own folder
-// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
-const char * vy_presets_path(void) {
-    static char path[1024];
-    char        dir[1024];
-
-    if (synthlib_plugin_user_bank((const void *)vy_presets_path, 4, "AllAlike Presets", "VoyAlike", path, sizeof(path))) {
-        return path;
-    }
-
-    if (!synthlib_plugin_library_dir((const void *)vy_presets_path, 2, dir, sizeof(dir))) {
-        return "";
-    }
-    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
-    return path;
-}
-#else
-
 const char * vy_presets_path(void) {
     static char path[1024];
 
-    snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
-    return path;
+    return synthlib_plugin_presets_path("AllAlike Presets", "VoyAlike", PRESETS_FILE, path, sizeof(path));
 }
-#endif
 
-const char * vy_presets_voices_path(void) {
+static const char * voices_path(void) {
     static char path[1024];
 
-    snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, VOICES_FILE);
-    return path;
+    return synthlib_plugin_settings_path("VoyAlike", VOICES_FILE, path, sizeof(path));
 }
 
 // "NNN Name.syx" in any folder -> NNN, otherwise 0: the instrument's number a file stands for
@@ -384,522 +340,204 @@ void vy_patch_init_dump(int number, uint8_t dump[VY_DUMP_LENGTH]) {
     double values[kVyParamCount];
 
     init_values(values);
-    vy_patch_to_syx(values, NULL, "INIT", dump);
+    vy_patch_to_syx(values, NULL, INIT_NAME, dump);
     vy_patch_address(dump, number);
 }
 
-static void slot_write(int number, const uint8_t dump[VY_DUMP_LENGTH]) {
-    int     i                     = number - 1;
-    double  values[kVyParamCount] = {0};
-    double  empty[kVyParamCount]  = {0};
-    char    emptyName[VY_SOUND_NAME_LENGTH + 1];
-    uint8_t init[VY_DUMP_LENGTH];
-    bool    stored;
+// ---- the store - notes §5: SynthLib's presetBanks holds the slots ------------------------------------------
 
-    atomic_fetch_add(&gGeneration[i], 1);
-    memcpy(gCache[i], dump, VY_DUMP_LENGTH);
-    (void)vy_patch_from_syx(dump, VY_DUMP_LENGTH, values, gCacheName[i]);
-
-    for (int k = (int)strlen(gCacheName[i]) - 1; (k >= 0) && (gCacheName[i][k] == ' '); k--) {
-        gCacheName[i][k] = '\0';           // the dump pads it
-    }
-
-    // notes §10: an INIT is not a stored sound, whatever parameters were added since it was written
-    vy_patch_init_dump(number, init);
-    (void)vy_patch_from_syx(init, VY_DUMP_LENGTH, empty, emptyName);
-    stored = strcmp(gCacheName[i], emptyName) != 0;
-
-    for (uint32_t id = 0; !stored && (id < kVyParamCount); id++) {
-        stored = vy_patch_carries(id) && (values[id] != empty[id]);
-    }
-
-    atomic_store(&gStored[i], stored);
-    atomic_fetch_add(&gGeneration[i], 1);
+static void init_preset(uint8_t * dump) {
+    vy_patch_init_dump(1, dump);
 }
 
-static bool path_time(const char * path, struct timespec * t) {
-    struct stat st;
+static void preset_name(const uint8_t * dump, char * out) {
+    double values[kVyParamCount];
 
-    if (stat(path, &st) != 0) {
-        return false;
-    }
-#if defined (_WIN32)
-    t->tv_sec  = st.st_mtime;
-    t->tv_nsec = 0;
-#elif defined (__linux__)
-    *t         = st.st_mtim; // the MPC build
-#else
-    *t         = st.st_mtimespec;
-#endif
-    return true;
-}
-
-static bool file_time(struct timespec * t) {
-    return path_time(vy_presets_path(), t);
-}
-
-static bool same_time(const struct timespec * a, const struct timespec * b) {
-    return (a->tv_sec == b->tv_sec) && (a->tv_nsec == b->tv_nsec);
-}
-
-static bool voices_write(void);
-
-// The voices file: a line "NNN V" for each preset; a preset with no line is 1. With no file, one is made, every
-// preset at 1
-static void voices_read(void) {
-    FILE *  f                     = fopen(vy_presets_voices_path(), "r");
-    uint8_t found[VY_PATCH_SLOTS] = {0};
-    int     number                = 0;
-    int     voices                = 0;
-    int     n                     = 0;
-
-    while ((f != NULL) && (fscanf(f, "%d %d", &number, &voices) == 2)) {
-        if ((number >= 1) && (number <= VY_PATCH_SLOTS) && (voices >= 1) && (voices <= VY_PRESET_VOICES_MAX)) {
-            found[number - 1] = (uint8_t)voices;
-        }
-    }
-
-    if (f != NULL) {
-        fclose(f);
-    }
-
-    for (n = 0; n < VY_PATCH_SLOTS; n++) {
-        atomic_store(&gVoices[n], (found[n] > 1) ? found[n] : 0);
-    }
-
-    if ((f == NULL) && (access(vy_presets_voices_path(), F_OK) != 0)) {
-        (void)voices_write();
-    }
-
-    if (!path_time(vy_presets_voices_path(), &gVoicesTime)) {
-        gVoicesTime = (struct timespec){
-            0, 0
-        };
+    if (!vy_patch_from_syx(dump, VY_DUMP_LENGTH, values, out)) {
+        out[0] = '\0';
     }
 }
 
-// The whole voices file - a line for each of the 500 - through a temporary, so a failed write never leaves half a file
-static bool voices_write(void) {
-    char   temp[1100];
-    FILE * f      = NULL;
-    bool   ok     = true;
-    int    n      = 0;
-    int    voices = 0;
+static int add_if_sound(const uint8_t * m, size_t len, uint8_t * dumps, int count, int capacity) {
+    double values[kVyParamCount];
+    char   name[VY_SOUND_NAME_LENGTH + 1];
 
-    vy_presets_make_folder();
-    snprintf(temp, sizeof(temp), "%s.tmp", vy_presets_voices_path());
-    f  = fopen(temp, "w");
-
-    if (f == NULL) {
-        return false;
+    if ((count < capacity) && (len == VY_DUMP_LENGTH) && vy_patch_from_syx(m, len, values, name)) {
+        memcpy(dumps + ((size_t)count * VY_DUMP_LENGTH), m, VY_DUMP_LENGTH);
+        count++;
     }
-
-    for (n = 0; n < VY_PATCH_SLOTS; n++) {
-        voices = atomic_load(&gVoices[n]);
-        ok     = (fprintf(f, "%03d %d\n", n + 1, (voices > 1) ? voices : 1) > 0) && ok;
-    }
-
-    ok = (fclose(f) == 0) && ok && (rename(temp, vy_presets_voices_path()) == 0);
-    (void)path_time(vy_presets_voices_path(), &gVoicesTime);
-    return ok;
+    return count;
 }
 
-static bool file_write_all(void);
+// notes §7: one of the Voyager's own dumps
+static int from_voyager(const uint8_t * d, size_t n, uint8_t * dumps, int capacity) {
+    double  values[kVyParamCount];
+    char    name[VY_SOUND_NAME_LENGTH + 1];
+    uint8_t category;
 
-// notes §6: slot n from the file's dump n, or INIT where the file is missing, short or not a sound there. With no
-// file, one is made of the 500 INITs
-static void cache_read(void) {
-    FILE *  f = fopen(vy_presets_path(), "rb");
-    uint8_t dump[VY_DUMP_LENGTH];
+    init_values(values);
 
-    if (!gVoyagerRead) {
-        gVoyagerRead = true;
-        (void)vy_voyager_read_folder(vy_patch_sounds_folder(), gVoyager, gVoyagerName, gVoyagerCategory, gVoyagerHave);
-        banks_read();
+    if ((capacity < 1) || vy_patch_from_syx(d, n, values, name) || !sound_from(d, n, values, name, &category)) {
+        return -1;
     }
-
-    for (int n = 1; n <= VY_PATCH_SLOTS; n++) {
-        double values[kVyParamCount];
-        char   name[VY_SOUND_NAME_LENGTH + 1];
-
-        if (  (f == NULL) || (fread(dump, 1, VY_DUMP_LENGTH, f) != VY_DUMP_LENGTH)
-           || !vy_patch_from_syx(dump, VY_DUMP_LENGTH, values, name)) {
-            vy_patch_init_dump(n, dump);
-        }
-
-        if (memcmp(dump, gCache[n - 1], VY_DUMP_LENGTH) != 0) {
-            slot_write(n, dump);
-        }
-    }
-
-    if (f != NULL) {
-        fclose(f);
-    } else if (access(vy_presets_path(), F_OK) != 0) {
-        (void)file_write_all();
-    }
-
-    if (!file_time(&gFileTime)) {
-        gFileTime = (struct timespec){
-            0, 0
-        };
-    }
-    voices_read();
+    vy_patch_to_syx(values, NULL, name, dumps);
+    dumps[VY_DUMP_CATEGORY] = category;
+    vy_patch_address(dumps, 1);
+    return 1;
 }
 
-void vy_presets_load(void) {
-    pthread_once(&gCacheOnce, cache_read);
+static int read_sounds(const char * path, uint8_t * dumps, int capacity) {
+    return sound_file_read(path, VY_DUMP_LENGTH, add_if_sound, from_voyager, dumps, capacity);
 }
 
-bool vy_presets_refresh(void) {
-    struct timespec now       = {0, 0};
-    struct timespec voicesNow = {0, 0};
+// notes §7: each to the slot it is addressed to, the first to claim it, or in turn when addressed to the edit buffer
+static int arrange(const uint8_t * found, int count, uint8_t * out, int capacity, bool fromFirstBank) {
+    int next = 0, used = 0;
 
-    vy_presets_load();
+    (void)fromFirstBank;
 
-    // a missing file reads as time 0, so one deleted elsewhere is seen too
-    (void)path_time(vy_presets_voices_path(), &voicesNow);
+    for (int i = 0; i < count; i++) {
+        const uint8_t * dump = found + ((size_t)i * VY_DUMP_LENGTH);
+        int             slot = (dump[5] << 7) | dump[6];
 
-    if (!same_time(&voicesNow, &gVoicesTime)) {
-        voices_read();
-    }
+        slot = ((dump[5] == 0x7F) || (slot >= capacity)) ? next : slot;
 
-    if (!file_time(&now) || same_time(&now, &gFileTime)) {
-        return false;
-    }
-    cache_read();
-    return true;
-}
-
-// The presets file's folder, and each missing one on the way, as mkdir -p
-void vy_presets_make_folder(void) {
-    char dir[1024];
-
-    snprintf(dir, sizeof(dir), "%s", vy_presets_path());
-    *strrchr(dir, '/') = '\0';
-
-    for (char * c = dir + 1; *c != '\0'; c++) {
-        if (*c == '/') {
-            *c = '\0';
-            mkdir(dir, 0755);
-            *c = '/';
-        }
-    }
-
-    mkdir(dir, 0755);
-}
-
-// The whole cache to the file, through a temporary so a failed write never leaves half a file
-static bool file_write_all(void) {
-    char   temp[1100];
-    FILE * f;
-    bool   ok;
-
-    vy_presets_make_folder();
-    snprintf(temp, sizeof(temp), "%s.tmp", vy_presets_path());
-    f  = fopen(temp, "wb");
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(gCache, 1, sizeof(gCache), f) == sizeof(gCache);
-    ok = (fclose(f) == 0) && ok && (rename(temp, vy_presets_path()) == 0);
-    return ok;
-}
-
-// notes §6: write-through - the slot in the cache, then its 137 bytes in place (the whole file if it is not whole);
-// its voice count to the voices file
-bool vy_presets_store(int number, const uint8_t dump[VY_DUMP_LENGTH], int voices) {
-    uint8_t     slot[VY_DUMP_LENGTH];
-    struct stat st;
-    bool        ok = false;
-
-    if ((number < 1) || (number > VY_PATCH_SLOTS)) {
-        return false;
-    }
-    vy_presets_refresh();
-    memcpy(slot, dump, VY_DUMP_LENGTH);
-    vy_patch_address(slot, number);
-    slot_write(number, slot);
-
-    if ((stat(vy_presets_path(), &st) == 0) && (st.st_size == (off_t)sizeof(gCache))) {
-        int fd = open(vy_presets_path(), O_WRONLY);
-
-        ok = (fd >= 0) && (pwrite(fd, slot, VY_DUMP_LENGTH, (off_t)(number - 1) * VY_DUMP_LENGTH) == VY_DUMP_LENGTH);
-        ok = (fd >= 0) && (close(fd) == 0) && ok;
-    } else {
-        ok = file_write_all();
-    }
-    (void)file_time(&gFileTime);
-
-    voices = ((voices > 1) && (voices <= VY_PRESET_VOICES_MAX)) ? voices : 0;
-
-    if (atomic_load(&gVoices[number - 1]) != voices) {
-        atomic_store(&gVoices[number - 1], (uint8_t)voices);
-        ok = voices_write() && ok;
-    }
-    return ok;
-}
-
-// notes §6: all 500 at once (an import), one file write; every preset back to one voice, as dumps carry none
-bool vy_presets_store_all(const uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]) {
-    bool ok;
-
-    vy_presets_load();
-
-    for (int n = 1; n <= VY_PATCH_SLOTS; n++) {
-        uint8_t slot[VY_DUMP_LENGTH];
-
-        memcpy(slot, dumps[n - 1], VY_DUMP_LENGTH);
-        vy_patch_address(slot, n);
-        slot_write(n, slot);
-    }
-
-    ok = file_write_all();
-    (void)file_time(&gFileTime);
-
-    for (int n = 0; n < VY_PATCH_SLOTS; n++) {
-        atomic_store(&gVoices[n], 0);
-    }
-
-    ok = voices_write() && ok;
-    return ok;
-}
-
-// notes §7: a .syx of sound dumps - each to the slot it is addressed to, or in turn when it is addressed to the edit
-// buffer; the rest INIT. The number of sounds read; 0 leaves dumps untouched
-int vy_presets_read_file(const char * path, uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]) {
-    static uint8_t data[VY_PATCH_SLOTS * VY_DUMP_LENGTH * 2];
-    static uint8_t found[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
-    bool           have[VY_PATCH_SLOTS] = {false};
-    FILE *         f                    = fopen(path, "rb");
-    size_t         len;
-    int            count = 0, next = 0;
-
-    if (f == NULL) {
-        return 0;
-    }
-    len = fread(data, 1, sizeof(data), f);
-    fclose(f);
-
-    for (size_t at = 0; at + VY_DUMP_LENGTH <= len;) {
-        double values[kVyParamCount];
-        char   name[VY_SOUND_NAME_LENGTH + 1];
-
-        if (!vy_patch_from_syx(data + at, VY_DUMP_LENGTH, values, name)) {
-            at++;            // not a sound dump here: look further
-            continue;
-        }
-        int    slot = (data[at + 5] << 7) | data[at + 6];
-
-        slot = ((data[at + 5] == 0x7F) || (slot >= VY_PATCH_SLOTS)) ? next : slot;
-
-        if ((slot < VY_PATCH_SLOTS) && !have[slot]) {
-            memcpy(found[slot], data + at, VY_DUMP_LENGTH);
-            have[slot] = true;
-            count++;
+        if ((slot < capacity) && (out[(size_t)slot * VY_DUMP_LENGTH] == 0)) {
+            memcpy(out + ((size_t)slot * VY_DUMP_LENGTH), dump, VY_DUMP_LENGTH);
+            used = (slot + 1 > used) ? (slot + 1) : used;
         }
         next = slot + 1;
-        at  += VY_DUMP_LENGTH;
     }
 
-    for (int n = 1; (count > 0) && (n <= VY_PATCH_SLOTS); n++) {
-        if (have[n - 1]) {
-            memcpy(dumps[n - 1], found[n - 1], VY_DUMP_LENGTH);
-        } else {
-            vy_patch_init_dump(n, dumps[n - 1]);
-        }
-    }
-
-    return count;
+    return used;
 }
 
-// notes §7: "NNN Name.syx" files, each to slot NNN; the rest INIT. The number read; 0 leaves dumps untouched
-int vy_presets_read_folder(const char * folder, uint8_t dumps[VY_PATCH_SLOTS][VY_DUMP_LENGTH]) {
-    static uint8_t  found[VY_PATCH_SLOTS][VY_DUMP_LENGTH];
-    bool            have[VY_PATCH_SLOTS] = {false};
-    DIR *           dir                  = opendir(folder);
-    struct dirent * e;
-    int             count                = 0;
+static tPresetBanks * gPresets;
 
-    while ((dir != NULL) && ((e = readdir(dir)) != NULL)) {
-        size_t n      = strlen(e->d_name);
-        int    number = vy_patch_file_number(e->d_name);
-        char   path[2048];
-
-        if ((number == 0) || (n < 5) || (strcmp(e->d_name + n - 4, ".syx") != 0) || have[number - 1]) {
-            continue;
-        }
-        snprintf(path, sizeof(path), "%s/%s", folder, e->d_name);
-
-        if (vy_patch_read_dump(path, found[number - 1])) {
-            have[number - 1] = true;
-            count++;
-        }
-    }
-
-    if (dir != NULL) {
-        closedir(dir);
-    }
-
-    for (int n = 1; (count > 0) && (n <= VY_PATCH_SLOTS); n++) {
-        if (have[n - 1]) {
-            memcpy(dumps[n - 1], found[n - 1], VY_DUMP_LENGTH);
-            vy_patch_address(dumps[n - 1], n);
-        } else {
-            vy_patch_init_dump(n, dumps[n - 1]);
-        }
-    }
-
-    return count;
+static void create_presets(void) {
+    gPresets = preset_banks_create(&(tPresetBanksDesc){
+        .title         = "VoyAlike",
+        .singleLength  = VY_DUMP_LENGTH,
+        .nameLength    = VY_SOUND_NAME_LENGTH,
+        .bankSize      = VY_PATCH_SLOTS,
+        .minBanks      = 1,
+        .maxBanks      = 1,
+        .numberedBanks = true,
+        .path          = vy_presets_path,
+        .initSingle    = init_preset,
+        .address       = vy_patch_address,
+        .name          = preset_name,
+        .readFile      = read_sounds,
+        .arrange       = arrange,
+        .label         = vy_preset_label,
+        .fileNumber    = vy_patch_file_number,
+        .placedFile    = true,
+        .createMissing = true,
+        .extraPath     = voices_path,
+        .extraMax      = VY_PRESET_VOICES_MAX,
+    });
+    (void)preset_banks_refresh(gPresets);
+    (void)vy_voyager_read_folder(vy_patch_sounds_folder(), gVoyager, gVoyagerName, gVoyagerCategory, gVoyagerHave);
+    banks_read();
 }
 
-// notes §7: the 500 as they are, to any file
-bool vy_presets_write_file(const char * path) {
-    FILE * f;
-    bool   ok;
+tPresetBanks * vy_presets(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
 
-    vy_presets_refresh();
-    f  = fopen(path, "wb");
+    pthread_once(&once, create_presets);
+    return gPresets;
+}
 
-    if (f == NULL) {
+// notes §10: an INIT is not a stored sound, whatever parameters were added since it was written
+static bool is_init(const double values[kVyParamCount], const char * name) {
+    if (strcmp(name, INIT_NAME) != 0) {
         return false;
     }
-    ok = fwrite(gCache, 1, sizeof(gCache), f) == sizeof(gCache);
-    return (fclose(f) == 0) && ok;
-}
 
-// notes §7: one "NNN Name.syx" per preset, the name trimmed and kept to what a file name can hold
-int vy_presets_write_folder(const char * folder) {
-    int written = 0;
-
-    vy_presets_refresh();
-
-    for (int n = 1; n <= VY_PATCH_SLOTS; n++) {
-        char name[VY_SOUND_NAME_LENGTH + 1], path[2048];
-        int  k = (int)strlen(gCacheName[n - 1]);
-
-        snprintf(name, sizeof(name), "%s", gCacheName[n - 1]);
-
-        while ((k > 0) && (name[k - 1] == ' ')) {
-            name[--k] = '\0';
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        if (vy_patch_carries(id) && (lround(values[id] * VALUE_MAX) != lround(gVyParams[id].defaultNormalized * VALUE_MAX))) {
+            return false;
         }
-
-        for (int i = 0; i < k; i++) {
-            name[i] = ((name[i] == '/') || (name[i] == ':')) ? '-' : name[i];
-        }
-
-        snprintf(path, sizeof(path), "%s/%03d %s.syx", folder, n, name);
-        written += vy_patch_save_file(path, gCache[n - 1]) ? 1 : 0;
     }
 
-    return written;
+    return true;
 }
 
-// The audio thread's read: no lock, no file - a copy that is kept only if no write overlapped it
-bool vy_patch_cached(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
-    uint8_t  copy[VY_DUMP_LENGTH];
-    uint32_t before, after;
-    int      index, bank = added_bank(number, &index);
+// Any thread, no lock and no file: a slot at full resolution - the Voyager's own preset until one is stored there
+static bool slot_values(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
+    uint8_t dump[VY_DUMP_LENGTH];
+    double  values[kVyParamCount];
+
+    if (!preset_banks_copy(vy_presets(), number, dump) || !vy_patch_from_syx(dump, VY_DUMP_LENGTH, values, name)) {
+        return false;
+    }
+
+    if (gVoyagerHave[number - 1] && is_init(values, name)) {
+        memcpy(normalized, gVoyager[number - 1], sizeof(gVoyager[0]));
+        snprintf(name, VY_SOUND_NAME_LENGTH + 1, "%s", gVoyagerName[number - 1]);
+        return true;
+    }
+    return vy_patch_from_syx(dump, VY_DUMP_LENGTH, normalized, name);
+}
+
+bool vy_presets_values(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
+    int index, bank = added_bank(number, &index);
 
     if (bank >= 0) {
         vy_voyager_from_bank(gBank[bank], index, normalized, name);
         return true;
     }
-
-    if ((number < 1) || (number > VY_PATCH_SLOTS)) {
-        return false;
-    }
-    before = atomic_load_explicit(&gGeneration[number - 1], memory_order_acquire);
-
-    if (before & 1u) {
-        return false;
-    }
-
-    if (!atomic_load(&gStored[number - 1]) && gVoyagerHave[number - 1]) {   // notes §10
-        memcpy(normalized, gVoyager[number - 1], sizeof(gVoyager[0]));
-        snprintf(name, VY_SOUND_NAME_LENGTH + 1, "%s", gVoyagerName[number - 1]);
-        return true;
-    }
-    memcpy(copy, gCache[number - 1], VY_DUMP_LENGTH);
-    atomic_thread_fence(memory_order_acquire);
-    after  = atomic_load_explicit(&gGeneration[number - 1], memory_order_relaxed);
-    return (before == after) && vy_patch_from_syx(copy, VY_DUMP_LENGTH, normalized, name);
+    return slot_values(number, normalized, name);
 }
 
-// Main thread only, as are the writes
+static bool plays_voyager(int number) {
+    double values[kVyParamCount];
+    char   name[VY_SOUND_NAME_LENGTH + 1];
+
+    return gVoyagerHave[number - 1] && vy_patch_from_syx(preset_banks_single(gPresets, number), VY_DUMP_LENGTH, values, name) && is_init(values, name);
+}
+
 void vy_presets_dump(int number, uint8_t dump[VY_DUMP_LENGTH]) {
-    int i = ((number >= 1) && (number <= VY_PATCH_SLOTS)) ? number - 1 : 0;
-    int index, bank;
+    tPresetBanks * pb   = vy_presets();
+    int            slot = ((number >= 1) && (number <= VY_PATCH_SLOTS)) ? number : 1;
+    int            index, bank = added_bank(number, &index);
+    double         values[kVyParamCount];
+    char           name[VY_SOUND_NAME_LENGTH + 1];
 
-    vy_presets_load();
-
-    if ((bank = added_bank(number, &index)) >= 0) {
-        double values[kVyParamCount];
-        char   name[VY_SOUND_NAME_LENGTH + 1];
-
+    if (bank >= 0) {
         vy_voyager_from_bank(gBank[bank], index, values, name);
         vy_patch_to_syx(values, NULL, name, dump);
         dump[VY_DUMP_CATEGORY] = (uint8_t)vy_voyager_bank_category(gBank[bank], index);
         vy_patch_address(dump, index + 1);
-        return;
+    } else if (plays_voyager(slot)) {   // notes §10: as a dump, for the comparisons and a save
+        vy_patch_to_syx(gVoyager[slot - 1], NULL, gVoyagerName[slot - 1], dump);
+        dump[VY_DUMP_CATEGORY] = gVoyagerCategory[slot - 1];
+        vy_patch_address(dump, slot);
+    } else {
+        memcpy(dump, preset_banks_single(pb, slot), VY_DUMP_LENGTH);
     }
-
-    if (!atomic_load(&gStored[i]) && gVoyagerHave[i]) {   // notes §10: as a dump, for the comparisons and a save
-        vy_patch_to_syx(gVoyager[i], NULL, gVoyagerName[i], dump);
-        dump[VY_DUMP_CATEGORY] = gVoyagerCategory[i];
-        vy_patch_address(dump, i + 1);
-        return;
-    }
-    memcpy(dump, gCache[i], VY_DUMP_LENGTH);
 }
 
-// Main thread: the preset at full resolution - the Voyager's, or the dump stored in its place
-bool vy_presets_values(int number, double normalized[kVyParamCount], char name[VY_SOUND_NAME_LENGTH + 1]) {
-    uint8_t dump[VY_DUMP_LENGTH];
-    int     i = number - 1;
-    int     index, bank;
+uint8_t vy_presets_category(int number) {
+    int index, bank = added_bank(number, &index);
 
-    vy_presets_load();
-
-    if ((bank = added_bank(number, &index)) >= 0) {
-        vy_voyager_from_bank(gBank[bank], index, normalized, name);
-        return true;
+    if (bank >= 0) {
+        return (uint8_t)vy_voyager_bank_category(gBank[bank], index);
     }
-
-    if ((number < 1) || (number > VY_PATCH_SLOTS)) {
-        return false;
-    }
-
-    if (!atomic_load(&gStored[i]) && gVoyagerHave[i]) {
-        memcpy(normalized, gVoyager[i], sizeof(gVoyager[0]));
-        snprintf(name, VY_SOUND_NAME_LENGTH + 1, "%s", gVoyagerName[i]);
-        return true;
-    }
-    memcpy(dump, gCache[i], VY_DUMP_LENGTH);
-    return vy_patch_from_syx(dump, VY_DUMP_LENGTH, normalized, name);
-}
-
-// Any thread: the preset's voice count, 1 unless it was stored with more
-int vy_presets_voices(int number) {
-    int voices = 0;
-
-    if ((number < 1) || (number > VY_PATCH_SLOTS)) {
-        return 1;
-    }
-    voices = atomic_load(&gVoices[number - 1]);
-    return (voices > 1) ? voices : 1;
+    (void)vy_presets();
+    index = ((number >= 1) && (number <= VY_PATCH_SLOTS)) ? number : 1;
+    return plays_voyager(index) ? gVoyagerCategory[index - 1] : preset_banks_single(gPresets, index)[VY_DUMP_CATEGORY];
 }
 
 const char * vy_presets_name(int number) {
-    int i = ((number >= 1) && (number <= VY_PATCH_SLOTS)) ? number - 1 : 0;
-    int index, bank;
+    tPresetBanks * pb   = vy_presets();
+    int            slot = ((number >= 1) && (number <= VY_PATCH_SLOTS)) ? number : 1;
+    int            index, bank = added_bank(number, &index);
 
-    vy_presets_load();
-
-    if ((bank = added_bank(number, &index)) >= 0) {
+    if (bank >= 0) {
         return gBankName[bank][index];
     }
-    return (!atomic_load(&gStored[i]) && gVoyagerHave[i]) ? gVoyagerName[i] : gCacheName[i];
+    return plays_voyager(slot) ? gVoyagerName[slot - 1] : preset_banks_name(pb, slot);
 }
 
 // notes §3, §11: as the Voyager picks a preset - program n is preset n + 1; Bank Select 1 on picks an added bank

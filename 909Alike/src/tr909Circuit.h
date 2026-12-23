@@ -36,23 +36,25 @@ typedef struct {                    // notes §2: the bass drum, in four parts s
 } tTcBd;
 
 typedef struct {
-    tTcBd    bd;
-    tTcSnare sd;            // tr909Snare.md
-    tTcTom   tom[3];        // tr909Tom.md: low, mid, high
-    tTcRim   rs;            // tr909RimClap.md
-    tTcClap  cp;
-    tTcMetal hats;          // tr909Metal.md: closed and open, one circuit
-    tTcMetal crash, ride;
-    double   hatsOut;       // notes §5: the hats' jack this sample, closed or open by its CLOSED line
-    double   hatClock[2];   // notes §5: the closed and open hats' clock trims, 1 the board's
-    uint32_t lfsr;          // notes §1: the noise generator's 31 stages
-    double   clock;         // and its clock's phase, in clocks
-    double   noiseNow;      // notes §1: this sample's noise, the same for every voice
-    double   rate;
-    double   knob[3];       // the bass drum's Tune, Attack, Decay, 0..1
+    tTcBd       bd;
+    tTcSnare    sd;          // tr909Snare.md
+    tTcTom      tom[3];      // tr909Tom.md: low, mid, high
+    tTcRim      rs;          // tr909RimClap.md
+    tTcClap     cp;
+    tTr909Metal hats;        // tr909Metal.md: closed and open, one circuit
+    tTr909Metal crash, ride;
+    double      hatsOut;     // notes §5: the hats' jack this sample, closed or open by its CLOSED line
+    double      hatClock[2]; // notes §5: the closed and open hats' clock trims, 1 the board's
+    uint32_t    lfsr;        // notes §1: the noise generator's 31 stages
+    double      clock;       // and its clock's phase, in clocks
+    double      noiseNow;    // notes §1: this sample's noise, the same for every voice
+    double      rate;
+    double      knob[3];     // the bass drum's Tune, Attack, Decay, 0..1
 } tTr909Circuit;
 
 void tr909c_init(tTr909Circuit * c, double rate);
+void tr909c_init_bass(tTr909Circuit * c, double rate);                                                                   // the bass drum alone, for OneShot: then only tr909c_bass_sample()
+float tr909c_bass_sample(tTr909Circuit * c);                                                                             // a frame and its sample
 bool tr909c_has(int voice);
 void tr909c_hit(tTr909Circuit * c, int voice, double gate);                                                              // notes §3: the hit's gate, 0 to 36.5
 void tr909c_knobs(tTr909Circuit * c, int voice, double a, double b, double third);                                       // 0..1: BD Tune, Attack, Decay; SD Tune, Tone, Snappy; a tom's Tune, Decay

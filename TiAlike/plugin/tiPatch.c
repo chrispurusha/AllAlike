@@ -16,25 +16,18 @@
  */
 // Notes: Docs/code-notes/tiPatch.md - "// notes §k" refers there.
 
-#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 #include "tiPatch.h"
 #include "presetBanks.h"
+#include "soundFiles.h"
+#include "synthlibPluginFiles.h"
 #include "tiUpgrade.h"
 
-#include <sys/stat.h>
-
 #define SOUNDS_FOLDER          "Library/Mobile Documents/com~apple~CloudDocs/Patches/VirusPatches" // under $HOME
-#define PRESETS_FOLDER         "Library/Application Support/TiAlike"                               // beside prefs.txt
-#if defined (__linux__) && !defined (SYNTHLIB_NO_EDITOR)   // a Linux desktop, not the MPC: beside prefs.txt there
-#undef PRESETS_FOLDER
-#define PRESETS_FOLDER    ".config/TiAlike"
-#endif
 #define PRESETS_FILE           "Presets.syx"
 
 // notes §1: where things sit in the message
@@ -56,9 +49,6 @@
 #define OMNI_DEVICE            (0x10)
 #define EDIT_BUFFER_BANK       (0x00)
 #define EDIT_BUFFER_PROG       (0x40)
-
-#define MAX_FILE_BYTES         (16 * 1024 * 1024)
-#define MAX_FOLDER_FILES       (4096)
 
 static const uint8_t kHeader[5] = {0xF0, 0x00, 0x20, 0x33, 0x01};
 
@@ -366,11 +356,13 @@ static bool is_older_single(const uint8_t * m, size_t len) {
 
 static uint8_t checksum(const uint8_t * m, int from, int to);
 
-static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[TI_SINGLE_LENGTH], int count, int capacity) {
+#define SINGLE(singles, i)    ((singles) + ((size_t)(i) * TI_SINGLE_LENGTH))
+
+static int add_if_single(const uint8_t * m, size_t len, uint8_t * singles, int count, int capacity) {
     if ((count < capacity) && is_single(m, len)) {
-        memcpy(singles[count++], m, TI_SINGLE_LENGTH);
+        memcpy(SINGLE(singles, count++), m, TI_SINGLE_LENGTH);
     } else if ((count < capacity) && is_older_single(m, len)) {
-        uint8_t * out = singles[count++];
+        uint8_t * out = SINGLE(singles, count++);
 
         memset(out, 0, TI_SINGLE_LENGTH);
         memcpy(out, m, CHECKSUM1_AT + 1);
@@ -380,144 +372,8 @@ static int add_if_single(const uint8_t * m, size_t len, uint8_t(*singles)[TI_SIN
     return count;
 }
 
-static int from_syx(const uint8_t * d, size_t n, uint8_t(*singles)[TI_SINGLE_LENGTH], int capacity) {
-    int count = 0;
-
-    for (size_t i = 0; i < n; i++) {
-        if (d[i] != 0xF0) {
-            continue;
-        }
-        size_t end = i + 1;
-
-        while ((end < n) && (d[end] != 0xF7)) {
-            end++;
-        }
-
-        if (end >= n) {
-            break;
-        }
-        count = add_if_single(&d[i], end + 1 - i, singles, count, capacity);
-        i     = end;
-    }
-
-    return count;
-}
-
-static bool vlq(const uint8_t * d, size_t n, size_t * i, uint32_t * value) {
-    *value = 0;
-
-    for (int k = 0; (k < 4) && (*i < n); k++) {
-        uint8_t b = d[(*i)++];
-
-        *value = (*value << 7) | (b & 0x7Fu);
-
-        if ((b & 0x80u) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-// notes §2: every SysEx event of every track; an F7 event continues the message before it
-static int from_mid(const uint8_t * d, size_t n, uint8_t(*singles)[TI_SINGLE_LENGTH], int capacity) {
-    static uint8_t pending[TI_SINGLE_LENGTH + 1];
-    int            count = 0;
-    size_t         i     = 14;
-
-    while ((i + 8 <= n) && (count < capacity)) {
-        uint32_t length = ((uint32_t)d[i + 4] << 24) | ((uint32_t)d[i + 5] << 16) | ((uint32_t)d[i + 6] << 8) | d[i + 7];
-        size_t   j      = i + 8;
-        size_t   end    = (j + length <= n) ? (j + length) : n;
-        size_t   have   = 0;
-        bool     open   = false;
-        uint8_t  status = 0;
-
-        if (memcmp(&d[i], "MTrk", 4) != 0) {
-            i = end;
-            continue;
-        }
-
-        while (j < end) {
-            uint32_t delta, size;
-
-            if (!vlq(d, end, &j, &delta) || (j >= end)) {
-                break;
-            }
-            uint8_t  b = d[j];
-
-            if (b == 0xFF) {
-                j += 2;
-
-                if (!vlq(d, end, &j, &size)) {
-                    break;
-                }
-                j += size;
-            } else if ((b == 0xF0) || (b == 0xF7)) {
-                j++;
-
-                if (!vlq(d, end, &j, &size) || (j + size > end)) {
-                    break;
-                }
-
-                if (b == 0xF0) {
-                    pending[0] = 0xF0;
-                    have       = 1;
-                    open       = true;
-                }
-
-                for (uint32_t k = 0; open && (k < size); k++) {
-                    if (have >= sizeof(pending)) {
-                        open = false;   // too long for a Single
-                    } else {
-                        pending[have++] = d[j + k];
-                    }
-                }
-
-                j += size;
-
-                if (open && (have > 0) && (pending[have - 1] == 0xF7)) {
-                    count = add_if_single(pending, have, singles, count, capacity);
-                    open  = false;
-                }
-            } else {
-                if ((b & 0x80u) != 0) {
-                    status = b;
-                    j++;
-                }
-                j += (((status & 0xF0u) == 0xC0u) || ((status & 0xF0u) == 0xD0u)) ? 1 : 2;
-            }
-        }
-        i = end;
-    }
-    return count;
-}
-
-int ti_patch_read_file(const char * path, uint8_t(*singles)[TI_SINGLE_LENGTH], int capacity) {
-    FILE *    f = fopen(path, "rb");
-    uint8_t * d;
-    long      n;
-    int       count;
-
-    if (f == NULL) {
-        return 0;
-    }
-
-    if ((fseek(f, 0, SEEK_END) != 0) || ((n = ftell(f)) <= 0) || (n > MAX_FILE_BYTES) || (fseek(f, 0, SEEK_SET) != 0)) {
-        fclose(f);
-        return 0;
-    }
-    d     = (uint8_t *)malloc((size_t)n);
-
-    if ((d == NULL) || (fread(d, 1, (size_t)n, f) != (size_t)n)) {
-        free(d);
-        fclose(f);
-        return 0;
-    }
-    fclose(f);
-    count = ((n >= 14) && (memcmp(d, "MThd", 4) == 0)) ? from_mid(d, (size_t)n, singles, capacity) : from_syx(d, (size_t)n, singles, capacity);
-    free(d);
-    return count;
+int ti_patch_read_file(const char * path, uint8_t * singles, int capacity) {
+    return sound_file_read(path, TI_SINGLE_LENGTH, add_if_single, NULL, singles, capacity);
 }
 
 // notes §3a: a Single in an older format, brought up to the current one as it arrives
@@ -649,14 +505,7 @@ void ti_patch_sound(const uint8_t single[TI_SINGLE_LENGTH], tTiSound * sound) {
 }
 
 bool ti_patch_save_file(const char * path, const uint8_t single[TI_SINGLE_LENGTH]) {
-    FILE * f = fopen(path, "wb");
-    bool   ok;
-
-    if (f == NULL) {
-        return false;
-    }
-    ok = fwrite(single, 1, TI_SINGLE_LENGTH, f) == TI_SINGLE_LENGTH;
-    return (fclose(f) == 0) && ok;
+    return sound_file_write(path, single, TI_SINGLE_LENGTH);
 }
 
 const char * ti_patch_sounds_folder(void) {
@@ -666,127 +515,19 @@ const char * ti_patch_sounds_folder(void) {
     return folder;
 }
 
-static bool patch_file_name(const char * name) {
-    size_t n = strlen(name);
-
-    return (name[0] != '.') && (n > 4) && ((strcasecmp(name + n - 4, ".syx") == 0) || (strcasecmp(name + n - 4, ".mid") == 0));
-}
-
-static int by_name(const void * a, const void * b) {
-    return strcasecmp(*(const char *const *)a, *(const char *const *)b);
-}
-
-// ---- the presets - notes §5 ---------------------------------------------------------------------------------
-
-
-#if defined (__linux__) && defined (SYNTHLIB_NO_EDITOR)
-#include "synthlibPluginFiles.h"
-
-// on the MPC: the user's AllAlike Presets/TiAlike.syx at the top of the drive, else Content/ in the plug-in's own folder
-// (the library is <drive>/VST2 Plugins/<folder>/VST/) - SynthLib's synthlibPluginFiles notes
-const char * ti_presets_path(void) {
-    static char path[1024];
-    char        dir[1024];
-
-    if (synthlib_plugin_user_bank((const void *)ti_presets_path, 4, "AllAlike Presets", "TiAlike", path, sizeof(path))) {
-        return path;
-    }
-
-    if (!synthlib_plugin_library_dir((const void *)ti_presets_path, 2, dir, sizeof(dir))) {
-        return "";
-    }
-    snprintf(path, sizeof(path), "%s/Content/%s", dir, PRESETS_FILE);
-    return path;
-}
-#else
-
-const char * ti_presets_path(void) {
-    static char path[1024];
-
-    snprintf(path, sizeof(path), "%s/%s/%s", getenv("HOME") ? getenv("HOME") : "", PRESETS_FOLDER, PRESETS_FILE);
-    return path;
-}
-#endif
-
-// slots past what was found are Init, and each is addressed to its own place
-static void fill_and_address(uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH], int found) {
-    for (int i = 0; i < TI_PRESETS; i++) {
-        if (i >= found) {
-            ti_patch_init_single(singles[i]);
-        }
-        ti_patch_address(singles[i], i + 1);
-    }
-}
-
-// notes §6: in file order from A001; what is left over is Init
-int ti_presets_read_file(const char * path, uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]) {
-    int count = ti_patch_read_file(path, singles, TI_PRESETS);
-
-    fill_and_address(singles, count);
-    return count;
-}
-
-// notes §6: every .syx and .mid in the folder, in name order, one after the other
-int ti_presets_read_folder(const char * folder, uint8_t singles[TI_PRESETS][TI_SINGLE_LENGTH]) {
-    const char *    names[MAX_FOLDER_FILES];
-    int             files = 0, count = 0;
-    DIR *           dir = opendir(folder);
-    struct dirent * e;
-    char            path[2048];
-
-    if (dir == NULL) {
-        return 0;
-    }
-
-    while (((e = readdir(dir)) != NULL) && (files < MAX_FOLDER_FILES)) {
-        if (patch_file_name(e->d_name)) {
-            names[files++] = strdup(e->d_name);
-        }
-    }
-    closedir(dir);
-    qsort(names, (size_t)files, sizeof(names[0]), by_name);
-
-    for (int i = 0; i < files; i++) {
-        if ((names[i] != NULL) && (count < TI_PRESETS)) {
-            snprintf(path, sizeof(path), "%s/%s", folder, names[i]);
-            count += ti_patch_read_file(path, &singles[count], TI_PRESETS - count);
-        }
-        free((void *)names[i]);
-    }
-
-    fill_and_address(singles, count);
-    return count;
-}
-
 // ---- the presets - notes §5: SynthLib's presetBanks holds them -------------------------------------------
 
-static const char * (*gStartFolder)(void);
-static void         (*gChanged)(int bank, int to);
+const char * ti_presets_path(void) {
+    static char path[1024];
 
-static const char * start_folder(void) {
-    return (gStartFolder != NULL) ? gStartFolder() : ti_patch_sounds_folder();
+    return synthlib_plugin_presets_path("AllAlike Presets", "TiAlike", PRESETS_FILE, path, sizeof(path));
 }
 
-static void banks_changed(int bank, int to) {
-    if (gChanged != NULL) {
-        gChanged(bank, to);
-    }
-}
+void ti_preset_label(int number, char * out, size_t len) {
+    char letters[8];
 
-static void init_single(uint8_t * out) {
-    ti_patch_init_single(out);
-}
-
-static void address_single(uint8_t * single, int number) {
-    ti_patch_address(single, number);
-}
-
-static void name_single(const uint8_t * single, char * out) {
-    ti_patch_name(single, out);
-}
-
-static int read_singles(const char * path, uint8_t * singles, int capacity) {
-    return ti_patch_read_file(path, (uint8_t(*)[TI_SINGLE_LENGTH]) singles, capacity);
+    preset_banks_letters(((number - 1) / TI_BANK_SIZE) + 1, letters, sizeof(letters));
+    snprintf(out, len, "%s%03d", letters, ((number - 1) % TI_BANK_SIZE) + 1);
 }
 
 tPresetBanks * ti_presets(void) {
@@ -802,57 +543,12 @@ tPresetBanks * ti_presets(void) {
             .maxBanks      = TI_MAX_BANKS,
             .numberedBanks = false,
             .path          = ti_presets_path,
-            .initSingle    = init_single,
-            .address       = address_single,
-            .name          = name_single,
-            .readFile      = read_singles,
-            .startFolder   = start_folder,
-            .changed       = banks_changed,
+            .initSingle    = ti_patch_init_single,
+            .address       = ti_patch_address,
+            .name          = ti_patch_name,
+            .readFile      = ti_patch_read_file,
+            .label         = ti_preset_label,
         });
     }
     return pb;
-}
-
-void ti_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)) {
-    gStartFolder = startFolder;
-    gChanged     = changed;
-}
-
-void ti_preset_label(int number, char * out, size_t len) {
-    char letters[8];
-
-    preset_banks_letters(((number - 1) / TI_BANK_SIZE) + 1, letters, sizeof(letters));
-    snprintf(out, len, "%s%03d", letters, ((number - 1) % TI_BANK_SIZE) + 1);
-}
-
-int ti_presets_banks(void) {
-    return preset_banks_banks(ti_presets());
-}
-
-int ti_presets_count(void) {
-    return preset_banks_count(ti_presets());
-}
-
-bool ti_presets_refresh(void) {
-    return preset_banks_refresh(ti_presets());
-}
-
-const uint8_t * ti_presets_single(int number) {
-    return preset_banks_single(ti_presets(), number);
-}
-
-const char * ti_presets_name(int number) {
-    return preset_banks_name(ti_presets(), number);
-}
-
-bool ti_presets_store(int number, const uint8_t single[TI_SINGLE_LENGTH]) {
-    return preset_banks_store(ti_presets(), number, single);
-}
-
-bool ti_presets_store_all(const uint8_t singles[][TI_SINGLE_LENGTH], int count) {
-    return preset_banks_store_all(ti_presets(), (const uint8_t *)singles, count);
-}
-
-bool ti_presets_write_file(const char * path) {
-    return preset_banks_write_file(ti_presets(), path);
 }

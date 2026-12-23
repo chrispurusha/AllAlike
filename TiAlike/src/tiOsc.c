@@ -213,11 +213,12 @@ double ti_osc_classic_box(int wave, double shape, double width, double phase, do
 }
 
 // notes §9: points per cycle by note, base x 2^(10 - octave) counting octaves from A
-int ti_osc_points_per_cycle(double frequency) {
+int ti_osc_points_per_cycle(double frequency, double rate) {
     static const double kBase[12] = {5.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0, 4.0, 3.5, 3.5, 3.0, 3.0};
     int                 note      = (int)lround(69.0 + (12.0 * log2(fmax(frequency, 1.0) / 440.0))) - 9;
     int                 octave    = (int)floor(note / 12.0);
-    double              points    = kBase[note - (12 * octave)] * ldexp(1.0, 10 - octave);
+    int                 doubled   = (rate > 50000.0) ? 1 : 0;
+    double              points    = kBase[note - (12 * octave)] * ldexp(1.0, 10 + doubled - octave);
 
     return (int)fmin(fmax(points, 2.0), 1 << 20);
 }
@@ -262,7 +263,7 @@ static double classic_point(tTiOscPoints * g, int wave, double shape, double wid
     return ((1.0 - f) * saw) + (f * PULSE_LEVEL * (((back < duty) ? 1.0 : -1.0) + 1.0 - (2.0 * duty)));
 }
 
-static void points_take(tTiOscPoints * g, int wave, double shape, double width, int k) {
+static void points_take(tTiOscPoints * g, int wave, double shape, double width, int k, bool wrapped) {
     double p = classic_point(g, wave, shape, width, k);
 
     g->point[4]    = g->point[3];
@@ -273,7 +274,7 @@ static void points_take(tTiOscPoints * g, int wave, double shape, double width, 
     g->out[0]      = g->out[1];
     g->out[1]      = (g->point[0] + (4.0 * g->point[1]) + (5.0 * g->point[2]) + (4.0 * g->point[3]) + g->point[4]) / 15.0;   // notes §9: unit gain
 
-    if ((((k % g->points) + g->points) % g->points) == 0) {
+    if (wrapped) {
         g->subSign = (g->subSign > 0.0) ? -1.0 : 1.0;   // notes §9: the sub flips on the wrap's own point
     }
     g->subPoint[4] = g->subPoint[3];
@@ -292,11 +293,12 @@ static void points_pass(tTiOscPoints * g, int wave, double shape, double width, 
     if (moved < 0.0) {
         moved += g->points;   // the cycle wrapped, or a sync restarted it
     }
+    int    from  = (int)floor(g->place);
+    int    to    = (int)floor(g->place + moved);
 
-    for (int k = (int)floor(g->place) + 1; (k <= (int)floor(g->place + moved)) && (k <= (int)floor(g->place) + g->points); k++) {
-        points_take(g, wave, shape, width, k);
+    if (to > from) {   // notes §9b: however many points a pass crosses, only the newest is taken in
+        points_take(g, wave, shape, width, to, (to / g->points) > (from / g->points));
     }
-
     g->place = place;
 }
 
@@ -388,7 +390,7 @@ double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases
 
     for (int i = 0; i < h->count; i++) {
         double inc = increment * h->ratio[i];
-        double saw = ti_osc_classic_points(&g[i], ti_osc_points_per_cycle(inc * rate), 0, 63.5, 64.0, phases[i], inc);
+        double saw = ti_osc_classic_points(&g[i], ti_osc_points_per_cycle(inc * rate, rate), 0, 63.5, 64.0, phases[i], inc);
 
         sum       += h->gain[i] * ((sawShare * saw) + (subShare * SAW_LEVEL * ti_osc_points_sub(&g[i])));
         phases[i] += inc;

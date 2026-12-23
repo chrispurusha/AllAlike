@@ -32,7 +32,7 @@
 #define NL3_BANK_SIZE             (128)
 
 // notes §2: every Single in a .syx or a .mid, in file order; the count, 0 if there are none
-int nl3_patch_read_file(const char * path, uint8_t(*singles)[NL3_SINGLE_LENGTH], int capacity);
+int nl3_patch_read_file(const char * path, uint8_t * singles, int capacity);
 
 // notes §3: the parameters a Single carries, to normalized values; the others keep theirs
 void nl3_patch_from_single(const uint8_t single[NL3_SINGLE_LENGTH], double normalized[kNl3ParamCount]);
@@ -55,17 +55,6 @@ void nl3_patch_init_single(uint8_t out[NL3_SINGLE_LENGTH]);                     
 void nl3_patch_address(uint8_t single[NL3_SINGLE_LENGTH], int number);                            // to preset number; 0 the edit buffer
 void nl3_preset_label(int number, char * out, size_t len);                                        // "1:1".."8:128"
 const char * nl3_presets_path(void);
-bool nl3_presets_refresh(void);                                                                   // re-read if the file changed; true if so
-const uint8_t * nl3_presets_single(int number);                                                   // 1..nl3_presets_count(), as last refreshed
-const char * nl3_presets_name(int number);
-bool nl3_presets_store(int number, const uint8_t single[NL3_SINGLE_LENGTH]);                      // false if not written
-bool nl3_presets_store_all(const uint8_t singles[][NL3_SINGLE_LENGTH], int count);                // count sounds from the first
 tPresetBanks * nl3_presets(void);                                                                 // SynthLib's store, for its menus
-void nl3_presets_set_hooks(const char * (*startFolder)(void), void (*changed)(int bank, int to)); // the editor's
-int nl3_presets_banks(void);                                                                      // as last refreshed
-int nl3_presets_count(void);                                                                      // banks x 128
-int nl3_presets_read_file(const char * path, uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH]);    // notes §6
-int nl3_presets_read_folder(const char * folder, uint8_t singles[NL3_PRESETS][NL3_SINGLE_LENGTH]);
-bool nl3_presets_write_file(const char * path);
 
 #endif // __TI_PATCH_H__

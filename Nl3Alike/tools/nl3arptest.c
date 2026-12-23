@@ -81,7 +81,7 @@ int main(void) {
         printf("%s  %-20s %s%s%s\n", ok ? "PASS" : "FAIL", k->name, gOut, ok ? "" : "\n      instrument: ", ok ? "" : k->want);
     }
 
-    {   // notes §6: a muted step holds the note before it - 8 steps of 1010 end only 3 notes
+    {   // nl3Arp notes §6: a muted step holds the note before it - 8 steps of 1010 end only 3 notes
         tNl3Arp         a;
         tNl3ArpClock    clock = {48000.0, 120.0, false, 0.0};
         tNl3ArpSettings m     = S(.mask = true, .maskOn = 0xAAAA);
@@ -102,7 +102,7 @@ int main(void) {
         fails  += (gOffs != 3);
     }
 
-    {                                                                // notes §5: Clock on - a key off the beat waits for the grid's next line; the steps keep to the grid
+    {                                                                // nl3Arp notes §5: Clock on - a key off the beat waits for the grid's next line; the steps keep to the grid
         tNl3Arp         a;
         tNl3ArpClock    clock = {48000.0, 120.0, true, 0.3};         // 0.3 of a beat in
         tNl3ArpSettings c     = S(.clockSync = true, .divisor = 69); // 1/8

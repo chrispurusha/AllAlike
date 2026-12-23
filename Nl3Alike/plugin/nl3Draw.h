@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "envelopeView.h"
+#include "presetPanel.h"
 #include "synthlibTap.h"
 #include "synthlibPanelUi.h"
 
@@ -43,48 +44,21 @@ typedef bool (*tNl3UnitText)(uint32_t paramId, const double * values, char * tex
 void nl3_draw_init(const tNl3Page * pages, uint32_t pageCount, tNl3UnitText units, tNl3DialDisplay display);
 void nl3_draw_set_clip(bool on);
 void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
-void nl3_draw_read_hardware(void);                                                // Presets > Read from Hardware
-void nl3_draw_read_tick(void);                                                    // from the panel's sync
 void nl3_draw_set_mouse(double x, double y);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
-    // a Single chosen: from a file (path, its index there) or a preset (path "", preset 1..NL3_PRESETS)
-    void (*load)(void * user, const uint8_t * single, const char * path, int index, int preset);
-    bool (*save)(void * user, const char * path);              // the sound as it is now; false if not written
-    bool (*storePreset)(void * user, int number);              // the same, into a preset
-    void (*init)(void * user);                                 // every sound parameter to its default
-    const char * (*name)(void * user);
-    void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    tPresetPanelHost sound;                                    // SynthLib's presetPanel: files, presets and the name
     void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
     void (*panic)(void * user);
     double (*tempo)(void * user);
 } tNl3PatchHost;
 
 void nl3_draw_set_host(const tNl3PatchHost * host);    // static storage
-void nl3_draw_set_user(void * user);
-void nl3_draw_set_patch(const char * path, int index); // this instance's file and its place in it; "" none
-void nl3_draw_set_preset(int number, bool edited);     // shown as 1:12, 1:12* once edited; 0 none
 
-void nl3_draw_open_patch(void);
-bool nl3_draw_has_patch_file(void);        // a file of one Single, which Save may overwrite
-void nl3_draw_save_patch(bool chooseFile); // false: over the current file, after a confirm
-void nl3_draw_init_patch(void);
-void nl3_draw_rename(void);                // the File menu: edit the name, as a press on it does
-int nl3_draw_preset(void);
-void nl3_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
-void nl3_draw_store_preset_browser(void);
-void nl3_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
-void nl3_draw_revert_preset(void);
-void nl3_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
-void nl3_draw_export_presets(void);
 
 // for the front panel
-void nl3_draw_step_preset(int direction);
-void nl3_draw_step_bank(int direction);
-void nl3_draw_load_number(int number);
 void nl3_draw_step_sort(void);
-void nl3_draw_rest(char * label, char * name, size_t len);     // "1:12*" and the sound's name
 const char * nl3_draw_category(void);
 void nl3_draw_play_key(void * user, int note, double velocity);
 void nl3_draw_panic(void * user);

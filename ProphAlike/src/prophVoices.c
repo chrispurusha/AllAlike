@@ -340,7 +340,8 @@ static double amp_target(const tProphVoice * vc, const tProphSound * sound, cons
 static double osc_increment(const tProphOscSound * o, double note, double bend, double wheel, double moved, double rate) {
     double semitones = note - 60.0 + (12.0 * o->octaves) + o->semitones + (o->cents / 100.0) + (bend * o->bendRange) + (wheel * o->wheelPitch) + moved;
 
-    return 2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate;  // phase runs -1..1
+    // phase runs -1..1: half the rate at most, or one step passes a whole cycle and the wave is read outside its table
+    return fmin(2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate, 1.0);
 }
 
 #define USER_SCALE_1    (9)

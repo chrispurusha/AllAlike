@@ -20,7 +20,7 @@
 
 #include "prophOsc.h"
 
-#define RIPPLE_POINTS    (64.0)    // notes §4
+#define RIPPLE_POINTS    (64.0)    // prophEdge notes §4
 #define START_END        (128)
 #define MIDDLE_END       (768)
 

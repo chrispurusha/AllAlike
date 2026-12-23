@@ -1,9 +1,10 @@
+// Notes: Docs/code-notes/osParams.md - "// notes §k" refers there.
 #ifndef __OS_PARAMS_H__
 #define __OS_PARAMS_H__
 
 #include "synthlibPlugin.h"
 #include "synthlibPanelUi.h"
-#include "osEnvelope.h"
+#include "samplerEnvelope.h"
 #include "osBody.h"
 #include "osDrum.h"
 #include "osPerc.h"
@@ -57,7 +58,7 @@ enum {
     kOsParamSatOutput,
     kOsParamSatWarmth,
     kOsParamSatHf,
-    kOsParamNormalise,   // osSample notes §7: a share of the gain to full scale
+    kOsParamNormalise,   // samplerSample notes §7: a share of the gain to full scale
     kOsParamSource,      // notes §12, §19: Sample, Perc, Drum or Body
     kOsParamBodyStart,   // osBody notes: the body's own controls
     kOsParamBodyEnd,
@@ -106,6 +107,19 @@ enum {
     kOsParamPercBurstTime,
     kOsParamPercSeed,
     kOsParamPercLevel,
+    kOsParamDrumGain,        // osDrum notes §8: 808Alike's Gain, then its bass drum's parts in tOsKickPart's order
+    kOsParamDrumC41,
+    kOsParamDrumC42,
+    kOsParamDrumR167,
+    kOsParamDrumR166,
+    kOsParamDrum909Tune,     // osDrum notes §9: the 909 kick's own; Accent, Decay, Level and Gain serve both
+    kOsParamDrumAttack,
+    kOsParamDrumC14,
+    kOsParamDrumR59,
+    kOsParamDrumC9,
+    kOsParamDrumC8,
+    kOsParamLowCutVelocity,  // notes §20: how far velocity moves each cutoff
+    kOsParamHighCutVelocity,
     kOsParamCount
 };
 
@@ -135,8 +149,10 @@ extern const tSynthLibParam   gOsParams[kOsParamCount];
 extern const tSynthLibParam   gOsGlobals[kOsGlobalCount]; // ids from OS_GLOBAL_BASE
 extern const tSynthLibSection gOsBodySections[];          // notes §12: a Body layer's page
 extern const uint32_t         gOsBodySectionCount;
-extern const tSynthLibSection gOsDrumSections[];          // notes §17: a Drum layer's
-extern const uint32_t         gOsDrumSectionCount;
+extern const tSynthLibSection gOsDrum808Sections[];       // notes §17: a Drum layer's, by its model
+extern const uint32_t         gOsDrum808SectionCount;
+extern const tSynthLibSection gOsDrum909Sections[];
+extern const uint32_t         gOsDrum909SectionCount;
 extern const tSynthLibSection gOsPercSections[];          // notes §19: a Perc layer's
 extern const uint32_t         gOsPercSectionCount;
 extern const tSynthLibSection gOsGlobalSections[];        // notes §13
@@ -160,16 +176,19 @@ void os_time_text(double seconds, char * out, size_t len);
 bool os_hold_is_infinite(double normalized);                                     // the Hold dial's top position
 bool os_is_gate(const double values[kOsParamCount]);                             // Mode is Gate: a note off releases
 bool os_param_active(uint32_t id, const double values[kOsParamCount]);           // notes §4: false is drawn greyed
-tOsEnvShape os_env_shape(const double values[kOsParamCount]);                    // normalized values in
+tSamplerEnvShape os_env_shape(const double values[kOsParamCount]);               // normalized values in
 bool os_is_body(const double values[kOsParamCount]);                             // notes §12: Source is Body
 bool os_is_drum(const double values[kOsParamCount]);                             // notes §17: Source is Drum
 bool os_is_made(const double values[kOsParamCount]);                             // any but Sample: a sample made, not loaded
 bool os_is_perc(const double values[kOsParamCount]);                             // notes §19: Source is Perc
 void os_perc_settings(const double values[kOsParamCount], tOsPerc * perc);
 bool os_perc_same(const double a[kOsParamCount], const double b[kOsParamCount]);
-double os_perc_level(double normalized);                                         // linear
+double os_cut_velocity_hz(uint32_t cut, const double values[kOsParamCount], double velocity); // notes §20: Low Cut or High Cut for a note's velocity, 0..1
+double os_perc_level(double normalized);                                                      // linear
+#define OS_DRUM_BOARD    (kOsParamCount)                                         // + a kick's first part: the panel's BOARD button, no parameter
+double os_kick_part(double normalized);                                          // osDrum notes §8: its multiple of the board's value
+bool os_drum_is_909(const double values[kOsParamCount]);
 void os_drum_settings(const double values[kOsParamCount], tOsDrum * drum);
-extern char              gOsDrumOriginalTitle[32];                               // notes §17: the original's section, named for the model
 bool os_drum_same(const double a[kOsParamCount], const double b[kOsParamCount]);
 double os_drum_level(double normalized);                                         // linear
 extern const char *const gOsSources[OS_SOURCES];                                 // by Source's step

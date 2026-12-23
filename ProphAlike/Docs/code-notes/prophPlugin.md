@@ -152,3 +152,10 @@ their controllers carry SYNTHLIB_PARAM_META, as an Audio Unit must declare a par
 
 The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
 start of its next block, on the plug-in's own voices.
+
+## §28 Settings turned while it plays (2026-12-23)
+
+A host may set a parameter from a thread of its own while the audio thread renders; an Audio Unit's window does. Most
+only store a value the next block reads. The Voice Limit, Arithmetic and Anti-alias rearrange the voices themselves, and
+doing that under a block being rendered could crash it. `proph_set_param()` leaves a mark in `edits`, and `take_edits()` does
+the work at the start of the next block.

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 #include "synthlibHeadroom.h"
-#include "uaEnvelope.h"
+#include "samplerEnvelope.h"
 #include "synthlibDefs.h"
 #include "uaParams.h"
 #include "uaModDials.h"
@@ -316,17 +316,17 @@ bool ua_param_active(uint32_t id, const double values[kUaParamCount]) {
     }
 }
 
-tUaEnvShape ua_env_shape(const double values[kUaParamCount]) {
-    return (tUaEnvShape){
+tSamplerEnvShape ua_env_shape(const double values[kUaParamCount]) {
+    return (tSamplerEnvShape){
         .adsr         = step_of(kUaParamEnvMode, values[kUaParamEnvMode]) > 0,
-        .attack       = ua_env_attack_time(stepped(values, kUaParamAttack)),
-        .hold         = ua_hold_is_infinite(values[kUaParamHold]) ? -1.0 : ua_env_time(stepped(values, kUaParamHold)),
-        .decay        = ua_env_time(stepped(values, kUaParamDecay)),
+        .attack       = sampler_env_attack_time(stepped(values, kUaParamAttack)),
+        .hold         = ua_hold_is_infinite(values[kUaParamHold]) ? -1.0 : sampler_env_time(stepped(values, kUaParamHold)),
+        .decay        = sampler_env_time(stepped(values, kUaParamDecay)),
         .sustain      = stepped(values, kUaParamSustain),
-        .release      = ua_env_time(stepped(values, kUaParamRelease)),
-        .attackCurve  = ua_env_curve(stepped(values, kUaParamAttackCurve)),
-        .decayCurve   = ua_env_curve(stepped(values, kUaParamDecayCurve)),
-        .releaseCurve = ua_env_curve(stepped(values, kUaParamReleaseCurve)),
+        .release      = sampler_env_time(stepped(values, kUaParamRelease)),
+        .attackCurve  = sampler_env_curve(stepped(values, kUaParamAttackCurve)),
+        .decayCurve   = sampler_env_curve(stepped(values, kUaParamDecayCurve)),
+        .releaseCurve = sampler_env_curve(stepped(values, kUaParamReleaseCurve)),
     };
 }
 
@@ -547,11 +547,11 @@ void ua_param_text(uint32_t id, double normalized, char * out, size_t len) {
 
         case kUaParamDecay:
         case kUaParamRelease:
-            time_text(ua_env_time((double)step / 127.0), out, len);
+            time_text(sampler_env_time((double)step / 127.0), out, len);
             break;
 
         case kUaParamAttack:
-            time_text(ua_env_attack_time((double)step / 1000.0), out, len);
+            time_text(sampler_env_attack_time((double)step / 1000.0), out, len);
             break;
 
         case kUaParamStart:

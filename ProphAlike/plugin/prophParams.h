@@ -261,7 +261,7 @@ enum {
 #define kProphParamRibbonX       (kProphParamFirstHostCc + 10) // CC#16
 #define kProphParamRibbonZ       (kProphParamFirstHostCc + 11) // CC#17
 #define kProphParamFootPedal     (kProphParamFirstHostCc + 12) // CC#18
-#define kProphParamKnobCc        (kProphParamFirstHostCc + 13) // CC#19-23, plug-in notes §26
+#define kProphParamKnobCc        (kProphParamFirstHostCc + 13) // CC#19-23, prophPlugin notes §26
 
 #define PROPH_ARP_CONTROLLERS    (98)                          // prophArp notes §8
 

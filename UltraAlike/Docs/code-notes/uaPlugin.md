@@ -20,7 +20,7 @@ Reset (the panel's button, or File > Reset Controls..., after a confirm) sends e
 `synthlib_plugin_param_edited()`, so the host records it as an edit like any other and can undo it. The sample stays.
 
 ## 4. The resampled copies
-The instance owns an uaCache and its thread. That thread reads only the current sample: it marks it in `borrowed`,
+The instance owns an samplerCache and its thread. That thread reads only the current sample: it marks it in `borrowed`,
 then checks it is still current, and `free_acknowledged` never frees the marked one - so whichever comes first, the
 swap or the mark, the sample is not freed while it is read. Each block the audio thread asks for the root key's pitch
 when it changes (sample, direction, Tune, rate, Key Track), so with Key Track off the copy is usually ready before the
@@ -31,7 +31,7 @@ The multiple is Stretch, times Base BPM over the host's tempo with Sync on. The 
 transport each block and kept when the host stops sending one; 120 until it first does. The envelope's times are
 multiplied by the same amount (owner, 2026-11-11), so the envelope keeps its place against the sample. The look-ahead
 (§4) asks for a new copy when the sample, pitch, direction, rate, Protect or the Stretch, Sync or Base settings
-change - not when only the host's tempo does (uaCache §8).
+change - not when only the host's tempo does (samplerCache §8).
 
 ## 6. Layers
 Four layers, each all a one-sample instance was: its own sample (with its own retire list, §1), its own settings and
@@ -73,10 +73,10 @@ with nothing saturating, a note sounds from frame 389 as with it off; with a lay
 Every parameter is read once a block, so automation takes effect from the next block. What a copy depends on - the
 sample, Reverse, Tune, Fine, Keys and Root (the step), the host's rate, Stretch, Sync, Base and Protect - is compared
 each block with what was last asked for, and a change asks for a new copy (§4): a sweep asks every block, the cache
-builds only the newest (uaCache §6), and notes meanwhile play live, or stretched notes the nearest copy (uaCache §8).
+builds only the newest (samplerCache §6), and notes meanwhile play live, or stretched notes the nearest copy (samplerCache §8).
 These are taken when a note starts: a sounding note keeps its pitch, stretch, Start, End and Delay. The envelope,
 Volume, Pan, the filter and saturation are read each block and shape sounding notes too, gliding where a step would
-click. A bounce builds what it needs before each note (uaVoice §12), so it does not depend on how fast the cache is.
+click. A bounce builds what it needs before each note (samplerVoice §12), so it does not depend on how fast the cache is.
 
 ## 12. Bank presets
 A layer plays either a sample or a preset of an E-mu Emulator X bank (`.exb`, read by SynthLib's `emuBank.c`),
@@ -107,7 +107,7 @@ through the host; a project reopened does not, so edited dials keep their edit. 
 ## 16. A loose sample is a one-voice preset
 Loading a sample also makes a program around it - one zone over every key and velocity, its envelope the dials' - so it
 plays through the bank voices, as the E5000 plays a sample through a voice. The program borrows the sample's data and
-is retired with it; the sample stays installed for the waveform. The sample player (uaVoice, uaCache) is not used.
+is retired with it; the sample stays installed for the waveform. The sample player (samplerVoice, samplerCache) is not used.
 
 ## 17. The sustain pedal
 CC 64 drives a hidden parameter (its `midiControl` is SYNTHLIB_MIDI_SUSTAIN, which both wrappers map), not saved, so a
@@ -144,7 +144,7 @@ of SFZs.
 ## 21. Tails (2026-12-03)
 Controls > Tails, for the whole instance and saved with the project (a flag beside Oversampling's; a project from
 before reads it Off), as OneShot's. Off, a new sample or preset ends what the old one was playing with a short fade
-(§1). On, every note the old one is playing goes into its release instead (uaVoice notes §14, uaBankVoice notes §14)
+(§1). On, every note the old one is playing goes into its release instead (samplerVoice notes §14, uaBankVoice notes §14)
 and plays out under the new one's notes. The voices hold their own sample or preset, and §1 keeps a replaced one in
 memory until no voice plays it.
 

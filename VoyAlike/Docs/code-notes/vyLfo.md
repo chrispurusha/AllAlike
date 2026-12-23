@@ -5,6 +5,9 @@ rms over nine settings). The engine's speed is still on the inherited 0-127 scal
 14-bit Rate. The Pulse 2's law that stood here, and its slow bottom (§6), are gone.
 
 
+## 2. A step
+The phase moves on by the rate over the time and wraps; S&H draws its next value at the wrap, so it holds one a cycle.
+
 ## 3. Phase
 FREE, RAND, 0, 90, 180, 270 (the instrument's own list; the manual does not describe it, and no CC reaches it).
 FREE never resets the LFO; RAND starts it anywhere at each note; the others at that point of the cycle. Measured

@@ -104,6 +104,7 @@ typedef struct {
 } tTr808Circuit;
 
 void tr808c_init(tTr808Circuit * c, double rate);
+void tr808c_init_bass(tTr808Circuit * c, double rate);                           // the bass drum alone, for OneShot's Drum source
 bool tr808c_has(int voice);                                                      // a circuit for this voice
 void tr808c_hit(tTr808Circuit * c, int voice, double trigVolts, bool alternate); // notes §3; alternate: the conga
 void tr808c_cb_tune(tTr808Circuit * c, double ratio1, double ratio2);            // notes §20

@@ -43,11 +43,11 @@
 #include "synthlibPanelUi.h"
 #include "meterView.h"
 
-#include "osEnvelope.h"
+#include "samplerEnvelope.h"
 #include "osMenu.h"
 #include "osParams.h"
 #include "osPrefs.h"
-#include "osVoice.h"
+#include "samplerVoice.h"
 
 #define GL_SILENCE_DEPRECATION    1
 #include <GLFW/glfw3.h>           // the key constants SynthLib's popups speak
@@ -162,9 +162,23 @@ int os_draw_layer(void) {
 // osParams notes §12, notes §21: the page for what is shown - a Sample layer's, a Body layer's, or the Global tab's
 static void show_sections(void) {
     const double *           v     = layer_values(gLayer);
-    const tSynthLibSection * want  = gGlobal ? gOsGlobalSections : (os_is_body(v) ? gOsBodySections : (os_is_drum(v) ? gOsDrumSections : (os_is_perc(v) ? gOsPercSections : gOsSections)));
-    uint32_t                 count = gGlobal ? gOsGlobalSectionCount
-                                     : ((want == gOsBodySections) ? gOsBodySectionCount : ((want == gOsDrumSections) ? gOsDrumSectionCount : ((want == gOsPercSections) ? gOsPercSectionCount : gOsSectionCount)));
+    bool                     is909 = os_drum_is_909(v);
+    const tSynthLibSection * want  = gOsSections;
+    uint32_t                 count = gOsSectionCount;
+
+    if (gGlobal) {
+        want  = gOsGlobalSections;
+        count = gOsGlobalSectionCount;
+    } else if (os_is_body(v)) {
+        want  = gOsBodySections;
+        count = gOsBodySectionCount;
+    } else if (os_is_drum(v)) {   // osParams notes §17
+        want  = is909 ? gOsDrum909Sections : gOsDrum808Sections;
+        count = is909 ? gOsDrum909SectionCount : gOsDrum808SectionCount;
+    } else if (os_is_perc(v)) {
+        want  = gOsPercSections;
+        count = gOsPercSectionCount;
+    }
 
     if (want != gShownSections) {
         gShownSections = want;
@@ -507,7 +521,7 @@ static void on_folder_changed(const char * path) {
 }
 
 void os_draw_open_sample(void) {
-    set_file_browser_filter(os_sample_is_audio_file);   // notes §27
+    set_file_browser_filter(sampler_sample_is_audio_file);   // notes §27
     set_file_browser_start_directory_provider(browser_start);
     set_file_browser_directory_changed_callback(on_folder_changed);
     open_file_browser_read(on_file_chosen);
@@ -538,7 +552,7 @@ static void list_folder(const char * folder) {
     }
 
     while (((entry = readdir(dir)) != NULL) && (gFolderCount < MAX_FOLDER_FILES)) {
-        if (os_sample_is_audio_file(entry->d_name)) {
+        if (sampler_sample_is_audio_file(entry->d_name)) {
             gFolderFiles[gFolderCount] = strdup(entry->d_name);
             gFolderCount              += (gFolderFiles[gFolderCount] != NULL) ? 1 : 0;
         }
@@ -821,7 +835,7 @@ static struct {
     float    lo[WAVE_COLUMNS], hi[WAVE_COLUMNS];
 } gView;
 
-static void view_peaks(const tOsSample * s, int64_t from, int64_t to, bool reverse) {
+static void view_peaks(const tSamplerSample * s, int64_t from, int64_t to, bool reverse) {
     if ((gView.serial == s->serial) && (gView.from == from) && (gView.to == to) && (gView.reverse == reverse)) {
         return;
     }
@@ -858,8 +872,8 @@ static void wave_marker(double x, tRgb colour, double width) {
 
 // notes §3, §12: what plays, from Start to End, with a sliver either side of what does not
 static void draw_waveform(void) {
-    const tOsSample * s = have_host() ? gHost->sample(gUser, gLayer) : NULL;
-    char              text[600];
+    const tSamplerSample * s = have_host() ? gHost->sample(gUser, gLayer) : NULL;
+    char                   text[600];
 
     if (gGlobal) {   // notes §21
         gWaveRect = (tRectangle){{
@@ -888,8 +902,8 @@ static void draw_waveform(void) {
     set_rgb_colour((tRgb){0.12, 0.12, 0.14});
     (void)render_rectangle(mainArea, gWaveRect);
 
-    double   mid      = gWaveRect.coord.y + (WAVE_H / 2.0);
-    double   half     = (WAVE_H / 2.0) - 4.0;
+    double       mid      = gWaveRect.coord.y + (WAVE_H / 2.0);
+    double       half     = (WAVE_H / 2.0) - 4.0;
 
     if (s == NULL) {
         const char * path = current_path();
@@ -906,32 +920,32 @@ static void draw_waveform(void) {
         return;
     }
     // notes §6: Start and End snapped as the voice snaps them, in frames as played
-    bool     reverse  = gValue[kOsParamReverse] > 0.5;
-    tOsPlay  play     = {
+    bool         reverse  = gValue[kOsParamReverse] > 0.5;
+    tSamplerPlay play     = {
         .start = os_start_time(gValue[kOsParamStart]), .end     = os_end_fraction(gValue[kOsParamEnd]),
         .snap  = gValue[kOsParamSnap] > 0.5,           .reverse = reverse
     };
-    uint32_t start    = os_voices_start_frame(s, &play);
-    uint32_t end      = os_voices_end_frame(s, &play);
-    bool     silent   = (end <= start);
-    uint32_t span     = silent ? s->frames : (end - start);
-    int64_t  margin   = (int64_t)(span * VIEW_MARGIN);
+    uint32_t     start    = sampler_voices_start_frame(s, &play);
+    uint32_t     end      = sampler_voices_end_frame(s, &play);
+    bool         silent   = (end <= start);
+    uint32_t     span     = silent ? s->frames : (end - start);
+    int64_t      margin   = (int64_t)(span * VIEW_MARGIN);
     // notes §13: the Delay in the sample's frames - real time, so shorter by the Stretch multiple (Sync not counted)
-    double   wait     = os_delay_time(gValue[kOsParamDelay]) * s->rate / os_stretch_multiple(gValue[kOsParamStretch]);
-    int64_t  noteOn   = (int64_t)start - (int64_t)llround(wait);
-    int64_t  from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
-    int64_t  to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
-    bool     delayed  = !silent && (wait > 0.0);
+    double       wait     = os_delay_time(gValue[kOsParamDelay]) * s->rate / os_stretch_multiple(gValue[kOsParamStretch]);
+    int64_t      noteOn   = (int64_t)start - (int64_t)llround(wait);
+    int64_t      from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
+    int64_t      to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
+    bool         delayed  = !silent && (wait > 0.0);
 
     if (delayed && (noteOn - (margin / 2) < from)) {
         from = noteOn - (margin / 2);   // the note-on line in view, with a little before it
     }
     to = (to <= from) ? from + 1 : to;
     view_peaks(s, from, to, reverse);
-    double   perFrame = gWaveRect.size.w / (double)(to - from);
-    double   xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
-    double   xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
-    double   xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
+    double       perFrame = gWaveRect.size.w / (double)(to - from);
+    double       xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
+    double       xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
+    double       xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
 
     // the parts that do not play, darker; the Delay's wait between the note on and Start, tinted (§13)
     set_rgb_colour((tRgb)OUTSIDE_COLOUR);
@@ -955,16 +969,16 @@ static void draw_waveform(void) {
     render_line(mainArea, (tCoord){gWaveRect.coord.x, mid}, (tCoord){gWaveRect.coord.x + gWaveRect.size.w, mid}, 1.0);
 
     // notes §5: the envelope from Start, as a note held throughout, stopped at End; Gate's note off halfway between
-    tOsEnvShape shape    = os_env_shape(gValue);
-    tOsEnv      env;
-    double      level[WAVE_COLUMNS];
-    double      column   = (double)(to - from) / WAVE_COLUMNS;         // frames a column
-    double      dt       = column / s->rate / ENV_SUBSTEPS;
-    bool        gate     = os_is_gate(gValue);
-    double      noteOff  = (double)start + (NOTE_OFF_AT * (double)span);
-    bool        released = false;
+    tSamplerEnvShape shape    = os_env_shape(gValue);
+    tSamplerEnv      env;
+    double           level[WAVE_COLUMNS];
+    double           column   = (double)(to - from) / WAVE_COLUMNS;    // frames a column
+    double           dt       = column / s->rate / ENV_SUBSTEPS;
+    bool             gate     = os_is_gate(gValue);
+    double           noteOff  = (double)start + (NOTE_OFF_AT * (double)span);
+    bool             released = false;
 
-    os_env_start(&env);
+    sampler_env_start(&env);
 
     for (int i = 0; i < WAVE_COLUMNS; i++) {
         double at   = (double)from + ((i + 0.5) * column);
@@ -976,20 +990,20 @@ static void draw_waveform(void) {
         }
 
         if (gate && !released && (at >= noteOff)) {
-            os_env_release(&env);
+            sampler_env_release(&env);
             released = true;
         }
 
         for (int k = 0; k < ENV_SUBSTEPS; k++) {
-            peak = fmax(peak, os_env_step(&env, &shape, dt));
+            peak = fmax(peak, sampler_env_step(&env, &shape, dt));
         }
 
         level[i] = peak;
     }
 
     // notes §19: drawn at Normalise's gain, with the gain and the most there is written in the corner
-    double norm = os_normalise_gain(s, gValue[kOsParamNormalise]);
-    double most = os_normalise_gain(s, 1.0);
+    double norm = sampler_normalise_gain(s, gValue[kOsParamNormalise]);
+    double most = sampler_normalise_gain(s, 1.0);
 
     if (most > 1.0) {
         char gainText[48];
@@ -1051,8 +1065,8 @@ static void draw_waveform(void) {
 
     // notes §9: where the protected part ends, while stretching
     if (os_param_active(kOsParamProtect, gValue)) {
-        tOsPlay snapped = {.protect = os_protect_time(gValue[kOsParamProtect]), .protectSnap = gValue[kOsParamProtectSnap] > 0.5, .reverse = reverse};
-        double  protect = (double)os_voices_protect_frame(s, &snapped);   // notes §9: snapped as the copy is built
+        tSamplerPlay snapped = {.protect = os_protect_time(gValue[kOsParamProtect]), .protectSnap = gValue[kOsParamProtectSnap] > 0.5, .reverse = reverse};
+        double       protect = (double)sampler_voices_protect_frame(s, &snapped); // notes §9: snapped as the copy is built
 
         if ((protect >= (double)from) && (protect <= (double)to)) {
             wave_marker(gWaveRect.coord.x + ((protect - (double)from) * perFrame), (tRgb)PROTECT_COLOUR, 1.0);
@@ -1083,8 +1097,6 @@ static void draw_waveform(void) {
 static void draw_before(void * user) {
     (void)user;
     show_sections();                                                            // a layer's Source may have changed
-    snprintf(gOsDrumOriginalTitle, sizeof(gOsDrumOriginalTitle), "ORIGINAL %s", // osParams notes §17
-             (lround(gValue[kOsParamDrumModel] * gOsParams[kOsParamDrumModel].stepCount) > 0) ? "909" : "808");
     gWaveFileRect = (tRectangle){{
                                      0.0, 0.0
                                  }, {
@@ -1187,6 +1199,45 @@ static void draw_heading(void * user, const tSynthLibSection * section, double x
     }
 }
 
+// osDrum notes §8: BOARD - lit while every part is at the board's value; a click puts them back there
+#define BOARD_H    (14.0)
+
+static tRectangle board_rect(double x, double w, tRectangle dial) {
+    return (tRectangle){{
+                            x + 2.0, dial.coord.y + ((dial.size.h - BOARD_H) / 2.0)
+                        }, {
+                            w - 10.0, BOARD_H
+                        }
+    };
+}
+
+static void draw_control(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tRgb colour) {
+    uint32_t first = c->paramId - OS_DRUM_BOARD;
+    bool     board = true;
+
+    (void)user;
+
+    for (uint32_t id = first; id < first + eOsKickParts; id++) {
+        board = board && (fabs(layer_values(gLayer)[id] - gOsParams[id].defaultNormalized) < 1e-4);
+    }
+
+    synthlib_panel_ui_fitted_button(board_rect(x, w, dial), "BOARD", board ? colour : synthlib_button_off_colour(colour), (tRgb)RGB_BLACK);
+}
+
+static bool release_control(void * user, const tSynthLibControl * c, double x, double w, tRectangle dial, tCoord at) {
+    uint32_t first = c->paramId - OS_DRUM_BOARD;
+
+    if (!within_rectangle(at, board_rect(x, w, dial))) {
+        return false;
+    }
+
+    for (uint32_t id = first; id < first + eOsKickParts; id++) {
+        synthlib_panel_ui_edit(user, ((uint32_t)gLayer * OS_LAYER_STRIDE) + id, gOsParams[id].defaultNormalized);
+    }
+
+    return true;
+}
+
 static bool lit(void * user, uint32_t paramId, const double * values) {
     (void)user;
 
@@ -1203,15 +1254,19 @@ static bool value_text(void * user, uint32_t paramId, const double * values, cha
         os_global_text(paramId - OS_GLOBAL_BASE, values[paramId], out, len);
         return true;
     }
+
+    if (paramId >= kOsParamCount) {   // the BOARD button's
+        return false;
+    }
     os_param_text(paramId, values[paramId], out, len);
 
     if ((paramId == kOsParamEnd) && have_host() && (gHost->sample(gUser, gLayer) != NULL)) {
-        const tOsSample * s    = gHost->sample(gUser, gLayer);
-        tOsPlay           play = {
+        const tSamplerSample * s    = gHost->sample(gUser, gLayer);
+        tSamplerPlay           play = {
             .end = os_end_fraction(values[kOsParamEnd]), .snap = values[kOsParamSnap] > 0.5, .reverse = values[kOsParamReverse] > 0.5
         };
 
-        os_time_text(os_voices_end_frame(s, &play) / s->rate, out, len);   // notes §12: End as a time
+        os_time_text(sampler_voices_end_frame(s, &play) / s->rate, out, len);   // notes §12: End as a time
     }
     return true;
 }
@@ -1348,7 +1403,7 @@ static bool release(void * user, const void * held, tCoord at) {
     } else if (synthlib_button_clicked(held, &gPhaseRect, gPhaseRect, at)) {
         os_draw_set_minimum_phase(!os_draw_minimum_phase());
     } else if (synthlib_button_clicked(held, &gWaveFileRect, gWaveFileRect, at)) {
-        set_file_browser_filter(os_sample_is_audio_file);
+        set_file_browser_filter(sampler_sample_is_audio_file);
         set_file_browser_start_directory_provider(browser_start);
         set_file_browser_directory_changed_callback(NULL);
         open_file_browser_read(on_wave_chosen);
@@ -1422,13 +1477,14 @@ static const tSynthLibPanelUi gPanelUi = {
     .controlWidth       = CONTROL_W,
     .sectionsTop        = PAGE_Y,
     .cards              = true,
-    .dimmedRefusesEdits = true,       // notes §4: greyed does nothing in this mode
+    .dimmedRefusesEdits = true,        // notes §4: greyed does nothing in this mode
     .sections           = gOsSections,
     .menuBar            = gOsMenuBar,
     .tick               = update_tick,
     .hooks              = {
-        .drawBefore = draw_before, .drawHeading     = draw_heading, .press = press, .release = release, .key = key,
-        .lit        = lit,         .text            = value_text,
+        .drawBefore  = draw_before,  .drawHeading             = draw_heading,    .press    = press, .release = release, .key = key,
+        .lit         = lit,          .text                    = value_text,
+        .drawControl = draw_control, .releaseControl          = release_control,
     },
 };
 

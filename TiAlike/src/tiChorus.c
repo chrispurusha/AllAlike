@@ -244,6 +244,7 @@ static void step_lines(tTiChorus * c, const uint8_t * a, uint32_t over) {
         double              base      = lerp(kBase[i], kBase[i + 1], (2.0 * dist) - i);
         double              swing     = lerp(kSwing[i], kSwing[i + 1], (2.0 * dist) - i);
 
+        unit        = DELAY_UNIT; // §26f: in samples, whatever the rate
         turn(&c->phase[0], ti_chorus_type_rate(type, a[106]), seconds);
         double              w         = wobble(c->phase[0], 1.0);
 

@@ -77,7 +77,7 @@ names the ones built: all eleven since 2026-12-21. Each takes the same gate (§3
 the one noise generator (§1).
 
 **The hats and cymbals (2026-12-21).** The closed and open hat are one circuit on the board, with one ROM, counter, VCA and
-jack, so they are one `tTcMetal` here: `tr909c_frame()` steps it once a sample, and its sample goes to voice 7 or 8 by its
+jack, so they are one `tTr909Metal` here: `tr909c_frame()` steps it once a sample, and its sample goes to voice 7 or 8 by its
 CLOSED line as the last hit left it. A closed hit on a ringing open hat restarts the counter and empties C135, which is
 the choke. Both DECAY pots reach both hats, as on the board. The crash and ride share their accent latch
 (`tr909metal_pair()`). Their sample memories are the caller's: `tr909c_metal_rom()` hands each its 6-bit codes, and
@@ -103,3 +103,7 @@ board any hat's hit restarts the counter and cuts the one ringing.
 `tr909c_sounding()`: awake and over its floor within the last 30 ms, longer than half a cycle of the lowest drum or the gaps in the
 clap. `tr909c_settle()` puts every voice to sleep with its quiet time run out, so that a value set later wakes it for one sample, not
 half a second.
+
+## 8. In OneShot (2026-12-23)
+`tr909c_init_bass()` builds the noise and the bass drum and nothing else, for OneShot's Drum source, which then steps it with
+`tr909c_bass_sample()`.

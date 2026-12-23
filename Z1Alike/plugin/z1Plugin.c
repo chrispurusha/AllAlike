@@ -39,8 +39,9 @@
 #include "z1Patch.h"
 #include "z1Effect.h"
 #include "z1Arp.h"
-#include "z1Prefs.h"
 #include "z1Hardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
 #include "z1Effects.h"
 #include "z1Voices.h"
@@ -118,18 +119,16 @@ typedef struct {
     uint8_t            base[Z1_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;             // its place in that file
-    int                preset;                 // 1..z1_presets_count(), 0 none
+    int                preset;                 // from 1, 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
     double             clipUntil;
     // notes §14: the link to the instrument
-    int                hwLock;
-    bool               hwSent, hwExtensionDue;
-    double             hwSentAt;
-    uint8_t            hwLast[Z1_SINGLE_LENGTH];
+    tHardwareSender    hw;           // the link to the instrument, hardwareLink notes §3
     _Atomic bool       startPreset;  // notes: a new instance plays A000
     _Atomic int        wantPreset;   // a program change waiting for the fade
+    _Atomic uint32_t   edits;        // notes §29: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tZ1Voices *        tailVoices;   // notes §18: the last sound, playing out beside the new one
     tZ1Effects         tailEffects;
@@ -182,9 +181,9 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
         t->values[i] = gZ1Params[i].defaultNormalized;
     }
 
-    t->hwLock      = -1;
+    t->hw.lock     = -1;
     synthlib_swap_fade_init(&t->fade);
-    z1_presets_refresh();
+    preset_banks_refresh(z1_presets());
     t->startPreset = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
@@ -210,14 +209,16 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     z1_arp_reset(&t->arp, 0.0);
     arp_refresh(t, false);
 #ifndef SYNTHLIB_NO_EDITOR
-    z1_prefs_init();
+    z1_hardware_init();
+    synthlib_panel_ui_prefs_init("Z1Alike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("hardwarePort", NULL);
 #endif
     synthlib_log_line("created - Z1Alike %s", Z1_VERSION_STRING);
     return t;
 }
 
 static void z1_destroy(void * inst) {
-    z1_hardware_release(&((tZ1Plugin *)inst)->hwLock);
+    hardware_link_release(&((tZ1Plugin *)inst)->hw.lock);
     synthlib_resample_free(&((tZ1Plugin *)inst)->resampler);
     synthlib_resample_free(&((tZ1Plugin *)inst)->resamplerR);
     free(inst);
@@ -1338,13 +1339,16 @@ static void z1_load_single(void * user, const uint8_t * single, const char * pat
 
 // A new instance plays A000, first audio block or first editor frame; with no presets it stays on Init
 static void take_start_preset(tZ1Plugin * t) {
-    if (atomic_exchange(&t->startPreset, false) && (z1_presets_single(1)[0] == 0xF0)) {
-        z1_load_single(t, z1_presets_single(1), "", 0, 1);
+    uint8_t single[Z1_SINGLE_LENGTH];
+
+    if (atomic_exchange(&t->startPreset, false) && preset_banks_copy(z1_presets(), 1, single)) {
+        z1_load_single(t, single, "", 0, 1);
     }
 }
 
 static void take_program_change(tZ1Plugin * t) {
-    int number = atomic_load(&t->wantPreset);
+    uint8_t single[Z1_SINGLE_LENGTH];
+    int     number = atomic_load(&t->wantPreset);
 
     if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
@@ -1352,7 +1356,10 @@ static void take_program_change(tZ1Plugin * t) {
         if (tails(t)) {
             tail_take(t);   // notes §18: this is the audio thread, so at once
         }
-        z1_load_single(t, z1_presets_single(number), "", 0, number);
+
+        if (preset_banks_copy(z1_presets(), number, single)) {
+            z1_load_single(t, single, "", 0, number);
+        }
         synthlib_swap_fade_end(&t->fade);
     }
 }
@@ -1587,10 +1594,32 @@ static void take_new_sound(tZ1Plugin * t, const tZ1Sound * sound) {
     }
 }
 
+// notes §29
+#define EDIT_LIMIT         (1u)
+#define EDIT_ARITHMETIC    (2u)
+#define EDIT_CLEAN         (4u)
+
+static void take_edits(tZ1Plugin * t) {
+    uint32_t edits = atomic_exchange(&t->edits, 0u);
+
+    if ((edits & EDIT_LIMIT) != 0u) {
+        z1_voices_set_limit(t->voices, voice_limit(t));
+    }
+
+    if ((edits & EDIT_CLEAN) != 0u) {
+        z1_voices_set_clean(t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17
+    }
+
+    if ((edits & EDIT_ARITHMETIC) != 0u) {
+        z1_voices_set_fixed(t->voices, t->values[kZ1ParamArithmetic] >= 0.5);   // filter notes §8
+    }
+}
+
 static void z1_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tZ1Plugin * t      = (tZ1Plugin *)inst;
 
+    take_edits(t);
     take_start_preset(t);
     take_panel_keys(t);
     take_program_change(t);
@@ -1691,11 +1720,11 @@ static void z1_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kZ1ParamProgram) {
-        int bank   = (int)lround(t->values[kZ1ParamBank] * 127.0) % z1_presets_banks();
+        int bank   = (int)lround(t->values[kZ1ParamBank] * 127.0) % preset_banks_banks(z1_presets());
         int number = (bank * Z1_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
-        if ((number != t->preset) && (z1_presets_single(number)[0] == 0xF0)) {
+        if (number != t->preset) {
             atomic_store(&t->wantPreset, number);
 
             if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
@@ -1703,11 +1732,11 @@ static void z1_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kZ1ParamAntiAlias) {
-        z1_voices_set_clean(t->voices, normalized >= 0.5);   // voices notes §17
+        atomic_fetch_or(&t->edits, EDIT_CLEAN);
     } else if (id == kZ1ParamArithmetic) {
-        z1_voices_set_fixed(t->voices, normalized >= 0.5);   // filter notes §8
+        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if (id == kZ1ParamVoiceLimit) {
-        z1_voices_set_limit(t->voices, voice_limit(t));
+        atomic_fetch_or(&t->edits, EDIT_LIMIT);
     } else if ((id == kZ1ParamArpPattern) || (id == kZ1ParamArpStep)) {
         arp_refresh(t, true);   // notes §23
     } else if (arp_edit(id) != NULL) {
@@ -1766,9 +1795,9 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
     }
 
     if ((id == kZ1ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tZ1Plugin *)inst)->values[kZ1ParamBank] * 127.0) % z1_presets_banks();
+        int bank = (int)lround(((tZ1Plugin *)inst)->values[kZ1ParamBank] * 127.0) % preset_banks_banks(z1_presets());
 
-        snprintf(out, len, "%s", z1_presets_name((bank * Z1_BANK_SIZE) + (int)step + 1));
+        snprintf(out, len, "%s", preset_banks_name(z1_presets(), (bank * Z1_BANK_SIZE) + (int)step + 1));
         return true;
     }
 
@@ -1983,10 +2012,10 @@ static bool z1_store_preset(void * user, int number) {
 
     current_single(user, single);
 
-    if (!z1_presets_store(number, single)) {
+    if (!preset_banks_store(z1_presets(), number, single)) {
         return false;
     }
-    memcpy(t->base, z1_presets_single(number), Z1_SINGLE_LENGTH);
+    memcpy(t->base, preset_banks_single(z1_presets(), number), Z1_SINGLE_LENGTH);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -2030,8 +2059,8 @@ static bool preset_edited(tZ1Plugin * t, void * user) {
     }
     current_values(user, values);
     memcpy(stored, values, sizeof(stored));
-    z1_patch_from_single(z1_presets_single(t->preset), stored);
-    z1_patch_name(z1_presets_single(t->preset), name);
+    z1_patch_from_single(preset_banks_single(z1_presets(), t->preset), stored);
+    z1_patch_name(preset_banks_single(z1_presets(), t->preset), name);
 
     for (uint32_t id = 0; id < kZ1ParamCount; id++) {
         if (sound_param(id) && (fabs(stored[id] - values[id]) > 1e-6)) {
@@ -2042,8 +2071,6 @@ static bool preset_edited(tZ1Plugin * t, void * user) {
     return strcmp(name, t->soundName) != 0;
 }
 
-#define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
-#define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
 
@@ -2056,48 +2083,35 @@ static double now_seconds(void) {
 
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tZ1Plugin * t, void * user) {
-    if (synthlib_plugin_param_value(user, kZ1ParamHwLink) < 0.5) {
-        z1_hardware_release(&t->hwLock);
-        t->hwSent         = false;
-        t->hwExtensionDue = false;
-        z1_draw_set_link_busy(false);
+    tHardwareClaim  claim  = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kZ1ParamHwLink) >= 0.5);
+    uint8_t         device = (uint8_t)lround(synthlib_plugin_param_value(user, kZ1ParamHwDevice) * 15.0);
+    uint8_t         single[Z1_SINGLE_LENGTH];
+    tHardwareResult result;
+
+    z1_draw_set_link_busy(claim == eHardwareTaken);
+
+    if (claim != eHardwareHeld) {
         return;
     }
-    bool    busy   = !z1_hardware_claim(&t->hwLock);
 
-    z1_draw_set_link_busy(busy);
-
-    if (busy) {
-        t->hwSent = false;      // all of the sound once the instrument is free
-        return;
-    }
-    uint8_t single[Z1_SINGLE_LENGTH];
-    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kZ1ParamHwDevice) * 15.0);
-
-    if (t->hwExtensionDue) {
-        if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
-            (void)z1_hardware_send_extension(t->hwLast, z1_hw_port(), device);
-            t->hwExtensionDue = false;
-        }
+    if (!hardware_sender_ready(&t->hw, device)) {
         return;
     }
     current_single(user, single);
 
-    if ((!t->hwSent || (memcmp(single, t->hwLast, Z1_SINGLE_LENGTH) != 0)) && ((now_seconds() - t->hwSentAt) >= LINK_MIN_SECONDS)) {
-        tZ1HardwareResult r = z1_hardware_send_main(single, z1_hw_port(), device);
-
-        memcpy(t->hwLast, single, Z1_SINGLE_LENGTH);
-        t->hwSentAt       = now_seconds();
-        t->hwSent         = (r == eZ1HardwareSent);
-        t->hwExtensionDue = t->hwSent;
-        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", z1_hw_port(), (int)r);
+    if (hardware_sender_send(&t->hw, single, device, &result)) {
+        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", hardware_link_port(), (int)result);
     }
     // notes §14: bend, wheel and pedal reach the instrument from the host with the notes, not from Link
 }
 
 static const tZ1PatchHost gPatchHost = {
-    .load = z1_load_faded, .save   = z1_save_patch, .storePreset = z1_store_preset, .init  = z1_init_patch,
-    .name = z1_sound_name, .rename = z1_rename,     .playKey     = z1_play_key,     .tempo = z1_tempo,
+    .sound   = {
+        .load = z1_load_faded, .save = z1_save_patch, .storePreset = z1_store_preset,
+        .init = z1_init_patch, .name = z1_sound_name, .rename      = z1_rename,
+    },
+    .playKey = z1_play_key,
+    .tempo   = z1_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so
@@ -2164,11 +2178,11 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > z1_presets_count())) {
+    if ((number < 1) || (number > preset_banks_count(z1_presets()))) {
         return false;
     }
-    (void)z1_presets_refresh();
-    z1_load_faded(user, z1_presets_single(number), "", 0, number);
+    (void)preset_banks_refresh(z1_presets());
+    z1_load_faded(user, preset_banks_single(z1_presets(), number), "", 0, number);
     return true;
 }
 
@@ -2183,7 +2197,7 @@ static void z1_panel_sync(void * user) {
     synthlib_backdoor_poll("z1alike", &gBackdoor, user);
     tZ1Plugin * t  = (tZ1Plugin *)user;
 
-    z1_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -2191,21 +2205,21 @@ static void z1_panel_sync(void * user) {
     z1_draw_set_clip(now_seconds() < t->clipUntil);
     z1_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
-    z1_draw_read_tick();
-    int         id = z1_hardware_identified();    // hardware notes §4
+    preset_panel_read_tick();
+    int         id = hardware_link_identified();    // hardware notes §4
 
     if (id >= 0) {
-        z1_set_param(user, kZ1ParamHwDevice, (double)id / 15.0);   // hardware notes §4: the Z1's global channel
-        synthlib_plugin_param_edited(user, kZ1ParamHwDevice, (double)id / 15.0);
+        z1_set_param(user, kZ1ParamHwDevice, (double)(id & 0x0F) / 15.0);   // hardware notes §4: the Z1's global channel
+        synthlib_plugin_param_edited(user, kZ1ParamHwDevice, (double)(id & 0x0F) / 15.0);
     }
 
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
         t->presetsChecked = now_seconds();
-        (void)z1_presets_refresh();
+        (void)preset_banks_refresh(z1_presets());
     }
-    z1_draw_set_patch(t->patchPath, t->patchIndex);   // this instance's, every sync
-    z1_draw_set_preset(t->preset, preset_edited(t, user));
+    preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync
+    preset_panel_set_preset(t->preset, preset_edited(t, user));
 
     take_start_preset((tZ1Plugin *)user);
 

@@ -124,7 +124,7 @@ typedef struct {
 // Env 2 or 3, in the panel's units
 typedef struct {
     double delay, attack, decay, sustain, release, velocity, amount;
-    double sustainTime, sustainRate;   // 0..127 (envelope notes §8)
+    double sustainTime, sustainRate;   // 0..127 (sn2Envelope notes §3)
 } tSn2ModEnv;
 
 // The sound as the voices play it, in the panel's units (notes §3)
@@ -144,7 +144,7 @@ typedef struct {
     double       ampVelocity;                                   // 0..127, 64 none
     uint32_t     filterType, filterSlope;
     double       ampAttack, ampDecay, ampSustain, ampRelease;   // 0..127 (envelope notes)
-    double       ampSustainTime, ampSustainRate;                // 0..127 (envelope notes §8)
+    double       ampSustainTime, ampSustainRate;                // 0..127 (sn2Envelope notes §3)
     tSn2ModEnv   env[SN2_MOD_ENVS];
     double       noiseLevel, noiseSoften;                       // 0..1, 0..127
     double       ring13, ring23;                                // 0..1
@@ -166,7 +166,7 @@ typedef struct {
     bool         pedal;                                         // the sustain pedal is down
     double       levelRoute[SN2_LEVEL_SLOTS][SN2_LEVEL_ROUTES]; // notes §19: full level per unit of Wheel, Env 2, Env 3, LFO 1, LFO 2
     bool         oscsAround;                                    // voices notes §20: the oscillators skip the filter
-    bool         oneShot;                                       // envelope notes §9: the key's release is ignored
+    bool         oneShot;                                       // sn2Envelope notes §3: the key's release is ignored
     tSn2LfoSound lfo[SN2_LFOS];
     double       lfoCutoff[SN2_LFOS];                           // semitones at full swing
     unsigned     triggers;                                      // notes §13: the envelopes a note over a held one restarts - 1 the amplifier, 2 Env 2, 4 Env 3

@@ -138,7 +138,8 @@ void sn2_voices_set_limit(tSn2Voices * v, uint32_t limit) {
 static double osc_increment(const tSn2OscSound * o, double note, double bend, double wheel, double moved, double rate) {
     double semitones = note - 60.0 + (12.0 * o->octaves) + o->semitones + (o->cents / 100.0) + (bend * o->bendRange) + (wheel * o->wheelPitch) + moved;
 
-    return 2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate;  // phase runs -1..1
+    // phase runs -1..1: half the rate at most, or one step passes a whole cycle and the wave is read outside its table
+    return fmin(2.0 * MIDDLE_C_HZ * pow(2.0, semitones / 12.0) / rate, 1.0);
 }
 
 // voices notes §12: seconds over an interval
@@ -456,7 +457,7 @@ static void held_remove(tSn2Voices * v, uint8_t note) {
     }
 }
 
-// A key let go: the envelopes release, except a one-shot's (sn2Envelope notes §9)
+// A key let go: the envelopes release, except a one-shot's (sn2Envelope notes §3)
 static void let_go(const tSn2Sound * sound, tSn2Voice * voice) {
     voice->gate = false;
 
@@ -745,7 +746,7 @@ static double stretch_of(tSn2StretchMemo * m, tSn2OscShape shape, double increme
 // sn2Osc notes §5, §6: the slave's ratio and its edge, with Skew from where the oscillator is in its cycle
 static double sync_now(tSn2StretchMemo * m, const tSn2OscSound * os, double soften, double sync, double phase, double increment, double * stretch) {
     sync     = fmax(0.0, sync - (24.0 * os->skew * phase));
-    *stretch = stretch_of(m, os->shape, increment * pow(2.0, sync / 24.0), soften);   // past the cap too
+    *stretch = stretch_of(m, os->shape, increment * pow(2.0, fmin(sync, 1536.0) / 24.0), soften);   // past the cap too, by 64 octaves at most
     return sn2_sync_ratio(sync);
 }
 

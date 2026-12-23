@@ -542,7 +542,7 @@ int main(void) {
         CHECK(aaOn < (aaOff - 2.0), "Anti-alias did not cut 20 kHz at the host rate: on %+.2f, off %+.2f", aaOn, aaOff);
         CHECK(fabs(aaOff) < 0.5, "host rate with Anti-alias off is not flat at 20 kHz: %+.2f", aaOff);
         // at 96 kHz the engine's own resampling rolls off just below the host's Nyquist: 20 kHz measured -3.4 dB at
-        // 48 kHz, with Anti-alias doing nothing there (notes §18)
+        // 48 kHz, with Anti-alias doing nothing there (maPlugin notes §18)
         CHECK((aa96 > -4.5) && (aa96 < -2.0), "the 96 kHz roll-off at 20 kHz moved: %+.2f", aa96);
 
         set(inst, kAntiAlias, 1.0);

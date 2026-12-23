@@ -749,9 +749,9 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             }
             break;
         }
-        case kPressStore:       ti_draw_store_preset_browser();
+        case kPressStore:       preset_panel_store_browser();
             break;
-        case kPressSearch:      ti_draw_load_preset_browser();
+        case kPressSearch:      preset_panel_load_browser();
             break;
 
         case kPressLeft:   // notes §3: the display's pages while something is open, else the banks
@@ -760,7 +760,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             if (menu) {
                 synthlib_front_panel_page((id == kPressRight) ? 1 : -1);
             } else {
-                ti_draw_step_bank((id == kPressRight) ? 1 : -1);
+                preset_panel_step_bank((id == kPressRight) ? 1 : -1);
             }
             break;
 
@@ -768,7 +768,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
         case kPressMore:
 
             if (!menu) {
-                ti_draw_step_preset((id == kPressMore) ? 1 : -1);
+                preset_panel_step((id == kPressMore) ? 1 : -1);
             } else if (current != NONE) {
                 synthlib_front_panel_set_step(user, current, step(values, current) + ((id == kPressMore) ? 1 : -1));
             }

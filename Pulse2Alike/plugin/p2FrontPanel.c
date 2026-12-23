@@ -26,6 +26,7 @@
 #include "p2Draw.h"
 #include "p2Params.h"
 #include "p2Patch.h"
+#include "presetPanel.h"
 
 #define COUNT(a)    ((uint32_t)(sizeof(a) / sizeof((a)[0])))
 #define NONE           SYNTHLIB_FRONT_NONE
@@ -138,7 +139,7 @@ static const char *const kSections[] = {"OSC 1", "OSC 2", "OSC 3", "LFO", "ENV F
 static const struct {
     const char * name;
     void (*run)(void);
-} kUtilities[] = {{"DUMP SOUND", p2_draw_send_to_hardware}, {"RECALL SOUND", p2_draw_revert_preset}, {"INIT SOUND", p2_draw_init_patch}, {"RECEIVE ALL SOUNDS", p2_draw_backup}};
+} kUtilities[] = {{"DUMP SOUND", p2_draw_send_to_hardware}, {"RECALL SOUND", preset_panel_revert}, {"INIT SOUND", preset_panel_init_sound}, {"RECEIVE ALL SOUNDS", p2_draw_backup}};
 
 // ---- What is on it - notes §1 ----------------------------------------------------------------------------------
 
@@ -307,7 +308,7 @@ static int places(void) {   // of the dial's, or of what the two buttons go thro
 
 static void open_mode(tMode mode, const tList * list) {
     if ((mode != gMode) || (list != gList)) {
-        gAt[mode] = (mode == eStore) ? ((p2_draw_preset() > 0) ? (p2_draw_preset() - 1) : 0) : 0;
+        gAt[mode] = (mode == eStore) ? ((preset_panel_preset() > 0) ? (preset_panel_preset() - 1) : 0) : 0;
     }
     gMode = mode;
     gList = list;
@@ -373,7 +374,7 @@ static void own(void * user, uint32_t id, const double * values, tSynthLibFrontO
         at   = gClass + 1;
         last = p2_draw_class_count();
     } else if (gMode == eSound) {
-        at   = (p2_draw_preset() > 0) ? (p2_draw_preset() - 1) : 0;
+        at   = (preset_panel_preset() > 0) ? (preset_panel_preset() - 1) : 0;
         last = P2_PATCH_SLOTS - 1;
     } else if (gMode == eSteps) {
         step_field(values, &at, &last);
@@ -394,10 +395,10 @@ static void turn(void * user, uint32_t id, double at) {
         gClass = (int)lround(at * p2_draw_class_count()) - 1;
     } else if (gMode == eSound) {
         int want = (int)lround(at * (P2_PATCH_SLOTS - 1)) + 1;
-        int next = sound_from(want, (want < p2_draw_preset()) ? -1 : 1);
+        int next = sound_from(want, (want < preset_panel_preset()) ? -1 : 1);
 
-        if ((next != 0) && (next != p2_draw_preset())) {
-            p2_draw_load_preset(next);
+        if ((next != 0) && (next != preset_panel_preset())) {
+            preset_panel_load(next);
         }
     } else if (gMode == eSteps) {
         int value, last;
@@ -411,11 +412,11 @@ static void turn(void * user, uint32_t id, double at) {
 
 static void press_way(int way) {
     if (gMode == eSound) {
-        int from = p2_draw_preset();
+        int from = preset_panel_preset();
         int next = (from == 0) ? sound_from((way > 0) ? 1 : P2_PATCH_SLOTS, way) : sound_from(from + way, way);
 
         if (next != 0) {
-            p2_draw_load_preset(next);
+            preset_panel_load(next);
         }
         return;
     }
@@ -440,7 +441,7 @@ static void press_shifted(int row) {
         case kRowLfo:
 
             if (gMode == eStore) {
-                p2_draw_store_preset(gAt[eStore] + 1);
+                preset_panel_store(gAt[eStore] + 1);
                 open_mode(eSound, NULL);
             } else {
                 open_mode(eStore, NULL);
@@ -550,7 +551,7 @@ static bool lit(void * user, uint32_t id, const int32_t * group, const double * 
 // ---- The display - notes §3 ------------------------------------------------------------------------------------
 
 static void show_sound(tSynthLibFrontSegments * out) {
-    int          preset = p2_draw_preset();
+    int          preset = preset_panel_preset();
     const char * kind   = (preset > 0) ? p2_draw_class_name(p2_draw_preset_class(preset)) : "";
     char         name[SYNTHLIB_FRONT_COLUMNS + 1];
 
@@ -559,7 +560,7 @@ static void show_sound(tSynthLibFrontSegments * out) {
     } else {
         snprintf(out->figures, sizeof(out->figures), "----");
     }
-    snprintf(name, sizeof(name), "%.14s%s", p2_draw_name(), p2_draw_preset_edited() ? " E" : "");
+    snprintf(name, sizeof(name), "%.14s%s", preset_panel_name(), preset_panel_edited() ? " E" : "");
     both(out->line, name, kind);
     both(out->bar, shift_on() ? "<CLASS>" : "<SOUND>", (gClass == ALL) ? "ALL" : p2_draw_class_name(gClass));
 }
@@ -617,7 +618,7 @@ static void segments(void * user, uint32_t touched, uint32_t part, const double 
         }
         case eStore:
             snprintf(out->figures, sizeof(out->figures), "P.%03d", gAt[eStore] + 1);
-            both(out->line, p2_presets_name(gAt[eStore] + 1), "");
+            both(out->line, preset_banks_name(p2_presets(), gAt[eStore] + 1), "");
             both(out->bar, "STORE TO", "SHIFT+STORE");
             break;
 

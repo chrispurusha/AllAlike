@@ -402,7 +402,7 @@ static double bd_step(tTr909Circuit * c, double noise) {   // notes §2: each pa
 
 // ---- The machine ------------------------------------------------------------------------------------------------
 
-void tr909c_init(tTr909Circuit * c, double rate) {
+void tr909c_init_bass(tTr909Circuit * c, double rate) {
     memset(c, 0, sizeof(*c));
     c->rate    = rate;
     c->lfsr    = 0xffffffffu; // notes §1: every power-on fills it with ones
@@ -418,7 +418,10 @@ void tr909c_init(tTr909Circuit * c, double rate) {
     for (int i = 0; i < (int)(SETTLE_S * rate); i++) {   // notes §2: the VCO runs in
         bd_step(c, noise_volts(c));
     }
+}
 
+void tr909c_init(tTr909Circuit * c, double rate) {
+    tr909c_init_bass(c, rate);
     tr909sd_init(&c->sd, rate);
 
     for (int i = 0; i < 3; i++) {
@@ -573,8 +576,8 @@ bool tr909c_awake(const tTr909Circuit * c, int voice) {   // notes §6
 }
 
 bool tr909c_sounding(const tTr909Circuit * c, int voice) {   // notes §7
-    const tTcMetal * m     = ((voice == 7) || (voice == 8)) ? &c->hats : ((voice == 9) ? &c->crash : &c->ride);
-    double           quiet = (voice == 0) ? c->bd.quiet : (voice == 1) ? c->sd.quiet : (voice <= 4) ? c->tom[voice - 2].quiet : (voice == 5) ? c->rs.quiet : (voice == 6) ? c->cp.quiet : (m->running ? 0.0 : m->quiet);
+    const tTr909Metal * m     = ((voice == 7) || (voice == 8)) ? &c->hats : ((voice == 9) ? &c->crash : &c->ride);
+    double              quiet = (voice == 0) ? c->bd.quiet : (voice == 1) ? c->sd.quiet : (voice <= 4) ? c->tom[voice - 2].quiet : (voice == 5) ? c->rs.quiet : (voice == 6) ? c->cp.quiet : (m->running ? 0.0 : m->quiet);
 
     return tr909c_awake(c, voice) && (quiet < SOUNDING_S);
 }
@@ -597,7 +600,7 @@ float tr909c_sample(tTr909Circuit * c, int voice) {
     }
 
     if ((voice == 9) || (voice == 10)) {
-        tTcMetal * m = (voice == 9) ? &c->crash : &c->ride;
+        tTr909Metal * m = (voice == 9) ? &c->crash : &c->ride;
 
         return tr909metal_awake(m) ? (float)tr909metal_step(m) : 0.0f;
     }
@@ -641,4 +644,9 @@ void tr909c_sd_parts(tTr909Circuit * c, double c69, double c71) {
 
 void tr909c_tom_parts(tTr909Circuit * c, int which, double vco1, double vco2, double vco3) {
     tr909tom_parts(&c->tom[which], vco1, vco2, vco3);
+}
+
+float tr909c_bass_sample(tTr909Circuit * c) {
+    c->noiseNow = noise_volts(c);
+    return tr909c_sample(c, 0);
 }

@@ -428,3 +428,6 @@ two or three times a sample and the noise each heard came out brighter and diffe
 `tr808c_sounding()`: awake and over its floor within the last 30 ms, longer than half a cycle of the lowest drum or the gaps in the
 clap. `tr808c_settle()` puts every voice to sleep with its quiet time run out, so that a value set later wakes it for one sample, not
 half a second.
+
+## 28. In OneShot (2026-12-23)
+`tr808c_init_bass()` builds the bass drum and nothing else, for OneShot's Drum source, which then uses only voice 0.

@@ -479,7 +479,7 @@ A reset (the host stopping the plug-in) forgets the arp's keys and every note.
 
 ## 46. The Voyager's MIDI channel is remembered
 The channel Link sends on belongs to the rig, not to a project, so it is kept in the plug-in's settings file
-(vyPrefs notes §1; key `voyagerChannel`, 1-16). Changing the Channel dial saves
+(`synthlibPanelUi`; key `voyagerChannel`, 1-16). Changing the Channel dial saves
 it; each instance takes it when its editor first opens, over whatever a project saved (Link only sends while the
 editor is open, so nothing goes out on the old channel first). Before anything is saved the default is still 1.
 
@@ -721,8 +721,8 @@ one being played.
 
 ## 69. The MPC build (2026-11-21)
 AllAlike's `./do-mpc VoyAlike` builds VoyAlike for the Akai MPC and Force (its flags in that script's table) through SynthLib's VST2 wrapper,
-with `VY_NO_EDITOR` (the offline renderer's switch: no panel, no instrument link, no preferences) and
-`vyHardwareWin.c`, the stand-in with no MIDI. Oversampling defaults to 1x there (`VY_DEFAULT_OVERSAMPLE`): the
+with `VY_NO_EDITOR` (the offline renderer's switch: no panel, no instrument link, no preferences). SynthLib's
+`hardwareLink` sends nothing there. Oversampling defaults to 1x there (`VY_DEFAULT_OVERSAMPLE`): the
 Live and Force are 32-bit Cortex-A17s, and the DCO at 2x was expected to cost far more than Akai's guide of about
 15% of one core for a whole instrument. The setting can still be raised on the machine. The side-chain input
 (EXT IN, §65) is an aux bus, which the MPC build does not offer.
@@ -1498,3 +1498,11 @@ With osc 3 synced, On has more HF than undeclicked; it is the saw's own edge, wh
 start (phase 0 is the edge), not a jump. On's largest step there is 0.032 against the wave's own 0.060, and taking
 the `lastOut` correction out changes nothing. The same note twice from silence: its first 50 ms differ by -20.3 dB
 On against -3.4 dB Off; in a saw's tail by -19.6 to -45.7 dB On against +3.3 to +4.8 dB Off.
+
+## 127. Dials turned while it plays (2026-12-23)
+
+A host may set a parameter from a thread of its own while the audio thread renders: an Audio Unit's window does.
+`vy_set_param()` used to set the oscillators, and with Oversample the filters and drives, on that thread. A filter being
+rebuilt has a sample rate of zero for a moment, and a block that met it gave NaN from there on. It now stores the value and
+leaves a mark in `edits`; `take_edits()` does the work on the audio thread, before the next note or block. The extra voices'
+engines are followed on the audio thread already, and take theirs at once.

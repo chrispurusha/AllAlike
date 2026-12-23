@@ -42,12 +42,12 @@
 #include "synthlibPopups.h"
 #include "synthlibPanelUi.h"
 
-#include "uaEnvelope.h"
+#include "samplerEnvelope.h"
 #include "uaMenu.h"
 #include "uaParams.h"
 #include "uaEosFx.h"
 #include "uaPrefs.h"
-#include "uaVoice.h"
+#include "samplerVoice.h"
 
 #define GL_SILENCE_DEPRECATION    1
 #include <GLFW/glfw3.h>           // the key constants SynthLib's popups speak
@@ -307,7 +307,7 @@ static void list_folder(const char * folder) {
     }
 
     while (((entry = readdir(dir)) != NULL) && (gFolderCount < MAX_FOLDER_FILES)) {
-        if (ua_sample_is_audio_file(entry->d_name)) {
+        if (sampler_sample_is_audio_file(entry->d_name)) {
             gFolderFiles[gFolderCount] = strdup(entry->d_name);
             gFolderCount              += (gFolderFiles[gFolderCount] != NULL) ? 1 : 0;
         }
@@ -529,7 +529,7 @@ static struct {
     float    lo[2][WAVE_COLUMNS], hi[2][WAVE_COLUMNS];   // notes §24: a channel each; a mono sample's in [0]
 } gView;
 
-static void view_peaks(const tUaSample * s, int64_t from, int64_t to, bool reverse) {
+static void view_peaks(const tSamplerSample * s, int64_t from, int64_t to, bool reverse) {
     if ((gView.serial == s->serial) && (gView.from == from) && (gView.to == to) && (gView.reverse == reverse)) {
         return;
     }
@@ -765,8 +765,8 @@ static void draw_struck_zones(const tEmuPreset * preset, const char * presetText
 
 // notes §3, §12: what plays, from Start to End, with a sliver either side of what does not
 static void draw_waveform(void) {
-    const tUaSample * s   = have_host() ? gHost->sample(gUser, gLayer) : NULL;
-    char              text[600];
+    const tSamplerSample * s   = have_host() ? gHost->sample(gUser, gLayer) : NULL;
+    char                   text[600];
 
     gWaveRect = (tRectangle){{
                                  MARGIN_X, WAVE_Y
@@ -777,7 +777,7 @@ static void draw_waveform(void) {
     set_rgb_colour((tRgb){0.12, 0.12, 0.14});
     (void)render_rectangle(mainArea, gWaveRect);
 
-    double            mid = gWaveRect.coord.y + (WAVE_H / 2.0);
+    double                 mid = gWaveRect.coord.y + (WAVE_H / 2.0);
 
     if (s == NULL) {
         const char *       path   = current_path();
@@ -804,32 +804,32 @@ static void draw_waveform(void) {
         return;
     }
     // notes §6: Start and End snapped as the voice snaps them, in frames as played
-    bool     reverse  = gValue[kUaParamReverse] > 0.5;
-    tUaPlay  play     = {
+    bool         reverse  = gValue[kUaParamReverse] > 0.5;
+    tSamplerPlay play     = {
         .start = ua_start_time(gValue[kUaParamStart]), .end     = ua_end_fraction(gValue[kUaParamEnd]),
         .snap  = gValue[kUaParamSnap] > 0.5,           .reverse = reverse
     };
-    uint32_t start    = ua_voices_start_frame(s, &play);
-    uint32_t end      = ua_voices_end_frame(s, &play);
-    bool     silent   = (end <= start);
-    uint32_t span     = silent ? s->frames : (end - start);
-    int64_t  margin   = (int64_t)(span * VIEW_MARGIN);
+    uint32_t     start    = sampler_voices_start_frame(s, &play);
+    uint32_t     end      = sampler_voices_end_frame(s, &play);
+    bool         silent   = (end <= start);
+    uint32_t     span     = silent ? s->frames : (end - start);
+    int64_t      margin   = (int64_t)(span * VIEW_MARGIN);
     // notes §13: the Delay in the sample's frames - real time, so shorter by the Stretch multiple (Sync not counted)
-    double   wait     = ua_delay_time(gValue[kUaParamDelay]) * s->rate / ua_stretch_multiple(gValue[kUaParamStretch]);
-    int64_t  noteOn   = (int64_t)start - (int64_t)llround(wait);
-    int64_t  from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
-    int64_t  to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
-    bool     delayed  = !silent && (wait > 0.0);
+    double       wait     = ua_delay_time(gValue[kUaParamDelay]) * s->rate / ua_stretch_multiple(gValue[kUaParamStretch]);
+    int64_t      noteOn   = (int64_t)start - (int64_t)llround(wait);
+    int64_t      from     = silent ? 0 : (((int64_t)start > margin) ? (int64_t)start - margin : 0);
+    int64_t      to       = silent ? s->frames : (((int64_t)end + margin < (int64_t)s->frames) ? (int64_t)end + margin : s->frames);
+    bool         delayed  = !silent && (wait > 0.0);
 
     if (delayed && (noteOn - (margin / 2) < from)) {
         from = noteOn - (margin / 2);   // the note-on line in view, with a little before it
     }
     to = (to <= from) ? from + 1 : to;
     view_peaks(s, from, to, reverse);
-    double   perFrame = gWaveRect.size.w / (double)(to - from);
-    double   xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
-    double   xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
-    double   xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
+    double       perFrame = gWaveRect.size.w / (double)(to - from);
+    double       xStart   = gWaveRect.coord.x + ((double)((int64_t)start - from) * perFrame);
+    double       xEnd     = gWaveRect.coord.x + ((double)((int64_t)end - from) * perFrame);
+    double       xNoteOn  = gWaveRect.coord.x + ((double)(noteOn - from) * perFrame);
 
     // the parts that do not play, darker; the Delay's wait between the note on and Start, tinted (§13)
     set_rgb_colour((tRgb)OUTSIDE_COLOUR);
@@ -859,16 +859,16 @@ static void draw_waveform(void) {
     }
 
     // notes §5: the envelope from Start, as a note held throughout, stopped at End; Gate's note off halfway between
-    tUaEnvShape shape    = ua_env_shape(gValue);
-    tUaEnv      env;
-    double      level[WAVE_COLUMNS];
-    double      column   = (double)(to - from) / WAVE_COLUMNS;         // frames a column
-    double      dt       = column / s->rate / ENV_SUBSTEPS;
-    bool        gate     = ua_is_gate(gValue);
-    double      noteOff  = (double)start + (NOTE_OFF_AT * (double)span);
-    bool        released = false;
+    tSamplerEnvShape shape    = ua_env_shape(gValue);
+    tSamplerEnv      env;
+    double           level[WAVE_COLUMNS];
+    double           column   = (double)(to - from) / WAVE_COLUMNS;    // frames a column
+    double           dt       = column / s->rate / ENV_SUBSTEPS;
+    bool             gate     = ua_is_gate(gValue);
+    double           noteOff  = (double)start + (NOTE_OFF_AT * (double)span);
+    bool             released = false;
 
-    ua_env_start(&env);
+    sampler_env_start(&env);
 
     for (int i = 0; i < WAVE_COLUMNS; i++) {
         double at   = (double)from + ((i + 0.5) * column);
@@ -880,12 +880,12 @@ static void draw_waveform(void) {
         }
 
         if (gate && !released && (at >= noteOff)) {
-            ua_env_release(&env);
+            sampler_env_release(&env);
             released = true;
         }
 
         for (int k = 0; k < ENV_SUBSTEPS; k++) {
-            peak = fmax(peak, ua_env_step(&env, &shape, dt));
+            peak = fmax(peak, sampler_env_step(&env, &shape, dt));
         }
 
         level[i] = peak;
@@ -949,8 +949,8 @@ static void draw_waveform(void) {
 
     // notes §9: where the protected part ends, while stretching
     if (ua_param_active(kUaParamProtect, gValue)) {
-        tUaPlay snapped = {.protect = ua_protect_time(gValue[kUaParamProtect]), .protectSnap = gValue[kUaParamProtectSnap] > 0.5, .reverse = reverse};
-        double  protect = (double)ua_voices_protect_frame(s, &snapped);   // notes §9: snapped as the copy is built
+        tSamplerPlay snapped = {.protect = ua_protect_time(gValue[kUaParamProtect]), .protectSnap = gValue[kUaParamProtectSnap] > 0.5, .reverse = reverse};
+        double       protect = (double)sampler_voices_protect_frame(s, &snapped); // notes §9: snapped as the copy is built
 
         if ((protect >= (double)from) && (protect <= (double)to)) {
             wave_marker(gWaveRect.coord.x + ((protect - (double)from) * perFrame), (tRgb)PROTECT_COLOUR, 1.0);
@@ -1057,12 +1057,12 @@ static bool value_text(void * user, uint32_t paramId, const double * values, cha
     ua_param_text(paramId, values[paramId], out, len);
 
     if ((paramId == kUaParamEnd) && have_host() && (gHost->sample(gUser, gLayer) != NULL)) {
-        const tUaSample * s    = gHost->sample(gUser, gLayer);
-        tUaPlay           play = {
+        const tSamplerSample * s    = gHost->sample(gUser, gLayer);
+        tSamplerPlay           play = {
             .end = ua_end_fraction(values[kUaParamEnd]), .snap = values[kUaParamSnap] > 0.5, .reverse = values[kUaParamReverse] > 0.5
         };
 
-        ua_time_text(ua_voices_end_frame(s, &play) / s->rate, out, len);   // notes §12: End as a time
+        ua_time_text(sampler_voices_end_frame(s, &play) / s->rate, out, len);   // notes §12: End as a time
     }
     return true;
 }

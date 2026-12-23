@@ -14,7 +14,7 @@
 #
 # G2Alike's tools/do-windows-plugin, made generic. THE SOURCE LIST AND THE DEFINES ARE THE PRODUCT'S
 # do-plugin's, read from it, so the two cannot drift. In place of the Mac's parts:
-#   <prefix>Hardware.c       -> plugin/<prefix>HardwareWin.c (no MIDI to the instrument yet)
+#   <prefix>Hardware.c       -> plugin/<prefix>HardwareWin.c where there is one (no MIDI to the instrument yet)
 #   synthlibPanelView.m      -> SynthLib's synthlibPanelViewWin.c (HWND + OpenGL)
 #   synthlibPluginVst3View.mm -> SynthLib's synthlibPluginVst3ViewWin.cpp
 #   synthlibMidi*.c          -> G2Alike's platform/windows stand-ins, and its winCompat.h
@@ -39,7 +39,7 @@ for arg in "$@"; do
     case $arg in
         arm64|aarch64) ARCHS+=(aarch64) ;;
         x64|x86_64)    ARCHS+=(x86_64) ;;
-        all)           PRODUCTS=(Pulse2Alike TiAlike Sn2Alike Nl3Alike UltraAlike OneShot ModAlike ProphAlike Z1Alike VoyAlike 808Alike 909Alike 303Alike 101Alike PpgAlike) ;;
+        all)           PRODUCTS=(${(f)"$(sed -n 's/^\([^#|]*\)|.*/\1/p' $ROOT/products.txt)"}) ;;
         *Alike|OneShot) PRODUCTS+=($arg) ;;
         *) echo "usage: tools/do-windows-plugin <Product>|all [x64] [arm64]" >&2; exit 2 ;;
     esac
@@ -104,23 +104,18 @@ build_one() {
 
     [[ -f $dir/do-plugin ]] || { echo "error: no $dir/do-plugin" >&2; return 1; }
 
-    # The product's name, version, SOURCES and DEFS, with HERE and SL pointing where its do-plugin expects
-    local HERE=$dir PLUGIN_NAME SOURCES DEFS AU_VERSION VERSION_CORE VERSION_PARTS
-    # The version as do-plugin takes it (its own variable, else AllAlike's VERSION file); ALIKE_WIN_VERSION overrides it.
-    local script=$(sed -n '/^PLUGIN_NAME=/,/^AU_VERSION=/p; /^SOURCES=(/,/^)/p; /^DEFS=/p' $dir/do-plugin)
+    # The product's own settings: PLUGIN_NAME, SOURCES, DEFS (SynthLib doPlugin.zsh notes §4)
+    VERSION_STRING=$ALIKE_WIN_VERSION
+    DO_PLUGIN_READ=1
+    source $dir/do-plugin
+    local version=$VERSION_STRING
 
-    if [[ -n $ALIKE_WIN_VERSION ]]; then
-        script=$(print -r -- $script | sed -E "s/^([A-Z0-9]+_VERSION)=\"\\\$\\{[A-Z0-9_]+:-[^}]*\\}\"/\\1=\"$ALIKE_WIN_VERSION\"/")
-    fi
-    eval "$script"
-    local version=${${DEFS[(r)-DSYNTHLIB_VERSION_STRING=*]#*=\"}%\"}
-
-    # The Mac's link to the instrument out, its Windows stand-in in
-    SOURCES=(${SOURCES:#*Hardware.c})
-    SOURCES+=($dir/plugin/*HardwareWin.c(N))    # (N): a product with no instrument to talk to has none
+    # A link to the instrument with a Windows stand-in, swapped for it
+    local h
+    for h in $dir/plugin/*HardwareWin.c(N); do SOURCES=(${SOURCES:#*/${h:t:s/Win.c/.c/}}); SOURCES+=($h); done
     SOURCES+=($ROOT/tools/windows/alikeWin.c)    # alikeCompat.h's getenv("HOME")
 
-    local INCLUDES=(-I$dir/src -I$dir/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
+    local INCLUDES=(${${(u)SOURCES:h}/#/-I} -I$dir/src -I$dir/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
                     -I$DEPS/include/freetype2 -isystem $SDK)
 
     # A product's own C++ goes to the C++ compiler
@@ -219,7 +214,7 @@ for product in $PRODUCTS; do
 
     for arch in $ARCHS; do
         use_arch $arch
-        build_one $product || { FAILED+=($product); break; }
+        ( build_one $product ) || { FAILED+=($product); break; }
     done
 done
 

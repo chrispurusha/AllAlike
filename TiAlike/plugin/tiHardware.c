@@ -1,5 +1,5 @@
 /*
- * Pulse2Alike - the sound, sent to the instrument's edit buffer over USB MIDI.
+ * TiAlike - the link to a Virus TI: its messages and its bank transfers, over SynthLib's hardwareLink.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,20 +17,12 @@
 
 // Notes: Docs/code-notes/tiHardware.md - "// notes §k" refers there.
 
-#include <fcntl.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
-#include <strings.h>
-#include <sys/file.h>
-#include <unistd.h>
 
-#include <CoreMIDI/CoreMIDI.h>
-
-#include "tiPrefs.h"
 #include "tiHardware.h"
 
 #define DEVICE_PORT    "Virus TI USB Plugin"   // notes §1
@@ -41,126 +33,30 @@
 #define SINGLE_PART    (0x40)
 #define OMNI           (0x10)
 
-static MIDIClientRef gClient = 0;
-static MIDIPortRef   gPort   = 0;
+static const tHardwareLinkDesc kLink = {
+    .client      = "TiAlike",
+    .presetsPath = ti_presets_path,
+    .defaultPort = DEVICE_PORT,    // notes §1: its own port, unless the MIDI menu chose another
+    .inputPort   = DEVICE_PORT,
+    .partOfName  = true,
+};
 
-static bool endpoint_name(MIDIEndpointRef endpoint, char * out, size_t len) {
-    CFStringRef name = NULL;
-
-    if ((MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) != noErr) || (name == NULL)) {
-        return false;
-    }
-    bool        ok   = CFStringGetCString(name, out, (CFIndex)len, kCFStringEncodingUTF8);
-
-    CFRelease(name);
-    return ok;
-}
-
-// notes §1: the output chosen in the MIDI menu, or the instrument's own port when none is
-static MIDIEndpointRef find_instrument(void) {
-    const char * chosen = ti_hw_port();
-
-    for (ItemCount i = 0; i < MIDIGetNumberOfDestinations(); i++) {
-        MIDIEndpointRef endpoint = MIDIGetDestination(i);
-        char            text[256];
-
-        if (!endpoint_name(endpoint, text, sizeof(text))) {
-            continue;
-        }
-
-        if ((chosen[0] != '\0') ? (strcmp(text, chosen) == 0) : (strcasestr(text, DEVICE_PORT) != NULL)) {
-            return endpoint;
-        }
-    }
-
-    return 0;
-}
-
-int ti_hardware_port_count(void) {
-    ItemCount n = MIDIGetNumberOfDestinations();
-
-    return (n > TI_HARDWARE_MAX_PORTS) ? TI_HARDWARE_MAX_PORTS : (int)n;
-}
-
-bool ti_hardware_port_name(int index, char * out, size_t len) {
-    return endpoint_name(MIDIGetDestination((ItemCount)index), out, len);
-}
-
-// notes §2
-bool ti_hardware_claim(int * lock) {
-    char path[1100];
-
-    if (*lock >= 0) {
-        return true;
-    }
-    snprintf(path, sizeof(path), "%s", ti_presets_path());
-    snprintf(strrchr(path, '/') + 1, 32, "hardware.lock");
-    *lock = open(path, O_RDWR | O_CREAT, 0644);
-
-    if ((*lock >= 0) && (flock(*lock, LOCK_EX | LOCK_NB) == 0)) {
-        return true;
-    }
-
-    if (*lock >= 0) {
-        close(*lock);
-    }
-    *lock = -1;
-    return false;
-}
-
-void ti_hardware_release(int * lock) {
-    if (*lock >= 0) {
-        close(*lock);
-        *lock = -1;
-    }
-}
-
-static bool open_client(void) {
-    if (gPort == 0) {
-        if (  ((gClient == 0) && (MIDIClientCreate(CFSTR("TiAlike"), NULL, NULL, &gClient) != noErr))
-           || (MIDIOutputPortCreate(gClient, CFSTR("to instrument"), &gPort) != noErr)) {
-            gPort = 0;
-            return false;
-        }
-    }
-    return true;
-}
-
-static tTiHardwareResult send_bytes(const uint8_t * data, uint32_t length) {
-    if (!open_client()) {
-        return eTiHardwareNoMidi;
-    }
-    MIDIEndpointRef  dest   = find_instrument();
-
-    if (dest == 0) {
-        return eTiHardwareNotFound;
-    }
-    Byte             buffer[1024];
-    MIDIPacketList * list   = (MIDIPacketList *)buffer;
-    MIDIPacket *     packet = MIDIPacketListInit(list);
-
-    packet = MIDIPacketListAdd(list, sizeof(buffer), packet, 0, length, data);
-    return ((packet != NULL) && (MIDISend(gPort, dest, list) == noErr)) ? eTiHardwareSent : eTiHardwareNoMidi;
+void ti_hardware_init(void) {
+    hardware_link_init(&kLink);
 }
 
 // notes §3: ti_patch_to_single addressed it to the edit buffer
-tTiHardwareResult ti_hardware_send_sound(uint8_t single[TI_SINGLE_LENGTH]) {
-    return send_bytes(single, TI_SINGLE_LENGTH);
+tHardwareResult ti_hardware_send_sound(uint8_t single[TI_SINGLE_LENGTH]) {
+    return hardware_link_send(single, TI_SINGLE_LENGTH);
 }
 
 // notes §3: one byte of the edit buffer
-tTiHardwareResult ti_hardware_send_byte(int at, uint8_t value) {
+tHardwareResult ti_hardware_send_byte(int at, uint8_t value) {
     int     page  = (at >= PAGE_D_AT) ? 0x6F : ((at >= PAGE_C_AT) ? 0x6E : ((at >= PAGE_B_AT) ? 0x71 : 0x70));
     int     from  = (at >= PAGE_D_AT) ? PAGE_D_AT : ((at >= PAGE_C_AT) ? PAGE_C_AT : ((at >= PAGE_B_AT) ? PAGE_B_AT : PAGE_A_AT));
     uint8_t m[11] = {0xF0, 0x00, 0x20, 0x33, 0x01, OMNI, (uint8_t)page, SINGLE_PART, (uint8_t)(at - from), value, 0xF7};
 
-    return send_bytes(m, sizeof(m));
-}
-
-void ti_hardware_note(uint8_t note, uint8_t velocity) {
-    uint8_t m[3] = {0x90, note, velocity};
-
-    (void)send_bytes(m, sizeof(m));
+    return hardware_link_send(m, sizeof(m));
 }
 
 // ---- whole banks - notes §4, §5 ---------------------------------------------------------------------------
@@ -183,108 +79,43 @@ typedef enum {
     ePhaseFailed,
 } tPhase;
 
-static MIDIPortRef     gInPort   = 0;
-static MIDIEndpointRef gInSource = 0;
-static int             gLock     = -1;
+static int          gLock  = -1;
 static uint8_t(*gGot)[BANK_SIZE][TI_SINGLE_LENGTH];      // [bank - 1][program]
-static _Atomic bool    gHave[BANKS][BANK_SIZE];
-static _Atomic int     gHaveCount[BANKS];
-static _Atomic double  gLastIn;
-static uint8_t         gIn[TI_SINGLE_LENGTH + 64];         // the message being received; MIDI thread only
-static size_t          gInLength;
-static bool            gInOverrun;
+static _Atomic bool gHave[BANKS][BANK_SIZE];
+static _Atomic int  gHaveCount[BANKS];
 
-static tPhase          gPhase    = ePhaseIdle;
-static int             gFirst, gLast, gBank, gTries;
-static double          gAskedAt, gNextWriteAt, gSettleUntil;
-static int             gWriteBank, gWritten, gMismatches;
+static tPhase       gPhase = ePhaseIdle;
+static int          gFirst, gLast, gBank, gTries;
+static double       gAskedAt, gNextWriteAt, gSettleUntil;
+static int          gWriteBank, gWritten, gMismatches;
 static uint8_t(*gWrite)[TI_SINGLE_LENGTH];
-static char            gStatus[160];
-
-static double now_s(void) {
-    return (double)clock_gettime_nsec_np(CLOCK_MONOTONIC) * 1e-9;
-}
+static char         gStatus[160];
 
 // MIDI thread: a Single dump to a bank, kept by its bank and program bytes
-static void take_message(void) {
-    int bank = gIn[7], program = gIn[8];
-
-    if (  (gInLength != TI_SINGLE_LENGTH) || (gIn[6] != SINGLE_DUMP) || (gIn[1] != 0x00) || (gIn[2] != 0x20) || (gIn[3] != 0x33)
-       || (bank < 1) || (bank > BANKS) || (program >= BANK_SIZE) || (gGot == NULL)) {
+static void take_message(const uint8_t * m, size_t length) {
+    if ((length != TI_SINGLE_LENGTH) || (m[6] != SINGLE_DUMP) || (m[1] != 0x00) || (m[2] != 0x20) || (m[3] != 0x33)) {
         return;
     }
-    memcpy(gGot[bank - 1][program], gIn, TI_SINGLE_LENGTH);
+    int bank = m[7], program = m[8];
+
+    if ((bank < 1) || (bank > BANKS) || (program >= BANK_SIZE) || (gGot == NULL)) {
+        return;
+    }
+    memcpy(gGot[bank - 1][program], m, TI_SINGLE_LENGTH);
 
     if (!atomic_exchange(&gHave[bank - 1][program], true)) {
         atomic_fetch_add(&gHaveCount[bank - 1], 1);
     }
 }
 
-static void read_input(const MIDIPacketList * list, void * port, void * source) {
-    const MIDIPacket * packet = &list->packet[0];
-
-    (void)port;
-    (void)source;
-
-    for (UInt32 i = 0; i < list->numPackets; i++) {
-        for (UInt16 k = 0; k < packet->length; k++) {
-            uint8_t b = packet->data[k];
-
-            if (b >= 0xF8) {
-                continue;
-            }
-
-            if (b == 0xF0) {
-                gInLength  = 0;
-                gInOverrun = false;
-            }
-
-            if (gInLength < sizeof(gIn)) {
-                gIn[gInLength++] = b;
-            } else {
-                gInOverrun = true;
-            }
-
-            if ((b == 0xF7) && !gInOverrun) {
-                take_message();
-            }
-        }
-
-        packet = MIDIPacketNext(packet);
-    }
-
-    atomic_store(&gLastIn, now_s());
-}
-
-static MIDIEndpointRef find_source(void) {
-    for (ItemCount i = 0; i < MIDIGetNumberOfSources(); i++) {
-        MIDIEndpointRef endpoint = MIDIGetSource(i);
-        CFStringRef     name     = NULL;
-        char            text[256];
-
-        if ((MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name) != noErr) || (name == NULL)) {
-            continue;
-        }
-        bool            found    = CFStringGetCString(name, text, sizeof(text), kCFStringEncodingUTF8) && (strcasestr(text, DEVICE_PORT) != NULL);
-
-        CFRelease(name);
-
-        if (found) {
-            return endpoint;
-        }
-    }
-
-    return 0;
-}
-
 // the input, the store and the machine-wide lock a transfer needs
-static tTiHardwareResult transfer_open(void) {
+static tHardwareResult transfer_open(void) {
     if (gPhase != ePhaseIdle) {
         ti_hardware_transfer_stop();
     }
 
-    if (!ti_hardware_claim(&gLock)) {
-        return eTiHardwareBusy;
+    if (!hardware_link_claim(&gLock)) {
+        return eHardwareBusy;
     }
 
     if (gGot == NULL) {
@@ -292,24 +123,9 @@ static tTiHardwareResult transfer_open(void) {
     }
 
     if (gGot == NULL) {
-        return eTiHardwareNoMidi;
+        return eHardwareNoMidi;
     }
-
-    if (!open_client()) {
-        return eTiHardwareNoMidi;
-    }
-
-    if ((gInPort == 0) && (MIDIInputPortCreate(gClient, CFSTR("from instrument"), read_input, NULL, &gInPort) != noErr)) {
-        gInPort = 0;
-        return eTiHardwareNoMidi;
-    }
-    gInSource = find_source();
-
-    if ((gInSource == 0) || (MIDIPortConnectSource(gInPort, gInSource, NULL) != noErr)) {
-        gInSource = 0;
-        return eTiHardwareNotFound;
-    }
-    return eTiHardwareSent;
+    return hardware_link_listen(take_message);
 }
 
 static void forget_bank(int bank) {
@@ -320,11 +136,11 @@ static void forget_bank(int bank) {
     atomic_store(&gHaveCount[bank - 1], 0);
 }
 
-static tTiHardwareResult ask_for_bank(int bank) {
+static tHardwareResult ask_for_bank(int bank) {
     uint8_t m[9] = {0xF0, 0x00, 0x20, 0x33, 0x01, OMNI, BANK_REQUEST, (uint8_t)bank, 0xF7};
 
-    gAskedAt = now_s();
-    return send_bytes(m, sizeof(m));
+    gAskedAt = hardware_link_seconds();
+    return hardware_link_send(m, sizeof(m));
 }
 
 static void fail(const char * why) {
@@ -333,10 +149,10 @@ static void fail(const char * why) {
 }
 
 // notes §4
-tTiHardwareResult ti_hardware_read_start(int firstBank, int lastBank) {
-    tTiHardwareResult r = transfer_open();
+tHardwareResult ti_hardware_read_start(int firstBank, int lastBank) {
+    tHardwareResult r = transfer_open();
 
-    if (r != eTiHardwareSent) {
+    if (r != eHardwareSent) {
         ti_hardware_transfer_stop();
         return r;
     }
@@ -350,26 +166,25 @@ tTiHardwareResult ti_hardware_read_start(int firstBank, int lastBank) {
     gBank  = firstBank;
     gTries = 1;
     gPhase = ePhaseReading;
-    atomic_store(&gLastIn, 0.0);
     snprintf(gStatus, sizeof(gStatus), "Asking for bank %c...", 'A' + gBank - 1);
     return ask_for_bank(gBank);
 }
 
 // notes §5
-tTiHardwareResult ti_hardware_write_start(int bank, const uint8_t(*singles)[TI_SINGLE_LENGTH]) {
+tHardwareResult ti_hardware_write_start(int bank, const uint8_t(*singles)[TI_SINGLE_LENGTH]) {
     if ((bank < 1) || (bank > TI_HW_RAM_BANKS)) {
-        return eTiHardwareNotFound;   // a ROM bank: never
+        return eHardwareNotFound;   // a ROM bank: never
     }
-    tTiHardwareResult r = transfer_open();
+    tHardwareResult r = transfer_open();
 
-    if (r != eTiHardwareSent) {
+    if (r != eHardwareSent) {
         ti_hardware_transfer_stop();
         return r;
     }
 
     if ((gWrite == NULL) && ((gWrite = malloc(BANK_SIZE * TI_SINGLE_LENGTH)) == NULL)) {
         ti_hardware_transfer_stop();
-        return eTiHardwareNoMidi;
+        return eHardwareNoMidi;
     }
 
     for (int p = 0; p < BANK_SIZE; p++) {
@@ -380,10 +195,10 @@ tTiHardwareResult ti_hardware_write_start(int bank, const uint8_t(*singles)[TI_S
     gWriteBank   = bank;
     gWritten     = 0;
     gMismatches  = 0;
-    gNextWriteAt = now_s();
+    gNextWriteAt = hardware_link_seconds();
     gPhase       = ePhaseWriting;
     snprintf(gStatus, sizeof(gStatus), "Writing bank %c...", 'A' + bank - 1);
-    return eTiHardwareSent;
+    return eHardwareSent;
 }
 
 // notes §5: what a read-back may differ in - the device byte, A1-A3 and the checksums
@@ -399,7 +214,7 @@ static bool same_single(const uint8_t * a, const uint8_t * b) {
 
 static void reading_tick(void) {
     int    have = atomic_load(&gHaveCount[gBank - 1]);
-    double last = fmax(atomic_load(&gLastIn), gAskedAt);
+    double last = fmax(hardware_link_heard(), gAskedAt);
 
     snprintf(gStatus, sizeof(gStatus), "Bank %c: %d of %d Singles%s", 'A' + gBank - 1, have, BANK_SIZE, (gTries > 1) ? " (asked again)" : "");
 
@@ -419,7 +234,7 @@ static void reading_tick(void) {
         return;
     }
 
-    if ((now_s() - last) < QUIET_S) {
+    if ((hardware_link_seconds() - last) < QUIET_S) {
         return;
     }
 
@@ -446,17 +261,17 @@ tTiTransferState ti_hardware_tick(void) {
 
         case ePhaseWriting:
 
-            if (now_s() >= gNextWriteAt) {
-                if (send_bytes(gWrite[gWritten], TI_SINGLE_LENGTH) != eTiHardwareSent) {
+            if (hardware_link_seconds() >= gNextWriteAt) {
+                if (hardware_link_send(gWrite[gWritten], TI_SINGLE_LENGTH) != eHardwareSent) {
                     fail("The Virus TI went away during the write.");
                     break;
                 }
-                gNextWriteAt = now_s() + WRITE_GAP_S;
+                gNextWriteAt = hardware_link_seconds() + WRITE_GAP_S;
                 gWritten++;
                 snprintf(gStatus, sizeof(gStatus), "Writing bank %c: %d of %d", 'A' + gWriteBank - 1, gWritten, BANK_SIZE);
 
                 if (gWritten == BANK_SIZE) {
-                    gSettleUntil = now_s() + SETTLE_S;
+                    gSettleUntil = hardware_link_seconds() + SETTLE_S;
                     gPhase       = ePhaseSettling;
                 }
             }
@@ -464,7 +279,7 @@ tTiTransferState ti_hardware_tick(void) {
 
         case ePhaseSettling:
 
-            if (now_s() >= gSettleUntil) {
+            if (hardware_link_seconds() >= gSettleUntil) {
                 forget_bank(gWriteBank);
                 gFirst = gLast = gBank = gWriteBank;
                 gTries = 1;
@@ -511,11 +326,8 @@ int ti_hardware_verify_mismatches(void) {
 }
 
 void ti_hardware_transfer_stop(void) {
-    if ((gInPort != 0) && (gInSource != 0)) {
-        MIDIPortDisconnectSource(gInPort, gInSource);
-    }
-    gInSource  = 0;
+    (void)hardware_link_listen(NULL);
     gPhase     = ePhaseIdle;
     gWriteBank = 0;
-    ti_hardware_release(&gLock);
+    hardware_link_release(&gLock);
 }

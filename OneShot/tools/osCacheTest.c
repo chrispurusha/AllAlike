@@ -1,6 +1,5 @@
-// Build: clang -O2 -Isrc tools/osCacheTest.c src/osVoice.c src/osEnvelope.c src/osResample.c src/osCache.c \
-//        src/osSample.c -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
-// (add -fsanitize=thread for the threading half; it links ../../SynthLib/audio/synthlib{Stretch,Between,Fft}.c). Checks the resampled copies (osCache notes): a note through a copy
+// Build: clang -O2 -Isrc -I../../SynthLib/audio tools/osCacheTest.c src/osFx.c ../../SynthLib/build/libSynthLib.a -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
+// Checks the resampled copies (samplerCache notes): a note through a copy
 // plays what the live interpolator plays, forwards and reversed; Reverse at the file's own rate is the file backwards;
 // what 8 voices cost each way; and the audio thread taking and dropping copies while the worker builds and evicts.
 #include <math.h>
@@ -11,21 +10,21 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "osCache.h"
+#include "samplerCache.h"
 #include "osFx.h"
-#include "osVoice.h"
+#include "samplerVoice.h"
 
-static tOsSample gSample;
-static _Atomic(const tOsSample *) gCurrent;   // what the cache's thread may read, published whole as the plug-in does
+static tSamplerSample gSample;
+static _Atomic(const tSamplerSample *) gCurrent;   // what the cache's thread may read, published whole as the plug-in does
 
-static const tOsSample * borrow(void * user, uint32_t serial) {
-    const tOsSample * s = atomic_load(&gCurrent);
+static const tSamplerSample * borrow(void * user, uint32_t serial) {
+    const tSamplerSample * s = atomic_load(&gCurrent);
 
     (void)user;
     return ((s != NULL) && (serial == s->serial)) ? s : NULL;
 }
 
-static void give_back(void * user, const tOsSample * s) {
+static void give_back(void * user, const tSamplerSample * s) {
     (void)user;
     (void)s;
 }
@@ -51,26 +50,26 @@ static double level_at(const float * x, uint32_t n, double f) {
     return 20.0 * log10((2.0 * sqrt((re * re) + (im * im)) / (n * 0.5)) + 1e-12);
 }
 
-static void render(tOsVoices * v, const tOsPlay * p, float * l, float * r, uint32_t n) {
+static void render(tSamplerVoices * v, const tSamplerPlay * p, float * l, float * r, uint32_t n) {
     memset(l, 0, n * sizeof(float));
     memset(r, 0, n * sizeof(float));
 
     for (uint32_t at = 0; at < n; at += 512) {
-        os_voices_render(v, p, l + at, r + at, (n - at < 512) ? (n - at) : 512);
+        sampler_voices_render(v, p, l + at, r + at, (n - at < 512) ? (n - at) : 512);
     }
 }
 
-static bool wait_for(tOsCache * c, tOsCacheKey key) {
+static bool wait_for(tSamplerCache * c, tSamplerCacheKey key) {
     for (int i = 0; i < 400; i++) {
-        const tOsCacheEntry * e = os_cache_acquire(c, key);
+        const tSamplerCacheEntry * e = sampler_cache_acquire(c, key);
 
         if (e != NULL) {
-            os_cache_release(e);
+            sampler_cache_release(e);
             return true;
         }
 
         if ((i % 20) == 19) {
-            os_cache_request(c, key, false);   // a full queue drops a request; the plug-in asks again at the next note
+            sampler_cache_request(c, key, false);   // a full queue drops a request; the plug-in asks again at the next note
         }
         usleep(5000);
     }
@@ -81,9 +80,9 @@ static bool wait_for(tOsCache * c, tOsCacheKey key) {
 int main(void) {
     int      failures = 0;
     uint32_t n        = 44100;
-    tOsCache cache;
+    tSamplerCache cache;
 
-    gSample = (tOsSample){
+    gSample = (tSamplerSample){
         .serial = 7, .frames = n, .channels = 2, .rate = 44100.0
     };
 
@@ -96,7 +95,7 @@ int main(void) {
     }
 
     atomic_store(&gCurrent, &gSample);
-    os_cache_init(&cache, (tOsCacheSource){borrow, give_back}, NULL);
+    sampler_cache_init(&cache, (tSamplerCacheSource){borrow, give_back}, NULL);
 
     // 1. through a copy against live, at the pitches a 44.1 kHz file takes in a 48 kHz project
     double   tunes[]  = {0, 7, 12, -5, 24};
@@ -105,23 +104,23 @@ int main(void) {
 
     for (int rev = 0; rev < 2; rev++) {
         for (int k = 0; k < 5; k++) {
-            tOsPlay     p       = {.rootKey = 60, .gain = 1, .end = 1, .tune = tunes[k], .reverse = rev, .env = {.hold = -1.0, .sustain = 1.0}};
-            tOsVoices   live, cached;
+            tSamplerPlay     p       = {.rootKey = 60, .gain = 1, .end = 1, .tune = tunes[k], .reverse = rev, .env = {.hold = -1.0, .sustain = 1.0}};
+            tSamplerVoices   live, cached;
 
-            os_voices_init(&live, 48000);
-            os_voices_init(&cached, 48000);
-            os_voices_set_cache(&cached, &cache);
-            tOsCacheKey key     = os_voices_key(&cached, &gSample, &p, 60);
+            sampler_voices_init(&live, 48000);
+            sampler_voices_init(&cached, 48000);
+            sampler_voices_set_cache(&cached, &cache);
+            tSamplerCacheKey key     = sampler_voices_key(&cached, &gSample, &p, 60);
 
-            os_cache_request(&cache, key, true);
+            sampler_cache_request(&cache, key, true);
 
             if (!wait_for(&cache, key)) {
                 printf("FAIL  copy never built: %+g st%s\n", tunes[k], rev ? " reversed" : "");
                 failures++;
                 continue;
             }
-            os_voices_note_on(&live, &gSample, &p, 60, 1.0f);
-            os_voices_note_on(&cached, &gSample, &p, 60, 1.0f);
+            sampler_voices_note_on(&live, &gSample, &p, 60, 1.0f);
+            sampler_voices_note_on(&cached, &gSample, &p, 60, 1.0f);
             bool        viaCopy = cached.voice[0].copy != NULL;
 
             render(&live, &p, l1, r1, m);
@@ -137,18 +136,18 @@ int main(void) {
             printf("%s  %+3g st%-9s via copy %s, largest difference from live %.1e\n", ok ? "ok  " : "FAIL", tunes[k],
                    rev ? " reversed" : "", viaCopy ? "yes" : "NO", worst);
             failures += ok ? 0 : 1;
-            os_voices_stop(&cached);
+            sampler_voices_stop(&cached);
         }
     }
 
     // 2. Reverse at the file's own rate: the file backwards, sample for sample
     {
-        tOsPlay   p     = {.rootKey = 60, .gain = 1, .end = 1, .reverse = true, .env = {.hold = -1.0, .sustain = 1.0}};
-        tOsVoices v;
+        tSamplerPlay   p     = {.rootKey = 60, .gain = 1, .end = 1, .reverse = true, .env = {.hold = -1.0, .sustain = 1.0}};
+        tSamplerVoices v;
         double    worst = 0;
 
-        os_voices_init(&v, 44100);
-        os_voices_note_on(&v, &gSample, &p, 60, 1.0f);
+        sampler_voices_init(&v, 44100);
+        sampler_voices_note_on(&v, &gSample, &p, 60, 1.0f);
         render(&v, &p, l1, r1, n);
 
         for (uint32_t i = 0; i < n; i++) {
@@ -161,60 +160,60 @@ int main(void) {
 
     // 3. what 8 voices cost, live and through a copy (a note every 85 ms, so all eight stay busy)
     for (int useCache = 0; useCache < 2; useCache++) {
-        tOsPlay   p = {.rootKey = 60, .gain = 1, .end = 1, .env = {.hold = -1.0, .sustain = 1.0}};
-        tOsVoices v;
+        tSamplerPlay   p = {.rootKey = 60, .gain = 1, .end = 1, .env = {.hold = -1.0, .sustain = 1.0}};
+        tSamplerVoices v;
         float     L[512], R[512];
         double    seconds = 5.0, t0;
 
-        os_voices_init(&v, 48000);
-        os_voices_set_cache(&v, useCache ? &cache : NULL);
-        (void)wait_for(&cache, os_voices_key(&v, &gSample, &p, 60));
+        sampler_voices_init(&v, 48000);
+        sampler_voices_set_cache(&v, useCache ? &cache : NULL);
+        (void)wait_for(&cache, sampler_voices_key(&v, &gSample, &p, 60));
         t0 = now();
 
         for (int b = 0; b < (int)(seconds * 48000 / 512); b++) {
             if ((b % 8) == 0) {
-                os_voices_note_on(&v, &gSample, &p, 60, 1.0f);
+                sampler_voices_note_on(&v, &gSample, &p, 60, 1.0f);
             }
             memset(L, 0, sizeof(L));
             memset(R, 0, sizeof(R));
-            os_voices_render(&v, &p, L, R, 512);
+            sampler_voices_render(&v, &p, L, R, 512);
         }
 
         printf("      8 voices, 44.1 kHz file at 48 kHz, %-13s %.2f%% of a core\n", useCache ? "through copy:" : "live:", (now() - t0) / seconds * 100.0);
-        os_voices_stop(&v);
+        sampler_voices_stop(&v);
     }
 
     // 4. key-tracked notes asked for and played while the worker builds and evicts (run under -fsanitize=thread)
     {
-        tOsPlay   p = {.rootKey = 60, .gain = 1, .end = 1, .keyTrack = true, .env = {.hold = -1.0, .sustain = 1.0}};
-        tOsVoices v;
+        tSamplerPlay   p = {.rootKey = 60, .gain = 1, .end = 1, .keyTrack = true, .env = {.hold = -1.0, .sustain = 1.0}};
+        tSamplerVoices v;
         float     L[512], R[512];
 
-        cache.budget = 3 * os_cache_length(&gSample, 0.5) * 2 * sizeof(float);   // room for a few: eviction runs
-        os_voices_init(&v, 48000);
-        os_voices_set_cache(&v, &cache);
+        cache.budget = 3 * sampler_cache_length(&gSample, 0.5) * 2 * sizeof(float);   // room for a few: eviction runs
+        sampler_voices_init(&v, 48000);
+        sampler_voices_set_cache(&v, &cache);
 
         for (int b = 0; b < 4000; b++) {
             if ((b % 3) == 0) {
-                os_voices_note_on(&v, &gSample, &p, (uint8_t)(48 + (rand() % 25)), 1.0f);
+                sampler_voices_note_on(&v, &gSample, &p, (uint8_t)(48 + (rand() % 25)), 1.0f);
             }
-            os_voices_render(&v, &p, L, R, 512);
+            sampler_voices_render(&v, &p, L, R, 512);
 
             if ((b % 500) == 0) {
                 usleep(2000);
             }
         }
 
-        os_voices_stop(&v);
+        sampler_voices_stop(&v);
         printf("ok    stress: 1333 key-tracked notes with eviction, no crash\n");
     }
 
-    // 5. stretched copies (osCache notes §7): a 440 Hz tone, 1 s, 44.1 kHz, its first 50 ms protected
+    // 5. stretched copies (samplerCache notes §7): a 440 Hz tone, 1 s, 44.1 kHz, its first 50 ms protected
     {
-        static tOsSample tone;
+        static tSamplerSample tone;
         uint32_t         frames  = 44100;
 
-        tone         = (tOsSample){
+        tone         = (tSamplerSample){
             .serial = 9, .frames = frames, .channels = 1, .rate = 44100.0
         };
         tone.data[0] = tone.data[1] = malloc(frames * sizeof(float));
@@ -232,23 +231,23 @@ int main(void) {
         }                cases[] = {{2.0, 0, false}, {0.5, 0, false}, {4.0, 0, false}, {2.0, 12, false}, {0.5, -12, false}, {2.0, 0, true}};
 
         for (int k = 0; k < 6; k++) {
-            tOsPlay               p      = {
+            tSamplerPlay               p      = {
                 .rootKey =   60, .gain = 1, .tune = cases[k].tune, .reverse = cases[k].reverse, .stretch = cases[k].stretch,
                 .protect = 0.05, .end  = 1, .env  = {.hold = -1.0, .sustain = 1.0}};
-            tOsVoices             v;
+            tSamplerVoices             v;
 
-            os_voices_init(&v, 48000);
-            os_voices_set_cache(&v, &cache);
-            tOsCacheKey           key    = os_voices_key(&v, &tone, &p, 60);
+            sampler_voices_init(&v, 48000);
+            sampler_voices_set_cache(&v, &cache);
+            tSamplerCacheKey           key    = sampler_voices_key(&v, &tone, &p, 60);
 
-            os_cache_request(&cache, key, false);
+            sampler_cache_request(&cache, key, false);
 
             if (!wait_for(&cache, key)) {
                 printf("FAIL  stretched copy never built: x%g %+g st\n", cases[k].stretch, cases[k].tune);
                 failures++;
                 continue;
             }
-            const tOsCacheEntry * e      = os_cache_acquire(&cache, key);
+            const tSamplerCacheEntry * e      = sampler_cache_acquire(&cache, key);
             double                want   = 1.0 * cases[k].stretch;
             double                got    = e->frames / 48000.0;
             double                pitch  = pow(2.0, cases[k].tune / 12.0);
@@ -261,11 +260,11 @@ int main(void) {
 
             double                hz     = cross / ((to - from) / 48000.0);
             double                worst  = 0.0;   // the protected part is the resampled original, untouched
-            tOsCopyPlan           plain  = {.step = key.step};
+            tSamplerCopyPlan           plain  = {.step = key.step};
             float *               ref    = malloc((e->plan.protectOut + 1) * sizeof(float));
 
             (void)plain;
-            os_cache_render(&tone, cases[k].reverse, key.step, ref, NULL, e->plan.protectOut);
+            sampler_cache_render(&tone, cases[k].reverse, key.step, ref, NULL, e->plan.protectOut);
 
             for (uint32_t i = 0; i < e->plan.protectOut; i++) {
                 worst = fmax(worst, fabs(ref[i] - e->data[0][i]));
@@ -303,33 +302,33 @@ int main(void) {
                    ok ? "ok  " : "FAIL", cases[k].stretch, cases[k].tune, cases[k].reverse ? " reversed" : "", got, want, hz,
                    440.0 * pitch, (worst < 1e-6) ? "untouched" : "CHANGED");
             failures += ok ? 0 : 1;
-            os_cache_release(e);
+            sampler_cache_release(e);
         }
     }
 
-    // 6. End (osVoice notes §9): where the note stops, live and through a stretched copy, snapped and not
+    // 6. End (samplerVoice notes §9): where the note stops, live and through a stretched copy, snapped and not
     {
-        const tOsSample * tone    = atomic_load(&gCurrent); // the 440 Hz tone of section 5
+        const tSamplerSample * tone    = atomic_load(&gCurrent); // the 440 Hz tone of section 5
         struct {
             double stretch;
             bool   snap;
         }                 cases[] = {{1.0, false}, {1.0, true}, {2.0, false}, {2.0, true}};
 
         for (int k = 0; k < 4; k++) {
-            tOsPlay   p     = {
+            tSamplerPlay   p     = {
                 .rootKey =   60, .gain    = 1, .end = 0.5, .snap = cases[k].snap, .stretch = cases[k].stretch, .protect = 0.05,
                 .env     = {.hold = -1.0, .sustain = 1.0}};
-            tOsVoices v;
+            tSamplerVoices v;
             uint32_t  m     = 120000;
             float *   l = calloc(m, sizeof(float)), * r = calloc(m, sizeof(float));
 
-            os_voices_init(&v, 48000);
-            os_voices_set_cache(&v, &cache);
+            sampler_voices_init(&v, 48000);
+            sampler_voices_set_cache(&v, &cache);
 
             if (cases[k].stretch != 1.0) {
-                (void)wait_for(&cache, os_voices_key(&v, tone, &p, 60));
+                (void)wait_for(&cache, sampler_voices_key(&v, tone, &p, 60));
             }
-            os_voices_note_on(&v, tone, &p, 60, 1.0f);
+            sampler_voices_note_on(&v, tone, &p, 60, 1.0f);
             render(&v, &p, l, r, m);
             uint32_t  last  = 0;
 
@@ -342,10 +341,10 @@ int main(void) {
             double    slack = cases[k].snap ? (0.005 * 48000.0) : 3.0;
 
             if (cases[k].stretch != 1.0) {
-                const tOsCacheEntry * e = os_cache_acquire(&cache, os_voices_key(&v, tone, &p, 60));
+                const tSamplerCacheEntry * e = sampler_cache_acquire(&cache, sampler_voices_key(&v, tone, &p, 60));
 
-                want = os_cache_position(e, 22050);
-                os_cache_release(e);
+                want = sampler_cache_position(e, 22050);
+                sampler_cache_release(e);
             }
             // Snap Off: the last frames faded; On: the last frame at a crossing (under one frame's swing of the tone)
             double    tail  = 0.0;
@@ -359,29 +358,29 @@ int main(void) {
             printf("%s  End 50%% x%.0f Snap %-3s: stops at %u (want %.0f +-%.0f), last frames peak %.3f\n", ok ? "ok  " : "FAIL",
                    cases[k].stretch, cases[k].snap ? "On" : "Off", last, want, slack, tail);
             failures += ok ? 0 : 1;
-            os_voices_stop(&v);
+            sampler_voices_stop(&v);
             free(l);
             free(r);
         }
     }
 
-    // 7. Delay (osVoice notes §10): the first sound comes exactly that many output frames late
+    // 7. Delay (samplerVoice notes §10): the first sound comes exactly that many output frames late
     {
-        const tOsSample * tone     = atomic_load(&gCurrent);
+        const tSamplerSample * tone     = atomic_load(&gCurrent);
         double            delays[] = {0.0, 0.0001, 0.010, 0.25};
 
         for (int k = 0; k < 4; k++) {
-            tOsPlay   p     = {.rootKey = 60, .gain = 1, .end = 1, .delay = delays[k], .env = {.hold = -1.0, .sustain = 1.0}};
-            tOsVoices v;
+            tSamplerPlay   p     = {.rootKey = 60, .gain = 1, .end = 1, .delay = delays[k], .env = {.hold = -1.0, .sustain = 1.0}};
+            tSamplerVoices v;
             uint32_t  m = 48000, first = m;
             float *   l = calloc(m, sizeof(float)), * r = calloc(m, sizeof(float)), * l0 = calloc(m, sizeof(float));
 
-            os_voices_init(&v, 48000);
-            os_voices_note_on(&v, tone, &p, 60, 1.0f);
+            sampler_voices_init(&v, 48000);
+            sampler_voices_note_on(&v, tone, &p, 60, 1.0f);
             render(&v, &p, l, r, m);
             p.delay = 0.0;
-            os_voices_init(&v, 48000);
-            os_voices_note_on(&v, tone, &p, 60, 1.0f);
+            sampler_voices_init(&v, 48000);
+            sampler_voices_note_on(&v, tone, &p, 60, 1.0f);
             render(&v, &p, l0, r, m);
 
             uint32_t  wait  = (uint32_t)lround(delays[k] * 48000.0);
@@ -410,17 +409,17 @@ int main(void) {
         }
     }
 
-    // 8. Protect snapped (osVoice notes §11): the boundary the copy is keyed and built on is a zero crossing
+    // 8. Protect snapped (samplerVoice notes §11): the boundary the copy is keyed and built on is a zero crossing
     {
-        const tOsSample * tone = atomic_load(&gCurrent);
+        const tSamplerSample * tone = atomic_load(&gCurrent);
 
         for (int snap = 0; snap < 2; snap++) {
-            tOsPlay     p     = {.rootKey = 60, .gain = 1, .end = 1, .protectSnap = snap, .stretch = 2.0, .protect = 0.051, .env = {.hold = -1.0}};
-            tOsVoices   v;
+            tSamplerPlay     p     = {.rootKey = 60, .gain = 1, .end = 1, .protectSnap = snap, .stretch = 2.0, .protect = 0.051, .env = {.hold = -1.0}};
+            tSamplerVoices   v;
 
-            os_voices_init(&v, 48000);
-            tOsCacheKey key   = os_voices_key(&v, tone, &p, 60);
-            tOsCopyPlan plan  = os_cache_plan(tone, key);
+            sampler_voices_init(&v, 48000);
+            tSamplerCacheKey key   = sampler_voices_key(&v, tone, &p, 60);
+            tSamplerCopyPlan plan  = sampler_cache_plan(tone, key);
             uint32_t    f     = plan.protectIn;
             bool        cross = (f > 0) && (f + 1 < tone->frames)
                                 && (((tone->data[0][f - 1] <= 0.0f) != (tone->data[0][f + 1] <= 0.0f)) || (tone->data[0][f] == 0.0f));
@@ -432,25 +431,25 @@ int main(void) {
         }
     }
 
-    // 9. Offline (osVoice notes §12): a stretched note with no copy yet gets its own at once, never a stand-in -
+    // 9. Offline (samplerVoice notes §12): a stretched note with no copy yet gets its own at once, never a stand-in -
     //    while the worker is asked for the same copy at the same moment
     {
-        const tOsSample * tone  = atomic_load(&gCurrent);
+        const tSamplerSample * tone  = atomic_load(&gCurrent);
         int               exact = 0;
 
         for (int k = 0; k < 20; k++) {
-            tOsPlay     p = {.rootKey = 60, .gain = 1, .end = 1, .stretch = 1.5 + (0.01 * k), .protect = 0.01, .env = {.hold = -1.0, .sustain = 1.0}};
-            tOsVoices   v;
-            tOsCacheKey key;
+            tSamplerPlay     p = {.rootKey = 60, .gain = 1, .end = 1, .stretch = 1.5 + (0.01 * k), .protect = 0.01, .env = {.hold = -1.0, .sustain = 1.0}};
+            tSamplerVoices   v;
+            tSamplerCacheKey key;
 
-            os_voices_init(&v, 48000);
-            os_voices_set_cache(&v, &cache);
-            os_voices_set_offline(&v, true);
-            key    = os_voices_key(&v, tone, &p, 60);
-            os_cache_request(&cache, key, false);   // the worker races for it
-            os_voices_note_on(&v, tone, &p, 60, 1.0f);
+            sampler_voices_init(&v, 48000);
+            sampler_voices_set_cache(&v, &cache);
+            sampler_voices_set_offline(&v, true);
+            key    = sampler_voices_key(&v, tone, &p, 60);
+            sampler_cache_request(&cache, key, false);   // the worker races for it
+            sampler_voices_note_on(&v, tone, &p, 60, 1.0f);
             exact += (v.voice[0].copy != NULL) && (v.voice[0].copy->key.stretch == key.stretch);
-            os_voices_stop(&v);
+            sampler_voices_stop(&v);
         }
 
         bool              ok    = (exact == 20);
@@ -461,10 +460,10 @@ int main(void) {
 
     // 10. Stereo kept apart: 440 Hz left, 660 Hz right, through every path - each tone stays on its own side
     {
-        static tOsSample st;
+        static tSamplerSample st;
         uint32_t         frames  = 44100;
 
-        st         = (tOsSample){
+        st         = (tSamplerSample){
             .serial = 11, .frames = frames, .channels = 2, .rate = 44100.0
         };
         st.data[0] = malloc(frames * sizeof(float));
@@ -489,10 +488,10 @@ int main(void) {
         };
 
         for (int k = 0; k < 6; k++) {
-            tOsPlay    p  = {
+            tSamplerPlay    p  = {
                 .rootKey =   60, .gain =    1, .end     = 1, .stretch = cases[k].stretch, .reverse = cases[k].reverse, .pan = cases[k].pan,
                 .protect = 0.01, .env  = {.hold = -1.0,.sustain = 1.0}};
-            tOsVoices  v;
+            tSamplerVoices  v;
             uint32_t   m  = 30000;
             float *    l = calloc(m, sizeof(float)), * r = calloc(m, sizeof(float));
             tOsFx      fx = {
@@ -501,13 +500,13 @@ int main(void) {
             };
             tOsFxState fs;
 
-            os_voices_init(&v, 48000);
+            sampler_voices_init(&v, 48000);
 
             if (cases[k].cache) {
-                os_voices_set_cache(&v, &cache);
-                (void)wait_for(&cache, os_voices_key(&v, &st, &p, 60));
+                sampler_voices_set_cache(&v, &cache);
+                (void)wait_for(&cache, sampler_voices_key(&v, &st, &p, 60));
             }
-            os_voices_note_on(&v, &st, &p, 60, 1.0f);
+            sampler_voices_note_on(&v, &st, &p, 60, 1.0f);
             render(&v, &p, l, r, m);
 
             if (cases[k].fx) {
@@ -523,13 +522,13 @@ int main(void) {
             printf("%s  stereo, %-22s left: 440 %.1f dB, 660 %.1f   right: 660 %.1f dB, 440 %.1f\n", ok ? "ok  " : "FAIL", cases[k].name,
                    ll, lr, rr, rl);
             failures += ok ? 0 : 1;
-            os_voices_stop(&v);
+            sampler_voices_stop(&v);
             free(l);
             free(r);
         }
     }
 
-    os_cache_destroy(&cache);
+    sampler_cache_destroy(&cache);
     printf(failures ? "\n%d FAILED\n" : "\nall passed\n", failures);
     return failures ? 1 : 0;
 }

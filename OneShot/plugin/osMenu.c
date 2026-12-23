@@ -159,7 +159,7 @@ static void action_panel_help(int index) {
                "Envelope: AHR is Attack, Hold, then Release to silence; Hold at its top is Inf, the whole sample. AHDSR adds Decay "
                "to Sustain; its Release needs Gate mode. In Gate mode a note off always starts the Release. The curves bend each "
                "stage: + drops fast then tails off, - the reverse. The green line on the waveform is the envelope.\n\n"
-               "Filter: Low Cut and High Cut; Slope Soft (a gentle 12 dB Low Cut, a 6 dB High Cut), 12 or 24 dB an octave. Saturation: Classic (soft), Drums (hard) or Tape (Warmth "
+               "Filter: Low Cut and High Cut; Slope Soft (a gentle 12 dB Low Cut, a 6 dB High Cut), 12 or 24 dB an octave; LC Vel and HC Vel move each cut with velocity, by up to 8 octaves. Saturation: Classic (soft), Drums (hard) or Tape (Warmth "
                "shapes the lows, HF the highs), with Gain in and Output after. Both are per layer. 2x Oversample (on the SATURATION heading, or in Controls) is cleaner: Linear for 0.5 ms of latency the host makes up, Min Phase for none (a few samples of phase shift in the highs).\n\n"
                "Dials: drag to turn, Shift-drag for fine steps (Attack has 1000, a fifth of them in its first 5 ms); "
                "double-click one to put it back to its default. Controls: Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"

@@ -23,12 +23,12 @@
 #include <stdint.h>
 
 #include "emuBank.h"
+#include "samplerVoice.h"
 #include "uaEosEnv.h"
-#include "uaEnvelope.h"
 #include "uaFilter.h"
 #include "uaLfo.h"
+#include "uaModDials.h"
 #include "uaModEnv.h"
-#include "uaVoice.h"
 
 #define UA_BANK_VOICES    (64)
 #define UA_BANK_HEADS     (16)   // notes §30: the newest voices whose places the panel is told
@@ -75,6 +75,32 @@ enum {
     UA_DEST_KEPT,       // notes §9: KeySust, already the pedal's
     UA_DESTS
 };
+
+// What a note plays with, read from the parameters once a block: what every sampler's note has, and the instrument's own
+typedef struct {
+    tSamplerPlay   sample;
+    bool           panBug;       // notes §18: pan as EOS 4.70, hard at half range
+    bool           antiAlias;    // Off: a bank's notes read through the E-mu kernels (uaEmuInterp), aliasing as it does
+    bool           invert;       // the output's polarity flipped, as the E5000's main outputs are
+    double         outputGain;   // the GLOBAL page's Headroom: the output's gain, 1 at the instrument's level
+    // the E5000's own controls, which a bank preset and a loose sample both play through
+    tUaEosEnvelope eosEnv;       // the AMP ENVELOPE dials
+    int            depth;        // its range: 96 - 3 x depth dB
+    bool           nonTranspose; // every key at the root's pitch
+    bool           solo;         // any Solo mode but Off: a new note ends the ones sounding
+    bool           loose;        // a loose sample, played as a one-voice preset: its root is rootKey
+    bool           pedal;        // the sustain pedal is down: a note off leaves its voices sounding
+    double         bend;         // the pitch wheel as a ratio on every sounding voice's rate (notes §10)
+    double         modWheel;     // 0..1
+    int            bendWord;     // notes §17: the controllers as the cords read them
+    int            modWord;
+    int            pressureWord;
+    int            voiceLimit;   // notes §11: 1..UA_BANK_VOICES sounding at once
+    bool           stealOldest;  // a voice taken at the limit: the oldest, not the quietest let go
+    bool           piano;        // Same Note Piano: a key struck again fades its last voice
+    double         tempo;        // notes §33: beats a minute, for the clock sources
+    tUaModDials    mod;          // notes §24: the modulation pages' dials
+} tUaPlay;
 
 typedef struct {
     const tEmuPreset * preset;        // what started it: kept in memory while it sounds

@@ -146,7 +146,7 @@ enum {
     kP2ParamMasterTune,
     kP2ParamTranspose,
     kP2ParamVoices,
-    kP2ParamSameNote,   // notes §57: Stack or Piano, with Voices above 1
+    kP2ParamSameNote,   // p2Plugin notes §57: Stack or Piano, with Voices above 1
     kP2ParamControlX,   // the instrument's global CONTROL X: which CC is the CONTROL-X mod source
     kP2ParamControlXIn, //   that controller's value, as it arrives
     kP2ParamThump,      // the VCA's control leaking into the output (p2Plugin notes §43); appended, so nothing renumbers
@@ -164,7 +164,7 @@ extern const tSynthLibParam gP2Params[kP2ParamCount];
 extern const tP2Page        gP2Pages[];
 extern const uint32_t       gP2PageCount;
 
-// notes §3: the instrument's 128 sound bytes (a sound dump's data), mapped onto the parameters
+// The instrument's 128 sound bytes (a sound dump's data), mapped onto the parameters
 #define P2_SOUND_BYTES          (128)
 #define P2_SOUND_BYTE_UNUSED    (0xFFFFFFFFu)
 #define P2_SOUND_NAME_OFFSET    (113)

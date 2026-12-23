@@ -17,136 +17,61 @@
 // Notes: Docs/code-notes/osDrum.md - "// notes §k" refers there.
 
 #include "osDrum.h"
-#include "osCircuit.h"
+#include "fxVoiceDrive.h"
+#include "tr808Circuit.h"
+#include "tr909Circuit.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define INNER_RATE        (176400.0) // notes §3: the circuit runs at least this fast
-#define TAPS_PER_SIDE     (24)       // of the decimating filter, in output samples
-#define TRIGGER_SECS      (0.001)
-#define FULL_SCALE        (13.5)     // volts: the op-amps' swing
-#define COUPLING_HZ       (7.5)      // notes §2: each of the two output coupling stages
-#define TAIL_FLOOR        (1e-4)     // -80 dB of the peak ends the sample
-#define TAIL_FADE_SECS    (0.01)
+#define INNER_RATE         (88200.0)            // notes §3: the circuit runs at least this fast
+#define TAPS_PER_SIDE      (24)                 // of the decimating filter, in output samples
+#define KICK_HZ            (49.4)               // notes §4: the pitch the circuit settles at
+#define KICK_CEILING       (2.0)                // notes §8: as 808Alike's
+#define KICK_GAIN          (0.9)                // notes §2: level with the kick it replaced
+#define FULL_VELOCITY      (100.0)              // notes §10: a normal step; what is above it is accent
+#define VARIATION_SECS     (0.0371)             // notes §11
+#define NORMAL_VOLTS       (4.0)                // notes §2: the trigger with no accent
+#define ACCENT_VOLTS       (10.0)
+#define NORMAL_GATE        (36.5 * 21.0 / 63.0) // notes §9: the 909's, by its accent DAC's codes
+#define ACCENT_GATE        (36.5 * 42.0 / 63.0)
+#define MOST_SECS          (6.0)
+#define SWEEP_STEP_SECS    (0.0005)  // notes §6
+#define SWEEP_POINTS       (400)
+#define TAIL_FLOOR         (1e-4)    // -80 dB of the peak ends the sample
+#define TAIL_FADE_SECS     (0.01)
 
-static double seconds(const tOsDrum * drum) {
-    return 0.5 + (2.5 * drum->decay);
+_Static_assert(eTcBdR166 - eTcBdC41 == eOsKickR166 - eOsKickC41, "the kick's parts in the circuit's order");
+
+// notes §10: 808Alike's and 909Alike's law
+static double strike(const tOsDrum * drum, double normal, double accent) {
+    double v = fmin(127.0, fmax(1.0, drum->velocity));
+
+    return (v <= FULL_VELOCITY) ? normal * v / FULL_VELOCITY : normal + (accent * drum->accent * (v - FULL_VELOCITY) / (127.0 - FULL_VELOCITY));
+}
+
+static double seconds(const tOsDrum * drum) {   // notes §5
+    double longer = 1.0;
+
+    for (int i = 0; i < eOsKickParts; i++) {
+        longer *= fmax(1.0, drum->part[i]);
+    }
+
+    return fmin(MOST_SECS, (0.5 + (3.5 * drum->decay)) * longer);
+}
+
+double os_drum_force(tOsDrumModel model, double accent, double velocity) {
+    tOsDrum drum  = {.model = model, .accent = accent, .velocity = velocity};
+    tOsDrum full  = {.model = model, .accent = accent, .velocity = 127.0};
+    bool    is909 = (model == eOsDrum909Kick);
+    double  normal = is909 ? NORMAL_GATE : NORMAL_VOLTS, most = is909 ? ACCENT_GATE : ACCENT_VOLTS;
+
+    return strike(&drum, normal, most) / strike(&full, normal, most);
 }
 
 uint32_t os_drum_frames(const tOsDrum * drum, double rate) {
     return (uint32_t)ceil(seconds(drum) * rate);
-}
-
-// notes §4: Tune sets the resistor the damping transistor shunts, from the resonator's law
-#define KICK_C           (0.015e-6)
-#define KICK_R167        (1e6)
-#define KICK_R166        (6.8e3)
-#define KICK_R165        (47e3)
-#define KICK_R161        (1e6)
-#define KICK_R170        (470e3)
-#define DECAY_POT        (516.75e3) // notes §7: the Decay pot's track and how it runs
-#define DECAY_CURVE      (1.18)
-#define TONE_TAPER       (81.0)     // a 10% taper: a tenth of the track at mid-travel
-#define KICK_R159        (100e3)    // notes §6: the switch's base resistor, from the envelope
-#define KICK_Q43_BETA    (200.0)
-#define KICK_VBE         (0.65)
-#define KICK_VCE_SAT     (0.2)
-
-// notes §2: the Tone pot - reverse-log, so most of its travel leaves the low-pass open; up is brighter
-static double tone_pot(double knob) {
-    return 1.0 + (10e3 * (pow(TONE_TAPER, 1.0 - knob) - 1.0) / (TONE_TAPER - 1.0));
-}
-
-static double kick_hz(double r165) {   // the resonator's law
-    double side = 1.0 / ((1.0 / (KICK_R166 + r165)) + (1.0 / KICK_R161) + (1.0 / KICK_R170));
-
-    return 1.0 / (2.0 * M_PI * KICK_C * sqrt(KICK_R167 * side));
-}
-
-// notes §4: Tune scales the two timing capacitors, so the damping, and the ring in periods, stay put
-static double tune_scale(const tOsDrum * drum) {
-    return (drum->tuneHz > 0.0) ? kick_hz(KICK_R165) / drum->tuneHz : 1.0;
-}
-
-static double kick_r165(double hz) {
-    if (hz <= 0.0) {
-        return KICK_R165;
-    }
-    double shunt = pow(1.0 / (2.0 * M_PI * KICK_C * hz), 2.0) / KICK_R167;
-    double side  = 1.0 / ((1.0 / shunt) - (1.0 / KICK_R161) - (1.0 / KICK_R170));
-
-    return fmax(1e3, side - KICK_R166);
-}
-
-// notes §2: the bass drum - a bridged-T resonator struck by a shaped trigger pulse, its damping
-// resistor pulled down at the strike and let go, which is what bends the pitch down
-enum {
-    GND,
-    TRIG,
-    PLUS,
-    MINUS,
-    RES,
-    COMM,
-    DAMP,
-    ENV,
-    RAIL,
-    HOLD,
-    Q41B,
-    RET,
-    FBIN,
-    FB,
-    DECAY,
-    TONE,
-    OUT,
-    NODES
-};
-
-static tOsCircuit * kick_808(const tOsDrum * drum, int * trigger, int * damping) {
-    tOsCircuit * c = os_circuit_new(NODES);
-
-    if (c == NULL) {
-        return NULL;
-    }
-    *trigger = os_circuit_source(c, TRIG, GND, 0.0);
-    // the pulse shaper
-    os_circuit_capacitor(c, TRIG, PLUS, 0.015e-6);
-    os_circuit_resistor(c, TRIG, PLUS, 100e3);
-    os_circuit_resistor(c, PLUS, GND, 4.7e3);
-    os_circuit_diode(c, GND, PLUS);
-    // the bridged-T resonator round the first op-amp
-    os_circuit_opamp(c, PLUS, MINUS, RES);
-    os_circuit_resistor(c, MINUS, RES, KICK_R167);
-    os_circuit_capacitor(c, MINUS, COMM, KICK_C * tune_scale(drum));   // notes §4: Tune scales the pair
-    os_circuit_capacitor(c, COMM, RES, KICK_C * tune_scale(drum));
-    os_circuit_resistor(c, COMM, DAMP, KICK_R166);
-    *damping = os_circuit_variable_resistor(c, DAMP, GND, KICK_R165);
-    // notes §6: the transistor across R165 is the timed sweep below, not a part
-    os_circuit_resistor(c, COMM, RET, KICK_R161);
-    os_circuit_capacitor(c, ENV, RET, 0.033e-6);
-    os_circuit_diode(c, RET, GND);
-    // the envelope: the trigger discharges a hold capacitor, which turns the damping transistor on
-    os_circuit_source(c, RAIL, GND, 15.0);
-    os_circuit_resistor(c, RAIL, ENV, 22e3);
-    os_circuit_npn(c, ENV, HOLD, GND);
-    os_circuit_resistor(c, RAIL, HOLD, 1e6);
-    os_circuit_capacitor(c, HOLD, GND, 0.1e-6);
-    os_circuit_npn(c, HOLD, Q41B, GND);
-    os_circuit_resistor(c, TRIG, Q41B, 8.2e3);
-    os_circuit_resistor(c, Q41B, GND, 2.7e3);
-    // the feedback that sets the ring's length, through the Decay pot
-    os_circuit_resistor(c, COMM, FB, KICK_R170);
-    os_circuit_opamp(c, GND, FBIN, FB);
-    os_circuit_resistor(c, RES, FBIN, 47e3);
-    os_circuit_resistor(c, FBIN, FB, 47e3);
-    os_circuit_resistor(c, FBIN, DECAY, 1.0 + DECAY_POT * (1.0 - pow(1.0 - drum->decay, DECAY_CURVE)));
-    os_circuit_capacitor(c, DECAY, FB, 33e-6);
-    // Tone: a low-pass whose resistance the pot shunts
-    os_circuit_resistor(c, RES, TONE, 220.0);
-    os_circuit_resistor(c, TONE, OUT, 1.0 / ((1.0 / 10e3) + (1.0 / tone_pot(drum->tone))));
-    os_circuit_capacitor(c, OUT, GND, 0.1e-6);
-    return c;
 }
 
 // notes §3: a windowed sinc, cutting at 0.45 of the output rate
@@ -185,70 +110,185 @@ static void decimate(const float * in, uint64_t inCount, int k, float * out, uin
     free(h);
 }
 
-uint32_t os_drum_render(const tOsDrum * drum, double rate, float * out, uint32_t frames) {
-    int          trigger = 0, damping = -1;
-    tOsCircuit * c      = NULL;
-    double       endHz  = (drum->tuneHz > 0.0) ? drum->tuneHz : kick_hz(KICK_R165);
+// notes §6: the drum's own pitch above where it settles, a point each half turn
+typedef struct {
+    int    count;
+    double at[SWEEP_POINTS];    // seconds
+    double ratio[SWEEP_POINTS]; // the pitch there over the settled one
+} tDrop;
 
-    if (drum->model == eOsDrum808Kick) {
-        c = kick_808(drum, &trigger, &damping);
+static double drop_at(const tDrop * d, double t) {
+    int i = 0;
+
+    if ((d->count == 0) || (t <= d->at[0])) {
+        return (d->count > 0) ? d->ratio[0] : 1.0;
     }
 
-    if (c == NULL) {
-        return 0;
+    while ((i < d->count - 1) && (d->at[i + 1] < t)) {
+        i++;
     }
-    int          k      = (int)fmax(1.0, ceil(INNER_RATE / rate));
-    double       step   = 1.0 / (rate * k);
-    uint64_t     count  = (uint64_t)frames * k;
-    float *      inner  = (float *)malloc(sizeof(float) * count);
-    uint64_t     pulse  = (uint64_t)llround(TRIGGER_SECS / step);
-    double       strike = 4.0 + (10.0 * drum->accent);  // notes §2: volts
 
-    if ((inner == NULL) || !os_circuit_start(c, step)) {
-        free(inner);
-        os_circuit_free(c);
-        return 0;
+    if (i >= d->count - 1) {
+        return d->ratio[d->count - 1];
     }
-    double       rest   = os_circuit_voltage(c, OUT);
+    return d->ratio[i] + ((d->ratio[i + 1] - d->ratio[i]) * (t - d->at[i]) / (d->at[i + 1] - d->at[i]));
+}
+
+// notes §4: the pitch it settles at, Tune and the circuit's own parts (§8) counted
+static double settled_hz(const tOsDrum * drum) {
+    const double * p    = drum->part;
+    double         side = 1.0 / ((1.0 / (47e3 + (6.8e3 * p[eOsKickR166]))) + (1.0 / 1e6) + (1.0 / 470e3));
+    double         own  = 1.0 / (2.0 * M_PI * 0.015e-6 * sqrt(1e6 * p[eOsKickR167] * p[eOsKickC41] * p[eOsKickC42] * side));
+
+    return (drum->tuneHz > 0.0) ? own * drum->tuneHz / KICK_HZ : own;
+}
+
+static void drop_read(tDrop * d, const float * x, uint64_t count, double step, double hz) {
+    double last = -1.0, peak = 0.0;
+
+    d->count = 0;
 
     for (uint64_t i = 0; i < count; i++) {
-        os_circuit_set_source(c, trigger, (i < pulse) ? strike : 0.0);
-
-        // notes §6: the damping resistor - pulled down and let go - with the switch the envelope closes across it
-        double t    = (double)i * step * 1000.0;
-        double ohms = kick_r165((endHz + (drum->sweepHz * exp(-t / fmax(0.1, drum->sweepMs)))) * tune_scale(drum));
-        double held = KICK_Q43_BETA * fmax(0.0, os_circuit_voltage(c, ENV) - KICK_VBE) / KICK_R159;
-
-        os_circuit_set_resistance(c, damping, 1.0 / ((1.0 / ohms) + (held / KICK_VCE_SAT)));
-        os_circuit_step(c);
-        inner[i] = (float)((os_circuit_voltage(c, OUT) - rest) / FULL_SCALE);
+        peak = fmax(peak, fabs((double)x[i]));
     }
 
-    os_circuit_free(c);
+    double held = 0.0;   // the swing since the last crossing: a crossing in the silence after the ring is not one
+
+    for (uint64_t i = 1; (i < count) && (d->count < SWEEP_POINTS); i++) {
+        held = fmax(held, fabs((double)x[i]));
+
+        if ((x[i - 1] < 0.0f) != (x[i] < 0.0f)) {
+            double t = ((double)i - (x[i] / ((double)x[i] - x[i - 1]))) * step;
+
+            if (held < (peak * 0.003)) {
+                if (last >= 0.0) {
+                    break;
+                }
+            } else if (last >= 0.0) {
+                double ratio = 0.5 / ((t - last) * hz);
+
+                if ((ratio > 0.9) && (ratio < 2.0)) {
+                    d->at[d->count]      = 0.5 * (t + last);
+                    d->ratio[d->count++] = fmax(ratio, 1.0);
+                }
+            }
+            last = t;
+            held = 0.0;
+        }
+    }
+}
+
+// notes §2: one strike of 808Alike's bass drum; with a drop, notes §6's sweep in place of its own
+static void kick_808(tTr808Circuit * c, const tOsDrum * drum, double step, const tDrop * drop, float * out, uint64_t count) {
+    double   tune  = (drum->tuneHz > 0.0) ? drum->tuneHz / KICK_HZ : 1.0;
+    uint64_t every = (uint64_t)fmax(1.0, llround(SWEEP_STEP_SECS / step));
+    double   depth = drum->sweep, slower = fmax(0.01, drum->sweepTime);
+
+    tr808c_init_bass(c, 1.0 / step);
+
+    for (int i = 0; i < eOsKickParts; i++) {
+        tr808c_part(c, (eTcPart)(eTcBdC41 + i), drum->part[i]);
+    }
+
+    tr808c_knobs(c, 0, (1.5 * tune) - 1.0, drum->decay, drum->tone);   // notes §4
+    tr808c_hit(c, 0, strike(drum, NORMAL_VOLTS, ACCENT_VOLTS), false);
+
+    for (uint64_t i = 0; i < count; i++) {
+        if ((drop != NULL) && ((i % every) == 0)) {
+            double t    = (double)i * step;
+            double want = 1.0 + (depth * (drop_at(drop, t / slower) - 1.0));
+
+            tr808c_knobs(c, 0, (1.5 * tune * want / drop_at(drop, t)) - 1.0, drum->decay, drum->tone);
+        }
+        out[i] = tr808c_sample(c, 0);
+    }
+}
+
+static bool render_808(const tOsDrum * drum, double step, float * out, uint64_t count) {
+    tTr808Circuit * c = (tTr808Circuit *)malloc(sizeof(tTr808Circuit));
+
+    if (c == NULL) {
+        return false;
+    }
+    kick_808(c, drum, step, NULL, out, count);
+
+    if ((fabs(drum->sweep - 1.0) > 0.01) || (fabs(drum->sweepTime - 1.0) > 0.01)) {   // notes §6
+        tDrop drop;
+
+        drop_read(&drop, out, count, step, settled_hz(drum));
+        kick_808(c, drum, step, &drop, out, count);
+    }
+    free(c);
+    return true;
+}
+
+static bool render_909(const tOsDrum * drum, double step, float * out, uint64_t count) {   // notes §9
+    tTr909Circuit * c = (tTr909Circuit *)malloc(sizeof(tTr909Circuit));
+    const double *  p = drum->part;
+
+    if (c == NULL) {
+        return false;
+    }
+    tr909c_init_bass(c, 1.0 / step);
+    tr909c_bd_parts(c, p[eOsKickC14], p[eOsKickR59], p[eOsKickC9], p[eOsKickC8]);
+    tr909c_knobs(c, 0, drum->tune, drum->attack, drum->decay);
+
+    for (uint64_t i = (uint64_t)((double)drum->variation * VARIATION_SECS / step); i > 0; i--) {   // notes §11
+        tr909c_frame(c);
+    }
+
+    tr909c_hit(c, 0, strike(drum, NORMAL_GATE, ACCENT_GATE));
+
+    for (uint64_t i = 0; i < count; i++) {
+        out[i] = tr909c_bass_sample(c);
+    }
+
+    free(c);
+    return true;
+}
+
+static void drive(const tOsDrum * drum, double step, float * io, uint64_t count) {   // notes §8: Gain, into the Alikes' own ceiling
+    tFxVoiceDrive v;
+
+    fx_voice_drive_init(&v, 1.0 / step);
+    fx_voice_drive_set_ceiling(&v, KICK_CEILING);
+    fx_voice_drive_set_antialias(&v, true);
+    fx_voice_drive_set(&v, drum->gain);
+    fx_voice_drive_reset(&v);
+    fx_voice_drive_process(&v, io, (int)count);
+
+    for (uint64_t i = 0; i < count; i++) {
+        io[i] *= (float)KICK_GAIN;
+    }
+}
+
+uint32_t os_drum_render(const tOsDrum * drum, double rate, float * out, uint32_t frames) {
+    int      k     = (int)fmax(1.0, ceil(INNER_RATE / rate));
+    double   step  = 1.0 / (rate * k);
+    uint64_t count = (uint64_t)frames * k;
+    float *  inner = (float *)malloc(sizeof(float) * count);
+
+    if ((inner == NULL) || !((drum->model == eOsDrum909Kick) ? render_909(drum, step, inner, count) : render_808(drum, step, inner, count))) {
+        free(inner);
+        return 0;
+    }
+    drive(drum, step, inner, count);
     decimate(inner, count, k, out, frames);
     free(inner);
 
-    // notes §2: the two output coupling stages
-    double       a = exp(-2.0 * M_PI * COUPLING_HZ / rate), x1 = 0.0, y1 = 0.0, y2 = 0.0, z1 = 0.0, peak = 0.0;
+    // notes §5: ends once it has died away
+    double   peak  = 0.0;
 
     for (uint32_t n = 0; n < frames; n++) {
-        double x = out[n];
-
-        y1     = a * (y1 + x - x1);
-        x1     = x;
-        z1     = a * (z1 + y1 - y2);
-        y2     = y1;
-        out[n] = (float)z1;
-        peak   = fmax(peak, fabs(z1));
+        peak = fmax(peak, fabs((double)out[n]));
     }
 
-    // notes §5: ends once it has died away
-    uint32_t     used = frames;
+    uint32_t used  = frames;
 
-    while ((used > 1) && (fabs(out[used - 1]) < (peak * TAIL_FLOOR))) {
+    while ((used > 1) && (fabs((double)out[used - 1]) < (peak * TAIL_FLOOR))) {
         used--;
     }
-    uint32_t     fade = (uint32_t)fmin(used, TAIL_FADE_SECS * rate);
+    uint32_t fade  = (uint32_t)fmin(used, TAIL_FADE_SECS * rate);
 
     for (uint32_t n = 0; n < fade; n++) {
         out[used - fade + n] *= (float)(1.0 - ((double)(n + 1) / fade));

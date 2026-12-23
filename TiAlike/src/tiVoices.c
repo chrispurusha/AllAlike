@@ -21,6 +21,7 @@
 
 #include "synthlibFixed.h"
 #include "tiVoices.h"
+#include "tiTone.h"
 
 #define FREE_LFO_LAG          (-0.0028)                         // notes §20: seconds
 #define FREE_LFO3_PHASE       (0.134)                           // notes §20
@@ -1023,16 +1024,8 @@ double ti_saturate_curve(double x, uint8_t curve, double drive, double unit) {
     return 4.0 * drive_table(kSatMakeUp[4], drive) * u / unit;
 }
 
-#define HOLD_LONGEST      (131.0)         // notes §25
-#define SAT_KEY_FOLLOW    (0.535 / 128.0) // notes §17: a key-followed filter curve's control, per semitone
-
-// notes §17: a filter curve's corner point i, on the digital filters' third-octave points, as 1 - its bilinear pole, halved
-static double sat_corner_q(int i, double rate) {
-    double hz = (i >= 31) ? 22968.75 : (1000.0 * pow(2.0, (i - 17) / 3.0));
-    double t  = tan(M_PI * fmin(hz, 0.49 * rate) / rate);
-
-    return t / (1.0 + t);
-}
+#define HOLD_LONGEST      (131.0)            // notes §25
+#define SAT_KEY_FOLLOW    (0.536133 / 128.0) // notes §17: a key-followed filter curve's control, per semitone
 
 static double saturate(double x, uint8_t curve, double drive, double * state, double rate, double pitch) {
     if ((curve >= 1) && (curve <= 5)) {   // Digital, 5: a hard limit far below full scale
@@ -1088,9 +1081,12 @@ static double saturate(double x, uint8_t curve, double drive, double * state, do
         {
             bool   low     = (curve <= 12);
             double control = (low ? (1.0 - drive) : drive) + (((curve & 1) == 0) ? (SAT_KEY_FOLLOW * (pitch - KEY_CENTRE)) : 0.0);
-            double point   = 31.0 * fmin(fmax(control, 0.0), 1.0);
-            int    i       = (point >= 31.0) ? 30 : (int)point;
-            double q       = sat_corner_q(i, rate) + ((point - i) * (sat_corner_q(i + 1, rate) - sat_corner_q(i, rate)));
+
+            if (state[3] != control + 1.0) {   // worked out again only when it moves
+                state[3] = control + 1.0;
+                state[4] = ti_tone_b0(fmax(control, 0.0), rate);
+            }
+            double q       = state[4];
             double c       = 1.0 - (2.0 * q);
             double y       = (low ? (q * (x + state[1])) : ((1.0 - q) * (x - state[1]))) + (c * state[0]);
 
@@ -1645,29 +1641,79 @@ static double wrap1(double p) {
     return p - floor(p);
 }
 
-// notes §7: the noise, coloured below the centre by a low pass and above it by a shelf away from the lows
-static double noise_sample(tTiVoice * vc, double color, double rate) {
-    vc->noise = (vc->noise * 1664525u) + 1013904223u;
-    double x = ((double)(int32_t)vc->noise) / 2147483648.0;
+// notes §7i: Noise Color, below the centre a low pass with make-up gain, above it a high pass
+static void noise_tune(tTiVoice * vc, double color, double rate) {
+    static const double kGain[5] = {1.0, 1.0, 0.40625, 0.203125, 0.125};
+    double              tilt     = 1.5 * ((color / 128.0) - 0.5);
 
     if (color < 64.0) {
-        double hz = 350.0 * pow(6.28, color / 32.0);
-        double a  = 1.0 - exp(-2.0 * M_PI * hz / rate);
-        double f  = color / 64.0;
+        double place = tilt + (127.0 / 128.0);
+        int    i     = (int)(4.0 * place);
 
-        vc->noiseState += a * (x - vc->noiseState);
-        return vc->noiseState * pow(10.0, 7.5 * (1.0 - (f * f)) / 20.0);
+        vc->noiseB0    = ti_tone_b0(place, rate);
+        vc->noiseGain  = 8.0 * (kGain[i] + (((4.0 * place) - i) * (kGain[i + 1] - kGain[i])));
+        vc->noiseState = 0.5 * vc->noiseB0;    // notes §7i: the instrument loses the low pass's memory here
+    } else if (color > 64.0) {
+        vc->noiseB0 = ti_tone_b0(tilt, rate);
+    }
+}
+
+static int32_t word24(uint32_t bits) {
+    return (int32_t)(bits << 8) >> 8;
+}
+
+// notes §7i: a block of coloured noise - the generator runs on the ring its own filtered output lands in
+static void noise_block(tTiVoice * vc) {
+    int32_t * ring = vc->noiseRing;
+
+    for (int i = 0; i < 4; i++) {    // stirred between blocks
+        vc->noise = (vc->noise * 1664525u) + 1013904223u;
+        ring[i]   = (int32_t)vc->noise >> 8;
     }
 
-    if (color > 64.0) {
-        double hz    = 350.0 * pow(8.6, (color - 96.0) / 31.0);
-        double a     = 1.0 - exp(-2.0 * M_PI * hz / rate);
-        double floor = pow(10.0, -23.0 * ((color - 64.0) / 63.0) / 20.0);
+    uint32_t  sum  = (uint32_t)ring[0];
+    uint32_t  add  = (uint32_t)ring[1];
+    double    b0   = vc->noiseB0;
+    double    feed = (vc->noiseColor < 64.0) ? (vc->noiseGain * b0) : (1.0 - b0);
+    double    sign = (vc->noiseColor < 64.0) ? 1.0 : -1.0;
+    double    y    = vc->noiseState;
 
-        vc->noiseState += a * (x - vc->noiseState);
-        return x - ((1.0 - floor) * vc->noiseState);
+    for (int i = 0; i < TI_NOISE_BLOCK; i++) {
+        uint64_t total = (uint64_t)sum + add;
+        double   x     = (double)word24((uint32_t)total) / SYNTHLIB_Q23;
+
+        add               = (uint32_t)ring[(i + 1) % TI_NOISE_BLOCK];
+        sum               = ((uint32_t)total & 0xFF000000u) | ((((uint32_t)total << 1) | (uint32_t)(total >> 32)) & 0xFFFFFFu);
+        y                 = fmin(fmax((feed * (x + (sign * vc->noiseLast))) + ((1.0 - (2.0 * b0)) * y), -1.0), 1.0);
+        vc->noiseLast     = x;
+        vc->noiseBlock[i] = (float)y;
     }
-    return x;
+
+    for (int i = 0; i < TI_NOISE_BLOCK; i++) {
+        ring[i] = (int32_t)fmin((double)vc->noiseBlock[i] * SYNTHLIB_Q23, 8388607.0);
+    }
+
+    vc->noiseState = y;
+}
+
+static double noise_sample(tTiVoice * vc, double color, double rate) {
+    if (vc->noiseAt == 0) {
+        vc->noiseColor = color;
+
+        if (color != 64.0) {
+            noise_tune(vc, color, rate);
+            noise_block(vc);
+        }
+    }
+    uint32_t at = vc->noiseAt;
+
+    vc->noiseAt = (at + 1u) % TI_NOISE_BLOCK;
+
+    if (vc->noiseColor != 64.0) {
+        return vc->noiseBlock[at];
+    }
+    vc->noise   = (vc->noise * 1664525u) + 1013904223u;
+    return ((double)(int32_t)vc->noise) / 2147483648.0;
 }
 
 static void env_shape_mod(const uint8_t * base, const double * mod, int first, double rate, bool fixed, bool amplifier, tTiEnvShape * shape);
@@ -1876,8 +1922,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            useO3       = (mode3 != 0) && (lvl3 != 0.0) && !onInput;
 
     bool            aliased     = !v->antiAlias; // tiOsc notes §9
-    int             points1     = aliased ? ti_osc_points_per_cycle(inc1 * v->rate) : 0;
-    int             points2     = aliased ? ti_osc_points_per_cycle(inc2 * v->rate) : 0;
+    int             points1     = aliased ? ti_osc_points_per_cycle(inc1 * v->rate, v->rate) : 0;
+    int             points2     = aliased ? ti_osc_points_per_cycle(inc2 * v->rate, v->rate) : 0;
     double          from1       = vc->indexSet ? vc->index[0] : shape1; // notes §31
     double          from2       = vc->indexSet ? vc->index[1] : shape2;
 

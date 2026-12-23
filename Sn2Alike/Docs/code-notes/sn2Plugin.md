@@ -157,3 +157,10 @@ The instrument's input Gain is a global, not a program's, and is not a parameter
 The program's own switch, PLAY > Gate: C3 is held for as long as the sound has it, so audio runs through the voice with
 no key down. It goes to the voices and not to the arpeggiator. Velocity 100, a choice: the instrument's was not measured.
 A C3 played and let go takes the held one with it, and it is struck again at the next block.
+
+## 28. Settings turned while it plays (2026-12-23)
+
+A host may set a parameter from a thread of its own while the audio thread renders; an Audio Unit's window does. Most
+only store a value the next block reads. The Voice Limit and Arithmetic, and Anti-alias, rearrange the voices themselves, and doing that under a
+block being rendered could crash it. `sn2_set_param()` leaves a mark in `edits`, and `take_edits()` does the work at the
+start of the next block.

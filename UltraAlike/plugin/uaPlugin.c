@@ -38,7 +38,7 @@
 #include "synthlibPluginFiles.h"
 #endif
 #include "synthlibTypes.h"
-#include "uaCache.h"
+#include "samplerCache.h"
 #include "uaDraw.h"
 #include "uaFx.h"
 #include "uaEosFx.h"
@@ -46,8 +46,6 @@
 #ifndef SYNTHLIB_NO_EDITOR
 #include "uaPrefs.h"
 #endif
-#include "uaSample.h"
-#include "uaVoice.h"
 #include "uaBankVoice.h"
 #include "synthlibCtlPoints.h"
 #include "emuBank.h"
@@ -110,40 +108,40 @@ typedef struct {
     tUaEosEnvelope env[EMU_BANK_MAX_ZONES];   // notes §15: each zone's amplifier envelope in the E5000's terms
     tUaEosEnvelope envRef;                    // the AMP ENVELOPE dials as this preset sets them
     bool           loose;                     // notes §16: a loose sample as a one-voice preset (ref NULL)
-    tEmuSample     looseSample;               // its sample, borrowing the layer's tUaSample's data
+    tEmuSample     looseSample;               // its sample, borrowing the layer's tSamplerSample's data
 } tUaProgram;
 
 // notes §1: a sample or program replaced while the audio thread may still be playing it
 typedef struct {
-    tUaSample *  sample;
-    tUaProgram * program;
-    uint32_t     generation;    // freed once the audio thread has acknowledged this generation
+    tSamplerSample * sample;
+    tUaProgram *     program;
+    uint32_t         generation; // freed once the audio thread has acknowledged this generation
 } tRetired;
 
 #define STRUCK    (1u << 16)   // uaDraw notes §23: a note has been played
 
 // notes §6: one of the four layers - all a one-sample instance was, with its own sample, settings and voices
 typedef struct {
-    tUaVoices      voices;
+    tSamplerVoices voices;
     _Atomic double values[kUaParamCount];        // normalized
 
-    _Atomic(tUaSample *) sample;                 // the one notes play; swapped by the main thread
+    _Atomic(tSamplerSample *) sample;            // the one notes play; swapped by the main thread
     _Atomic(tUaProgram *) program;               // notes §12: or a bank's preset; never both
-    _Atomic uint32_t   struck;                   // uaDraw notes §23: the last note on, note | velocity << 8 | STRUCK
-    tUaBankVoices      bankVoices;
-    bool               pedalWas;                 // audio thread: the sustain pedal was down last block
-    const tUaProgram * playingProgram;           // audio thread: the program its bank voices were last given
-    _Atomic uint32_t   generation;               // bumped after each swap
-    _Atomic uint32_t   acknowledged;             // the audio thread: no voice plays anything older
-    tRetired           retired[MAX_RETIRED];     // main thread
-    uint32_t           retiredCount;
-    const tUaSample *  playing;                  // audio thread: the sample its voices were last given
+    _Atomic uint32_t       struck;               // uaDraw notes §23: the last note on, note | velocity << 8 | STRUCK
+    tUaBankVoices          bankVoices;
+    bool                   pedalWas;             // audio thread: the sustain pedal was down last block
+    const tUaProgram *     playingProgram;       // audio thread: the program its bank voices were last given
+    _Atomic uint32_t       generation;           // bumped after each swap
+    _Atomic uint32_t       acknowledged;         // the audio thread: no voice plays anything older
+    tRetired               retired[MAX_RETIRED]; // main thread
+    uint32_t               retiredCount;
+    const tSamplerSample * playing;              // audio thread: the sample its voices were last given
 
-    char               path[PATH_LENGTH];        // main thread: kept when the file cannot be read
-    tUaEosFxState      eosFx;                    // notes §28: the instrument's two effects, after its voices
-    tUaFxState         fx;                       // notes §9: the layer's filter and saturation, after its voices
-    tUaCacheRequest    prefetched;               // audio thread: the last root pitch asked for
-    double             prefetchedSetting[3];     // and the Stretch, Sync and Base it was asked at
+    char                   path[PATH_LENGTH];    // main thread: kept when the file cannot be read
+    tUaEosFxState          eosFx;                // notes §28: the instrument's two effects, after its voices
+    tUaFxState             fx;                   // notes §9: the layer's filter and saturation, after its voices
+    tSamplerCacheRequest   prefetched;           // audio thread: the last root pitch asked for
+    double                 prefetchedSetting[3]; // and the Stretch, Sync and Base it was asked at
 } tUaLayer;
 
 #define NO_AUDITION    (-1)
@@ -154,17 +152,17 @@ typedef struct {
     double             hostTempo;                // audio thread: the host's, kept when it stops sending one
     tUaEvent           events[MAX_EVENTS];
     uint32_t           eventCount;
-    _Atomic int        audition;         // notes §6: a layer, + UA_LAYERS for the stack; NO_AUDITION
+    _Atomic int        audition;              // notes §6: a layer, + UA_LAYERS for the stack; NO_AUDITION
 
-    tUaCache           cache;            // notes §4: resampled copies for every layer, built by its one thread
-    _Atomic(const tUaSample *) borrowed; // the sample the cache's thread is reading; never freed under it
-    _Atomic bool       oversample;       // notes §10: saturation at 2x, every layer UA_FX_LATENCY late
-    uint32_t           auditionLeft;     // notes §12: audio thread - frames until a program's audition is let go
+    tSamplerCache      cache;                 // notes §4: resampled copies for every layer, built by its one thread
+    _Atomic(const tSamplerSample *) borrowed; // the sample the cache's thread is reading; never freed under it
+    _Atomic bool       oversample;            // notes §10: saturation at 2x, every layer UA_FX_LATENCY late
+    uint32_t           auditionLeft;          // notes §12: audio thread - frames until a program's audition is let go
     uint8_t            auditionKey;
-    bool               oversampling;     // audio thread: what it last ran with
-    _Atomic bool       tails;            // notes §21: a new sample or preset lets the old one's notes release
-    tSynthLibCtlPoints ctl;              // notes §19: this block's bend, wheel and pedal, each at its frame
-    pthread_mutex_t    loadLock;         // notes §25: a restored state and the MPC's loader both load
+    bool               oversampling;          // audio thread: what it last ran with
+    _Atomic bool       tails;                 // notes §21: a new sample or preset lets the old one's notes release
+    tSynthLibCtlPoints ctl;                   // notes §19: this block's bend, wheel and pedal, each at its frame
+    pthread_mutex_t    loadLock;              // notes §25: a restored state and the MPC's loader both load
 #ifdef SYNTHLIB_NO_EDITOR
     pthread_mutex_t    listLock;
     char               listFolder[PATH_LENGTH];   // what the Bank list lists, and when it last looked
@@ -258,7 +256,7 @@ static void eos_envelopes(tUaProgram * program) {
 }
 
 // notes §16: a loose sample as a preset of one voice across every key, its envelope the dials' own
-static tUaProgram * loose_program(const tUaSample * sample) {
+static tUaProgram * loose_program(const tSamplerSample * sample) {
     tUaProgram * program = calloc(1, sizeof(tUaProgram));
 
     if (program == NULL) {
@@ -298,7 +296,7 @@ static void free_acknowledged(tUaPlugin * t, tUaLayer * l) {
 
     for (uint32_t i = 0; i < l->retiredCount; i++) {
         if (((int32_t)(ack - l->retired[i].generation) >= 0) && (l->retired[i].sample != atomic_load(&t->borrowed))) {
-            ua_sample_free(l->retired[i].sample);
+            sampler_sample_free(l->retired[i].sample);
             program_free(l->retired[i].program);
         } else {
             l->retired[keep++] = l->retired[i];
@@ -309,10 +307,10 @@ static void free_acknowledged(tUaPlugin * t, tUaLayer * l) {
 }
 
 // A layer's sample or program (one of them, or neither) put in place; what it replaces retired
-static void install(tUaPlugin * t, tUaLayer * l, tUaSample * sample, tUaProgram * program) {
-    tUaSample *  old        = atomic_exchange(&l->sample, sample);
-    tUaProgram * oldProgram = atomic_exchange(&l->program, program);
-    uint32_t     generation = atomic_fetch_add(&l->generation, 1) + 1;
+static void install(tUaPlugin * t, tUaLayer * l, tSamplerSample * sample, tUaProgram * program) {
+    tSamplerSample * old        = atomic_exchange(&l->sample, sample);
+    tUaProgram *     oldProgram = atomic_exchange(&l->program, program);
+    uint32_t         generation = atomic_fetch_add(&l->generation, 1) + 1;
 
     free_acknowledged(t, l);
 
@@ -329,7 +327,7 @@ static void install(tUaPlugin * t, tUaLayer * l, tUaSample * sample, tUaProgram 
     }
 }
 
-static void install_sample(tUaPlugin * t, tUaLayer * l, tUaSample * sample) {
+static void install_sample(tUaPlugin * t, tUaLayer * l, tSamplerSample * sample) {
     install(t, l, sample, NULL);
 }
 
@@ -353,13 +351,13 @@ static bool load_bank(tUaPlugin * t, int layer, const char * path, uint32_t pres
 }
 
 static bool load_sample(tUaPlugin * t, int layer, const char * path, uint32_t preset, char * error, size_t errorLength) {
-    char        unused[512];
-    tUaLayer *  l      = &t->layer[layer];
+    char             unused[512];
+    tUaLayer *       l      = &t->layer[layer];
 
     if (emu_bank_is_bank_file(path)) {
         return load_bank(t, layer, path, preset, (error != NULL) ? error : unused, (error != NULL) ? errorLength : sizeof(unused));
     }
-    tUaSample * sample = ua_sample_load(path, (error != NULL) ? error : unused, (error != NULL) ? errorLength : sizeof(unused));
+    tSamplerSample * sample = sampler_sample_load(path, (error != NULL) ? error : unused, (error != NULL) ? errorLength : sizeof(unused));
 
     if (sample == NULL) {
         synthlib_log_line("layer %d: could not load %s: %s", layer + 1, path, (error != NULL) ? error : unused);
@@ -372,11 +370,11 @@ static bool load_sample(tUaPlugin * t, int layer, const char * path, uint32_t pr
 }
 
 // notes §4: the cache's thread reads only a layer's current sample, and marks it first so it cannot be freed meanwhile
-static const tUaSample * cache_borrow(void * user, uint32_t serial) {
+static const tSamplerSample * cache_borrow(void * user, uint32_t serial) {
     tUaPlugin * t = (tUaPlugin *)user;
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        const tUaSample * s = atomic_load(&t->layer[i].sample);
+        const tSamplerSample * s = atomic_load(&t->layer[i].sample);
 
         if ((s == NULL) || (s->serial != serial)) {
             continue;
@@ -392,7 +390,7 @@ static const tUaSample * cache_borrow(void * user, uint32_t serial) {
     return NULL;
 }
 
-static void cache_give_back(void * user, const tUaSample * sample) {
+static void cache_give_back(void * user, const tSamplerSample * sample) {
     (void)sample;
     atomic_store(&((tUaPlugin *)user)->borrowed, NULL);
 }
@@ -418,7 +416,7 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
     t->hostTempo = 120.0;          // until the host says otherwise
     atomic_store(&t->audition, NO_AUDITION);
     pthread_mutex_init(&t->loadLock, NULL);
-    cached       = ua_cache_init(&t->cache, (tUaCacheSource){cache_borrow, cache_give_back}, t);
+    cached       = sampler_cache_init(&t->cache, (tSamplerCacheSource){cache_borrow, cache_give_back}, t);
 
     for (int i = 0; i < UA_LAYERS; i++) {
         tUaLayer * l = &t->layer[i];
@@ -427,11 +425,11 @@ static void * ua_create(const tSynthLibPluginDesc * desc) {
             atomic_store(&l->values[id], gUaParams[id].defaultNormalized);
         }
 
-        ua_voices_init(&l->voices, t->hostRate);
+        sampler_voices_init(&l->voices, t->hostRate);
         ua_bank_voices_init(&l->bankVoices, t->hostRate);
 
         if (cached) {
-            ua_voices_set_cache(&l->voices, &t->cache);
+            sampler_voices_set_cache(&l->voices, &t->cache);
         }
     }
 
@@ -465,21 +463,21 @@ static void ua_destroy(void * inst) {
 #endif
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        ua_voices_stop(&t->layer[i].voices);
+        sampler_voices_stop(&t->layer[i].voices);
         ua_eos_fx_free(&t->layer[i].eosFx);
     }
 
-    ua_cache_destroy(&t->cache);
+    sampler_cache_destroy(&t->cache);
 
     for (int i = 0; i < UA_LAYERS; i++) {
         tUaLayer * l = &t->layer[i];
 
         for (uint32_t k = 0; k < l->retiredCount; k++) {
-            ua_sample_free(l->retired[k].sample);
+            sampler_sample_free(l->retired[k].sample);
             program_free(l->retired[k].program);
         }
 
-        ua_sample_free(atomic_load(&l->sample));
+        sampler_sample_free(atomic_load(&l->sample));
         program_free(atomic_load(&l->program));
     }
 
@@ -612,8 +610,8 @@ static void ua_prepare(void * inst, const tSynthLibSetup * setup) {
     for (int i = 0; i < UA_LAYERS; i++) {
         t->layer[i].voices.hostRate     = setup->sampleRate;
         t->layer[i].bankVoices.hostRate = setup->sampleRate;
-        ua_voices_set_offline(&t->layer[i].voices, setup->offline);   // notes §11
-        ua_eos_fx_prepare(&t->layer[i].eosFx, setup->sampleRate);     // notes §28
+        sampler_voices_set_offline(&t->layer[i].voices, setup->offline); // notes §11
+        ua_eos_fx_prepare(&t->layer[i].eosFx, setup->sampleRate);        // notes §28
     }
 }
 
@@ -624,7 +622,7 @@ static void ua_set_active(void * inst, bool active) {
     t->eventCount = 0;
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        ua_voices_stop(&t->layer[i].voices);
+        sampler_voices_stop(&t->layer[i].voices);
         ua_bank_voices_stop(&t->layer[i].bankVoices);
         ua_fx_reset(&t->layer[i].fx);
         ua_eos_fx_reset(&t->layer[i].eosFx);
@@ -702,24 +700,26 @@ static tUaPlay make_play(const tUaPlugin * t, const tUaLayer * l) {
     }
 
     return (tUaPlay){
+        .sample       = {
+            .tune        = (double)(step(l,         kUaParamTranspose) - 24) + (double)(step(l, kUaParamTune) - 36) + ua_fine_semitones(value(l, kUaParamFine)) + master_tune(t),
+            .velocity    = value(l,                 kUaParamVelocity),
+            .keyTrack    = step(l,                  kUaParamKeyTrack) > 0,
+            .rootKey     = (int)step(l,             kUaParamRootKey),
+            .gate        = step(l,                  kUaParamMode) > 0,
+            .mono        = step(l,                  kUaParamVoices) > 0,
+            .pan         = (double)(step(l,         kUaParamPan) - 64) / 64.0,
+            .gain        = ua_volume_gain(value(l,  kUaParamVolume)),
+            .env         = ua_env_shape(values),
+            .start       = ua_start_time(value(l,   kUaParamStart)),
+            .snap        = step(l,                  kUaParamSnap) > 0,
+            .reverse     = step(l,                  kUaParamReverse) > 0,
+            .protect     = ua_protect_time(value(l, kUaParamProtect)),
+            .protectSnap = step(l,                  kUaParamProtectSnap) > 0,
+            .end         = ua_end_fraction(value(l, kUaParamEnd)),
+            .delay       = ua_delay_time(value(l,   kUaParamDelay)),
+        },
         .mod          = mod_dials(l),
         .tempo        = t->hostTempo,
-        .tune         = (double)(step(l, kUaParamTranspose) - 24) + (double)(step(l, kUaParamTune) - 36) + ua_fine_semitones(value(l, kUaParamFine)) + master_tune(t),
-        .velocity     = value(l, kUaParamVelocity),
-        .keyTrack     = step(l, kUaParamKeyTrack) > 0,
-        .rootKey      = (int)step(l, kUaParamRootKey),
-        .gate         = step(l, kUaParamMode) > 0,
-        .mono         = step(l, kUaParamVoices) > 0,
-        .pan          = (double)(step(l, kUaParamPan) - 64) / 64.0,
-        .gain         = ua_volume_gain(value(l, kUaParamVolume)),
-        .env          = ua_env_shape(values),
-        .start        = ua_start_time(value(l, kUaParamStart)),
-        .snap         = step(l, kUaParamSnap) > 0,
-        .reverse      = step(l, kUaParamReverse) > 0,
-        .protect      = ua_protect_time(value(l, kUaParamProtect)),
-        .protectSnap  = step(l, kUaParamProtectSnap) > 0,
-        .end          = ua_end_fraction(value(l, kUaParamEnd)),
-        .delay        = ua_delay_time(value(l, kUaParamDelay)),
         .antiAlias    = step(all, kUaParamAntiAlias) > 0,
         .panBug       = step(all, kUaParamPanBug) > 0,
         .invert       = step(all, kUaParamPolarity) > 0,
@@ -756,13 +756,13 @@ static void apply_stretch(const tUaLayer * l, double hostTempo, tUaPlay * p) {
     if (step(l, kUaParamSync) > 0) {
         f *= ua_base_tempo(value(l, kUaParamBaseTempo)) / hostTempo;
     }
-    p->stretch = f;
+    p->sample.stretch = f;
 
     if (f != 1.0) {
-        p->env.attack  *= f;
-        p->env.decay   *= f;
-        p->env.release *= f;
-        p->env.hold     = (p->env.hold < 0.0) ? p->env.hold : p->env.hold * f;
+        p->sample.env.attack  *= f;
+        p->sample.env.decay   *= f;
+        p->sample.env.release *= f;
+        p->sample.env.hold     = (p->sample.env.hold < 0.0) ? p->sample.env.hold : p->sample.env.hold * f;
     }
 }
 
@@ -778,18 +778,18 @@ static bool in_range(const tUaLayer * l, uint8_t note) {
 
 // notes §4: the root key's copy built before its first note - the only one, with Key Track off. A change of
 // the host's tempo alone asks for nothing: the next note does, so instances do not all rebuild at once.
-static void prefetch(tUaPlugin * t, tUaLayer * l, const tUaSample * sample, const tUaPlay * p) {
-    tUaCacheRequest want       = {ua_voices_key(&l->voices, sample, p, (uint8_t)p->rootKey), !p->keyTrack};
-    tUaCacheKey     was        = l->prefetched.key;
-    double          setting[3] = {value(l, kUaParamStretch), value(l, kUaParamSync), value(l, kUaParamBaseTempo)};
-    bool            changed    = (want.key.serial != was.serial) || (want.key.reverse != was.reverse)
-                                 || (want.key.step != was.step) || (want.key.hostRate != was.hostRate)
-                                 || (want.key.protect != was.protect) || (want.only != l->prefetched.only)
-                                 || (memcmp(setting, l->prefetchedSetting, sizeof(setting)) != 0)
-                                 || ((want.key.stretch == 1.0) != (was.stretch == 1.0));
+static void prefetch(tUaPlugin * t, tUaLayer * l, const tSamplerSample * sample, const tUaPlay * p) {
+    tSamplerCacheRequest want       = {sampler_voices_key(&l->voices, sample, &p->sample, (uint8_t)p->sample.rootKey), !p->sample.keyTrack};
+    tSamplerCacheKey     was        = l->prefetched.key;
+    double               setting[3] = {value(l, kUaParamStretch), value(l, kUaParamSync), value(l, kUaParamBaseTempo)};
+    bool                 changed    = (want.key.serial != was.serial) || (want.key.reverse != was.reverse)
+                                      || (want.key.step != was.step) || (want.key.hostRate != was.hostRate)
+                                      || (want.key.protect != was.protect) || (want.only != l->prefetched.only)
+                                      || (memcmp(setting, l->prefetchedSetting, sizeof(setting)) != 0)
+                                      || ((want.key.stretch == 1.0) != (was.stretch == 1.0));
 
     if (changed) {
-        ua_cache_request(&t->cache, want.key, want.only);
+        sampler_cache_request(&t->cache, want.key, want.only);
         l->prefetched = want;
         memcpy(l->prefetchedSetting, setting, sizeof(setting));
     }
@@ -813,12 +813,12 @@ static void ua_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
 }
 
 // notes §6: a note to every layer whose keys it falls in; a note off to all of them
-static void play(tUaPlugin * t, const tUaSample *const * sample, const tUaProgram *const * program, const tUaPlay * p, const tUaEvent * e) {
+static void play(tUaPlugin * t, const tSamplerSample *const * sample, const tUaProgram *const * program, const tUaPlay * p, const tUaEvent * e) {
     for (int i = 0; i < UA_LAYERS; i++) {
         tUaLayer * l = &t->layer[i];
 
         if (!e->on) {
-            ua_voices_note_off(&l->voices, &p[i], e->note);
+            sampler_voices_note_off(&l->voices, &p[i].sample, e->note);
             ua_bank_voices_note_off(&l->bankVoices, e->note, p[i].pedal);
 
             if (program[i] != NULL) {   // uaBankVoice notes §13
@@ -830,7 +830,7 @@ static void play(tUaPlugin * t, const tUaSample *const * sample, const tUaProgra
             atomic_store(&l->struck, e->note | ((uint32_t)lroundf(e->velocity * 127.0f) << 8) | STRUCK);
             ua_bank_voices_note_on(&l->bankVoices, &program[i]->zones, program[i]->env, &program[i]->envRef, &p[i], e->note, e->velocity);
         } else if (sample[i] != NULL) {
-            ua_voices_note_on(&l->voices, sample[i], &p[i], e->note, e->velocity);
+            sampler_voices_note_on(&l->voices, sample[i], &p[i].sample, e->note, e->velocity);
         }
     }
 }
@@ -874,7 +874,7 @@ static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * l
         bool       layerFx = fx[i].filter || fx[i].saturate || fx[i].oversample;
 
         if (!eosOn && !layerFx) {
-            ua_voices_render(&layer->voices, &p[i], left, right, frames);
+            sampler_voices_render(&layer->voices, &p[i].sample, left, right, frames);
             ua_bank_voices_render(&layer->bankVoices, &p[i], left, right, frames);
             continue;
         }
@@ -884,7 +884,7 @@ static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * l
 
             memset(l, 0, n * sizeof(float));
             memset(r, 0, n * sizeof(float));
-            ua_voices_render(&layer->voices, &p[i], l, (right != NULL) ? r : NULL, n);
+            sampler_voices_render(&layer->voices, &p[i].sample, l, (right != NULL) ? r : NULL, n);
             ua_bank_voices_render(&layer->bankVoices, &p[i], l, (right != NULL) ? r : NULL, n);
 
             if (eosOn) {
@@ -929,12 +929,12 @@ static void replay(tUaPlugin * t, int i, const tUaProgram * program, tUaPlay * p
 
 static void ua_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
-    tUaPlugin *        t            = (tUaPlugin *)inst;
-    uint32_t           generation[UA_LAYERS];
-    const tUaSample *  sample[UA_LAYERS];
-    const tUaProgram * program[UA_LAYERS];
-    tUaPlay            p[UA_LAYERS];
-    tUaFx              fx[UA_LAYERS];
+    tUaPlugin *            t            = (tUaPlugin *)inst;
+    uint32_t               generation[UA_LAYERS];
+    const tSamplerSample * sample[UA_LAYERS];
+    const tUaProgram *     program[UA_LAYERS];
+    tUaPlay                p[UA_LAYERS];
+    tUaFx                  fx[UA_LAYERS];
 
     (void)in;
     (void)numIn;
@@ -944,7 +944,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
     // notes §10: a change of lateness starts every layer's effects afresh, and the host is told (it reads the
     // figure again on the main thread; the message is posted, so nothing re-enters the plug-in from here)
-    bool               oversampling = oversampling_in_force(t);
+    bool                   oversampling = oversampling_in_force(t);
 
     if (oversampling != t->oversampling) {
         for (int i = 0; i < UA_LAYERS; i++) {
@@ -978,9 +978,9 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
 
         if (sample[i] != l->playing) {
             if (tailing) {
-                ua_voices_release_all(&l->voices);
+                sampler_voices_release_all(&l->voices);
             } else {
-                ua_voices_fade_all(&l->voices);
+                sampler_voices_fade_all(&l->voices);
             }
             l->playing = sample[i];
         }
@@ -999,7 +999,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
         }
 
         if (muted(l)) {
-            ua_voices_fade_all(&l->voices);   // notes §7
+            sampler_voices_fade_all(&l->voices);   // notes §7
             ua_bank_voices_fade_all(&l->bankVoices);
         }
     }
@@ -1009,7 +1009,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     if (audition != NO_AUDITION) {
         int      shown = audition % UA_LAYERS;
-        uint8_t  key   = (uint8_t)p[shown].rootKey;
+        uint8_t  key   = (uint8_t)p[shown].sample.rootKey;
         tUaEvent e     = {0, key, true, AUDITION_VELOCITY};
 
         if (audition >= UA_LAYERS) {
@@ -1018,7 +1018,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
             atomic_store(&t->layer[shown].struck, key | ((uint32_t)lroundf(AUDITION_VELOCITY * 127.0f) << 8) | STRUCK);
             ua_bank_voices_note_on(&t->layer[shown].bankVoices, &program[shown]->zones, program[shown]->env, &program[shown]->envRef, &p[shown], key, AUDITION_VELOCITY);
         } else if ((sample[shown] != NULL) && !muted(&t->layer[shown])) {
-            ua_voices_note_on(&t->layer[shown].voices, sample[shown], &p[shown], key, AUDITION_VELOCITY);
+            sampler_voices_note_on(&t->layer[shown].voices, sample[shown], &p[shown].sample, key, AUDITION_VELOCITY);
         }
         t->auditionKey  = key;
         t->auditionLeft = (uint32_t)(AUDITION_HOLD_S * t->hostRate);
@@ -1117,7 +1117,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 
     for (int i = 0; i < UA_LAYERS; i++) {
-        if (  !ua_voices_use_other_than(&t->layer[i].voices, sample[i])
+        if (  !sampler_voices_use_other_than(&t->layer[i].voices, sample[i])
            && !ua_bank_voices_use_other_than(&t->layer[i].bankVoices, (program[i] != NULL) ? &program[i]->zones : NULL)) {
             atomic_store(&t->layer[i].acknowledged, generation[i]);
         }
@@ -1335,7 +1335,7 @@ static bool list_root(char * out, size_t len) {
 static void list_add(tUaPlugin * t, const char * sub, const char * name) {
     char entry[PATH_LENGTH];
 
-    if ((t->listCount >= BANK_LIST_MAX) || (name[0] == '.') || (!emu_bank_is_bank_file(name) && !ua_sample_is_audio_file(name))) {
+    if ((t->listCount >= BANK_LIST_MAX) || (name[0] == '.') || (!emu_bank_is_bank_file(name) && !sampler_sample_is_audio_file(name))) {
         return;
     }
     snprintf(entry, sizeof(entry), "%s%s%s", sub, (sub[0] != '\0') ? "/" : "", name);
@@ -1634,7 +1634,7 @@ static bool host_preset_text(void * user, int layer, char * out, size_t size) {
 }
 
 static double host_playhead(void * user, int layer) {
-    return ua_voices_playhead(&((tUaPlugin *)user)->layer[layer].voices);
+    return sampler_voices_playhead(&((tUaPlugin *)user)->layer[layer].voices);
 }
 
 static double host_bank_playhead(void * user, int layer, const tEmuSample * sample) {
@@ -1655,7 +1655,7 @@ static void host_struck(void * user, int layer, uint8_t * note, uint8_t * veloci
     *velocity = (s & STRUCK) ? (uint8_t)((s >> 8) & 0x7F) : 100;
 }
 
-static const tUaSample * host_sample(void * user, int layer) {
+static const tSamplerSample * host_sample(void * user, int layer) {
     return atomic_load(&((tUaPlugin *)user)->layer[layer].sample);
 }
 
@@ -1760,14 +1760,14 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "UltraAlike",
     .vendor             = "Chris Purusha",
-    .url                = "",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = UA_VERSION_STRING,
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Sampler",
     .outputs            = gOutputs,
-    .numOutputs         =                         1,
+    .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §26: the host tempo and song position
     .wantsBypass        = true,

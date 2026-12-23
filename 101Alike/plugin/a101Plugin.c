@@ -1658,7 +1658,7 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "101Alike",
     .vendor             = "Chris Purusha",
-    .url                = "",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = A101_VERSION_STRING,
 
@@ -1668,9 +1668,9 @@ static const tSynthLibPluginDesc gDescriptor = {
     .wantsBypass        = true,
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = NULL,
-    .numInputs          =                             0,
+    .numInputs          =                                          0,
     .outputs            = gOutputs,
-    .numOutputs         =                             1,
+    .numOutputs         =                                          1,
 
     .vst3ProcessorUid   = gProcessorUid,
     .vst3ControllerUid  = gControllerUid,

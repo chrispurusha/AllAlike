@@ -64,9 +64,4 @@ software is based in part on the work of the FreeType Team.
 
 ## Releasing
 
-    ./do-release beta             # beta / patch / minor / major / final bump the newest Pulse2Alike-V* tag
-
-Builds both plug-ins (universal, ad-hoc signed) into a `.dmg` on the Desktop with a `Read Me First.txt` (installing,
-clearing the quarantine, the FreeType credit), the licence, and FreeType's and the VST3 SDK's licences in `Licences/`.
-It never tags: it prints the `git tag` command to run once the `.dmg` has been checked. Needs the VST3 SDK, as
-`do-plugin` does.
+Released with the other plug-ins by AllAlike's `./do-release` (see [`../README.md`](../README.md)).

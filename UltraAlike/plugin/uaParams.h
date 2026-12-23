@@ -1,9 +1,10 @@
+// Notes: Docs/code-notes/uaParams.md - "// notes §k" refers there.
 #ifndef __UA_PARAMS_H__
 #define __UA_PARAMS_H__
 
 #include "synthlibPlugin.h"
 #include "uaDraw.h"
-#include "uaEnvelope.h"
+#include "samplerEnvelope.h"
 
 // notes §9: four layers, each with every parameter below; layer n's ids are n x UA_LAYER_STRIDE + the id here, so
 // layer 1's are the ids a one-layer project saved
@@ -227,6 +228,6 @@ void ua_time_text(double seconds, char * out, size_t len);
 bool ua_hold_is_infinite(double normalized);                                                 // the Hold dial's top position
 bool ua_is_gate(const double values[kUaParamCount]);                                         // Mode is Gate: a note off releases
 bool ua_param_active(uint32_t id, const double values[kUaParamCount]);                       // notes §4: false is drawn greyed
-tUaEnvShape ua_env_shape(const double values[kUaParamCount]);                                // normalized values in
+tSamplerEnvShape ua_env_shape(const double values[kUaParamCount]);                           // normalized values in
 
 #endif // __UA_PARAMS_H__

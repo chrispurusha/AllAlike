@@ -41,12 +41,13 @@
 #include "p2Draw.h"
 #include "p2Params.h"
 #include "p2Patch.h"
+#include "presetPanel.h"
 #include "p2Hardware.h"
+#include "synthlibPanelUi.h"
 #include "synthlibTap.h"
 #ifndef P2_NO_EDITOR
 #include "synthlibPanelView.h"
 #include "prefs.h"
-#include "p2Prefs.h"
 #endif
 
 // touch /tmp/pulse2alike-log, read /tmp/pulse2alike.log - see SynthLib's plugin/synthlibLog.h.
@@ -361,6 +362,7 @@ typedef struct tP2Plugin_ {
     uint32_t           faults;         // notes §47
     tSynthLibSwapFade  fade;
     _Atomic int        wantPreset;     // a program change waiting for the fade
+    _Atomic uint32_t   edits;          // notes §77: what a dial changed, for the audio thread to work out
     int                mainQuiet;      // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
     tSynthLibTap       tap;            // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes held;
@@ -1093,7 +1095,8 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     p->hwChannelKnown      = -1.0;
     p->hwLock              = -1;
 #ifndef P2_NO_EDITOR
-    p2_prefs_init();
+    p2_hardware_init();
+    synthlib_panel_ui_prefs_init("Pulse2Alike");   // the prefs file, the dial mode and the look
 #endif
     p->filterEnv.timeScale = FILTER_ENV_TIME_SCALE;
     p->ampEnv.timeScale    = 1.0;
@@ -1105,7 +1108,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     p->oversample          = 1 << plain_int(p, kP2ParamOversample);
     build_decimator(p);
     init_clicks(p);
-    p2_presets_load();
+    (void)p2_presets();
     p->startPreset         = true;
     p2_filter_init(&p->filter, p->sampleRate * p->oversample);
     p2_drive_init(&p->drive, p->sampleRate * p->oversample);
@@ -1158,7 +1161,7 @@ static void p2_destroy(void * inst) {
         p2_hardware_backup_cancel();
         (void)p2_hardware_backup_take(discard);
     }
-    p2_hardware_release(&((tP2Plugin *)inst)->hwLock);
+    hardware_link_release(&((tP2Plugin *)inst)->hwLock);
 #endif
     free(((tP2Plugin *)inst)->busOwned);
     free(inst);
@@ -1479,8 +1482,33 @@ static tP2Plugin * poly_engine(tP2Plugin * p, int i) {
 // notes §57: a change of voice count (a preset brings its own) - every voice lets go of what it holds. One voice keeps
 // every key in a list, the others one each; a key kept by the one way would never be released by the other, and was
 // played again when a later key went up
+static void release_sustained(tP2Plugin * p);
+
+// notes §77
+#define EDIT_OSCS          (1u)
+#define EDIT_OVERSAMPLE    (2u)
+#define EDIT_PEDAL_UP      (4u)
+
+static void take_edits(tP2Plugin * p) {
+    uint32_t edits = atomic_exchange(&p->edits, 0u);
+
+    if ((edits & EDIT_OVERSAMPLE) != 0u) {
+        apply_oversample(p);
+    }
+
+    if ((edits & EDIT_PEDAL_UP) != 0u) {
+        release_sustained(p);
+    }
+
+    if ((edits & EDIT_OSCS) != 0u) {
+        update_dcos(p);
+    }
+}
+
 static void voices_follow(tP2Plugin * p) {
     int voices = poly_voices(p);
+
+    take_edits(p);
 
     if (voices == p->voicesSeen) {
         return;
@@ -1708,6 +1736,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
         preset_change(p, atomic_exchange(&p->wantPreset, 0));
         synthlib_swap_fade_end(&p->fade);
     }
+    take_edits(p);
     // notes §30: a pulse is quieter than the DCO's saw; the three oscillators' share in the mix
     int32_t        shape1    = plain_int(p, kP2ParamOsc1Shape);
     double         mix1      = (((shape1 == 1) || (shape1 == 2)) ? 1.0 : PULSE_LEVEL) * osc_pitch_gain(p, 0, shape1, true);   // notes §63
@@ -2007,8 +2036,9 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
 
 // notes §20: a preset by number - the cached sound, onto every parameter it carries, and the host told of each
 static void preset_change(tP2Plugin * p, int number) {
-    double values[kP2ParamCount];
-    char   name[P2_SOUND_NAME_LENGTH + 1];
+    double  values[kP2ParamCount];
+    uint8_t dump[P2_DUMP_LENGTH];
+    char    name[P2_SOUND_NAME_LENGTH + 1];
 
     // notes §20: the sound already loaded is left as it is, edits and all
     if (number == atomic_load(&p->programShown)) {
@@ -2023,7 +2053,7 @@ static void preset_change(tP2Plugin * p, int number) {
         if (!p2_patch_from_syx(p->randomDump, P2_DUMP_LENGTH, values, name)) {
             return;
         }
-    } else if (!p2_patch_cached(number, values, name)) {
+    } else if (!preset_banks_copy(p2_presets(), number, dump) || !p2_patch_from_syx(dump, P2_DUMP_LENGTH, values, name)) {
         return;
     }
 
@@ -2039,7 +2069,7 @@ static void preset_change(tP2Plugin * p, int number) {
     }
 
     // a preset plays with the voice count stored with it - 1 unless stored with more
-    values[kP2ParamVoices] = voices_normalized(p2_presets_voices(number));
+    values[kP2ParamVoices] = voices_normalized(preset_banks_extra(p2_presets(), number));
 
     if (values[kP2ParamVoices] != p->param[kP2ParamVoices]) {
         p->param[kP2ParamVoices] = values[kP2ParamVoices];
@@ -2108,6 +2138,8 @@ static void poly_follow(tP2Plugin * p, tP2Plugin * v) {
             }
         }
     }
+
+    take_edits(v);
 }
 
 static void poly_stop(tP2Plugin * p, int i) {
@@ -2437,15 +2469,16 @@ static void p2_set_param(void * inst, uint32_t id, double normalized) {
     }
     p->mainQuiet = 0;   // notes §70
 
+    // notes §77: stored here, worked out by the audio thread
     if ((id == kP2ParamSustain) && (normalized < 0.5) && (p->param[id] >= 0.5)) {
         p->param[id] = normalized;
-        release_sustained(p);
+        atomic_fetch_or(&p->edits, EDIT_PEDAL_UP);
         return;
     }
 
     if (id == kP2ParamOversample) {
         p->param[id] = normalized;
-        apply_oversample(p);
+        atomic_fetch_or(&p->edits, EDIT_OVERSAMPLE);
         return;
     }
 
@@ -2457,7 +2490,7 @@ static void p2_set_param(void * inst, uint32_t id, double normalized) {
 
     if (id < kP2ParamCount) {
         p->param[id] = normalized;
-        update_dcos(p);
+        atomic_fetch_or(&p->edits, EDIT_OSCS);
     }
 }
 
@@ -2591,7 +2624,7 @@ static bool p2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
     (void)desc;
 
     if ((id == kP2ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        snprintf(out, len, "%s", p2_presets_name(p2_patch_program_number(plain_int((const tP2Plugin *)inst, kP2ParamBank), (int)lround(value * 127.0))));
+        snprintf(out, len, "%s", preset_banks_name(p2_presets(), p2_patch_program_number(plain_int((const tP2Plugin *)inst, kP2ParamBank), (int)lround(value * 127.0))));
         return true;
     }
 
@@ -2643,15 +2676,16 @@ static int p2_send_to_hardware(void * user);
 static int p2_store_to_hardware(void * user, int number);
 static void p2_load_preset(void * user, int number);
 static bool p2_store_preset(void * user, int number);
-static int p2_preset_number(void * user);
 static int p2_backup_start(void * user);
 static void p2_backup_cancel(void * user);
 
 static const tP2PatchHost gPatchHost = {
-    .load       = p2_load_patch,   .save         = p2_save_patch,    .init            = p2_init_patch,       .edit = p2_edit_param,
-    .name       = p2_sound_name,   .rename       = p2_rename,        .send            = p2_send_to_hardware,
-    .loadPreset = p2_load_preset,  .storePreset  = p2_store_preset,  .preset          = p2_preset_number,
-    .backup     = p2_backup_start, .cancelBackup = p2_backup_cancel, .storeToHardware = p2_store_to_hardware
+    .sound  = {
+        .loadFile = p2_load_patch, .loadPreset = p2_load_preset, .save   = p2_save_patch, .storePreset = p2_store_preset,
+        .init     = p2_init_patch, .name       = p2_sound_name,  .rename = p2_rename,
+    },
+    .edit   = p2_edit_param, .send = p2_send_to_hardware,
+    .backup = p2_backup_start, .cancelBackup = p2_backup_cancel, .storeToHardware = p2_store_to_hardware,
 };
 
 static void p2_panel_init(void) {
@@ -2842,13 +2876,13 @@ static void p2_load_preset_now(void * user, int number) {
     if ((number < 1) || (number > P2_PATCH_SLOTS)) {
         return;
     }
-    p2_presets_refresh();
+    preset_banks_refresh(p2_presets());
 
     if (number == P2_RANDOM_SLOT) {       // p2Patch notes §8
         p2_random_sound(&p->randomSeed, p->randomDump);
         memcpy(dump, p->randomDump, P2_DUMP_LENGTH);
     } else {
-        p2_presets_dump(number, dump);
+        memcpy(dump, preset_banks_single(p2_presets(), number), P2_DUMP_LENGTH);
     }
 
     for (uint32_t id = 0; id < kP2ParamCount; id++) {
@@ -2865,7 +2899,7 @@ static void p2_load_preset_now(void * user, int number) {
         }
     }
 
-    load_value(user, kP2ParamVoices, voices_normalized(p2_presets_voices(number)));
+    load_value(user, kP2ParamVoices, voices_normalized(preset_banks_extra(p2_presets(), number)));
     memcpy(p->baseDump, dump, P2_DUMP_LENGTH);
     p->haveBase     = true;
     p->patchPath[0] = '\0';
@@ -2881,20 +2915,16 @@ static bool p2_store_preset(void * user, int number) {
 
     current_dump(user, "", dump);
 
-    if (!p2_presets_store(number, dump, host_voices(user))) {
+    if (!preset_banks_store_extra(p2_presets(), number, dump, host_voices(user))) {
         synthlib_log_line("could not store P%03d to %s", number, p2_presets_path());
         return false;
     }
-    p2_presets_dump(number, p->baseDump);
+    memcpy(p->baseDump, preset_banks_single(p2_presets(), number), P2_DUMP_LENGTH);
     p->haveBase = true;
     p->preset   = number;
     atomic_store(&p->programShown, number);
     synthlib_log_line("stored \"%s\" to P%03d", p->soundName, number);
     return true;
-}
-
-static int p2_preset_number(void * user) {
-    return ((tP2Plugin *)user)->preset;
 }
 
 // notes §48: edited since its recall or store - the sound's bytes against the preset's, address and checksum aside
@@ -2909,9 +2939,9 @@ static bool preset_edited(tP2Plugin * p, void * user) {
     if (p->preset == P2_RANDOM_SLOT) {   // p2Patch notes §8: against the random sound it made, not the slot
         memcpy(stored, p->randomDump, P2_DUMP_LENGTH);
     } else {
-        p2_presets_dump(p->preset, stored);
+        memcpy(stored, preset_banks_single(p2_presets(), p->preset), P2_DUMP_LENGTH);
     }
-    return (memcmp(now + 7, stored + 7, P2_DUMP_LENGTH - 9) != 0) || (host_voices(user) != p2_presets_voices(p->preset));
+    return (memcmp(now + 7, stored + 7, P2_DUMP_LENGTH - 9) != 0) || (host_voices(user) != preset_banks_extra(p2_presets(), p->preset));
 }
 
 // ---- the instrument, over USB MIDI (notes §41) --------------------------------------------------
@@ -2962,19 +2992,19 @@ static double now_seconds(void) {
 }
 
 static int p2_send_to_hardware(void * user) {
-    tP2Plugin *       p         = (tP2Plugin *)user;
-    bool              temporary = p->hwLock < 0;   // notes §49: a one-off send holds it only while it sends
-    uint8_t           dump[P2_DUMP_LENGTH];
-    tP2HardwareResult result;
+    tP2Plugin *     p         = (tP2Plugin *)user;
+    bool            temporary = p->hwLock < 0;     // notes §49: a one-off send holds it only while it sends
+    uint8_t         dump[P2_DUMP_LENGTH];
+    tHardwareResult result;
 
-    if (!p2_hardware_claim(&p->hwLock)) {
-        return (int)eP2HardwareBusy;
+    if (!hardware_link_claim(&p->hwLock)) {
+        return (int)eHardwareBusy;
     }
     current_dump(user, p->patchPath, dump);
     result = p2_hardware_send_to_edit_buffer(dump);
 
     if (temporary) {
-        p2_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
     }
     return (int)result;
 }
@@ -2982,22 +3012,22 @@ static int p2_send_to_hardware(void * user) {
 // Store Sound to Pulse 2 Slot: the sound as it is now, as one dump addressed to P<number> - one flash write on the
 // instrument (p2Hardware notes §2; P500 is refused there). Not while a backup is asking; the lock as a one-off send
 static int p2_store_to_hardware(void * user, int number) {
-    tP2Plugin *       p         = (tP2Plugin *)user;
-    bool              temporary = p->hwLock < 0;
-    uint8_t           dump[P2_DUMP_LENGTH];
-    tP2HardwareResult result;
+    tP2Plugin *     p         = (tP2Plugin *)user;
+    bool            temporary = p->hwLock < 0;
+    uint8_t         dump[P2_DUMP_LENGTH];
+    tHardwareResult result;
 
-    if (p->backingUp || !p2_hardware_claim(&p->hwLock)) {
-        return (int)eP2HardwareBusy;
+    if (p->backingUp || !hardware_link_claim(&p->hwLock)) {
+        return (int)eHardwareBusy;
     }
     current_dump(user, p->patchPath, dump);
     result = p2_hardware_store_to_slot(dump, number);
 
     if (temporary) {
-        p2_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
     }
 
-    if (result == eP2HardwareSent) {
+    if (result == eHardwareSent) {
         synthlib_log_line("stored \"%s\" to the Pulse 2's P%03d", p->soundName, number);
     }
     return (int)result;
@@ -3006,11 +3036,11 @@ static int p2_store_to_hardware(void * user, int number) {
 // notes §41: run from the editor's frame - every sound parameter that moved since the last send goes by its CC,
 // or, if it has none (or a whole new sound arrived), the sound goes as one edit-buffer dump, at most every 0.1 s
 static void hardware_follow(tP2Plugin * p, void * user) {
-    tP2HardwareResult result  = eP2HardwareSent;
-    uint8_t           ccs[kP2ParamCount][3];
-    int               ccCount = 0;
-    int               changes = 0;
-    int               channel = (int)lround(synthlib_plugin_param_value(user, kP2ParamHwChannel) * 15.0);
+    tHardwareResult result  = eHardwareSent;
+    uint8_t         ccs[kP2ParamCount][3];
+    int             ccCount = 0;
+    int             changes = 0;
+    int             channel = (int)lround(synthlib_plugin_param_value(user, kP2ParamHwChannel) * 15.0);
 
     if (p->backingUp) {          // notes §50: the instrument is busy answering; Link catches up afterwards
         p->hwValid = false;
@@ -3020,11 +3050,11 @@ static void hardware_follow(tP2Plugin * p, void * user) {
     if (synthlib_plugin_param_value(user, kP2ParamHwLink) < 0.5) {
         p->hwValid = false;
         p->hwBusy  = false;
-        p2_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
         return;
     }
     // notes §49: Link on but the instrument is another instance's - idle until it is free, then all of the sound
-    p->hwBusy     = !p2_hardware_claim(&p->hwLock);
+    p->hwBusy     = !hardware_link_claim(&p->hwLock);
 
     if (p->hwBusy) {
         p->hwValid = false;
@@ -3043,7 +3073,7 @@ static void hardware_follow(tP2Plugin * p, void * user) {
     if ((number > 0) && (number != p->hwProgram)) {
         uint8_t change[5] = {(uint8_t)(0xB0 | channel), 32, (uint8_t)((number - 1) / 100), (uint8_t)(0xC0 | channel), (uint8_t)((number - 1) % 100)};
 
-        result             = p2_hardware_send(change, sizeof(change));
+        result             = hardware_link_send(change, sizeof(change));
         synthlib_log_line("Link: P%03d as bank %d program %d on channel %d (result %d)", number, change[2], change[4], channel + 1, (int)result);
         p->hwProgram       = number;
         p->hwDumpDue       = true;
@@ -3077,31 +3107,33 @@ static void hardware_follow(tP2Plugin * p, void * user) {
 
     if (p->hwDumpDue) {
         if (((now_seconds() - p->hwLastDump) >= HW_DUMP_INTERVAL) && (now_seconds() >= p->hwDumpNotBefore)) {
-            result        = (tP2HardwareResult)p2_send_to_hardware(user);
+            result        = (tHardwareResult)p2_send_to_hardware(user);
             synthlib_log_line("Link: sound dump sent (result %d), sound from %s, file number %d, last program sent %d",
                               (int)result, p->patchPath, number, p->hwProgram);
             p->hwDumpDue  = false;
             p->hwLastDump = now_seconds();
         }
-    } else if (result == eP2HardwareSent) {
-        for (int i = 0; (i < ccCount) && (result == eP2HardwareSent); i++) {
-            result = p2_hardware_send(ccs[i], 3);
+    } else if (result == eHardwareSent) {
+        for (int i = 0; (i < ccCount) && (result == eHardwareSent); i++) {
+            result = hardware_link_send(ccs[i], 3);
         }
     }
 
-    if (result != eP2HardwareSent) {
+    if (result != eHardwareSent) {
         synthlib_plugin_param_edited(user, kP2ParamHwLink, 0.0);
         p->hwValid = false;
         p2_draw_hardware_problem((int)result);
     }
 }
 
+#define PREF_HW_CHANNEL    "pulse2Channel"    // 1-16
+
 // notes §46: the instrument's channel is the rig's, not the project's - kept in the prefs, given to each instance
 static void hardware_channel_pref(tP2Plugin * p, void * user) {
     double value = synthlib_plugin_param_value(user, kP2ParamHwChannel);
 
     if (p->hwChannelKnown < 0.0) {
-        long channel = prefs_get_int(P2_PREF_HW_CHANNEL, 0);
+        long channel = prefs_get_int(PREF_HW_CHANNEL, 0);
 
         if ((channel >= 1) && (channel <= 16) && (value != (channel - 1) / 15.0)) {
             value = (channel - 1) / 15.0;
@@ -3110,35 +3142,35 @@ static void hardware_channel_pref(tP2Plugin * p, void * user) {
         p->hwChannelKnown = value;
     } else if (value != p->hwChannelKnown) {
         p->hwChannelKnown = value;
-        prefs_set_int(P2_PREF_HW_CHANNEL, lround(value * 15.0) + 1);
+        prefs_set_int(PREF_HW_CHANNEL, lround(value * 15.0) + 1);
     }
 }
 
 // notes §50: Backup Pulse 2 to Presets - the lock for its whole run, then all 500 stored at once
 static int p2_backup_start(void * user) {
-    tP2Plugin *       p    = (tP2Plugin *)user;
-    bool              held = p->hwLock >= 0;
-    tP2HardwareResult result;
+    tP2Plugin *     p    = (tP2Plugin *)user;
+    bool            held = p->hwLock >= 0;
+    tHardwareResult result;
 
     if (p->backingUp) {
-        return (int)eP2HardwareBusy;
+        return (int)eHardwareBusy;
     }
 
-    if (!p2_hardware_claim(&p->hwLock)) {
-        return (int)eP2HardwareBusy;
+    if (!hardware_link_claim(&p->hwLock)) {
+        return (int)eHardwareBusy;
     }
     result        = p2_hardware_backup_start();
 
-    if (result != eP2HardwareSent) {
+    if (result != eHardwareSent) {
         if (!held) {
-            p2_hardware_release(&p->hwLock);
+            hardware_link_release(&p->hwLock);
         }
         return (int)result;
     }
     p->backingUp  = true;
     p->backupLock = !held;
     synthlib_log_line("backup started");
-    return (int)eP2HardwareSent;
+    return (int)eHardwareSent;
 }
 
 static void p2_backup_cancel(void * user) {
@@ -3163,11 +3195,11 @@ static void backup_follow(tP2Plugin * p) {
     p->backingUp = false;
 
     if (p->backupLock) {
-        p2_hardware_release(&p->hwLock);
+        hardware_link_release(&p->hwLock);
     }
     p2_draw_set_backup(false, asked, found);
     synthlib_log_line("backup finished: %d asked, %d sounds", asked, found);
-    p2_draw_backup_done(found, (found > 0) && p2_presets_store_all(dumps));
+    p2_draw_backup_done(found, (found > 0) && preset_banks_store_all(p2_presets(), dumps[0], P2_PATCH_SLOTS));
 }
 
 // notes: a plain-text channel, off until /tmp/pulse2alike-backdoor exists
@@ -3201,7 +3233,7 @@ static void p2_panel_sync(void * user) {
     tP2Plugin * p      = (tP2Plugin *)user;
     int         number = atomic_load(&p->programShown);
 
-    p2_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&p->clipped, false)) {
         p->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -3216,24 +3248,24 @@ static void p2_panel_sync(void * user) {
     // notes §48: another process's store shows within a second
     if ((now_seconds() - p->presetsChecked) >= 1.0) {
         p->presetsChecked = now_seconds();
-        (void)p2_presets_refresh();
+        (void)preset_banks_refresh(p2_presets());
     }
 
     // a program change: the panel names it, and a save keeps its dump's bytes
     if ((number != 0) && (number != p->preset)) {
-        set_sound_name(p, (number == P2_RANDOM_SLOT) ? "RANDOM" : p2_presets_name(number));
+        set_sound_name(p, (number == P2_RANDOM_SLOT) ? "RANDOM" : preset_banks_name(p2_presets(), number));
 
         if (number == P2_RANDOM_SLOT) {
             memcpy(p->baseDump, p->randomDump, P2_DUMP_LENGTH);
         } else {
-            p2_presets_dump(number, p->baseDump);
+            memcpy(p->baseDump, preset_banks_single(p2_presets(), number), P2_DUMP_LENGTH);
         }
         p->haveBase     = true;
         p->patchPath[0] = '\0';
         p->preset       = number;
     }
-    p2_draw_set_patch(p->patchPath);      // notes §24: this instance's, every sync
-    p2_draw_set_preset(p->preset, preset_edited(p, user));
+    preset_panel_set_file(p->patchPath, 0);      // notes §24: this instance's, every sync
+    preset_panel_set_preset(p->preset, preset_edited(p, user));
     hardware_channel_pref(p, user);
     backup_follow(p);
     hardware_follow(p, user);
@@ -3271,16 +3303,16 @@ static const tSynthLibBus        gInputs[1]  = {{"Side-chain (EXT IN)", 2, true,
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "Pulse2Alike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/Pulse2Alike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = P2A_VERSION_STRING,
 
     .isInstrument       = true,
     .vst3SubCategory    = "Instrument|Synth",
     .inputs             = gInputs,
-    .numInputs          =                                             1,
+    .numInputs          =                                          1,
     .outputs            = gOutputs,
-    .numOutputs         =                                             1,
+    .numOutputs         =                                          1,
     .wantsMidiIn        = true,
     .wantsTransport     = true,   // notes §73: the host tempo and song position
     .wantsBypass        = true,

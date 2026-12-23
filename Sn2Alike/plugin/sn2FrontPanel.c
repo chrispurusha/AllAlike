@@ -603,17 +603,17 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
     uint32_t lfo   = (group[kGroupLfo] == 0) ? kSn2ParamLfo1Shape : kSn2ParamLfo2Shape;
 
     switch (id) {
-        case kPressFind:     sn2_draw_load_preset_browser();
+        case kPressFind:     preset_panel_load_browser();
             break;
-        case kPressWrite:    sn2_draw_store_preset_browser();
+        case kPressWrite:    preset_panel_store_browser();
             break;
-        case kPressBankUp:   sn2_draw_step_bank(1);
+        case kPressBankUp:   preset_panel_step_bank(1);
             break;
-        case kPressBankDown: sn2_draw_step_bank(-1);
+        case kPressBankDown: preset_panel_step_bank(-1);
             break;
-        case kPressProgUp:   sn2_draw_step_preset(1);
+        case kPressProgUp:   preset_panel_step(1);
             break;
-        case kPressProgDown: sn2_draw_step_preset(-1);
+        case kPressProgDown: preset_panel_step(-1);
             break;
 
         case kPressSquare:

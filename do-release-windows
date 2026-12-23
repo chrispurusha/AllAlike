@@ -1,203 +1,59 @@
 #!/bin/zsh
-# Builds one AllAlike release for Windows, on this Mac: every plug-in do-release ships, as VST3 (Windows has no
-# Audio Unit), cross-built by tools/do-windows-plugin with llvm-mingw. Writes ONE .zip to the Desktop,
-# AllAlike-<version>-windows.zip: "Read Me First.txt", LICENSE.txt and Licences/ at the top, and a folder per
-# architecture - x64 and arm64 - holding every plug-in as a single-file .vst3 for that architecture. Unsigned.
-# ./do-release runs this after the .dmg.
 #
-# Same arguments as ./do-release, and run with the SAME one for the same release, BEFORE the tag is made - both
-# work the next version out from the newest V* tag:
+# do-release-windows - builds every plug-in ./do-release ships, as VST3, for a Windows release, on this Mac, into
+# AllAlike-<version>-windows.zip: x64/ and arm64/ with every plug-in in each, "Read Me First.txt", LICENSE.txt and Licences/.
 #
-#   ./do-release-windows beta      V0.1.0-beta.1 -> V0.1.0-beta.2   (the everyday one)
-#   ./do-release-windows patch     V0.1.0-beta.1 -> V0.1.1-beta.1
-#   ./do-release-windows minor     V0.1.0-beta.1 -> V0.2.0-beta.1
-#   ./do-release-windows major     V0.1.0-beta.1 -> V1.0.0-beta.1
-#   ./do-release-windows final     V0.1.0-beta.1 -> V0.1.0
-# From a finished version, patch, minor and major give a finished one: V1.1.1 -> V1.1.2, V1.2.0, V2.0.0.
-#   ./do-release-windows 0.1.0-beta.1   a version as given
-#   ./do-release-windows           reuse the newest tag (rebuild an old release)
+#   ./do-release-windows beta|patch|minor|major|final   the next version, from the newest tag
+#   ./do-release-windows 0.9.0-rc1                      a version as given; none reuses the newest tag
+#   ./do-release-windows beta ~/tmp                     into a different directory (default: the Desktop)
 #
-# The second argument is where the .zip goes. Never creates or pushes the tag. Needs the VST3 SDK, llvm-mingw and
-# a G2Alike checkout beside this repo (see tools/do-windows-plugin).
+# ./do-release runs this after the .dmg. Never creates or pushes the tag. Needs the VST3 SDK, llvm-mingw and a G2Alike checkout
+# beside this repo (tools/do-windows-plugin); the version, the checks and the packing are ../SynthLib/tools/release.zsh.
 
 set -e
-
-ARG_BUMP="$1"
-DIST="${2:-$HOME/Desktop}"
-DIST="${DIST:a}"
-
 cd ${0:a:h}
+source ../SynthLib/tools/release.zsh
 
-# name and one line for the Read Me - the same plug-ins as ./do-release
-PRODUCTS=(
-    "Pulse2Alike|A reproduction inspired by the Waldorf Pulse 2."
-    "TiAlike|A reproduction inspired by the Access Virus TI."
-    "Sn2Alike|A reproduction inspired by the Novation Supernova II."
-    "Nl3Alike|A reproduction inspired by the Clavia Nord Lead 3."
-    "UltraAlike|An instrument inspired by the E-mu Ultra samplers: plays .E4B, .exb, SFZ, WAV and AIFF. Alpha."
-    "OneShot|A layered sample player: four samples, with key ranges and an envelope, filter and saturation each. Work in progress."
-    "ModAlike|A Phaser, Chorus and Flanger as an effect, with stereo modes and Mix. Work in progress."
-    "ProphAlike|An instrument inspired by the Korg Prophecy. Work in progress: the whole voice and the effects are built and its programs play, some still differing from a Prophecy."
-    "Z1Alike|An instrument inspired by the Korg Z1. Incomplete and approximate, and may never be exact: fitted to measurements of a Z1, not built from Korg's own design. Loads Z1 programs, and EXB-MOSS programs from a Triton or Karma .PCG; every oscillator type, the effects, Unison and the arpeggiator play, most of them fitted to the Z1."
-    "VoyAlike|A reproduction inspired by the Moog Voyager. Early: oscillators, filter, envelopes and glide fitted to a Voyager; loads Voyager presets."
-    "808Alike|A drum machine inspired by the Roland TR-808, every voice simulated from its service notes. Step sequencer with a randomizer. Alpha."
-    "909Alike|A drum machine inspired by the Roland TR-909, every voice simulated from its service notes; the hats and cymbals need your own samples (see its Help). Step sequencer with a randomizer. Alpha."
-    "303Alike|A bass line inspired by the Roland TB-303, its voice simulated from the service notes. Step sequencer with a randomizer. Alpha."
-    "101Alike|A monosynth inspired by the Roland SH-101, its voice simulated from the service notes. Arpeggio, and a step sequencer with a randomizer. Alpha."
-)
+release_begin AllAlike "$@"
 
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
-
-# --- version (as ./do-release) -------------------------------------------
-
-TAG_PREFIX=""   # the releases are tagged V<version>; a product's own are <Product>-V<version>
-LATEST=$(git tag --list --sort=-v:refname "${TAG_PREFIX}V*" 2>/dev/null | head -1)
-LATEST_VERSION="${LATEST#$TAG_PREFIX}"
-
-case "$ARG_BUMP" in
-    major|minor|patch|beta|final)
-        if [[ -z $LATEST ]]; then
-            echo "error: no ${TAG_PREFIX}V* tag to bump from yet - give the first version: ./do-release-windows 0.1.0-beta.1" >&2
-            exit 1
-        fi
-
-        if [[ ! $LATEST_VERSION =~ '^[Vv]([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.([0-9]+))?$' ]]; then
-            echo "error: newest tag '$LATEST' is not V<n>.<n>.<n>[-beta.<n>]; give a version instead." >&2
-            exit 1
-        fi
-        MAJOR=$match[1]
-        MINOR=$match[2]
-        PATCH=$match[3]
-        BETA=$match[5]
-
-        case "$ARG_BUMP" in
-            major) MAJOR=$(( MAJOR + 1 )); MINOR=0; PATCH=0; BETA=${BETA:+1} ;;
-            minor) MINOR=$(( MINOR + 1 ));          PATCH=0; BETA=${BETA:+1} ;;
-            patch) PATCH=$(( PATCH + 1 ));                   BETA=${BETA:+1} ;;
-            beta)
-                if [[ -z $BETA ]]; then
-                    echo "error: '$LATEST' is finished, so it has no -beta.n to bump. For the next release use patch, minor or major;" >&2
-                    echo "       to start a beta series, give its first version, such as $MAJOR.$MINOR.$(( PATCH + 1 ))-beta.1." >&2
-                    exit 1
-                fi
-                BETA=$(( BETA + 1 ))
-                ;;
-            final) BETA="" ;;
-        esac
-        VERSION="V$MAJOR.$MINOR.$PATCH${BETA:+-beta.$BETA}"
-
-        if git rev-parse -q --verify "refs/tags/$TAG_PREFIX$VERSION" >/dev/null; then
-            echo "error: tag $TAG_PREFIX$VERSION already exists." >&2
-            exit 1
-        fi
-        NEW_TAG="$TAG_PREFIX$VERSION"
-        echo "==> version $VERSION ($ARG_BUMP bump from $LATEST)"
-        ;;
-
-    "")
-        if [[ -z $LATEST ]]; then
-            echo "error: no tag yet and no version given - try: ./do-release-windows 0.1.0-beta.1" >&2
-            exit 1
-        fi
-        VERSION="$LATEST_VERSION"
-        NEW_TAG=""
-        echo "==> version $VERSION (reusing newest tag)"
-        ;;
-
-    *)
-        if [[ ! $ARG_BUMP =~ '^[Vv]?[0-9]+\.' ]]; then
-            echo "error: '$ARG_BUMP' is not a bump keyword (major minor patch beta final) or a version." >&2
-            exit 1
-        fi
-        VERSION="V${ARG_BUMP#[Vv]}"
-        NEW_TAG="$TAG_PREFIX$VERSION"
-        echo "==> version $VERSION (specified)"
-        ;;
-esac
-
-if [[ -n $(git status --porcelain 2>/dev/null) ]]; then
-    echo "    WARNING: working tree has uncommitted changes" >&2
-fi
-VERSION_CLEAN="${VERSION#[Vv]}"
-
-# --- what every .zip carries ----------------------------------------------
-
-# THIRD_PARTY.md: FreeType (statically linked, FTL - the credit below is mandatory) and the VST3 SDK (MIT - its
-# notice travels with the binary). A release without them stops.
-FTL="../SynthLib/ThirdParty/freetype/docs/FTL.TXT"
-VST3_LICENSE="${VST3_SDK:-$HOME/Documents/vst3sdk}/LICENSE.txt"
-
-for f in "$FTL" "$VST3_LICENSE"; do
-    if [[ ! -f $f ]]; then
-        echo "error: $f is missing - a release must carry it (THIRD_PARTY.md)." >&2
-        exit 1
-    fi
-done
-
-NAMES=()
+# products.txt: name|what it is
+PRODUCTS=("${(@f)$(grep -v '^#' products.txt)}")
+NAMES=(${PRODUCTS%%|*})
 LIST=""
-VST3_LIST=""
-for entry in $PRODUCTS; do
-    NAMES+=("${entry%%|*}")
-    LIST+="    ${entry%%|*}: ${entry#*|}"$'\n'
-    VST3_LIST+="    ${entry%%|*}.vst3"$'\n'
-done
+for entry in $PRODUCTS; do LIST+="    ${entry%%|*}: ${entry#*|}"$'\n'; done
 
-EXPECT="$(<Docs/release-expectations.txt)"   # what changed for a user; edit it for each release
-SYNTHLIB_COMMIT="$(git -C ../SynthLib describe --always --dirty --abbrev=12)"
-ALLALIKE_COMMIT="$(git describe --always --dirty --abbrev=12)"
-STAGE="$WORK/AllAlike-$VERSION_CLEAN-windows"
+print "==> plug-ins for Windows (x64 + arm64): ${NAMES[*]}"
+# SYNTHLIB_RELEASE_BUILD: the weekly update check, as the Mac's builds have
+release_build env ALIKE_WIN_VERSION="$VERSION_CLEAN" SYNTHLIB_RELEASE_BUILD=1 tools/do-windows-plugin $NAMES
 
-echo "==> building for Windows (x64 + arm64): ${NAMES[*]}"
-
-# SYNTHLIB_RELEASE_BUILD: the weekly update check, as ./do-release gives the Mac builds
-if ! ALIKE_WIN_VERSION="$VERSION_CLEAN" SYNTHLIB_RELEASE_BUILD=1 tools/do-windows-plugin $NAMES >"$WORK/build.log" 2>&1; then
-    tail -20 "$WORK/build.log" >&2
-    echo "error: the Windows build failed (log above)." >&2
-    exit 1
-fi
-
-mkdir -p "$STAGE/Licences"
-
-# x64/<name>.vst3 and arm64/<name>.vst3: each a single file, the architecture's DLL itself (VST3's single-file form,
-# which hosts load as they do a bundle) - simpler to install than a folder. A bundle that ever carries more than its
-# DLLs (Resources, moduleinfo) would need the folder form back, so that stops the release.
+# Each a single file, the architecture's DLL itself (VST3's single-file form, which hosts load as they do a bundle):
+# simpler to install than a folder. A bundle that ever carries more than its DLLs would need the folder form back.
 for name in $NAMES; do
     bundle="$name/build/windows/$name.vst3"
 
     for extra in $bundle/Contents/*(N); do
-        if [[ ${extra:t} != *-win ]]; then
-            echo "error: $bundle carries ${extra:t}, which a single-file VST3 cannot - restore the folder form." >&2
-            exit 1
-        fi
+        [[ ${extra:t} == *-win ]] || release_error "$bundle carries ${extra:t}, which a single-file VST3 cannot - restore the folder form."
     done
 
     for pair in x64:x86_64-win arm64:arm64-win; do
-        folder=${pair%%:*}
-        arch=${pair#*:}
-
-        if [[ ! -f $bundle/Contents/$arch/$name.vst3 ]]; then
-            echo "error: $bundle has no $arch DLL." >&2
-            exit 1
-        fi
-        mkdir -p "$STAGE/$folder"
-        cp "$bundle/Contents/$arch/$name.vst3" "$STAGE/$folder/$name.vst3"
+        dll="$bundle/Contents/${pair#*:}/$name.vst3"
+        [[ -f $dll ]] || release_error "$bundle has no ${pair%%:*} DLL."
+        release_has_version "$dll"
+        mkdir -p "$RELEASE_DIR/${pair%%:*}"
+        cp "$dll" "$RELEASE_DIR/${pair%%:*}/"
     done
 done
 
-cp LICENSE "$STAGE/LICENSE.txt"
-cp "$FTL" "$STAGE/Licences/FreeType FTL.txt"
-cp "$VST3_LICENSE" "$STAGE/Licences/VST3 SDK LICENSE.txt"
+release_plugin_licences
+cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
-# CRLF, so Notepad on an older Windows shows it as lines
-cat <<EOF | sed 's/$/\r/' > "$STAGE/Read Me First.txt"
+release_read_me <<EOF
 AllAlike $VERSION_CLEAN for Windows
 Reproductions of synthesizers as VST3 plug-ins for 64-bit Windows 10 or later: Intel and AMD PCs, and Windows
 on ARM (Snapdragon PCs, Parallels on an Apple silicon Mac).
 
 $LIST
-$EXPECT
+$(<Docs/release-expectations.txt)
 
 WHICH FOLDER
 
@@ -211,7 +67,8 @@ INSTALLING
 
 Unpack the zip first (right-click it, Extract All...). Each of the two folders holds the same plug-ins:
 
-$VST3_LIST
+$(print -l "    "$^NAMES.vst3)
+
 Each one is a single FILE ending in .vst3. Copy the files you want into:
 
     C:\\Program Files\\Common Files\\VST3
@@ -232,7 +89,7 @@ SOUNDS
 Each synthesizer keeps its presets in %USERPROFILE%\\Library\\Application Support\\<plug-in>\\Presets.syx,
 as on the Mac, and they start empty.
 To fill them, use Import Presets in its Presets or File menu, with .syx or .mid files of the instrument's own sounds.
-No sounds ship with these plug-ins.
+No instrument's sounds ship with these plug-ins; PpgAlike has eight starter presets of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
 
 LICENCE
@@ -243,17 +100,7 @@ Portions of this software are copyright (C) The FreeType Project (www.freetype.o
 This software is based in part on the work of the FreeType Team. Its licence, and the VST3 SDK's, are in
 the Licences folder.
 
-Built from AllAlike $ALLALIKE_COMMIT with SynthLib $SYNTHLIB_COMMIT
+Built from AllAlike $(git describe --always --dirty --abbrev=12)
 EOF
-
-ZIP="$DIST/AllAlike-$VERSION_CLEAN-windows.zip"
-rm -f "$ZIP"
-( cd "$STAGE" && zip -qrX "$ZIP" . -x '*.DS_Store' )    # no enclosing folder: Extract All makes one
-echo "==> $ZIP"
-echo "    contains: x64/ and arm64/ (${#NAMES} plug-in bundles each), Read Me First.txt, LICENSE.txt, Licences/"
-
-if [[ -n $NEW_TAG && -z ${ALLALIKE_RELEASE_FROM_MAC:-} ]]; then
-    echo
-    echo "Once the .zip (and the Mac .dmg from ./do-release with the same argument) have been checked:"
-    echo "    git tag $NEW_TAG && git push origin $NEW_TAG"
-fi
+release_pack "x64/ and arm64/ (${#NAMES} plug-ins each), Read Me First.txt, LICENSE.txt, Licences/"
+release_tag_hint

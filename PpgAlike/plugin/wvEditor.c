@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "synthlibDefs.h"
+#include "synthlibUpdate.h"
 #include "synthlibVersion.h"
 #include "alertDialog.h"
 #include "buttonPress.h"
@@ -282,6 +283,15 @@ static void action_help(int index) {
                "Dials drag; Controls sets how. A double-click returns a dial to its default.");
 }
 
+static void update_tick(void) {
+    SYNTHLIB_UPDATE_TICK("PpgAlike", "chrispurusha/AllAlike");
+}
+
+static void action_check_for_updates(int index) {
+    (void)index;
+    synthlib_update_check_now();
+}
+
 static void action_about(int index) {
     (void)index;
     SYNTHLIB_APP_INIT();
@@ -298,7 +308,7 @@ static void action_panel_tab_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[4];
+    static tMenuItem items[5];
 
     items[0] = (tMenuItem){
         "The Panel...", (tRgb)RGB_GREY_3, action_help, 0, NULL, 0, 0.0, NULL
@@ -307,9 +317,12 @@ static void open_help_menu(tCoord anchor) {
         "The PANEL Tab...", (tRgb)RGB_GREY_3, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
     };
     items[2] = (tMenuItem){
-        "About PpgAlike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+        "Check for Updates...", (tRgb)RGB_GREY_3, action_check_for_updates, 0, NULL, 0, 0.0, NULL
     };
     items[3] = (tMenuItem){
+        "About PpgAlike...", (tRgb)RGB_GREY_3, action_about, 0, NULL, 0, 0.0, NULL
+    };
+    items[4] = (tMenuItem){
         NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
     };
     open_context_menu(anchor, items, 0, 0.0);
@@ -331,6 +344,7 @@ static const tSynthLibPanelUi gPanelUi   = {
     .pages       = kPages,
     .pageCount   = COUNT(kPages),
     .menuBar     = kMenuBar,
+    .tick        = update_tick,
     .front       = &gWvFrontPanel,
     .frontPage   = WV_FRONT_PAGE,
     .hooks       = {.drawBefore = draw_before, .press = press, .release = release, .key = slpb_key, .names = names, .units = units, .lit = lit},

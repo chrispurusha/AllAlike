@@ -19,7 +19,7 @@
 - Anti-alias Off exact at any host rate: render bank voices at 44.1 kHz and resample to the host, so products fold where the instrument folds them
 - The output stage's own response (-0.5 dB 3-9 kHz, -1.4 dB 20-21 kHz at the root pitch) - add with Anti-alias Off
 - Panel is the E5000's (11-16, uaParams §14). Still to come: Solo modes' differences, Glide, Chorus, the waveform's envelope overlay (still drawn from the hidden OneShot dials), filter and LFO sections; the waveform shows the struck note's zones (12-13, uaDraw §23) - next a pop-up to choose layers and zones, the EOS envelopes over the lanes, a play line per note
-- Remove OneShot's leftovers once nothing needs them: the sample player (uaVoice, uaCache), trim, effects, hidden params
+- Remove OneShot's leftovers once nothing needs them: the sample player (samplerVoice, samplerCache), trim, effects, hidden params
 - Envelopes: shape and level law BUILT 11-16 (uaBankVoice §5); still to do - the attack's exact curve (depends on the depth), the per-stage speeds for EOS banks, the amp-envelope depth per voice, filter and auxiliary envelopes
 - Emulator X voices: filter (on/off + cutoff) and tuning read 12-14 (SynthLib emuBank §11); still to do - its level and pan (`E5Am`), LFOs (`E5LF`) and cords (`E5Cd`, read but not played: Emulator X's amount law differs from the E4's), the cutoff law exactly; the factory banks hold only a default set of cords and LFOs, so a bank programmed in Emulator X itself is needed to settle them
 - Emulator X's envelope stages carry one unknown byte each (SynthLib emuBank §5) - check whether it is the EOS speed

@@ -20,7 +20,7 @@ Reset (the panel's button, or File > Reset Controls..., after a confirm) sends e
 `synthlib_plugin_param_edited()`, so the host records it as an edit like any other and can undo it. The sample stays.
 
 ## 4. The resampled copies
-The instance owns an osCache and its thread. That thread reads only the current sample: it marks it in `borrowed`,
+The instance owns an samplerCache and its thread. That thread reads only the current sample: it marks it in `borrowed`,
 then checks it is still current, and `free_acknowledged` never frees the marked one - so whichever comes first, the
 swap or the mark, the sample is not freed while it is read. Each block the audio thread asks for the root key's pitch
 when it changes (sample, direction, Tune, rate, Key Track), so with Key Track off the copy is usually ready before the
@@ -31,7 +31,7 @@ The multiple is Stretch, times Base BPM over the host's tempo with Sync on. The 
 transport each block and kept when the host stops sending one; 120 until it first does. The envelope's times are
 multiplied by the same amount (owner, 2026-11-11), so the envelope keeps its place against the sample. The look-ahead
 (§4) asks for a new copy when the sample, pitch, direction, rate, Protect or the Stretch, Sync or Base settings
-change - not when only the host's tempo does (osCache §8).
+change - not when only the host's tempo does (samplerCache §8).
 
 ## 6. Layers
 Four layers, each all a one-sample instance was: its own sample (with its own retire list, §1), its own settings and
@@ -73,16 +73,16 @@ with nothing saturating, a note sounds from frame 389 as with it off; with a lay
 Every parameter is read once a block, so automation takes effect from the next block. What a copy depends on - the
 sample, Reverse, Tune, Fine, Keys and Root (the step), the host's rate, Stretch, Sync, Base and Protect - is compared
 each block with what was last asked for, and a change asks for a new copy (§4): a sweep asks every block, the cache
-builds only the newest (osCache §6), and notes meanwhile play live, or stretched notes the nearest copy (osCache §8).
+builds only the newest (samplerCache §6), and notes meanwhile play live, or stretched notes the nearest copy (samplerCache §8).
 These are taken when a note starts: a sounding note keeps its pitch, stretch, Start, End and Delay. The envelope,
 Volume, Pan, the filter and saturation are read each block and shape sounding notes too, gliding where a step would
-click. A bounce builds what it needs before each note (osVoice §12), so it does not depend on how fast the cache is.
+click. A bounce builds what it needs before each note (samplerVoice §12), so it does not depend on how fast the cache is.
 
 ## 12. Tails (2026-12-03)
 Controls > Tails, for the whole instance and saved with the project (a flag beside Oversampling's in the state's
 flags byte; a project from before reads it Off). Off, a new sample in a layer ends what the old one was playing
 with a short fade (§1). On, every note the old sample is playing goes into its release instead, Gate or not
-(osVoice notes §14), and plays out under the new sample's notes. Each voice already holds its own sample and
+(samplerVoice notes §14), and plays out under the new sample's notes. Each voice already holds its own sample and
 resampled copy, and §1 keeps a replaced sample in memory until no voice plays it, so the old sample is freed once
 its last release ends. A note's release follows the layer's settings as they now are.
 
@@ -150,11 +150,28 @@ control, the Source or the rate changes - not Anti-alias or Precision, which the
 always runs oversampled. A render takes about half a second of one core for a second of sound, so a dial
 dragged on a Drum layer is heard a moment after it stops.
 
+### 20a. Its strikes
+A drum hit softer is not the same sound turned down, so a Drum layer holds more than one render: the sample itself is
+the whole strike (velocity 127), and its takes (SynthLib samplerSample notes §9) are strikes 16 apart below it, down to
+15. A 909 kick has three of each, because its noise never repeats (osDrum notes §11); the player never picks the
+same one twice running. A note plays the strike nearest its velocity, with its peak set between the peaks of the two
+strikes it lies between, so the level climbs without steps. The Velocity dial says how much of the note's velocity
+reaches the circuit; at 0% every note is the whole strike.
+
+Nothing is rendered until it is asked for: a note asks for the strikes it needs, and the loader makes one a pass, once
+the dials have been still a moment. Until then the whole strike stands in, turned down by the square root of how much
+less hard the note strikes. That is only near the real level, so a bounce of a drum that has not been played yet has
+its first few hits that way. A stretched layer plays the whole strike only. The MPC build has one variation.
+
 ## 21. Auditioning a preset
 With Play on Load on, a preset loaded from the panel (Load..., < Preset, Preset >) plays its stack once, like
 a sample stepped to. It cannot play at once: the preset's controls reach the layers through the host a block
 later, and a Body or Drum layer is then made on the loader's thread. So the request waits on the loader: a
 few passes for the edits to arrive, then the first pass in which nothing new was made.
+
+## 22. Levels
+What leaves the plug-in, after Volume, goes into SynthLib's tap (`meterView.h`), which the panel's scope and output meters
+read. A clip sets a flag the panel takes and holds for a moment, so the lamp can be seen.
 
 ## 23. Making, for the panel
 `making` is set on a layer for as long as the loader is rendering its Body or Drum sample, and cleared on every

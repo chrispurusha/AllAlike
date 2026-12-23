@@ -88,12 +88,12 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamEnv2Sustain,        "Env 2 Sustain",              "Sustain",  eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv2Release,        "Env 2 Release",              "Release",  eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv2Velocity,       "Env 2 Velocity",             "Vel",      eSynthLibUnitGeneric,   0.0,          127.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kSn2ParamEnv2Cutoff,         "Env 2 to Cutoff",            "Cutoff",   eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Attack,         "Env 3 Attack",               "Attack",   eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Decay,          "Env 3 Decay",                "Decay",    eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Sustain,        "Env 3 Sustain",              "Sustain",  eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Release,        "Env 3 Release",              "Release",  eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Velocity,       "Env 3 Velocity",             "Vel",      eSynthLibUnitGeneric,   0.0,          127.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kSn2ParamEnv2Cutoff,         "Env 2 to Cutoff",            "Cutoff",   eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamEnv3Cutoff,         "Env 3 to Cutoff",            "Cutoff",   eSynthLibUnitGeneric, -64.0,           63.0,                64.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseLevel,         "Noise Level",                "Noise",    eSynthLibUnitGeneric,   0.0,          127.0,                         0.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamNoiseSoften,        "Noise Soften",               "Soften",   eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
@@ -1170,7 +1170,7 @@ void sn2_controls_sound(const double * v, double tempo, tSn2Sound * sound) {
     sound->sameVoice         = (v[kSn2ParamSameNote] > 0.25) && !sound->piano && (v[kSn2ParamSameVoice] > 0.5);
     sound->mono              = v[kSn2ParamPolyMode] > 0.5;
     sound->fm13              = v[kSn2ParamFm13] > 0.5;       // sn2Voices notes §18
-    sound->oneShot           = v[kSn2ParamOneShot] > 0.5;    // sn2Envelope notes §9
+    sound->oneShot           = v[kSn2ParamOneShot] > 0.5;    // sn2Envelope notes §3
     sound->oscsAround        = v[kSn2ParamOscsBypass] > 0.5; // sn2Voices notes §20
 
     // sn2Voices notes §19

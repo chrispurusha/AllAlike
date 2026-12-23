@@ -31,7 +31,7 @@ Release dials show; the real release comes at the real note off. The original sa
 shaped by the envelope over it, and the envelope as a green line. Tune and Keys are not taken into account.
 
 ## 6. Start on the waveform
-A yellow line where the note starts - snapped as the voice snaps it, through the same `ua_voices_start_frame()` - with
+A yellow line where the note starts - snapped as the voice snaps it, through the same `sampler_voices_start_frame()` - with
 the part before it dim and the envelope starting there. Gate's nominal note off is halfway from the start to the end.
 The controls are 50 units wide so that PITCH, PLAY and OUTPUT (eleven controls) fit one row.
 
@@ -45,7 +45,7 @@ are laid over it in played order.
 the file browser lays itself out below the menu bar with all its rows.
 
 ## 9. Protect on the waveform
-A purple line where the protected part ends, while stretching - snapped, as the copy is built (uaVoice §11). The waveform and the envelope over it are not redrawn
+A purple line where the protected part ends, while stretching - snapped, as the copy is built (samplerVoice §11). The waveform and the envelope over it are not redrawn
 stretched: the envelope's times stretch with the sample, so the picture is the same.
 
 ## 10. Double-click a dial
@@ -144,7 +144,7 @@ two strips, left over right, each with its own zero line - in a lane and in a lo
 two channels averaged, which hid one-sided or out-of-phase material.
 
 ## 25. The playhead (owner 2026-12-15)
-A white line where the newest note still sounding is - on the waveform for a sample alone (uaVoice notes §15), and
+A white line where the newest note still sounding is - on the waveform for a sample alone (samplerVoice notes §15), and
 on each bank lane for the newest note playing that lane's sample (uaBankVoice notes §30) - so a loop can be watched
 going round. It is the audio thread's place after its last block, read each frame.
 

@@ -6,9 +6,16 @@ This source is temporary scaffold inherited from an AllAlike instrument template
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
+## §2 Lowering the voice limit
+Voices above the new limit are released, not cut.
+
 ## §3
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+
+## §4 Sub-blocks
+Cutoff, resonance and the LFOs' positions move once every 32 samples, the same for every voice; keyfollow and the
+envelopes are added in each voice.
 
 ## §5
 
@@ -49,6 +56,9 @@ It was added on top of the instrument's key tracking (§23), so every program tr
 Intensity -50 below key 60, was silent at C2 where the reference plays at -35 dB. The reference's cutoff words (DSP2
 C73, C93) at keys 36-72 are §23's law alone, with the resonance's lift. The parameter stays, unused, for its id.
 
+## §10 Velocity
+Template law: at 64 velocity does nothing; above it a cubic curve comes in, below it the same curve turned over.
+
 ## §11 The noise (2026-12-22)
 Every OSC Set's program opens with the same generator, x = 5 x + 1 in 32 bits, once a sample; the Noise LPF (§32)
 follows it. It is not white: neighbouring samples agree by a fifth, so it has 1.8 dB more at the bottom and 1.8 dB less at
@@ -66,6 +76,10 @@ A glide starts from the pitch the voice had reached, mid-glide or not, so it mus
 new note. Both note paths used to set the note first, which made every glide start from where it was going: once a
 voice had played, neither the Glide section nor the program's portamento glided at all. Sn2Alike and Nl3Alike had
 already been put in this order.
+
+## §13 Mono
+The one voice moves to the new note. The envelopes restart when it was silent, or when the trigger says so; otherwise
+only the pitch moves, by the glide (§12a).
 
 ## §14 Output Level
 The program's Output Level (0-127) scales the voice linearly, Level / 76.14 against the level that plays at unity

@@ -23,7 +23,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "uaSample.h"
+#include "samplerSample.h"
 #include "emuBank.h"
 #include "synthlibPanelUi.h"
 
@@ -41,7 +41,7 @@ typedef struct {
 // notes §14: each for one layer, 0..UA_LAYERS-1
 typedef struct {
     bool (*load)(void * user, int layer, const char * path, char * error, size_t errorLength); // a sample chosen
-    const tUaSample * (*sample)(void * user, int layer);                                       // the one loaded, or NULL; main thread
+    const tSamplerSample * (*sample)(void * user, int layer);                                  // the one loaded, or NULL; main thread
     const char * (*path)(void * user, int layer);                                              // its path, kept even when the file could not be read
     void (*audition)(void * user, int layer, bool stack);                                      // at its root key: that layer alone, or every layer the key reaches
     void (*reset)(void * user, int layer);                                                     // every control to its default, through the host

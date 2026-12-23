@@ -15,7 +15,7 @@ FreeType is dual-licensed FTL or GPLv2, and this project takes the **FTL** optio
 the FTL "is compatible to the GNU General Public License version 3, but not version 2".
 
 **Binary redistribution obligation (FTL §2):** the distribution's documentation must say the software is based in
-part on the work of the FreeType Team. `do-release` writes that into the `.dmg`'s `Read Me First.txt`, copies
+part on the work of the FreeType Team. AllAlike's `do-release` writes that into the `.dmg`'s `Read Me First.txt`, copies
 `FTL.TXT` into its `Licences/` folder, and stops if the file is missing. The panel draws its text with it.
 
 ## VST3 SDK - interface headers and IID definitions (statically linked)
@@ -26,8 +26,8 @@ part on the work of the FreeType Team. `do-release` writes that into the `.dmg`'
 `funknown.cpp`, `coreiids.cpp`, `vstinitiids.cpp`, `commoniids.cpp`, `ustring.cpp`, `conststringtable.cpp` and the
 `pluginterfaces/` headers; no CMake, no VSTGUI, no `public.sdk` helper classes.
 
-**Binary redistribution obligation (MIT):** the copyright and permission notice travels with the binary - `do-release`
-copies the SDK's `LICENSE.txt` into the `.dmg`'s `Licences/` folder.
+**Binary redistribution obligation (MIT):** the copyright and permission notice travels with the binary - AllAlike's
+`do-release` copies the SDK's `LICENSE.txt` into the `.dmg`'s `Licences/` folder.
 
 ## Not in the binary
 

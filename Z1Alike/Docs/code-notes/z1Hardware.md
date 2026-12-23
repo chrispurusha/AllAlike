@@ -1,18 +1,16 @@
 # z1Hardware.c notes
 
-The link to a Korg Z1 over MIDI, on macOS (CoreMIDI). `z1HardwareWin.c` is the Windows build's inert counterpart
-until that build has a MIDI layer. Every message is from the Z1's published MIDI implementation.
+The link to a Korg Z1 over SynthLib's `hardwareLink`; here are only the
+instrument's own messages. Every message is from the Z1's published MIDI implementation.
 
 ## §1 One instance owns the instrument
-Link takes an exclusive `flock()` on `hardware.lock` beside the presets, so two instances with Link on cannot both
-send their sound to the same Z1. The one that does not get it shows Link as busy, and sends the whole sound as soon as
-the lock comes free.
+One instance on the machine: SynthLib hardwareLink notes §2.
 
 ## §2 Sending the sound
 The sound goes as the Z1's current-program dump (`F0 42 3g 46 40 01`, 576 bytes packed seven to eight, `F7`). That is
 the same form a Single already has (z1Patch notes §1), so the message is the Single itself with `g`, the Z1's global MIDI
 channel, put into its third byte. The Z1 takes it into its edit buffer, so no stored program can change; the Z1 answers
-with Data Load Completed, which nothing waits for. A Z1 program is one message, so the extension send does nothing.
+with Data Load Completed, which nothing waits for. A Z1 program is one message.
 
 The panel's Channel is that global channel (1-16): the channel the Z1 plays on and the one every Korg SysEx message
 is addressed to, so one setting serves both, as for the Pulse 2 and the Voyager. The notes themselves go to the Z1
@@ -30,6 +28,6 @@ Z1.
 ## §4 Identifying the instrument
 Choosing a MIDI output in the menu sends the universal identity request to every device on that port. The Z1 answers
 `F0 7E 0g 06 02 42 46 ...`, which carries its global channel `g`. The panel's sync (about thirty times a second) polls
-`z1_hardware_identified()`, which answers the channel once when it has come and -1 while there is none or after it has
+`hardware_link_identified()`, which answers the channel once when it has come and -1 while there is none or after it has
 been taken; the channel is then written to the Channel setting and the host told, so the setting follows the
 instrument rather than being typed in.

@@ -1,19 +1,17 @@
 # prophHardware.c notes
 
-The link to a Korg Prophecy over MIDI, on macOS (CoreMIDI). `prophHardwareWin.c` is the Windows build's inert
-counterpart until that build has a MIDI layer. Every message is from the Prophecy's MIDI implementation, the same
+The link to a Korg Prophecy over SynthLib's `hardwareLink`; here are only the
+instrument's own messages. Every message is from the Prophecy's MIDI implementation, the same
 Korg SysEx forms the Z1 uses with the Prophecy's model number, 41.
 
 ## §1 One instance owns the instrument
-Link takes an exclusive `flock()` on `hardware.lock` beside the presets, so two instances with Link on cannot both
-send their sound to the same Prophecy. The one that does not get it shows Link as busy, and sends the whole sound as
-soon as the lock comes free.
+One instance on the machine: SynthLib hardwareLink notes §2.
 
 ## §2 Sending the sound
 The sound goes as the Prophecy's current-program dump (`F0 42 3g 41 40 01`, the program packed seven to eight, `F7`).
 That is the form a Single already has (prophPatch notes §1), so the message is the Single itself with `g`, the
 Prophecy's global MIDI channel, put into its third byte. The Prophecy takes it into its edit buffer, so no stored
-program can change. A Prophecy program is one message, so the extension send does nothing.
+program can change. A Prophecy program is one message.
 
 The panel's Channel is that global channel (1-16): the channel the Prophecy plays on and the one every Korg SysEx
 message is addressed to, so one setting serves both. The notes themselves go to the Prophecy from the host, so its
@@ -32,7 +30,7 @@ Nothing is written to the Prophecy.
 ## §4 Identifying the instrument
 Choosing a MIDI output in the menu sends the universal identity request to every device on that port. The Prophecy
 answers `F0 7E 0g 06 02 42 41 ...`, which carries its global channel `g`. The panel's sync polls
-`proph_hardware_identified()`, which answers the channel once when it has come and -1 while there is none or after it
+`hardware_link_identified()`, which answers the channel once when it has come and -1 while there is none or after it
 has been taken; the channel is then written to the Channel setting and the host told.
 
 ## §5 CC In: the instrument's panel moves the plug-in (2026-12-21)

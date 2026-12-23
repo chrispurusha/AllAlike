@@ -18,7 +18,7 @@ Nearly every curve is a shaper with no memory, then a delay of 26 samples, then 
 - Bit Reducer and its older form round to a step. The newer step doubles every 12 steps of Intensity up to 64 and every 24 above it.
 - Treble Booster tilts the signal ahead of the shaper, cutting lows and lifting highs; High Cut is a two-pole low pass after it, its corner an octave lower every 21 steps.
 - The Rate Reducers are a sample and hold. The older hold doubles every 23 steps, the newer every 12. Neither reducer takes Treble Booster or High Cut, and neither goes through the delay and high-pass.
-- Low Pass and High Pass are first-order filters with the corner moved by Intensity.
+- Low Pass and High Pass are the one-pole of tiTone notes §1 at place 1 - Intensity/128 and Intensity/128.
 - At a low Intensity, where the signal has not reached the curve, some curves run straight through.
 - The Overdrives are a chain of their own, in §2b.
 - The Rate Reducers pass no DC: a hold landing on the same point of each cycle gives silence, not a constant.
@@ -121,11 +121,11 @@ Measure long times with a held note: the reference stops processing about 0.4 s 
 later never comes out and looks like a limit that is not there (2026-11-12).
 
 ## 9. Reverb
-A tank of tapped delays and allpasses in one ring of 16382 words, run at half the sample rate, each Type its own list of read offsets. These lists are the one table here: their entries must sum exactly for the read points to keep their places, so scaling them does not work. Two values drive it: one from Time, scaled by the room, and one from Damping; the other coefficients follow them with simple limits. Send follows Delay's law; Predelay is §9a. Color and the Feedback modes are §9b. The tank's slow modulation is not built.
+A tank of tapped delays and allpasses in one ring of 16382 words, run at half the sample rate, each Type its own list of read offsets. These lists are the one table here: their entries must sum exactly for the read points to keep their places, so scaling them does not work. Two values drive it: one from Time, scaled by the room, and one from Damping; the other coefficients follow them with simple limits. Send follows Delay's law; Predelay is §9a. Color and the Feedback modes are §9b. It counts samples, at half the rate whatever the rate is, so at 88.2 and 96 kHz the room is half the size and its reflections come twice as soon, as on the instrument. The modulation is §9c, Time and Damping §9d.
 
 ## 9b. Reverb Color and the Feedback modes
 The pre-delay is a loop, at the tank's half rate, with Color inside it. Color is Delay Colour's filter and law (§25a):
-a bilinear one-pole, low pass below 64, high pass above, nothing at 64, its corner worked out at the tank's rate. With
+a bilinear one-pole, low pass below 64, high pass above, nothing at 64, its place moved by 3/32 for the half rate (tiTone notes §1). With
 d the pre-delay's output and k the feedback:
 
 - **Reverb** and **Feedback 1**: the tank takes Color(d); the line takes the input minus k x Color(d).
@@ -139,6 +139,18 @@ Feedback 16-127; the level with Feedback within about 1 dB at Time 32-127, Dampi
 within about 1 dB at Colour 16-127 in octave bands, 3 dB at Colour 0. Plain Reverb's spectrum moved closer too (mean
 error at Colour 127 from 2.9 to 1.8 dB); a dip at 400-800 Hz that does not depend on Color is the tank's.
 
+## 9c. The tank's modulation
+One read point of the tank moves: a triangle, once a tank sample, goes 1678/2^23 of the way from -1 to 1, and the point
+reads up to ten words further back at either end. A cycle is about 10000 tank samples, 0.42 s at 48 kHz.
+
+## 9d. Time and Damping
+Each dial is dial/128, 127 counting as 1. Time goes through the room's own curve of nine even steps, is squared and
+raised by 129/128: the feedback g. Damping is turned over, bent through 0, 1/16, 1/4, 1/2, 1 at quarter steps, taken
+through the same room curve, x 127/128 + 4/128: the share that passes the damping filter. The two diffusers follow g:
+0.4 + 0.75 g held in 0.45..0.62 and 0.25 + 0.55 g held in 0.3..0.48. With these and the fixed half rate, noise through
+the four rooms is within 1.5-2.5 dB rms of the instrument at 44.1 to 96 kHz (about 7 at 88.2 kHz before), at the same
+level, and each reflection lands on the instrument's sample.
+
 ## 9a. Reverb Predelay and Clock
 Predelay is 5.461 ms a step (256 samples at 46.875 kHz), up to 502 ms at 92. Reverb Clock replaces the dial with a
 note value at the host's tempo - Delay Clock's list (§11), but at the tempo as it is, without the delay's 0.9816 -
@@ -150,13 +162,13 @@ and Clock did nothing). A short note is no use for the long values: the referenc
 after its voices end, so a later arrival never comes out.
 
 ## 10. Sample rates
-Nothing is resampled: the engine runs at the host's rate. The tables stay as they are and values are scaled to hold their hertz and seconds, as checked at 44.1 kHz against 48 kHz. The Reverb tank counts samples, so above 50 kHz it runs at a quarter of the rate to keep its decay. Speaker Cabinet and Stereo Widener were measured at 48 kHz, so their coefficients are moved to the running rate by an allpass substitution in z^-1, which keeps the response in hertz.
+Nothing is resampled: the engine runs at the host's rate. The tables stay as they are and values are scaled to hold their hertz and seconds, as checked at 44.1 kHz against 48 kHz. Two things count samples, as the instrument's do, and so shrink as the rate rises: the Reverb tank (§9) and the Vintage chorus (§26f). The one-poles move their place on a fixed grid (tiTone notes §1). Speaker Cabinet and Stereo Widener were measured at 48 kHz, so their coefficients are moved to the running rate by an allpass substitution in z^-1, which keeps the response in hertz.
 
 ## 11. Delay Clock
 A Delay Clock division replaces the Time dial. It is a fraction of a whole note at exactly the host's tempo (2026-12-22, five tempos from 70 to 180 BPM, within 0.03%; an earlier 0.9816, and times that wandered with tempo, came from how those renders were clocked). A time longer than 32704 samples at 44.1 or 48 kHz is halved until it fits, so 1/2 can play as 1/4: 101 BPM halves 5/16 and 102 does not.
 
 ## 12. Distortion High Pass
-A bilinear one pole: the corner is 711 Hz at Amount 64 and six times higher for every 32 steps, up to 22.6 kHz. Measured at 48 kHz, and held in proportion to the rate.
+tiTone notes §1. Until 2026-12-23 a corner of 711 Hz at Amount 64, six times higher every 32 steps, fitted at 48 kHz.
 
 ## 13. Chorus
 A Single older than format 11 has no Chorus Type; the upgrade sets it to Classic (tiUpgrade notes), so Mix alone turns it on.
@@ -171,7 +183,7 @@ larger host blocks. Reading the line between samples cannot hide a jump in the d
 ## 14. Phaser sweep
 Once every 64 samples both sides' coefficients are worked out afresh. The sweep is a triangle u from 1 down to 0 and back, at the Chorus's rate (§13), starting at the top. With F = Frequency/128 and D = Depth/128 the place is F + u (1 - F) D: Depth sweeps from the Frequency up towards the top, by a share of what is left above it. The right side stands 2/128 higher.
 
-The place, plus 0.00825, reads a grid of 32 columns, three to the octave from 18.52 Hz (column k at 18.52 x 2^(k/3) Hz, the last held at 21.6 kHz): column 2 + 29 x place, taken to 1/256 of a column. Each column holds the centre's cosine and, for each of seven rows, the allpass's a2 = (1 - t/Q + t^2)/(1 + t/Q + t^2), t = tan(pi f/rate); 1/Q down the rows is 11, 7, 3, 1, -4, -9, -14 dB. Spread picks the row, 5 (1 - Spread/128): Spread 0 gives the narrowest notches, 127 the widest. Both are read between neighbouring columns and rows in a straight line, and the section is a2 x + a1 x1 + x2 - a1 y1 - a2 y2 with a1 = -cos (1 + a2). The grid's frequencies are in hertz, so the notches stand where the instrument's do at any sample rate. Spread was thought to space the stages apart; it does not - every section shares the same coefficients.
+The place, moved for the rate as tiTone notes §1 says, reads a grid of 32 columns, three to the octave from 18.52 Hz (column k at 18.52 x 2^(k/3) Hz, the last held at 21.6 kHz): column 2 + 29 x place, taken to 1/256 of a column. Each column holds the centre's cosine and, for each of seven rows, the allpass's a2 = (1 - t/Q + t^2)/(1 + t/Q + t^2), t = tan(pi f/rate); 1/Q down the rows is 11, 7, 3, 1, -4, -9, -14 dB. Spread picks the row, 5 (1 - Spread/128): Spread 0 gives the narrowest notches, 127 the widest. Both are read between neighbouring columns and rows in a straight line, and the section is a2 x + a1 x1 + x2 - a1 y1 - a2 y2 with a1 = -cos (1 + a2). The grid's frequencies are in hertz, so the notches stand where the instrument's do at any sample rate. Spread was thought to space the stages apart; it does not - every section shares the same coefficients.
 
 ## 15. Reset
 `ti_effects_reset` empties every line and filter, as a new instance has them, and keeps the rate, the tempo and the plug-in's Delay and Reverb switches. The plug-in calls it on the audio thread when a sound loads (tiPlugin §12).
@@ -198,9 +210,8 @@ been rounded down (2026-11-09).
 
 ## 25a. Delay Colour
 A bilinear one-pole on what goes into the line (the input with the feedback), so every repeat is coloured again: a low
-pass below 64, a high pass above, nothing at 64. The corner sits on the digital filters' third-octave points (19.7 Hz
-x 2^(p/3)): with x = 2 (0.75 Colour / 128 - 0.375), p = 31 (x + 1) for the low pass and 31 x for the high pass, half a
-point added (fitted at 44.1 kHz) - about 133 Hz at 0, 1.9 kHz at 32, 320 Hz at 96 and 4.4 kHz at 127. Against reference
+pass below 64, a high pass above, nothing at 64. The filter is tiTone notes §1's,
+at place x + 1 for the low pass and x for the high pass, x = 2 (0.75 Colour / 128 - 0.375) - about 133 Hz at 0, 1.9 kHz at 32, 320 Hz at 96 and 4.4 kHz at 127. Against reference
 renders, octave bands of a saw's echo against Colour 64: within about 1 dB from 125 Hz to 8 kHz at 0, 32 and 96 (at 0
 the reference levels off near -29 dB above 4 kHz where ours keeps falling); at 127 the lowest band is 9 dB short.
 
@@ -260,3 +271,8 @@ steps of 40 microseconds.
 The instrument's own sound just before its chorus, played through these at 44.1 kHz and compared with its sound just after,
 sixteen settings: the difference is 57 to 64 dB down for Vintage, 39 to 47 Hyper, 50 to 68 Air, 32 to 75 Vibrato, 26 to 43
 Rotary. 44.1 to 192 kHz, any block size and moving dials: nothing unbounded, no clicks. 555 factory Singles unchanged.
+
+### 26f. Vintage counts samples
+Vintage's delays are a number of samples whatever the rate - 134 at Distance 0, at 44.1 to 96 kHz alike - so it is
+half as deep in time at 96 kHz. The other types keep their delays in seconds. Checked by tracking the delay on noise,
+Distance 0, 60 and 127 (2026-12-23).

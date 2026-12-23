@@ -23,7 +23,7 @@
 #include "uaBankVoice.h"
 #include "uaEmuInterp.h"
 #include "uaEosEnv.h"
-#include "uaResample.h"
+#include "samplerResample.h"
 
 #define OUTPUT_SMOOTH_S       (0.005)
 #define OUTPUT_CHUNK          (64)
@@ -33,23 +33,23 @@
 #define DEST_VOLUME           (64)
 #define DEST_PAN              (65)
 #define SOURCE_DC             (160)
-#define VOLUME_BASE_WORD      (4096 + 64)                           // notes §18: 0 dB, 4 steps above full
+#define VOLUME_BASE_WORD      (4096 + 64)                                // notes §18: 0 dB, 4 steps above full
 #define VOLUME_DB_PER_STEP    (0.386)
-#define CHORUS_VOLUME         (0x80)                                // notes §31
-#define CHIP_UNITY            (16384.0)                             // notes §31: the pitch word of a sample at its own rate
+#define CHORUS_VOLUME         (0x80)                                     // notes §31
+#define CHIP_UNITY            (16384.0)                                  // notes §31: the pitch word of a sample at its own rate
 #define INSTRUMENT_RATE       (44100.0)
-#define KEY_FADE_POWER        (2.2)                                 // notes §34
+#define KEY_FADE_POWER        (2.2)                                      // notes §34
 #define CORD_FADE_POWER       (2.5)
-#define GLIDE_OCTAVE          (13107.0)                             // notes §35
+#define GLIDE_OCTAVE          (13107.0)                                  // notes §35
 #define STEAL_FADE_S          (0.003)
-#define GATHER_HALF           ((int64_t)(UA_RESAMPLE_HALF * 4) + 2) // the widest kernel's reach, 1 / its narrowest cutoff
+#define GATHER_HALF           ((int64_t)(SAMPLER_RESAMPLE_HALF * 4) + 2) // the widest kernel's reach, 1 / its narrowest cutoff
 #define GATHER_SIZE           ((2 * GATHER_HALF) + 1)
 
 void ua_bank_voices_init(tUaBankVoices * v, double hostRate) {
     memset(v, 0, sizeof(*v));
     v->hostRate = hostRate;
     v->lastNote = -1;
-    ua_resample_init();
+    sampler_resample_init();
     ua_emu_init();
 }
 
@@ -619,7 +619,7 @@ static void filter_tick(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay *
 
     if (pitch != voice->pitch) {
         voice->pitch  = pitch;
-        voice->cutoff = ua_resample_cutoff(voice->step * pitch);
+        voice->cutoff = sampler_resample_cutoff(voice->step * pitch);
         voice->emu    = play->antiAlias ? -1 : ua_emu_setting(voice->step * pitch, v->hostRate);
     }
     chorus_tick(v, voice);
@@ -808,8 +808,8 @@ static void start_zones(tUaBankVoices * v, const tEmuPreset * preset, const tUaE
         }
         end_solo(v, preset, zone);
         tUaBankVoice *   voice = take_voice(v, play, note);
-        int              root  = play->loose ? play->rootKey : zone->rootNote;
-        double           semis = ((play->nonTranspose || (!play->loose && zone->start.fixedPitch)) ? 0.0 : (double)note - root) + play->tune + (play->loose ? 0.0 : zone->tune);   // an E4B zone's own tuning
+        int              root  = play->loose ? play->sample.rootKey : zone->rootNote;
+        double           semis = ((play->nonTranspose || (!play->loose && zone->start.fixedPitch)) ? 0.0 : (double)note - root) + play->sample.tune + (play->loose ? 0.0 : zone->tune);   // an E4B zone's own tuning
         double           step  = (zone->sample->rate / v->hostRate) * pow(2.0, semis / 12.0);
         double           was   = voice->active ? voice->env.gain : 0.0;
 
@@ -818,9 +818,9 @@ static void start_zones(tUaBankVoices * v, const tEmuPreset * preset, const tUaE
             .preset   = preset,
             .sample   = zone->sample,
             .step     = step,
-            .cutoff   = ua_resample_cutoff(step),
+            .cutoff   = sampler_resample_cutoff(step),
             .emu      = play->antiAlias ? -1 : ua_emu_setting(step, v->hostRate),
-            .level    = (1.0 - play->velocity) + (play->velocity * velocity),
+            .level    = (1.0 - play->sample.velocity) + (play->sample.velocity * velocity),
             .panL     = pan_gain(zone, false),
             .panR     = pan_gain(zone, true),
             .oneShot  = !play->loose && (zone->oneShot || release),   // notes §13: a release zone plays to its end
@@ -901,14 +901,14 @@ static int64_t looped_index(const tEmuSample * s, bool looping, int64_t i) {
 
 // source frames the voice's interpolator reaches either side of its position
 static double tail(const tUaBankVoice * voice) {
-    return (voice->emu >= 0) ? ua_emu_tail(voice->emu) : ua_resample_tail(voice->cutoff);
+    return (voice->emu >= 0) ? ua_emu_tail(voice->emu) : sampler_resample_tail(voice->cutoff);
 }
 
 static void interpolate(const tUaBankVoice * voice, const float * left, const float * right, uint32_t frames, double position, float * l, float * r) {
     if (voice->emu >= 0) {
         ua_emu_read2(left, right, frames, position, voice->emu, l, r);
     } else {
-        ua_resample_read2(left, right, frames, position, voice->cutoff, l, r);
+        sampler_resample_read2(left, right, frames, position, voice->cutoff, l, r);
     }
 }
 
@@ -950,9 +950,9 @@ static void advance(const tEmuSample * s, double step, double * position, bool *
 
 // notes §27: Tune, Fine, Root Key and Non-Transpose followed while the note sounds
 static double semitones(const tUaBankVoice * voice, const tUaPlay * play) {
-    int root = play->loose ? play->rootKey : voice->zoneRoot;
+    int root = play->loose ? play->sample.rootKey : voice->zoneRoot;
 
-    return ((play->nonTranspose || (!play->loose && voice->stored->start.fixedPitch)) ? 0.0 : (double)voice->note - root) + play->tune + voice->zoneTune;
+    return ((play->nonTranspose || (!play->loose && voice->stored->start.fixedPitch)) ? 0.0 : (double)voice->note - root) + play->sample.tune + voice->zoneTune;
 }
 
 static void follow_pitch(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay * play) {
@@ -965,7 +965,7 @@ static void follow_pitch(tUaBankVoices * v, tUaBankVoice * voice, const tUaPlay 
     voice->semisNow = semis;
     voice->step     = voice->baseStep * pow(2.0, (semis - voice->semis) / 12.0);
     step            = voice->step * (voice->eos ? voice->pitch : 1.0);
-    voice->cutoff   = ua_resample_cutoff(step);
+    voice->cutoff   = sampler_resample_cutoff(step);
     voice->emu      = play->antiAlias ? -1 : ua_emu_setting(step, v->hostRate);
 }
 
@@ -1011,9 +1011,9 @@ double ua_bank_voices_playhead(const tUaBankVoices * v, const tEmuSample * sampl
 }
 
 void ua_bank_voices_render(tUaBankVoices * v, const tUaPlay * play, float * left, float * right, uint32_t frames) {
-    double angle   = (play->pan + 1.0) * 0.25 * M_PI;
-    double targetL = cos(angle) * M_SQRT2 * play->gain;
-    double targetR = sin(angle) * M_SQRT2 * play->gain;
+    double angle   = (play->sample.pan + 1.0) * 0.25 * M_PI;
+    double targetL = cos(angle) * M_SQRT2 * play->sample.gain;
+    double targetR = sin(angle) * M_SQRT2 * play->sample.gain;
     double dt      = 1.0 / v->hostRate;
     double k       = 1.0 - exp(-dt / OUTPUT_SMOOTH_S);
     float  gainL[OUTPUT_CHUNK], gainR[OUTPUT_CHUNK];

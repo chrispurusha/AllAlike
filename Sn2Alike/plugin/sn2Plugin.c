@@ -38,8 +38,9 @@
 #include "sn2Params.h"
 #include "sn2Patch.h"
 #include "synthlibCcIn.h"
-#include "sn2Prefs.h"
 #include "sn2Hardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
 #include "sn2Effects.h"
 #include "sn2Voices.h"
@@ -121,19 +122,17 @@ typedef struct {
     uint8_t            base[SN2_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;              // its place in that file
-    int                preset;                  // 1..sn2_presets_count(), 0 none
+    int                preset;                  // from 1, 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
     double             clipUntil;
     // notes §14: the link to the instrument
-    int                hwLock;
-    bool               hwSent, hwExtensionDue;
-    double             hwSentAt;
+    tHardwareSender    hw;           // the link to the instrument, hardwareLink notes §3
     uint8_t            hwDevice;
-    uint8_t            hwLast[SN2_SINGLE_LENGTH];
     _Atomic bool       startPreset;  // notes: a new instance plays A000
     _Atomic int        wantPreset;   // a program change waiting for the fade
+    _Atomic uint32_t   edits;        // notes §28: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tSn2Voices         tailVoices;   // notes §18: the last sound, playing out beside the new one
     tSn2Effects        tailEffects;
@@ -174,9 +173,9 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
         t->values[i] = gSn2Params[i].defaultNormalized;
     }
 
-    t->hwLock      = -1;
+    t->hw.lock     = -1;
     synthlib_swap_fade_init(&t->fade);
-    sn2_presets_refresh();
+    preset_banks_refresh(sn2_presets());
     t->startPreset = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
@@ -196,7 +195,9 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     synthlib_tap_init(&t->tapOutput, t->hostRate);
     sn2_voices_set_limit(&t->voices, voice_limit(t));
 #ifndef SYNTHLIB_NO_EDITOR
-    sn2_prefs_init();
+    sn2_hardware_init();
+    synthlib_panel_ui_prefs_init("Sn2Alike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("hardwarePort", NULL);
 #endif
     synthlib_log_line("created - Sn2Alike %s", SN2_VERSION_STRING);
     return t;
@@ -205,7 +206,7 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
 static void sn2_destroy(void * inst) {
     sn2_voices_free(&((tSn2Plugin *)inst)->voices);
     sn2_voices_free(&((tSn2Plugin *)inst)->tailVoices);
-    sn2_hardware_release(&((tSn2Plugin *)inst)->hwLock);
+    hardware_link_release(&((tSn2Plugin *)inst)->hw.lock);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resampler);
     synthlib_resample_free(&((tSn2Plugin *)inst)->resamplerR);
     synthlib_input_free(&((tSn2Plugin *)inst)->input);
@@ -744,8 +745,9 @@ static void play(tSn2Plugin * t, const tSn2Sound * sound, const tSn2Event * e) {
 // notes §19: the host's audio up to a frame, the arpeggiator's notes at theirs
 static void advance(tSn2Plugin * t, const tSn2Sound * sound, float * left, float * right, uint32_t * done, uint32_t to, double gain) {
     tSn2ArpEvent    events[SN2_ARP_EVENTS];
-    tSn2ArpSettings s = arp_settings(t);
-    uint32_t        n = 0;
+    tSn2ArpSettings s     = arp_settings(t);
+    uint32_t        start = *done;   // what the arpeggiator counts its frames from
+    uint32_t        n     = 0;
 
     if (to <= *done) {
         return;
@@ -756,7 +758,7 @@ static void advance(tSn2Plugin * t, const tSn2Sound * sound, float * left, float
     }
 
     for (uint32_t i = 0; i <= n; i++) {
-        uint32_t at = (i < n) ? (*done + events[i].frame) : to;
+        uint32_t at = (i < n) ? (start + events[i].frame) : to;
 
         if (at > *done) {
             render_host(t, sound, left + *done, (right != NULL) ? (right + *done) : NULL, at - *done, gain);
@@ -807,13 +809,16 @@ static void sn2_load_single(void * user, const uint8_t * single, const char * pa
 
 // A new instance plays A000, first audio block or first editor frame; with no presets it stays on Init
 static void take_start_preset(tSn2Plugin * t) {
-    if (atomic_exchange(&t->startPreset, false) && (sn2_presets_single(1)[0] == 0xF0)) {
-        sn2_load_single(t, sn2_presets_single(1), "", 0, 1);
+    uint8_t single[SN2_SINGLE_LENGTH];
+
+    if (atomic_exchange(&t->startPreset, false) && preset_banks_copy(sn2_presets(), 1, single)) {
+        sn2_load_single(t, single, "", 0, 1);
     }
 }
 
 static void take_program_change(tSn2Plugin * t) {
-    int number = atomic_load(&t->wantPreset);
+    uint8_t single[SN2_SINGLE_LENGTH];
+    int     number = atomic_load(&t->wantPreset);
 
     if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
@@ -821,8 +826,32 @@ static void take_program_change(tSn2Plugin * t) {
         if (tails(t)) {
             tail_take(t);   // notes §18: this is the audio thread, so at once
         }
-        sn2_load_single(t, sn2_presets_single(number), "", 0, number);
+
+        if (preset_banks_copy(sn2_presets(), number, single)) {
+            sn2_load_single(t, single, "", 0, number);
+        }
         synthlib_swap_fade_end(&t->fade);
+    }
+}
+
+// notes §28
+#define EDIT_LIMIT         (1u)
+#define EDIT_ARITHMETIC    (2u)
+#define EDIT_CLEAN         (4u)
+
+static void take_edits(tSn2Plugin * t) {
+    uint32_t edits = atomic_exchange(&t->edits, 0u);
+
+    if ((edits & EDIT_LIMIT) != 0u) {
+        sn2_voices_set_limit(&t->voices, voice_limit(t));
+    }
+
+    if ((edits & EDIT_CLEAN) != 0u) {
+        sn2_voices_set_clean(&t->voices, t->values[kSn2ParamAntiAlias] >= 0.5);   // voices notes §17
+    }
+
+    if ((edits & EDIT_ARITHMETIC) != 0u) {
+        sn2_voices_set_fixed(&t->voices, fixed_maths(t->values[kSn2ParamArithmetic]));   // sn2Twin notes §9
     }
 }
 
@@ -830,6 +859,7 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
                         uint32_t frames, const tSynthLibTransport * transport) {
     tSn2Plugin * t      = (tSn2Plugin *)inst;
 
+    take_edits(t);
     take_start_preset(t);
     take_program_change(t);
 
@@ -934,11 +964,11 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kSn2ParamProgram) {
-        int bank   = (int)lround(t->values[kSn2ParamBank] * 127.0) % sn2_presets_banks();
+        int bank   = (int)lround(t->values[kSn2ParamBank] * 127.0) % preset_banks_banks(sn2_presets());
         int number = (bank * SN2_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
-        if ((number != t->preset) && (sn2_presets_single(number)[0] == 0xF0)) {
+        if (number != t->preset) {
             atomic_store(&t->wantPreset, number);
 
             if (!tails(t)) {   // notes §18: with Tails, no fade - the old sound plays out beside the new
@@ -946,11 +976,11 @@ static void sn2_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kSn2ParamAntiAlias) {
-        sn2_voices_set_clean(&t->voices, normalized >= 0.5);       // voices notes §17
+        atomic_fetch_or(&t->edits, EDIT_CLEAN);
     } else if (id == kSn2ParamArithmetic) {
-        sn2_voices_set_fixed(&t->voices, fixed_maths(normalized)); // sn2Twin notes §9
+        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if (id == kSn2ParamVoiceLimit) {
-        sn2_voices_set_limit(&t->voices, voice_limit(t));
+        atomic_fetch_or(&t->edits, EDIT_LIMIT);
     }
 }
 
@@ -1001,9 +1031,9 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     long                     step      = lround(value * gSn2Params[id].stepCount);
 
     if ((id == kSn2ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tSn2Plugin *)inst)->values[kSn2ParamBank] * 127.0) % sn2_presets_banks();
+        int bank = (int)lround(((tSn2Plugin *)inst)->values[kSn2ParamBank] * 127.0) % preset_banks_banks(sn2_presets());
 
-        snprintf(out, len, "%s", sn2_presets_name((bank * SN2_BANK_SIZE) + (int)step + 1));
+        snprintf(out, len, "%s", preset_banks_name(sn2_presets(), (bank * SN2_BANK_SIZE) + (int)step + 1));
         return true;
     }
 
@@ -1249,10 +1279,10 @@ static bool sn2_store_preset(void * user, int number) {
 
     current_single(user, single);
 
-    if (!sn2_presets_store(number, single)) {
+    if (!preset_banks_store(sn2_presets(), number, single)) {
         return false;
     }
-    memcpy(t->base, sn2_presets_single(number), SN2_SINGLE_LENGTH);
+    memcpy(t->base, preset_banks_single(sn2_presets(), number), SN2_SINGLE_LENGTH);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -1296,8 +1326,8 @@ static bool preset_edited(tSn2Plugin * t, void * user) {
     }
     current_values(user, values);
     memcpy(stored, values, sizeof(stored));
-    sn2_patch_from_single(sn2_presets_single(t->preset), stored);
-    sn2_patch_name(sn2_presets_single(t->preset), name);
+    sn2_patch_from_single(preset_banks_single(sn2_presets(), t->preset), stored);
+    sn2_patch_name(preset_banks_single(sn2_presets(), t->preset), name);
 
     for (uint32_t id = 0; id < kSn2ParamCount; id++) {
         if (sound_param(id) && (fabs(stored[id] - values[id]) > 1e-6)) {
@@ -1308,8 +1338,6 @@ static bool preset_edited(tSn2Plugin * t, void * user) {
     return strcmp(name, t->soundName) != 0;
 }
 
-#define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
-#define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
 
 #ifndef SYNTHLIB_NO_EDITOR   // notes §20: the MPC build has no editor and no instrument link
 
@@ -1322,53 +1350,38 @@ static double now_seconds(void) {
 
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tSn2Plugin * t, void * user) {
-    if (synthlib_plugin_param_value(user, kSn2ParamHwLink) < 0.5) {
-        sn2_hardware_release(&t->hwLock);
-        t->hwSent         = false;
-        t->hwExtensionDue = false;
-        sn2_draw_set_link_busy(false);
+    tHardwareClaim  claim  = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kSn2ParamHwLink) >= 0.5);
+    uint8_t         device = (uint8_t)lround(synthlib_plugin_param_value(user, kSn2ParamHwChannel) * 15.0);   // hardware notes §4
+    uint8_t         single[SN2_SINGLE_LENGTH];
+    tHardwareResult result;
+
+    sn2_draw_set_link_busy(claim == eHardwareTaken);
+
+    if (claim != eHardwareHeld) {
         return;
     }
-    bool    busy   = !sn2_hardware_claim(&t->hwLock);
-
-    sn2_draw_set_link_busy(busy);
-
-    if (busy) {
-        t->hwSent = false;      // all of the sound once the instrument is free
-        return;
-    }
-    uint8_t single[SN2_SINGLE_LENGTH];
-    uint8_t device = (uint8_t)lround(synthlib_plugin_param_value(user, kSn2ParamHwChannel) * 15.0);   // hardware notes §4
 
     if (device != t->hwDevice) {
         t->hwDevice = device;
-        t->hwSent   = false;    // the sound again, to the channel now set
+        t->hw.sent  = false;    // the sound again, to the channel now set
     }
 
-    if (t->hwExtensionDue) {
-        if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
-            (void)sn2_hardware_send_extension(t->hwLast, sn2_hw_port(), device);
-            t->hwExtensionDue = false;
-        }
+    if (!hardware_sender_ready(&t->hw, device)) {
         return;
     }
     current_single(user, single);
 
-    if ((!t->hwSent || (memcmp(single, t->hwLast, SN2_SINGLE_LENGTH) != 0)) && ((now_seconds() - t->hwSentAt) >= LINK_MIN_SECONDS)) {
-        tSn2HardwareResult r = sn2_hardware_send_main(single, sn2_hw_port(), device);
-
-        memcpy(t->hwLast, single, SN2_SINGLE_LENGTH);
-        t->hwSentAt       = now_seconds();
-        t->hwSent         = (r == eSn2HardwareSent);
-        t->hwExtensionDue = t->hwSent;
-        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", sn2_hw_port(), (int)r);
+    if (hardware_sender_send(&t->hw, single, device, &result)) {
+        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", hardware_link_port(), (int)result);
     }
     // notes §14: bend, wheel and pedal reach the instrument from the host with the notes, not from Link
 }
 
 static const tSn2PatchHost gPatchHost = {
-    .load = sn2_load_faded, .save   = sn2_save_patch, .storePreset = sn2_store_preset, .init = sn2_init_patch,
-    .name = sn2_sound_name, .rename = sn2_rename,
+    .sound    = {
+        .load = sn2_load_faded, .save = sn2_save_patch, .storePreset = sn2_store_preset,
+        .init = sn2_init_patch, .name = sn2_sound_name, .rename      = sn2_rename,
+    },
 };
 
 // In mono the voice limit means nothing: the dial says so
@@ -1408,11 +1421,11 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > sn2_presets_count())) {
+    if ((number < 1) || (number > preset_banks_count(sn2_presets()))) {
         return false;
     }
-    (void)sn2_presets_refresh();
-    sn2_load_faded(user, sn2_presets_single(number), "", 0, number);
+    (void)preset_banks_refresh(sn2_presets());
+    sn2_load_faded(user, preset_banks_single(sn2_presets(), number), "", 0, number);
     return true;
 }
 
@@ -1427,7 +1440,7 @@ static void sn2_panel_sync(void * user) {
     synthlib_backdoor_poll("sn2alike", &gBackdoor, user);
     tSn2Plugin * t  = (tSn2Plugin *)user;
 
-    sn2_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -1435,8 +1448,8 @@ static void sn2_panel_sync(void * user) {
     sn2_draw_set_clip(now_seconds() < t->clipUntil);
     sn2_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
-    sn2_draw_read_tick();
-    int          id = sn2_hardware_identified(); // hardware notes §4
+    preset_panel_read_tick();
+    int          id = hardware_link_identified(); // hardware notes §4
 
     if ((id >= 0) && (id <= 15)) {
         sn2_set_param(user, kSn2ParamHwChannel, (double)id / 15.0);
@@ -1446,10 +1459,10 @@ static void sn2_panel_sync(void * user) {
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
         t->presetsChecked = now_seconds();
-        (void)sn2_presets_refresh();
+        (void)preset_banks_refresh(sn2_presets());
     }
-    sn2_draw_set_patch(t->patchPath, t->patchIndex);   // this instance's, every sync
-    sn2_draw_set_preset(t->preset, preset_edited(t, user));
+    preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync
+    preset_panel_set_preset(t->preset, preset_edited(t, user));
 
     take_start_preset((tSn2Plugin *)user);
 
@@ -1484,7 +1497,7 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "Sn2Alike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/Sn2Alike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = SN2_VERSION_STRING,
 

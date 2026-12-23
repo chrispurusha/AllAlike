@@ -98,24 +98,24 @@ add('Osc2Fade','Osc 2 Env A Fade','Fade 2',0,127,0)
 add('Oversample','Oversampling','OvrSmp',0,2,1,'list',OVS)
 add('Anomalies','Anomalies','Anomalies',0,1,1,'list',OFFON)
 add('Master','Master Volume','Master',0,127,127)
-# notes §5: program change and bank select (CC 32), as the instrument takes them; never saved
+# program change and bank select (CC 32), as the instrument takes them; never saved
 add('Program','Program','Program',0,127,0,flags='SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE')
 add('Bank','Bank Select','Bank',0,127,0,flags='SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE',midi='32')
-# notes §6: the performance controls, as a host delivers them (IMidiMapping); played, never saved
+# the performance controls, as a host delivers them (IMidiMapping); played, never saved
 PERF='SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE'
 add('PitchBend','Pitch Bend','Bend',-1,1,0,cont=True,flags=PERF,midi='SYNTHLIB_MIDI_PITCH_BEND')
 add('ModWheel','Mod Wheel','ModWhl',0,127,0,cont=True,flags=PERF,midi='SYNTHLIB_MIDI_MOD_WHEEL')
 add('Pressure','Pressure','Press',0,127,0,cont=True,flags=PERF,midi='SYNTHLIB_MIDI_AFTERTOUCH')
 add('Breath','Breath','Breath',0,127,0,cont=True,flags=PERF,midi='SYNTHLIB_MIDI_BREATH')
 add('Sustain','Sustain Pedal','Sustain',0,127,0,cont=True,flags=PERF,midi='SYNTHLIB_MIDI_SUSTAIN')
-# notes §7: the arpeggiator's 16 steps, one byte each (event in bits 0-3, time in 4-5, glide in 6) and its accent;
+# the arpeggiator's 16 steps, one byte each (event in bits 0-3, time in 4-5, glide in 6) and its accent;
 # saved with the sound, not shown until there is a step editor
 for i in range(1, 17):
     add('ArpStep%d' % i, 'Arp Step %d' % i, 'Step %d' % i, 0, 127, 50, flags='SYNTHLIB_PARAM_HIDDEN')
 add('ArpAccent','Arp Accent Control','Accent',0,24,0,'list',SRC)
 # the instrument's own hiss (p2Plugin notes §38); appended so no saved parameter is renumbered
 add('Hiss','Hiss','Hiss',0,1,0,'list',OFFON)
-# notes §41 (p2Plugin): the instrument's edit buffer kept in step with the sound, and its MIDI channel for the CCs
+# p2Plugin notes §41: the instrument's edit buffer kept in step with the sound, and its MIDI channel for the CCs
 add('HwLink','Link Hardware','Link',0,1,0,'list',OFFON)
 add('HwChannel','Hardware MIDI Channel','Channel',1,16,1)
 # the instrument's global Master Tune and Transpose (p2Plugin notes §59)
@@ -200,7 +200,7 @@ H.append('    kP2ParamCount\n};\n')
 H.append('extern const tSynthLibParam gP2Params[kP2ParamCount];')
 H.append('extern const tP2Page        gP2Pages[];')
 H.append('extern const uint32_t       gP2PageCount;\n')
-H.append('// notes §3: the instrument\'s 128 sound bytes (a sound dump\'s data), mapped onto the parameters')
+H.append('// The instrument\'s 128 sound bytes (a sound dump\'s data), mapped onto the parameters')
 H.append('#define P2_SOUND_BYTES          (128)')
 H.append('#define P2_SOUND_BYTE_UNUSED    (0xFFFFFFFFu)')
 H.append('#define P2_SOUND_NAME_OFFSET    (113)')

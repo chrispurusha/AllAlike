@@ -30,172 +30,36 @@
 #include "bankBrowser.h"
 
 #include "vyDraw.h"
-#include "vyHardware.h"
+#include "hardwareLinkMenu.h"
 #include "vyMenu.h"
 #include "synthlibPanelUi.h"
 #include "vyParams.h"
 #include "vyPatch.h"
-#include "vyPrefs.h"
+#include "presetPanel.h"
 
 #define ITEM             (tRgb)RGB_GREY_3
 #define ITEM_DISABLED    (tRgb)RGB_GREY_5
 #define END_OF_MENU      (tMenuItem){NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL}
 
-// ---- File -------------------------------------------------------------------------------------------------
-
-static void action_open(int index) {
-    (void)index;
-    vy_draw_open_patch();
-}
-
-static void action_save(int index) {
-    (void)index;
-    vy_draw_save_patch(false);
-}
-
-static void action_save_as(int index) {
-    (void)index;
-    vy_draw_save_patch(true);
-}
-
-static void action_init(int index) {
-    (void)index;
-    vy_draw_init_patch();
-}
-
-static void action_rename(int index) {
-    (void)index;
-    vy_draw_rename();
-}
+// ---- the instrument ---------------------------------------------------------------------------------------
 
 static void action_send_to_hardware(int index) {
     (void)index;
     vy_draw_send_to_hardware();
 }
 
-static void action_load_preset(int index) {
-    (void)index;
-    vy_draw_load_preset_browser();
-}
-
-static void action_store_to(int index) {
-    (void)index;
-    vy_draw_store_preset_browser();
-}
-
-static void action_store(int index) {
-    (void)index;
-    vy_draw_store_preset(0);
-}
-
-static void action_revert(int index) {
-    (void)index;
-    vy_draw_revert_preset();
-}
-
-static void action_import(int index) {
-    vy_draw_import_presets(gContextMenu.items[index].param != 0);
-}
-
-static void action_export(int index) {
-    vy_draw_export_presets(gContextMenu.items[index].param != 0);
-}
-
-static void open_file_menu(tCoord anchor) {
-    static tMenuItem items[9];
-    bool             haveFile = vy_draw_has_patch_file();
-    int              i        = 0;
-
-    items[i++] = (tMenuItem){
-        "Open Patch...", ITEM, action_open, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Save Patch", haveFile ? ITEM : ITEM_DISABLED, haveFile ? action_save : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Save Patch As...", ITEM, action_save_as, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Rename Patch...", ITEM, action_rename, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Init Patch...", ITEM, action_init, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
-// notes §3
-static void open_presets_menu(tCoord anchor) {
-    static tMenuItem items[12];
-    static char      storeLabel[32], revertLabel[40];
-    int              preset = vy_draw_preset();
-    int              i      = 0;
-    char             label[16];
-
-    vy_preset_label(preset, label, sizeof(label));
-    snprintf(storeLabel, sizeof(storeLabel), (preset > 0) ? "Store Preset to %s" : "Store Preset", label);
-    snprintf(revertLabel, sizeof(revertLabel), (preset > 0) ? "Revert to Stored %s" : "Revert to Stored Preset", label);
-    items[i++] = (tMenuItem){
-        "Load Preset...", ITEM, action_load_preset, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        storeLabel, ((preset > 0) && (preset <= VY_PATCH_SLOTS)) ? ITEM : ITEM_DISABLED, ((preset > 0) && (preset <= VY_PATCH_SLOTS)) ? action_store : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Store Preset to...", ITEM, action_store_to, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        revertLabel, (preset > 0) ? ITEM : ITEM_DISABLED, (preset > 0) ? action_revert : NULL, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Import Presets from File...", ITEM, action_import, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Import Presets from Folder...", ITEM, action_import, 1, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Export Presets to File...", ITEM, action_export, 0, NULL, 0, 0.0, NULL
-    };
-    items[i++] = (tMenuItem){
-        "Export Presets to Folder...", ITEM, action_export, 1, NULL, 0, 0.0, NULL
-    };
-    items[i++] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
 // notes §4: the instrument - nothing here writes its memory; MIDI Port picks the port it is on, by name
-#define MAX_PORTS    (24)
-
-static char gPorts[MAX_PORTS][VY_HARDWARE_PORT_NAME + 4];
-
-static void action_port(int index) {
-    vy_hardware_set_port_name(gPorts[gContextMenu.items[index].param] + 2);
-}
-
 static void open_voyager_menu(tCoord anchor) {
     static tMenuItem items[4];
-    static tMenuItem ports[MAX_PORTS + 1];
-    char             names[MAX_PORTS][VY_HARDWARE_PORT_NAME];
-    int              count = vy_hardware_ports(names, MAX_PORTS);
-    int              i     = 0;
+    int              i = 0;
 
-    for (int k = 0; k < count; k++) {
-        snprintf(gPorts[k], sizeof(gPorts[k]), "%s %s", (strcasestr(names[k], vy_hardware_port_name()) != NULL) ? "*" : " ", names[k]);
-        ports[k] = (tMenuItem){
-            gPorts[k], ITEM, action_port, (uint32_t)k, NULL, 0, 0.0, NULL
-        };
-    }
-
-    ports[count] = END_OF_MENU;
-
-    items[i++]   = (tMenuItem){
+    items[i++] = (tMenuItem){
         "Send Sound to Voyager", ITEM, action_send_to_hardware, 0, NULL, 0, 0.0, NULL
     };
-    items[i++]   = (tMenuItem){
-        "MIDI Port", (count > 0) ? ITEM : ITEM_DISABLED, NULL, 0, (count > 0) ? ports : NULL, 0, 0.0, NULL
+    items[i++] = (tMenuItem){
+        "MIDI Port", ITEM, NULL, 0, hardware_link_port_items(), 0, 0.0, NULL
     };
-    items[i++]   = END_OF_MENU;
+    items[i++] = END_OF_MENU;
     open_context_menu(anchor, items, 0, 0.0);
 }
 
@@ -213,12 +77,11 @@ static void action_about(int index) {
 }
 
 // notes §2: one alert per topic; each about 11 wrapped lines at most, or it runs off the 320-high panel
-#define HELP_TOPICS    (5)
+#define HELP_TOPICS    (6)
 
-static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "Sounds and Program Changes", "Linking a Voyager", "Plug-in Settings", "Anomalies"};
+static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Voyager", "Plug-in Settings", "Anomalies"};
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
-    "PANEL is the instrument's front panel. EDIT and MASTER open its pages: -1 and +1 turn them, ENTER goes into one, CURSOR and -1 +1 change its values.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
     "round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
     "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -227,6 +90,9 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The name field: click to rename the sound (14 characters, capitals); Return keeps it, Escape drops it. "
     "It reaches a file at the next save.\n\n"
     "< Prev and Next > step through the presets in the order the Sort menu sets, or the .syx files in the current sound's folder; Load... opens the file browser.",
+
+    "PANEL is the instrument's front panel.\n\n"
+    "EDIT and MASTER open its pages: -1 and +1 turn them, ENTER goes into one, CURSOR and -1 +1 change its values.",
 
     "The plug-in keeps the Voyager's 128 presets, 1-128, read from your own Voyager dumps in a folder named "
     "Voyager beside the plug-in's settings (Library/Application Support/VoyAlike on a Mac), or, where it exists, in iCloud Drive's Patches/Voyager: \"NNN Name.syx\" single presets, and an All Presets Dump for any number missing. "
@@ -303,33 +169,10 @@ static void open_help_menu(tCoord anchor) {
     open_context_menu(anchor, items, 0, 0.0);
 }
 
-// ---- Sort - notes §5: the order the preset browser lists in and Prev/Next step through -------------------------
-
-static void action_sort(int index) {
-    bank_browser_set_sort_mode((int32_t)gContextMenu.items[index].param);
-}
-
-static void open_sort_menu(tCoord anchor) {
-    static tMenuItem         items[4];
-    static const char *const kLabels[3][2] = {
-        {"Bank / Location", "* Bank / Location"}, {"Category", "* Category"}, {"A-Z", "* A-Z"}
-    };
-    int32_t                  mode          = bank_browser_sort_mode();
-
-    for (int i = 0; i < 3; i++) {
-        items[i] = (tMenuItem){
-            kLabels[i][mode == i], ITEM, action_sort, (uint32_t)i, NULL, 0, 0.0, NULL
-        };
-    }
-
-    items[3] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
-}
-
 static const tMenuBarItem gMenuBar[] = {
-    {"File",     open_file_menu                      },
-    {"Presets",  open_presets_menu                   },
-    {"Sort",     open_sort_menu                      },
+    {"File",     preset_panel_file_menu              },
+    {"Presets",  preset_panel_presets_menu           },
+    {"Sort",     preset_panel_sort_menu              },
     {"Voyager",  open_voyager_menu                   },
     {"Controls", synthlib_panel_ui_open_controls_menu},
     {"Help",     open_help_menu                      },

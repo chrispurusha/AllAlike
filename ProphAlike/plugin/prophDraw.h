@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "envelopeView.h"
+#include "presetPanel.h"
 #include "synthlibTap.h"
 #include "synthlibPanelUi.h"
 
@@ -42,47 +43,20 @@ void proph_draw_init(const tProphPage * pages, uint32_t pageCount, tProphUnitTex
 void proph_draw_set_clip(bool on);
 void proph_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §18: the meters and the oscilloscope
 void proph_draw_set_link_busy(bool busy);                                           // Link on, the instrument another instance's
-void proph_draw_read_hardware(void);                                                // Presets > Read from Hardware
-void proph_draw_read_tick(void);                                                    // from the panel's sync
 void proph_draw_set_mouse(double x, double y);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
-    // a Single chosen: from a file (path, its index there) or a preset (path "", preset 1..PROPH_PRESETS)
-    void (*load)(void * user, const uint8_t * single, const char * path, int index, int preset);
-    bool (*save)(void * user, const char * path);              // the sound as it is now; false if not written
-    bool (*storePreset)(void * user, int number);              // the same, into a preset
-    void (*init)(void * user);                                 // every sound parameter to its default
-    const char * (*name)(void * user);
-    void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    tPresetPanelHost sound;                                    // SynthLib's presetPanel: files, presets and the name
     void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
     double (*tempo)(void * user);                              // the host's, beats a minute
 } tProphPatchHost;
 
 void proph_draw_set_host(const tProphPatchHost * host);  // static storage
-void proph_draw_set_user(void * user);
-void proph_draw_set_patch(const char * path, int index); // this instance's file and its place in it; "" none
-void proph_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none
 
-void proph_draw_open_patch(void);
-bool proph_draw_has_patch_file(void);        // a file of one Single, which Save may overwrite
-void proph_draw_save_patch(bool chooseFile); // false: over the current file, after a confirm
-void proph_draw_init_patch(void);
-void proph_draw_rename(void);                // the File menu: edit the name, as a press on it does
-int proph_draw_preset(void);
-void proph_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A, B and any added, of 64
-void proph_draw_store_preset_browser(void);
-void proph_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
-void proph_draw_compare(void);
-void proph_draw_revert_preset(void);
-void proph_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
-void proph_draw_export_presets(void);
 
 // for the front panel
-void proph_draw_step_preset(int direction);
 void proph_draw_step_category(int direction);                             // to the next of the same Program Category
-void proph_draw_load_number(int number);
-void proph_draw_rest(void * user, char * label, char * name, size_t len); // "A012", NULL to leave it, and the sound's name
 void proph_draw_play_key(void * user, int note, double velocity);
 double proph_draw_tempo(void);
 

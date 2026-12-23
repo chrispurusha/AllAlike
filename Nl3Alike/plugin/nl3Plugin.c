@@ -38,8 +38,9 @@
 #include "nl3Params.h"
 #include "synthlibCcIn.h"
 #include "nl3Patch.h"
-#include "nl3Prefs.h"
 #include "nl3Hardware.h"
+#include "hardwareLinkMenu.h"
+#include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
 #include "nl3Effects.h"
 #include "nl3Voices.h"
@@ -120,7 +121,7 @@ typedef struct {
     uint8_t            base[NL3_SINGLE_LENGTH];  // the Single it came from, whose bytes a save keeps
     char               patchPath[1024];
     int                patchIndex;               // its place in that file
-    int                preset;                   // 1..nl3_presets_count(), 0 none
+    int                preset;                   // from 1, 0 none
     double             presetsChecked;
     tSynthLibSwapFade  fade;
     tSynthLibKeyRing   keys;        // notes §27: the front panel's
@@ -128,15 +129,13 @@ typedef struct {
     _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
     double             clipUntil;
     // notes §14: the link to the instrument
-    int                hwLock;
-    bool               hwSent, hwExtensionDue;
-    double             hwSentAt;
-    uint8_t            hwLast[NL3_SINGLE_LENGTH];
-    double             hwLastValues[kNl3ParamCount];  // notes §14: as last sent, to find what changed
-    _Atomic bool       startPreset;                   // notes: a new instance plays 1:1
-    _Atomic int        wantPreset;                    // a program change waiting for the fade
-    _Atomic bool       clearEffects;                  // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tNl3Voices         tailVoices;                    // notes §20: the last sound's notes, playing out beside the new one
+    tHardwareSender    hw;                           // the link to the instrument, hardwareLink notes §3
+    double             hwLastValues[kNl3ParamCount]; // notes §14: as last sent, to find what changed
+    _Atomic bool       startPreset;                  // notes: a new instance plays 1:1
+    _Atomic int        wantPreset;                   // a program change waiting for the fade
+    _Atomic uint32_t   edits;                        // notes §28: a setting of the voices' own changed, for the audio thread to take
+    _Atomic bool       clearEffects;                 // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tNl3Voices         tailVoices;                   // notes §20: the last sound's notes, playing out beside the new one
     tNl3Sound          tailSound, lastSound;
     double             tailGain, lastGain;
     bool               tailOn, haveLast;
@@ -165,9 +164,9 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
         t->values[i] = gNl3Params[i].defaultNormalized;
     }
 
-    t->hwLock      = -1;
+    t->hw.lock     = -1;
     synthlib_swap_fade_init(&t->fade);
-    nl3_presets_refresh();
+    preset_banks_refresh(nl3_presets());
     t->startPreset = true;
 
     snprintf(t->soundName, sizeof(t->soundName), "Init");
@@ -184,14 +183,16 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     nl3_voices_set_limit(&t->voices, voice_limit(t));
     nl3_voices_set_clean(&t->voices, t->values[kNl3ParamAliasing] >= 0.5);   // voices notes §20: On unless the host says otherwise
 #ifndef SYNTHLIB_NO_EDITOR
-    nl3_prefs_init();
+    nl3_hardware_init();
+    synthlib_panel_ui_prefs_init("Nl3Alike");   // the prefs file, the dial mode and the look
+    hardware_link_menu_init("hardwarePort", NULL);
 #endif
     synthlib_log_line("created - Nl3Alike %s", NL3_VERSION_STRING);
     return t;
 }
 
 static void nl3_destroy(void * inst) {
-    nl3_hardware_release(&((tNl3Plugin *)inst)->hwLock);
+    hardware_link_release(&((tNl3Plugin *)inst)->hw.lock);
     synthlib_resample_free(&((tNl3Plugin *)inst)->resampler);
     synthlib_resample_free(&((tNl3Plugin *)inst)->resamplerR);
     free(inst);
@@ -582,13 +583,16 @@ static void nl3_load_single(void * user, const uint8_t * single, const char * pa
 
 // A new instance plays 1:1, first audio block or first editor frame; with no presets it stays on Init
 static void take_start_preset(tNl3Plugin * t) {
-    if (atomic_exchange(&t->startPreset, false) && (nl3_presets_single(1)[0] == 0xF0)) {
-        nl3_load_single(t, nl3_presets_single(1), "", 0, 1);
+    uint8_t single[NL3_SINGLE_LENGTH];
+
+    if (atomic_exchange(&t->startPreset, false) && preset_banks_copy(nl3_presets(), 1, single)) {
+        nl3_load_single(t, single, "", 0, 1);
     }
 }
 
 static void take_program_change(tNl3Plugin * t) {
-    int number = atomic_load(&t->wantPreset);
+    uint8_t single[NL3_SINGLE_LENGTH];
+    int     number = atomic_load(&t->wantPreset);
 
     if ((number != 0) && (tails(t) || synthlib_swap_fade_silent(&t->fade))) {
         atomic_store(&t->wantPreset, 0);
@@ -596,7 +600,10 @@ static void take_program_change(tNl3Plugin * t) {
         if (tails(t)) {
             tail_take(t);   // notes §20: this is the audio thread, so at once
         }
-        nl3_load_single(t, nl3_presets_single(number), "", 0, number);
+
+        if (preset_banks_copy(nl3_presets(), number, single)) {
+            nl3_load_single(t, single, "", 0, number);
+        }
         synthlib_swap_fade_end(&t->fade);
     }
 }
@@ -635,10 +642,32 @@ static void take_new_sound(tNl3Plugin * t) {
     }
 }
 
+// notes §28
+#define EDIT_LIMIT         (1u)
+#define EDIT_ARITHMETIC    (2u)
+#define EDIT_CLEAN         (4u)
+
+static void take_edits(tNl3Plugin * t) {
+    uint32_t edits = atomic_exchange(&t->edits, 0u);
+
+    if ((edits & EDIT_LIMIT) != 0u) {
+        nl3_voices_set_limit(&t->voices, voice_limit(t));
+    }
+
+    if ((edits & EDIT_CLEAN) != 0u) {
+        nl3_voices_set_clean(&t->voices, t->values[kNl3ParamAliasing] >= 0.5);   // voices notes §20
+    }
+
+    if ((edits & EDIT_ARITHMETIC) != 0u) {
+        nl3_voices_set_fixed(&t->voices, t->values[kNl3ParamArithmetic] >= 0.5);
+    }
+}
+
 static void nl3_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                         uint32_t frames, const tSynthLibTransport * transport) {
     tNl3Plugin * t      = (tNl3Plugin *)inst;
 
+    take_edits(t);
     take_start_preset(t);
     take_program_change(t);
     take_new_sound(t);
@@ -751,11 +780,11 @@ static void nl3_set_param(void * inst, uint32_t id, double normalized) {
     t->values[id] = normalized;
 
     if (id == kNl3ParamProgram) {
-        int bank   = (int)lround(t->values[kNl3ParamBank] * 127.0) % nl3_presets_banks();
+        int bank   = (int)lround(t->values[kNl3ParamBank] * 127.0) % preset_banks_banks(nl3_presets());
         int number = (bank * NL3_BANK_SIZE) + (int)lround(normalized * 127.0) + 1;
 
         // already on it, nothing happens, edits and all
-        if ((number != t->preset) && (nl3_presets_single(number)[0] == 0xF0)) {
+        if (number != t->preset) {
             atomic_store(&t->wantPreset, number);
 
             if (!tails(t)) {   // notes §20: with Tails, no fade - the old sound plays out beside the new
@@ -763,11 +792,11 @@ static void nl3_set_param(void * inst, uint32_t id, double normalized) {
             }
         }
     } else if (id == kNl3ParamVoiceLimit) {
-        nl3_voices_set_limit(&t->voices, voice_limit(t));
+        atomic_fetch_or(&t->edits, EDIT_LIMIT);
     } else if (id == kNl3ParamArithmetic) {
-        nl3_voices_set_fixed(&t->voices, normalized >= 0.5);
+        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if (id == kNl3ParamAliasing) {
-        nl3_voices_set_clean(&t->voices, normalized >= 0.5);
+        atomic_fetch_or(&t->edits, EDIT_CLEAN);
     }
 }
 
@@ -821,9 +850,9 @@ static bool nl3_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     long                   step    = lround(value * p->stepCount);
 
     if ((id == kNl3ParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        int bank = (int)lround(((tNl3Plugin *)inst)->values[kNl3ParamBank] * 127.0) % nl3_presets_banks();
+        int bank = (int)lround(((tNl3Plugin *)inst)->values[kNl3ParamBank] * 127.0) % preset_banks_banks(nl3_presets());
 
-        snprintf(out, len, "%s", nl3_presets_name((bank * NL3_BANK_SIZE) + (int)step + 1));
+        snprintf(out, len, "%s", preset_banks_name(nl3_presets(), (bank * NL3_BANK_SIZE) + (int)step + 1));
         return true;
     }
     const char *const *    choices = nl3_param_choices(id);
@@ -950,10 +979,10 @@ static bool nl3_store_preset(void * user, int number) {
 
     current_single(user, single);
 
-    if (!nl3_presets_store(number, single)) {
+    if (!preset_banks_store(nl3_presets(), number, single)) {
         return false;
     }
-    memcpy(t->base, nl3_presets_single(number), NL3_SINGLE_LENGTH);
+    memcpy(t->base, preset_banks_single(nl3_presets(), number), NL3_SINGLE_LENGTH);
     t->haveBase     = true;
     t->patchPath[0] = '\0';
     t->patchIndex   = 0;
@@ -997,8 +1026,8 @@ static bool preset_edited(tNl3Plugin * t, void * user) {
     }
     current_values(user, values);
     memcpy(stored, values, sizeof(stored));
-    nl3_patch_from_single(nl3_presets_single(t->preset), stored);
-    nl3_patch_name(nl3_presets_single(t->preset), name);
+    nl3_patch_from_single(preset_banks_single(nl3_presets(), t->preset), stored);
+    nl3_patch_name(preset_banks_single(nl3_presets(), t->preset), name);
 
     for (uint32_t id = 0; id < kNl3ParamCount; id++) {
         if (sound_param(id) && (fabs(stored[id] - values[id]) > 1e-6)) {
@@ -1009,8 +1038,6 @@ static bool preset_edited(tNl3Plugin * t, void * user) {
     return strcmp(name, t->soundName) != 0;
 }
 
-#define LINK_MIN_SECONDS    (0.5)    // notes §14: a whole sound, at most this often
-#define LINK_EXT_SECONDS    (0.2)    // the extension after the main message
 
 // notes §14: the knobs the instrument takes as a controller, its value the knob's (measured: each CC sent, the slot
 // read back) - a sounding note follows these, where a whole sound reaches only the next note
@@ -1151,7 +1178,9 @@ static int link_switch(uint32_t id) {
 }
 
 static void link_send_cc(uint8_t channel, int cc, uint8_t value) {
-    nl3_hardware_short(nl3_hw_port(), (uint8_t)(0xB0 | channel), (uint8_t)cc, (uint8_t)(value & 0x7F));
+    const uint8_t m[3] = {(uint8_t)(0xB0 | channel), (uint8_t)cc, (uint8_t)(value & 0x7F)};
+
+    (void)hardware_link_send(m, sizeof(m));
     synthlib_log_line("Link: CC %d = %d on channel %d", cc, value, channel + 1);
 }
 
@@ -1198,55 +1227,45 @@ static bool link_by_controllers(tNl3Plugin * t, const double * values, uint8_t c
 
 // notes §14: the instrument follows the sound - knobs as controllers, anything else whole; notes come from the host
 static void hardware_link(tNl3Plugin * t, void * user) {
-    if (synthlib_plugin_param_value(user, kNl3ParamHwLink) < 0.5) {
-        nl3_hardware_release(&t->hwLock);
-        t->hwSent         = false;
-        t->hwExtensionDue = false;
+    tHardwareClaim  claim   = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kNl3ParamHwLink) >= 0.5);
+    uint8_t         device  = (uint8_t)lround(synthlib_plugin_param_value(user, kNl3ParamHwDevice) * 127.0);
+    uint8_t         single[NL3_SINGLE_LENGTH];
+    tHardwareResult result;
+
+    if (claim != eHardwareHeld) {
         return;
     }
 
-    if (!nl3_hardware_claim(&t->hwLock)) {
+    if (!hardware_sender_ready(&t->hw, device)) {
         return;
     }
-    uint8_t single[NL3_SINGLE_LENGTH];
-    uint8_t device  = (uint8_t)lround(synthlib_plugin_param_value(user, kNl3ParamHwDevice) * 127.0);
-
-    if (t->hwExtensionDue) {
-        if ((now_seconds() - t->hwSentAt) >= LINK_EXT_SECONDS) {
-            (void)nl3_hardware_send_extension(t->hwLast, nl3_hw_port(), device);
-            t->hwExtensionDue = false;
-        }
-        return;
-    }
-    double  values[kNl3ParamCount];
-    uint8_t channel = (uint8_t)(link_plain(kNl3ParamHwChannel, synthlib_plugin_param_value(user, kNl3ParamHwChannel)) - 1);
+    double          values[kNl3ParamCount];
+    uint8_t         channel = (uint8_t)(link_plain(kNl3ParamHwChannel, synthlib_plugin_param_value(user, kNl3ParamHwChannel)) - 1);
 
     current_values(user, values);
     nl3_patch_to_single(values, t->haveBase ? t->base : NULL, t->soundName, single);
 
-    if (t->hwSent && (memcmp(single, t->hwLast, NL3_SINGLE_LENGTH) != 0) && link_by_controllers(t, values, channel & 0x0F)) {
-        memcpy(t->hwLast, single, NL3_SINGLE_LENGTH);
+    if (t->hw.sent && hardware_sender_differs(&t->hw, single) && link_by_controllers(t, values, channel & 0x0F)) {
+        hardware_sender_has(&t->hw, single);
         memcpy(t->hwLastValues, values, sizeof(values));
         return;
     }
 
-    if ((!t->hwSent || (memcmp(single, t->hwLast, NL3_SINGLE_LENGTH) != 0)) && ((now_seconds() - t->hwSentAt) >= LINK_MIN_SECONDS)) {
-        tNl3HardwareResult r = nl3_hardware_send_main(single, nl3_hw_port(), device);
-
-        memcpy(t->hwLast, single, NL3_SINGLE_LENGTH);
+    if (hardware_sender_send(&t->hw, single, device, &result)) {
         memcpy(t->hwLastValues, values, sizeof(values));
-        t->hwSentAt       = now_seconds();
-        t->hwSent         = (r == eNl3HardwareSent);
-        t->hwExtensionDue = t->hwSent;
-        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", nl3_hw_port(), (int)r);
+        synthlib_log_line("Link: sound sent to \"%s\" (result %d)", hardware_link_port(), (int)result);
     }
     // notes §14: bend, wheel and pedal reach the instrument from the host with the notes, not from Link
 }
 
 static const tNl3PatchHost gPatchHost = {
-    .load = nl3_load_faded, .save   = nl3_save_patch, .storePreset = nl3_store_preset, .init = nl3_init_patch,
-    .name = nl3_sound_name, .rename = nl3_rename,
-    .playKey = nl3_play_key, .panic = nl3_panic, .tempo = nl3_tempo,
+    .sound   = {
+        .load = nl3_load_faded, .save = nl3_save_patch, .storePreset = nl3_store_preset,
+        .init = nl3_init_patch, .name = nl3_sound_name, .rename      = nl3_rename,
+    },
+    .playKey = nl3_play_key,
+    .panic   = nl3_panic,
+    .tempo   = nl3_tempo,
 };
 
 // In mono the voice limit means nothing: the dial says so
@@ -1284,11 +1303,11 @@ static bool bd_text(void * user, uint32_t id, double normalized, char * out, siz
 }
 
 static bool bd_preset(void * user, int number) {
-    if ((number < 1) || (number > nl3_presets_count())) {
+    if ((number < 1) || (number > preset_banks_count(nl3_presets()))) {
         return false;
     }
-    (void)nl3_presets_refresh();
-    nl3_load_faded(user, nl3_presets_single(number), "", 0, number);
+    (void)preset_banks_refresh(nl3_presets());
+    nl3_load_faded(user, preset_banks_single(nl3_presets(), number), "", 0, number);
     return true;
 }
 
@@ -1303,7 +1322,7 @@ static void nl3_panel_sync(void * user) {
     synthlib_backdoor_poll("nl3alike", &gBackdoor, user);
     tNl3Plugin * t = (tNl3Plugin *)user;
 
-    nl3_draw_set_user(user);
+    preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
         t->clipUntil = now_seconds() + CLIP_HOLD_S;
@@ -1311,15 +1330,15 @@ static void nl3_panel_sync(void * user) {
     nl3_draw_set_clip(now_seconds() < t->clipUntil);
     nl3_draw_set_taps(&t->tapVoices, &t->tapOutput);
     hardware_link(t, user);
-    nl3_draw_read_tick();
+    preset_panel_read_tick();
 
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
         t->presetsChecked = now_seconds();
-        (void)nl3_presets_refresh();
+        (void)preset_banks_refresh(nl3_presets());
     }
-    nl3_draw_set_patch(t->patchPath, t->patchIndex);   // this instance's, every sync
-    nl3_draw_set_preset(t->preset, preset_edited(t, user));
+    preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync
+    preset_panel_set_preset(t->preset, preset_edited(t, user));
 
     take_start_preset((tNl3Plugin *)user);
 
@@ -1353,7 +1372,7 @@ static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "Nl3Alike",
     .vendor             = "Chris Purusha",
-    .url                = "https://github.com/chrispurusha/Nl3Alike",
+    .url                = "https://github.com/chrispurusha/AllAlike",
     .email              = "",
     .version            = NL3_VERSION_STRING,
 

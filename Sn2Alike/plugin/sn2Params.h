@@ -171,12 +171,12 @@ enum {
     kSn2ParamFm13,           // sn2Voices notes §18: Osc 1 frequency-modulates Osc 3, at the 1x3 level
     kSn2ParamFm23,           // Osc 2 does
     kSn2ParamFmNoise,        // the noise does, at the noise level
-    kSn2ParamAmpSustainRate, // sn2Envelope notes §8
+    kSn2ParamAmpSustainRate, // sn2Envelope notes §3
     kSn2ParamEnv2SustainTime,
     kSn2ParamEnv2SustainRate,
     kSn2ParamEnv3SustainTime,
     kSn2ParamEnv3SustainRate,
-    kSn2ParamOneShot,          // sn2Envelope notes §9
+    kSn2ParamOneShot,          // sn2Envelope notes §3
     kSn2ParamOscsBypass,       // sn2Voices notes §20
     kSn2ParamRing13WheelLevel, // sn2Voices notes §19: the mixer levels' own routes
     kSn2ParamRing23WheelLevel,

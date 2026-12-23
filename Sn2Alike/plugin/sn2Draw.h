@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "envelopeView.h"
+#include "presetPanel.h"
 #include "synthlibTap.h"
 #include "synthlibPanelUi.h"
 
@@ -43,42 +44,17 @@ void sn2_draw_init(const tSn2Page * pages, uint32_t pageCount, tSn2UnitText unit
 void sn2_draw_set_clip(bool on);
 void sn2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §18: the meters and the oscilloscope
 void sn2_draw_set_link_busy(bool busy);                                           // Link on, the instrument another instance's
-void sn2_draw_read_hardware(void);                                                // Presets > Read from Hardware
-void sn2_draw_read_tick(void);                                                    // from the panel's sync
 void sn2_draw_set_mouse(double x, double y);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
-    // a Single chosen: from a file (path, its index there) or a preset (path "", preset 1..SN2_PRESETS)
-    void (*load)(void * user, const uint8_t * single, const char * path, int index, int preset);
-    bool (*save)(void * user, const char * path);              // the sound as it is now; false if not written
-    bool (*storePreset)(void * user, int number);              // the same, into a preset
-    void (*init)(void * user);                                 // every sound parameter to its default
-    const char * (*name)(void * user);
-    void (*rename)(void * user, const char * name);            // notes §10: an edited name, on commit
+    tPresetPanelHost sound;                                    // SynthLib's presetPanel: files, presets and the name
 } tSn2PatchHost;
 
 void sn2_draw_set_host(const tSn2PatchHost * host);    // static storage
-void sn2_draw_set_user(void * user);
-void sn2_draw_set_patch(const char * path, int index); // this instance's file and its place in it; "" none
-void sn2_draw_set_preset(int number, bool edited);     // shown as A012, A012* once edited; 0 none
 
-void sn2_draw_open_patch(void);
-bool sn2_draw_has_patch_file(void);        // a file of one Single, which Save may overwrite
-void sn2_draw_save_patch(bool chooseFile); // false: over the current file, after a confirm
-void sn2_draw_init_patch(void);
-void sn2_draw_rename(void);                // the File menu: edit the name, as a press on it does
-int sn2_draw_preset(void);
-void sn2_draw_load_preset_browser(void);   // notes §11: SynthLib's bank browser, A-D of 128
-void sn2_draw_store_preset_browser(void);
-void sn2_draw_store_preset(int number);    // 0: back to the preset it came from; confirmed first
-void sn2_draw_revert_preset(void);
-void sn2_draw_import_presets(bool folder); // notes §12: all 512, after a confirm
-void sn2_draw_export_presets(void);
 
 // for the front panel, sn2FrontPanel.c
-void sn2_draw_step_preset(int direction);
-void sn2_draw_step_bank(int direction);
 bool sn2_draw_clip(void);
 void sn2_draw_rest(void * user, char * upper, char * lower, size_t len);
 

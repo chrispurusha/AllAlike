@@ -94,7 +94,7 @@ static double astable_period(double r, double rs) {   // notes §2: R from A to 
     return 2.0 * h + 2.0 * OSC_C * VDD_V / OSC_DRIVE_A;
 }
 
-static void clock_update(tTcMetal * m) {
+static void clock_update(tTr909Metal * m) {
     double period = (m->which == TR909METAL_HATS)
                     ? astable_period(HAT_OSC_R, HAT_OSC_RS)
                     : astable_period(CYM_OSC_R + CYM_TUNE_R * (1.0 - m->knob[0]), CYM_OSC_RS);
@@ -153,7 +153,7 @@ static double biquad_step(tTcMetalBiquad * q, double x) {
 
 // ---- The envelope and the accent - notes §5, §6 -----------------------------------------------------------------
 
-static void decay_update(tTcMetal * m) {   // notes §5: what charges C135
+static void decay_update(tTr909Metal * m) {   // notes §5: what charges C135
     double g = 1.0 / (R452_R + VR23_R * a_taper(m->knob[1])) + 1.0 / R453_R;
 
     if (m->closed) {
@@ -168,7 +168,7 @@ static double network_volts(const tMetalParts * p, bool running) {   // notes §
     return (VDD_V * gHi + (running ? VDD_V : 0.0) * gRun) / (gHi + gRun);
 }
 
-static double accent_gain(const tTcMetal * m) {   // notes §6: the anti-log pair's output current over its input current
+static double accent_gain(const tTr909Metal * m) {   // notes §6: the anti-log pair's output current over its input current
     const tMetalParts * p     = &kParts[m->which];
     double              rPar  = 1.0 / (1.0 / p->baseHi + 1.0 / p->baseRun);
     double              vNet  = network_volts(p, m->running);
@@ -190,7 +190,7 @@ static double accent_gain(const tTcMetal * m) {   // notes §6: the anti-log pai
 
 // ---- The D/A and the VCA - notes §4 -----------------------------------------------------------------------------
 
-static void da_build(tTcMetal * m) {
+static void da_build(tTr909Metal * m) {
     double g[6], sum = 0.0;
 
     for (int k = 0; k < 6; k++) {
@@ -212,7 +212,7 @@ static void da_build(tTcMetal * m) {
 }
 
 // notes §4: the 22 ohm node with the saturated transistor across it; returns its emitter current, sets *in
-static double vca_solve(tTcMetal * m, int code, double * in) {
+static double vca_solve(tTr909Metal * m, int code, double * in) {
     double vs = m->daV[code] - m->couple;
     double v  = m->vn;
     double ie = 0.0;
@@ -245,7 +245,7 @@ static double vca_solve(tTcMetal * m, int code, double * in) {
     return ie;
 }
 
-static int envelope_code(const tTcMetal * m) {   // notes §5, §11: the address's top six bits, or as far on as Decay says
+static int envelope_code(const tTr909Metal * m) {   // notes §5, §11: the address's top six bits, or as far on as Decay says
     if (m->decay == 1.0) {
         return (m->count >> 9) & 63;
     }
@@ -255,13 +255,13 @@ static int envelope_code(const tTcMetal * m) {   // notes §5, §11: the address
     return (int)fmin(63.0, fmax(e, fade));
 }
 
-void tr909metal_decay(tTcMetal * m, double factor) {
+void tr909metal_decay(tTr909Metal * m, double factor) {
     m->decay = (factor > 0.0) ? factor : 1.0;
 }
 
 // ---- The counter - notes §3 -------------------------------------------------------------------------------------
 
-static int rom_code(const tTcMetal * m) {
+static int rom_code(const tTr909Metal * m) {
     int a = (m->which == TR909METAL_HATS && m->closed) ? (0x6000 | m->count) : m->count;
 
     return ((m->rom != NULL) && (a < m->romLength)) ? (m->rom[a] & 63) : 32;
@@ -269,7 +269,7 @@ static int rom_code(const tTcMetal * m) {
 
 // ---- The API ----------------------------------------------------------------------------------------------------
 
-void tr909metal_init(tTcMetal * m, int which, double rate) {
+void tr909metal_init(tTr909Metal * m, int which, double rate) {
     memset(m, 0, sizeof(*m));
     m->which      = (which == 1) ? TR909METAL_HATS : which;
     m->rate       = rate;
@@ -295,29 +295,29 @@ void tr909metal_init(tTcMetal * m, int which, double rate) {
     pole_lowpass(&m->jack, load / (JACK_R + load), JACK_F * JACK_R * load / (JACK_R + load), m->dt);
 }
 
-void tr909metal_rom(tTcMetal * m, const uint8_t * codes, int length) {   // notes §3
+void tr909metal_rom(tTr909Metal * m, const uint8_t * codes, int length) {   // notes §3
     m->rom       = codes;
     m->romLength = (codes != NULL) ? length : 0;
 }
 
-void tr909metal_knobs(tTcMetal * m, double first, double second) {
+void tr909metal_knobs(tTr909Metal * m, double first, double second) {
     m->knob[0] = fmin(fmax(first, 0.0), 1.0);
     m->knob[1] = fmin(fmax(second, 0.0), 1.0);
     clock_update(m);
     decay_update(m);
 }
 
-void tr909metal_clock(tTcMetal * m, double ratio) {   // notes §2
+void tr909metal_clock(tTr909Metal * m, double ratio) {   // notes §2
     m->clockRatio = fmax(ratio, 0.01);
     clock_update(m);
 }
 
-void tr909metal_pair(tTcMetal * crash, tTcMetal * ride) {   // notes §6
+void tr909metal_pair(tTr909Metal * crash, tTr909Metal * ride) {   // notes §6
     crash->partner = ride;
     ride->partner  = crash;
 }
 
-void tr909metal_hit(tTcMetal * m, double gate, bool closed) {   // notes §3, §6
+void tr909metal_hit(tTr909Metal * m, double gate, bool closed) {   // notes §3, §6
     double code = fmin(fmax(gate, 0.0), GATE_TOP) * 63.0 / GATE_TOP;
 
     m->acc     = VDD_V * code / 63.0;
@@ -344,7 +344,7 @@ void tr909metal_hit(tTcMetal * m, double gate, bool closed) {   // notes §3, §
     m->quiet   = 0.0;
 }
 
-double tr909metal_step(tTcMetal * m) {
+double tr909metal_step(tTr909Metal * m) {
     if (!m->awake) {
         return 0.0;
     }
@@ -410,16 +410,16 @@ double tr909metal_step(tTcMetal * m) {
     return m->out * v;
 }
 
-void tr909metal_stop(tTcMetal * m) {   // notes §10
+void tr909metal_stop(tTr909Metal * m) {   // notes §10
     m->running = false;
     m->awake   = false;
     m->out     = 0.0;
 }
 
-bool tr909metal_awake(const tTcMetal * m) {
+bool tr909metal_awake(const tTr909Metal * m) {
     return m->awake;
 }
 
-bool tr909metal_closed(const tTcMetal * m) {
+bool tr909metal_closed(const tTr909Metal * m) {
     return m->closed;
 }

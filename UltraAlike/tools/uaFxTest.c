@@ -2,6 +2,7 @@
 // Checks the per-layer effects (uaFx notes): Low Cut and High Cut are -3 dB at their cutoff and fall 12 or 24 dB an
 // octave beyond it; each saturation mode bends a sine into harmonics, and the antiderivative keeps what folds back
 // down - a 5 kHz tone driven hard at 48 kHz - at least 4 dB under the same curve applied sample by sample (uaFx notes §4 has the figures).
+// Notes: Docs/code-notes/uaFx.md - "// notes §k" refers there.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

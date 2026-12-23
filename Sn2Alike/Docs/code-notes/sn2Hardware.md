@@ -1,7 +1,9 @@
 # sn2Hardware.c
 
+Ports, ownership, pacing and the read itself are SynthLib's `hardwareLink` (its notes); here are only the instrument's own messages.
+
 ## 1. Who owns the instrument
-One instance on the machine, by a file lock beside the presets, so two instances cannot fight over the edit buffer.
+One instance on the machine: SynthLib hardwareLink notes §2.
 
 ## 2. What is sent
 Only the edit buffer: command 00, then 1E for the extension, sent apart. The bank dump command 02 writes flash and is never sent. No single-parameter message is used, so every edit sends the whole sound. Channel on the GLOBAL page is the instrument's Global MIDI channel, and gives the messages their device byte (§4).
