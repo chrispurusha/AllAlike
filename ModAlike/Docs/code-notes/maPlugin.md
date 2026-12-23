@@ -4,7 +4,7 @@
    and slot B enabled. Chorus: slot A only, In L+R -> Mix2-1A -> StChorus -> Out L/R. Why two slots: design §2.
 2. **The apply thread** polls every 5 ms for parameters marked dirty and makes the engine library's calls and the
    commit. `setParam` only stores the value and sets a bit, so it is safe from the audio thread.
-3. **Latency** is the engine library's resampling: 31 samples below 88.2 kHz, none above. Asked of the library
+3. **Latency** is the engine library's resampling: 31 samples below 88.2 kHz, none at 88.2 and 96, 63 from 176.4 up. Asked of the library
    (`g2am_latency()`) after create and every prepare; a change is reported to the host. `tools/maTest.c` measures it.
 4. **Make-up gain**: 2-In -> 2-Out loses 4.6 dB (0.5894) at Pad 0; the output is multiplied back by its inverse.
 5. **The Chorus's sum**: Mix2-1A at its default level 100 on both inputs gives the average of L and R (measured 0.98).

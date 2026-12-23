@@ -51,7 +51,7 @@
 #define MA_START_RATE         (44100.0)
 #define MA_START_FRAMES       (1024)
 #define MA_CHUNK              (256)          // frames processed at a time, on the stack
-#define MA_DELAY_MAX          (64)           // notes §11 - the dry paths' delay line, past the engine's 31
+#define MA_DELAY_MAX          (64)           // notes §11 - the dry paths' delay line, past the engine's 63
 #define MA_LINK_REPEATS       (40)           // notes §14 - polls (200 ms) the link is asked for after a change...
 #define MA_LINK_EVERY         (10)           // ...on every tenth (50 ms), so one lands after both slots have the new patch
 #define MA_LINK_AFTER_RATE    MA_LINK_REPEATS

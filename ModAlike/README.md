@@ -29,7 +29,7 @@ Horizontal dragging, remembered between sessions. Lists open a menu of their val
   Offset**, 0-180 degrees - Phaser and Flanger), Mid/Side (only the mid is processed; the side passes untouched).
 - **Chorus Input**: Stereo (a Chorus a side, keeping the source's image) or Mono (both sides summed into one, as the module was made).
 - **Mix**: 0-100%, the dry signal delayed to line up. **Output**: -24..+12 dB.
-- **Engine**: **Rate** 96 kHz (the effects' own; 31 samples late below 88.2 kHz) or Host rate (no latency, close to
+- **Engine**: **Rate** 96 kHz (the effects' own; 31 samples late below 88.2 kHz, 63 from 176.4 up) or Host rate (no latency up to 96 kHz, close to
   but not exactly the same); **Maths** Float or Fixed (every word on a 24-bit step); **Stage**, an output
   converter's top-end roll-off, off by default and always off at the host rate; **Anti-alias** (host rate only, on by
   default), an 18 kHz low-pass into the effect.

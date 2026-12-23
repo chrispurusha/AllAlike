@@ -29,7 +29,7 @@ The Phaser and Flanger modules are mono in, mono out; the Chorus mono in, stereo
 
 ## 3. Level
 
-Latency: 31 samples below 88.2 kHz, where the engine resamples to 96 kHz and back; none at 88.2 kHz and above.
+Latency: 31 samples below 88.2 kHz, where the engine resamples to 96 kHz and back; none at 88.2 and 96 kHz; 63 at 176.4 kHz and above, where it runs at half the host's rate.
 The plug-in asks the library (`g2am_latency()`) and tells the host when a new rate changes it.
 
 `2-In` -> `2-Out` loses 4.6 dB at Pad 0 (measured by the library's `make test`); ModAlike makes it up, so a bypassed
