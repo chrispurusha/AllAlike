@@ -161,18 +161,21 @@ static const tSynthLibFrontItem kOsc1Items[] = {
     {kSn2ParamOsc1Lfo1Wheel, "MWheel LFO1 amt", NULL}, {kSn2ParamOsc1Lfo1Pressure, "ATouch LFO1 amt", NULL},
     {kSn2ParamOsc1SyncFormant, "Formant width", NULL}, {kSn2ParamOsc1SyncSkew, "Sync skew", NULL},
     {kSn2ParamOsc1KeySync, "Sync key follow", NULL}, {kSn2ParamOsc1BendRange, "Pitch bend range", NULL},
+    {kSn2ParamOsc1Track, "Pitch key follow", NULL},
 };
 
 static const tSynthLibFrontItem kOsc2Items[] = {
     {kSn2ParamOsc2Lfo1Wheel, "MWheel LFO1 amt", NULL}, {kSn2ParamOsc2Lfo1Pressure, "ATouch LFO1 amt", NULL},
     {kSn2ParamOsc2SyncFormant, "Formant width", NULL}, {kSn2ParamOsc2SyncSkew, "Sync skew", NULL},
     {kSn2ParamOsc2KeySync, "Sync key follow", NULL}, {kSn2ParamOsc2BendRange, "Pitch bend range", NULL},
+    {kSn2ParamOsc2Track, "Pitch key follow", NULL},
 };
 
 static const tSynthLibFrontItem kOsc3Items[] = {
     {kSn2ParamOsc3Lfo1Wheel, "MWheel LFO1 amt", NULL}, {kSn2ParamOsc3Lfo1Pressure, "ATouch LFO1 amt", NULL},
     {kSn2ParamOsc3SyncFormant, "Formant width", NULL}, {kSn2ParamOsc3SyncSkew, "Sync skew", NULL},
     {kSn2ParamOsc3KeySync, "Sync key follow", NULL}, {kSn2ParamOsc3BendRange, "Pitch bend range", NULL},
+    {kSn2ParamOsc3Track, "Pitch key follow", NULL},
 };
 
 static const tSynthLibFrontItem kVoiceItems[] = {

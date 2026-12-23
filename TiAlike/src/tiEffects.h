@@ -101,7 +101,7 @@ typedef struct {
     double    delayTone[2][2]; // notes §25a: Colour's last input and output, each line
     double    delayColour;     // notes §25a: Colour as the matrix moves it, unrounded; below 0, the byte
     double    delayColourNow;  // the value this block uses
-    double    delaySendDial;   // notes §8: Send as the dial has it, which sets the dry level; below 0, the byte
+    double    delaySendDial;   // notes §8: Send as the matrix moves it, unrounded; below 0, the byte
     double    delayTime;       // tiVoices notes §22c: Delay Time as the matrix moves it, unrounded; below 0, the byte
     tTiLfo    delayLfo;        // notes §8a
     double    tapeBand[4][4];  // notes §8b: Bandwidth's two high-pass and two low-pass poles - each line's loop, then each line's input

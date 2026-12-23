@@ -31,9 +31,18 @@ down 2. Checked sample for sample on noise against the measured output: LP and H
 64, 100 and 127, resonance 0, 64, 120 and 127, two input levels, 3000 samples each - no difference in any word.
 
 ## 4. Cutoff
-The dial sets a word w = (969/2²³)·2^(v/12), a semitone a step, with modulation added in semitones. The top of the
-dial is a fixed word, 0.8125, well above the 127th step: fully open. g = 8w, which is π f / 44100 for the dial's
-440·2^((v − 61)/12) Hz.
+The dial stands for 440·2^((v − 61)/12) Hz, a semitone a step, and sets the word prewarped, in every mode alike:
+w = tan(1.00022 · 8 · (969/2²³) · 2^(v/12)) / 8, so that g = 8w puts the peak where the dial says all the way up. The top
+of the dial is a fixed word, 0.8125, well above the 127th step: fully open.
+
+Whatever modulates the cutoff - Keyboard Track, the envelopes, the LFOs - multiplies that word by 2^(semitones/12),
+*after* the prewarp, and the result stops at 0.8125. High up a semitone of modulation is therefore less than a semitone of
+frequency: from 4189 Hz, two octaves of Keyboard Track reach 12464 Hz, not 16744, and 20 steps of envelope 10847, not
+13290 (both now matched to 10 Hz in the lowpass, highpass, band pass, Dist and multi modes, 2026-12-23). Until then the
+band passes and multi modes were prewarped with the modulation already in, up to five semitones sharp, and the 12 and 24
+dB lowpass and highpass were not prewarped at all, a dial of 116 playing 9049 Hz for 10546.
+
+A morph of the cutoff moves the dial.
 
 ## 5. The coefficients
 With q the damping (§6) and N = 1 / √(1 + 2qg + g²):
@@ -61,10 +70,8 @@ level. Within 2.3 of 2²³ against the instrument's over the 145 settings.
 
 ## 9. Band-pass 12 dB
 The same stage (§2) with the band state as the output, 8·gain·band. The input is taken at N rather than N² and
-averaged once - (u + u')/2 with u = N·x/32 - where the lowpass averages twice. Its coefficients differ in two ways:
-the frequency is prewarped, g = tan(1.00022 · 8w) below the dial's top (at the top the fixed open word, as the
-lowpass), so the peak stays where the dial says as the cutoff rises - 1.9% above the lowpass's g at cutoff 96, 47% at
-120; and the gain's take is 0.875, so G = 1 − 0.875(1 − d²), 0.125 at full resonance. Q is the 12 dB lowpass's, d⁴.
+averaged once - (u + u')/2 with u = N·x/32 - where the lowpass averages twice. Its coefficients differ in one
+way besides N: the gain's take is 0.875, so G = 1 − 0.875(1 − d²), 0.125 at full resonance. Q is the 12 dB lowpass's, d⁴.
 Measured over a grid of 150 cutoff and resonance settings: F, k and N within 37 of 2²³, gain within 3; and the fixed
 path reproduces the measured output exactly on noise at every cutoff and resonance of §3's test.
 
@@ -97,7 +104,7 @@ root they sit at √(1 − √2·r + r²) and √(1 + √2·r + r²) times the c
 resonant stage is the first pair, its damping d⁴ (d = 1 − Resonance/128); r is the feedback that gives the pair that
 damping, r = √2·u with u = √(1 − q²) / (q + √(1 − q²)), q = d⁴ (held at 1/256 from Resonance 96 up). The first stage
 is the other pair, its damping held at 0.8949 - the pair's own at full resonance, 2/√5. The frequency they part from
-is tan(1.00022 g)/2, half the band-pass's prewarped g (§9); each stage stops at 0.76038. Gain 1 − 0.75(1 − d²).
+is half §4's g; each stage stops at 0.76038. Gain 1 − 0.75(1 − d²).
 At Resonance 0 both stages sit together; at full the resonant pair is at the cutoff and the other √5 above it.
 Measured: every coefficient within 0.15% of the instrument's over the grid (under 2.5 cents of frequency), the gain
 exact; through the instrument (Init saw, C3, Freq 64) the harmonics within 0.7 dB rms at Resonance 0, 0.6 at 64 and
@@ -117,7 +124,9 @@ low leg limited to a word before the sum. Both filters are prewarped (§9), take
 and the gain is the band-pass's, 1 − 0.875(1 − d²). Measured over the grid with the two cutoffs moving in opposite
 directions: every coefficient within 30 of 2²³; exact on noise as §3, and the floating-point path within 5·10⁻⁴.
 The second cutoff takes the envelope, LFO and morph moves only when Filter 2 Env is on; otherwise only keyboard
-tracking - taken from the manual's description, not yet measured. The other five multi modes still play as the first
+tracking (types 0 to 3, each within 0.04 dB of the instrument with its tracking on, 2026-12-23). In types 4 and 5, Peak
+and Notch, neither keyboard tracking nor the envelope moves the second cutoff, whatever Filter 2 Env says: it stays at
+Freq 2. The other five multi modes still play as the first
 filter alone.
 
 ## 16. Multi modes, Filter 2 types 4 and 5: three all-pass stages with feedback
@@ -152,7 +161,11 @@ Amount / 128, 127 as 1, the Mod Env's steps added) is added to the cutoff word w
 w' = |w + offset| - and the coefficients of §5 worked out again from it every sample, for both cutoffs of a multi mode
 alike. The offset is Osc 2's sample before, as the instrument computes the next sample's coefficients from it. The
 audio itself passes Osc Mod untouched. Against renders of the instrument's arithmetic (2026-11-20, sines, Osc 2 a
-fifth up, Freq 60, Resonance 60, Amount 48, 64 and 96): half-octave bands within about 1 dB. With Osc 2 at Osc 1's own
+fifth up, Freq 60, Resonance 60, Amount 48, 64 and 96): half-octave bands within about 1 dB.
+The coefficients are worked out every second sample, and held for the one between (2026-12-23): against 22.05 kHz the
+modulated filter leaves the instrument's own tones below the fundamental, 24 dB under it with two saws at C4, which were
+missing altogether before. In Classic the offset goes on each stage's frequency, after the pairs part (§13), not on the
+frequency they part from: within 0.5 dB a half octave, against 4 to 9. With Osc 2 at Osc 1's own
 pitch the result hangs on the two free-running phases, so it cannot be compared there.
 
 ## 19. Band pass at the 6 dB slope
@@ -160,7 +173,8 @@ Its own form, not the 12 dB band pass with a gentler slope. The damping is d^2 w
 takes d^4); the coefficients are the band pass's (prewarped, N not N^2). Per sample, with the stage's pieces of §2:
 u = (x + x') / 16; low = low' + F band'; damping D = k band' + (1 - k)(1 - F) band'^3; high H = u - 2 low - 2D;
 band = band' + 2F H; and the output is N H from the sample before, less this low and the last, halved - times the
-gain, up 4 and down 2 as the other modes. Against renders of the instrument's arithmetic (2026-11-20, a saw at A4,
+gain, up 4 and down 2 as the other modes. The gain is 1 - 0.75 (1 - d^2), as the 12 dB lowpass's, not the 12 dB band
+pass's 0.875, which left it 2 dB low at Resonance 64 and 6 at 127 (2026-12-23). Against renders of the instrument's arithmetic (2026-11-20, a saw at A4,
 Freq 60 Res 0 and 64, Freq 100 Res 110): harmonics 1-16 within about 1 dB. It played as the 12 dB band pass before,
 which is far steeper (harmonic 2 26 dB down where this is 15) - 1:15 Open Air sounded more closed than the
 instrument. In fixed point it runs in floating point for now.
@@ -172,7 +186,8 @@ the one on the second side by side or in series.
 - **Type 0, lowpass beside band pass**: the input times the gain; the lowpass as §15's (averaged twice, at 1/4) on
   cutoff 1; the band pass on cutoff 2 taking N x the input / 4, averaged once; out (8 x low + 4 x band) / 4.
 - **Type 2, highpass into lowpass**: the highpass on cutoff 1 takes N^2 x the input / 16; its high leg, averaged twice
-  and quartered, feeds the lowpass on cutoff 2; out 8 x gain x low.
+  (§1), feeds the lowpass on cutoff 2; out 8 x gain x low. Until 2026-12-23 the high leg was quartered as well, as the
+  side-by-side modes' inputs are, which left this mode 12 dB low at every cutoff.
 - **Type 3, band pass beside band pass**: the input times the gain into a band pass on each cutoff as type 0's band
   pass; out (4 x band 1 + 4 x band 2) / 4.
 

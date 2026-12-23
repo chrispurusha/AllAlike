@@ -46,9 +46,12 @@ typedef enum {
 
 typedef struct {
     tProphModEgStage stage;
-    double           level, from, to, ms, length;   // ms: into the segment; length: the segment's
+    double           level, from, to;
+    int32_t          tick, ticks;                   // notes §2a: steps into the segment, and its whole count
+    double           wait;                          // ms to the next step
+    bool             unheard;                       // notes §2a: the first step after a key has yet to pass
     double           gain;                          // notes §7: from the note's velocity
-    double           timeMs[4];                     // notes §8: Attack, Decay, Slope, Release for this note
+    int32_t          steps[4];                      // notes §8: Attack, Decay, Slope, Release for this note
     double           value;                         // level x gain: what it modulates by
 } tProphModEg;
 

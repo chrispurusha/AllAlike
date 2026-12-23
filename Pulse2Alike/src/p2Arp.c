@@ -51,9 +51,9 @@ enum {
     eModeAltOrder
 };
 
-#define SOFT_VELOCITY    (-32)
-#define HARD_VELOCITY    (64)
-#define ORDER_MAX        (16)    // the # modes take the first 16 keys
+#define SOFT_VELOCITY      (-32)
+#define HARD_VELOCITY      (64)
+#define TICKS_PER_CLOCK    (4.0) // 24 clocks to a quarter
 
 void p2_arp_reset(tP2Arp * a) {
     memset(a, 0, sizeof(*a));
@@ -67,71 +67,90 @@ static uint32_t next_random(tP2Arp * a) {
     return a->random;
 }
 
-// notes §3: the keys, either in pitch order or (the # modes) in the order played, over the octaves
-static int sequence(const tP2Arp * a, const tP2ArpSettings * s, uint8_t * seq, uint8_t * vel) {
-    uint8_t keys[P2_ARP_NOTES], kv[P2_ARP_NOTES];
-    int     n     = a->keyCount;
-    bool    order = s->mode >= eModeUpOrder;
-    int     count = 0;
+// notes §3: the key nearest at or above `from` in pitch, or at or below it; false when there is none
+static bool nearest_key(tP2Arp * a, int from, bool above) {
+    int  best  = 127;
+    bool found = false;
 
-    if (order && (n > ORDER_MAX)) {
-        n = ORDER_MAX;
-    }
-    memcpy(keys, a->key, (size_t)n);
-    memcpy(kv, a->keyVelocity, (size_t)n);
+    for (int i = 0; i < a->keyCount; i++) {
+        int away = above ? (a->key[i] - from) : (from - a->key[i]);
 
-    for (int i = 1; !order && (i < n); i++) {                 // pitch order, stable
-        for (int j = i; (j > 0) && (keys[j - 1] > keys[j]); j--) {
-            uint8_t t = keys[j];
-
-            keys[j]     = keys[j - 1];
-            keys[j - 1] = t;
-            t           = kv[j];
-            kv[j]       = kv[j - 1];
-            kv[j - 1]   = t;
+        if ((away >= 0) && (away <= best)) {
+            best     = away;
+            a->index = i;
+            found    = true;
         }
     }
 
-    for (int o = 0; o < s->octaves; o++) {
-        for (int i = 0; i < n; i++) {
-            int note = keys[i] + (12 * o);
-
-            if ((note <= 127) && (count < 255)) {
-                seq[count]   = (uint8_t)note;
-                vel[count++] = kv[i];
-            }
-        }
-    }
-
-    int mode = order ? (s->mode - eModeUpOrder) : s->mode;    // #UP plays as UP, #DWN as DOWN, #ALT as ALT
-
-    if (mode == eModeDown) {
-        for (int i = 0; i < count / 2; i++) {
-            uint8_t t = seq[i];
-
-            seq[i]             = seq[count - 1 - i];
-            seq[count - 1 - i] = t;
-            t                  = vel[i];
-            vel[i]             = vel[count - 1 - i];
-            vel[count - 1 - i] = t;
-        }
-    } else if ((mode == eModeAlt) && (count > 2)) {
-        for (int i = count - 2; (i > 0) && (count < 255); i--) {   // back down, the ends not repeated
-            seq[count]   = seq[i];
-            vel[count++] = vel[i];
-        }
-    }
-    return count;
+    return found;
 }
 
-// notes §9: the next place in the sequence; #ALT on the instrument, once at the top, swings between the top two
-static int next_index(const tP2Arp * a, const tP2ArpSettings * s, int count) {
-    int top = (count + 2) / 2;                  // ALT's sequence: up to its top (count = 2n - 2 for n notes)
-
-    if (s->quirks && (s->mode == eModeAltOrder) && (count > 2) && (a->index >= top - 2)) {
-        return (a->index == top - 1) ? (top - 2) : (top - 1);
+// notes §3: a step up or down the keys, in the order played or by pitch, and on through the octaves. At the end of
+// the last octave it goes round, or without `round` stays and returns false
+static bool step_keys(tP2Arp * a, int range, bool byPitch, bool up, bool round) {
+    if (byPitch) {
+        if (nearest_key(a, a->key[a->index] + (up ? 1 : -1), up)) {
+            return true;
+        }
+    } else if (up && (a->index + 1 < a->keyCount)) {
+        a->index++;
+        return true;
+    } else if (!up && (a->index > 0)) {
+        a->index = (a->index <= a->keyCount) ? (a->index - 1) : (a->keyCount - 1);
+        return true;
     }
-    return (a->index + 1) % count;
+    bool end = up ? (a->octave >= range) : (a->octave <= 0);
+
+    if (end && !round) {
+        return false;
+    }
+    a->octave = end ? (up ? 0 : range) : (a->octave + (up ? 1 : -1));
+
+    if (byPitch) {
+        (void)nearest_key(a, up ? 0 : 127, up);
+    } else {
+        a->index = up ? 0 : (a->keyCount - 1);
+    }
+    return true;
+}
+
+// notes §3, §9: on to the next key
+static void next_key(tP2Arp * a, const tP2ArpSettings * s) {
+    int  range   = s->octaves - 1;
+    bool byPitch = s->mode >= eModeUpOrder;
+
+    if (a->index < 0) {
+        a->index   = 0;
+        a->octave  = 0;
+        a->falling = false;
+        return;
+    }
+
+    switch (s->mode) {
+        case eModeRand:
+            a->index  = (int)((next_random(a) >> 8) % (uint32_t)a->keyCount);
+            a->octave = (int)((((next_random(a) >> 8) & 0xFF) * (uint32_t)range + 127) >> 8);
+            break;
+
+        case eModeAlt:
+        case eModeAltOrder:
+
+            if ((range == 0) && (a->keyCount == 1)) {
+                a->index = 0;
+            } else if (!step_keys(a, range, byPitch, !a->falling, false)) {
+                a->falling = !a->falling;
+                (void)step_keys(a, range, byPitch, !a->falling, true);
+
+                if (s->quirks && (s->mode == eModeAltOrder)) {
+                    a->falling = false;       // notes §9: on the instrument #ALT forgets that it turned
+                }
+            }
+            break;
+
+        default:
+            (void)step_keys(a, range, byPitch, (s->mode == eModeUp) || (s->mode == eModeUpOrder), true);
+            break;
+    }
 }
 
 static void end_pending(tP2Arp * a, int i, tP2ArpNote emit, void * user) {
@@ -187,16 +206,26 @@ void p2_arp_key(tP2Arp * a, const tP2ArpSettings * s, int note, int velocity, bo
         // notes §4: HOLD keeps the chord once the keys are up; a key after that starts a new one
         if ((s->active == eP2ArpHold) && (a->keysDown == 0)) {
             a->keyCount = 0;
+            a->index    = -1;
         }
         a->keysDown++;
 
-        if (a->keyCount < P2_ARP_NOTES) {
-            a->key[a->keyCount]           = (uint8_t)note;
-            a->keyVelocity[a->keyCount++] = (uint8_t)velocity;
+        for (int i = 0; i < a->keyCount; i++) {
+            if (a->key[i] == note) {
+                return;
+            }
         }
+
+        if (a->keyCount == P2_ARP_NOTES) {     // full: the oldest gives way
+            memmove(a->key, a->key + 1, P2_ARP_NOTES - 1);
+            memmove(a->keyVelocity, a->keyVelocity + 1, P2_ARP_NOTES - 1);
+            a->keyCount--;
+        }
+        a->key[a->keyCount]           = (uint8_t)note;
+        a->keyVelocity[a->keyCount++] = (uint8_t)velocity;
         return;
     }
-    a->keysDown        -= (a->keysDown > 0) ? 1 : 0;
+    a->keysDown -= (a->keysDown > 0) ? 1 : 0;
 
     if (s->active == eP2ArpHold) {
         return;
@@ -214,47 +243,44 @@ void p2_arp_key(tP2Arp * a, const tP2ArpSettings * s, int note, int velocity, bo
 
 // notes §5: one step - which note, at what velocity, for how long
 static void play_step(tP2Arp * a, const tP2ArpSettings * s, double at, double clockTicks, tP2ArpNote emit, void * user) {
-    uint8_t seq[256], vel[256];
-    int     count = sequence(a, s, seq, vel);
-    int     pos   = (int)(a->stepCount % (uint32_t)s->length);
-    uint8_t b     = s->steps[pos];
-    int     event = EVENT(b);
-    int     note = -1, velocity = 0, offset = 0;
+    int     pos    = (int)(a->stepCount % (uint32_t)s->length);
+    uint8_t b      = s->steps[pos];
+    int     event  = EVENT(b);
+    int     note, velocity, offset;
 
     if (pos == 0 && a->stepCount > 0) {
         a->cycle++;
     }
 
-    if (count == 0) {
+    if (a->keyCount == 0) {
         return;
     }
+    next_key(a, s);     // notes §5: every step moves on, even one that plays nothing (measured)
 
     // notes §2: an event past RESET (9-15, as a random sound can hold) plays as NORM
     if (event > eEvReset) {
         event = eEvNorm;
     }
+    bool    silent = (event == eEvOff) || ((event == eEvEven) && (a->cycle & 1)) || ((event == eEvOdd) && !(a->cycle & 1));
 
-    // notes §5: every step uses up its place in the sequence, even one that plays nothing (measured)
-    if ((event == eEvOff) || ((event == eEvEven) && (a->cycle & 1)) || ((event == eEvOdd) && !(a->cycle & 1))) {
-        a->index = next_index(a, s, count);
-        return;
+    if (event == eEvReset) {
+        a->index   = 0;
+        a->octave  = 0;
+        a->falling = false;
     }
 
     if (event == eEvFirst) {
         note     = a->key[0];
         velocity = a->keyVelocity[0];
     } else {
-        if (event == eEvReset) {
-            a->index = 0;
-        }
-        int i = (s->mode == eModeRand) ? (int)(next_random(a) % (uint32_t)count) : (a->index % count);
-
-        note     = seq[i];
-        velocity = vel[i];
-        a->index = next_index(a, s, count);
-        offset   = (event == eEvSoft) ? SOFT_VELOCITY : ((event == eEvHard) ? HARD_VELOCITY : 0);
-        note    += (event == eEvOctUp) ? 12 : 0;
+        note     = a->key[a->index] + (12 * (a->octave + ((event == eEvOctUp) ? 1 : 0)));
+        velocity = a->keyVelocity[a->index];
     }
+
+    if (silent) {
+        velocity = 0;                                         // but Accent can still sound it (notes §6)
+    }
+    offset                           = (event == eEvSoft) ? SOFT_VELOCITY : ((event == eEvHard) ? HARD_VELOCITY : 0);
 
     if ((s->accent >= 0.0) && (s->accent > velocity)) {       // notes §6
         velocity = (int)s->accent;
@@ -282,33 +308,46 @@ static void play_step(tP2Arp * a, const tP2ArpSettings * s, double at, double cl
     a->pendingOff[a->pendingCount++] = at + (clockTicks * kDurationOf32[s->duration] / 32.0 * (TIME(b) + 1) / 4.0);
 }
 
+// notes §8: when the step on the grid sounds: Delay moves every step, Swing those that follow an odd place in the
+// pattern (the first, third, ...)
+static void time_step(tP2Arp * a, const tP2ArpSettings * s, double step, bool afterOdd) {
+    a->nextStep = a->grid + (step * (s->delay + (afterOdd ? ((2.0 * s->swing) - 1.0) : 0.0)));
+}
+
 // notes §7: following a host, the step grid is the host's: the first step on or after `now` (Delay moving the grid),
 // and the step count from the grid, so a pattern keeps to the host's bars
 static void align_to_grid(tP2Arp * a, const tP2ArpSettings * s, double now, double step) {
-    double index = ceil((now / step) - s->delay);
+    double index = fmax(0.0, ceil((now / step) - s->delay));
 
-    a->nextStep  = (index + s->delay) * step;
-    a->stepCount = (uint32_t)((index > 0.0) ? index : 0.0);
+    a->grid      = index * step;
+    a->stepCount = (uint32_t)index;
     a->cycle     = a->stepCount / (uint32_t)s->length;
+    time_step(a, s, step, (a->stepCount > 0) && ((((a->stepCount - 1) % (uint32_t)s->length) & 1) == 0));
 }
 
 void p2_arp_run(tP2Arp * a, const tP2ArpSettings * s, double now, bool synced, tP2ArpNote emit, void * user) {
     double step = kClockTicks[(s->clock >= 0) && (s->clock < 20) ? s->clock : 12];
 
+    // notes §10: a note whose end the clock has jumped away from would never meet it
+    if ((s->active == eP2ArpOff) || (fabs(now - a->last) > (4.0 * step))) {
+        end_all(a, emit, user);
+    }
+    a->last = now;
+    end_due(a, now, emit, user);
+
     if ((a->keyCount == 0) || (s->active == eP2ArpOff)) {
-        if (a->running) {
-            end_all(a, emit, user);
-            a->running = false;
-        }
+        a->running = false;                        // what is sounding plays out its length (notes §4)
         return;
     }
 
     if (!a->running) {
         a->running   = true;
         a->stepCount = a->cycle = 0;
-        a->index     = 0;
-        // notes §7: on its own clock it starts with the key; following a host, on the next step of its grid
-        a->nextStep  = now + ((s->delay > 0.0) ? (s->delay * step) : 0.0);
+        a->index     = -1;
+        // notes §7: on its own clock it starts with the key, its steps counted from the clock tick before; following a
+        // host, on the next step of its grid
+        a->grid      = floor(now / TICKS_PER_CLOCK) * TICKS_PER_CLOCK;
+        time_step(a, s, step, false);
 
         if (synced) {
             align_to_grid(a, s, now, step);
@@ -316,15 +355,11 @@ void p2_arp_run(tP2Arp * a, const tP2ArpSettings * s, double now, bool synced, t
     } else if (synced && (fabs(now - a->nextStep) > (4.0 * step))) {
         align_to_grid(a, s, now, step);            // the host jumped (a loop, a locate)
     }
-    end_due(a, now, emit, user);
 
     while (now >= a->nextStep) {
-        double at   = a->nextStep;
-        double pair = 2.0 * step;
-
-        play_step(a, s, at, step, emit, user);
-        // notes §8: swing - the first step of each pair takes `swing` of the two
-        a->nextStep += pair * (((a->stepCount & 1) == 0) ? s->swing : (1.0 - s->swing));
+        play_step(a, s, a->nextStep, step, emit, user);
+        a->grid += step;
+        time_step(a, s, step, ((a->stepCount % (uint32_t)s->length) & 1) == 0);
         a->stepCount++;
     }
 }

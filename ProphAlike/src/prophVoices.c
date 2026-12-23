@@ -407,6 +407,13 @@ static double prophecy_increment(const tProphSound * sound, int o, double key, d
     return 2.0 * fmin(PITCH_TOP_HZ, fmax(PITCH_BOTTOM_HZ, hz)) / rate;
 }
 
+// reedOsc notes §3b: the whole key OSC 1 is set to sound, without a glide or any modulation
+static double transposed_key(const tProphSound * sound, double key) {
+    const tProphOscSound * os = &sound->osc[0];
+
+    return floor(sloped_key(sound, 0, key) + (12.0 * os->octaves) + os->semitones + (os->cents / 100.0) + 0.5);
+}
+
 // voices notes §12: seconds from one pitch to the next, whatever the interval
 static double glide_seconds(double time) {
     return GLIDE_AT_64 * pow(2.0, (time - 64.0) / GLIDE_DOUBLING);
@@ -658,7 +665,6 @@ static void models_from_silence(const tProphVoices * v, const tProphSound * soun
         vc->vpmOther = 0.0;
     }
     vc->lastFiltered = 0.0;
-    proph_reed_osc_reset(&vc->reed);
     proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
     vc->reed.lcg     = (int32_t)vc->lcg;
     vc->pluck.lcg    = (int32_t)vc->lcg;
@@ -708,6 +714,18 @@ static void brass_rest_advance(tProphVoices * v, const tProphSound * sound, uint
     proph_brass_rest_run(&v->brassRest, frames);
 }
 
+// reedOsc notes §11: the same for the Reed
+static void reed_rest_advance(tProphVoices * v, const tProphSound * sound, uint32_t frames) {
+    if (!sound->reedOn) {
+        return;
+    }
+
+    if (v->freshProgram || !v->reedRest.ready || (v->reedRest.fixedPoint != v->fixedPoint)) {
+        proph_reed_rest_set(&v->reedRest, &sound->reed, prophecy_increment(sound, 0, (double)BRASS_REST_KEY, 0.0, -bend_semitones(sound), v->rate), v->fixedPoint);
+    }
+    proph_reed_rest_run(&v->reedRest, frames);
+}
+
 static void models_strike(tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
     vc->reedTicks  = 0.0;   // reedOsc notes §9: the first words land as the note starts
     vc->pluckTicks = 0.0;   // pluckOsc notes §11
@@ -724,6 +742,14 @@ static void models_strike(tProphVoices * v, const tProphSound * sound, tProphVoi
         } else if (sound->oscReset && sound->combOn[c]) {   // notes §49
             proph_comb_osc_restart(&vc->comb[c], &sound->comb[c], vc->increment[c]);
         }
+    }
+
+    if (sound->reedOn && !vc->reed.primed) {   // reedOsc notes §11: the bore keeps what the last note left
+        int32_t lcg = vc->reed.lcg;
+
+        reed_rest_advance(v, sound, UINT32_MAX);
+        proph_reed_osc_prime(&vc->reed, &v->reedRest);
+        vc->reed.lcg = lcg;
     }
 
     if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
@@ -756,8 +782,9 @@ static void free_lfos_restart(tProphVoices * v, const tProphSound * sound) {
 // notes §48: the envelopes and LFOs of a note that (re)starts
 static void voice_gate_on(tProphVoices * v, const tProphSound * sound, tProphVoice * vc, bool fromSilence) {
     free_lfos_restart(v, sound);
-    vc->started   = ++v->clock;
-    vc->noiseSeed = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
+    vc->started    = ++v->clock;
+    vc->struckNote = vc->note;
+    vc->noiseSeed  = vc->noiseSeed ? vc->noiseSeed : (uint32_t)((v->clock * 2654435761u) | 1u);
     lfo_restart(vc, sound);
     modulators_gate(vc, sound, true);
     modulators_advance(vc, sound, 0.0);
@@ -954,9 +981,11 @@ void proph_voices_carry(tProphVoices * to, const tProphVoices * from) {
 void proph_voices_program_arrived(tProphVoices * v) {
     v->freshProgram    = true;
     v->brassRest.ready = false;
+    v->reedRest.ready  = false;
 
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
         v->voice[i].brass.primed = false;
+        v->voice[i].reed.primed  = false;
     }
 }
 
@@ -966,6 +995,7 @@ static void prime_ahead(tProphVoices * v, const tProphSound * sound, uint32_t fr
 
     v->primeLeft = (left < PRIME_BUDGET) ? left : PRIME_BUDGET;
     brass_rest_advance(v, sound, PRIME_SHARE * frames);
+    reed_rest_advance(v, sound, PRIME_SHARE * frames);
 }
 
 // notes §50: nothing sounding, but the LFOs run on
@@ -1246,9 +1276,9 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             vc->reedTicks += FILTER_TICK;
             const tProphReedOscSound * rs   = &sound->reed;
             tProphReedOscMods          rm   = {
-                mod_source(vc, sound, rs->pressureEg),     mod_source(vc, sound, rs->pressureEgModSource), mod_source(vc,  sound,  rs->pressureLfo),
-                mod_source(vc, sound, rs->pressureSource), mod_source(vc, sound, rs->reedSource),          smooth_bend(vc, sound),
-                (double)vc->note
+                mod_source(vc,        sound, rs->pressureEg),     mod_source(vc, sound, rs->pressureEgModSource), mod_source(vc,  sound,  rs->pressureLfo),
+                mod_source(vc,        sound, rs->pressureSource), mod_source(vc, sound, rs->reedSource),          smooth_bend(vc, sound),
+                transposed_key(sound, (double)vc->note)
             };
             double                     base = unmodulated_increment(vc, sound, v->rate);   // reedOsc notes §5
 
@@ -1261,7 +1291,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             double                      ahead = (FILTER_TICK - (frames * 48000.0 / v->rate)) / 48.0;
 
             vc->pluckTicks += FILTER_TICK;
-            vc->pluckWords  = proph_pluck_osc_words(ps, vc->increment[0], vc->note, vc->velocity, vc->gate, source_ahead(vc, sound, ps->positionSource, ahead),
+            vc->pluckWords  = proph_pluck_osc_words(ps, vc->increment[0], vc->gate ? vc->struckNote : vc->note, vc->velocity, vc->gate, source_ahead(vc, sound, ps->positionSource, ahead),
                                                     source_ahead(vc, sound, ps->lossSource, ahead), noise_word(sound, vc->note));
         }
         tProphBrassOscWords brassWords;
@@ -1273,9 +1303,13 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 mod_source(vc, sound, bs->pressureSource), mod_source(vc, sound, bs->lipSource),           smooth_bend(vc, sound)
             };
 
-            brassWords = proph_brass_osc_words(&vc->brass, bs, vc->increment[0], unmodulated_increment(vc, sound, v->rate), &bm, noise_word(sound, vc->note));
+            brassWords = proph_brass_osc_words(&vc->brass, bs, vc->increment[0], unmodulated_increment(vc, sound, v->rate), &bm, noise_word(sound, vc->note), vc->gate);
         } else {
             vc->brass.primed = false;
+        }
+
+        if (!sound->reedOn) {
+            vc->reed.primed = false;
         }
         tProphVpmOscWords   vpmWords[2];
 

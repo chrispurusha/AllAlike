@@ -14,10 +14,18 @@ Checked on OSC 2's pitch at Attack 10-80, at a half-size and at a negative-going
 ## §2 EG curve
 
 Every segment eases out: `level = from + (to - from)(1 - (1 - u)^2)`, u the fraction of the segment's time gone -
-its slope falls in a straight line to zero at the end. Measured on attacks and on a decay. The instrument updates
-its EGs about every 4 ms; here they move every 32 samples.
+its slope falls in a straight line to zero at the end. Measured on attacks and on a decay.
 
-Not here yet: the time key tracking, the velocity controls of level and times.
+## §2a The steps (2026-12-23)
+Read off the word an EG alone moves, tick by tick, for six settings. The EG moves every 195 samples (4.06 ms), as the LFOs do. A segment is
+ceil(ms / 4) steps before its controls (§8), at least one: 1 at a time of 0, 13 at 50 ms, 75 at 300 ms; after n of N steps u = n / N. Where one segment meets the
+next the level stands still for one step.
+
+The note sounds with the EG at its Start level, and the first step comes about 7.5 ms later (6 to 9, by where the note fell between
+steps). That one is not heard: the instrument is busy with the new note and writes no control word of the oscillators, the filters or
+the amps for some 9 ms after the first, so what arrives next is the second step (from -99 straight to 99 at an attack of two steps). With Start 0 and an Attack time of 0 there is no attack: the note sounds at the Attack Level, and the first step is the
+decay's. After a key up the first step comes 1.6 ms later. Until then every envelope here ran smoothly from the moment of the note, so
+short decays were 8 to 12 ms early - enough that a softly blown brass did not speak.
 
 ## §3 LFO rate
 
@@ -85,19 +93,19 @@ softest). Checked at five velocities and five settings.
 
 ## §8 Velocity Control of the times
 
-Each time's control c (-99..+99) shortens that time in proportion: `T' = T (1 - (|c|/99) w)`, where w = 1 - v^2
-for c >= 0 (most at the softest key, none at the hardest) and 1 - (1 - v)^2 for c < 0 (the other way round). So at
-99 the softest key makes the segment all but instant. Read off the instrument's pitch words at fifteen velocities
-for three settings (2026-12-16), on the Pitch EG and on EG 1, which behave the same; within a few per cent
-except under about 40 ms, where the instrument's own update rate shows. (The first version moved the setting
-down the time table by 0.13 |c| w steps; that agrees near the middle of the table and fails at large shifts.)
-The Pitch EG has one Velocity Control Time for all four segments.
+A segment's length is counted in steps (§2a), and its controls work on the count: `N = floor(ceil(ms / 4) x V x K)`, at least 1, V
+being the velocity's factor and K the key's (§8a). Read off the steps themselves at eight velocities, four times and five settings
+(2026-12-23); all but one of some sixty agree to the step.
+
+Each time's control c (-99..+99) shortens that time in proportion: `V = 1 - (|c| / 99) w`, where w = 1 - v^2 for c >= 0 (most at the
+softest key, none at the hardest) and 1 - (1 - v)^2 for c < 0 (the other way round). A control of 50 is exactly one half. So at 99 the
+softest key makes the segment all but instant. The Pitch EG has one Velocity Control Time for all four segments.
 
 ## §8a KBD TRK of the times
 
-Each time's KBD TRK control k (-99..+99) scales it by the key, about C4: with x = k (key - 60), `T' = T (1 + x /
-297)` for x >= 0 (at 99 a third longer for each semitone up) and `T (1 + x / 1100)` for x < 0, down to nothing.
-Positive k lengthens the time up the keyboard. Read off the pitch words at 25 keys for 99, 16 for +-25 and 11 at a
-second time (2026-12-16); the times scale with T, so the law is a ratio. The negative side is a straight-line fit
+Each time's KBD TRK control k (-99..+99) scales it by the key, about C4: with x = (k / 99) (key - 60) / 12, held to -1..1, `K = 1 + 4x`
+for x >= 0 and `1 + x` for x < 0. So at full tracking an octave one way empties the time, an octave the other way makes it five times
+as long, and further keys change nothing more (2026-12-23; before that the long side went on growing). Positive k lengthens the time
+up the keyboard.
 that is off by about 0.05 T near x = -900. The same law serves EG 1-4, the Pitch EG (one control for all four
 segments) and the Amp EG.

@@ -129,8 +129,11 @@ sample late, scaled by min(1, |hidden phase| / 4 hidden increments) - a fade to 
 four samples either side - which is what keeps the jump from spiking.
 Measured on the instrument at A4 (Init, filter open), sync tune 64 and 127: harmonics to 20 kHz within 1.9 and 1.7 dB
 (median) of the plug-in, against 3.6 and 7.4 dB without the fade. The reset phase is within 18 LSB of the
-instrument's, whose share of a sample comes through a reciprocal table. Only the saw was checked; the other
-waveforms take the same restart and fade.
+instrument's, whose share of a sample comes through a reciprocal table.
+The Pulse and the Triangle take the same restart and fade. The Sine has a window of its own in the fade's place: 1/2 plus
+the sine of the hidden phase, (1 - cos) / 2 over the whole cycle, nothing at each restart and full halfway. At Sync Detune
+0 that is the fundamental with a second harmonic 6 dB under it and nothing above, where the short fade gave harmonics
+to the top of the band (2026-12-23; every waveform within 0.1 dB of the instrument an octave band at a time).
 
 ## 15. The Noise waveform (Osc 1), 2026-11-16
 Measured on the instrument (test programs sent to its slot: Osc 1 Noise, filter open, Shape 0-127, captured) and
@@ -249,15 +252,20 @@ instrument.
 ## 13a. Shape modulation in sync mode
 With Sync on, Shape is the sync pitch (§13), so whatever modulates Shape - the LFOs, the Mod Env - moves the sync
 pitch, in Sync Detune steps (half a semitone each), held to 0-127. It moved only the pulse width word before, which a
-synced oscillator does not use: 1:1 TD Style Lead's LFO 1 to Shape 1 (raised by its velocity morph) did nothing.
+synced oscillator does not use (it plays at Shape 0 whatever the knob's own setting; until 2026-12-23 ours still bent
+the Pulse, Triangle and Sine by it): 1:1 TD Style Lead's LFO 1 to Shape 1 (raised by its velocity morph) did nothing.
 Found by blame against the instrument's arithmetic (2026-11-20): score 7.5 -> 2.3.
 
 ## 22. Synched noise
 Noise with Sync on (either oscillator): the same stretch of noise restarted every cycle, so it sounds at the note's
 pitch with a fixed "body". Four sub-steps a sample, each moving a phase on by a quarter of the oscillator's increment;
 the noise generator (§15) steps every eighth sub-step, and whenever the phase wraps - once a cycle - it restarts at a
-seed: the Sync Noise Timbre value's top four bits (value & 0x78, as a word), so 16 different waveforms, stepped as the
-manual says. The four sub-samples are averaged, and the output is the last output and the last average, halved.
+seed: Sync Noise Timbre chooses one of 15, value x 15 / 128, as the word's top four bits after the sign (checked at eight
+edges of the dial, each waveform 0.99 alike, 2026-12-23; it was taken as value / 8 before, right only for the first).
+What modulates Shape is added to that word before its lower bits are dropped, so an LFO on Shape steps from one noise to
+the next at the start of a cycle, eight Amount steps to each. The four sub-samples are averaged, and the output is the last output and the last average, halved.
+Osc 2's takes its pitch from Coarse and Fine as a tone does; until 2026-12-23 it took Noise Frequency's, three octaves
+up at that dial's usual setting.
 Found by blame on 1:18 Albatross (2026-11-20; it played as filtered noise before): score 36.3 -> 2.2.
 
 ## 24. Shape on the Saw and the Triangle (instrument, 2026-12-22)

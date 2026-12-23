@@ -17,6 +17,7 @@
 // Notes: Docs/code-notes/tiOsc.md - "// notes §k" refers there.
 
 #include <math.h>
+#include <string.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -26,6 +27,9 @@
 #include "tiOsc.h"
 #include "tiWaves.h"
 
+#define SWING_FULL        (0.5)                                                      // notes §9c: the most FM can move Osc 2 in one point, in cycles
+#define POINT_START       (1.0 / 4096.0)                                             // notes §9c: where a note's first point falls in Osc 1's cycle
+#define CLOCK_ROUND       (1.0 - 1e-6)                                               // notes §9c: a clock that lands on its point has reached it
 #define SAW_LEVEL         (2.0 / 3.0)                                                // notes §1: against a sine's 1
 #define PULSE_LEVEL       (0.5)
 #define HYPER_LEVEL       (1.066)                                                    // notes §4: a lone saw of the stack, against the classic saw
@@ -38,7 +42,43 @@
 static float *        gMips[TI_WAVE_COUNT];   // TI_WAVE_MIPS tables of TI_WAVE_SIZE, each with half the harmonics
 static pthread_once_t gOnce = PTHREAD_ONCE_INIT;
 
+// notes §3: from the table with the fewest partials up, each the one below and the partials it adds
+static void build_spectral(int wave, float * table) {
+    const tTiPartial * partials = gTiWavePartials[wave - 2];
+    static double      sum[TI_WAVE_SIZE];   // built once, under pthread_once
+    int                k        = 1;
+
+    for (int i = 0; i < TI_WAVE_SIZE; i++) {
+        sum[i] = gTiWaveOffset[wave - 2];
+    }
+
+    for (int m = TI_WAVE_MIPS - 1; m >= 0; m--) {
+        int harmonics = (TI_WAVE_SIZE / 2) >> m;
+
+        for ( ; (k <= harmonics) && (k <= TI_WAVE_PARTIALS); k++) {
+            double c = partials[k - 1].amp * cos(partials[k - 1].phase), s = partials[k - 1].amp * sin(partials[k - 1].phase);
+            double turnC = cos(2.0 * M_PI * k / TI_WAVE_SIZE), turnS = sin(2.0 * M_PI * k / TI_WAVE_SIZE);
+
+            for (int i = 0; i < TI_WAVE_SIZE; i++) {
+                double next = (c * turnC) - (s * turnS);
+
+                sum[i] += s;
+                s       = (s * turnC) + (c * turnS);
+                c       = next;
+            }
+        }
+
+        for (int i = 0; i < TI_WAVE_SIZE; i++) {
+            table[(m * TI_WAVE_SIZE) + i] = (float)sum[i];
+        }
+    }
+}
+
 static void build_wave(int wave, float * table) {
+    if (wave >= 2) {
+        build_spectral(wave, table);
+        return;
+    }
     int harmonics = TI_WAVE_SIZE / 2;
 
     for (int m = 0; m < TI_WAVE_MIPS; m++, harmonics /= 2) {
@@ -50,13 +90,9 @@ static void build_wave(int wave, float * table) {
 
             if (wave == 0) {
                 sum = sin(2.0 * M_PI * p);
-            } else if (wave == 1) {
+            } else {
                 for (int k = 1; (k <= harmonics) && (k < 256); k += 2) {
                     sum += (((k % 4) == 1) ? 1.0 : -1.0) * sin(2.0 * M_PI * k * p) * (8.0 / (M_PI * M_PI * k * k));
-                }
-            } else {
-                for (int k = 1; (k <= harmonics) && (k <= TI_WAVE_PARTIALS); k++) {
-                    sum += gTiWavePartials[wave - 2][k - 1].amp * sin((2.0 * M_PI * k * p) + gTiWavePartials[wave - 2][k - 1].phase);
                 }
             }
             t[i] = (float)sum;
@@ -215,7 +251,7 @@ double ti_osc_classic_box(int wave, double shape, double width, double phase, do
 // notes §9: points per cycle by note, base x 2^(10 - octave) counting octaves from A
 int ti_osc_points_per_cycle(double frequency, double rate) {
     static const double kBase[12] = {5.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0, 4.0, 3.5, 3.5, 3.0, 3.0};
-    int                 note      = (int)lround(69.0 + (12.0 * log2(fmax(frequency, 1.0) / 440.0))) - 9;
+    int                 note      = (int)floor(69.25 + (12.0 * log2(fmax(frequency, 1.0) / 440.0))) - 9;   // notes §9: a note takes in from a quarter of a semitone below
     int                 octave    = (int)floor(note / 12.0);
     int                 doubled   = (rate > 50000.0) ? 1 : 0;
     double              points    = kBase[note - (12 * octave)] * ldexp(1.0, 10 + doubled - octave);
@@ -244,14 +280,7 @@ static double point_place(const tTiOscPoints * g, int k) {
     return place - floor(place);
 }
 
-// notes §9a: a point keeps the place it was given when taken; the one before is never worked out again
-static double classic_point(tTiOscPoints * g, int wave, double shape, double width, int k) {
-    bool   wrap = g->synced && ((((k % g->points) + g->points) % g->points) == 0);
-    double back = g->takenSet ? g->taken : point_place(g, k - 1);
-    double here = wrap ? back : point_place(g, k);
-
-    g->taken    = here;
-    g->takenSet = true;
+static double classic_value(int wave, double shape, double width, double back, double here) {
     double f    = classic_mix(shape);
     double saw  = SAW_LEVEL * (1.0 - (2.0 * here));
 
@@ -263,8 +292,83 @@ static double classic_point(tTiOscPoints * g, int wave, double shape, double wid
     return ((1.0 - f) * saw) + (f * PULSE_LEVEL * (((back < duty) ? 1.0 : -1.0) + 1.0 - (2.0 * duty)));
 }
 
+// notes §9d: what Classic Osc 1 gives FM Mode 2 - the bare wave below Shape's middle, the bare saw from there up
+double ti_osc_fm_wave(int wave, double shape, double saw, double phase, double increment) {
+    return (shape < 63.5) ? -ti_osc_wave(wave, phase, increment) : ((2.0 * saw) - 1.0);
+}
+
+// notes §9c: the ratio of the clocks goes through a reciprocal read by straight lines between 64 places, and a
+// phase step loses its fraction of a 24-bit word - which is what keeps the two from ever locking
+void ti_osc_second_steps(tTiOscSecond * second, int masterPoints, int ownPoints, double masterIncrement, double increment) {
+    double perPass     = 0.5 * masterPoints * masterIncrement;
+
+    if (perPass <= 0.0) {
+        second->clockStep = 0.0;
+        second->phaseStep = 1.0 / ownPoints;
+        return;
+    }
+    double between     = (64.0 * perPass) - floor(64.0 * perPass);
+    double chord       = 1.0 + ((between * (1.0 - between)) / (4096.0 * perPass * perPass));
+    double masterWord  = 16777216.0 / masterPoints;
+    double masterShort = masterWord / floor(masterWord);
+
+    second->clockStep = chord * masterShort * (ownPoints * increment) / (masterPoints * masterIncrement);
+    second->phaseStep = floor(8388608.0 / ownPoints) / 8388608.0;
+}
+
+// notes §9c: Osc 2 as Osc 1 reaches point k - its own clock moves on, its phase only when that clock comes round
+static double second_point(tTiOscPoints * g, int wave, double shape, double width, int k) {
+    g->clock += fmin(g->next.clockStep, 1.0);
+
+    if (g->clock >= CLOCK_ROUND) {
+        int    at        = ((k % g->points) + g->points) % g->points;
+        double place     = ((double)at / g->points) + POINT_START;
+        double tri       = fabs((2.0 * place) - 1.0);
+        double modulator = 0.0;
+        double back      = g->taken;
+
+        switch (g->next.fm) {
+            case eTiFmRaised:   modulator = tri;
+                break;
+            case eTiFmTriangle: modulator = (2.0 * tri) - 1.0;
+                break;
+            case eTiFmValue:    modulator = g->next.modulator;
+                break;
+            case eTiFmWave:
+            {
+                double saw = (at == 0) ? (1.0 + POINT_START) : place;   // the wave a point back, the saw at this one, never wrapped
+
+                modulator = ti_osc_fm_wave(g->next.wave, g->next.shape, saw, saw - (1.0 / g->points), 1e-9);
+                break;
+            }
+        }
+        g->clock     = fmax(g->clock - 1.0, 0.0);
+        g->taken    += g->next.phaseStep + (fmin(g->next.phaseStep * g->next.swing, SWING_FULL) * modulator);   // notes §9c: one word holds the swing of a point
+
+        if ((g->taken >= 1.0) || (g->taken < 0.0)) {
+            g->taken  = (g->next.swing == 0.0) ? POINT_START : (g->taken - floor(g->taken));   // notes §9c: only FM carries a part of a point over
+            g->turned = true;
+        }
+        g->ownBefore = g->ownPoint;
+        g->ownPoint  = classic_value(wave, shape, width, back, g->taken);
+    }
+    return g->ownBefore + (g->clock * (g->ownPoint - g->ownBefore));
+}
+
+// notes §9a: a point keeps the place it was given when taken; the one before is never worked out again
+static double classic_point(tTiOscPoints * g, int wave, double shape, double width, int k) {
+    bool   wrap = g->synced && ((((k % g->points) + g->points) % g->points) == 0);
+    double back = g->takenSet ? g->taken : point_place(g, k - 1);
+    double here = wrap ? back : point_place(g, k);
+
+    g->taken    = here;
+    g->takenSet = true;
+
+    return classic_value(wave, shape, width, back, here);
+}
+
 static void points_take(tTiOscPoints * g, int wave, double shape, double width, int k, bool wrapped) {
-    double p = classic_point(g, wave, shape, width, k);
+    double p = g->second ? second_point(g, wave, shape, width, k) : classic_point(g, wave, shape, width, k);
 
     g->point[4]    = g->point[3];
     g->point[3]    = g->point[2];
@@ -296,6 +400,10 @@ static void points_pass(tTiOscPoints * g, int wave, double shape, double width, 
     int    from  = (int)floor(g->place);
     int    to    = (int)floor(g->place + moved);
 
+    for (int k = from + 1; g->second && (k < to); k++) {
+        second_point(g, wave, shape, width, k);   // notes §9c: Osc 2's clock counts them all
+    }
+
     if (to > from) {   // notes §9b: however many points a pass crosses, only the newest is taken in
         points_take(g, wave, shape, width, to, (to / g->points) > (from / g->points));
     }
@@ -307,6 +415,10 @@ static double points_run(tTiOscPoints * g, int points, int wave, double shape, d
         g->points   = points;
         g->place    = (phase - floor(phase)) * points;
         g->takenSet = g->takenSet && g->started;
+
+        if (!g->started) {
+            g->subSign = 1.0;   // notes §9: the sub's first half is the upper one
+        }
         g->started  = true;
     }
     double half  = phase + (0.5 * increment);
@@ -322,8 +434,9 @@ static double points_run(tTiOscPoints * g, int points, int wave, double shape, d
 }
 
 double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment) {
-    if (g->synced) {
+    if (g->synced || g->second) {
         g->synced  = false;
+        g->second  = false;
         g->started = false;
     }
     g->ratio = 0.0;
@@ -332,6 +445,7 @@ double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shap
 
 double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase,
                                     double slaveIncrement, double restart) {
+    g->second    = false;
     g->synced    = true;   // notes §9: synced whatever the ratio's sign - FM can run Osc 2 backwards
     g->ratio     = (increment > 0.0) ? (slaveIncrement / increment) : 0.0;
     g->master    = phase - floor(phase);
@@ -339,6 +453,21 @@ double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, doub
     g->slave     = slavePhase;
     g->slaveInc  = slaveIncrement;
     g->restart   = restart;
+    return points_run(g, points, wave, shape, width, phase, increment);
+}
+
+double ti_osc_classic_points_second(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, const tTiOscSecond * second) {
+    if (!g->second) {
+        memset(g, 0, sizeof(*g));
+        g->second   = true;
+        g->clock    = 0.5;
+        g->taken    = second->phase;
+        g->ownPoint = g->ownBefore = classic_value(wave, shape, width, second->phase, second->phase);
+        g->points   = points;
+        g->next     = *second;
+        second_point(g, wave, shape, width, (int)floor((phase - floor(phase)) * points));   // a note starts on a point
+    }
+    g->next = *second;
     return points_run(g, points, wave, shape, width, phase, increment);
 }
 
@@ -383,21 +512,54 @@ static void hyper_shares(double subVolume, double * saw, double * sub) {
 }
 
 // notes §9: Anti-alias off, each saw of the stack made on points of its own, as the classic saw is, its sub on the same points
-double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate, double subVolume) {
-    double sum = 0.0, sawShare, subShare;
+// notes §11: decibels against an ideal saw at so many units of 10 kHz
+static double tone_target(eTiTone which, double x) {
+    if (which == eTiToneClassic) {
+        return x * x * (-3.859 + (x * (1.804 - (0.776 * x)))); // notes §9: the points' filter
+    }
+    return (x < 1.8) ? (0.61 * x * x) : (1.98 - (5.4 * (x - 1.8)));
+}
 
-    hyper_shares(subVolume, &sawShare, &subShare);
+void ti_osc_tone(eTiTone which, double rate, tTiTone * t) {
+    double aa = 0.0, ab = 0.0, bb = 0.0, ay = 0.0, by = 0.0;
 
-    for (int i = 0; i < h->count; i++) {
-        double inc = increment * h->ratio[i];
-        double saw = ti_osc_classic_points(&g[i], ti_osc_points_per_cycle(inc * rate, rate), 0, 63.5, 64.0, phases[i], inc);
+    t->gap = (int)fmin(fmax(floor((rate / 48000.0) + 0.5), 1.0), (double)TI_TONE_GAP);
 
-        sum       += h->gain[i] * ((sawShare * saw) + (subShare * SAW_LEVEL * ti_osc_points_sub(&g[i])));
-        phases[i] += inc;
-        phases[i] -= floor(phases[i]);
+    // least squares over 20 places up to 20 kHz, unity at the bottom
+    for (int k = 1; k <= 20; k++) {
+        double f    = 1000.0 * k;
+        double w    = 2.0 * M_PI * f / rate;
+        double edge = sin(0.5 * w) / (0.5 * w);        // the edge correction's own droop is this squared
+        double g    = pow(10.0, tone_target(which, f / 10000.0) / 20.0) / (edge * edge);
+        double a    = 2.0 * (cos(w * t->gap) - 1.0) / g;
+        double b    = 2.0 * (cos(2.0 * w * t->gap) - 1.0) / g;
+        double y    = 1.0 - (1.0 / g);
+
+        aa += a * a;
+        ab += a * b;
+        bb += b * b;
+        ay += a * y;
+        by += b * y;
     }
 
-    return HYPER_LEVEL * sum;
+    double det = (aa * bb) - (ab * ab);
+
+    t->h[1] = ((ay * bb) - (by * ab)) / det;
+    t->h[2] = ((by * aa) - (ay * ab)) / det;
+    t->h[0] = 1.0 - (2.0 * (t->h[1] + t->h[2]));
+}
+
+double ti_osc_tone_run(const tTiTone * t, tTiTonePast * p, double x) {
+    const int mask = TI_TONE_PAST - 1;
+    int       g    = t->gap;
+    double    one  = p->past[(p->at - g) & mask];
+    double    two  = p->past[(p->at - (2 * g)) & mask];
+    double    thr  = p->past[(p->at - (3 * g)) & mask];
+    double    four = p->past[(p->at - (4 * g)) & mask];
+
+    p->past[p->at] = x;
+    p->at          = (p->at + 1) & mask;
+    return (t->h[0] * two) + (t->h[1] * (one + thr)) + (t->h[2] * (x + four));
 }
 
 double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume) {
@@ -487,12 +649,13 @@ static float * build_table(int table) {
             }
 
             for (unsigned int at = gTiWavetableStart[frame]; at < gTiWavetableStart[frame + 1]; at++) {
-                const tTiWavetablePartial * q = &gTiWavetablePartials[at];
+                const tTiWavetablePartial * q   = &gTiWavetablePartials[at];
 
                 if (q->partial > top) {
                     continue;
                 }
-                double                      c = q->amp * cos(q->phase), s = q->amp * sin(q->phase);
+                double                      way = (q->partial & 1) ? 1.0 : -1.0;   // notes §5: the stored phases have the even partials the other way up
+                double                      c = way * q->amp * cos(q->phase), s = way * q->amp * sin(q->phase);
 
                 for (int i = 0; i < size; i++) {
                     int place = (q->partial * i * step) & (WT_SIZE - 1);   // cos(2 pi h i / size + phase)
@@ -775,20 +938,25 @@ double ti_osc_grain_window(double x) {
     return 0.5 + (u * (-2.3496 + (u2 * (11.2307 + (u2 * (-33.7016 + (u2 * 41.6111)))))));
 }
 
+// notes §5: inside a grain the wave runs from its own half-way point, the other way up
+static double grain_wave(int table, double index, double smooth, double phase, double increment) {
+    return -ti_osc_wavetable(table, index, smooth, phase + 0.5, increment);
+}
+
 // notes §7: one grain a period, centred on the period's start, the wave read k times as fast
 double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment) {
-    double centred = (phase < 0.5) ? phase : (phase - 1.0);
+    double centred = phase - 0.5;   // notes §5: the window peaks half a cycle in
 
-    return ti_osc_grain_window(2.0 * fabs(centred)) * ti_osc_wavetable(table, index, smooth, k * centred, increment * k);
+    return ti_osc_grain_window(2.0 * fabs(centred)) * grain_wave(table, index, smooth, k * centred, increment * k);
 }
 
 // notes §8: two streams of grains two periods long, one period apart, each fading into the other
-double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment, double pm) {
+double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment) {
     double psi  = (grain[0] < 0.5) ? (2.0 * grain[0]) : ((2.0 * grain[0]) - 2.0);    // periods from stream A's centre
     double psiB = (psi < 0.0) ? (psi + 1.0) : (psi - 1.0);
     double w    = ti_osc_grain_window(fabs(psi));
-    double a    = ti_osc_wavetable(table, index, smooth, (k[0] * psi) + grain[1] + pm, increment * k[0]);
-    double b    = ti_osc_wavetable(table, index, smooth, (k[1] * psiB) + grain[2] + pm, increment * k[1]);
+    double a    = grain_wave(table, index, smooth, (k[0] * psi) + grain[1], increment * k[0]);
+    double b    = grain_wave(table, index, smooth, (k[1] * psiB) + grain[2], increment * k[1]);
 
     return (w * a) + ((1.0 - w) * b);
 }

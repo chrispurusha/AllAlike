@@ -437,3 +437,16 @@ so they rightly never sleep.
 Voices cut short on the MPC (CT): the MPC host sets parameter 0 to 1.0 or 0.0 and back on every prepare (the SDK's host
 contract says to make parameter 0 harmless), and TiAlike's parameter 0 was Voices, where 0.0 means one voice. Every MPC
 build now puts a spare, do-nothing parameter first (SynthLib's VST2 wrapper, `do-mpc`). Not yet confirmed on the machine.
+
+## 2026-12-23 Presets against the reference with its state held still
+
+Free LFO phases, random values and clocks were pinned on both sides, so a preset's difference is its laws and not its luck. One held
+note: median 1.53 dB to 0.95 over 329 random presets; 1.30 to 0.98 over 600 others. Then a phrase of overlapping and separate notes, which showed what single
+notes cannot: median 2.56 to 2.34, a tenth above 7.1 to 5.5, above 6 dB 31 to 20 of 250. The mono modes had been wrong by 10-20 dB from the second key on.
+Laws in tiOsc, tiVoices, tiLfo, tiArp and tiEffects notes, all dated 2026-12-23.
+
+Checks on the final build: 60 presets at 44.1-96 kHz, with Anti-alias On and Off, Fixed and Float, in blocks of 17, 64 and 1024, and under the
+address and undefined-behaviour checkers: no fault. Fixed against Float 0.02 dB median, 3.2 worst. Against the reference
+at each rate (12 presets chosen for being hard) the mean error fell at all four. Rendering costs a little less than before. The Audio Unit validates.
+
+A trap: scoring one held note hides everything that depends on a second one. Score a phrase as well.

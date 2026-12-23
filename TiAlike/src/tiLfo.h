@@ -28,7 +28,7 @@ typedef struct {
     double   seen;                 // cycles begun, and notes §2: Env Mode has run its one
     double   start, run;           // notes §2: Env Mode's start phase, and how far it has gone since
     bool     wraps, spent;
-    bool     pinned;               // tiVoices notes §13: held at the top of Env Mode
+    bool     loops;                // notes §2: clocked with Keytrigger off, Env Mode never ends
     double   lead;                 // notes §5: updates a triggered start runs ahead (0 or 1)
     double   lastInc;              // notes §5: the last tick's step, to look ahead from that tick's start
     uint32_t noise;

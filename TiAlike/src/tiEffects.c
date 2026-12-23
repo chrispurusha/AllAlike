@@ -1491,9 +1491,8 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
     if (!e->delayAllowed || (a[112] == 0) || (a[113] == 0)) {
         return;
     }
-    double  send      = a[113];
-    double  wet       = delay_wet(send);
-    double  dial      = (e->delaySendDial >= 0.0) ? e->delaySendDial : send;                       // notes §8: the matrix moves what goes in, not the dry
+    double  dial      = (e->delaySendDial >= 0.0) ? e->delaySendDial : a[113];                     // notes §8: as the matrix moves it
+    double  wet       = delay_wet(dial);
     double  dry       = (dial <= 95.0) ? 1.0 : (((dial >= 127.0) ? -1.0 : (127.0 - dial)) / 32.0); // 127 counts as 128
     bool    tape      = (c[10] >= 1) && (c[10] <= 3);                                              // notes §8b
     double  feedback  = tape ? (a[115] / 64.0) : (a[115] / 128.0);

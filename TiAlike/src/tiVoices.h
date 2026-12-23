@@ -32,6 +32,7 @@
 #include "tiVocoder.h"
 #include "synthlibDeclick.h"
 
+#define TI_WIDTH_LATE      (12)         // blocks: an update at 192 kHz
 #define TI_MAX_VOICES      (32)
 #define TI_NOISE_BLOCK     (64)
 #define TI_INPUT_VOICES    (2)    // notes §44b: the pair Static plays the input through, after the keys' voices
@@ -89,23 +90,31 @@ typedef struct {
     double           pitch;       // semitones, gliding to note
     double           glideFrom;   // notes §10: where the glide started, which sets its straight-line part
     double           glideClock;  // notes §10: seconds since the glide's last step
+    bool             glideFresh;  // notes §10: a new note, before its glide has moved
     double           phase[3], subPhase;
     double           index[2];    // notes §31: the wavetable Index each oscillator last played, ramped from
     bool             indexSet;
     double           hyper[2][TI_HYPER_SAWS];
-    bool             hyperOdd[2][TI_HYPER_SAWS];    // tiOsc notes §4a: which half of its sub square each saw is in
-    double           twin[2][2];                    // notes §28: Wave PWM's two detuned copies of Osc 1 and Osc 2
-    double           grain[2][3];                   // notes §29: the Complex models' half-rate phase and two drifts
-    tTiOscPoints     points[3];                     // tiOsc notes §9: Anti-alias off, Osc 1, 2 and 3
-    tTiOscPoints     hyperPoints[2][TI_HYPER_SAWS]; // tiOsc notes §9: the same for each HyperSaw saw
-    double           detune, pan;                   // unison's offsets
-    double           place;                         // 0 at the centre of a stack, 1 at its edge
-    double           stack;                         // -1..1 across a unison stack, signed
-    double           fmHeld;                        // notes §14c: synced, the FM depth Osc 1's cycle started with
+    bool             hyperOdd[2][TI_HYPER_SAWS];       // tiOsc notes §4a: which half of its sub square each saw is in
+    double           twin[2][2];                       // notes §28: Wave PWM's two detuned copies of Osc 1 and Osc 2
+    double           grain[2][3];                      // notes §29: the Complex models' half-rate phase and two drifts
+    tTiOscPoints     points[3];                        // tiOsc notes §9: Anti-alias off, Osc 1, 2 and 3
+    tTiTonePast      tonePast[4];                      // tiOsc notes §11: the Classic part on each filter's side, then each HyperSaw
+    double           detune, pan;                      // unison's offsets
+    double           place;                            // 0 at the centre of a stack, 1 at its edge
+    double           stack;                            // -1..1 across a unison stack, signed
+    double           fmHeld;                           // notes §14c: synced, the FM depth Osc 1's cycle started with
     bool             fmHeldSet;
-    double           out[4];                        // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
+    double           incHeld[2];                       // notes §7j: Osc 1 and Osc 2 keep their pitch until they start a new cycle; Osc 3 does not
+    bool             incHeldSet;
+    double           pulseHeld[2];                     // notes §7n: and their pulse width
+    bool             pulseHeldSet;
+    double           widthLate[TI_WIDTH_LATE];         // notes §7n: LFO 1 on its way to the pulse width, newest first
+    bool             widthLateSet;
+    double           widthBend, widthHeld, widthClock; // notes §7l: how far LFO 1 moved the pulse width in the last update, its place then, and the time since
+    double           out[4];                           // notes §7c: the pan and level gains the last block ended on - Filter 1's left and right, then Filter 2's (Split)
     bool             outSet;
-    double           noiseState, noiseLast;         // notes §7i: Noise Color's filter
+    double           noiseState, noiseLast;            // notes §7i: Noise Color's filter
     double           noiseColor, noiseB0, noiseGain;
     uint32_t         noiseAt;
     int32_t          noiseRing[TI_NOISE_BLOCK];
@@ -117,8 +126,10 @@ typedef struct {
     uint32_t         driftSeed;
     double           ringDc;
     double           lfoFmRaw;             // LFO 2's word for the FM route, kept for FM Mode 0 on a Wavetable Osc 2
+    uint8_t          lfoFmDial;            // LFO 2's FM amount as the matrix moves it
     double           satState[5];          // [2]: notes §17a, the Rectifier's DC blocker already settled; [3], [4]: a filter curve's place and coefficient
     double           punchLeft;            // samples
+    uint32_t         wait;                 // notes §13c: samples until a voice too many for its block starts
     double           punchSign;
     double           syncCarry;            // tiOsc notes §2a: the restart's correction still due on the next sample
     bool             syncJust;             // the restart came at the end of the last sample
@@ -129,8 +140,11 @@ typedef struct {
     double           filtGain, filtGainTo; // voices notes §12c: LFO 1's Filter Gain, last block's and this one's
     bool             filtGainSet;
     tTiLfo           lfo[3];
-    double           lfo3Fade;                 // notes §37a: LFO 3's fade-in, from -1/8 up to 1
-    double           pitchFixed[2];            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
+    double           lfoClock[3];           // notes §13: the clock's phase as a clocked free LFO last saw it
+    double           lfo3Fade;              // notes §37a: LFO 3's fade-in, from -1/8 up to 1
+    bool             lfoStarted;
+    double           pitchFixed[2];
+    double           lfo3Width[2];             // notes §23            // notes §7b: LFO 1's fixed pitch routes, semitones added after the Semitone table
     tTiFilter        filter, filter2, filterB; // filterB: Filter 1's second section in Serial 6
     uint64_t         started;                  // for stealing the oldest
     tSynthLibDeclick click[4];                 // notes §47: Osc Reset's jumps - Osc 1, 2, 3 and the sub
@@ -158,6 +172,7 @@ typedef struct {
     double          loaded;       // notes §20: seconds at the sound's load, where the free LFOs count from
     double          freePhase[3]; // notes §20: each free LFO's phase at that moment
     double          clockLag;     // notes §20a: how long before the load a clocked LFO's cycles start
+    double          monoClock[3]; // notes §13: the clock's phase as a Mono LFO last saw it
     bool            monoSync[3];  // notes §20a: a clocked Mono LFO takes its phase from the time at its next tick
     bool            hostPlaying;  // notes §5: Quantise counts the host's beats while it plays
     double          hostBeats;    // quarter notes, as of the next sample to render
@@ -168,7 +183,13 @@ typedef struct {
     double          fxMod[128];   // the newest voice's modulation, for the effects
     double          control[eTiCtlCount];
     tTiFilterTables filterTables;
+    tTiTone         tone[eTiToneCount];                                                    // tiOsc notes §11, at this rate
     uint64_t        clock;
+    double          startAt;                                                               // notes §13c: when the last voices started, and how many together
+    uint32_t        startCount;
+    double          pairPhase;                                                             // notes §13: where the pair being started has its free LFOs begin
+    uint32_t        pairCount;
+    bool            pairOwn;                                                               // and whether it uses it
     bool            clipped;                                                               // set when the output hits full scale; the caller clears it
     void (*dryTap)(void * user, const float * left, const float * right, uint32_t frames); // notes §42: the voices before the effects, or NULL
     void *          dryTapUser;

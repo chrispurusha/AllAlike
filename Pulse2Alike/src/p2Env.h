@@ -31,10 +31,7 @@ typedef enum {
 typedef struct {
     tP2EnvStage stage;
     double      level;         // 0..1, the generator\'s own level (the VCA curve is applied after)
-    double      phase;         // attack: 0..1 along the curve
-    double      attackFrom;    // the level the attack started from (a retrigger mid-release)
     bool        rising;        // D-D loop: decaying back up towards full
-    double      timeScale;     // notes §6: decay and release times x this (the filter envelope's are slower)
 } tP2Env;
 
 typedef enum {

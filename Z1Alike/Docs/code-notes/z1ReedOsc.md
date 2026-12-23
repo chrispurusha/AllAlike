@@ -145,12 +145,11 @@ of shape late (7.7). Whale Cries, Dream Flute and TREXvsHELICOPTER, all flutes, 
 
 ## §11 A note soon after another
 
-On the Z1 a Reed or Brass note that starts within half a second of the previous note's release - on any key, the
-same one included - plays 3.3-4.5 dB quieter and 7-15 dB darker in its harmonics than the same note started from
-rest; after a gap of 1.5 s or more it is the same as from rest (SoftSax1 at Pressure EG 70 and INIT BRASS1, key 48
-alone, after 36, after 42, after 60, after 48, and after 36 with a 3 s gap; key 60 alone and after 48). The sound
-itself has stopped within 5 ms of the release, so it is some state that is not heard. The voice here starts every
-note from rest. Takes that played their keys 0.5 s apart hold the quieter note on every key after the first. Not modelled yet.
+What was played before does not matter: every note starts from an empty bore. On the Z1, SoftSax1 at Pressure EG 70 and INIT
+BRASS1 on key 48 alone, after 36, 42, 48 or 60 with half a second between, and after 36 with 3 s, all settle to the same level
+(within 0.1 dB) and the same tone, and SoftSax1's onset is the same to a decibel every 8 ms, as is the one here (2026-12-23,
+the takes of 2026-12-18 with each note lined up on its own start). An earlier reading of the same takes, that the second note was 3.3-4.5 dB
+quieter, had the notes misaligned.
 
 ## §12 Low and changing pressure
 

@@ -219,3 +219,37 @@ envelope alone, does not. The jump under a sounding voice is taken out by SynthL
 its low-pass (at four times the rate with Anti-alias on), and with Maths FIXED at the voice's output, because there the
 oscillators and the filter are one program. Off renders byte for byte as before: 250 programs, both Maths and Anti-alias
 on and off. On, programs with free oscillators repeat from one note to the next (correlation 0.2 before, 1.0 after).
+
+## 30. Key Tracking of the pitch (2026-12-23)
+Each oscillator's Key Tracking (PITCH page, KEY TO PITCH) is how far its pitch follows the keyboard: semitones from
+middle C x dial / 127. 127, the default, is the ordinary keyboard; at 0 every key plays middle C. FIXED's note words had
+it already; FLOAT did not, and the 496 oscillators in the 1424 programs that store less than 127 played the wrong pitch
+away from middle C.
+
+## 31. A voice starting from silence (2026-12-23)
+Its Env 2 and Env 3 start from 0, wherever the note before left them. Only a voice still sounding goes on from where
+its envelopes are.
+
+## 32. An LFO keyed by a voice still sounding (2026-12-23)
+The instrument puts the LFO's counter to nought, which is not where a new note starts every wave: `lfo_again_phase()`.
+
+## 33. The glide always runs (2026-12-23)
+A note that does not glide still takes the quickest glide, Time 0, from the voice's last pitch (`glideShort`); it is over
+in a few milliseconds, and is heard on short sounds. The glide moves tick by tick, and the pitch hears over a sub-block the
+one value that takes the oscillators as far (`glideHeard`).
+
+## 34. A free LFO's sample and hold (2026-12-23)
+The free LFOs run on when nothing sounds, and so does their sample and hold: the value and its random are the instance's
+(`lfoFreeHeld`, `lfoSeed`), and a note takes them up from the voice started last. A keyed LFO takes a new random at
+every note.
+
+## 35. How often the LFOs move (2026-12-23)
+The instrument works its modulation out every 4 samples; a sub-block here is 32. That is only heard where an LFO is
+fast - above about 12 Hz at the depths programs use - or fades out quickly, so `lfo_step()` takes 4-sample steps for those
+sounds alone. They cost about 45% more, the rest as before. The LFO is read 6 samples late, and is silent for its first
+two ticks, as the instrument's pitch words show.
+
+## 36. Routes to the resonance on the Res and + types (2026-12-23)
+On filter types that have a Special Width (`sn2_filter_has_width()`), what LFO 1, LFO 2, Env 2, Env 3, the wheel and
+pressure would add to the resonance moves the Width, 0..127, and leaves the resonance where its dial is. Checked against
+the reference on eight types.

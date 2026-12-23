@@ -62,8 +62,10 @@ typedef struct {
     double           window[SN2_OSCS]; // sn2Osc notes §7: Formant Width's, 1 as each cycle starts
     tSn2Env          amp;              // the amplifier envelope
     double           glide;            // notes §12: semitones from the note
+    double           glideHeard;       // notes §33: what the pitch hears of it over this sub-block
     double           glideStep;        // notes §12: semitones a tick,
     double           glideShare;       // and the part of what is left
+    bool             glideShort;       // notes §33: this note takes the quickest glide, whatever Glide Time says
     uint32_t         noiseSeed;
     uint32_t         noise, noiseCount;
     double           noiseLow;
@@ -115,6 +117,7 @@ typedef struct {
     double       windowFall;         // sn2Osc notes §7: what the window loses a sample, 0 none
     double       envPitch[2];        // semitones at full Env 2, Env 3
     double       level;              // 0..1
+    double       tracking;           // voices notes §30: how far the pitch follows the key, 0..1
     double       bendRange;          // semitones at full bend, negative inverts the wheel
     double       wheelPitch;         // semitones at full wheel
     double       lfoPitch[SN2_LFOS]; // semitones at full swing
@@ -218,14 +221,16 @@ typedef struct {
     uint8_t          heldNote[128]; // mono: the keys down, oldest first
     float            heldVelocity[128];
     uint32_t         heldCount;
-    bool             pedal;             // as the last block saw it
-    double           level;             // notes §28: the wheel's and pressure's, smoothed; below 0 before the first block
-    double           lfoFree[SN2_LFOS]; // the phase of a free running LFO
-    bool             pedalled[128];     // keys up while the pedal held them
+    bool             pedal;                 // as the last block saw it
+    double           level;                 // notes §28: the wheel's and pressure's, smoothed; below 0 before the first block
+    double           lfoFree[SN2_LFOS];     // the phase of a free running LFO
+    double           lfoFreeHeld[SN2_LFOS]; // notes §34: and its sample and hold
+    uint32_t         lfoSeed;
+    bool             pedalled[128];         // keys up while the pedal held them
     double           edge[SN2_EDGE_POINTS];
-    bool             clean;             // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    const float *    input[2];          // sn2Osc notes §3: the audio inputs for the next render, at the engine's rate; NULL with none
-    tSn2TwinVoice * fixed;             // sn2Twin notes §9: allocated the first time Maths FIXED is chosen
+    bool             clean;                 // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
+    const float *    input[2];              // sn2Osc notes §3: the audio inputs for the next render, at the engine's rate; NULL with none
+    tSn2TwinVoice * fixed;                 // sn2Twin notes §9: allocated the first time Maths FIXED is chosen
 } tSn2Voices;
 
 // voices notes §14: from the normalised Volume

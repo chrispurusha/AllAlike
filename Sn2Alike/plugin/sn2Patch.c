@@ -254,6 +254,9 @@ static const struct {
     {kSn2ParamAmpSustainRate,     EXTRA(19), 0x7F,   0},
     {kSn2ParamEnv2SustainRate,    EXTRA(20), 0x7F,   0},
     {kSn2ParamEnv3SustainRate,    EXTRA(21), 0x7F,   0},
+    {kSn2ParamOsc1Track,          MAIN(27),  0x7F,   0}, // sn2Voices notes §30
+    {kSn2ParamOsc2Track,          MAIN(61),  0x7F,   0},
+    {kSn2ParamOsc3Track,          MAIN(95),  0x7F,   0},
     {kSn2ParamOsc1BendRange,      MAIN(26),  0x7F,  52},
     {kSn2ParamOsc2BendRange,      MAIN(60),  0x7F,  52},
     {kSn2ParamOsc3BendRange,      MAIN(94),  0x7F,  52},

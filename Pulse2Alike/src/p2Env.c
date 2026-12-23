@@ -21,26 +21,27 @@
 
 #include "p2Env.h"
 
-// notes §1: measured every 8 steps (findings 2026-10-17), the last column at 127
-static const double kAttackToMinus1Db[17] = {
-    0.0015, 0.009, 0.036, 0.092, 0.189, 0.334, 0.537, 0.771, 0.938,
-    1.072,  1.254, 1.500, 1.874, 2.504, 3.749, 7.499, 56.0
-};
-static const double kDecayToMinus40Db[17] = {
-    0.001, 0.005, 0.013, 0.029, 0.061, 0.125, 0.252, 0.504, 1.010,
-    2.008, 3.973, 6.039, 7.478, 9.792, 14.04, 27.77, 79.6
-};
-static const double kSustainDb[17]        = {
+// notes §1: the generator steps once a millisecond
+#define TICK_S              (0.001)
+#define ATTACK_CUBE         (268.0)
+#define ATTACK_LINE_FROM    (57.0)
+#define FULL_SCALE          (65535.0)
+#define TAU_SCALE_MS        (1.91285)
+#define TAU_RATE            (0.0873388)
+#define TAU_LESS_MS         (0.50664)
+#define TAU_LINE_FROM       (85.0)
+#define TAU_FAST_BELOW      (10.0)
+
+static const double kSustainDb[17] = {
     -999.0, -46.2, -40.6, -35.0, -29.8, -24.8, -20.5, -16.7, -13.4,
     -10.7,   -8.5,  -6.5,  -4.8,  -3.4,  -2.1,  -0.9, 0.0
 };
 
 // notes §2: the envelope levels at which the VCA curve reaches −1 dB and −40 dB, which turn the times measured
 // at the output into the generator's own
-#define E_AT_MINUS_1_DB     (0.955)
-#define E_AT_MINUS_40_DB    (0.124)
-#define IDLE_BELOW          (1e-4)
-#define DECAY_CREEP         (1000.0 / 65536.0) // notes §5: the least a decay moves, per second (one step per 1 ms tick)
+#define E_AT_MINUS_1_DB     (0.916)
+#define E_AT_MINUS_40_DB    (0.138)
+#define DECAY_CREEP         (1000.0 / FULL_SCALE)  // notes §5: the least a decay or release moves, per second
 
 // Value 0..127 to a position in the tables: points every 8 steps, the last one at 127.
 static double table_position(double value, int * i) {
@@ -54,20 +55,33 @@ static double table_position(double value, int * i) {
     return (v - (*i * 8.0)) / 8.0;
 }
 
-// Between table points the times are interpolated on a log scale - they grow by ratios, not differences.
-static double log_lookup(const double * table, double value) {
-    int    i;
-    double t = table_position(value, &i);
+// notes §1: an attack's milliseconds from nothing to full
+static double attack_ms(double value) {
+    double v = floor(fmin(127.0, fmax(0.0, value)));
 
-    return exp(log(table[i]) + (t * (log(table[i + 1]) - log(table[i]))));
+    return (v < ATTACK_LINE_FROM) ? fmax(1.0, pow(v + 6.0, 3.0) / ATTACK_CUBE) : (FULL_SCALE / (128.0 - v));
+}
+
+// notes §1: the share of the way still to go that a decay or release covers in a millisecond
+static double decay_share(double value) {
+    double v = floor(fmin(127.0, fmax(0.0, value)));
+
+    if (v < TAU_FAST_BELOW) {
+        return (v < 1.0) ? 1.0 : exp((0.00374453 * v * v) - (0.15792251 * v) - 0.17506188);
+    }
+
+    if (v < TAU_LINE_FROM) {
+        return 1.0 / ((TAU_SCALE_MS * exp(TAU_RATE * v)) - TAU_LESS_MS);
+    }
+    return fmax(1.0, 264.74 - (2.0876 * v)) / 262144.0;
 }
 
 double p2_env_attack_seconds(double value) {
-    return log_lookup(kAttackToMinus1Db, value);
+    return TICK_S * E_AT_MINUS_1_DB * attack_ms(value);
 }
 
 double p2_env_decay_seconds(double value) {
-    return log_lookup(kDecayToMinus40Db, value);
+    return TICK_S * -log(E_AT_MINUS_40_DB) / decay_share(value);
 }
 
 double p2_env_sustain_level(double value) {
@@ -118,18 +132,13 @@ double p2_env_vca_gain(double e) {
 }
 
 void p2_env_reset(tP2Env * e) {
-    e->timeScale  = (e->timeScale > 0.0) ? e->timeScale : 1.0;
-    e->stage      = eP2EnvIdle;
-    e->level      = 0.0;
-    e->phase      = 0.0;
-    e->attackFrom = 0.0;
+    e->stage = eP2EnvIdle;
+    e->level = 0.0;
 }
 
 void p2_env_gate_on(tP2Env * e) {
-    e->rising     = false;
-    e->stage      = eP2EnvAttack;
-    e->attackFrom = e->level;
-    e->phase      = 0.0;
+    e->rising = false;
+    e->stage  = eP2EnvAttack;
 }
 
 void p2_env_gate_off(tP2Env * e) {
@@ -138,14 +147,31 @@ void p2_env_gate_off(tP2Env * e) {
     }
 }
 
+// notes §1a: the level a decay settles at - Sustain 0 is not quite nothing
+static double sustain_target(double value) {
+    return fmin(1.0, ((fmin(127.0, fmax(0.0, value)) * 256.0) + 255.0) / 32767.0);
+}
+
+// notes §5: one step from the level towards a target - the exponential's share, rounded up to whole
+// units of the creep.// True once it is there
+static bool approach(tP2Env * e, double target, double value, double dt) {
+    double gap  = e->level - target;
+    double step = fmax((fabs(gap) * (1.0 - pow(1.0 - decay_share(value), dt / TICK_S))) + (DECAY_CREEP * dt / 2.0), DECAY_CREEP * dt);
+
+    if (fabs(gap) <= step) {
+        e->level = target;
+        return true;
+    }
+    e->level -= copysign(step, gap);
+    return false;
+}
+
 // notes §3
 double p2_env_step(tP2Env * e, double dt, double attack, double decay, double sustain, double release, tP2EnvLoop loop) {
     switch (e->stage) {
         case eP2EnvAttack:
         {
-            double full = p2_env_attack_seconds(attack) / E_AT_MINUS_1_DB; // a linear ramp from 0 to 1
-
-            e->level += dt / full;
+            e->level += dt / (TICK_S * attack_ms(attack));
 
             if (e->level >= 1.0) {
                 e->level = 1.0;
@@ -156,19 +182,7 @@ double p2_env_step(tP2Env * e, double dt, double attack, double decay, double su
 
         case eP2EnvDecay:
         {
-            double s      = p2_env_sustain_level(sustain);
-            double target = e->rising ? 1.0 : s;
-            double tau    = e->timeScale * p2_env_decay_seconds(decay) / -log(E_AT_MINUS_40_DB);
-
-            double gap    = e->level - target;
-            // notes §5: each step is the exponential's or the creep's, whichever is larger, so it gets there
-            double step   = fmax(fabs(gap) * (1.0 - exp(-dt / tau)), DECAY_CREEP * dt);
-            bool   there  = fabs(gap) <= step;
-
-            e->level = there ? target : (e->level - copysign(step, gap));
-
-            // notes §5
-            if (there) {
+            if (approach(e, e->rising ? 1.0 : sustain_target(sustain), decay, dt)) {
                 if (loop == eP2LoopAttackDecay) {
                     e->stage = eP2EnvAttack;
                 } else if (loop == eP2LoopDecayDecay) {
@@ -180,12 +194,7 @@ double p2_env_step(tP2Env * e, double dt, double attack, double decay, double su
 
         case eP2EnvRelease:
         {
-            double tau = e->timeScale * p2_env_decay_seconds(release) / -log(E_AT_MINUS_40_DB);
-
-            e->level *= exp(-dt / tau);
-
-            if (e->level < IDLE_BELOW) {
-                e->level = 0.0;
+            if (approach(e, 0.0, release, dt)) {
                 e->stage = eP2EnvIdle;
             }
             break;

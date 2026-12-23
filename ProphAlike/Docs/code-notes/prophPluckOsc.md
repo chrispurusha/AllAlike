@@ -91,7 +91,8 @@ sixth power).
 **Two notes, not one.** Loss and Inharmonicity track the sounding pitch: the host rewrites them as the pitch moves,
 an octave transposition included. Decay and Release track the key played, and are written once at note-on and once at
 note-off. A sweep that only moves the key cannot tell them apart; two programs with OSC1 an octave up and one with a
-pitch envelope did.
+pitch envelope did. A key slurred onto a held one strikes nothing, so the string keeps the Decay of the key that did, until the
+note-off writes the Release of the key sounding then (2026-12-23).
 
 **The filters' delays are tables** (§10a), not the filters' phase delays at the note.
 

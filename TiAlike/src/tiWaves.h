@@ -3,12 +3,13 @@
 #ifndef __TI_WAVES_H__
 #define __TI_WAVES_H__
 
-#define TI_WAVE_PARTIALS    (64)
+#define TI_WAVE_PARTIALS    (340)
 
 typedef struct {
     float amp, phase;
 } tTiPartial;
 
+extern const float               gTiWaveOffset[62];   // notes §3: the constant each cycle carries
 extern const tTiPartial          gTiWavePartials[62][TI_WAVE_PARTIALS];
 
 #define TI_WAVETABLES            (100)

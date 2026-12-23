@@ -1,5 +1,18 @@
 # ProphAlike todo
 
+## Paused 2026-12-23: where it stands
+Scored on a phrase (a chord built up and let go, a soft short note, a hard high one) as well as a held note; each program as six of our
+takes against two of the reference's, so that chance phase drops out.
+
+- Banks A and B (128): best take median 2.35 dB, 90 % under 4.4; the reference against itself 2.0 and 4.3 over the same phrase
+- Built this round: the EGs step as the instrument's (modulators notes §2a, §8, §8a), a slurred string keeps the struck key's decay (pluckOsc §10), the reed's pressure follows OSC 1's own key (reedOsc §3b), its bore sounds between notes (reedOsc §11), the brass's gate word
+- Next, furthest above chance: Prophecy Organ (6.6), FrenchHorn's first note (13 dB too loud in its first 0.3 s: the bore speaks at once, the reference's swells), Airworks and Reedfife (4.4; their Wah), TenorSax2's soft-to-hard restart (-12 dB), Tablann (modulated string loss), JazzGtr, Groove Kit, Grungy, Not UnLucky
+- Trumpbone 3.5 -> 4.4, Euroreed 2.1 -> 3.3, Arko Celloish and Fluteish 0.5 worse with the new EG steps: look for what the old timing hid
+- SQ Bass, The Sine, SunriseSyncLead, Mini 700s: any small change to either side closes the gap, so chance phase between their oscillators
+- Z1Alike shares this modulator, reed and brass code: check on the hardware before carrying the steps, the key law and the resting reed over
+
+## The list
+
 - Program A000 first (owner 2026-12-15): built so far OSC 1, OSC 2 (MOD), the sub and the mixer's Output1, matching the reference with the rest switched off. EG 1-4 and LFO 1-4 with OSC pitch modulation built 2026-12-15. Filter 1's modulation built 2026-12-15, and Filter 2, the routing and Amp 1/2 the same day. Wah, Chorus and Delay built 2026-12-15, the 2-band EQ and output pan the same day. OSC 1's Wave Form LFO built the same day. A000 is complete as far as the reference can tell: it routes the Pitch EG nowhere, and its wave shapers change it less than two identical notes differ. Next: A001
 - State of the match (2026-12-22, 450 programs): level 1.1 dB, spectrum 2.3, envelope 2.1 from the reference on average, the median level 0.0. Most of the worst left depend on what played before on the instrument itself (free phases, noise bursts, strings with Release 99); check repeatability before chasing one
 - Where OSC 1 and the Sub share a pitch, ours start in phase, the loudest case (voices notes §8): decide whether a free start should sit a quarter cycle apart instead

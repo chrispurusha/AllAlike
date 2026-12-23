@@ -27,6 +27,7 @@
 #define F_MAX                  (0.99863)
 #define PLAIN_FIRST_D          (0.5)
 #define FIRST_RES_TYPE         (3u)
+#define LOST_BIT               (1.0 / 16777216.0)   // notes §9
 #define LEVEL_DAMP_FROM        (0.25)
 
 // notes §2: each type's tap gains, input, band, low and high, for section 1 then section 2
@@ -65,6 +66,10 @@ static double section_f(double cutoff) {
     return fmin(F_AT_64 * pow(2.0, (cutoff - 64.0) / 12.0), F_MAX);
 }
 
+bool sn2_filter_has_width(uint32_t type) {
+    return type >= FIRST_RES_TYPE;
+}
+
 double sn2_filter_hz(double cutoff) {
     return 2.0 * SN2_ENGINE_HZ / M_PI * asin(section_f(cutoff) / 2.0);   // notes §8
 }
@@ -72,7 +77,7 @@ double sn2_filter_hz(double cutoff) {
 void sn2_filter_coeffs(uint32_t type, uint32_t slope, double cutoff, double resonance, double normalise, double width, tSn2FilterCoeffs * c) {
     const tSn2FilterType * t     = &kTypes[(type < SN2_FILTER_TYPES) ? type : 0][(slope < SN2_FILTER_SLOPES) ? slope : 0];
     double                 d     = (127.0 - resonance) / 127.0;
-    bool                   plain = (type < FIRST_RES_TYPE);
+    bool                   plain = !sn2_filter_has_width(type);
     double                 apart = plain ? 0.0 : (width / 2.0);   // notes §7: the Res and + types' sections, below and above the cutoff
 
     c->f[0]     = section_f(cutoff - apart);
@@ -124,14 +129,16 @@ static double saturate(double x) {
 // notes §1: two passes a sample, the output their average
 static double section(double * low, double * band, const double * tap, double f, double damp, double trim, double x) {
     double sum  = 0.0;
-    double held = fmax(damp, 2.0 * (fabs(*band) - LEVEL_DAMP_FROM)) - trim;   // notes §4: once a sample, from the band as it starts
+    double held = fmax(damp, 2.0 * (fabs(*band) - LEVEL_DAMP_FROM)) - trim;         // notes §4: once a sample, from the band as it starts
+
+    double lost = ((x != 0.0) || (*band != 0.0) || (*low != 0.0)) ? LOST_BIT : 0.0; // notes §9: silence stays silent
 
     for (int pass = 0; pass < PASSES; pass++) {
-        *low  = saturate(*low + (f * *band));
+        *low  = saturate(*low + (f * *band) - lost);
         double high = saturate(x - *low - (held * *band));   // notes §4: limited before it is used
 
         sum  += (tap[0] * x) + (tap[1] * *band) + (tap[2] * *low) + (tap[3] * high);
-        *band = saturate(*band + (f * high));
+        *band = saturate(*band + (f * high) - lost);
     }
 
     return sum / PASSES;

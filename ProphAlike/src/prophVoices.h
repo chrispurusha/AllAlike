@@ -55,6 +55,7 @@ typedef struct {
     uint32_t            cleanAt;
     bool                gate;
     uint8_t             note;
+    uint8_t             struckNote;   // pluckOsc notes §10: the key that last started the envelopes; a slurred one does not
     float               velocity;
     double              phase[PROPH_OSCS];
     tProphStdOsc        std;          // OSC 1
@@ -319,6 +320,7 @@ typedef struct {
 typedef struct {
     tProphVoice     voice[PROPH_MAX_VOICES];
     tProphBrassRest brassRest; // brassOsc notes §6: before the fields a set carries to another
+    tProphReedRest  reedRest;  // reedOsc notes §11: the same
     uint32_t        primeLeft; // combOsc notes §7: frames of priming still to spend
     tProphSmooth    cutoff, resonance;
     uint32_t        limit;     // 1..PROPH_MAX_VOICES (design §1: the instance's voice limit)

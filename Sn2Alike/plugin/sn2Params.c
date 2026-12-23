@@ -374,6 +374,9 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamArpZoneHigh,        "Arp Zone High",              "High",     eSynthLibUnitGeneric,   0.0,          127.0,                60.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamArpZoneTune,        "Arp Zone Tune",              "Tune",     eSynthLibUnitGeneric, -64.0,           63.0,                76.0 / 127.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamOscReset,           "Osc Reset",                  "Reset",    eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamOsc1Track,          "Osc 1 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kSn2ParamOsc2Track,          "Osc 2 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kSn2ParamOsc3Track,          "Osc 3 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -768,6 +771,11 @@ static const tSn2Section kModPage[]           = {
     {"LFO 2 CUT BY", COLOUR_BY_LFO_2,     kLfo2CutoffBy, COUNT(kLfo2CutoffBy), .envelope = NULL},
     {"LFO 2 RES BY", COLOUR_BY_LFO_2,     kLfo2ResBy,    COUNT(kLfo2ResBy),    .envelope = NULL},
 };
+static const tSn2Control kPitchKey[]          = {   // sn2Voices notes §30
+    {kSn2ParamOsc1Track, "Osc 1", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kSn2ParamOsc2Track, "Osc 2", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+    {kSn2ParamOsc3Track, "Osc 3", eSynthLibControlDial, 127, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
+};
 static const tSn2Control kPitchWheel[]        = {
     {kSn2ParamOsc1WheelPitch, "Osc 1", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
     {kSn2ParamOsc2WheelPitch, "Osc 2", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
@@ -884,18 +892,19 @@ static const tSn2Control kSoftenLfo2[]        = {
     {kSn2ParamNoiseHardLfo2, "Noise", eSynthLibControlDial, 127, -64.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tSn2Section kPitchPage[]         = {
-    {"WHEEL TO PITCH",  COLOUR_BY_WHEEL, kPitchWheel,        COUNT(kPitchWheel),        .envelope = NULL},
-    {"ENV 2 TO PITCH",  COLOUR_BY_ENV_2, kPitchEnv2,         COUNT(kPitchEnv2),         .envelope = NULL},
-    {"ENV 3 TO PITCH",  COLOUR_BY_ENV_3, kPitchEnv3,         COUNT(kPitchEnv3),         .envelope = NULL},
-    {"LFO 1 TO PITCH",  COLOUR_BY_LFO_1, kPitchLfo1,         COUNT(kPitchLfo1),         .envelope = NULL},
-    {"... BY WHEEL",    COLOUR_BY_LFO_1, kPitchLfo1Wheel,    COUNT(kPitchLfo1Wheel),    .envelope = NULL},
-    {"... BY PRESSURE", COLOUR_BY_LFO_1, kPitchLfo1Pressure, COUNT(kPitchLfo1Pressure), .envelope = NULL},
-    {"LFO 2 TO PITCH",  COLOUR_BY_LFO_2, kPitchLfo2,         COUNT(kPitchLfo2),         .envelope = NULL},
-    {"WHEEL TO SYNC",   COLOUR_BY_WHEEL, kSyncWheel,         COUNT(kSyncWheel),         .envelope = NULL},
-    {"ENV 2 TO SYNC",   COLOUR_BY_ENV_2, kSyncEnv2,          COUNT(kSyncEnv2),          .envelope = NULL},
-    {"ENV 3 TO SYNC",   COLOUR_BY_ENV_3, kSyncEnv3,          COUNT(kSyncEnv3),          .envelope = NULL},
-    {"LFO 1 TO SYNC",   COLOUR_BY_LFO_1, kSyncLfo1,          COUNT(kSyncLfo1),          .envelope = NULL},
-    {"LFO 2 TO SYNC",   COLOUR_BY_LFO_2, kSyncLfo2,          COUNT(kSyncLfo2),          .envelope = NULL},
+    {"KEY TO PITCH",    COLOUR_BEND_RANGE, kPitchKey,          COUNT(kPitchKey),          .envelope = NULL},
+    {"WHEEL TO PITCH",  COLOUR_BY_WHEEL,   kPitchWheel,        COUNT(kPitchWheel),        .envelope = NULL},
+    {"ENV 2 TO PITCH",  COLOUR_BY_ENV_2,   kPitchEnv2,         COUNT(kPitchEnv2),         .envelope = NULL},
+    {"ENV 3 TO PITCH",  COLOUR_BY_ENV_3,   kPitchEnv3,         COUNT(kPitchEnv3),         .envelope = NULL},
+    {"LFO 1 TO PITCH",  COLOUR_BY_LFO_1,   kPitchLfo1,         COUNT(kPitchLfo1),         .envelope = NULL},
+    {"... BY WHEEL",    COLOUR_BY_LFO_1,   kPitchLfo1Wheel,    COUNT(kPitchLfo1Wheel),    .envelope = NULL},
+    {"... BY PRESSURE", COLOUR_BY_LFO_1,   kPitchLfo1Pressure, COUNT(kPitchLfo1Pressure), .envelope = NULL},
+    {"LFO 2 TO PITCH",  COLOUR_BY_LFO_2,   kPitchLfo2,         COUNT(kPitchLfo2),         .envelope = NULL},
+    {"WHEEL TO SYNC",   COLOUR_BY_WHEEL,   kSyncWheel,         COUNT(kSyncWheel),         .envelope = NULL},
+    {"ENV 2 TO SYNC",   COLOUR_BY_ENV_2,   kSyncEnv2,          COUNT(kSyncEnv2),          .envelope = NULL},
+    {"ENV 3 TO SYNC",   COLOUR_BY_ENV_3,   kSyncEnv3,          COUNT(kSyncEnv3),          .envelope = NULL},
+    {"LFO 1 TO SYNC",   COLOUR_BY_LFO_1,   kSyncLfo1,          COUNT(kSyncLfo1),          .envelope = NULL},
+    {"LFO 2 TO SYNC",   COLOUR_BY_LFO_2,   kSyncLfo2,          COUNT(kSyncLfo2),          .envelope = NULL},
 };
 static const tSn2Section kShapePage[]         = {
     {"WHEEL TO WIDTH",  COLOUR_BY_WHEEL, kWidthWheel,  COUNT(kWidthWheel),  .envelope = NULL},
@@ -1215,6 +1224,7 @@ void sn2_controls_sound(const double * v, double tempo, tSn2Sound * sound) {
     sound->env[1].delay      = v[kSn2ParamEnv3Delay] * 127.0;
 
     for (int o = 0; o < SN2_OSCS; o++) {
+        sound->osc[o].tracking       = v[kSn2ParamOsc1Track + o];                             // sn2Voices notes §30
         sound->osc[o].bendRange      = (v[kSn2ParamOsc1BendRange + o] * 24.0) - 12.0;
         sound->osc[o].wheelPitch     = (v[kSn2ParamOsc1WheelPitch + o] * 127.0) - 64.0;
         sound->osc[o].syncEnv3       = 2.0 * ((v[kSn2ParamOsc1SyncEnv3 + o] * 127.0) - 64.0);  // sn2Osc notes §5

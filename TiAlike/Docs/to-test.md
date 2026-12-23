@@ -93,3 +93,12 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
 - Osc Reset (2026-12-22, voices notes §47): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear
+- **By ear against the instrument, everything of 2026-12-23** (first the ones a player would notice):
+  - Mono modes: Mono 1 and 2 restart the envelopes on every key and on falling back to a held one, Mono 3 and 4 do not; portamento in Mono 2 only while the note is still loud; Hold lets the last chord go when a new one starts (voices notes §10)
+  - Chords and overlapping notes with free LFOs (vibrato, filter, PWM): each note's own starting place (§13)
+  - Pulse width: LFO 3 moves the two oscillators opposite ways (§23), Osc 3 Pulse follows Osc 2's width (§7m), PWM with pitch bend
+  - Deep FM and FM Mode 2; Sync with Osc 2 on a model other than Classic; Osc 3 Slave, its vibrato and envelope pitch
+  - Six-voice unison: thinner than six even voices, as on the instrument (§13c); unison width across the keyboard; Unison LFO Phase left and right
+  - Matrix: Delay Mix, Volume, Transpose, Classic wave select, Portamento from 0
+  - LFO Contour, Key Follow, Mono, and clocked LFOs in step; Arpeggiator Swing
+  - Filter: envelope with velocity, fast resonant sweeps, saturation at low cutoff, Rate Reducer, Rectifier, analogue Filter 1 into a resonant Filter 2

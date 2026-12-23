@@ -46,7 +46,7 @@ typedef struct {
 typedef struct {
     int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, reedSource;
     double  smooth;   // notes §8: Smooth Bending, semitones
-    double  note;     // the key played, which scales the breath and its pitch (notes §3b, §10)
+    double  note;     // the whole key OSC 1 sounds, which scales the breath and its pitch (notes §3b, §10)
 } tProphReedOscMods;
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
@@ -64,6 +64,7 @@ typedef struct {
     float    fline[PROPH_REED_LINE];
     uint32_t at;
     double   length[2];                   // notes §5: set as the note starts
+    bool     primed;                      // notes §11: it has the rest state, or a note's
 } tProphReedOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, held as the note starts (notes §5);
@@ -75,5 +76,18 @@ double proph_reed_osc_fixed(tProphReedOsc * o, const tProphReedOscWords * w);
 double proph_reed_osc_float(tProphReedOsc * o, const tProphReedOscWords * w);
 
 void proph_reed_osc_reset(tProphReedOsc * o);
+
+// notes §11: the bore as a program load leaves it, already sounding, one for every voice, worked out a slice at a time
+typedef struct {
+    tProphReedOsc      osc;
+    tProphReedOscWords words;
+    uint32_t           left;     // frames still to run; 0 with ready set when it can be copied
+    bool               ready;
+    bool               fixedPoint;
+} tProphReedRest;
+
+void proph_reed_rest_set(tProphReedRest * r, const tProphReedOscSound * sound, double increment, bool fixedPoint);
+void proph_reed_rest_run(tProphReedRest * r, uint32_t frames);
+void proph_reed_osc_prime(tProphReedOsc * o, const tProphReedRest * r);
 
 #endif // __PROPH_REED_OSC_H__

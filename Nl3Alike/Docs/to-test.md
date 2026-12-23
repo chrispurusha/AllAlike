@@ -88,3 +88,7 @@ Finished work not yet checked against the instrument or in a host.
 - Osc Reset (2026-12-22, voices notes §56): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, Store and the name edit, Note Trig, a morph's range set by holding its button
+- Modulated filters by ear (2026-12-23, filter notes §4): keyboard, envelope and LFO now move the cutoff as the instrument's do, so bright sweeps and high notes are a little darker in the band-pass and multi modes, and the lowpass and highpass reach a little higher at the top of the dial; Eric Persing whistles as it should
+- Peak and Notch (2026-12-23, §15): Freq 2 (the width) stays put whatever the keyboard, envelope or Filter 2 Env do
+- Synced noise (2026-12-23, osc notes §22): Osc 2's follows Coarse and Fine, Timbre gives 15 noises, and an LFO on Shape steps through them (Tremelos)
+- Keyed Triangle and Square LFOs start the right way up (2026-12-23, voices notes §21); HP-LP at its right level (filter notes §20); 6 dB band pass up to 6 dB louder with resonance (§19)

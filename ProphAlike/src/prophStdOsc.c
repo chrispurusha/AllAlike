@@ -123,8 +123,8 @@ static int32_t magnitude(int32_t a) {
 static int32_t shaped(int32_t phase, int32_t edge) {   // notes §1: phase x (1 - (1 - E)^4), E rising from the wrap
     int32_t towards = wrap((int64_t)ONE - magnitude(phase));
     int32_t e1      = high(times(edge, towards), 4);
-    int32_t e2      = high((int64_t)e1 << 16, 4);
-    int32_t y       = wrap((int64_t)ONE - high((int64_t)e2 << 16, 2));
+    int32_t e2      = high((int64_t)e1 * 65536, 4);
+    int32_t y       = wrap((int64_t)ONE - high((int64_t)e2 * 65536, 2));
     int32_t y2      = high(times(y, y), 0);
     int32_t z       = wrap((int64_t)ONE - high(times(y2, y2), 0));
 

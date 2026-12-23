@@ -53,7 +53,7 @@ typedef struct {
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
 typedef struct {
-    int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf;
+    int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf, gate;
     int32_t type[8];   // notes §3: the instrument type's words
 } tProphBrassOscWords;
 
@@ -66,7 +66,7 @@ typedef struct {
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
 // held is the same without the bender or any modulation, which reach only the filters (notes §7)
-tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, int32_t noiseLpf);
+tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, int32_t noiseLpf, bool gate);
 
 double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w);
 

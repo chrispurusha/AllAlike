@@ -16,7 +16,7 @@ would correct a step that is not there. Against the instrument with Osc 2 a fift
 is 9 dB below the instrument's at C6 and C7 (it was 9 dB above).
 
 ## 3. The waves
-Sine, triangle and 62 spectral waves, the last held as 64 measured partials each (`tiWaves.c`, generated), their phases measured against the saw so that a wave blends with it correctly. Tables are built once, each with half the harmonics of the last, and the highest whose top partial stays under Nyquist is read.
+Sine, triangle and 62 spectral waves, the last held as up to 340 partials each and a level offset (`tiWaves.c`, generated; 64 until 2026-12-23, which left the bright waves dull under FM and as LFO shapes), their phases measured against the saw so that a wave blends with it correctly. Tables are built once, each with half the harmonics of the last, and the highest whose top partial stays under Nyquist is read.
 
 ## 4. The HyperSaw
 Up to nine saws. Density reaches 2, 3, 4, 5, 6, 7, 8 and 9 saws at 32, 64, 80, 96, 104, 112, 120 and 127, and in between the next saw fades in, a little faster than a straight line in the dial, while the stack slides to stay centred. Power stays constant, each saw at 1 / sqrt(n). Spread sets the spacing: a straight line from 0 (all the saws at one pitch) to 1.09 cents at 32, then 3.50 cents at 64 and 1.79 times as much every 16 steps; fewer saws sit further apart (`kHyperWiden`). The stack sits 0.27 cents below the classic oscillator. The saws run free and never restart on a note, whatever Init Phase says (reference renders with the note at different times give different phase patterns), so at small spreads the level of any one note is down to chance. Measured at note 60; a lone saw is 1.066 of a classic one.
@@ -44,7 +44,7 @@ the rate the voices run, version v takes over at 2^(v-1)/256 (so 1/256 for versi
 Each version is read with a straight line between samples whose step is steepened: the line covers the interval in
 1/m of its length and then holds, m = the next version's threshold over the increment, in 1/128ths (2.63 at C2 on
 a 256-sample table, 1.31 an octave up). The versions below the top up to the 16-partial one are read so, and the top
-one on 55 of the 100 tables (`gTiWavetableSharpTop`); the rest are plain straight lines. The phases share one origin, so neighbouring frames add as they should. All
+one on 55 of the 100 tables (`gTiWavetableSharpTop`); the rest are plain straight lines. The phases share one origin, so neighbouring frames add as they should. As stored they have every even partial the wrong way up against the instrument's, and the builder turns those over (2026-12-23): the levels had always matched, but only 0.77 of the waveform did (the median of 100 tables against a Classic Osc 2 an octave down, start phases fixed), and it is 0.999 now. It is heard where a table mixes with another oscillator or modulates one. Inside a grain (§7) the wave runs from its half-way point and the other way up. All
 tables are built when the first instance starts (about 0.2 s, off the audio thread). Table 0's two frames are 64
 partials as measured. Against the instrument at C1-C6 (11 tables, 2026-11-08): the median partial within about 0.3 dB
 and 90% of the partials within about 1.7 dB in the median case, the total level within 1.5 dB in nearly all - see
@@ -118,7 +118,7 @@ The aliases are those of the N-point saw (folding about N/2 harmonics), of the s
 points' rate) and of keeping only every second pass. The same steps also roll the top harmonics off: at C7 harmonics 8
 to 10 come out 4-8 dB below the band-limited saw. Against the instrument's oscillator output at C7, every alias
 line within about 1 dB. N follows the note the pitch rounds to and is held for a block; FM and sync move the place as
-they move the phase. Osc 1, Osc 2 and Osc 3's classic, saw and square modes use it, and each saw of a HyperSaw on points of its own (a lone HyperSaw saw aliases within 0.3 dB of the instrument's at C6 and C7, against 9-11 dB cleaner band-limited; a synced HyperSaw stays band-limited); the other models are unchanged.
+they move the phase. The count in fact changes three quarters of the way to the next note, floor(note + 1/4), and it, like the pitch, is held for a whole cycle and not for a block (tiVoices notes §7j). Osc 1, Osc 2 and Osc 3's classic, saw and square modes use it; HyperSaw has its own way (§11) and the other models are unchanged.
 
 With Sync on, Osc 2 is made on Osc 1's points: the same count per cycle, chosen by Osc 1's note, and clocked by Osc 1's
 place in its cycle. Osc 2's place at each point is its own running phase carried to the moment Osc 1 reaches that
@@ -162,9 +162,38 @@ Above 50 kHz there are twice as many points in a cycle, so the filter's roll-off
 the single count a saw was 11 dB dark at 21.5 kHz at 88.2 and 96 kHz; it is now level with the instrument to there
 (2026-12-23).
 
+### 9c. Osc 2 without Sync
+Beside a Classic Osc 1 the instrument makes both oscillators in one pass over Osc 1's points. Osc 2 is read once at each
+of them, but its own count of points is its own: that of the note five semitones above its pitch. Its phase at a point
+moves by its step for that point, cut to a 24-bit word, plus the FM: the step times the swing times the modulator there.
+The swing's share is one word too, so no point moves Osc 2 by more than half a cycle through FM - which is what keeps
+the brightest hi-hats from turning to noise (Osc 2 three octaves up, FM 127: 13 dB out before, 1 now). Every point a
+pass crosses counts towards Osc 2's phase, not only the newest one heard. Without FM a wrap starts Osc 2 again on the
+first point exactly; under FM it carries what is left over. Against the instrument's oscillator stream, FM Modes 0 to 2
+and any Osc 1 model follow it sample by sample (correlation 0.99 and better, 2026-12-23).
+
+### 9d. FM Mode 2's modulator
+In Mode 2 the modulator is Osc 1's Wave whatever Osc 1's model is: a HyperSaw or Wavetable Osc 1 still modulates a
+Classic Osc 2 with the Classic wave its Wave Select and Shape name.
+
 ## 10. Anti-alias off: Osc 3
 Osc 3 runs at the host's rate, a sample at a time, and each sample is the plain wave's average over the phase that
 sample spans - worked exactly from the wave's integral, so a step is spread across the sample it falls in. Saw, square
 and the copy of Osc 2's classic mix (its wave read at the middle of the span) are made so. Against the instrument at C6
 and C7 the aliasing is within 2-3.5 dB (with the band-limited shapes it was 7-10 dB cleaner).
 
+## 11. The top octave, put right
+Two things about the instrument's top end are made by a five-sample symmetrical filter each (`ti_osc_tone`), worked out
+for the host's rate by least squares and with its samples further apart at 88.2 kHz and up. Both came from the levels
+of the reference's harmonics up to 20 kHz at notes 48 to 84 (2026-12-23).
+
+- **Classic, Anti-alias on.** The points of §9 and their short filter take the instrument's top down: 2.9 dB at 10 kHz,
+  7.8 at 16, 13 at 20, before the emphasis (tiVoices notes §7h) gives some back. The band-limited shapes had the emphasis
+  without the loss, so with Anti-alias on - the default - every Classic saw and pulse was 2 dB bright at 10 kHz, 4 at 16
+  and 7 at 20. Now within 0.4 dB. The curve is x^2 (-3.859 + 1.804 x - 0.776 x^2) dB with x in tens of kilohertz. The
+  waves of Shape below 64 take the same filter, though they have no edge correction to make up for: up to 1.5 dB bright
+  at 10 kHz.
+- **HyperSaw, both settings.** The instrument does not make these saws on points. Averaged over many cycles their edge
+  rings evenly on both sides: a band-limited step, flat with a lift of 1.9 dB at 18 kHz and shut by 24. Ours are the
+  band-limited saws of §2 with the difference made up, whatever Anti-alias says; on points they had been 12 dB dark at
+  20 kHz. Within 0.3 dB now, one saw to nine.

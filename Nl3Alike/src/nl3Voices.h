@@ -76,6 +76,8 @@ typedef struct {
     double           noiseAvg[NL3_OSCS], noiseA[NL3_OSCS], noiseB[NL3_OSCS];
     double           noise2Low, noise2Band, noise2Last;      // osc notes §20: Osc 2 Noise's filter and its last input
     double           morphCut, morphRes, morphLevel;
+    double           filtOffset;                             // filter notes §18: Osc Mod FILT's offset, held two samples
+    bool             filtHold;
     double           fmLast[2];                              // osc notes §17: Osc 2's last two outputs, Osc Mod FM/DFM's modulator
     double           dmPhase;                                // osc notes §18: DM's hidden sine
     double           dualPhase[2];                           // osc notes §19: Dual Sine's sine B, per oscillator
@@ -118,23 +120,27 @@ typedef struct {
     double res, pan;          // voices notes §46: LFO 2's Resonance steps (one way) and pan (both ways)
 } tNl3LfoTargets;
 
-static inline void nl3_lfo_targets(int l, int to, double amount, bool invert, tNl3LfoTargets * t) {
-    double sign = invert ? -1.0 : 1.0;   // voices notes §22, §40: only the both-ways destinations take Invert as a sign
-    double a    = amount / 127.0;        // the one-way ones (filter, shape, Osc Mod, amp) flip the wave instead
-    double cube = (amount >= 127.0) ? 128.0 : amount;
-    double semi = sign * cube * cube * cube / 16384.0;
+// voices notes §23: every modulation Amount's top step counts as 128
+static inline double nl3_amount_steps(double amount) {
+    return (amount >= 127.0) ? 128.0 : amount;
+}
 
-    t->cutoff   = ((to == 3) || (to == 5)) ? (a * 127.0) : 0.0;
-    t->mix      = ((l == 0) && (to == 10)) ? (sign * a) : 0.0;
-    t->amp      = ((l == 0) && (to == 11)) ? (a * 127.0 / 64.0) : 0.0;
+static inline void nl3_lfo_targets(int l, int to, double amount, bool invert, tNl3LfoTargets * t) {
+    double sign  = invert ? -1.0 : 1.0;  // voices notes §22, §40: only the both-ways destinations take Invert as a sign
+    double steps = nl3_amount_steps(amount);
+    double semi  = sign * steps * steps * steps / 16384.0;
+
+    t->cutoff   = ((to == 3) || (to == 5)) ? steps : 0.0;
+    t->mix      = ((l == 0) && (to == 10)) ? (sign * steps / 128.0) : 0.0;
+    t->amp      = ((l == 0) && (to == 11)) ? (steps / 64.0) : 0.0;
     t->pitch[0] = ((to == 0) || (to == 2)) ? semi : 0.0;
     t->pitch[1] = ((to == 1) || (to == 2)) ? semi : 0.0;
-    t->width[0] = ((to == 6) || (to == 8)) ? (a * 127.0 / 128.0) : 0.0;
-    t->width[1] = ((to == 7) || (to == 8)) ? (a * 127.0 / 128.0) : 0.0;
-    t->cutoff2  = ((to == 4) || (to == 5)) ? (a * 127.0) : 0.0;   // voices notes §39
-    t->oscMod   = (to == 9) ? (a * 127.0) : 0.0;
-    t->res      = ((l == 1) && (to == 10)) ? (a * 127.0) : 0.0;   // voices notes §46
-    t->pan      = ((l == 1) && (to == 11)) ? (sign * amount / 128.0) : 0.0;
+    t->width[0] = ((to == 6) || (to == 8)) ? (steps / 128.0) : 0.0;
+    t->width[1] = ((to == 7) || (to == 8)) ? (steps / 128.0) : 0.0;
+    t->cutoff2  = ((to == 4) || (to == 5)) ? steps : 0.0;           // voices notes §39
+    t->oscMod   = (to == 9) ? steps : 0.0;
+    t->res      = ((l == 1) && (to == 10)) ? steps : 0.0;           // voices notes §46
+    t->pan      = ((l == 1) && (to == 11)) ? (sign * steps / 128.0) : 0.0;
 }
 
 // One oscillator, in the panel's units

@@ -44,3 +44,4 @@ The current implementation is temporary scaffolding and has not been validated a
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - Scales (2026-12-22): COMMON > Scale by name; User 1 follows GLOBAL's twelve USER SCALE dials on a held note's next strike
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the ribbon and wheels, typed program numbers, WRITE; COMPARE after a rename
+- EG steps, reeds and slurred strings (2026-12-23): by ear, TenorSax1, Oboe, Air Flute and BaritoneSax from the first note after a program change and played fast; Finger Bass slurred (the second note dies away as the first); Trumpet! soft; short EG times with velocity and KBD TRK

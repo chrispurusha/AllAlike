@@ -75,7 +75,7 @@ bal = -1, -0.6875, -0.375, -0.125, 0, then the mirror up to +1, at dial 0, 16, 3
   80: identical to 0.1 dB); it used to add a resonance-free section after the ladder, which took 9-30 dB off the top
   octaves (bank C's analog patches, e.g. C007).
 - **Split** balances the filters as Parallel 4 does, with its own levels (0.707 at the centre), and sends each to its own side (§13a).
-- **Close cutoffs.** In the serial routings, when Filter 2's cutoff is within 2.13 dial steps of Filter 1's (4.27 in
+- **Close cutoffs.** In the serial routings with a digital Filter 1, when Filter 2's cutoff is within 2.13 dial steps of Filter 1's (4.27 in
   Serial 6), Filter 2's resonance is taken down: res2 x (1 - 0.375 (1 - apart/limit) res1/128) - to 0.625 x res2 at
   full Filter 1 resonance and the same cutoff. Its output gain stays that of the resonance before the cut (band pass
   excepted, which takes the cut one).
@@ -89,7 +89,12 @@ most within 0.05.
 
 
 
-After an analog Filter 1, Filter 2 has no output gain falling with resonance, except in band pass.
+**After an analog Filter 1**, in any routing, Filter 2 has unit output gain: the mode's row gain is taken out again, band
+pass included (until 2026-12-23 band pass kept it and came out 6 dB hot at Resonance 2 32, 24 at 100). In the serial
+routings its resonance also stops at 100, and is scaled by how far apart the cutoffs are over 4.27 dial steps, whatever
+Filter 1's resonance: where the two meet it has none at all. (Ours used the digital filters' milder rule there and rang
+up to 18 dB too loud: EmKayEss, Monterey.) Found by which Filter 2 resonance gives the reference's spectrum at each
+distance; exact to a tenth of a dB in all three modes.
 
 A linked Filter 2 follows Filter 1's cutoff with its modulation, not only the dial. Its cutoff is one sum - Filter 1's cutoff, the link's offset, Filter 2's own modulation, envelope and keyfollow - limited once at the end: limited after the offset, as it was, a link far down left Filter 2 sitting on its keyfollow above the bottom where the reference stays on it (D025 Explora, Cutoff 2 at 0 and Keyfollow 2 at 127: up to 3.3 index points high, 2026-12-01).
 
@@ -102,7 +107,7 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
 
 - Osc Balance: two straight lines meeting at the centre, each oscillator at 0.8 there.
 - Osc Volume, up to 64: the amplifier's sustain curve read at twice the dial. Above 64 it no longer changes the level, only the drive. It also scales the sub and Osc 3, which sit in the same group; noise and ring do not.
-- Osc 3's Volume is a straight line, 1.69 of a sine at full, inside Osc Volume and outside Osc Balance. Its Slave mode adds nothing of its own. It takes Osc 2's keyfollow and Detune's curve, but not Osc 2's Semitone.
+- Osc 3's Volume is a straight line, 1.69 of a sine at full, inside Osc Volume and outside Osc Balance. Its Slave mode is a second Osc 2 (§7k). It takes Osc 2's keyfollow and Detune's curve, but not Osc 2's Semitone.
 - Sub, noise and ring share one mix curve, the sustain curve to the power 1.25.
 - Patch Volume: 0.2513 dB a step down to 48, then steeper (the table), and below 8 a straight line in level down to nothing at 0 - 6 dB for each halving (against the reference at 8, 2 and 1 within 0.3 dB, 2026-11-12; the table ran on towards -90 dB there, 18 dB too low at 2, and N031 Donky, its volume raised from 0 by an LFO, was silent).
 - Patch Volume's modulation belongs to the part, not to each voice: the newest voice's matrix sets it for every voice (§22), and it is applied with the static volume after the distortion, sliding across the block. Measured 2026-12-07 against reference renders, with Velocity On to Patch Volume at full and Patch Volume 17: a soft note then a hard one both sound at the hard note's level, and the other way round both at the soft one's; and with the distortion on, the shape of the partials does not change with the static volume or its modulation. Ours had applied the modulation per voice, before the distortion, as a ratio to the static volume, which drove A049 Donut's Saffron curve hard: thinner, 2-11 dB short on its sub's partials.
@@ -112,8 +117,10 @@ Against a sine of 1, a triangle is 1, a saw 2/3 and a pulse 1/2. Measured with A
   range below is the earlier table x 1.158, the factor the old one read low by. The table is the centre of the drift
   below (§7a); measured on single notes, it read low by whatever the drift happened to be.
 - Oscillator keyfollow: 96 tracks, 64 is fixed, centred on note 60.
-- Tuning: with Osc Init Phase at 0 the oscillators sit 1.12 cents flat at C4, 1.55 times less every two octaves up;
-  above 0 they sit 0.31 cents sharp. Checked against long reference renders, C2 to C6, within 0.1 cents.
+- Tuning: with Osc Init Phase at 0 the oscillators sit 1.12 cents flat at C4, 1.55 times less every two octaves up
+  the keyboard (the key and Transpose, not the oscillator's own Semitone); above 0 they sit 0.31 cents sharp. That is a
+  Classic oscillator or a HyperSaw; every other model sits 0.27 cents lower, and Osc 3's own waves 0.42 lower. Checked
+  against long reference renders, notes 36 to 84, within 0.07 cents (2026-12-23).
 - A fixed Init Phase restarts the oscillators on every new note, but not on a legato one in a mono mode: there the
   reference keeps the phase running (a Mono 1 glide shows no restart).
 - DC is taken out on the summed voices, not in each voice: a one-pole DC blocker on each side before the effects, y[n] = g (x[n] - x[n-1]) + p y[n-1] with p = 0.998058 at 44.1 kHz (a corner of 13.6 Hz) and g = (1 + p) / 2, the instrument's own coefficients; at other rates p is p^(44100 / rate). The oscillators' DC goes through the filters, as the instrument's words show (a synced saw at Osc 2 +7 holds -0.30 of its rms as DC there on both sides), and is gone on the summed bus. The old 15 Hz high pass ahead of the filters is gone (2026-12-06). Not yet certain: only checked at 44.1 kHz.
@@ -172,6 +179,10 @@ quarter. Without Sync, Init Phase places Osc 2 as §7 says. Both apply to the ba
 and the Anti-alias off points (tiOsc notes §9). The owner's Eat Bass (Sync, Detune 32, FM 127) was a quarter cycle
 off at every turnaround before, its h5/h8/h9 13-22 dB low; now within about 1 dB over the first ten harmonics.
 
+Sync is a Classic Osc 2's alone (2026-12-23): a Wavetable, Wave PWM, Grain or Formant Osc 2 runs free whatever the switch says
+(`osc2_synced()`), and a HyperSaw has its own (§21). 39 factory Singles have it on with one of those; ours had synced them,
+19 dB out on a bare patch and 0.4 now.
+
 ## 7h. The Classic oscillators' emphasis
 The instrument rewrites the Classic oscillators' sum in place before the filters, two taps a sample:
 
@@ -205,6 +216,53 @@ come out 2 to 3 dB weaker than the same filter gives on white noise. Rebuilt wor
 110 match the instrument's exactly. Ours stirs the first four words from the voice's own generator each block, so voices
 differ. Levels against Color 64 are within 0.3 dB of the instrument's at 44.1 and 48 kHz and 0.8 at 96 (they were up to
 4.7 dB loud at Color 0).
+
+## 7j. A pitch is held for a cycle
+An oscillator takes a new pitch only when its cycle starts again: Osc 1 at its own wrap, Osc 2 at its own without Sync
+and at Osc 1's with it. So a glide, an LFO or an envelope moves the pitch in steps of a cycle, and two oscillators
+gliding together drift apart by a phase that depends on where each wrapped. Below 30.65 Hz the pitch follows every
+block, and so does an oscillator whose *held* pitch is that low: §7l can drop a pulse to a few hertz for one update, and held
+there for a cycle it went silent for up to half a second. Osc 3 is not held. Read from the instrument's own phase and step words; with it both oscillators' frequencies
+under a glide, an LFO and an envelope are the instrument's to 0.1 Hz and their phase to about a point (2026-12-23).
+
+## 7k. Osc 3 as Slave
+Slave is a second plain Classic Osc 2: the same Wave, Shape and Pulse Width and Osc 2's pitch, but detuned as far below
+Osc 2's undetuned pitch as Osc 2 is above it, and 0.48 cents flat of that. It starts at minus Init Phase and takes
+neither FM nor Sync. Its level is Osc 2's times 16/15, so Osc Balance and Osc Volume move it; Osc 3's own Volume,
+Semitone and Detune do nothing. Found by adding and removing it with everything else held still (2026-12-23); 278 of
+the 2944 factory Singles use it, and it had been silent here.
+
+## 7l. LFO 1 on the pulse width moves the pulse too
+When LFO 1 moves the width of a Classic pulse, the instrument also shifts the oscillator's pitch for that one 64-sample
+update, down for a push towards narrow, by 18 x (130.8 Hz / f) semitones times the change in the push since the update
+before (a full push is 1); a note's first update counts from 0. As a pitch is held for a cycle (§7j) this moves the
+pulse's phase, by about half its width's change for each edge. The shift is in proportion to how far Shape is towards the pulse:
+(Shape - 95) / 32 of it, none at 95 and below, all of it at 127 (2026-12-23, from the edges at Shape 66-127, within half a percent of a cycle;
+ours had given the whole from 65 up, a low thump at each flip of a square LFO). Alone it cannot be heard; against the other oscillator
+it decides which harmonics are left. Read from the instrument's pitch words with square, saw and triangle LFOs and
+checked by the edges' places at notes 24 to 60 (2026-12-23): 3-6 dB out before, 0.7 now. Velocity and the matrix on the
+width do not do it, nor does LFO 1 with Shape at or below 95. 490 factory Singles move a pulse with LFO 1.
+
+## 7n. A pulse width is held for a cycle
+As with the pitch (§7j), a Classic oscillator takes a new pulse width only when its cycle starts again, Osc 2 with Sync at Osc 1's. Ours changed
+it at the next block, so a square LFO put an extra edge into the cycle it fell in. And LFO 1 reaches the width one 64-sample update late
+(`width_lfo()`): the flips of a square LFO, free and clocked, at every start phase tried, had come about 2 ms early and now fall in the same
+cycle as the instrument's. The shift of §7l comes with the late value. Read from the edges at note 48 and 72 (2026-12-23).
+
+## 7m. What LFOs do to Osc 3
+Osc 3 has no modulation dials of its own, but it goes along with Osc 2 (2026-12-23):
+
+- **Pitch.** LFO 1's Osc 2 pitch, and LFO 3 sent to Osc 2 or to both, move Osc 3 by the same semitones. LFO 1's Osc 1
+  pitch, Osc 2's own Semitone, Detune and matrix pitch do not. The filter envelope's Osc 2 pitch (Env to Pitch) moves
+  Osc 3 as well (2026-12-23: 6 dB out without it at full amount, 1 with it). Ours had left it standing still under any
+  vibrato: 348 factory Singles.
+- **Shape.** Osc 3's own waves are places on a Classic Shape: the plain waves at 0, Saw at the centre, Pulse (square) at
+  the top. LFO 2's Shape amount moves that place as it moves the other two oscillators', stopping at the ends, so a sine
+  turns towards a saw and a saw towards a square. Below the centre Saw and Pulse have no wave to fade into and only get
+  quieter, to nothing at 0. Velocity on Shape does not move it. Every step checked by harmonic levels, within 0.4 dB.
+- **Pulse width.** Osc 3's Pulse takes Osc 2's Pulse Width with all that moves it - LFO 1, LFO 3, the matrix, but not velocity - so it thins and can vanish
+  as Osc 2's does, whether or not Osc 2 is a pulse itself. Ours had always been a square (2026-12-23, duties read back from the harmonics at fifteen
+  settings; SpaceNigh 5.5 dB to 0.5).
 
 ## 7a. Osc 2 Detune drifts
 Up to Detune 92 Osc 2's detune is not fixed: it is the dial's cents times (1 + 0.273 d), where d is a triangle of
@@ -249,13 +307,13 @@ No oscillator's Semitone is equal-tempered: within each octave it is a just rati
 3/2, 8/5, 5/3, 7/4, 15/8 - with octaves exact; the table is in 1/65536ths of a semitone. Osc 1's and Osc 2's stop at 48
 semitones either way (bytes 16-112). Measured on Osc 3 on every value 16-112, the same in every key; on Osc 1 and Osc 2
 (2026-11-12) at -24 to +44 semitones, within 0.3 cents (+32 and +44 are 13.7 cents sharp of equal temperament, +40 13.7
-flat, as the ratios say). Osc 3's Detune lowers the pitch, 46 cents at full at C4 (a table, every fourth step), shrinking
-with pitch as Osc 2's does, Transpose included but not Osc 3's own Semitone. Within a cent of reference renders.
+flat, as the ratios say). Osc 3's Detune lowers the pitch, 49 cents at full at C4, shrinking
+with pitch as Osc 2's does, Transpose included but not Osc 3's own Semitone.
 
 Osc 3's Detune follows the same nine-point curve as Osc 2's (0, 1/64, 1/16, 1/8, 3/16, 1/4, 13/32, 5/8, 1 across the dial
-in sixteenths), scaled to 46.5 and then with pitch as before (2026-11-12; it was a measured 33-point table that ran up to
-15% deep at the top). Against reference renders at notes 48 and 60: within 0.3 cent up to dial 77; above, ours is 3-7%
-deeper (3.6 cents at the end at C3).
+in sixteenths), scaled to 51.3 cents and then with pitch as before; past 20 cents each further cent counts for 0.96.
+Against reference renders at notes 36 and 60, every eighth dial value: within 0.07 cents at 60 and 0.19 at 36
+(2026-12-23, followed by phase over 0.9 s; the 46.5 it had before beat a tenth too slowly).
 
 Pitch modulation (2026-12-02, read from the instrument's Osc 1 and Osc 2 pitch words, 4096 to the semitone, written
 every 64 samples): the matrix and the assigns join the Semitone dial ahead of the table, so a route sweeping across
@@ -265,8 +323,21 @@ table, in semitones, so they swing evenly about the note: LFO 1 to Osc 1 and to 
 fixed routes read the LFO one update ahead (tiLfo §5).
 
 ## 10. Keys
+The mono modes differ in two ways (2026-12-23, phrases of held and separate keys on the reference):
+
+| Mode | Envelopes, on a new key and on falling back to a held one | Portamento |
+|---|---|---|
+| Mono 1 | start again | always |
+| Mono 2 | start again | only from a key still held, and only while the amplifier is in its attack or at 0.473 of full or more; else it jumps |
+| Mono 3 | play on | always |
+| Mono 4 | play on | only from a key still held |
+
+Ours had Mono 2 play on and Mono 3 start again, and never started again on falling back. The 0.473, (11/16)^2, lies between Sustain 87 (jumps) and 88 (glides), whatever the
+velocity or volume, with the same line crossed during a decay. After a fall-back the next glide starts from the key fallen back to. Hold keeps every key sounding, but the first key pressed after all
+have been let go releases the ones before it; ours had piled them up.
+
 Mono modes keep the keys held and fall back to the last still down. Hold keeps notes after release, as the pedal does.
-Portamento steps every 64 samples at 44.1 kHz (1.45 ms, whatever the host's rate): each step moves the pitch by a share
+Portamento steps every 64 samples at 44.1 kHz (1.45 ms, whatever the host's rate): the first step comes before the note sounds, and each step moves the pitch by a share
 of what is left plus 1/32 of the whole interval the glide started with, and stops on the note. The share comes from a
 nine-point table read at the dial / 16 - 1, 1/4, 1/16, 5/128, 3/128, 1/64, 1/128, 1/256, 1/512 at 0, 16 ... 128 -
 straight between, so 0 is instant. The straight-line part is why a glide arrives in a finite time (0.64 s from note 84
@@ -274,7 +345,7 @@ to 60 at 96) instead of creeping in. Matched to reference pitch tracks at 32, 64
 resolution (0.1 semitone at 50 ms), step for step against the reference's own values (2026-11-12). A voice that has never played glides from note 84, as the reference's do after loading. Which notes glide
 depends on the key mode, as on the instrument: Poly, Mono 1 and Mono 3 glide every note from the last key pressed;
 Mono 2 and Mono 4 only a note played while another is still held (legato), either way; a mono voice falling back to a
-key still held glides back. A note that does not glide starts on its own pitch. (Checked on the hardware by ear,
+key still held glides back. A note that does not glide starts on its own pitch. With Portamento at 0 but a matrix slot or LFO assign on it, notes glide as far as that pushes the dial (2026-12-23; ours had not started a glide at all). (Checked on the hardware by ear,
 2026-11-08, with the instrument's MIDI not looped back.)
 
 
@@ -288,13 +359,18 @@ setting from 127 up gives the same response.
   above. So at Cutoff 3 with LFO 3 pulling Cutoff 1 down by 11 points, full keyfollow still opens the filter by its
   0.25 points a semitone from where dial 0 is, and the linked Filter 2 (which follows the stopped value) moves only
   the 3 steps down to dial 0. With Link off Cutoff 2 and its matrix stop the same way. Checked at notes 48 and 72,
-  keyfollow 0, 64 and 127, LFO 2 to Cutoff 1 (below the first stop). Not yet certain: whether a linked Filter 2's own
-  matrix modulation is inside the first stop.
+  keyfollow 0, 64 and 127, LFO 2 to Cutoff 1 (below the first stop). With Link on the matrix moves the Cutoff 2
+  dial itself, ahead of its 9-point offset curve, so a small amount does little near the middle; LFO 2's own Cutoff 2
+  depth is added after the curve (2026-12-23; the matrix had been added after it too, up to 13 points out).
+- And at the top (2026-12-23): the dial with its matrix also stops at 128 before the rest, so a velocity that pushes
+  Cutoff past the top leaves nothing in hand for a falling envelope or a negative keyfollow to use up. The linked
+  Filter 2's sum - Filter 1's stopped value plus the Cutoff 2 offset - stops at 128 too, but goes on below 0, so an
+  envelope has to climb out from under. Checked with envelopes both ways, keyfollow and LFO 2, Link on and off.
 - Env Amount: three slopes, 0.5, 1 and 1.25 dial units per step (`env_amount`), reaching 128 at the top, where 127 reads as 128 - a double step from 126, as the reference's cutoff word shows for both filters (2026-12-01).
 - A filter envelope's attack is a straight line in time, but on its own curve: exactly 8 times the amplifier's time at 64, drawing level with it near 120 (`attack_rate`). Decay and release are the amplifier's.
 - Only the amplifier's sustain is curved. A filter envelope's sustain is a straight line in its dial; envelopes 3 and 4 likewise. Both arithmetics take these laws, and the others' Attack, from tiEnvelope (notes §4, §7) since 2026-12-02; Float's own overrides here (a bare line without the floor, an Attack table) are gone.
 - Keyfollow: a straight line, about one dial unit per semitone at full, centred on Filter Keytrack Base.
-- Velocity scales the envelope's offset, linearly in velocity, its amount through the same 9-point curve as Filter Balance: a positive amount from full at the loudest note down, a negative amount from full at the softest down.
+- Velocity scales the envelope's offset, linearly in velocity, its amount through the same 9-point curve as Filter Balance: a positive amount from full at the loudest note down, a negative amount from full at the softest down. The key counts in 126ths: a positive amount is full at velocity 127 and, at 127 itself, nothing at velocity 1. All of the envelope's offset is then 127/128 of what Env Amount says, for either filter at any velocity (2026-12-23, the instrument's cutoff words at 34 amounts and seven sensitivities; ours was up to 1.7 dial units out on soft notes).
 - Velocity to Shape, Pulse Width and FM add straight lines: (byte - 64) x 2 x velocity for the first two.
 - Velocity to Volume runs through the mix curve. Velocity to Resonance adds to it, through the 9-point curve of the linked Cutoff 2 offset, up to 128 dial units.
 
@@ -326,7 +402,7 @@ some time after loading found the filter elsewhere (2026-12-07). Not yet checked
 or a legato note, restarts it too.
 
 ## 13. Unison
-A stack is at most six voices. Each stands at a place from -1 to 1: two at -1 and 1, three at -1, 0, 1, four at -1, -0.5, 0.5, 1, five at -1, -0.5, 0, 0.5, 1, six in thirds, -1, -0.667, -0.333 and the same up (2026-12-22; six had been at 0.3 and 0.6). The place sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune, from the centre to the edge, is straight lines between nine points 16 dial steps apart: 0, 0.469, 1.875, 3.75, 5.625, 7.5, 12.19, 18.75, 30 cents (2026-12-22, the instrument's own curve; 28.8 at 127). It had been fitted at five dials, about a fifth too narrow over most of the range. Measured from a pair's beating at nine dials: within 1.3% at every one, in the current format and the old one. The stack is built in pairs from the centre out: each pair stands at -x and +x, the innermost first, and an odd stack's first voice stands alone at the centre. The pairs carry the LFOs' phases (2026-12-07, from the instrument's own per-voice phase words): the innermost pair starts its poly LFOs as a single voice would (free-running, or from the key-triggered phase); the next pair starts a free-running LFO from a fixed 0.71875 of a cycle and the one after from 0.09375, every note. For the LFOs an odd stack's centre stands outside the pairs: its outer two voices are the innermost pair, and the centre runs as a single voice would. The second voice of each pair takes its partner's phase moved by Unison LFO Phase, (byte - 64) x 2.8125 degrees, so 64 is no offset; the centre, and a voice played without unison, takes none (A020 and A043, Phase 81 and 127 on one voice: 4.4 -> 0.9 and 5.1 -> 2.1). The hold below still treats the centre as a second voice: a single voice with an LFO clocked and in Env Mode (A116, B112) scores better pinned. Traced on three-voice stacks 2026-12-07 (A059, B094, J075, L014, S115): all three voices on one phase, and in S115 (phase byte 126) one voice alone half a cycle away; before this the centre took the offset and the outer pair the fixed phase. Not yet certain: in J075 and L014 the outer pair runs a little behind the centre, by an amount that grows with the LFO's rate (a tenth of a cycle at rate 92), which ours does not do; and the fixed phases of later pairs are now unchecked in any stack. With an LFO both clocked and in Env Mode, the second voice of each pair holds that LFO at its top instead of running it. Before this every voice of a stack took the first voice's phase and the odd voices the offset: an LFO into Filter Gain under unison (B094's pair of settings) opened and shut half a cycle away from the instrument. The fixed phases are the same for a triangle and a square and at two rates. A key-triggered or Env Mode LFO is then put back at the top of its cycle in every voice of the stack, so for those only the offset differs between voices. Not yet certain: LFO 2 and 3 checked only at the second pair. A Single older than format 11 keeps Unison in page A 97-102; the upgrade moves it (tiUpgrade notes).
+A stack is at most six voices. Each stands at a place from -1 to 1: two at -1 and 1, three at -1, 0, 1, four at -1, -0.5, 0.5, 1, five at -1, -0.5, 0, 0.5, 1, six in thirds, -1, -0.667, -0.333 and the same up (2026-12-22; six had been at 0.3 and 0.6). The place sets its detune and pan, and its level: 1 at the centre, 0.75 at the edges, with no gain on the stack as a whole. Detune, from the centre to the edge, is straight lines between nine points 16 dial steps apart: 0, 0.469, 1.875, 3.75, 5.625, 7.5, 12.19, 18.75, 30 cents (2026-12-22, the instrument's own curve; 28.8 at 127). It had been fitted at five dials, about a fifth too narrow over most of the range. Measured from a pair's beating at nine dials: within 1.3% at every one, in the current format and the old one. All those were at C3, where the curve stands: like Osc 2's Detune, Unison Detune narrows as the pitch rises, by 1.393 every two octaves, Transpose included (§13b). The stack is built in pairs from the centre out, each pair's sharp voice (+x) first and its flat one second; an odd stack's first voice stands alone at the centre. The pairs carry the LFOs' phases (2026-12-23, from the instrument's own per-voice words, stacks of one to six). The first of them - the innermost pair of an even stack, the centre of an odd one - starts a poly LFO as a single voice would (free-running, or from the key-triggered phase), but only while nothing else is sounding: a note struck over any other voice, held or still dying away, starts its free LFOs 1, 2 and 3 from the pair's own start as well, so in a chord only the first key's LFOs run on (2026-12-23, from the instrument's own phase words over thirteen ways of overlapping two to seven notes; ours had put every note of a poly sound on the one running phase). Every later pair starts a free-running LFO from the pair's own start: Init Phase / 256 of a cycle from the top of the wave, or, with Init Phase at 0, the next value of a running one, 0.375 of a cycle further with every pair (or lone voice) started, a sixteenth less half way round, and back where it was after sixteen. The flat voice of each pair takes its partner's phase moved by Unison LFO Phase, (byte - 64) x 2.8125 degrees, so 64 is no offset; the centre, and a voice played without unison, takes none. Ours had given the offset to the sharp voice, which swapped left and right wherever Pan Spread is up; had started an odd stack's outer pair with the centre; and had held the later pairs at two fixed phases, 0.71875 and 0.09375, two neighbours of the running sixteen. Stacks of three to six with an LFO into Filter Gain: 9 to 14 dB out before, 0.4 to 1.1 after. Unison LFO Phase moves only an LFO that runs free: a key-triggered or Env Mode one starts at the same place in every voice of the stack. A clocked free LFO starts moved, but falls into step in every voice as the clock's own cycle next begins again (2026-12-23, sixteen cases of a two-voice stack through Filter Gain, all matched; ours had moved all of them, and had held one voice of each pair at the top with the LFO clocked and in Env Mode - what had looked like a held voice was the clock's phase, tiLfo notes §2). Not yet certain: LFO 2 and 3 checked only at the second pair. A Single older than format 11 keeps Unison in page A 97-102; the upgrade moves it (tiUpgrade notes).
 
 Pan Spread gives a stack voice an offset o = 2 x place x Spread / 127, at most 1 either way, so it is full from 64 up.
 With p the voice's own pan (Panorama, Pan modulation and Pan Velocity together), the voice sits at p + o + |o| x p,
@@ -338,8 +414,27 @@ by voice, from the line pairs a detuned stack splits each harmonic into: within 
 The limit is on each voice's offset, not on the dial: at 127 the inner voices of a stack of four reach the edges too. The
 code had stopped Spread at 64, so they never went past half way and the stack was too narrow (2026-12-22). Four voices, Detune 40,
 Spread 127: left and right now correlate 0.18 / 0.03 / -0.18 at three notes, reference 0.19 / 0.08 / -0.08, before 0.59 / 0.50 / 0.34.
-Level: 1, 1.5, 2.5, 3.25 of one voice for one to four voices in phase, as the reference. In a stack of five or six the reference's
-outermost voices start 104 samples (2.4 ms) after the others; ours start together, until that is checked on the instrument.
+Level: 1, 1.5, 2.5, 3.25 of one voice for one to four voices in phase, as the reference. In a stack of six the instrument
+starts the last voice late (§13c), which costs the stack 1 to 2 dB.
+
+A clocked LFO without Keytrigger takes the clock's phase in every pair (2026-12-23); the later pairs' own starts are a free LFO's only.
+
+## 13b. Unison Detune narrows up the keyboard
+A stack's detune is multiplied by 1.393 ^ ((48 - note) / 24), the note after Transpose: a pair at Detune 48 stands 5.2 cents either way at
+note 24, 3.75 at 48 and 2.7 at 72. The same factor as Osc 2's Detune (§7), which counts it from note 60 (2026-12-23, from the partials of
+stacks of two and three at Transpose 40-88 and notes 36-72, within 0.2 cents). It had been the C3 value everywhere, so every stack away
+from C3 beat at the wrong speed: a two-voice bass two octaves down was 7 dB out over a second and is 0.4 now.
+
+Both detunes are worked out from the note being played, not from where a glide has got to: two octaves of Portamento had started the detuned
+oscillator 0.3 semitone too low, and the phase that cost stayed for the whole note (BagHead, 8.0 dB to 1.4).
+
+## 13c. Voices started together
+The instrument gets five voices going in one of its blocks of 64 samples. Of a stack or chord struck at one moment the sixth to ninth voices start
+a block (1.45 ms) late and any after them two, wherever in the block the note falls (2026-12-23; stacks of two to six, 3 x 2, 2 x 3 and 4 x 2, chords of
+four to twelve). In a stack of six that is the flattest voice: with everything else in phase it is 0.19 of a cycle behind at C2 and adds almost nothing,
+so six voices came out little louder than five. Ours started them all together and was 1.5 to 2.1 dB louder; now within 0.7. The split is the instrument
+running short of time rather than a design, so the count may vary a little with what else is playing; ours is fixed. A voice taken over while it still
+sounds starts at once.
 
 ## 13a. Split's two sides
 In Split the two filters' outputs take the places of a two-voice stack: Filter 1's side -1, Filter 2's +1, each panned by
@@ -392,27 +487,26 @@ within 1-2 samples; the odd harmonics sit at or below the reference's, whose flo
 Unsynced the hold makes no difference that can be measured and is not used. At exactly full swing (FM 32) ours can still
 miss a wrap where the reference does not.
 
-## 14a. FM into a Wavetable or Wave PWM Osc 2
-With Osc 2 in Wavetable or Wave PWM, FM moves its phase, not its frequency: the pitch stays put whatever the amount, and
-the sidebands are those of a sine phase modulation (Bessel levels) of the same depth whatever Osc 1's pitch. The
-modulator is Osc 1's own wave in every FM Mode, at its working level (§7d: twice what it puts out for any model other
-than Classic). The depth is a straight line in the amount: 0.0689 radians a step with a Classic sine on Osc 1 (0.0980
-with a Wavetable sine, the working-level ratio), so 8.8 radians at 127. Measured on the reference with sines, Osc 2 two octaves up: every sideband within 40 dB of the strongest within
-about 1 dB at amounts 4 to 80, Modes 1 to 3, both oscillators' models. Built for Modes 1-3 only. Mode 0 is phase
-modulation too on the reference, 10.16 times deeper with a sine on Osc 1 (0.70 a step up to FM 20), but its modulator
-is not simply Osc 1's wave: with Wavetable 31 on Osc 1 it leaves only the even sidebands. Until that is worked out a
-Wavetable or Wave PWM Osc 2 in Mode 0 keeps the frequency modulation it had (old units, as before §14b) - the Singles
-using it (ChimePad, CultOrgn, RingOrgn, VelFmBas) score as before. The depth is the sum of §14b with FM Amount as a
-straight line, Amount / 128, in place of its curve. Grain and Formant on Osc 2 are not yet measured this way.
+## 14a. FM into a Wavetable, Wave PWM, Grain or Formant Osc 2
+FM Modes 1 to 3 move such an oscillator's phase, not its frequency: the pitch stays put whatever the amount, and the
+sidebands are those of a phase modulation of the same depth whatever Osc 1's pitch. The modulator is Osc 1's own wave
+in every one of those Modes, at its working level (§7d). The depth is a straight line in the amount: 0.0689 radians a
+step with a Classic sine on Osc 1 (0.0980 with a Wavetable sine, the working-level ratio), so 8.8 radians at 127. It is
+the sum of §14b with FM Amount as a straight line, Amount / 128, in place of its curve.
 
-## 14a-ii. Phase modulation into Grain and Formant; its sign
-Every Osc 2 model other than Classic and HyperSaw takes FM Modes 1-3 as phase modulation at the Wavetable's depth, Grain
-and Formant included (2026-12-01). A Simple model's phase moves; a Complex model's half-rate phase moves by half as much
-and the waves inside both streams by the whole amount. The phase moves against Osc 1's wave (a rising modulator retards
-it): with a saw on Osc 1 the sidebands lean upwards, as the reference's do (within about 1 dB at FM 8, 16, 48, Modes 1
-and 2); with sines the sign cannot be heard. Against reference renders with a sine on Osc 1, Osc 2 two octaves up:
-Complex Grain within 1 dB at FM 16 and 48; Simple Grain and Formant exact below the carrier, a few dB apart where their
-formant's sidebands meet the carrier's; Complex Formant still 5-10 dB apart - open.
+A Classic, Grain or Formant Osc 1 pushes the phase back as it rises, and a Wavetable, Wave PWM or HyperSaw one forwards.
+
+A Simple Grain or Formant's phase moves with it, window and wave together. A Complex one's half-rate phase moves by the
+whole amount, so everything in it moves twice as far (until 2026-12-23 it moved by half, with the waves inside moved on
+top, which was right only with Formant Shift at the middle: Complex Formant was 5-7 dB out, now within 1).
+
+## 14f. Mode 0 there is a real frequency modulation
+In Mode 0 the same oscillators have their frequency moved by Osc 1's own wave, through zero: f = f2 (1 + 16 d w), with w
+Osc 1's wave at its working level and d the depth of §14a in cycles. The sign is §14a's. Read from the reference by
+putting a sine on Osc 2 four octaves up and following its phase over Osc 1's cycle (2026-12-23): a sine, triangle, saw,
+pulse, HyperSaw and three tables on Osc 1 each leave the integral of their wave, at the right size and place, down to
+the few hertz a saw's own offset moves the pitch. Before this, such an Osc 2 took the Classic oscillator's triangle, and
+stood 12 to 25 dB out from the second octave up. With Sync on it still does; that has not been looked at.
 
 ## 14b. How deep FM goes
 The depth is one sum, in the units where full FM Amount reaches 1/2: FM Amount through its 5-point curve (0, 1/32, 1/8,
@@ -452,12 +546,21 @@ Bit Reducer (8) rounds to a step set over nine points of drive: the step is 2 / 
 
 Low Pass and High Pass (11 and 13, and 12 and 14 with key follow) are the one-pole of tiTone notes §1. The place is 1 - drive for the low pass and drive for the high pass, so low pass closes and high pass opens as Osc Volume rises above 64; key follow adds (note - 60) x 0.536133 / 128, about half an octave of corner per octave of note. Against reference renders, a saw at Osc Volume 72-120 and notes 48 and 72: levels within 0.7 dB and harmonics within 1 dB where the oscillator itself agrees.
 
-## 17a. The Rectifier at a note's start
-The Rectifier's fold carries a constant offset, drive x (1 + 0.96 drive) x 0.638, there even in silence, and its DC
-blocker takes it out. On the instrument a voice runs on through silence, so by the time a note starts the blocker has
-long settled on that offset. A voice here that starts from silence starts its blocker there too; from zero, every note
-opened with the whole offset decaying over 11 ms - up to 20 dB over the reference in the first 6 ms at Osc Volume 107
-(CoderArp, F020, where the arpeggiator gives every step a fresh voice).
+## 17a. The Rectifier has no offset of its own
+The fold is -|u| in the drive's share, with a DC blocker after it, and nothing else. It had been written as 0.638 - |u|: the same sound while the
+drive stands still, but any movement of Osc Volume then moved the constant, and the blocker let that through as a buzz of up to
+-12 dB where the filter was closed and the instrument silent (Pstyro3, 11 dB out, 3.5 now; 2026-12-23). It also needed the blocker
+started on the settled offset at every note, which has gone too; the blocker starts at rest.
+
+## 17b. Curves 1 to 7 are driven from the filter's gain word
+With one of the first seven curves on, the drive into the curve is applied in Filter 1's own gain word (Filter 1's first section),
+not after it: 0.125 to 1 with Osc Volume, a fixed quarter for the Rectifier. A smaller gain word leaves fewer steps at a low cutoff
+(tiFilter notes §8), so the filter goes quiet sooner: at Cutoff 0 and Resonance 127 the instrument is silent with these curves and rings
+at -10 dB without. `satGain` is the part already applied, taken out again before the curve (2026-12-23; LFantSqid 10 dB to 2,
+Frogger 10.5 to 1.1).
+
+## 17c. Key follow counts Transpose
+The key-followed curves (10, 12, 14) read the note after Transpose (2026-12-23, 4 dB to 0.5).
 
 ## 18. The end of the chain
 It clips hard at full scale. There is no limiter: a quiet note under a loud chord is not turned down, and recovers the moment the chord stops.
@@ -480,6 +583,10 @@ probe-based score lines up. To the ear any of these is right.
 LFO 3 per voice (not Mono) is free too: it does not restart with a note (2026-12-02, the instrument's pitch words at
 notes struck 0, 50 and 130 ms apart all fold onto one phase). It had been restarted from the bottom at every note.
 
+A Mono LFO with Keytrigger off runs on the very same phase as a voice's own would (2026-12-23, LFO 1, 2 and 3 to the
+cutoff, Mono and per voice alike on the reference); ours had started it from the bottom of the wave at the load. A
+ninth of the factory Singles have a Mono LFO 3.
+
 ## 20a. Clocked LFOs
 A clocked LFO, Mono or per voice, Keytrigger off, starts its cycles from the bottom of the wave at a fixed moment after
 the sound's load, whatever the clock's note value or the tempo: in the probe at Clock 5, 6 and 10 and tempos 120 and
@@ -490,15 +597,22 @@ TI_CLOCK_LAG lines up the probe-based score (14.9 ms). D015 2026-12-02: first wi
 G005 (Mono LFO 2 on Clock 5) went 1.6 -> 5.1 in its second window, though the law holds for a Mono LFO 1 at Clock 5
 in the words - open.
 
+As the clock's own cycle begins again, an LFO without Keytrigger falls into step with it (`lfo_follow_clock()`, 2026-12-23): per voice, Mono, and Env Mode, which runs at twice the rate and never ends then.
+
 ## 21. HyperSaw sync
-With Osc 2 in the HyperSaw model the FM Amount, and whatever modulates it, sets a cross-oscillator sync frequency. The saws run at 2^(amount / 32) times their pitch, reaching 16 times at full, and all restart when Osc 1 does. At 0 nothing restarts. Restarting together the saws would add in step, so the stack is scaled back to the level of one. FM itself does not apply.
+With Osc 2 in the HyperSaw model the FM Amount, and whatever modulates it, sets a cross-oscillator sync frequency. With Osc 1 a HyperSaw and Sync on, an Osc 2 of any other model takes no FM at all, in any FM Mode (2026-12-23, 77 factory Singles; 0.4 dB on a bare patch).
+
+The saws run at 2^(amount / 32) times their pitch, reaching 16 times at full, and all restart when Osc 1 does. At 0 nothing restarts. Restarting together the saws would add in step, so the stack is scaled back to the level of one. FM itself does not apply.
 
 ## 22. Where the matrix reaches
-Every destination that is a setting in the sound has a route. LFO amounts add to their own amount before its curve, and a push past the end of the dial stops there, as on the instrument: 127 plus any further push sweeps exactly as 127 does (checked on LFO 2 to Cutoff 1, 2026-11-08, with the curve within 7% of the instrument's from 72 to 127). A slot's amount can be moved by another slot, so those routes are summed in a first pass and added to the amount in the second. Effects are shared by the voices, so they take the newest voice's modulation, held when nothing sounds, added to their bytes for each block.
+Every destination that is a setting in the sound has a route. LFO amounts add to their own amount before its curve, and a push past the end of the dial stops there, as on the instrument: 127 plus any further push sweeps exactly as 127 does (checked on LFO 2 to Cutoff 1, 2026-11-08, with the curve within 7% of the instrument's from 72 to 127). A slot's amount can be moved by another slot, so those routes are summed in a first pass and added to the amount in the second. A slot whose destination is another slot's amount moves that dial by 128 steps at full, as any other. The envelopes reach no setting the voices share: only LFOs, controllers and constants do. Effects are shared by the voices, so they take the newest voice's modulation, held when nothing sounds, added to their bytes for each block.
+
+Classic Wave Select is one of them: a full amount moves it by 128 waves, twice the 63 ours had, and a wave pushed past the last of the 64 is the first, the
+sine, not the last (2026-12-23; read back from the harmonics at 40 settings, through LFO 1's assign and the matrix, either oscillator. WaveSeq and XXI, 6 dB to under 1).
 
 ## 22a. Destinations that re-read their dial
 A matrix destination moves its parameter's dial and the parameter's own law is read again: the dial plus the sum in
-full-amount units (128 steps), rounded and held within 0-127. Built so, 2026-11-12: Osc 3 Detune, LFO 1 to Filter
+full-amount units (128 steps), rounded and held within 0-127. Built so, 2026-11-12: Osc 3 Detune (and Transpose, 128 steps at full, 2026-12-23), LFO 1 to Filter
 Gain, LFO 1 and LFO 2 Contour, Osc 1 and Osc 2 Interpolation (Smooth), Osc 1 and Osc 2 F-Shift (Formant) and F-Spread
 (Sync of the grain models), Unison Detune and Pan Spread (each voice's place in the stack times the moved setting, every
 block, so the stack follows the matrix while it plays), and the arpeggiator's Note Length, Swing and Pattern (from the
@@ -522,24 +636,32 @@ hopped: G029's pitch wobble every couple of seconds, from LFO 1 on Delay Time at
 echo with LFO 1 (Rate 17) on Delay Time: a swing of 7 cents at amount 65 as the reference's 7, 57 at 72 against 61.
 
 ## 23. Pulse width under modulation
-The dial covers the upper half of the width. The matrix (and LFO 3's fixed width destination) moves the dial and stops
+The dial covers the upper half of the width. The matrix moves the dial and stops
 at its ends, 0 to 127, as other matrix destinations do (§22). The dedicated routes - LFO 1 to Pulse Width and Velocity
 to Pulse Width - are added after that and carry the width on through the square to the narrow side, the sum limited to
 -127 to 127. Checked 2026-12-07 against the reference as steady tones, Osc 1 alone at Shape 127: velocity through two
 matrix slots pushing ±200 steps from widths 0, 64 and 127 (below 0 the reference holds the square's level, -23.6 dB,
 however far it is pushed; above 127 both silent at the same points), Velocity to Pulse Width and a held LFO 1 square
-pushing below 0 (both carry on to the narrow side, within 0.2 dB). Not yet certain: LFO 1 at full depth from width 0
-(the reference is 49 dB down, not silent), and LFO 3 counted with the matrix only because A031, A069 and B037 score
-best so (25.6/25.3/23.0 -> 3.7/3.4/3.0).
+pushing below 0 (both carry on to the narrow side, within 0.2 dB).
+
+LFO 3's width destinations are a dedicated route too, but the two oscillators go opposite ways: it adds to Osc 1's width and takes away from Osc 2's (and
+Osc 3's, §7m), so sent to both it sweeps one pulse narrower as the other opens (2026-12-23, duties read back through a cycle from widths 0, 30, 64 and
+100). Ours had moved both the same way, and stopped Osc 2 at the square.
 
 ## 24. Pitch limit
 An oscillator's Semi and its matrix pitch modulation are added, and the sum stops at 48 semitones either way.
 
 ## 25. Rate Reducer
-In the saturation stage the hold is longer than in the Distortion stage by 3%, as measured. With key follow it halves for every octave above note 60, so the reduced rate rises with the pitch. Key follow stops at a hold of 131 samples at 48 kHz. The rate is fixed in hertz, so the hold follows the sample rate.
+The hold is 2.795 x 2^(0.08663 x (Osc Volume - 64)) samples at 48 kHz (2026-12-23, within 0.3% from Osc Volume 72 to 96), set in seconds, so
+it follows the sample rate. Without key follow the first eight steps above 64 come in gently - the rate falls as 0.2214 +
+0.0082 k + 0.0041 k^2 of the sample rate, k steps short of 72 - and at 64 and below nothing is held. With key follow (curve 10)
+the hold law carries on below 64, and halves for every octave above note 60, Transpose included, up to 131 samples. 131 factory
+Singles use it.
 
 ## 26. The filters and the envelope
-The filters are set once a block, and take the envelope as it will stand at the end of that block. Taking it at the start would leave a new note's first block with the filter shut, and hold the filter too far open through a fast decay. Attack 0 needs no time at all: the envelope is at the top on the first sample.
+The filters are set once a block of ours, and take the envelope as it stands 0.15 ms past the middle of it (2026-12-23). It had been the end of the block, 0.2 ms
+too early: nothing to see on most sounds, but a resonant filter swept fast from a low cutoff rings louder or quieter by 10 dB with where in the
+wave the sweep passes. Thirty such cases, three decays by ten amounts: 4.7 dB out on average before this and the 127/128 of §11, 0.2 after. Attack 0 needs no time at all: the envelope is at the top on the first sample.
 
 ## 27. A key struck again
 Every note takes a new voice, even on a key already sounding, held or not: the note before rings out behind it, and six strikes of a held key are six voices.
@@ -620,6 +742,11 @@ voice_mods() runs a second time after the LFOs have ticked, so the matrix and th
 block they are applied to, as the fixed routes do. With only the first pass an LFO's matrix route ran one block
 behind its fixed route: D015's LFO 2 assign onto Osc 2's pitch lagged the instrument's pitch word by a block
 (2026-12-02).
+
+## 38a. A new note's LFOs find one another
+Where one LFO moves another's rate or amount, a new note's first block reads the LFOs' own first values, not zero (`lfoStarted`): ours
+let the second LFO begin a block at the wrong rate, and with an Env Mode LFO on LFO 2's Rate the whole note stayed out of step
+(Wheee!, 13.4 dB to 1.1; 2026-12-23).
 
 ## 39. Keys down, kept honest
 The voices keep a list of the keys down, for the mono modes' fall-back (§10), legato and the pedal; the arpeggiator keeps

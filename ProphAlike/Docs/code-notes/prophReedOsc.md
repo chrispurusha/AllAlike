@@ -63,7 +63,11 @@ on `i / 99`.
 
 ### §3b The full pressure follows the key (2026-12-17)
 
-On types 1, 3, 4, 5, 10 and 12 the full pressure is scaled by the key played. An octave below and above middle C:
+The key is the whole one OSC 1 is set to sound: the key played through the Pitch Slope, with Octave, Semi Tone and Fine
+Tune added and rounded. A glide does not count, and the new key's value is there at once (2026-12-23; the key played alone
+put type 4 an octave down 5.5 % low, enough to change how it speaks).
+
+On types 1, 3, 4, 5, 10 and 12 the full pressure is scaled by that key. An octave below and above middle C:
 1.028 / 0.972 (type 1), 0.974 / 1.026 (3), 1.054 / 0.945 (4), 0.936 / 1.064 (5), 1.042 / 0.944 (10) and 1.018 / 0.976
 (12); exactly 1 on the others. Read at keys 48, 60 and 72 over the whole range of pressure, which it scales as a plain
 multiplier. The line (types 10 and 12: a parabola) through the three is taken out to three octaves either way.
@@ -83,7 +87,7 @@ The reference rewrites the taps every few milliseconds from the note's own pitch
 glide. Neither the bender, the pitch LFO nor the pitch modulation source moves them; on Airworks a Pitch EG swinging
 the filter word by 19 semitones left the taps where they were. They move only the filter word. On AltoSax's onset
 the taps and the filter moved together by half a semitone and settled together, which a glide fits; that case is
-not settled. A voice from silence starts with an empty line and its words at zero, as the reference's do.
+not settled.
 
 Airworks's taps and filter both sit 0.05 semitones above the law of §4. Copying AltoSax's bytes into it a block at a
 time moves that by about 0.01 per block (its LFO and EG block, its Reed block) and no single byte does it; not
@@ -145,3 +149,12 @@ Read by holding a note with the pressure and the reed on two controllers and ste
 type at keys 48, 60 and 72. Every point is within the rounding of one step except type 1 (1.3 steps) and type 4 (3.5
 steps, 1.4 cents). Negative reed modulation wraps in the instrument on some types (below about -0.4 type 0 reads as if
 2 were added); no factory program uses it and it is not reproduced.
+
+## §11 Between notes (2026-12-23)
+The bore never stops. A program load leaves its pressure at one half and the program runs on it, so the reed is already sounding, behind
+a closed amp, when the first key comes; the key's pressure takes that vibration over. After a note the bore keeps the last words it had:
+most programs let the pressure fall away, but one whose pressure no EG closes (Airworks) blows on.
+
+The rest is the same for every voice, so there is one (`tProphReedRest`), run for 8192 frames at key 69 ahead of the first note as the
+Brass's is (brassOsc notes §6). A voice copies it once and then keeps its own bore from note to note. Until then every note from
+silence began with an empty bore and had to build its vibration up: TenorSax1 5 dB down in its first 0.3 s, Oboe 5 up.

@@ -337,12 +337,13 @@ static uint16_t increment(const tWvControl * c, const tWvVoiceCtl * v, int pitch
 
     pitch += c->tune + (c->tune >> 2) + (bent ? bend_value(c) : BEND_CENTRE);
     note   = (pitch >> 5) + v->note + v->semitones;
-    note   = (note < 1) ? 1 : (note > 108) ? 108 : note;
+    note   = (note < 1) ? 1 : (note > 192) ? 192 : note;
     octave = ((note + (note >= 73)) * 21) >> 8;
     inc    = 256u + m[SEMITONES + note - 12 * octave - 1];
     inc    = (octave >= 2) ? inc << (octave - 2) : inc >> (2 - octave);
     f      = m[FRACTIONS + (pitch & 31)];
-    return (uint16_t)(inc + ((((inc & 255) * f >> 8) + (inc >> 8) * f) >> 4));
+    inc    = (uint16_t)inc;
+    return (uint16_t)((inc + ((((inc & 255) * f >> 8) + (inc >> 8) * f) >> 4)) & 0x7FFF);   // fifteen bits: past the top it comes back low. notes §3
 }
 
 static void pitch(const tWvControl * c, tWvVoiceCtl * v) {
@@ -426,7 +427,7 @@ void wv_control_pass(tWvControl * c, int n) {
 
 // ---- Notes - notes §5 ------------------------------------------------------------------------------------------
 
-int wv_control_pick(const tWvControl * c, uint32_t allowed) {   // the longest released, else the oldest
+int wv_control_pick(const tWvControl * c, uint32_t allowed) {   // of the released ones the first played, else the first played
     int best = -1, score = -1;
 
     for (int i = 0; i < WV_VOICES; i++) {
@@ -476,7 +477,6 @@ void wv_control_note_on(tWvControl * c, int n, int midi, int velocity, int semit
 
 void wv_control_note_off(tWvControl * c, int n) {
     c->v[n].held = false;
-    c->v[n].age  = 0;
 }
 
 double wv_control_turn(const tWvControl * c, int n) {

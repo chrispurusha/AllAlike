@@ -1539,3 +1539,21 @@ Fresh QU-24 stereo takes of the library's level outliers (`48k-qu/outliers-1208/
 - **The 192 kHz Fireface takes of ATOMIC BASS (155) and SNAREROLL (030) were wrong:** +14 dB in the old ranking, +0.4
   and -5.9 dB peak against fresh takes. MOD ZAPS (118) is silent on the instrument too: not a defect.
 - Still quiet: SNAREROLL -6/-8 dB (peak/sustain) and NOISE TOMS2 (203) -4/-8.
+
+## 2026-12-23 - the digital half, step by step
+
+The engine's control side - envelopes, LFOs, mod matrix, pitch, arpeggiator - compared with the instrument's a
+millisecond at a time instead of through captures: 500 sounds over one overlapping phrase, and 400 random arpeggios.
+- **Envelopes** (p2Env notes §1, §1a, §5, §6): one law for both, attack and decay times to 1%, Sustain 0 just above
+  nothing, the filter envelope no slower than the amp's.
+- **LFOs** (p2Lfo notes §2-§5): sSIN to sS&H are tempo-synced, not slow. SINE is two parabolas. S&H draws twice a cycle.
+  FREE carries over only the time since the last note.
+- **Mod matrix** (p2Plugin notes §18, §27-§29, §31): the played sources are of 128 and lag slightly; M-PRODUCT, M-MIN and
+  M-MAX take each slot alone; VCF ENV AMT had twice its depth; Keytrack OFF also leaves out the wheel and PITCH.
+- **Arpeggiator** (p2Arp notes §3-§8): UP, DOWN and ALT follow the order played and the # modes the pitch, the reverse of what
+  the plug-in had; each step moves on from the key before; Accent sounds silent steps; Swing's pairs follow the pattern.
+- **Now:** over the 500 sounds the sources and destinations agree to rounding, but for random ones; 392 of the 400 arpeggios
+  play the same notes at the same millisecond, the rest having a key arrive on the very millisecond of a step.
+- Checked at 44.1, 48, 88.2 and 96 kHz, blocks of 33 to 1024, one and four voices: no faults, the same CPU, and the
+  same overall level as before in all but one of 100 sounds (REVERS ACC, 251: -3.8 dB).
+- **Not compared:** the paraphonic and unison voice fades, and anything analogue.

@@ -147,8 +147,8 @@ static int32_t magnitude(int32_t a) {
 static int32_t shaped(int32_t phase, int32_t edge) {   // notes §1: phase x (1 - (1 - E)^2), E rising from the wrap
     int32_t towards = wrap((int64_t)ONE - magnitude(phase));
     int32_t e1      = high(times(edge, towards), 4);
-    int32_t e2      = high((int64_t)e1 << 16, 4);
-    int32_t y       = wrap((int64_t)ONE - high((int64_t)e2 << 16, 2));
+    int32_t e2      = high((int64_t)e1 * 65536, 4);
+    int32_t y       = wrap((int64_t)ONE - high((int64_t)e2 * 65536, 2));
 
     return high(times(phase, wrap((int64_t)ONE - high(times(y, y), 0))), 0);
 }
@@ -173,7 +173,7 @@ double z1_std_osc_fixed(tZ1StdOsc * o, const tZ1StdOscWords * w) {
     int32_t q      = wrap((int64_t)at + MINUS_HALF);
     int32_t sine   = high(times(q, wrap((int64_t)ONE - magnitude(q))), 0);
     int64_t under  = (4 * times(w->sine, sine)) + (4 * times(w->sineLevel, sine)) + (2 * times24(w->ramp, ramp));
-    int64_t m      = ((times24(w->wave, saw2) + times24(w->wave, saw1)) << w->doubled) - under;   // notes §7: they enter inverted
+    int64_t m      = ((times24(w->wave, saw2) + times24(w->wave, saw1)) * ((int64_t)1 << w->doubled)) - under;   // notes §7: they enter inverted
 
     return sample24(m) / 8388608.0;
 }

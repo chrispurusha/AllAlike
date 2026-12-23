@@ -31,7 +31,7 @@
 #define GAIN_TAKE_12        (0.75)
 #define GAIN_TAKE_24        (0.9)
 #define GAIN_TAKE_BP        (0.875)                         // notes §9
-#define BP_WARP_SCALE       (1.00022)                       // notes §9
+#define WARP_SCALE          (1.00022)                       // notes §9
 #define Q_FLOOR_BR          ((21.0 / 64.0) * (21.0 / 64.0)) // notes §14
 #define WORD_TOP            ((double)SYNTHLIB_WORD_MAX / SYNTHLIB_Q23)
 
@@ -75,10 +75,18 @@ static double norm(double s) {
     return lo + ((norm_table(i + 1) - lo) * (pos - i));
 }
 
-// notes §4, §18: the cutoff word, with Osc Mod FILT's offset added every sample and the sum folded at zero
-static double cutoff_word(double cutoff, double offset) {
-    double w = fmin(CUTOFF_WORD_OPEN, CUTOFF_WORD_AT_0 * pow(2.0, cutoff / 12.0));   // notes §4: modulation goes on past the dial's top
+// notes §4: the dial prewarped, then what modulates it as a ratio on the warped word
+double nl3_filter_word(double knob, double moved) {
+    double w = CUTOFF_WORD_OPEN;
 
+    if (knob < 127.0) {
+        w = tan(fmin(WARP_SCALE * G_PER_WORD * CUTOFF_WORD_AT_0 * exp2(fmax(0.0, knob) / 12.0), WARP_TOP)) / G_PER_WORD;
+    }
+    return fmin(CUTOFF_WORD_OPEN, w * exp2(moved / 12.0));
+}
+
+// notes §18: Osc Mod FILT's offset, added every sample and the sum folded at zero
+static double offset_word(double w, double offset) {
     return (offset != 0.0) ? fabs(w + offset) : w;
 }
 
@@ -89,17 +97,16 @@ static double cutoff_word(double cutoff, double offset) {
 
 // notes §13: a four-pole ladder as two stages - its two pole pairs, apart by the feedback that makes the resonant
 // pair's damping d^4
-static void classic_coeffs(double cutoff, double resonance, double offset, tNl3FilterCoeffs * c) {
-    double w  = cutoff_word(cutoff, offset);
-    double gw = BP_WARP_SCALE * G_PER_WORD * w;
-    double g0 = (gw < (M_PI / 2.0) - 1e-6) ? (tan(gw) / 2.0) : 1e9;   // notes §13: the stages are held to their top after the pairs part
+static void classic_coeffs(double word, double resonance, double offset, tNl3FilterCoeffs * c) {
+    double g0 = G_PER_WORD * word / 2.0;
+    double go = G_PER_WORD * offset;   // notes §18: FILT's offset on each stage's own frequency
     double d  = (resonance >= 127.0) ? 0.0 : (1.0 - (fmax(0.0, resonance) / 128.0));
     double q2 = d * d * d * d;
     double q  = fmax(q2, CLASSIC_Q_FLOOR);
     double s  = sqrt(1.0 - (q * q));
     double u  = s / (q + s);
-    double g1 = fmin(CLASSIC_G_TOP, g0 * sqrt(1.0 + (2.0 * u) + (2.0 * u * u)));
-    double g2 = fmin(CLASSIC_G_TOP, g0 * sqrt(1.0 - (2.0 * u) + (2.0 * u * u)));
+    double g1 = fmin(CLASSIC_G_TOP, fabs((g0 * sqrt(1.0 + (2.0 * u) + (2.0 * u * u))) + go));   // notes §13: held to their top after the pairs part
+    double g2 = fmin(CLASSIC_G_TOP, fabs((g0 * sqrt(1.0 - (2.0 * u) + (2.0 * u * u))) + go));
     double n1 = norm(1.0 + (2.0 * CLASSIC_Q1 * g1) + (g1 * g1));
     double n2 = norm(1.0 + (2.0 * q2 * g2) + (g2 * g2));
 
@@ -116,32 +123,29 @@ static void classic_coeffs(double cutoff, double resonance, double offset, tNl3F
     c->gainw = synthlib_word(c->gain);
 }
 
-void nl3_filter_coeffs(tNl3FilterMode mode, double cutoff, double resonance, double offset, tNl3FilterCoeffs * c) {
+void nl3_filter_coeffs(tNl3FilterMode mode, double word, double resonance, double offset, tNl3FilterCoeffs * c) {
     if (mode == eNl3FilterClassic) {
-        classic_coeffs(cutoff, resonance, offset, c);
+        classic_coeffs(word, resonance, offset, c);
         return;
     }
     bool   steep  = (mode == eNl3FilterLp24) || (mode == eNl3FilterHp24) || (mode == eNl3FilterBp24);
-    double w      = cutoff_word(cutoff, offset);
     double d      = (resonance >= 127.0) ? 0.0 : (1.0 - (fmax(0.0, resonance) / 128.0));
     double d2     = d * d;
     double q      = steep ? fmax(d2, Q_FLOOR_24) : (d2 * d2);                   // notes §6
     bool   band   = (mode == eNl3FilterBp12) || (mode == eNl3FilterBp24) || (mode == eNl3FilterBp6);
     bool   reject = (mode == eNl3FilterBr);
-    bool   warp   = band || reject || (mode == eNl3FilterLp6) || (mode == eNl3FilterHp6); // notes §9, §11, §12, §14
+    bool   plainN = band || (mode == eNl3FilterLp6) || (mode == eNl3FilterHp6);           // notes §9, §11: N, not N²
 
     q        = reject ? fmax(d2, Q_FLOOR_BR) : q;                                         // notes §14
     q        = (mode == eNl3FilterBp6) ? d2 : q;                                          // notes §19: d^2, no floor
-    double g      = G_PER_WORD * w;
-
-    g        = warp ? tan(fmin(BP_WARP_SCALE * g, WARP_TOP)) : g;                // notes §4: held short of tan's pole, near the open word    // notes §9, §11: prewarped
+    double g      = G_PER_WORD * offset_word(word, offset);
     double n      = norm(1.0 + (2.0 * q * g) + (g * g));
-    double take   = steep ? GAIN_TAKE_24 : (band ? GAIN_TAKE_BP : GAIN_TAKE_12); // notes §8-10
+    double take   = steep ? GAIN_TAKE_24 : ((band && (mode != eNl3FilterBp6)) ? GAIN_TAKE_BP : GAIN_TAKE_12); // notes §8-10, §19
 
     c->mode  = mode;
     c->f     = fmin(WORD_TOP, g * n);
     c->k     = fmin(WORD_TOP, q * n);
-    c->n2    = fmin(WORD_TOP, (warp && !reject) ? n : (n * n));                            // notes §9, §11, §14: N, or N² (band-reject's high leg)
+    c->n2    = fmin(WORD_TOP, plainN ? n : (n * n));                                       // notes §9, §11, §14: band-reject's high leg takes N²
     c->gain  = fmin(WORD_TOP, 1.0 - (take * (1.0 - (steep ? fmax(d2, Q_FLOOR_24) : d2)))); // notes §8
     c->fw    = synthlib_word(c->f);
     c->kw    = synthlib_word(c->k);
@@ -149,29 +153,27 @@ void nl3_filter_coeffs(tNl3FilterMode mode, double cutoff, double resonance, dou
     c->gainw = synthlib_word(c->gain);
 }
 
-// notes §15: one filter of a multi mode - prewarped, q = d², N or N² as the leg takes it
-static void multi_one(double cutoff, double offset, double d2, double * f, double * k, double * n, double * n2) {
-    double w = cutoff_word(cutoff, offset);
-    double g = G_PER_WORD * w;
+// notes §15: one filter of a multi mode - q = d², N or N² as the leg takes it
+static void multi_one(double word, double offset, double d2, double * f, double * k, double * n, double * n2) {
+    double g = G_PER_WORD * offset_word(word, offset);
 
-    g   = tan(fmin(BP_WARP_SCALE * g, WARP_TOP));   // notes §4: held short of tan's pole
     *n  = norm(1.0 + (2.0 * d2 * g) + (g * g));
     *f  = fmin(WORD_TOP, g * *n);
     *k  = fmin(WORD_TOP, d2 * *n);
     *n2 = fmin(WORD_TOP, *n * *n);
 }
 
-void nl3_filter_coeffs_multi(tNl3FilterMode mode, double cutoff, double cutoff2, double resonance, double offset, tNl3FilterCoeffs * c) {
+void nl3_filter_coeffs_multi(tNl3FilterMode mode, double word, double word2, double resonance, double offset, tNl3FilterCoeffs * c) {
     double d  = (resonance >= 127.0) ? 0.0 : (1.0 - (fmax(0.0, resonance) / 128.0));
     double d2 = d * d;
     double n, n2;
 
     c->mode  = mode;
 
-    if ((mode == eNl3FilterPeak) || (mode == eNl3FilterNotch)) {                                             // notes §16: Freq 2 sets the width, resonance the feedback
-        double q = (cutoff2 >= 127.0) ? 1.0 : ((fmax(0.0, cutoff2) / 128.0) * (fmax(0.0, cutoff2) / 128.0)); // 127 counts as 128
+    if ((mode == eNl3FilterPeak) || (mode == eNl3FilterNotch)) {                                       // notes §16: Freq 2 sets the width, resonance the feedback
+        double q = (word2 >= 127.0) ? 1.0 : ((fmax(0.0, word2) / 128.0) * (fmax(0.0, word2) / 128.0)); // 127 counts as 128
 
-        multi_one(cutoff, offset, q, &c->f, &c->k, &n, &n2);
+        multi_one(word, offset, q, &c->f, &c->k, &n, &n2);
         c->fb    = ((resonance >= 127.0) ? 127.0 : fmax(0.0, resonance)) / 128.0;
         c->fw    = synthlib_word(c->f);
         c->kw    = synthlib_word(c->k);
@@ -180,10 +182,10 @@ void nl3_filter_coeffs_multi(tNl3FilterMode mode, double cutoff, double cutoff2,
         c->gain  = 1.0;
         return;
     }
-    multi_one(cutoff, offset, d2, &c->f, &c->k, &n, &n2);
+    multi_one(word, offset, d2, &c->f, &c->k, &n, &n2);
     c->n2    = n2;
     c->n1    = n;   // notes §20
-    multi_one(cutoff2, offset, d2, &c->f2, &c->k2, &n, &c->n22);
+    multi_one(word2, offset, d2, &c->f2, &c->k2, &n, &c->n22);
     c->n21   = n;
     c->gain  = fmin(WORD_TOP, 1.0 - (GAIN_TAKE_BP * (1.0 - d2)));
     c->fw    = synthlib_word(c->f);
@@ -441,7 +443,7 @@ static double multi_par_series(tNl3Filter * f, const tNl3FilterCoeffs * c, doubl
     if (c->mode == eNl3FilterHpLpSer) {   // highpass into lowpass; the gain at the end
         b = (c->n2 * limit(x / 8.0)) / 2.0;
         (void)stage(&f->low[0], &f->band[0], c->f, c->k, &b);
-        b = smooth(&f->in[1], &f->mean[1], b / 4.0);
+        b = smooth(&f->in[1], &f->mean[1], b);
         (void)stage(&f->low[1], &f->band[1], c->f2, c->k2, &b);
         return limit((limit(2.0 * f->low[1]) * c->gain * 16.0) / 4.0);
     }
@@ -912,10 +914,3 @@ void nl3_noise2_coeffs(double increment, double shape, double * f, double * k, d
 double nl3_filter_hz(double cutoff) {
     return 440.0 * pow(2.0, (cutoff - 61.0) / 12.0);   // notes §4
 }
-
-// notes §4: the knob's value as the cutoff the modulation adds to - its top is a fixed word, the one the law reaches at
-// about 153.4 (so a morph or envelope past 127 goes on rising, as on the instrument, rather than jumping open)
-double nl3_filter_knob(double knob) {
-    return (knob >= 127.0) ? (12.0 * log2(CUTOFF_WORD_OPEN / CUTOFF_WORD_AT_0)) : knob;
-}
-

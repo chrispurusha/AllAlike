@@ -23,8 +23,19 @@
 #include "tiVoices.h"
 #include "tiTone.h"
 
+#define SLAVE_FLAT            (0.48)                            // cents, notes §7k
+#define SLAVE_GAIN            (16.0 / 15.0)                     // notes §7k
+#define WIDTH_BEND            (18.0 * 130.8128)                 // semitones x Hz, notes §7l
+#define PITCH_HOLD_LOWEST     (30.65)                           // Hz, notes §7j
+#define SECOND_NOTE           (1.3348398541700344)              // five semitones, tiOsc notes §9c
 #define FREE_LFO_LAG          (-0.0028)                         // notes §20: seconds
 #define FREE_LFO3_PHASE       (0.134)                           // notes §20
+#define MONO2_GLIDE_LEVEL     (0.4727)                          // notes §10
+#define PAIR_PHASE_FIRST      (0.71875)                         // notes §13
+#define PAIR_PHASE_STEP       (0.375)
+#define PAIR_PHASE_SLIP       (0.0625)
+#define FILTER_ENV_LEAD       (0.00015)                         // notes §26: seconds
+#define START_BLOCK           (64.0 / 44100.0)                  // notes §13c
 #define LFO3_FADE_START       (-0.125)                          // notes §37a: the fade-in waits an eighth of its length
 #define LFO3_FADE_SCALE       (46875.0 / (16.0 * SYNTHLIB_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
 
@@ -39,6 +50,7 @@
 #define OUTPUT_GAIN           (-0.4155)                         // notes §7: a sine at Patch Volume 127 and Filter 1 alone
 #define RING_GAIN             (3.0)                             // notes §7
 #define RING_OTHER_PATH       (0.44157)                         // notes §7d: -7.1 dB, the ring with either oscillator off Classic
+#define FM_WAVE               (16.0)                            // notes §14f: a cycle of phase modulation as a share of Osc 2's frequency
 #define PM_PER_STEP           (0.010966)                        // notes §14a: cycles of phase per FM Amount step, for a Classic sine modulator
 #define NOISE_LEVEL           (0.719)                           // notes §7
 #define SUB_SQUARE            (2.0 / 3.0)                       // notes §7
@@ -49,13 +61,20 @@
 #define KEY_CENTRE            (60.0)                            // notes §7
 #define TUNE_CENTS            (-1.12)                           // notes §7
 #define TUNE_SLOPE            (1.55)
+#define OSC3_FLAT             (0.42)                            // notes §7b: cents Osc 3's own waves sit below a Classic oscillator
+#define CLASSIC_SHARP         (0.27)                            // notes §7: cents a Classic oscillator sits above any other
+#define UNISON_AT_C3          (1.0 / sqrt(DETUNE_SLOPE))        // notes §13b: the unison table is the detune at C3
 #define DETUNE_SLOPE          (1.393)
-#define FIRST_LAST_NOTE       (84)              // notes §10
-#define CUTOFF_TOP            (127.0)           // notes §11: a cutoff pushed past the top stays there
-#define DRIFT_DEPTH           (0.273)           // notes §7a
+#define FIRST_LAST_NOTE       (84)                              // notes §10
+#define CUTOFF_TOP            (127.0)                           // notes §11: a cutoff pushed past the top stays there
+#define CUTOFF_DIAL_TOP       (128.0)                           // notes §11: and the dial with its matrix stops here before the rest
+#define DRIFT_DEPTH           (0.273)                           // notes §7a
 #define DRIFT_RAMP_SECONDS    (128.0 * 0.0058057)
 #define DRIFT_LAST_DIAL       (92.0)
-#define OSC3_DETUNE_FULL      (46.5)                    // notes §7b: the depth the curve scales, fitted to reference renders
+#define OSC3_DETUNE_BEND      (20.0)                    // notes §7b: past this many cents each further one counts for less
+#define OSC3_DETUNE_EASE      (0.04)
+#define OSC3_DETUNE_FULL      (51.3)                    // notes §7b: the depth the curve scales, fitted to reference renders
+#define WORD_TOP              (1.0 - (1.0 / 8388608.0)) // full scale, as the instrument's words have it
 #define MOD_DEPTH             (128.0)                   // notes §9: full amount, in dial units
 #define KEY_DIAL_PER_SEMI     (1.08)                    // notes §11
 #define PITCH_MOD_DEPTH       (128.0)                   // notes §9: full amount, in semitones
@@ -127,6 +146,7 @@ enum {
     kDstLfo3Amount    = 58,
     kDstNoiseColor    = 91,
     kDstDelayColor    = 92,
+    kDstDelaySend     = 67,
     kDstDelayTime     = 68,
     kDstRing          = 90,
     kDstPunch         = 89,
@@ -337,6 +357,8 @@ void ti_voices_init(tTiVoices * v, double rate) {
 
 void ti_voices_set_rate(tTiVoices * v, double rate) {
     v->rate = rate;
+    ti_osc_tone(eTiToneClassic, rate, &v->tone[eTiToneClassic]);
+    ti_osc_tone(eTiToneHyper, rate, &v->tone[eTiToneHyper]);
     ti_filter_tables(&v->filterTables, rate);
     ti_effects_init(&v->effects, rate);
 
@@ -487,6 +509,7 @@ static tTiVoice * pick_voice(tTiVoices * v) {
 static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, int note, const double * mod, tTiLfoShape * out);
 static double free_phase(const tTiVoices * v, const tTiSound * s, int l, double rateHz);
 static double wrap1(double p);
+static bool lfo_clocked(const tTiSound * s, int l);
 
 // notes §12a: Env Mode takes precedence over Mono, so such an LFO runs per voice and restarts with each note
 static bool lfo_is_mono(const tTiSound * s, int l) {
@@ -500,22 +523,22 @@ static bool lfo_is_mono(const tTiSound * s, int l) {
     return s->b[9] != 0;
 }
 
-// notes §13: the LFO phase each later pair of a stack starts from, pair 1 then pair 2
-static const double kPairPhase[2] = {0.71875, 0.09375};
-
 // notes §7, §47: where the oscillators start - fixed, the stack's voices apart, or at random against each other
-static void place_phases(tTiVoice * vc, double init, double random, bool fixed, double apart) {
+static void place_phases(tTiVoice * vc, double init, double random, bool fixed, double apart, bool slave) {
     // notes §7: Init Phase places Osc 2 against Osc 1; at 0 the oscillators run free of each other
-    vc->phase[0]    = fixed ? apart : ((random * 0.5) + 0.5);
-    vc->phase[1]    = fixed ? wrap1((init / 128.0) + apart) : wrap1((random * 0.381966) + 0.7);
-    vc->phase[2]    = fixed ? apart : wrap1((random * 0.236068) + 0.2); // random runs -1..1: fmod would leave it negative
-    vc->subPhase    = 0.0;
-    vc->twin[0][0]  = vc->twin[0][1] = vc->phase[0];
-    vc->twin[1][0]  = vc->twin[1][1] = vc->phase[1];
-    vc->syncPlace   = true; // notes §7g
-    vc->grain[0][0] = 0.5 * vc->phase[0];
-    vc->grain[1][0] = 0.5 * vc->phase[1];
-    vc->grain[0][1] = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
+    vc->phase[0]     = fixed ? apart : ((random * 0.5) + 0.5);
+    vc->phase[1]     = fixed ? wrap1((init / 128.0) + apart) : wrap1((random * 0.381966) + 0.7);
+    vc->phase[2]     = fixed ? wrap1((slave ? (-init / 128.0) : 0.0) + apart) : wrap1((random * 0.236068) + 0.2); // random runs -1..1: fmod would leave it negative
+    vc->widthLateSet = false;
+    vc->pulseHeldSet = false;
+    vc->incHeldSet   = false;                                                                                    // notes §7j: a cycle begun by the note takes its pitch at once
+    vc->subPhase     = 0.0;
+    vc->twin[0][0]   = vc->twin[0][1] = vc->phase[0];
+    vc->twin[1][0]   = vc->twin[1][1] = vc->phase[1];
+    vc->syncPlace    = true; // notes §7g
+    vc->grain[0][0]  = 0.5 * vc->phase[0];
+    vc->grain[1][0]  = 0.5 * vc->phase[1];
+    vc->grain[0][1]  = vc->grain[0][2] = vc->grain[1][1] = vc->grain[1][2] = 0.0;
 
     for (int k = 0; k < TI_HYPER_SAWS; k++) {   // tiOsc notes §4: the saws run free, whatever Init Phase says
         vc->hyper[0][k]    = fmod(0.618034 * (k + 1) * (random + 2.0), 1.0);
@@ -524,12 +547,26 @@ static void place_phases(tTiVoice * vc, double init, double random, bool fixed, 
     }
 }
 
-static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float velocity, double detune, double pan, double place, double lfoPhase, bool oddVoice, int pair, bool retrigger) {
+// notes §13c: five voices start in a block of the instrument's; the next four wait a block, any after them two
+static uint32_t start_wait(tTiVoices * v) {
+    if (v->seconds > v->startAt) {
+        v->startAt    = v->seconds;
+        v->startCount = 0u;
+    }
+    uint32_t blocks = (v->startCount < 5u) ? 0u : ((v->startCount < 9u) ? 1u : 2u);
+
+    v->startCount++;
+    return (uint32_t)lround(blocks * START_BLOCK * v->rate);
+}
+
+static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float velocity, double detune, double pan, double place, double lfoPhase, bool retrigger) {
     vc->indexSet          = false; // notes §31: a new note takes its Index at once
     vc->points[0].started = vc->points[1].started = vc->points[2].started = false;
+    vc->points[1].second  = false; // tiOsc notes §9c: Osc 2's own clock starts with the note
     vc->syncCarry         = 0.0;
     vc->outSet            = false;
     vc->fmHeldSet         = false;
+    vc->glideFresh        = true;
     vc->syncJust          = false;
     const tTiSound * s      = &v->sound;
     bool             silent = !vc->active || (vc->amp.level <= 0.0);
@@ -546,6 +583,8 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
     if (silent) {
         vc->filtGainSet = false;   // notes §12c: a voice from silence takes its first block's gain at once
     }
+    vc->wait              = silent ? start_wait(v) : 0u;
+    vc->lfoStarted        = false;
     vc->glideFrom         = vc->pitch;
     vc->active            = true;
     vc->gate              = true;
@@ -561,6 +600,13 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
     vc->started           = ++v->clock;
     vc->noise             = (vc->noise * 1664525u) + 1013904223u;
     vc->random            = ((double)(int32_t)vc->noise) / 2147483648.0;
+#ifdef TI_STATE_DUMP
+    if (getenv("TI_STILL")) {   // every random draw comes out the same, to compare one run with another
+        vc->random    = getenv("TI_STILL_VALUE") ? atof(getenv("TI_STILL_VALUE")) : 0.0;
+        vc->drift     = 0.0;
+        vc->driftStep = 0.0;
+    }
+#endif
 
     if (retrigger || silent) {
         gate_voice(vc, true);
@@ -577,6 +623,12 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
             if (l == 2) {
                 vc->lfo3Fade = LFO3_FADE_START;   // notes §37a: every note, Mono or not
             }
+#ifdef TI_STATE_DUMP
+            if (getenv("TI_STILL") && mono && (l == 2) && !lfo_clocked(s, l)) {
+                ti_lfo_trigger(&v->monoLfo[l], 0.0, 0u);
+                v->monoSync[l] = false;
+            }
+#endif
 
             if (mono && (trig > 0)) {   // notes §12b: a key-triggered Mono LFO restarts with each note, clocked or not
                 ti_lfo_trigger(&v->monoLfo[l], (trig - 1.0) / 128.0, 12345u + (uint32_t)l);
@@ -585,30 +637,37 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
             }
 
             if (!mono) {
-                double ph      = fmod(((trig > 0) ? ((trig - 1.0) / 128.0) : 0.0) + lfoPhase + 1.0, 1.0); // notes §12: in 128ths of a cycle
+                bool        envMode         = (l == 0) ? (s->a[69] != 0) : ((l == 1) ? (s->a[81] != 0) : false);
+                bool        loops           = envMode && lfo_clocked(s, l) && (trig == 0); // tiLfo notes §2
+                double      none[kDstCount] = {0.0};
+                tTiLfoShape shape;
 
-                bool   envMode = (l == 0) ? (s->a[69] != 0) : ((l == 1) ? (s->a[81] != 0) : false);       // notes §12: always from the top
-                bool   clocked = (l == 0) ? (s->b[18] != 0) : ((l == 1) ? (s->b[19] != 0) : false);
+                lfo_shape(v, s, l, vc->note, none, &shape);
+                vc->lfo[l].loops = loops;
+                vc->lfoClock[l]  = free_phase(v, s, l, envMode ? (2.0 * shape.rateHz) : shape.rateHz);
 
-                vc->lfo[l].pinned = envMode && clocked && oddVoice;     // notes §13
-
-                if ((pair > 0) && !envMode && (trig == 0)) {   // notes §13: a free LFO in a stack's later pairs starts from a fixed phase
-                    ti_lfo_trigger(&vc->lfo[l], wrap1(kPairPhase[pair - 1] + lfoPhase), 0u);
+                // notes §13: Unison LFO Phase moves a free LFO only
+                if (loops) {
+                    ti_lfo_trigger(&vc->lfo[l], free_phase(v, s, l, 2.0 * shape.rateHz), 0u);
                     vc->lfo[l].lead = 0.0;
                 } else if ((trig > 0) || envMode) {
-                    ti_lfo_trigger(&vc->lfo[l], ph, 0u);
-                    vc->lfo[l].lead = ((trig > 0) || envMode) ? 1.0 : 0.0;   // tiLfo notes §5: key-triggered or Env Mode, one update
+                    ti_lfo_trigger(&vc->lfo[l], (trig > 0) ? ((trig - 1.0) / 128.0) : 0.0, 0u); // notes §12: in 128ths of a cycle
+                    vc->lfo[l].lead = 1.0;                                                      // tiLfo notes §5: one update
+                } else if (v->pairOwn && !lfo_clocked(s, l)) {                                  // notes §13: a free LFO's later pairs, and any note over another, start from their own phase
+                    ti_lfo_trigger(&vc->lfo[l], wrap1(v->pairPhase + lfoPhase), 0u);
+                    vc->lfo[l].lead = 0.0;
+#ifdef TI_STATE_DUMP
+                    if (getenv("TI_STILL") && (l == 2)) {   // as free_phase()
+                        ti_lfo_trigger(&vc->lfo[l], wrap1(lfoPhase), 0u);
+                    }
+#endif
                 } else {
                     vc->lfo[l].spent = false;
                     vc->lfo[l].seen  = 0.0;
                     vc->lfo[l].run   = 0.0;
 
                     if (silent) {
-                        double      none[kDstCount] = {0.0};
-                        tTiLfoShape shape;
-
-                        lfo_shape(v, s, l, vc->note, none, &shape);
-                        ti_lfo_trigger(&vc->lfo[l], wrap1(free_phase(v, s, l, shape.rateHz) + lfoPhase), 0u);
+                        ti_lfo_trigger(&vc->lfo[l], wrap1(vc->lfoClock[l] + lfoPhase), 0u);
                     }
                 }
             }
@@ -619,7 +678,7 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
     bool   reset = v->oscReset && (silent || (retrigger && !v->legatoNow));
 
     if (reset) {   // notes §47: the HyperSaw's saws in one place too, a unison stack's voices apart
-        place_phases(vc, init, 0.0, true, (init > 0.0) ? 0.0 : wrap1(0.381966 * place));
+        place_phases(vc, init, 0.0, true, (init > 0.0) ? 0.0 : wrap1(0.381966 * place), s->b[41] == 1);
 
         for (int c = 0; (c < 4) && !silent; c++) {
             synthlib_declick_mark(&vc->click[c]);
@@ -630,11 +689,19 @@ static void start_voice(tTiVoices * v, tTiVoice * vc, uint8_t note, float veloci
     if (silent || (retrigger && !v->legatoNow && (init > 0.0) && !reset)) {
         vc->emphasisLast[0] = 0.0;
         vc->emphasisLast[1] = 0.0;
+        memset(vc->tonePast, 0, sizeof(vc->tonePast));
 
         if (!reset) {
-            place_phases(vc, init, vc->random, init > 0.0, 0.0);
+#ifdef TI_STATE_DUMP
+            place_phases(vc, init, vc->random, (init > 0.0) || getenv("TI_STILL"), 0.0, s->b[41] == 1);
+#else
+            place_phases(vc, init, vc->random, init > 0.0, 0.0, s->b[41] == 1);
+#endif
         }
-        vc->satState[2]     = 0.0;       // notes §17a
+
+        if (v->sound.a[49] == 7) {
+            vc->satState[1] = 0.0;       // notes §17a: the Rectifier's DC blocker, settled on silence
+        }
         ti_filter_reset(&vc->filter);    // a voice starting from silence starts with a quiet filter
         ti_filter_reset(&vc->filter2);
         ti_filter_reset(&vc->filterB);
@@ -700,6 +767,36 @@ static int input_side(int choice, const tTiVoice * vc) {
     return ((choice == 2) || ((choice == 1) && (vc->stack > 0.0))) ? 1 : 0;
 }
 
+// notes §10: Portamento at 0 glides too where something moves it
+static bool glides(const tTiSound * s) {
+    bool moved = (s->b[79] == kDstPortamento) || (s->b[81] == kDstPortamento);
+
+    for (int p = 0; p < 6; p++) {
+        for (int d = 0; d < 3; d++) {
+            moved = moved || ((page_byte(s, kSlots[p].source) != 0) && (page_byte(s, kSlots[p].slot[d][0]) == kDstPortamento));
+        }
+    }
+
+    return (s->a[5] > 0) || moved;
+}
+
+// notes §13: the running sequence of sixteen starts, a sixteenth of a cycle short half way round
+static double pair_phase(uint32_t count) {
+    uint32_t k = (count + 15u) % 16u;
+
+    return wrap1(PAIR_PHASE_FIRST + (PAIR_PHASE_STEP * k) - ((k >= 8u) ? PAIR_PHASE_SLIP : 0.0));
+}
+
+static bool any_sounding(const tTiVoices * v) {
+    for (uint32_t i = 0; i < v->limit; i++) {
+        if (v->voice[i].active) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static void trigger_note(tTiVoices * v, uint8_t note, float velocity, bool retrigger) {
     const tTiSound * s      = &v->sound;
     uint32_t         n      = (input_mode(s) != eInputOff) ? 1u : unison_count(s);   // notes §44a
@@ -709,13 +806,14 @@ static void trigger_note(tTiVoices * v, uint8_t note, float velocity, bool retri
     double           cents  = ti_unison_cents(bytes[1]);
     double           phases = ((double)bytes[3] - 64.0) / 128.0;   // notes §13: of a cycle, every second voice
     uint64_t         since  = v->clock;
+    bool             alone  = mono || !any_sounding(v);            // notes §13: only then do the first pair's LFOs run on
 
     for (uint32_t u = 0; u < n; u++) {
-        uint32_t   at      = u + (n & 1u);        // notes §13: pairs counted from the centre out; an odd stack's first voice is the centre
-        uint32_t   pair    = at >> 1;
-        uint32_t   k       = (at & 1u) ? ((n >> 1) + pair) : ((n >> 1) - pair - 1u + (n & 1u));
-        double     place   = kStack[n - 1u][k];   // notes §13: -1..1 across the stack
-        tTiVoice * vc      = NULL;
+        uint32_t   at     = u + (n & 1u);                                                      // notes §13: pairs counted from the centre out; an odd stack's first voice is the centre
+        uint32_t   pair   = at >> 1;
+        uint32_t   k      = (at & 1u) ? ((n >> 1) - pair - 1u + (n & 1u)) : ((n >> 1) + pair); // each pair's sharp voice first
+        double     place  = kStack[n - 1u][k];                                                 // notes §13: -1..1 across the stack
+        tTiVoice * vc     = NULL;
 
         if (mono) {
             vc = &v->voice[u % v->limit];
@@ -726,10 +824,15 @@ static void trigger_note(tTiVoices * v, uint8_t note, float velocity, bool retri
         if (vc == NULL) {
             vc = pick_voice(v);
         }
-        bool       centre  = ((n & 1u) != 0u) && (at == 1u);                                  // notes §13: an odd stack's centre is no pair's second voice
-        bool       second  = ((at & 1u) != 0u) && !centre;
-        uint32_t   lfoPair = (((n & 1u) != 0u) && (at >= 2u)) ? ((at >> 1) - 1u) : (at >> 1); // notes §13: pairs for the LFOs counted after the centre
-        start_voice(v, vc, note, velocity, place * cents / 100.0, place * spread, place, second ? phases : 0.0, (at & 1u) != 0u, (int)lfoPair, retrigger);
+        bool       centre = ((n & 1u) != 0u) && (at == 1u);                                   // notes §13: an odd stack's centre is no pair's second voice
+        bool       second = ((at & 1u) != 0u) && !centre;
+
+        if (!second) {   // notes §13: the pair's own start, a running one with Init Phase at 0
+            v->pairPhase = (s->b[35] > 0) ? (0.5 + (s->b[35] / 256.0)) : pair_phase(v->pairCount);
+            v->pairCount = (s->b[35] > 0) ? v->pairCount : ((v->pairCount + 1u) % 16u);
+        }
+        v->pairOwn = (pair > 0) || !alone;
+        start_voice(v, vc, note, velocity, place * cents / 100.0, place * spread, place, second ? phases : 0.0, retrigger);
     }
 
     // notes §34: Piano lets go any voice left on the key from before
@@ -756,6 +859,28 @@ static void forget_held(tTiVoices * v, uint8_t note) {
     v->heldCount = kept;
 }
 
+// notes §10: Mono 1 and Mono 2 start the envelopes again for every key, Mono 3 and Mono 4 play on
+static bool mono_restarts(const tTiVoices * v) {
+    return (v->sound.a[94] == 1) || (v->sound.a[94] == 2);
+}
+
+// notes §10: Mono 2 jumps to the new key once its amplifier has fallen well below full
+static bool mono2_glides(const tTiVoices * v) {
+    const tTiVoice * vc = &v->voice[0];
+
+    return (v->sound.a[94] != 2) || !vc->active || (vc->amp.stage == eTiEnvAttack) || (vc->amp.level >= MONO2_GLIDE_LEVEL);
+}
+
+static void release_gated(tTiVoices * v, float velocity) {
+    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
+        if (v->voice[i].active && v->voice[i].gate) {
+            v->voice[i].gate            = false;
+            v->voice[i].releaseVelocity = velocity;
+            gate_voice(&v->voice[i], false);
+        }
+    }
+}
+
 static void play_note_on(tTiVoices * v, uint8_t note, float velocity) {
     bool mono       = (v->sound.a[94] >= 1) && (v->sound.a[94] <= 4);
 
@@ -768,9 +893,12 @@ static void play_note_on(tTiVoices * v, uint8_t note, float velocity) {
     // notes §10: Mono 2 and Mono 4 glide only from a key still held; the other modes from the last key whenever there is one
     bool legatoOnly = (v->sound.a[94] == 2) || (v->sound.a[94] == 4);
 
-    v->glideNow  = (v->sound.a[5] > 0) && (v->lastNote >= 0) && (!legatoOnly || legato);
+    if ((v->sound.a[94] == 5) && (v->heldCount == 1u)) {   // notes §10: Hold lets the last chord go once every key was up
+        release_gated(v, 0.5f);
+    }
+    v->glideNow  = glides(&v->sound) && (v->lastNote >= 0) && (!legatoOnly || legato) && mono2_glides(v);
     v->legatoNow = legato;
-    trigger_note(v, note, velocity, !legato || (v->sound.a[94] == 1) || (v->sound.a[94] == 3));
+    trigger_note(v, note, velocity, !legato || mono_restarts(v));
     v->lastNote  = note;
 }
 
@@ -781,8 +909,13 @@ static void play_note_off(tTiVoices * v, uint8_t note, float velocity) {
 
     // notes §10: a mono voice falls back to the last key still down
     if (mono && (v->heldCount > 0u)) {
-        v->glideNow = (v->sound.a[5] > 0);   // notes §10: back to a key still held, so legato in every mono mode
-        trigger_note(v, v->held[v->heldCount - 1u], (float)v->voice[0].velocity, false);
+        if ((int)v->held[v->heldCount - 1u] == v->lastNote) {   // the key let go was not the one sounding
+            return;
+        }
+        v->glideNow  = glides(&v->sound) && mono2_glides(v);   // notes §10: back to a key still held, so legato in every mono mode
+        v->legatoNow = true;
+        trigger_note(v, v->held[v->heldCount - 1u], (float)v->voice[0].velocity, mono_restarts(v));
+        v->lastNote  = v->held[v->heldCount - 1u];
         return;
     }
 
@@ -844,13 +977,7 @@ void ti_voices_release_all(tTiVoices * v) {
     v->heldCount           = 0u;
     v->control[eTiCtlHold] = 0.0;
 
-    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
-        if (v->voice[i].active && v->voice[i].gate) {
-            v->voice[i].gate            = false;
-            v->voice[i].releaseVelocity = 0.5f;
-            gate_voice(&v->voice[i], false);
-        }
-    }
+    release_gated(v, 0.5f);
 }
 
 // notes §5a: every voice stopped where it stands - a new sound starts no note of its own and continues none of the
@@ -918,6 +1045,11 @@ static void smooth_toward(tTiSmooth * s, double target, double rate, bool instan
     }
 }
 
+// notes §7g: Sync restarts a Classic Osc 2 only; a HyperSaw reads FM Amount as its own sync (§21), and the other models run free
+static bool osc2_synced(const tTiSound * s) {
+    return (s->a[28] != 0) && (s->c[35] == 0);
+}
+
 // notes §29: k for each stream, in semitones from the note: Formant from 64; the Formant models (6, 7) hold it at a
 // fixed pitch, middle C at 64; the Complex ones (5, 7) spread the streams by Sync, 3/8 of a semitone a step
 static void grain_ratios(int model, double formant, double sync, double noteSemitones, double k[2]) {
@@ -957,6 +1089,8 @@ typedef struct {
     tTiFilterCoeffs f1b;       // notes §6: Filter 1's second section in Serial 6
     uint8_t         curve;     // notes §17: Saturation Curve
     double          drive;     // 0..1
+    double          transpose; // semitones, for the key-followed curves
+    double          satGain;   // notes §17b: the part of the drive Filter 1 has applied already
 } tTiFilterSet;
 
 #define RING_DC    (0.0006)
@@ -1036,14 +1170,10 @@ static double saturate(double x, uint8_t curve, double drive, double * state, do
         return 0.358 * (1.0 - (0.25 * drive)) * sin(x * SAT_UNIT * sat_input(drive) * SAT_SHAPER);
     }
 
-    if (curve == 7) {                       // Rectifier: from the signal to its folded form
+    if (curve == 7) {                                                                                               // Rectifier: from the signal to its folded form
         double u = fmin(fmax(x * SAT_UNIT, -1.0), 1.0);
-        double y = ((0.975 * (1.0 - (drive * drive)) * u) + (drive * (1.0 + (0.96 * drive)) * (0.638 - fabs(u)))) / SAT_UNIT;
+        double y = ((0.975 * (1.0 - (drive * drive)) * u) - (drive * (1.0 + (0.96 * drive)) * fabs(u))) / SAT_UNIT; // notes §17a: no offset of its own
 
-        if (state[2] == 0.0) {              // notes §17a: through silence the blocker has settled on the fold's offset
-            state[1] = drive * (1.0 + (0.96 * drive)) * 0.638 / SAT_UNIT;
-            state[2] = 1.0;
-        }
         state[1] += (1.0 - exp(-2.0 * M_PI * SAT_RECTIFIER_DC / rate)) * (y - state[1]);
         return y - state[1];
     }
@@ -1062,8 +1192,16 @@ static double saturate(double x, uint8_t curve, double drive, double * state, do
         case 9:              // Rate Reducer, and with key follow
         case 10:
         {
-            // notes §25
-            double hold = (rate / 48000.0) * ((curve == 10) ? fmin(ti_dist_hold(127.0 * drive) * pow(2.0, (KEY_CENTRE - pitch) / 12.0), HOLD_LONGEST) : ti_dist_hold(127.0 * drive));
+            double held = 2.795 * exp2(0.08663 * 64.0 * drive);   // notes §25: from Osc Volume 64
+
+            if ((curve == 9) && (drive < 0.125)) {   // the first eight steps come in gently, and none at 64 and below
+                double below = 8.0 - (64.0 * drive);
+
+                held = (drive <= 0.0) ? 0.0 : (1.0 / (0.2214 + (0.0082 * below) + (0.0041 * below * below)));
+            } else if (curve == 10) {
+                held = fmin(held * exp2((KEY_CENTRE - pitch) / 12.0), HOLD_LONGEST);
+            }
+            double hold = held * (rate / 48000.0);
 
             state[1] += 1.0;
 
@@ -1155,16 +1293,19 @@ static void filter_set(const tTiVoices * v, const tTiSound * s, double c1, doubl
     tTiFilterMode mode2   = filter_mode(s->a[52], eTiFilterBandStop);
     double        bal     = curve9(kBalanceCurve, balance);
     bool          serial  = (routing == eTiRoutingSerial4) || (routing == eTiRoutingSerial6);
+    bool          ladder  = mode1 >= eTiFilterAnalog1;
 
     // notes §6: after an analog Filter 1, Filter 2's resonance stops at 100
-    if ((mode1 >= eTiFilterAnalog1) && (mode2 != eTiFilterBandPass)) {
+    if (ladder && serial) {
         res2 = fmin(res2, 100.0);
     }
     double        reduced = res2;
     bool          six     = (routing == eTiRoutingSerial6) && (mode1 < eTiFilterAnalog1);
     double        res1    = six ? (0.625 * fmax(res, 0.0)) : res;   // notes §6: Serial 6's two sections, at 5/8 resonance
 
-    if (serial) {
+    if (serial && ladder) {
+        reduced *= fmin(60.0 * fabs(c2 - c1) / 256.0, 1.0); // notes §6: gone altogether where the two meet
+    } else if (serial) {
         // notes §6: two cutoffs close together take Filter 2's resonance down
         double window = (routing == eTiRoutingSerial6) ? 256.0 : 128.0;
         double apart  = 60.0 * fabs(c2 - c1);
@@ -1186,8 +1327,9 @@ static void filter_set(const tTiVoices * v, const tTiSound * s, double c1, doubl
         scale_numerator(&set->f1, ti_filter_row_gain(mode1, res) / ti_filter_row_gain(mode1, res1));
         scale_numerator(&set->f1b, 1.0 / ti_filter_row_gain(mode1, res1));
     }
-    set->curve   = s->a[49];
-    set->drive   = drive;
+    set->curve     = s->a[49];
+    set->transpose = (double)s->a[93] - 64.0;
+    set->drive     = drive;
     ti_filter_coeffs(&v->filterTables, mode2, c2, reduced, 0.0, &set->f2);
 
     // notes §6: the reduced resonance shapes the peak, but the output gain stays the unreduced one's (not in band pass)
@@ -1196,10 +1338,10 @@ static void filter_set(const tTiVoices * v, const tTiSound * s, double c1, doubl
     }
 
     // notes §6: after an analog Filter 1, Filter 2 keeps its level as resonance rises
-    if ((mode1 >= eTiFilterAnalog1) && (mode2 != eTiFilterBandPass)) {
-        scale_numerator(&set->f2, 1.0 / ti_filter_row_gain(mode2, res2));
+    if (ladder) {
+        scale_numerator(&set->f2, 1.0 / ti_filter_row_gain(mode2, (mode2 == eTiFilterBandPass) ? reduced : res2));
     }
-    set->routing = routing;
+    set->routing   = routing;
 
     // notes §6: Filter 1's share (mix) and Filter 2's gain, each a straight line in bal on either side of the centre
     if (serial) {
@@ -1211,6 +1353,13 @@ static void filter_set(const tTiVoices * v, const tTiSound * s, double c1, doubl
     } else {
         set->mix = (bal < 0.0) ? (0.70703 - (0.29297 * bal)) : (0.70703 * (1.0 - bal));
         scale_numerator(&set->f2, (bal < 0.0) ? (0.70703 * (1.0 + bal)) : (0.70703 + (0.29297 * bal)));
+    }
+    // notes §17b: curves 1 to 7 are driven from Filter 1's own gain word
+    set->satGain   = 1.0;
+
+    if (!ladder && (set->curve >= 1) && (set->curve <= 7)) {
+        set->satGain = (set->curve == 7) ? 0.25 : sat_input(drive);
+        scale_numerator(&set->f1, set->satGain);
     }
     ti_filter_set_words(&set->f1);   // notes §36: the digital filters run in words in both arithmetics
     ti_filter_set_words(&set->f1b);
@@ -1244,7 +1393,7 @@ static double filters_process(tTiVoice * vc, const tTiFilterSet * set, double ra
 
     // notes §17: the analog modes have their own drive, and no saturation stage
     if (set->f1.poles == 0u) {
-        y1 = -saturate(-y1, set->curve, set->drive, vc->satState, rate, vc->pitch);   // notes §17: the voice runs upside down until the output
+        y1 = -saturate(-y1 / set->satGain, set->curve, set->drive, vc->satState, rate, vc->pitch + set->transpose);   // notes §17: the voice runs upside down until the output
     }
 #ifdef TI_STATE_DUMP
     gTapSat = y1;
@@ -1411,11 +1560,19 @@ double ti_env_amount(double dial) {
     return kTo[3];
 }
 
+// notes §22: a wave pushed past the last of the 64 is the first
+static int moved_wave(uint8_t byte, double amount) {
+    int wave = (int)fmax(byte + (MOD_DEPTH * WORD_TOP * amount), 0.0);
+
+    return (wave > 63) ? 0 : wave;
+}
+
 // notes §11: velocity scales the envelope's offset, from full at the loudest (or softest) downward
 static double velocity_scale(uint8_t byte, double velocity) {
-    double a = curve9(kBalanceCurve, byte);
+    double a   = (byte >= 127) ? 1.0 : curve9(kBalanceCurve, byte);
+    double key = 127.0 * velocity;
 
-    return (a >= 0.0) ? (1.0 - (a * (1.0 - velocity))) : (1.0 + (a * velocity));
+    return (127.0 / 128.0) * (1.0 - (fabs(a) * ((a >= 0.0) ? (127.0 - key) : key) / 126.0));
 }
 
 // notes §24
@@ -1427,10 +1584,15 @@ static double key_pitch(double pitch, uint8_t keyfollow) {
     return KEY_CENTRE + ((pitch - KEY_CENTRE) * ((double)keyfollow - 64.0) / 32.0);
 }
 
+static double osc3_ease(double cents) {
+    return cents - (OSC3_DETUNE_EASE * fmax(cents - OSC3_DETUNE_BEND, 0.0));
+}
+
 // notes §7: free-running oscillators sit a shade flat of a fixed starting phase's
-static double semitones_to_increment(const tTiVoices * v, double semitones, double note) {
+static double semitones_to_increment(const tTiVoices * v, double semitones, double note, double flat) {   // flat: cents below a Classic oscillator
     double cents = (v->sound.b[35] > 0) ? 0.31 : (TUNE_CENTS * pow(TUNE_SLOPE, -(note - KEY_CENTRE) / 24.0));
 
+    cents -= flat;
     return 440.0 * pow(2.0, (semitones + v->masterTune - 69.0 + (cents / 100.0)) / 12.0) / v->rate;
 }
 
@@ -1522,8 +1684,33 @@ static bool lfo_clocked(const tTiSound * s, int l) {
 
 // notes §20, §20a: a free LFO's phase now, counted from the sound's load
 static double free_phase(const tTiVoices * v, const tTiSound * s, int l, double rateHz) {
+#ifdef TI_STATE_DUMP
+    if (getenv("TI_STILL") && (l == 2) && !lfo_clocked(s, l)) {   // LFO 3 from the top of its cycle, to compare one run with another
+        return 0.0;
+    }
+#endif
     return lfo_clocked(s, l) ? wrap1(rateHz * (v->seconds - v->loaded + v->clockLag))
                              : wrap1(v->freePhase[l] + (rateHz * (v->seconds - v->loaded - FREE_LFO_LAG)));
+}
+
+// notes §13: as the clock's cycle begins again, a clocked LFO without Keytrigger falls into step with it
+static void lfo_follow_clock(const tTiVoices * v, const tTiSound * s, int l, const tTiLfoShape * shape, tTiLfo * lfo, double * seen) {
+    uint8_t trig  = (l == 0) ? s->a[73] : ((l == 1) ? s->a[85] : 0);
+
+    if (!lfo_clocked(s, l) || (trig != 0)) {
+        return;
+    }
+    double  rate  = shape->envMode ? (2.0 * shape->rateHz) : shape->rateHz;
+    double  clock = free_phase(v, s, l, rate);
+
+#ifdef TI_STATE_DUMP
+    clock = wrap1(clock + ((getenv("TI_CLOCK_JOIN") ? atof(getenv("TI_CLOCK_JOIN")) : 0.0) * rate));   // a reference whose clock runs that much ahead
+#endif
+
+    if (clock < *seen) {
+        lfo->phase = clock;
+    }
+    *seen = clock;
 }
 
 static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, int note, const double * mod, tTiLfoShape * out) {
@@ -1540,14 +1727,17 @@ static void lfo_shape(const tTiVoices * v, const tTiSound * s, int l, int note, 
 
     out->rateHz  = (env != 0) ? ti_lfo_env_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0)) // tiLfo notes §2
                                 : ti_lfo_rate_hz(clamp(rate + (MOD_DEPTH * mod[dstR]), 0.0, 127.0));
-    out->rateHz *= ((l == 2) && (note >= 0)) ? ti_lfo_key_scale(note, s->b[10]) : 1.0;                // tiLfo notes §6: per voice only
+
+    if ((note >= 0) && !lfo_clocked(s, l) && (env == 0)) {   // tiLfo notes §6: per voice only
+        out->rateHz *= ti_lfo_key_scale(note + ((double)s->a[93] - 64.0), (l == 0) ? s->a[72] : ((l == 1) ? s->a[84] : s->b[10]));
+    }
 
     if ((clock > 0) && (clock < 22)) {
         out->rateHz = (v->tempo / 60.0) / (4.0 * kDivide[clock]);     // notes §12: the host's tempo
         out->rateHz = (env != 0) ? (0.5 * out->rateHz) : out->rateHz; // tiLfo notes §2: Env Mode does not hurry a clocked LFO
     }
     out->shape   = (shape > 67) ? 67 : shape;
-    out->contour = clamp(bipolar(cont) + ((l < 2) ? mod[(l == 0) ? kDstLfo1Contour : kDstLfo2Contour] : 0.0), -1.0, 1.0);
+    out->contour = bipolar(cont);
     out->envMode = (env != 0);
 }
 
@@ -1571,6 +1761,13 @@ static bool slot_amount_dst(uint8_t dst) {
     return false;
 }
 
+// notes §22: an amount's dial as the matrix moves it, then read as an amount
+static double moved_amount(uint8_t byte, double amount) {
+    double dial = dial_moved(byte, amount);
+
+    return (dial >= 127.0) ? 1.0 : ((dial - 64.0) / 64.0);
+}
+
 static uint8_t modded(uint8_t byte, double amount) {
     return (uint8_t)lround(clamp(byte + (MOD_DEPTH * amount), 0.0, 127.0));
 }
@@ -1581,7 +1778,7 @@ static double dial_moved(uint8_t byte, double amount) {
 }
 
 // The matrix and the fixed LFO routes; mod[] holds each destination's sum, -1..1 of full travel
-static void voice_mods(const tTiVoices * v, const tTiSound * s, const tTiVoice * vc, const double * lfo, double * mod) {
+static void voice_mods(const tTiVoices * v, const tTiSound * s, const tTiVoice * vc, const double * lfo, bool shared, double * mod) {
     memset(mod, 0, sizeof(double) * kDstCount);
 
     // notes §22: a slot may move another slot's amount, so those routes are summed first
@@ -1591,7 +1788,8 @@ static void voice_mods(const tTiVoices * v, const tTiSound * s, const tTiVoice *
         for (int p = 0; p < 6; p++) {
             uint8_t source = page_byte(s, kSlots[p].source);
 
-            if (source == 0) {
+            // notes §22: an envelope reaches none of the settings the voices share
+            if ((source == 0) || (shared && ((source == kSrcAmpEnv) || (source == kSrcFilterEnv) || (source == kSrcEnv3) || (source == kSrcEnv4)))) {
                 continue;
             }
             double  value  = source_value(v, vc, lfo, source);
@@ -1607,18 +1805,18 @@ static void voice_mods(const tTiVoices * v, const tTiSound * s, const tTiVoice *
                 if (pass == 0) {
                     extra[dst] += slot_amount_dst(dst) ? (value * amount) : 0.0;
                 } else {
-                    mod[dst] += value * (amount + extra[kSlotAmount[p][d]]);
+                    mod[dst] += value * moved_amount(page_byte(s, kSlots[p].slot[d][1]), extra[kSlotAmount[p][d]]);
                 }
             }
         }
     }
 
     if ((s->b[79] != 0) && (s->b[79] < kDstCount)) {
-        mod[s->b[79]] += 0.5 * lfo[0] * (amount_byte(s->b[80]) + mod[kDstLfo1Assign]);
+        mod[s->b[79]] += 0.5 * lfo[0] * moved_amount(s->b[80], mod[kDstLfo1Assign]);
     }
 
     if ((s->b[81] != 0) && (s->b[81] < kDstCount)) {
-        mod[s->b[81]] += 0.5 * lfo[1] * (amount_byte(s->b[82]) + mod[kDstLfo2Assign]);
+        mod[s->b[81]] += 0.5 * lfo[1] * moved_amount(s->b[82], mod[kDstLfo2Assign]);
     }
 }
 
@@ -1757,6 +1955,16 @@ static bool follower_on(const tTiSound * s) {
     return (s->b[38] >= 1) && (s->b[38] <= 3);
 }
 
+// notes §7l: LFO 1 moving the pulse width moves a pulse's phase too, as a pitch for one update
+static double width_bend(const tTiVoices * v, uint8_t mode, double shape, double moved, double inc) {
+    double pulse = fmin((shape - 95.0) / 32.0, 1.0);   // none until the shape is mostly pulse
+
+    if ((mode != 0) || (pulse <= 0.0) || (moved == 0.0)) {
+        return 1.0;
+    }
+    return exp2(-clamp((WIDTH_BEND * pulse * moved) / (inc * v->rate), -96.0, 96.0) / 12.0);
+}
+
 static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const tTiFilterSet * set, const tTiEnvShape * amp, const tTiEnvShape * fenv,
                          const tTiEnvShape * e3, const tTiEnvShape * e4, const double * mod, float * left, float * right, uint32_t frames, const double level[4],
                          const float *const in[2]) {
@@ -1780,29 +1988,73 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
     vc->filtGain    = vc->filtGainTo;
     vc->filtGainSet = true;
-    double          note1       = key_pitch(vc->pitch, s->a[21]) + ((double)s->a[93] - 64.0) + (mod[kDstTranspose] * 48.0);
-    double          note2       = key_pitch(vc->pitch, s->a[31]) + ((double)s->a[93] - 64.0) + (mod[kDstTranspose] * 48.0);
-    double          scale       = pow(DETUNE_SLOPE, -(vc->pitch + ((double)s->a[93] - 64.0) - KEY_CENTRE) / 24.0); // notes §7: Transpose included
-    const uint8_t * uni         = unison_bytes(s);                                                                 // notes §13, §22a: the stack's detune and spread follow the matrix
-    double          unison      = vc->stack * ti_unison_cents(modded(uni[1], mod[kDstUnisonDetune])) / 100.0;
+    double          note1       = key_pitch(vc->pitch, s->a[21]) + (dial_moved(s->a[93], mod[kDstTranspose]) - 64.0);
+    double          note2       = key_pitch(vc->pitch, s->a[31]) + (dial_moved(s->a[93], mod[kDstTranspose]) - 64.0);
+    double          scale       = pow(DETUNE_SLOPE, -((double)vc->note + ((double)s->a[93] - 64.0) - KEY_CENTRE) / 24.0);            // notes §7: Transpose included; §13b: the note played, not where a glide is
+    const uint8_t * uni         = unison_bytes(s);                                                                                   // notes §13, §22a: the stack's detune and spread follow the matrix
+    double          unison      = vc->stack * ti_unison_cents(modded(uni[1], mod[kDstUnisonDetune])) * scale * UNISON_AT_C3 / 100.0; // notes §13b
     uint8_t         smooth1     = modded(s->c[44], mod[kDstInterp1]);
     uint8_t         smooth2     = modded(s->c[64], mod[kDstInterp2]);
     double          bend        = (fabs(v->control[eTiCtlBend]) * ((v->control[eTiCtlBend] >= 0.0) ? bipolar(s->b[26]) : bipolar(s->b[27])) * 64.0) + voice_bend(v, vc);
     double          env         = vc->filterEnv.level;
+    double          envPitch    = 2.0 * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[29], mod[kDstEnvPitch]))) * env; // notes §7m: Osc 2's, and Osc 3's with it
     double          semi1       = note1 + bend + unison + pitch_offset(s->a[20], mod[kDstPitch1]) + vc->pitchFixed[0];
     double          semi2       = note2 + bend + unison + pitch_offset(s->a[25], mod[kDstPitch2]) + vc->pitchFixed[1] + ((detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale) / 100.0)
-                                  + (2.0 * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[29], mod[kDstEnvPitch]))) * env);
-    double          semi3       = key_pitch(vc->pitch, s->a[31]) + ((double)s->a[93] - 64.0) + (mod[kDstTranspose] * 48.0) + bend + unison + semitone_interval(s->b[43]) - ((ti_osc3_detune_cents(dial_moved(s->b[44], mod[kDstOsc3Detune])) * scale) / 100.0) + (PITCH_MOD_DEPTH * mod[kDstOsc3Pitch]);
-    double          syncStart   = (s->a[28] != 0) ? (clamp(s->a[26] + (127.0 * mod[kDstDetune]), 0.0, 127.0) / 128.0) : 0.0; // notes §7g: Sync restarts Osc 2 at Detune/128
-    double          inc1        = semitones_to_increment(v, semi1, semi1);
-    double          inc2        = semitones_to_increment(v, semi2, semi2);
-    double          inc3        = semitones_to_increment(v, semi3, semi3);
+                                  + envPitch;
+    double          semi3       = key_pitch(vc->pitch, s->a[31]) + (dial_moved(s->a[93], mod[kDstTranspose]) - 64.0) + bend + unison + vc->pitchFixed[1] + envPitch + semitone_interval(s->b[43]) - (osc3_ease(ti_osc3_detune_cents(dial_moved(s->b[44], mod[kDstOsc3Detune])) * scale) / 100.0) + (PITCH_MOD_DEPTH * mod[kDstOsc3Pitch]);
+
+    if (s->b[41] == 1) {   // notes §7k: Slave is a second Osc 2, detuned as far the other way
+        semi3 = semi2 - (2.0 * detune2_cents(vc, s->a[26] + (127.0 * mod[kDstDetune])) * scale / 100.0) - (SLAVE_FLAT / 100.0);
+    }
+    double          syncStart   = osc2_synced(s) ? (clamp(s->a[26] + (127.0 * mod[kDstDetune]), 0.0, 127.0) / 128.0) : 0.0; // notes §7g: Sync restarts Osc 2 at Detune/128
+    double          played      = vc->pitch + ((double)s->a[93] - 64.0);
+    double          next1       = semitones_to_increment(v, semi1, played, (s->c[30] <= 1) ? 0.0 : CLASSIC_SHARP);          // notes §7j
+    double          next2       = semitones_to_increment(v, semi2, played, (s->c[35] <= 1) ? 0.0 : CLASSIC_SHARP);
+    double          inc3        = semitones_to_increment(v, semi3, played, (s->b[41] <= 1) ? 0.0 : OSC3_FLAT);
+
+    const double    push        = mod[kDstLfo1Width];
+
+    if (!vc->incHeldSet) {   // notes §7l
+        vc->widthBend  = push;
+        vc->widthHeld  = push;
+        vc->widthClock = 0.0;
+    } else if ((vc->widthClock += frames / v->rate) >= (GLIDE_STEP - 1e-9)) {
+        vc->widthBend  = (push - vc->widthHeld) * (GLIDE_STEP / vc->widthClock);
+        vc->widthHeld  = push;
+        vc->widthClock = 0.0;
+    }
+    next1           *= width_bend(v, s->c[30], s->a[17] + (MOD_DEPTH * mod[kDstShape1]), vc->widthBend, next1);
+    next2           *= width_bend(v, s->c[35], s->a[22] + (MOD_DEPTH * mod[kDstShape2]), vc->widthBend, next2);
+
+    bool            slow1       = (next1 * v->rate < PITCH_HOLD_LOWEST) || (vc->incHeld[0] * v->rate < PITCH_HOLD_LOWEST);   // notes §7j: a held pitch as low lets go too
+    bool            slow2       = (next2 * v->rate < PITCH_HOLD_LOWEST) || (vc->incHeld[1] * v->rate < PITCH_HOLD_LOWEST);
+
+    if (!vc->incHeldSet || slow1) {
+        vc->incHeld[0] = next1;
+    }
+
+    if (!vc->incHeldSet || slow2 || (slow1 && osc2_synced(s))) {   // with Sync, Osc 2 waits on Osc 1's cycle
+        vc->incHeld[1] = next2;
+    }
+    vc->incHeldSet   = true;
+    double          inc1        = vc->incHeld[0];
+    double          inc2        = vc->incHeld[1];
     double          shape1      = clamp(s->a[17] + (MOD_DEPTH * (mod[kDstShape1] + mod[kDstIndex1] + mod[kDstLfo2Shape] + (bipolar(s->b[47]) * vc->velocity))), 0.0, 127.0);
     double          shape2      = clamp(s->a[22] + (MOD_DEPTH * (mod[kDstShape2] + mod[kDstIndex2] + mod[kDstLfo2Shape] + (bipolar(s->b[48]) * vc->velocity))), 0.0, 127.0);
-    double          width1      = clamp(clamp(s->a[18] + (MOD_DEPTH * mod[kDstWidth1]), 0.0, 127.0) + (MOD_DEPTH * (mod[kDstLfo1Width] + (bipolar(s->b[49]) * vc->velocity))), -127.0, 127.0); // notes §23
-    double          width2      = clamp(clamp(s->a[23] + (MOD_DEPTH * mod[kDstWidth2]), 0.0, 127.0) + (MOD_DEPTH * (mod[kDstLfo1Width] + (bipolar(s->b[49]) * vc->velocity))), -127.0, 127.0); // notes §23
-    int             wave1       = (int)clamp(s->a[19] + (63.0 * mod[kDstWave1]), 0.0, 63.0);
-    int             wave2       = (int)clamp(s->a[24] + (63.0 * mod[kDstWave2]), 0.0, 63.0);
+    double          width1      = clamp(clamp(s->a[18] + (MOD_DEPTH * mod[kDstWidth1]), 0.0, 127.0) + (MOD_DEPTH * (mod[kDstLfo1Width] + vc->lfo3Width[0] + (bipolar(s->b[49]) * vc->velocity))), -127.0, 127.0); // notes §23
+    double          width2      = clamp(clamp(s->a[23] + (MOD_DEPTH * mod[kDstWidth2]), 0.0, 127.0) + (MOD_DEPTH * (mod[kDstLfo1Width] + vc->lfo3Width[1] + (bipolar(s->b[49]) * vc->velocity))), -127.0, 127.0); // notes §23
+    double          width3      = clamp(clamp(s->a[23] + (MOD_DEPTH * mod[kDstWidth2]), 0.0, 127.0) + (MOD_DEPTH * (mod[kDstLfo1Width] + vc->lfo3Width[1])), -127.0, 127.0);                                      // notes §7m: velocity leaves it alone
+
+    if (!vc->pulseHeldSet || slow1) {   // notes §7n: a Classic's pulse width is held for a cycle, as its pitch is
+        vc->pulseHeld[0] = width1;
+    }
+
+    if (!vc->pulseHeldSet || slow2 || (slow1 && osc2_synced(s))) {
+        vc->pulseHeld[1] = width2;
+    }
+    vc->pulseHeldSet = true;
+    int             wave1       = moved_wave(s->a[19], mod[kDstWave1]);
+    int             wave2       = moved_wave(s->a[24], mod[kDstWave2]);
     int             wt1         = (s->a[19] == TI_WAVETABLE_USER) ? TI_WAVETABLE_USER : s->a[19];           // tiOsc notes §5a: Wave 100 is the oscillator's own user table
     int             wt2         = (s->a[24] == TI_WAVETABLE_USER) ? (TI_WAVETABLE_USER + 1) : s->a[24];
     double          bal         = s->a[33] + (MOD_DEPTH * mod[kDstOscBalance]);
@@ -1825,19 +2077,21 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     // notes §14b: FM Amount's own word plus Velocity, the Filter Envelope and LFO 2, each through the 9-point curve, in depth units
     double          fmDial      = modded(s->a[27], mod[kDstFm]);
     double          fmExtra     = (curve9(kOffsetCurve, s->b[50]) * vc->velocity) + mod[kDstLfo2Fm] + (curve9(kOffsetCurve, modded(s->a[30], mod[kDstEnvFm])) * env);
-    double          fmAmt       = fmax((fmDial / 128.0) + fmExtra, 0.0);                                                   // the straight-line word: phase modulation and HyperSaw sync
-    double          fm          = (s->c[35] == 1) ? 0.0 : (32.0 * fmax((fm_depth(fmDial / 127.0) / 32.0) + fmExtra, 0.0)); // notes §21: a HyperSaw Osc 2 reads it as sync
+    bool            noFm        = (s->c[30] == 1) && (s->a[28] != 0) && (s->c[35] != 1);                                             // notes §21: Osc 2 takes no FM from a HyperSaw with Sync on
+    double          fmAmt       = noFm ? 0.0 : fmax((fmDial / 128.0) + fmExtra, 0.0);                                                // the straight-line word: phase modulation and HyperSaw sync
+    double          fm          = ((s->c[35] == 1) || noFm) ? 0.0 : (32.0 * fmax((fm_depth(fmDial / 127.0) / 32.0) + fmExtra, 0.0)); // notes §21: a HyperSaw Osc 2 reads it as sync
 #ifdef TI_STATE_DUMP
     state_dump(v, vc, "fm", fmax((fm_depth(fmDial / 127.0) / 32.0) + fmExtra, 0.0), fmAmt);
 #endif
 
-    if ((s->b[34] == 0) && ((s->c[35] == 2) || (s->c[35] == 3))) {   // notes §14a: FM Mode 0 on a Wavetable or Wave PWM Osc 2, not yet worked out - as it was
-        fm = fm_depth(fmax((fmDial / 127.0) + (bipolar(s->b[50]) * vc->velocity) + (mod[kDstLfo2Fm] + (vc->lfoFmRaw * ((2.0 * bipolar(s->a[87])) - curve9(kOffsetCurve, s->a[87])))) + (bipolar(modded(s->a[30], mod[kDstEnvFm])) * env), 0.0));
+    if (!noFm && (s->b[34] == 0) && ((s->c[35] == 2) || (s->c[35] == 3))) {   // notes §14a: FM Mode 0 on a Wavetable or Wave PWM Osc 2, not yet worked out - as it was
+        fm = fm_depth(fmax((fmDial / 127.0) + (bipolar(s->b[50]) * vc->velocity) + (mod[kDstLfo2Fm] + (vc->lfoFmRaw * ((2.0 * bipolar(vc->lfoFmDial)) - curve9(kOffsetCurve, vc->lfoFmDial)))) + (bipolar(modded(s->a[30], mod[kDstEnvFm])) * env), 0.0));
     }
     double          syncUp      = ((s->c[35] == 1) && (fmAmt > 0.0)) ? pow(2.0, fmin(fmAmt * 127.0, 128.0) / 32.0) : 0.0;
     uint8_t         mode3       = s->b[41];
-    double          lvl3        = (mode3 == 1) ? 0.0 : (OSC3_GAIN * clamp(s->b[42] + (MOD_DEPTH * mod[kDstOsc3Volume]), 0.0, 127.0));
-    bool            sync        = (s->a[28] != 0);
+    double          shape3      = clamp(((mode3 < 4) ? (63.5 * (mode3 - 1)) : 0.0) + (MOD_DEPTH * mod[kDstLfo2Shape]), 0.0, 127.0);  // notes §7m
+    double          lvl3        = (mode3 == 1) ? (SLAVE_GAIN * g2) : (OSC3_GAIN * clamp(s->b[42] + (MOD_DEPTH * mod[kDstOsc3Volume]), 0.0, 127.0));
+    bool            sync        = osc2_synced(s);
     bool            sqSub       = (s->a[35] == 0);
     uint8_t         fmode       = (s->b[34] > 6) ? 0 : s->b[34];
     // notes §44: the input in the oscillators' place, and as FM's modulator
@@ -1916,16 +2170,26 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            split       = (set->routing == eTiRoutingSplit);
     bool            useFm       = (fm != 0.0) && !onInput;
     bool            useO2       = ((g2 != 0.0) || (ring > 0.0)) && !onInput;
-    bool            pm2         = !onInput && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                      // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
-    double          pmDepth     = -PM_PER_STEP * 128.0 * fmAmt * osc_working_share(s->c[30]);
-    bool            useO1       = !onInput && ((g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0))); // tiOsc notes §9: the sub rides on Osc 1's points
+    bool            pm2         = !onInput && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                                // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
+    bool            fmWave      = !onInput && !sync && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode == 0);                                                       // notes §14f: Mode 0 there moves its frequency by Osc 1's own wave
+    double          pmDepth     = (((s->c[30] == 0) || (s->c[30] >= 4)) ? -PM_PER_STEP : PM_PER_STEP) * 128.0 * fmAmt * osc_working_share(s->c[30]);
+    bool            useO1       = !onInput && ((g1 != 0.0) || (ring > 0.0) || (useFm && (fmode == 2)) || pm2 || fmWave || (!v->antiAlias && (subLvl > 0.0) && (s->a[35] == 0))); // tiOsc notes §9: the sub rides on Osc 1's points
     bool            useO3       = (mode3 != 0) && (lvl3 != 0.0) && !onInput;
 
-    bool            aliased     = !v->antiAlias; // tiOsc notes §9
+    bool            aliased     = !v->antiAlias;                        // tiOsc notes §9
     int             points1     = aliased ? ti_osc_points_per_cycle(inc1 * v->rate, v->rate) : 0;
-    int             points2     = aliased ? ti_osc_points_per_cycle(inc2 * v->rate, v->rate) : 0;
     double          from1       = vc->indexSet ? vc->index[0] : shape1; // notes §31
     double          from2       = vc->indexSet ? vc->index[1] : shape2;
+
+    // tiOsc notes §9c: beside a Classic Osc 1, Osc 2's own points are counted from the note a fourth up
+    int             pointsOwn   = aliased ? ti_osc_points_per_cycle(inc2 * v->rate * SECOND_NOTE, v->rate) : 1;
+    tTiOscSecond    second      = {
+        .fm = !useFm ? eTiFmValue : ((fmode == 0) ? eTiFmRaised : ((fmode == 1) ? eTiFmTriangle : ((fmode == 2) ? eTiFmWave : eTiFmValue))),
+    };
+
+    if (aliased) {
+        ti_osc_second_steps(&second, points1, pointsOwn, inc1, inc2);
+    }
 
     if (!vc->fmHeldSet) {
         vc->fmHeld    = fm;
@@ -1941,9 +2205,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         if (!useO1) {
             // silent
         } else if (hyper1) {
-            o1 = aliased ? ti_osc_hyper_points(&stack1, vc->hyperPoints[0], vc->hyper[0], inc1, v->rate, subVol) : ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol);
+            o1 = ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[2], ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol));
         } else if (grain1 & 1) {
-            o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1, 0.0);
+            o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1);
         } else if (grain1) {
             o1 = ti_osc_grain(wt1, index1, smooth1, gk1[0], vc->phase[0], inc1);
         } else if (pwm1) {
@@ -1951,9 +2215,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (table1) {
             o1 = ti_osc_wavetable(wt1, index1, smooth1, vc->phase[0], inc1);
         } else if (aliased) {
-            o1 = ti_osc_classic_points(&vc->points[0], points1, wave1, shape1, width1, vc->phase[0], inc1);
+            o1 = ti_osc_classic_points(&vc->points[0], points1, wave1, shape1, vc->pulseHeld[0], vc->phase[0], inc1);
         } else {
-            o1 = ti_osc_classic(wave1, shape1, width1, vc->phase[0], inc1);
+            o1 = ti_osc_classic(wave1, shape1, vc->pulseHeld[0], vc->phase[0], inc1);
         }
 
         if (vc->syncPlace) {   // notes §7g: with Sync on a note starts Osc 2 at its restart phase, whatever Init Phase says
@@ -1967,9 +2231,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         double modulator = 0.0;
 
         switch (useFm ? (int)fmode : -1) {
-            case 1:  modulator = ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25);   // notes §14: from its peak at Osc 1's restart, read mid-sample
+            case 1:  modulator = ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25);                                                  // notes §14: from its peak at Osc 1's restart, read mid-sample
                 break;
-            case 2:  modulator = o1;
+            case 2:  modulator = ti_osc_fm_wave(wave1, shape1, wrap1(vc->phase[0] + (0.5 * inc1)), vc->phase[0] + (0.5 * inc1), inc1); // notes §14
                 break;
             case 3:  modulator = noise_sample(vc, 64.0, v->rate);
                 break;
@@ -1982,13 +2246,19 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
                                       : (0.5 + (0.5 * ti_osc_triangle(vc->phase[0] + (0.5 * inc1) + 0.25))); // free, a raised triangle peaking at Osc 1's restart
                 break;
         }
-        double i2        = pm2 ? inc2 : (inc2 * (1.0 + ((sync ? vc->fmHeld : fm) * modulator)));   // notes §14c
+        double i2        = pm2 ? inc2 : (fmWave ? (inc2 * (1.0 + (FM_WAVE * pmDepth * o1))) : (inc2 * (1.0 + ((sync ? vc->fmHeld : fm) * modulator))));   // notes §14c
         double o2        = 0.0;
+
+        second.phase     = vc->phase[1];
+        second.swing     = fm;
+        second.modulator = modulator;
+        second.wave      = wave1;
+        second.shape     = shape1;
 
         if (!useO2) {
             // silent
         } else if (hyper2) {
-            o2 = syncLevel * ((aliased && (syncUp <= 0.0)) ? ti_osc_hyper_points(&stack2, vc->hyperPoints[1], vc->hyper[1], i2, v->rate, subVol) : ti_osc_hyper_sample(&stack2, vc->hyper[1], vc->hyperOdd[1], (syncUp > 0.0) ? (i2 * syncUp) : i2, subVol));
+            o2 = syncLevel * ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[3], ti_osc_hyper_sample(&stack2, vc->hyper[1], vc->hyperOdd[1], (syncUp > 0.0) ? (i2 * syncUp) : i2, subVol));
         } else if (pm2 && pwm2) {
             double pm      = pmDepth * o1;
             double twin[2] = {wrap1(vc->twin[1][0] + pm), wrap1(vc->twin[1][1] + pm)};
@@ -1996,9 +2266,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             o2 = ti_osc_wave_pwm(wt2, index2, smooth2, twin, width2, i2);
         } else if (pm2 && (grain2 & 1)) {
             double pm   = pmDepth * o1;
-            double g[3] = {wrap1(vc->grain[1][0] + (0.5 * pm)), vc->grain[1][1], vc->grain[1][2]};   // notes §14a: the half-rate phase and the waves inside both move
+            double g[3] = {wrap1(vc->grain[1][0] + pm), vc->grain[1][1], vc->grain[1][2]};   // notes §14a: the half-rate phase moves by the whole amount
 
-            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, g, i2, pm);
+            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, g, i2);
         } else if (pm2 && grain2) {
             double pm = pmDepth * o1;
 
@@ -2006,7 +2276,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (pm2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, wrap1(vc->phase[1] + (pmDepth * o1)), i2);
         } else if (grain2 & 1) {
-            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2, 0.0);
+            o2 = ti_osc_grain_pair(wt2, index2, smooth2, gk2, vc->grain[1], i2);
         } else if (grain2) {
             o2 = ti_osc_grain(wt2, index2, smooth2, gk2[0], vc->phase[1], i2);
         } else if (pwm2) {
@@ -2014,19 +2284,19 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (table2) {
             o2 = ti_osc_wavetable(wt2, index2, smooth2, vc->phase[1], i2);
         } else if (aliased && sync) {
-            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, width2, vc->phase[0], inc1, vc->phase[1], i2, syncStart);   // tiOsc notes §9
+            o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, vc->pulseHeld[1], vc->phase[0], inc1, vc->phase[1], i2, syncStart); // tiOsc notes §9
         } else if (aliased) {
-            o2 = ti_osc_classic_points(&vc->points[1], points2, wave2, shape2, width2, vc->phase[1], i2);
+            o2 = ti_osc_classic_points_second(&vc->points[1], points1, wave2, shape2, vc->pulseHeld[1], vc->phase[0], inc1, &second);                     // tiOsc notes §9c
         } else {
             // tiOsc notes §2a: just after a restart the phase is small but no wrap happened - no wrap correction there
-            o2            = ti_osc_classic(wave2, shape2, width2, vc->phase[1], vc->syncJust ? 1e-12 : i2) + vc->syncCarry;
+            o2            = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], vc->phase[1], vc->syncJust ? 1e-12 : i2) + vc->syncCarry;
             vc->syncCarry = 0.0;
             vc->syncJust  = false;
 
             if (sync && ((vc->phase[0] + inc1) >= 1.0) && (inc1 > 0.0)) {   // tiOsc notes §2a: Osc 1 wraps within this sample
                 double at     = (1.0 - vc->phase[0]) / inc1;                // where, 0..1 of the sample
                 double before = vc->phase[1] + (at * i2);
-                double step   = ti_osc_classic(wave2, shape2, width2, syncStart + 1e-9, 1e-12) - ti_osc_classic(wave2, shape2, width2, before - floor(before), 1e-12);
+                double step   = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], syncStart + 1e-9, 1e-12) - ti_osc_classic(wave2, shape2, vc->pulseHeld[1], before - floor(before), 1e-12);
 
                 o2           += step * (1.0 - at) * (1.0 - at) * 0.5;
                 vc->syncCarry = -step * at * at * 0.5;
@@ -2035,25 +2305,18 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         double o3     = 0.0;
 
         if (useO3) {
-            switch (mode3) {
-                case 1:  o3 = aliased ? ti_osc_classic_box(wave2, shape2, width2, vc->phase[2], inc3) : ti_osc_classic(wave2, shape2, width2, vc->phase[2], inc3);   // tiOsc notes §10
-                    break;
-                case 2:  o3 = aliased ? ti_osc_box_saw(vc->phase[2], inc3) : ti_osc_saw(vc->phase[2], inc3);
-                    break;
-                case 3:  o3 = aliased ? ti_osc_box_pulse(vc->phase[2], inc3, 0.5) : ti_osc_square(vc->phase[2], inc3);
-                    break;
-                case 4:  o3 = ti_osc_sine(vc->phase[2]);
-                    break;
-                case 5:  o3 = ti_osc_triangle(vc->phase[2]);
-                    break;
-                default: o3 = ti_osc_wave(mode3 - 4, vc->phase[2], inc3);
-                    break;
+            if (mode3 == 1) {
+                o3 = aliased ? ti_osc_classic_box(wave2, shape2, width2, vc->phase[2], inc3) : ti_osc_classic(wave2, shape2, width2, vc->phase[2], inc3); // tiOsc notes §10
+            } else if ((mode3 < 4) && (shape3 < 63.5)) {                                                                                                  // notes §7m: Saw and Pulse have no wave below the saw, only less of it
+                o3 = (shape3 / 63.5) * (aliased ? ti_osc_box_saw(vc->phase[2], inc3) : ti_osc_saw(vc->phase[2], inc3));
+            } else {
+                o3 = aliased ? ti_osc_classic_box(mode3 - 4, shape3, width3, vc->phase[2], inc3) : ti_osc_classic(mode3 - 4, shape3, width3, vc->phase[2], inc3);
             }
         }
         double sub    = 0.0;
 
         if (subLvl > 0.0) {
-            sub = sqSub ? (SUB_SQUARE * ((aliased && vc->points[0].started) ? ti_osc_points_sub(&vc->points[0]) : (2.0 * ti_osc_square(vc->subPhase, 0.5 * inc1)))) : (SUB_TRIANGLE * ti_osc_triangle(vc->subPhase));   // tiOsc notes §9: on Osc 1's points
+            sub = sqSub ? (SUB_SQUARE * ((aliased && vc->points[0].started) ? ti_osc_points_sub(&vc->points[0]) : (2.0 * ti_osc_square(vc->subPhase, 0.5 * inc1)))) : (SUB_TRIANGLE * ti_osc_triangle(vc->subPhase + 0.25));   // tiOsc notes §9: on Osc 1's points
         }
         o1  = synthlib_declick_run(&vc->click[0], o1);   // notes §47
         o2  = synthlib_declick_run(&vc->click[1], o2);
@@ -2094,6 +2357,11 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
             vc->ringDc += RING_DC * (product - vc->ringDc);       // notes §7: the product carries no DC
             part       += ringSign * ring * (product - vc->ringDc);
+        }
+
+        if (!aliased) {   // tiOsc notes §11: the points of §9 lose this much themselves
+            part  = ti_osc_tone_run(&v->tone[eTiToneClassic], &vc->tonePast[0], part);
+            part2 = split ? ti_osc_tone_run(&v->tone[eTiToneClassic], &vc->tonePast[1], part2) : part2;
         }
         double raw  = plain + (emB * part) - (emA * vc->emphasisLast[0]);
         double raw2 = plain2 + (emB * part2) - (emA * vc->emphasisLast[1]);
@@ -2153,8 +2421,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         double ramp      = (double)(f + 1) / (double)frames; // notes §7c: pan and level slide across the block
 
         // notes §13a: in Split each filter's side has its own place
-        left[f]       += (float)(gain * ((y1 * (from[0] + ((level[0] - from[0]) * ramp))) + (r2 * (from[2] + ((level[2] - from[2]) * ramp)))));
-        right[f]      += (float)(gain * ((y1 * (from[1] + ((level[1] - from[1]) * ramp))) + (r2 * (from[3] + ((level[3] - from[3]) * ramp)))));
+        left[f]             += (float)(gain * ((y1 * (from[0] + ((level[0] - from[0]) * ramp))) + (r2 * (from[2] + ((level[2] - from[2]) * ramp)))));
+        right[f]            += (float)(gain * ((y1 * (from[1] + ((level[1] - from[1]) * ramp))) + (r2 * (from[3] + ((level[3] - from[3]) * ramp)))));
 #ifdef TI_STATE_DUMP
         {
             double row[9] = {
@@ -2166,16 +2434,40 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         }
 #endif
 
-        vc->phase[0]  += inc1;
-        vc->phase[1]  += i2;
-        vc->phase[2]  += inc3;
-        vc->subPhase  += 0.5 * inc1;
-        vc->twin[0][0] = wrap1(vc->twin[0][0] + (inc1 * twinDown1));
-        vc->twin[0][1] = wrap1(vc->twin[0][1] + (inc1 * twinUp1));
-        vc->twin[1][0] = wrap1(vc->twin[1][0] + (i2 * twinDown2));
-        vc->twin[1][1] = wrap1(vc->twin[1][1] + (i2 * twinUp2));
+        vc->phase[0]        += inc1;
+        vc->phase[1]        += i2;
+        vc->phase[2]        += inc3;
+        vc->subPhase        += 0.5 * inc1;
+        vc->twin[0][0]       = wrap1(vc->twin[0][0] + (inc1 * twinDown1));
+        vc->twin[0][1]       = wrap1(vc->twin[0][1] + (inc1 * twinUp1));
+        vc->twin[1][0]       = wrap1(vc->twin[1][0] + (i2 * twinDown2));
+        vc->twin[1][1]       = wrap1(vc->twin[1][1] + (i2 * twinUp2));
         advance_grain(vc->grain[0], inc1, gk1, gDown1, gUp1, grain1 & 1);
         advance_grain(vc->grain[1], i2, gk2, gDown2, gUp2, grain2 & 1);
+
+        bool turned1 = vc->phase[0] >= 1.0;
+        bool turned2 = sync ? turned1 : (vc->points[1].second ? vc->points[1].turned : ((vc->phase[1] >= 1.0) || (vc->phase[1] < 0.0)));
+
+        vc->points[1].turned = false;
+
+        if ((turned1 && (inc1 != next1)) || (turned2 && (inc2 != next2))) {   // notes §7j
+            vc->incHeld[0] = inc1 = turned1 ? next1 : inc1;
+            vc->incHeld[1] = inc2 = turned2 ? next2 : inc2;
+
+            if (aliased) {
+                points1   = ti_osc_points_per_cycle(inc1 * v->rate, v->rate);
+                pointsOwn = ti_osc_points_per_cycle(inc2 * v->rate * SECOND_NOTE, v->rate);
+                ti_osc_second_steps(&second, points1, pointsOwn, inc1, inc2);
+            }
+        }
+
+        if (turned1) {   // notes §7n
+            vc->pulseHeld[0] = width1;
+        }
+
+        if (turned2) {
+            vc->pulseHeld[1] = width2;
+        }
 
         if (vc->phase[0] >= 1.0) {
             vc->phase[0] -= 1.0;
@@ -2193,9 +2485,9 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
                 }
             }
         }
-        vc->phase[1]   = wrap1(vc->phase[1]);
-        vc->phase[2]   = wrap1(vc->phase[2]);
-        vc->subPhase   = wrap1(vc->subPhase);
+        vc->phase[1] = wrap1(vc->phase[1]);
+        vc->phase[2] = wrap1(vc->phase[2]);
+        vc->subPhase = wrap1(vc->subPhase);
     }
 
     vc->index[0] = shape1;
@@ -2233,7 +2525,13 @@ static void glide_advance(tTiVoice * vc, double dial, double seconds) {
 
     if (vc->pitch == target) {
         vc->glideClock = 0.0;
+        vc->glideFresh = false;
         return;
+    }
+
+    if (vc->glideFresh) {   // notes §10: a note's first step is taken before it sounds
+        vc->glideClock = GLIDE_STEP - seconds + 1e-9;
+        vc->glideFresh = false;
     }
 
     for (vc->glideClock += seconds; vc->glideClock >= GLIDE_STEP; vc->glideClock -= GLIDE_STEP) {
@@ -2246,6 +2544,22 @@ static void glide_advance(tTiVoice * vc, double dial, double seconds) {
             break;
         }
     }
+}
+
+// notes §7n: the pulse width hears LFO 1 an update late
+static double width_lfo(tTiVoice * vc, double lfo, double seconds) {
+    int late = (int)fmin(floor((GLIDE_STEP / seconds) + 0.5), TI_WIDTH_LATE - 1);
+
+    if (!vc->widthLateSet) {
+        for (int k = 0; k < TI_WIDTH_LATE; k++) {
+            vc->widthLate[k] = lfo;
+        }
+
+        vc->widthLateSet = true;
+    }
+    memmove(&vc->widthLate[1], &vc->widthLate[0], (TI_WIDTH_LATE - 1) * sizeof(vc->widthLate[0]));
+    vc->widthLate[0] = lfo;
+    return vc->widthLate[late];
 }
 
 // notes §12c: LFO 1's Filter Gain - its depth from a nine-point table, the LFO moved to 0..1 (turned over for a
@@ -2288,9 +2602,9 @@ static void env_shape_mod(const uint8_t * base, const double * mod, int first, d
 static const struct {
     uint8_t dst, page, at;
 } kFxDst[] = {
-    { 62, 0, 105}, { 63, 0, 106}, {            64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, { 67, 0, 113}, {kDstDelayTime, 0, 114}, { 69, 0, 115},
-    { 70, 0, 116}, { 71, 0, 117}, {kDstDelayColor, 0, 119}, {95, 1, 101}, {102, 1,  85}, {103, 1,  86}, {          104, 1,  87}, {105, 1,  88},
-    {106, 1,  89}, {117, 1,  92}, {           118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {109, 2,   5}, {          110, 2,   6}, {111, 2,   7},
+    { 62, 0, 105}, { 63, 0, 106}, {            64, 0, 107}, {65, 0, 108}, { 66, 0, 109}, {kDstDelaySend, 0, 113}, {kDstDelayTime, 0, 114}, { 69, 0, 115},
+    { 70, 0, 116}, { 71, 0, 117}, {kDstDelayColor, 0, 119}, {95, 1, 101}, {102, 1,  85}, {          103, 1,  86}, {          104, 1,  87}, {105, 1,  88},
+    {106, 1,  89}, {117, 1,  92}, {           118, 1,  93}, {72, 2,   2}, {108, 2,   4}, {          109, 2,   5}, {          110, 2,   6}, {111, 2,   7},
     { 96, 2,  21}, { 78, 2,  25}, {            79, 2,  23}, {81, 2,  24},
 };
 
@@ -2379,7 +2693,8 @@ static void input_voices(tTiVoices * v, const tTiSound * s) {
             bool glide = v->glideNow, legato = v->legatoNow;
 
             v->glideNow  = v->legatoNow = false;
-            start_voice(v, vc, INPUT_NOTE, 1.0f, 0.0, 0.0, place, 0.0, false, 0, true);
+            v->pairOwn   = false;
+            start_voice(v, vc, INPUT_NOTE, 1.0f, 0.0, 0.0, place, 0.0, true);
             v->glideNow  = glide;
             v->legatoNow = legato;
         }
@@ -2488,13 +2803,13 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
     // notes §4: per voice every sub-block, because every voice's keyfollow, envelopes and modulation differ
     for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
-        uint32_t      n         = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
-        double        cutoff    = smooth_advance(&v->cutoff, n);
-        double        res       = smooth_advance(&v->resonance, n);
-        double        cutoff2   = smooth_advance(&v->cutoff2, n);
-        double        res2      = smooth_advance(&v->resonance2, n);
-        double        balance   = smooth_advance(&v->balance, n);
-        double        seconds   = n / v->rate;
+        uint32_t      length    = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
+        double        cutoff    = smooth_advance(&v->cutoff, length);
+        double        res       = smooth_advance(&v->resonance, length);
+        double        cutoff2   = smooth_advance(&v->cutoff2, length);
+        double        res2      = smooth_advance(&v->resonance2, length);
+        double        balance   = smooth_advance(&v->balance, length);
+        double        blockTime = length / v->rate;
         double        none[kDstCount];
         double        mono[3];
         bool          isMono[3] = {lfo_is_mono(s, 0), lfo_is_mono(s, 1), lfo_is_mono(s, 2)};
@@ -2507,11 +2822,12 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             lfo_shape(v, s, l, -1, none, &shape);
             shape.envMode  = false;
 
-            if (v->monoSync[l] && lfo_clocked(s, l)) {   // notes §20a
+            if (v->monoSync[l]) {   // notes §20: clocked or not, as a voice's own
                 v->monoLfo[l].phase = free_phase(v, s, l, shape.rateHz);
             }
             v->monoSync[l] = v->monoSync[l] && (v->seconds < v->loaded);
-            mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, seconds);
+            lfo_follow_clock(v, s, l, &shape, &v->monoLfo[l], &v->monoClock[l]);
+            mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, blockTime);
         }
 
         uint64_t      newest    = 0u;
@@ -2522,30 +2838,58 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
         input_voices(v, s);
 
         for (uint32_t i = 0; i < (TI_MAX_VOICES + TI_INPUT_VOICES); i++) {
-            tTiVoice * vc        = &v->voice[i];
+            tTiVoice *    vc       = &v->voice[i];
 
             if (!vc->active || (still && !vc->steady)) {   // notes §44b: Static plays its own pair and none of the keys'
                 continue;
             }
-            double     lfo[3]    = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
-            double     mod[kDstCount];
 
-            double     fade3     = (s->b[13] > 0) ? fmin(fmax(vc->lfo3Fade, 0.0), 1.0) : 1.0; // notes §37a
+            if (vc->wait >= length) {   // notes §13c
+                vc->wait -= length;
+                continue;
+            }
+            uint32_t      late     = vc->wait;
+            uint32_t      n        = length - late;
+            double        seconds  = n / v->rate;
+
+            const float * heard[2] = {in[0] + late, in[1] + late};
+
+            vc->wait = 0u;
+            double        lfo[3]   = {vc->lfo[0].value, vc->lfo[1].value, vc->lfo[2].value};
+            double        mod[kDstCount];
+
+            double        fade3    = (s->b[13] > 0) ? fmin(fmax(vc->lfo3Fade, 0.0), 1.0) : 1.0; // notes §37a
 
             for (int l = 0; l < 3; l++) {
                 lfo[l] = isMono[l] ? mono[l] : lfo[l];
             }
 
-            lfo[2]             *= fade3;
-            voice_mods(v, s, vc, lfo, mod);
+            lfo[2]  *= fade3;
+            voice_mods(v, s, vc, lfo, false, mod);
 
-            double     lfo1Ahead = lfo[0];   // notes §7b: LFO 1's fixed pitch routes read it an update ahead
+            if (!vc->lfoStarted) {   // notes §38a: a new note's LFOs find one another's first values, not silence
+                for (int l = 0; l < 3; l++) {
+                    if (!isMono[l]) {
+                        tTiLfoShape shape;
+                        tTiLfo      first = vc->lfo[l];
+
+                        lfo_shape(v, s, l, vc->note, mod, &shape);
+                        lfo[l] = ti_lfo_tick(&first, &shape, 0.0) * ((l == 2) ? fade3 : 1.0);
+                    }
+                }
+
+                voice_mods(v, s, vc, lfo, false, mod);
+                vc->lfoStarted = true;
+            }
+            double lfo1Ahead = lfo[0];       // notes §7b: LFO 1's fixed pitch routes read it an update ahead
 
             for (int l = 0; l < 3; l++) {
                 if (!isMono[l]) {
                     tTiLfoShape shape;
 
                     lfo_shape(v, s, l, vc->note, mod, &shape);
+
+                    lfo_follow_clock(v, s, l, &shape, &vc->lfo[l], &vc->lfoClock[l]);
                     lfo[l] = ti_lfo_tick(&vc->lfo[l], &shape, seconds);
 
                     if (l == 0) {
@@ -2556,23 +2900,26 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                 }
             }
 
-            lfo[2]             *= isMono[2] ? 1.0 : fade3; // a Mono LFO 3 took its fade above
-            vc->lfo3Fade        = fmin(vc->lfo3Fade + (lfo3_fade_rate(s) * seconds), 1.0);
-            voice_mods(v, s, vc, lfo, mod);                // notes §38: the matrix and the assigns read this block's LFOs, as the fixed routes do
+            lfo[2]            *= isMono[2] ? 1.0 : fade3;  // a Mono LFO 3 took its fade above
+            vc->lfo3Fade       = fmin(vc->lfo3Fade + (lfo3_fade_rate(s) * seconds), 1.0);
+            voice_mods(v, s, vc, lfo, false, mod);         // notes §38: the matrix and the assigns read this block's LFOs, as the fixed routes do
 
             // the fixed routes
-            vc->pitchFixed[0]   = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1])));   // notes §7b: after the table
-            vc->pitchFixed[1]   = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[75], mod[kDstLfo1Pitch2])));
-            mod[kDstLfo1Width] += lfo[0] * bipolar(s->a[76]);
-            vc->filtGainTo      = filter_gain(modded(s->a[78], mod[kDstLfo1Gain]), lfo[0], s->a[69] != 0);
-            mod[kDstRes1]      += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
-            mod[kDstRes2]      += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
-            mod[kDstLfo2Shape] += 0.5 * lfo[1] * bipolar(s->a[86]);
-            mod[kDstLfo2Fm]    += 0.5 * lfo[1] * curve9(kOffsetCurve, s->a[87]);                       // notes §14b: in depth units
-            vc->lfoFmRaw        = 0.5 * lfo[1];                                                        // for FM Mode 0 on a Wavetable Osc 2 (notes §14a)
+            vc->pitchFixed[0]  = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[74], mod[kDstLfo1Pitch1]))); // notes §7b: after the table
+            vc->pitchFixed[1]  = lfo1Ahead * lfo_pitch_amount(pitch_amount_byte(dial_moved(s->a[75], mod[kDstLfo1Pitch2])));
+            mod[kDstLfo1Width] = width_lfo(vc, lfo[0], seconds) * moved_amount(s->a[76], mod[kDstLfo1Width]);                // notes §22: the matrix moves these amounts, not what they reach
+            vc->filtGainTo     = filter_gain(modded(s->a[78], mod[kDstLfo1Gain]), lfo[0], s->a[69] != 0);
+            mod[kDstRes1]     += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
+            mod[kDstRes2]     += 0.5 * lfo[0] * curve9(kOffsetCurve, modded(s->a[77], mod[kDstLfo1Res]));
+            mod[kDstLfo2Shape] = 0.5 * lfo[1] * moved_amount(s->a[86], mod[kDstLfo2Shape]);
+            vc->lfoFmDial      = modded(s->a[87], mod[kDstLfo2Fm]);
+            mod[kDstLfo2Fm]    = 0.5 * lfo[1] * curve9(kOffsetCurve, vc->lfoFmDial);                   // notes §14b: in depth units
+            vc->lfoFmRaw       = 0.5 * lfo[1];                                                         // for FM Mode 0 on a Wavetable Osc 2 (notes §14a)
             double lfoCut1 = 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[88], mod[kDstLfo2Cut1])); // notes §12: Filter 1's alone, not carried by the link
-            mod[kDstCutoff2]   += 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[89], mod[kDstLfo2Cut2]));
-            mod[kDstPan]       += 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[90], mod[kDstLfo2Pan]));
+            double lfoCut2 = 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[89], mod[kDstLfo2Cut2])); // notes §11: after Cutoff 2's own curve
+            mod[kDstPan]      += 0.5 * lfo[1] * curve9(kOffsetCurve, modded(s->a[90], mod[kDstLfo2Pan]));
+
+            vc->lfo3Width[0]   = vc->lfo3Width[1] = 0.0;
 
             if (s->b[11] < 7) {
                 static const int kPitch[7][3] = {{kDstPitch1,          0, 0}, {kDstPitch1, kDstPitch2, 0}, {kDstPitch2, 0, 0}, {kDstWidth1, 0, 0},
@@ -2584,23 +2931,22 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                     int dst = kPitch[s->b[11]][k];
 
                     if ((dst == kDstPitch1) || (dst == kDstPitch2)) {
-                        vc->pitchFixed[dst == kDstPitch2] += amount;   // notes §7b: in semitones, after the table like LFO 1's
+                        vc->pitchFixed[dst == kDstPitch2] += amount;                               // notes §7b: in semitones, after the table like LFO 1's
                     } else if (dst != 0) {
-                        mod[dst] += amount;
+                        vc->lfo3Width[dst == kDstWidth2] = (dst == kDstWidth2) ? -amount : amount; // notes §23: the two pulses opposite ways
                     }
                 }
             }
 
             if (vc->started >= newest) {
                 newest = vc->started;
-                memcpy(v->fxMod, mod, sizeof(v->fxMod));
+                voice_mods(v, s, vc, lfo, true, v->fxMod);
                 memcpy(v->lfoNow, lfo, sizeof(v->lfoNow));
             }
             // the pitch glide
             glide_advance(vc, s->a[5] + (MOD_DEPTH * mod[kDstPortamento]), (double)n / v->rate);
 
             // notes §6: the filters, each from its own controls for this voice
-            // notes §26: the filters take the envelope as it will stand at the end of the block
             tTiEnvShape  fenv;
 
             env_shape_mod(&s->a[54], mod, kDstFAttack, v->rate, v->fixedPoint, false, &fenv);
@@ -2608,10 +2954,11 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
             if (follower_on(s)) {   // tiEnvelope notes §8
                 env_shape_mod(&s->a[54], mod, kDstFAttack, v->rate, true, false, &fenv);
-                ahead.level = ti_env_follow(&vc->filterEnv, &vc->follower, &fenv, in[input_side(s->b[38] - 1, vc)], n, !v->antiAlias);
+                ahead.level = ti_env_follow(&vc->filterEnv, &vc->follower, &fenv, heard[input_side(s->b[38] - 1, vc)], n, !v->antiAlias);
             }
+            uint32_t     reach   = (n / 2u) + (uint32_t)lround(FILTER_ENV_LEAD * v->rate);   // notes §26
 
-            for (uint32_t k = 0; (k < n) && !follower_on(s); k++) {
+            for (uint32_t k = 0; (k < reach) && !follower_on(s); k++) {
                 (void)ti_env_next(&ahead, &fenv);
             }
 
@@ -2624,13 +2971,15 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
             double       amt2    = sign2 * ti_env_amount(s->a[45] + (MOD_DEPTH * mod[kDstEnvAmt2])) * velocity_scale(s->b[55], vel) * env;
             double       key1    = keyAmt * ((double)s->a[46] - 64.0) / 63.0;
             double       key2    = keyAmt * ((double)s->a[47] - 64.0) / 63.0;
-            double       base1   = fmax(cutoff + (MOD_DEPTH * mod[kDstCutoff1]), 0.0);                                                                // notes §11: the dial and its matrix stop at 0 before the rest
+            double       base1   = clamp(cutoff + (MOD_DEPTH * mod[kDstCutoff1]), 0.0, CUTOFF_DIAL_TOP);                                // notes §11: the dial and its matrix stop at 0 before the rest
             double       c1      = base1 + (MOD_DEPTH * lfoCut1) + amt1 + key1;
-            double       c2      = (s->b[32] != 0) ? (base1 + (128.0 * curve9(kOffsetCurve, cutoff2)) + (MOD_DEPTH * mod[kDstCutoff2]) + amt2 + key2) // notes §6
-                                            : (fmax(cutoff2 + (MOD_DEPTH * mod[kDstCutoff2]), 0.0) + amt2 + key2);
+            double       base2   = (s->b[32] != 0) ? (base1 + (128.0 * curve9(kOffsetCurve, cutoff2 + (MOD_DEPTH * mod[kDstCutoff2])))) // notes §6, §11
+                                                   : (cutoff2 + (MOD_DEPTH * mod[kDstCutoff2]));
+            double       c2      = clamp(base2, (s->b[32] != 0) ? -CUTOFF_DIAL_TOP : 0.0, CUTOFF_DIAL_TOP) + (MOD_DEPTH * lfoCut2) + amt2 + key2;
             double       r1      = res + (MOD_DEPTH * mod[kDstRes1]) + (128.0 * curve9(kOffsetCurve, s->b[56]) * vel);
             double       r2      = res2 + (MOD_DEPTH * mod[kDstRes2]) + (128.0 * curve9(kOffsetCurve, s->b[57]) * vel);
-            double       drive   = fmax(0.0, ((double)modded(s->a[36], mod[kDstOscVolume]) - 64.0) / 64.0);   // notes §22a: the matrix moves the drive too
+            double       volume  = (double)modded(s->a[36], mod[kDstOscVolume]);
+            double       drive   = ((volume >= 64.0) || (s->a[49] == 9) || (s->a[49] == 10)) ? ((volume - 64.0) / 64.0) : 0.0;   // notes §22a: the matrix moves the drive too
             tTiFilterSet set;
 
             double       floor   = -12.8 * log2(46875.0 / v->rate);  // notes §11: the control stops at 0 after the rate's shift, a little below the dial's 0
@@ -2669,7 +3018,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
                 gains[2] = 0.0;
                 gains[3] = 0.0;
             }
-            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done, right + done, n, gains, in);
+            render_voice(v, s, vc, &set, &amp, &fenv, &e3, &e4, mod, left + done + late, right + done + late, n, gains, heard);
         }
     }
 
@@ -2710,7 +3059,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     }
 
     v->effects.delayColour   = dial_moved(s->a[119], v->fxMod[kDstDelayColor]); // notes §22b
-    v->effects.delaySendDial = s->a[113];
+    v->effects.delaySendDial = dial_moved(s->a[113], v->fxMod[kDstDelaySend]);  // tiEffects notes §8
     v->effects.delayTime     = dial_moved(s->a[114], v->fxMod[kDstDelayTime]);  // notes §22c
 #ifdef TI_STATE_DUMP
     static float dryL[8192], dryR[8192];
@@ -2732,8 +3081,8 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     if ((heard > FX_QUIET) || (v->fxQuietFrames < FX_SLEEP_FRAMES)) {   // notes §41
         float made = 0.0f;
 
-        v->effects.past  = v->effects.fromVolume && !v->atomizer.running;                                                                                   // notes §45: with no slice playing the input goes past the effects
-        ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(fmax(s->a[91] + (MOD_DEPTH * v->fxMod[kDstVolume]), 1.0)), left, right, frames);   // notes §7
+        v->effects.past  = v->effects.fromVolume && !v->atomizer.running;                                                                     // notes §45: with no slice playing the input goes past the effects
+        ti_effects_render(&v->effects, fx.a, fx.b, fx.c, ti_patch_volume(dial_moved(s->a[91], v->fxMod[kDstVolume])), left, right, frames);   // notes §7
 
         for (uint32_t f = 0; f < frames; f++) {
             made = fmaxf(made, fmaxf(fabsf(left[f]), fabsf(right[f])));

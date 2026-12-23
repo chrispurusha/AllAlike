@@ -116,7 +116,7 @@ static double length_ratio(int type, double increment) {   // notes §3: the bor
     return pow(2.0, (((key - kKeyShift[type]) * 256) - kBorePitch[type][key]) / 3072.0);
 }
 
-tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * s, double increment, double held, const tProphBrassOscMods * m, int32_t noiseLpf) {
+tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * s, double increment, double held, const tProphBrassOscMods * m, int32_t noiseLpf, bool gate) {
     tProphBrassOscWords w        = {0};
     int                 t        = type_of(s);
     double              key      = key_of(held);
@@ -139,8 +139,9 @@ tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProph
     w.lip         = word(lip);
     w.bellFilter  = s->bellType ? (int32_t)round(MUTE_FLOOR + ((MUTE_TOP - MUTE_FLOOR) * level(s->bellTone))) : word(TONE_TOP * level(s->bellTone));
     w.bellDamping = word(-1.0 + (DAMPING_SPAN * level(s->bellResonance)));
-    w.bellTap     = s->bellType ? 0x6A000000 : 0x69000000;   // notes §5: the bell filter's band-pass, or its high-pass
+    w.bellTap     = s->bellType ? 0x6A000000 : 0x69000000; // notes §5: the bell filter's band-pass, or its high-pass
     w.noiseLpf    = noiseLpf;
+    w.gate        = gate ? ONE : 0;                        // notes §6
     memcpy(w.type, kTypeWords[t], sizeof(w.type));
     return w;
 }
@@ -161,6 +162,7 @@ double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w) 
     c[0x67]    = w->bellDamping;
     c[0x6C]    = w->bellTap;
     c[0x12]    = w->noiseLpf;
+    c[0x49]    = w->gate;
 
     for (int i = 0; i < 8; i++) {
         c[kTypeAt[i]] = w->type[i];
@@ -175,15 +177,14 @@ void proph_brass_osc_start(tProphBrassOsc * o, const tProphBrassOscSound * s, do
     if ((o->ratio <= 0.0) || (fabs(ratio / o->ratio - 1.0) > ZONE_JUMP)) {   // notes §3: another partial, the other line
         o->dsp.c[0x43] = o->dsp.c[0x43] ? 0 : ONE;
     }
-    o->ratio       = ratio;
-    o->dsp.c[0x49] = ONE;
+    o->ratio = ratio;
 }
 
 void proph_brass_rest_set(tProphBrassRest * r, const tProphBrassOscSound * s, double increment, double restEg) {
     int                 t    = type_of(s);
     tProphBrassOscMods  none = {0};
     tProphBrassOsc      o    = {.ratio = length_ratio(t, increment)};
-    tProphBrassOscWords w    = proph_brass_osc_words(&o, s, increment, increment, &none, ONE);
+    tProphBrassOscWords w    = proph_brass_osc_words(&o, s, increment, increment, &none, ONE, false);
 
     w.lipGain          = word(kLipGain[t] * clampd(restEg, 0.0, 1.0)); // notes §6
     w.breath           = REST_BREATH;
@@ -192,7 +193,6 @@ void proph_brass_rest_set(tProphBrassRest * r, const tProphBrassOscSound * s, do
         return;
     }
     proph_brass_osc_reset(&r->osc);
-    r->osc.dsp.c[0x49] = 0;
     r->osc.dsp.c[0x43] = 0;
     r->words           = w;
     r->left            = REST_FRAMES;

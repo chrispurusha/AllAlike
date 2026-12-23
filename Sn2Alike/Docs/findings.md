@@ -123,3 +123,13 @@ compiler reloaded the registers after every memory write. Choosing the step by r
 (sn2Twin notes §2a) took a 17-voice, 20-second render from 6.22 s to 3.17 s. The output is byte-identical: 51
 programs of a full bank, FIXED, as six-note chords. -O3 bought nothing and link-time optimisation about 5%; neither is
 used.
+
+## 2026-12-23 - Scored on a phrase, not only a held note
+A phrase of overlapping, repeated and short notes, all 1424 programs, chance settled first (the LFOs keyed). Mean distance
+over octave bands and time windows.
+- FLOAT against FIXED: 90% of programs within 8.1 dB -> 1.4, more than 3 dB apart 237 -> 38; with the LFOs keyed 14.
+- A held note: level more than 3 dB apart 21 -> 6 programs, tone 36 -> 20.
+- Against the reference, voices only, four sets of 95 programs, best of three takes: median 0.8-0.9 dB, 90% within 1.6-2.2,
+  half the programs within 0.4 dB in level. FIXED and FLOAT score alike.
+- What was found: sn2Voices notes §30-§36, sn2Twin notes §10, §16 and §17, sn2Osc notes §2 and §5, sn2Filter notes §9.
+- 44.1, 48, 88.2 and 96 kHz, both Maths, Anti-alias on and off, blocks of 17 to 1024: no bad samples, sanitisers clean.

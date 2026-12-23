@@ -170,13 +170,13 @@ static double lfo_wave(int shape, double phase, double held) {
             return (0.69 * sin(p)) + (0.138 * sin(2.0 * p)) + (0.483 * sin(3.0 * p));   // voices notes §49
 
         case 0:
-            return (p > 0.0) ? 1.0 : -1.0;
+            return (p < 0.0) ? 1.0 : -1.0;   // voices notes §21: from a key it starts high
 
         case 1:
             return -p;
 
         case 2:
-            return (2.0 * fabs(p)) - 1.0;
+            return 1.0 - (2.0 * fabs(p));    // voices notes §21: from a key it rises from its bottom
 
         default:
             return held;
@@ -1097,8 +1097,9 @@ static double osc2_noise(tNl3Voice * vc, const tNl3OscSound * os, double increme
 // osc notes §22: synched noise - four sub-steps a sample, each moving a phase on a quarter of the increment; the
 // generator steps every eight sub-steps and restarts at the seed whenever the phase wraps (once a cycle); the four
 // sub-samples averaged, then halved with the last output
-static double sync_noise(tNl3Voice * vc, int o, const tNl3OscSound * os, double increment) {
-    double sum = 0.0;
+static double sync_noise(tNl3Voice * vc, int o, const tNl3OscSound * os, double increment, double shift) {
+    double   sum  = 0.0;
+    uint32_t seed = (uint32_t)synthlib_word(fmin(1.0, fmax(0.0, synthlib_word_value((tSynthLibWord)os->syncSeed) + shift))) & 0x780000u;   // osc notes §22
 
     for (int k = 0; k < 4; k++) {
         bool wrapped;
@@ -1109,12 +1110,12 @@ static double sync_noise(tNl3Voice * vc, int o, const tNl3OscSound * os, double 
         vc->snCount[o]  = wrapped ? 0u : ((vc->snCount[o] + 1u) & 7u);
 
         if (vc->snCount[o] == 0u) {
-            vc->snState[o] = wrapped ? os->syncSeed : (((vc->snState[o] * NOISE_LCG_MUL) + NOISE_LCG_ADD) & 0xFFFFFFu);
+            vc->snState[o] = wrapped ? seed : (((vc->snState[o] * NOISE_LCG_MUL) + NOISE_LCG_ADD) & 0xFFFFFFu);
         }
         sum            += synthlib_word_value((tSynthLibWord)((int32_t)(vc->snState[o] << 8) >> 8));
     }
 
-    double out = 0.5 * (vc->snOut[o] + vc->snAvg[o]);
+    double   out  = 0.5 * (vc->snOut[o] + vc->snAvg[o]);
 
     vc->snAvg[o] = 0.25 * sum;
     vc->snOut[o] = out;
@@ -1212,11 +1213,15 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
         bool                 multiOn    = vs->filterMulti && (vs->filter2Type <= 5);                                              // filter notes §15-16, §20
         tNl3FilterMode       fmode      = multiOn ? kMultiModes[vs->filter2Type]
                                                  : nl3_filter_mode(vs->filterType, vs->filterSlope);
-        double               cut1       = nl3_filter_knob(cutoff) + vc->morphCut + moved;  // filter notes §4
-        double               cut2       = nl3_filter_knob(vs->cutoff2) + (vs->filter2Env ? moved : (((double)vc->note + vs->keyShift - TRACK_PIVOT) * vs->tracking));
+        bool                 width2     = multiOn && (vs->filter2Type >= 4);   // filter notes §15-16: in Peak and Notch Freq 2 is the width, which neither the keyboard nor the envelope moves
+        double               moved2     = width2 ? 0.0 : (vs->filter2Env ? moved : (((double)vc->note + vs->keyShift - TRACK_PIVOT) * vs->tracking));
 
         // voices notes §39: what the LFOs and Mod Env send to Filter 2 alone (with Filter 2 Env on, "both" is in moved already)
-        cut2          += lfoCut2 + ((vs->filter2Env && (vs->env[1].amount != 0.0)) ? 0.0 : (modEnv * vs->modEnvCutoff2));
+        moved2        += lfoCut2 + ((vs->filter2Env && (vs->env[1].amount != 0.0)) ? 0.0 : (modEnv * vs->modEnvCutoff2));
+
+        double               cut1       = nl3_filter_word(cutoff + vc->morphCut, moved);   // filter notes §4
+        double               cut2       = width2 ? (vs->cutoff2 + moved2) : nl3_filter_word(vs->cutoff2, moved2);
+
         // filter notes §18: Osc Mod FILT, Osc 2 times d^3 / 2 onto the cutoff word, every sample
         double               filtD      = (vs->oscModType == 2) ? ((fmAmount >= 127.0) ? 1.0 : (fmAmount / 128.0)) : 0.0;
         double               filtDepth  = 0.5 * filtD * filtD * filtD;
@@ -1262,8 +1267,9 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
 
             for (int o = 0; o < NL3_OSCS; o++) {
                 const tNl3OscSound * os   = &vs->osc[o];
-                tSynthLibWord        incW = syncWord[o];        // the increment it sounds at (osc notes §13)
+                tSynthLibWord        incW = syncWord[o];                                                                        // the increment it sounds at (osc notes §13)
                 double               inc  = syncInc[o];
+                double               form = os->sync ? 0.0 : fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o])); // osc notes §13a: in sync mode Shape moves the pitch alone
 
                 // osc notes §17: Osc Mod FM adds Osc 2's last output to Osc 1's increment, DFM its last change
                 if ((o == 0) && (fmDepth > 0.0)) {
@@ -1276,7 +1282,7 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                 }
 
                 if (os->syncNoise) {                   // osc notes §22
-                    wave[o] = sync_noise(vc, o, os, vc->increment[o]);
+                    wave[o] = sync_noise(vc, o, os, vc->increment[o], width[o] - os->width);
                 } else if (os->noise2) {               // osc notes §20
                     wave[o] = osc2_noise(vc, os, inc, fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o])));
                 } else if (os->dualSine) {             // osc notes §19
@@ -1284,46 +1290,41 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                 } else if (os->noise) {                // osc notes §15
                     wave[o] = osc_noise(vc, o, fmin(127.0, fmax(0.0, width[o] * 128.0)));
                 } else if (os->shape == eNl3OscSine) { // osc notes §10, §12
-                    double shape = fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o]));
-
                     if (v->fixedPoint) {
                         tSynthLibWord p   = advance_word(vc, o, os, incrementWord[o], incW);
                         tSynthLibWord out = nl3_sine_fixed(p);
 
-                        p            = nl3_sine_feedback_fixed(p, synthlib_word(shape), synthlib_word(vc->sineLast[o]), out);
+                        p            = nl3_sine_feedback_fixed(p, synthlib_word(form), synthlib_word(vc->sineLast[o]), out);
                         vc->phase[o] = synthlib_word_value(p);
                         wave[o]      = synthlib_word_value(out);
                     } else {
                         vc->phase[o] = advance(vc, o, os, vc->increment[o], inc);
                         wave[o]      = nl3_sine(vc->phase[o]);
-                        vc->phase[o] = nl3_sine_feedback(vc->phase[o], shape, vc->sineLast[o], wave[o]);
+                        vc->phase[o] = nl3_sine_feedback(vc->phase[o], form, vc->sineLast[o], wave[o]);
                     }
                     vc->sineLast[o] = wave[o];
                 } else if (os->shape == eNl3OscSquare) {   // osc notes §11
-                    double w = fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o]));
-
                     if (v->fixedPoint && !v->clean) {
                         tSynthLibWord p = advance_word(vc, o, os, incrementWord[o], incW);
 
                         vc->phase[o] = synthlib_word_value(p);
-                        wave[o]      = synthlib_word_value(nl3_pulse_fixed(&v->steps, p, incW, synthlib_word(w)));
+                        wave[o]      = synthlib_word_value(nl3_pulse_fixed(&v->steps, p, incW, synthlib_word(form)));
                     } else {
                         vc->phase[o] = advance(vc, o, os, vc->increment[o], inc);
-                        wave[o]      = nl3_pulse(&v->steps, vc->phase[o], inc, w, v->clean);
+                        wave[o]      = nl3_pulse(&v->steps, vc->phase[o], inc, form, v->clean);
                     }
                 } else if ((os->shape == eNl3OscSaw) || (os->shape == eNl3OscTriangle)) {
                     // osc notes §5-7, §9: the saw and the triangle take their phase advanced
-                    bool   tri = os->shape == eNl3OscTriangle;
-                    double w   = fmin(synthlib_word_value(SYNTHLIB_WORD_MAX), fmax(0.0, width[o]));   // osc notes §24: the Saw has no Shape
+                    bool tri = os->shape == eNl3OscTriangle;   // osc notes §24: the Saw has no Shape
 
                     if (v->fixedPoint && !v->clean) {
                         tSynthLibWord p = advance_word(vc, o, os, incrementWord[o], incW);
 
                         vc->phase[o] = synthlib_word_value(p);
-                        wave[o]      = synthlib_word_value(tri ? nl3_triangle_fixed(&v->steps, p, incW, synthlib_word(w)) : nl3_saw_fixed(&v->steps, p, incW));
+                        wave[o]      = synthlib_word_value(tri ? nl3_triangle_fixed(&v->steps, p, incW, synthlib_word(form)) : nl3_saw_fixed(&v->steps, p, incW));
                     } else {
                         vc->phase[o] = advance(vc, o, os, vc->increment[o], inc);
-                        wave[o]      = tri ? nl3_triangle(&v->steps, vc->phase[o], inc, w) : nl3_saw(&v->steps, vc->phase[o], inc, v->clean);
+                        wave[o]      = tri ? nl3_triangle(&v->steps, vc->phase[o], inc, form) : nl3_saw(&v->steps, vc->phase[o], inc, v->clean);
                     }
                 } else {
                     wave[o]      = nl3_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], fmin(2.0, fmax(0.0, width[o])));
@@ -1337,6 +1338,9 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
                     double fade      = (hiddenInc > 0.0) ? fmin(1.0, fabs(vc->syncPhase[o]) / (4.0 * hiddenInc)) : 1.0;
                     double now       = wave[o];
 
+                    if (os->shape == eNl3OscSine) {   // osc notes §13: the Sine under a whole-cycle window instead
+                        fade = fmin(1.0, 0.5 + nl3_sine(vc->syncPhase[o]));
+                    }
                     wave[o]         = fade * vc->syncLast[o];
                     vc->syncLast[o] = now;
                 }
@@ -1366,14 +1370,17 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
             vc->fmLast[1]        = vc->fmLast[0];                                  // osc notes §17
             vc->fmLast[0]        = vs->osc[1].dualSine ? vc->dualMod[1] : wave[1]; // osc notes §19: a Dual Sine hands Osc Mod its own signal
 
-            if (filtDepth > 0.0) {   // filter notes §18: from Osc 2's last sample, as the instrument's next coefficients take it
-                double offset = filtDepth * vc->fmLast[1];
+            if (filtDepth > 0.0) {   // filter notes §18: every second sample, from Osc 2's last
+                vc->filtHold   = !vc->filtHold;
+                vc->filtOffset = vc->filtHold ? (filtDepth * vc->fmLast[1]) : vc->filtOffset;
 
-                if (multiOn) {
-                    nl3_filter_coeffs_multi(fmode, cut1, cut2, voiceRes, offset, &coeffs);
-                } else {
-                    nl3_filter_coeffs(fmode, cut1, voiceRes, offset, &coeffs);
-                    coeffs.dist = vs->filterDist;
+                if (vc->filtHold || (f == 0)) {
+                    if (multiOn) {
+                        nl3_filter_coeffs_multi(fmode, cut1, cut2, voiceRes, vc->filtOffset, &coeffs);
+                    } else {
+                        nl3_filter_coeffs(fmode, cut1, voiceRes, vc->filtOffset, &coeffs);
+                        coeffs.dist = vs->filterDist;
+                    }
                 }
             }
             double x   = drive(mix * DRIVE_IN, driveW) * FILTER_IN;

@@ -25,7 +25,11 @@ silent between steps).
 The clock runs at 96 ticks a quarter note from the host's tempo. Arp Clock sets a step's ticks: 1/16 is 24, from 3
 (1/128) to 192 (1/2), triplets and dotted values between. A step's duration is cut to whole ticks (with a margin of
 1/64 tick, so a third of a step lands on 8 and 3.2 steps on 76, as on the instrument).
-Swing works on pairs of steps: the first takes (64 + Swing / 4) / 128 of the pair - 50% at 0, 74.8% at 127.
+Swing works on pairs of steps: the first takes (64 + Swing / 4) / 128 of the pair - 50% at 0, 74.8% at 127 - and the
+step starts on the nearest whole tick of the instrument's own clock, 48 a quarter note, so at 1/16 Swing moves in jumps
+of a twelfth of a step. With Swing below 4 it is each step's duration that is cut to those ticks instead: a dotted 1/32
+runs at 4 ticks, not 4.5, and 1/128 at 1. Every clock value tried, at Swing 0, 20 and 90, matches the reference's step
+times to the millisecond (2026-12-23).
 
 ## 3. Note length and velocity
 A note sounds for its step's length times Note Length / 64, in whole ticks and at least one - half its length at 32,

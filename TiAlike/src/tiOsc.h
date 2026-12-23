@@ -35,21 +35,45 @@ double ti_osc_wave(int wave, double phase, double increment);
 // notes §1: the classic oscillator. shape 0..127 runs wave > saw > pulse, width 0..127
 double ti_osc_classic(int wave, double shape, double width, double phase, double increment);
 
+typedef enum {
+    eTiFmRaised,
+    eTiFmTriangle,
+    eTiFmValue,
+    eTiFmWave
+} tTiFmShape;
+
+// notes §9c: what Osc 2 takes from its voice for one sample
+typedef struct {
+    double     phase;       // where it starts
+    double     clockStep;   // of its own points, for each of Osc 1's
+    double     phaseStep;   // a point, without FM
+    double     swing;       // FM: how far the step moves, as a share of itself
+    tTiFmShape fm;
+    double     modulator;   // for eTiFmValue
+    int        wave;        // for eTiFmWave: Osc 1's
+    double     shape;
+} tTiOscSecond;
+
 // notes §9: the classic oscillator with Anti-alias off - the instrument's own points, filter and interpolation
 typedef struct {
-    double point[5];                                    // the newest point first
-    double out[2];                                      // the filter's last two outputs, older first
-    double place;                                       // points into the cycle, last pass
-    int    points;                                      // per cycle, frozen while a cycle plays
-    double ratio;                                       // synced: the slave's frequency over the master's, whose phase drives it; 0 when free
-    bool   synced;                                      // notes §9: made on the master's points (the ratio may be negative under FM)
-    double master, masterInc, slave, slaveInc, restart; // notes §9: synced, both phases at the sample's start and their steps
-    double subPoint[5];                                 // notes §9: the sub square on the same points, flipping at each wrap
-    double subOut[2];
-    double subSign;
-    double taken;                                       // notes §9a: the place the newest point was given
-    bool   takenSet;
-    bool   started;
+    double       point[5];                                    // the newest point first
+    double       out[2];                                      // the filter's last two outputs, older first
+    double       place;                                       // points into the cycle, last pass
+    int          points;                                      // per cycle, frozen while a cycle plays
+    double       ratio;                                       // synced: the slave's frequency over the master's, whose phase drives it; 0 when free
+    bool         synced;                                      // notes §9: made on the master's points (the ratio may be negative under FM)
+    bool         second;                                      // notes §9c: Osc 2 beside Osc 1, on its points
+    bool         turned;                                      // notes §9c: Osc 2 has begun a new cycle since this was last cleared
+    tTiOscSecond next;
+    double       clock;                                       // notes §9c: Osc 2's own, 0..1 to its next point
+    double       ownPoint, ownBefore;                         // notes §9c: its last two points
+    double       master, masterInc, slave, slaveInc, restart; // notes §9: synced, both phases at the sample's start and their steps
+    double       subPoint[5];                                 // notes §9: the sub square on the same points, flipping at each wrap
+    double       subOut[2];
+    double       subSign;
+    double       taken;                                 // notes §9a: the place the newest point was given
+    bool         takenSet;
+    bool         started;
 } tTiOscPoints;
 
 int ti_osc_points_per_cycle(double frequency, double rate);
@@ -57,6 +81,13 @@ double ti_osc_classic_points(tTiOscPoints * g, int points, int wave, double shap
 // notes §9: Osc 2 synced to Osc 1, made on Osc 1's points; Osc 1's phase and increment, then Osc 2's
 double ti_osc_classic_points_synced(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, double slavePhase, double slaveIncrement, double restart);
 // notes §9: the sub square made on the same points as the last call, -1..1
+// notes §9d: a Classic Osc 1 as FM Mode 2 reads it, the saw at `saw` and the wave at `phase`
+double ti_osc_fm_wave(int wave, double shape, double saw, double phase, double increment);
+// notes §9c: the clock and phase steps, with the instrument's own rounding
+void ti_osc_second_steps(tTiOscSecond * second, int masterPoints, int ownPoints, double masterIncrement, double increment);
+// notes §9c: Osc 2 with Sync off, beside Osc 1 whatever its type; Osc 1's points, phase and increment
+double ti_osc_classic_points_second(tTiOscPoints * g, int points, int wave, double shape, double width, double phase, double increment, const tTiOscSecond * second);
+
 double ti_osc_points_sub(const tTiOscPoints * g);
 
 // notes §10: Osc 3 with Anti-alias off - the plain wave averaged over each sample's span of phase
@@ -90,7 +121,29 @@ typedef struct {
 void ti_osc_hyper(double density, double spread, tTiHyper * h);
 // notes §4a: subVolume (0..127) crossfades each saw into a square an octave below it; odd tracks each saw's half of that square
 double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume);
-double ti_osc_hyper_points(const tTiHyper * h, tTiOscPoints * g, double * phases, double increment, double rate, double subVolume);
+
+// notes §11: what the band-limited shapes miss of the instrument's top, put right over five samples
+typedef enum {
+    eTiToneClassic = 0,
+    eTiToneHyper,
+    eTiToneCount
+} eTiTone;
+
+#define TI_TONE_GAP     (4)
+#define TI_TONE_PAST    (4 * TI_TONE_GAP)
+
+typedef struct {
+    double h[3];   // the middle, the pair beside it and the outer pair
+    int    gap;    // samples between them
+} tTiTone;
+
+typedef struct {
+    double past[TI_TONE_PAST];
+    int    at;
+} tTiTonePast;
+
+void ti_osc_tone(eTiTone which, double rate, tTiTone * t);
+double ti_osc_tone_run(const tTiTone * t, tTiTonePast * p, double x);
 
 // notes §5: the Wavetable oscillator. index 0..127 runs through the table's frames, smooth 0..127 (Smooth)
 // The tables are built once, on a thread of their own that ti_osc_init() starts; until a table is ready
@@ -108,7 +161,7 @@ double ti_osc_wave_pwm(int table, double index, double smooth, const double twin
 double ti_osc_grain_window(double x);
 double ti_osc_grain(int table, double index, double smooth, double k, double phase, double increment);
 // grain: the half-rate phase, then streams A and B's detune drift (cycles); k: A's and B's
-double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment, double pm);
+double ti_osc_grain_pair(int table, double index, double smooth, const double k[2], const double grain[3], double increment);
 
 double ti_osc_sine(double phase);
 double ti_osc_triangle(double phase);

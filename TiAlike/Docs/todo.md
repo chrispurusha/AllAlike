@@ -2,6 +2,16 @@
 
 One line per item. Measurements and reasoning go in `findings.md`, design in `design.md`.
 
+## Paused 2026-12-23: where it stands
+Scores are the average octave-band difference from the reference in dB. One held note: median 0.95, a tenth above 3.5 (329 random presets). A phrase of overlapping
+and separate notes: median 2.34, a tenth above 5.5 (250 presets). What is left, the largest first:
+- **Release modulated per voice:** an LFO or matrix slot on the amplifier's Release is right for one voice; with two sounding the instrument blends their rates, as if the part shared one (likely in Spring, HillAges, PopTart)
+- **Arpeggiator with short or moving notes:** TouchGate, Theory, DirtBox, TriblZap, Tracker and Dgtalrido are 5-10 dB apart with the arpeggiator on and mostly match without it
+- Worst phrases: "4" (B052), Spring, HillAges, Voltage, D'Echoer, M@inTheBox, Ripper, CLEeeN, SweePluk, Python, PadMe, Broken, Droned, Donut (7.4 there, 0.9 on one note). Several settings add up in each; none is a single switch
+- Worst single notes: Nowhere, L@byrinth, Plux0r, PadMe, BsD@rkDngr, J@peE.Ate, BigPipe, TriblZap
+- A voice taken from another note: where its LFOs then start is not checked
+- LFO phase at a note from silence can only match on average: the instrument's free LFOs run from power-on
+
 ## First
 - Osc Init Phase > 0 jumps a Piano restrike's phases mid-cycle, as the instrument does: declicked with Osc Reset On (2026-12-22, voices notes §47), left as it is with it Off - owner's call whether to soften it there too
 - Audio input, left open 2026-12-22 (tiAtomizer.md, tiVocoder.md): the vocoder is 0.8 dB loud at 8 bands, about 1 dB out at 6.4 kHz and 8 dB quiet above 12.8 kHz; the Atomizer's slices are not quite flat; a vocoder with the Noise carrier sounds where the reference is silent (to-test)
@@ -24,35 +34,25 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - T048: a zipper or tick (CT, 2026-11-12) - the pan slides across each block, as the reference's does (tiVoices notes §7c); Unison Pan Spread now follows the reference (§13), which gives back its full pan swing: check the tick by ear
 - Spitter (C110): its oscillators start almost in step and Osc 1 has vibrato, so the beating between them hangs on how their phases build up through the opening glide - each oscillator's pitch and the level at a half-cycle start match the reference, the in-step case does not (the beating peaks about 0.1 s apart). Phobos (C094) +5.6 from another cause (LFO clocks, Env Mode)
 - Sync: the instrument's restart runs about one point late, leaving faint lines at every Osc 1 harmonic at whole-number ratios (-38 dB two octaves up); ours has none. Both Anti-alias modes otherwise done (tiOsc notes §2a, §9)
-- Dgtalrido (C033) still 14.9 after the Split fix - recheck at its own settings now the band pass at the top is right (tiFilter notes §1a). Wired (C127) reduces to four LFO 2 settings (LFO 2 to Osc Shape)
+- Dgtalrido (C033): a single note matches since 2026-12-23 (0.4 dB); with its arpeggiator 5.4, overlapping notes 7.2. Wired (C127) 2.3, overlapping notes 4.1
 - Voltage (B120): arpeggiator user pattern (pattern 0) in an older-format Single - the instrument plays short notes every second sixteenth (at 0, ~214, ~428 ms, gates 40-80 ms at 140 BPM), ours one tied note; older Singles have no page D, so where the instrument's default user pattern comes from is the question (C062 too). Its Osc 1 also cut out for most of each note from the Saturation Bit Reducer's step, fixed 2026-12-06 (tiVoices notes §17): +13.9 -> +7.4 dB
-- Rezonard (D095): triangle sub and ring together - the instrument adds harmonics 10-18 dB above ours at 500 Hz-8 kHz, only with both (each alone matches); likely a limit in the oscillator mix
-- Chris FM (D114): 5 dB quiet - Distortion curve 22 with Saturation curve 8 at Cutoff 10
-- "4" (B052): Osc 1 Wavetable Sync 46 with LFO 1's assign on Index 1 near full, Formant Shift 127. Its -13 dB was the amplifier envelope on Delay Send taking the dry away, fixed 2026-12-06 (tiEffects notes §8): 19.1 -> 6.9, now +5 dB from the reverb answering Osc 1's own early spectrum
+- "4" (B052): Osc 1 Wavetable Sync 46 with LFO 1's assign on Index 1 near full, Formant Shift 127. Its -13 dB was the amplifier envelope on Delay Send taking the dry away, fixed 2026-12-06 (tiEffects notes §8): 19.1 -> 6.9, now +5 dB from the reverb answering Osc 1's own early spectrum. 2026-12-23: 4.2 to 6.8 dB loud through a played phrase
 - TriblZap (B116): Arpeggiator, two HyperSaws, Osc 3 and Unison 3 into a band pass at Cutoff 15, Resonance 100 with the filter envelope at +20: ours falls 10-14 dB early (0.2-0.4 s) and only with the envelope on; the levels beat 3-6 dB from the sub and Osc 3, so no clean law showed yet. Narrow from a held-still copy
-- Flangepad (C053): 10 dB quiet - Filter 2 high pass with its envelope (79), keyfollow 127, Cutoff 2 21
 - LFantSqid (C070): Cutoff 0, Resonance 127, Saturation 2, Carrier Spread 127, slow filter attack, Env Velocity 127
-- Wakka 3 (A020): LFO 2 on wave 14 into Cutoff 1 (99), Filter 1 band pass, routing 1
-- DirtBox (F031): arpeggiator pattern 61 at clock 5, short release
-- Clouds (E020): FM Velocity on a Wavetable Osc 2 in FM Mode 0 (see the FM Mode 0 line)
+- DirtBox (F031): the note matches since 2026-12-23; with its arpeggiator (pattern 61 at clock 5, short release) still 7.3
 - Ring with Simple Grain or Formant on Osc 1 (2026-11-30): 5 dB low against a HyperSaw Osc 2, 1-2 dB against another Simple model, and 4-5 dB low against a Classic saw (right against a Classic sine) - its working signal is not its output (tiVoices notes §7d)
 - FM Mode 0 on a Wavetable or Wave PWM Osc 2: phase modulation on the instrument, 10.16 x deeper with a sine modulator, but with Wavetable 31 on Osc 1 only the even sidebands remain - its modulator is some other shape; kept as frequency modulation meanwhile (tiVoices notes §14a). Test Singles ChimePad, CultOrgn, RingOrgn, VelFmBas (E017, F026, E082, E114)
 - Noise FM (FM Mode 3), both Anti-alias modes, synced or free: on a sine Osc 2 the noise sidebands are 5-7 dB stronger than the instrument's through the mids and 12-23 dB in the top two octaves (Init, Osc 2 alone, FM 12 and 40, note 48) - the noise's colour or the depth law
 - FM into a Grain or Formant Osc 2: not yet measured as phase modulation (tiVoices notes §14a); Grain Complex at FM 24 looks like a Wavetable at 48
 - Saturation Rectifier (curve 7): upper bands 2-4 dB low at Osc Volume 88-107, 2-11 dB high at 127 with the filter open
-- FMeUp (E031): 8.5 after the ring and FM fixes; what is left needs FM, ring and the moving Index together (each alone matches)
-- CoderArp (F020) and CoolChrd (F021): the arpeggiator - CoderArp's body is 5 dB loud with the arp on and 3 dB quiet with it off (pattern 18 at 140 BPM, Release 16)
-- Charactr (F019): 5 dB loud only with the effects on - Delay (Clock 17, Send 41) and Distortion curve 7 at Osc Volume 103
 - Crazike (E022): LFO 2 S&H in Env Mode holds one random value a note for Wavetable Index 1 and Osc Balance at full depth - the note's sound is whatever value comes up, on the instrument too; with that route held it matches (2.6)
 - Anti-alias Off: a lone HyperSaw saw aliases as the instrument's since 2026-11-12 (tiOsc notes §9); with several saws the energy between the harmonics is about 2 dB more than the instrument's even band-limited - the stack's spacing or levels, to check; FM mixed (ours 12 dB cleaner at C6, 11 dB dirtier at C7)
 - Arpeggiator built 2026-11-11 (tiArp notes): old-format Singles' user pattern (C062), C117 chord mode, Arp>Matrix's matrix source, the host song position as the pattern's phase while playing
 - Arpeggiator user pattern (2026-11-12: lengths in 64ths, 127 a tie): W107 S@y "TI" has one short step on and 31 off - the instrument keeps the note sounding through the off steps (no release at all), yet with only 2 steps it releases on the off step; W115 still cuts to silence near the pattern's restart where the instrument decays
 - O040 FM Sequ jh: LFO 2 on a wave shape (15) into Amp Env Decay - ours dies away within 0.4 s, the instrument lasts 0.75 s; matches with the filter open (Cutoff 28), so look at what the LFO does to the filter path too
-- N031 Donky BC: Patch Volume 0 raised by an LFO, with Distortion on - was 47 dB quiet from the modulation driving the distortion; fixed 12-07 with A049 (the modulation is the part's, after the distortion, voices notes §7) - check its level
 - Ring with Osc Volume 0: 8-12 dB louder here than on the instrument (Init with Ring 100, at Filter Gain depths 64, 32 and 0) - how Osc Volume scales the ring
 - Blame tool: longer windows (several seconds) for evolving patches before trusting a short-window score
-- Bank C still apart from the reference after the Serial 6 fix: C001 (analog 4-pole, top octaves 15-30 dB dark), C009 AprilPad, C003 Aeternal, C008 AnlogFeel
-- C074 M@inTheBox and C117 TouchGate (Key Mode Hold, so no arpeggio since 2026-11-12): still 14 dB apart in the first quarter second
+- C074 M@inTheBox: 4.2 on one note, 11.8 on overlapping notes (2026-12-23). C117 TouchGate matches held still; with its arpeggiator on 10.0
 - Synced Osc 2 below Osc 1 with a pulse edge near the restart (C007 at Detune 0): settle where the slave restarts against the edge
 - FM into a Wavetable Osc 2, and Classic at full amount: ours goes inharmonic where the reference stays on the note
 - Grain/Formant models: sweep their own controls against the reference (Shape and Width do not drive them)
@@ -66,7 +66,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - Filter Bank: VariSlope in-between Shapes, Vowel at high resonance, Vowel and shifter Stereo Phase
 - Programmable arpeggiator (CT, 2026-11-20): the user pattern plays from page D but cannot be edited - a step grid on the ARP page (each step on/off, length, velocity; pattern length), written back into page D so it is stored with the Single
 - Effect placement (CT, 2026-11-20): check each effect sits where the instrument has it, per voice or on the summed voices, and in its order. Now: Saturation per voice; Filter Bank, Distortion, Patch Volume, Character, Phaser, Chorus, EQ, Delay, Reverb on the sum (tiEffects.c ti_effects_render). Distortion and the Filter Bank are the likeliest to be per voice on the instrument - read the voice loop and the effect program
-- Unison of five or six voices: the reference starts the outermost voices 2.4 ms late, ours all together (tiVoices notes §13) - check on the Virus whether it does so before building it
 - Effects, in order: Character types (13%), Filterbank (12%), and last of all Delay and Reverb
 - Distortion (2026-11-12 survey, one oscillator, Intensity 32/96 at two input levels): Mint and Rectifier fixed; still out - Bit Reducer's cut-off depends on the signal (a quiet saw sounds on the instrument and not here, a quiet sine the other way round); (Saffron and Onion fixed 12-07 with the Overdrive chain, tiEffects notes §2b); Wide ported to the instrument's parabola 12-07 (notes §2b); Treble Booster, High Cut and Tone
 - Ring at the same pitch: level right, spectrum still out on saws and pulses

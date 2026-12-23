@@ -5,6 +5,7 @@ Phase runs -1..1. A saw is that ramp multiplied by a curve (§4) of the distance
 
 ## 2. Stretch
 How many curve points a unit of distance covers, and so how wide the edge is: the lower of a limit set by pitch and one set by Soften. Both are a count of octaves read in straight lines, 64 x 2^w (1 + f) less 15 for a square and 30 for anything else, whole numbers: Soften's is (dial x 128/127 - 2)/16 octaves, the pitch's 6 - log2(increment / 0.0071649). Exact at every Soften from 0 to 127 and every note from 40 to 112 against the fixed path's own word (2026-11-22; the fit before was 29 for 45 at Soften 0, which took 2.5 dB off a square and up to 8 dB off its third harmonic).
+Soften's octaves are never below -0.125, where dial 0 stands, however far a route pulls it (`LEAST_OCTAVES`, 2026-12-23).
 
 ## 3. The audio inputs (2026-12-22)
 A shape of IN 1 or IN 2 puts the side-chain's left or right in the oscillator's place. As the instrument has it, the
@@ -27,6 +28,9 @@ by 1 - f so that it is centred on zero rather than starting at -1.
   four octaves up with no fundamental.
 - **Edge**: the slave's ramp is shaped as any saw's (§1), its stretch (§2) taken from the slave's increment, r times
   the oscillator's, with the ratio not held at 32 - above Sync 120 the pitch stops rising but the edge keeps softening.
+- **The last, partial cycle** has a jump at each end, so its edge distance is f - |ramp|, not the whole cycle's
+  1 - |ramp| (2026-12-23; it took a few dB off synced sounds in their upper octaves).
+- **Limit**: the slave never runs above half the rate: r is at most 1 / increment (2026-12-23).
 - **Square, pulse, double saw**: each of the two ramps is a slave of its own, the second's oscillator phase moved on by
   the offset (the width, or the width - 1 for the double saw) over r - not the first slave's phase moved on by the width.
 - **Moving it**: Env 2, Env 3, the wheel and the LFOs add to Sync from the program: (depth - 64) x 2 Sync steps at full

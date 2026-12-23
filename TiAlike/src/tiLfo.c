@@ -17,6 +17,7 @@
 // Notes: Docs/code-notes/tiLfo.md - "// notes §k" refers there.
 
 #include <math.h>
+#include <stdlib.h>
 
 #include "tiEnvelope.h"
 #include "tiLfo.h"
@@ -51,6 +52,11 @@ double ti_lfo_key_scale(double note, double keyfollow) {
 }
 
 static double random_bipolar(uint32_t * s) {
+#ifdef TI_STATE_DUMP
+    if (getenv("TI_STILL")) {   // every draw the same, 0 or the value given
+        return getenv("TI_STILL_VALUE") ? atof(getenv("TI_STILL_VALUE")) : 0.0;
+    }
+#endif
     *s = (*s * 1664525u) + 1013904223u;
     return ((double)(int32_t)*s) / 2147483648.0;
 }
@@ -69,39 +75,44 @@ void ti_lfo_trigger(tTiLfo * l, double phase, uint32_t seed) {
     l->held  = l->target = random_bipolar(&l->noise);
 }
 
-// notes §3: Contour bends the phase, so a shape's ends stay where they are
-static double contoured(double p, double contour) {
-    double mid = 0.5 + (0.49 * contour);
+// notes §3: how far below the middle Contour is, -1..0, read through five points
+static double contour_low(double contour) {
+    static const double kPoint[5] = {0.0, 1.0 / 16.0, 1.0 / 4.0, 1.0 / 2.0, 1.0};
+    double              x         = fmin(fmax(-contour, 0.0), 1.0) * 4.0;
+    int                 i         = (int)fmin(x, 3.0);
 
-    return (p < mid) ? (0.5 * p / mid) : (0.5 + (0.5 * (p - mid) / (1.0 - mid)));
+    return kPoint[i] + ((x - i) * (kPoint[i + 1] - kPoint[i]));
 }
 
-// notes §3-§4: the shape's value at a place in its cycle
+static double limit(double v) {
+    return fmax(-1.0, fmin(1.0, v));
+}
+
 static double shape_value(const tTiLfo * l, const tTiLfoShape * s, double phase) {
-    double p = contoured(phase, s->contour);
+    double turn  = fmax(0.5 + (0.5 * s->contour), 1.0 / 128.0);                             // notes §3: where a triangle peaks and a square drops
+    double low   = fmin(fmax(-s->contour, 0.0), 1.0);
+    double drive = 1.0 / (1.0 - fmin(fmax(s->contour, 0.0), 127.0 / 128.0));                // notes §3: above the middle Contour drives the shape into its limits
+    double tri   = (phase < 0.5) ? ((4.0 * phase) - 1.0) : (3.0 - (4.0 * phase));
     double v;
 
     switch (s->shape) {
         case 0:
-        {
-            // notes §3: the sine is not bent - above the middle Contour drives it into a limit, below it does nothing
-            double drive = (s->contour > 0.0) ? pow(1.0 - fmin(s->contour, 0.999), -0.8) : 1.0;
-
-            v = fmax(-1.0, fmin(1.0, -drive * cos(2.0 * M_PI * phase)));   // notes §4: from the minimum
+            v      = limit(-drive * cos(2.0 * M_PI * phase)); // notes §4: from the minimum
+            v     += low * (tri - v);                         // notes §3: below the middle it turns into a triangle
             break;
-        }
         case 1:
-            v      = (p < 0.5) ? ((4.0 * p) - 1.0) : (3.0 - (4.0 * p));
+            v      = (phase < turn) ? (((2.0 * phase) / turn) - 1.0) : (1.0 - ((2.0 * (phase - turn)) / (1.0 - turn)));
             break;
-        case 2:  v = 1.0 - (2.0 * p);
+        case 2:  v = limit(drive * (1.0 - (2.0 * phase)));
+            v      = (low > 0.0) ? ((2.0 * (1.0 - phase) * exp2(-4.0 * contour_low(s->contour) * phase)) - 1.0) : v;
             break;
-        case 3:  v = (phase < (0.5 + (0.49 * s->contour))) ? 1.0 : -1.0;
+        case 3:  v = (phase < (0.5 + (0.5 * s->contour))) ? 1.0 : -1.0;
             break;
         case 4:  v = l->held;
             break;
         case 5:  v = l->last + ((l->target - l->last) * phase);
             break;
-        default: v = -ti_osc_wave(s->shape - 4, p, 0.001);   // notes §3a: the waves the other way up from the oscillators'
+        default: v = -ti_osc_wave(s->shape - 4, phase * (1.0 - low), 0.001);   // notes §3a: the waves the other way up from the oscillators'
             break;
     }
     return v;
@@ -123,7 +134,7 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
         l->wraps = false;
         l->seen += 1.0;
     }
-    l->spent   = l->run >= 1.0;  // notes §2: one whole cycle from where it started
+    l->spent   = !l->loops && (l->run >= 1.0);  // notes §2: one whole cycle from where it started
     double v   = shape_value(l, s, l->phase);
 
     l->run    += inc;
@@ -144,7 +155,7 @@ double ti_lfo_tick(tTiLfo * l, const tTiLfoShape * s, double seconds) {
             v = l->spent ? l->value : v;
         } else {
             // notes §2: spent, it rests where its cycle ended - the value just before its start
-            v = l->pinned ? 2.0 : ((l->spent ? shape_value(l, s, (l->start > 0.0) ? (l->start - 1e-9) : (1.0 - 1e-9)) : v) + 1.0);
+            v = (l->spent ? shape_value(l, s, (l->start > 0.0) ? (l->start - 1e-9) : (1.0 - 1e-9)) : v) + 1.0;
         }
     }
     l->value   = v;

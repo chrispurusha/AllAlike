@@ -10,9 +10,9 @@
   manual's order)
 - Replace the placeholder engine section by section: oscillators, envelopes, LFOs, then FM, sync, morph
 - Filter: Classic BUILT 11-14 (filter notes §13; its resonant peak ~6 dB high at Resonance 100); Early lead (Classic, Freq 13) still 18 dB dull from h3 up - its filter envelope / key track lift, not the filter; Distorted LP 12/24; the multi modes (LP/HP 6, BP 12/24, BR done, notes §9-14)
+- The host's block size changes the modulation's steps (they follow the block): a few programs with fast modulation differ by some dB in one octave band between blocks of 17, 64 and 512 (found 2026-12-23, older than that); step on a fixed grid of the voices' own
 - Filter, FLOAT arithmetic: the 6 dB modes and band-reject part from FIXED at cutoff 127 with a near-full-scale input, where the stage saturates chaotically - check by ear whether it matters, else find the step
   (HP-LP series/parallel, LP-BP, BP-BP, Multi Peak, Multi Notch) with the second cutoff
-- Filter: how modulation reaches the cutoff word (envelope amount, key track, velocity), measured
 - Filter: check against the instrument on the rig (QU-24 9/10) - responses and self-oscillation level
 - Fixed point beyond the filter, per the Arithmetic parameter
 - Oscillators: sync BUILT 11-14 (osc notes §13, saw measured; check pulse, triangle and sine against the instrument); Osc 1 Noise BUILT 11-16 (osc notes §15, matches the instrument); Osc 2 Noise BUILT 11-20 (§20; synced Osc 2 Noise, routine not read), Noise 3's colour (noiseSoften never set), Dual Sine

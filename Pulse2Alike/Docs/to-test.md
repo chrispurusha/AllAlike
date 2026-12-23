@@ -2,6 +2,9 @@
 
 Built, not yet checked against the instrument or in a host. Confirmed → delete the line; failed → move it to `todo.md`.
 
+- Synced LFO shapes (p2Lfo notes §5, 2026-12-23): sSIN to sS&H now follow the host's tempo and song position; Speed shows bars and notes. Sounds that use them (P011 and many pads) move at a different speed from before unless the song is near 148 BPM
+- Arpeggiator order (p2Arp notes §3, 2026-12-23): UP, DOWN and ALT play keys in the order pressed, #UP, #DWN and #ALT by pitch - on the instrument, chord played out of order, each mode; and in a host, keys added and released while it runs
+- The rest of the 2026-12-23 findings by ear: envelopes (short decays, looped ones: P022), S&H and SINE vibrato, the mod wheel's slight lag, sounds with VCF ENV AMT as a destination, Keytrack OFF sounds with the pitch wheel
 - Osc Reset (GLOBAL > PLUG-IN, plugin notes §76, 2026-12-19): try by ear in a host - repeated notes start alike and without a click (a saw, a synced osc 2, unison, PARA-4, Voices 4 with Piano), Off as before
 - Dial values in their units (plugin notes §74, 2026-12-16): Detune, Cutoff, envelope times, LFO speeds, Volume and the rest read sensibly on the panel, while dragging, and in the host's parameter list; Cutoff's Hz near where the filter whistles
 - The engine sleeps (plugin notes §70): after a long silence the next note starts cleanly (no click, no stale glide or filter sweep), with Hiss on it never sleeps, EXT IN audio wakes it, the arpeggiator keeps time; MPC idle CPU near zero (2026-12-08)

@@ -132,11 +132,13 @@ the captured glides (48 → 60 at rates 48-112) this law is within 0.01-0.06 sem
 glides, and FNGR glides only on a legato note. FNON and FOFF are taken as FNGR until what separates them is
 [superseded 2026-10-25, below]
 measured.
+The filter's Keytrack follows the gliding pitch and the wheel, not the key.
 
 ## 18. The math destinations and sources
 M-ACCU, M-PRODUCT, M-DELAY, M-SMOOTH, M-MIN and M-MAX are mod targets (25-30) whose results are sources (17-22).
 The slots run in order, so a slot sees what earlier slots fed in this tick.
-- **M-ACCU, M-PRODUCT, M-MIN, M-MAX:** the sum, product, lowest and highest of their inputs, where an input is
+- **M-ACCU** adds its slots up as they come. **M-PRODUCT, M-MIN, M-MAX** take each slot's input on its own: the product,
+  lowest and highest of their inputs, where an input is
   source × ±weight(|amount − 64|) / 256 (§51), clipped to ±1.
 - **M-DELAY:** a slot writes its source, inverted for amounts below 64, |amount − 64| × 16 ms ahead into a
   1024 ms line; the output is what arrives now.
@@ -236,24 +238,28 @@ release was far shorter than the instrument's when every voice faded by itself).
 ## 27. LFO phase at a note
 What restarts an LFO is the FILTER envelope's trigger, following that envelope's Trigger mode (SNG on a fresh note
 only, RET on every note). When it triggers, LFO 2 restarts at its bottom (§14) unless its Phase is FREE, its delay starts again, and
-LFO 1 does too if its shape is one of the fast five. The slow shapes (sSIN on) are never restarted by a note: they
-run free whatever their Phase, which is why two identical takes of P011 (sTRI) started at different points.
+LFO 1 starts
+as its Phase says (p2Lfo notes §3). A synced shape (sSIN on) keeps its place in the song and only takes its Phase, which
+is why two identical takes of P011 (sTRI) started at different points.
 ## 28. Performance controls
 Pitch bend, the mod wheel, pressure (channel aftertouch), breath (CC 2) and the sustain pedal (CC 64) are hidden
 parameters mapped to their MIDI controls, which is how a VST3 host delivers them (the AU passes the same MIDI to
 the same parameters); they are played, never saved, and a program change or Init leaves them alone. Bend moves
 every oscillator by Bend Up or Bend Down semitones at full throw, and is also the PITCHBEND mod source (-1..+1).
-The wheel, pressure and breath are mod sources 0..1, and LFO1*MODW / LFO1*PRS are LFO 1 times the wheel or
-pressure. V.RELEASE is the last note-off's velocity. The pedal holds released notes until it is lifted (64 and
+The wheel, pressure, breath, CONTROL-X and velocity are mod sources of value / 128, and LFO1*MODW / LFO1*PRS are LFO 1 times the wheel or
+pressure. What is played arrives through a short lag, 1/32 of the way a millisecond: the five above, bend, and velocity
+on a note played over a held one (a fresh note's is there at once). V.RELEASE is 0 from each note-on; a release that
+falls back to a key still held sets it to that release's velocity, and the last key's release leaves it alone. The pedal holds released notes until it is lifted (64 and
 up is down). CC 7 is the sound's Volume, as on the instrument. CONTROL-X: the Control X setting (§61).
-Depths are as the mod matrix's own; none of this is measured against the instrument yet.
+Depths are as the mod matrix's own.
 
 ## 29. Filter velocity scales the envelope
 Velocity's term, (Filter Velocity − 64) × velocity / 128 steps, is added to the envelope amount's and the sum is
 multiplied by the filter envelope: velocity makes the envelope deeper or shallower, as the manual's "the overall
 modulation ... is the sum of both the ENV F Amount and Filter Velocity" says. With the envelope at full (the
 earlier velocity captures, sustain 127) it reads as a plain offset, which is how it was first modelled. P011 showed
-the difference: its envelope sustains at 47, where velocity adds about 9 steps, not 25 (findings, "P011").
+the difference: its envelope sustains at 47, where velocity adds about 9 steps, not 25 (findings, "P011"). The
+VCF ENV AMT destination adds its own steps to the same sum, at half the weight a step of the Amount dial has.
 
 ## 30. The pulse's level
 On the instrument a pulse is quieter than the saw against which the plug-in's output was set: with the filter
@@ -264,8 +270,9 @@ PWM and APW, put every pulse 1.3 dB loud at 0.61, the saw within 0.2 dB). Only i
 size, which is what those depths were measured with.
 
 ## 31. Keytrack OFF
-Osc 1's and osc 2's Keytrack OFF hold the oscillator at note 60: its semitone, detune and modulation still apply,
-the played note does not (the instrument adds a fixed C4 in place of the note). Not in the paraphonic shapes,
+Osc 1's and osc 2's Keytrack OFF hold the oscillator at note 60: its semitone, detune and own pitch destination still
+apply; the played note, the pitch wheel and the common PITCH destination do not (the instrument adds a fixed C4 in
+place of all three). Not in the paraphonic shapes,
 where each voice has its own note. A patch can then give an oscillator its pitch back through the mod matrix:
 P004 WITH DELAY holds osc 2 and feeds it the key through M-ACCU and M-DELAY, a second oscillator that follows late.
 

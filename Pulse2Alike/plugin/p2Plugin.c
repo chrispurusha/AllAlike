@@ -82,8 +82,7 @@ static const uint8_t gControllerUid[16] = {0xC4, 0x71, 0x0E, 0x9B, 0x52, 0xF3, 0
 #define CONTROL_GLIDE_SECONDS      (0.003)   // notes §7
 #define CONTROL_TICK_SECONDS       (0.001)   // notes §10
 #define LFO2_DELAY_MS_PER_STEP2    (2.0)     // notes §14: the wait is 2 x Delay^2 ms
-#define LFO2_START_PHASE           (0.5)
-#define LFO2_NOTE_PHASE            (0.25)    // notes §14: the triangle's bottom, going up
+#define LFO2_START_PHASE           (0.25)
 #define CONTROL_SMOOTH_SECONDS     (0.0003)
 #define KEYTRACK_REFERENCE_NOTE    (64.0)    // measured: keytrack changes nothing at note 64
 #define ENV_CUTOFF_PER_UNIT        (2.0)     // cutoff steps per filter-env amount step from 64, measured
@@ -167,6 +166,22 @@ static double mod_square(double d) {
     return 16.0 * ((i >= 64) ? kModWeight[64] : (kModWeight[i] + ((a - i) * (kModWeight[i + 1] - kModWeight[i]))));
 }
 
+// notes §28: what is played reaches the engine through a short lag
+enum {
+    ePerformVelocity = 0,
+    ePerformBend,
+    ePerformWheel,
+    ePerformPressure,
+    ePerformBreath,
+    ePerformControlX,
+    eWheelCount
+};
+#define SONG_JUMP_TICKS         (1.0)            // further than this from where it should be, the song has jumped
+#define PERFORM_SHARE_PER_MS    (1.0 / 32.0)
+#define PERFORM_LEAST_PER_MS    (2.0 / 32768.0)
+#define DIAL_TOP                (32767.0 / 256.0) // where a modulated dial stops
+#define SEVEN_BITS              (127.0 / 128.0)   // a full controller or velocity, as a source
+
 // notes §18: the math destinations, in the mod target list's order from M-ACCU, and as sources from 17
 enum {
     eMathAccu = 0,
@@ -177,47 +192,45 @@ enum {
     eMathMax,
     MATH_COUNT
 };
-#define eModMathFirst            (25)
-#define DELAY_LINE_MS            (1024)
+#define eModMathFirst           (25)
+#define DELAY_LINE_MS           (1024)
 
-#define PARA8_VOICE_LEVEL        (0.29)     // notes §12: one voice against the same pulse played mono, measured
-#define PARA4_VOICE_LEVEL        (0.243)
-#define PARA_LOWPASS_HZ          (9000.0)   // notes §58
-#define NOISE_FLOOR              (1e-5)     // about -100 dB: the analogue floor
-#define NOISE_LEVEL              (1.4)      // notes §34: measured against the saw and in P006
-#define NOISE_REFERENCE_RATE     (768000.0) // notes §34: the internal rate NOISE_LEVEL was measured at
-#define NOISE_BANDWIDTH_HZ       (22000.0)
-#define NOISE_COLOUR_HZ          (8500.0)   // notes §34: the noise is darker than white, measured on the noise itself
-#define NOISE_DARK_FROM          (40.0)     // notes §64: above this Level the noise darkens as it gets louder:
-#define NOISE_DARK_PER_STEP      (9.5e-11)  //   a further pole, 1/f^2 this much per Level step over NOISE_DARK_FROM
-#define HISS_INTO_FILTER         (1.19e-3)  // notes §38: the instrument's hiss, measured against a saw
-#define HISS_AFTER_FILTER        (2.03e-4)
-#define FILTER_ENV_TIME_SCALE    (1.08)     // p2Env notes §6
-#define PULSE_LEVEL              (0.525)    // notes §30: a pulse against the saw, measured
-#define DRIVE_GATE_FALL_S        (0.032)
-#define DRIVE_GATE_LP_FROM       (4.0)      // notes §55: the cutoff the low-passes' gate opens from, measured
-#define XPWM_SWING               (1.11)     // notes §8: X1/X3-PWM swing against osc 2's own pulse, measured
-#define LFO_SLOW_SHAPES_FROM     (5)        // sSIN on: free-running, never restarted by a note
+#define PARA8_VOICE_LEVEL       (0.29)      // notes §12: one voice against the same pulse played mono, measured
+#define PARA4_VOICE_LEVEL       (0.243)
+#define PARA_LOWPASS_HZ         (9000.0)    // notes §58
+#define NOISE_FLOOR             (1e-5)      // about -100 dB: the analogue floor
+#define NOISE_LEVEL             (1.4)       // notes §34: measured against the saw and in P006
+#define NOISE_REFERENCE_RATE    (768000.0)  // notes §34: the internal rate NOISE_LEVEL was measured at
+#define NOISE_BANDWIDTH_HZ      (22000.0)
+#define NOISE_COLOUR_HZ         (8500.0)    // notes §34: the noise is darker than white, measured on the noise itself
+#define NOISE_DARK_FROM         (40.0)      // notes §64: above this Level the noise darkens as it gets louder:
+#define NOISE_DARK_PER_STEP     (9.5e-11)   //   a further pole, 1/f^2 this much per Level step over NOISE_DARK_FROM
+#define HISS_INTO_FILTER        (1.19e-3)   // notes §38: the instrument's hiss, measured against a saw
+#define HISS_AFTER_FILTER       (2.03e-4)
+#define PULSE_LEVEL             (0.525)     // notes §30: a pulse against the saw, measured
+#define DRIVE_GATE_FALL_S       (0.032)
+#define DRIVE_GATE_LP_FROM      (4.0)       // notes §55: the cutoff the low-passes' gate opens from, measured
+#define XPWM_SWING              (1.11)      // notes §8: X1/X3-PWM swing against osc 2's own pulse, measured
 
 // notes §21: unison - 8 oscillators, detune × 1.25 / 256 semitone apart, symmetric about the note
-#define UNISON_OSCS              (8)
-#define UNISON_SPACING           (1.25)               // 1/256-semitone units per step of Unison Detune
-#define UNISON_VOICE_GAIN        (0.27)               // each oscillator, so the eight sum near the measured level (notes §21)
-#define UNISON_RESET_SPREAD      (0.6180339887498949) // notes §76: the unison oscillators' starts, a golden-ratio step apart
-#define CLICK_UNISON             (3)                  // notes §76: declicks 0-2 are osc 1-3
-#define CLICK_PARA               (4)
-#define CLICK_COUNT              (5)
-#define CLICK_HEARD_VCA          (1e-3)   // notes §76: below this (-60 dB, over the closed VCA's leak) a jump is left undeclicked
+#define UNISON_OSCS             (8)
+#define UNISON_SPACING          (1.25)                // 1/256-semitone units per step of Unison Detune
+#define UNISON_VOICE_GAIN       (0.27)                // each oscillator, so the eight sum near the measured level (notes §21)
+#define UNISON_RESET_SPREAD     (0.6180339887498949)  // notes §76: the unison oscillators' starts, a golden-ratio step apart
+#define CLICK_UNISON            (3)                   // notes §76: declicks 0-2 are osc 1-3
+#define CLICK_PARA              (4)
+#define CLICK_COUNT             (5)
+#define CLICK_HEARD_VCA         (1e-3)    // notes §76: below this (-60 dB, over the closed VCA's leak) a jump is left undeclicked
 
 // notes §12: a paraphonic voice - one pulse (PARA-8) or two (PARA-4), fading on its own into the shared filter
-#define PARA_VOICES_MAX          (8)
+#define PARA_VOICES_MAX         (8)
 // notes §26: a released voice decays as a release stage of R - 5.5 - 0.61 (127 - Fade)
-#define FADE_RELEASE_OFFSET      (5.5)
-#define FADE_RELEASE_SLOPE       (0.61)
-#define FADE_SILENT              (1e-4)
-#define SHAPE_PARA8              (8)
-#define KEYTRACK_OFF_NOTE        (60.0)      // notes §31
-#define SHAPE_PARA4              (9)
+#define FADE_RELEASE_OFFSET     (5.5)
+#define FADE_RELEASE_SLOPE      (0.61)
+#define FADE_SILENT             (1e-4)
+#define SHAPE_PARA8             (8)
+#define KEYTRACK_OFF_NOTE       (60.0)       // notes §31
+#define SHAPE_PARA4             (9)
 
 typedef struct {
     int      note;          // -1 when free
@@ -270,24 +283,27 @@ typedef struct tP2Plugin_ {
     int                polyLastNote;
     tP2Dco             dco[DCO_COUNT];
     tP2Voice           voice[PARA_VOICES_MAX];
-    tP2Dco             unison[UNISON_OSCS]; // notes §21
-    tSynthLibDeclick   click[CLICK_COUNT];  // notes §76: Osc Reset's jumps, per oscillator path
+    tP2Dco             unison[UNISON_OSCS];    // notes §21
+    tSynthLibDeclick   click[CLICK_COUNT];     // notes §76: Osc Reset's jumps, per oscillator path
     tP2Drive           drive;
-    tP2Arp             arp;                 // notes §32
-    double             arpTicks;            // its own clock, when no host is playing
-    double             hostTempo;           // notes §32: the last the host gave, 120 before
-    int                arpActiveSeen;       // notes §45: Arp Active as the engine last followed it
-    int                voicesSeen;          // notes §57: Voices as the engine last followed it, -1 not yet
-    bool               arpGlide;            // the arp step now starting glides
-    double             source[25];          // the mod sources at the last control tick (the arp\'s accent)
-    double             driveOut;            // notes §25: the last drive output, which osc 3\'s FB shape feeds back
-    double             releaseVelocity;     // notes §28: the last note-off\'s
-    bool               sustained[128];      // notes §28: released while the pedal was down
-    double             mixCoupled;          // notes §37
+    tP2Arp             arp;                    // notes §32
+    double             arpTicks;               // its own clock, when no host is playing
+    bool               hostPlaying;            // the last block had the host's song position
+    double             hostTempo;              // notes §32: the last the host gave, 120 before
+    int                arpActiveSeen;          // notes §45: Arp Active as the engine last followed it
+    int                voicesSeen;             // notes §57: Voices as the engine last followed it, -1 not yet
+    bool               arpGlide;               // the arp step now starting glides
+    double             source[25];             // the mod sources at the last control tick (the arp\'s accent)
+    double             driveOut;               // notes §25: the last drive output, which osc 3\'s FB shape feeds back
+    double             offVelocity;            // notes §28: the last note-off\'s
+    double             releaseVelocity;        // notes §28: V.RELEASE - a note-off's that gave way to a held key
+    double             performed[eWheelCount]; // notes §28: velocity and the wheels, smoothed, 0..1 (bend -1..+1)
+    bool               sustained[128];         // notes §28: released while the pedal was down
+    double             mixCoupled;             // notes §37
     double             filterCoupled;
-    double             osc3Coupled;         // notes §25: the coupling capacitor on osc 3\'s control path
-    double             level2Coupled;       // notes §52: osc 3 on LEVEL2, its own coupling
-    uint32_t           voiceClock;          // allocation order, for stealing the most recent
+    double             osc3Coupled;            // notes §25: the coupling capacitor on osc 3\'s control path
+    double             level2Coupled;          // notes §52: osc 3 on LEVEL2, its own coupling
+    uint32_t           voiceClock;             // allocation order, for stealing the most recent
 
     uint8_t            notes[NOTE_STACK_SIZE];
     int                noteCount;
@@ -392,8 +408,8 @@ static double voices_normalized(int voices) {
 }
 
 // notes §2
-static int32_t width_from_dial(int32_t dial) {
-    return dial << 8;
+static int32_t width_from_dial(const tP2Plugin * p, uint32_t id, int target) {
+    return (int32_t)lround(256.0 * fmin(DIAL_TOP, fmax(0.0, plain(p, id) + p->mod[target])));
 }
 
 // notes §8: osc 2's X3-PWM and X1-PWM play its pulse, gated by osc 3 or osc 1
@@ -407,7 +423,7 @@ static tP2Shape dco_shape(int32_t listIndex) {
 
 // notes §28: the wheel, -1..+1, scaled by Bend Up or Bend Down
 static double bend_semitones(const tP2Plugin * p) {
-    double b = plain(p, kP2ParamPitchBend);
+    double b = p->performed[ePerformBend];
 
     return b * ((b >= 0.0) ? plain(p, kP2ParamBendUp) : plain(p, kP2ParamBendDown));
 }
@@ -418,9 +434,11 @@ static int32_t osc_pitch(const tP2Plugin * p, double note, uint32_t semiId, uint
     double   mod    = p->mod[eModPitch] + p->mod[which] + bend_semitones(p);
     uint32_t keyId  = (semiId == kP2ParamOsc1Semitone) ? kP2ParamOsc1Keytrack : ((semiId == kP2ParamOsc2Semitone) ? kP2ParamOsc2Keytrack : UINT32_MAX);
 
-    // notes §31: Keytrack OFF holds the oscillator at note 60, its offsets and modulation still applied
+    // notes §31: Keytrack OFF holds the oscillator at note 60, with its own offsets and modulation, but neither the
+    // wheel nor the PITCH destination
     if ((keyId != UINT32_MAX) && (plain_int(p, keyId) == 0) && (plain_int(p, kP2ParamOsc1Shape) < 4)) {   // not in unison or para
         note = KEYTRACK_OFF_NOTE;
+        mod  = p->mod[which];
     }
     // notes §59: the instrument's global Master Tune and Transpose
     double   global = (double)plain_int(p, kP2ParamTranspose) + (12.0 * log2((double)plain_int(p, kP2ParamMasterTune) / 440.0));
@@ -443,11 +461,11 @@ static void update_dcos(tP2Plugin * p) {
         p->dco[i].flipSeed  = (p->dco[i].flipSeed != 0) ? p->dco[i].flipSeed : (0x51ED27u * (uint32_t)(i + 1));
     }
 
-    p2_dco_set(&p->dco[0], osc_pitch(p, note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune), width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc1Width) + p->mod[eModPulseWidth1])))),
+    p2_dco_set(&p->dco[0], osc_pitch(p, note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune), width_from_dial(p, kP2ParamOsc1Width, eModPulseWidth1),
                dco_shape(plain_int(p, kP2ParamOsc1Shape)), rate);
     int32_t shape2 = plain_int(p, kP2ParamOsc2Shape);
 
-    p2_dco_set(&p->dco[1], osc_pitch(p, note, kP2ParamOsc2Semitone, kP2ParamOsc2Detune), width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc2Width) + p->mod[eModPulseWidth2])))),
+    p2_dco_set(&p->dco[1], osc_pitch(p, note, kP2ParamOsc2Semitone, kP2ParamOsc2Detune), width_from_dial(p, kP2ParamOsc2Width, eModPulseWidth2),
                (shape2 >= SHAPE_X3PWM) ? eP2ShapePulse : dco_shape(shape2), rate);
     // osc 3: SQR is an exact square (p2Dco notes §4); SAW and TRI as the others
     p2_dco_set(&p->dco[2], osc_pitch(p, note, kP2ParamOsc3Semitone, kP2ParamOsc3Detune), P2_WIDTH_SQUARE,
@@ -481,7 +499,7 @@ static void set_unison(tP2Plugin * p) {
         double off   = (k - ((size - 1) / 2.0)) * step;
 
         p2_dco_set(&p->unison[i], osc_pitch(p, note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune) + (int32_t)lround(off),
-                   width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc1Width) + p->mod[eModPulseWidth1])))),
+                   width_from_dial(p, kP2ParamOsc1Width, eModPulseWidth1),
                    (mode >= 3) ? eP2ShapeApw : eP2ShapePulse, rate);
     }
 }
@@ -504,9 +522,9 @@ static int para_voices(const tP2Plugin * p) {
 static void set_voice_pitch(tP2Plugin * p, tP2Voice * v) {
     double rate = p->sampleRate * p->oversample;
 
-    p2_dco_set(&v->a, osc_pitch(p, v->note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune), width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc1Width) + p->mod[eModPulseWidth1])))),
+    p2_dco_set(&v->a, osc_pitch(p, v->note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune), width_from_dial(p, kP2ParamOsc1Width, eModPulseWidth1),
                eP2ShapePulse, rate);
-    p2_dco_set(&v->b, osc_pitch(p, v->note, kP2ParamOsc2Semitone, kP2ParamOsc2Detune), width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, plain(p, kP2ParamOsc2Width) + p->mod[eModPulseWidth2])))),
+    p2_dco_set(&v->b, osc_pitch(p, v->note, kP2ParamOsc2Semitone, kP2ParamOsc2Detune), width_from_dial(p, kP2ParamOsc2Width, eModPulseWidth2),
                eP2ShapePulse, rate);
 }
 
@@ -875,7 +893,29 @@ static void drive_gate(tP2Plugin * p, double dt) {
     p->driveGate = (target > p->driveGate) ? target : (p->driveGate + ((target - p->driveGate) * (1.0 - exp(-dt / DRIVE_GATE_FALL_S))));
 }
 
+// notes §28
+static void follow_performance(tP2Plugin * p, double dt) {
+    const double target[eWheelCount] = {
+        p->velocity * SEVEN_BITS,
+        plain(p,                 kP2ParamPitchBend),
+        SEVEN_BITS * plain(p,    kP2ParamModWheel) / 127.0,
+        (plain_int(p,            kP2ParamAftertouch) != 0) ? (SEVEN_BITS * plain(p, kP2ParamPressure) / 127.0) : 0.0, // notes §71
+        SEVEN_BITS * plain(p,    kP2ParamBreath) / 127.0,
+        SEVEN_BITS * plain(p,    kP2ParamControlXIn) / 127.0                                                          // the CC the Control X setting names
+    };
+    double       ms                  = dt / CONTROL_TICK_SECONDS;
+    double       share               = 1.0 - pow(1.0 - PERFORM_SHARE_PER_MS, ms);
+
+    for (int i = 0; i < eWheelCount; i++) {
+        double gap  = target[i] - p->performed[i];
+        double step = fmax(fabs(gap) * share, PERFORM_LEAST_PER_MS * ms);
+
+        p->performed[i] = (fabs(gap) <= step) ? target[i] : (p->performed[i] + copysign(step, gap));
+    }
+}
+
 static void control_tick(tP2Plugin * p, double dt) {
+    follow_performance(p, dt);
     double envF       = p2_env_step(&p->filterEnv, dt, rate_dial(p, kP2ParamEnvFAttack, eModEnvFRates), rate_dial(p, kP2ParamEnvFDecay, eModEnvFRates),
                                     plain(p, kP2ParamEnvFSustain), rate_dial(p, kP2ParamEnvFRelease, eModEnvFRates), (tP2EnvLoop)plain_int(p, kP2ParamEnvFLoop));
     double envA       = p2_env_step(&p->ampEnv, dt, rate_dial(p, kP2ParamEnvAAttack, eModEnvARates), rate_dial(p, kP2ParamEnvADecay, eModEnvARates),
@@ -883,7 +923,8 @@ static void control_tick(tP2Plugin * p, double dt) {
     double note       = (p->noteCount > 0) ? (double)p->notes[p->noteCount - 1] : p->lastNote;
 
     glide_step(p, dt);
-    double lfo1       = p2_lfo_step(&p->lfo1, dt, fmin(127.0, fmax(0.0, plain(p, kP2ParamLfo1Speed) + p->mod[eModLfo1Speed])), plain_int(p, kP2ParamLfo1Shape));
+    double lfo1       = p2_lfo_step(&p->lfo1, dt, plain(p, kP2ParamLfo1Speed) + p->mod[eModLfo1Speed], plain_int(p, kP2ParamLfo1Shape),
+                                    p->arpTicks / P2_ARP_TICKS_PER_QUARTER);
     double lfo2       = 0.0;
 
     // notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
@@ -891,28 +932,28 @@ static void control_tick(tP2Plugin * p, double dt) {
         p->lfo2Wait  -= dt;
         p->lfo2.phase = LFO2_START_PHASE;
     } else {
-        lfo2 = p2_lfo_step(&p->lfo2, dt, plain(p, kP2ParamLfo2Speed), 1);
+        lfo2 = p2_lfo2_step(&p->lfo2, dt, plain(p, kP2ParamLfo2Speed));
     }
     // notes §13: the eight slots, summed per target
     double source[25] = {0};
 
-    double wheel      = plain(p, kP2ParamModWheel) / 127.0;
-    double pressure   = (plain_int(p, kP2ParamAftertouch) != 0) ? (plain(p, kP2ParamPressure) / 127.0) : 0.0;   // notes §71
+    double wheel      = p->performed[ePerformWheel];
+    double pressure   = p->performed[ePerformPressure];
 
     source[1]                = lfo1;
     source[2]                = lfo1 * wheel;          // notes §28
     source[3]                = lfo1 * pressure;
-    source[11]               = plain(p, kP2ParamPitchBend);
+    source[11]               = p->performed[ePerformBend];
     source[12]               = wheel;
     source[13]               = pressure;
-    source[14]               = plain(p, kP2ParamBreath) / 127.0;
-    source[15]               = plain(p, kP2ParamControlXIn) / 127.0;   // CONTROL-X: the CC the Control X setting names
+    source[14]               = p->performed[ePerformBreath];
+    source[15]               = p->performed[ePerformControlX];
     source[16]               = p->releaseVelocity;
     source[4]                = lfo2;
     source[5]                = lfo2 * envA;
     source[6]                = envF;
     source[7]                = envA;
-    source[8]                = p->velocity;
+    source[8]                = p->performed[ePerformVelocity];
     source[9]                = (note - KEYTRACK_REFERENCE_NOTE) / 64.0;
     // PITCH FLW: KEYTRACK with the glide and the bend in it (the manual), on KEYTRACK's scale
     source[10]               = (((double)p->glidePitch / 256.0) + bend_semitones(p) - KEYTRACK_REFERENCE_NOTE) / 64.0;
@@ -937,7 +978,7 @@ static void control_tick(tP2Plugin * p, double dt) {
         int    target       = plain_int(p, kP2ParamMod1Target + (3 * m));
         double d            = plain(p, kP2ParamMod1Amount + (3 * m)) - 64.0 + ((m == 0) ? mod1Shift : 0.0);
 
-        d            = fmin(63.0, fmax(-64.0, d));
+        d           = fmin(63.0, fmax(-64.0, d));
 
         if ((src <= 0) || (src >= 25) || (target < 0) || (target >= MOD_TARGETS)) {
             continue;
@@ -952,7 +993,8 @@ static void control_tick(tP2Plugin * p, double dt) {
         // notes §18
         double contribution = in * sign * mod_square(d) / 4096.0;
 
-        sum[target] += contribution;
+        // only M-ACCU adds its slots up; the others take each slot on its own
+        sum[target] = contribution + ((target == eModMathFirst + eMathAccu) ? sum[target] : 0.0);
         double clipped      = fmin(1.0, fmax(-1.0, sum[target]));
 
         switch (target - eModMathFirst) {
@@ -996,7 +1038,7 @@ static void control_tick(tP2Plugin * p, double dt) {
     // notes §15: one VCA curve, of envelope × the volume velocity has moved
     // notes §15a: a sound's Volume gives way to velocity as Amp Velocity rises above 64
     double velAmount = (plain(p, kP2ParamAmpVelocity) - 64.0) / 64.0;
-    double volume    = (plain(p, kP2ParamVolume) * (1.0 - (0.5 * fmax(0.0, velAmount)))) + (p->velocity * 127.0 * velAmount) + p->mod[eModVolume];
+    double volume    = (plain(p, kP2ParamVolume) * (1.0 - (0.5 * fmax(0.0, velAmount)))) + (p->performed[ePerformVelocity] * 128.0 * velAmount) + p->mod[eModVolume];
 
     double vcaIn     = envA * fmin(127.0, fmax(0.0, volume)) / 127.0 * p->driveGate; // notes §55
 
@@ -1008,11 +1050,11 @@ static void control_tick(tP2Plugin * p, double dt) {
     p->panTarget[1] = (p->vcaTarget > 0.0) ? (p2_vca_gain(vcaIn * sqrt(2.0 * right)) / p->vcaTarget) : 1.0;
     // notes §29: velocity deepens the filter envelope; it is not an offset of its own
     p->cutoffTarget = p->cutoff
-                      + (envF * (((plain(p, kP2ParamFilterEnvAmount) - 64.0 + p->mod[eModVcfEnvAmount]) * ENV_CUTOFF_PER_UNIT)
-                                 + ((plain(p, kP2ParamFilterVelocity) - 64.0) * p->velocity * 127.0 / 128.0)))
+                      + (envF * (((plain(p, kP2ParamFilterEnvAmount) - 64.0) * ENV_CUTOFF_PER_UNIT) + p->mod[eModVcfEnvAmount]
+                                 + ((plain(p, kP2ParamFilterVelocity) - 64.0) * p->performed[ePerformVelocity])))
                       + p->mod[eModCutoff]
-                      + (((plain(p, kP2ParamFilterKeytrack) - 64.0) / 32.0) * (note - KEYTRACK_REFERENCE_NOTE));
-    p->cutoffTarget = fmin(127.0, fmax(0.0, p->cutoffTarget));   // the instrument stops at its range's ends too
+                      + (((plain(p, kP2ParamFilterKeytrack) - 64.0) / 32.0) * (((double)p->glidePitch / 256.0) + bend_semitones(p) - KEYTRACK_REFERENCE_NOTE)); // notes §17: with the glide and the bend
+    p->cutoffTarget = fmin(DIAL_TOP, fmax(0.0, p->cutoffTarget));                                                                                               // the instrument stops at its range's ends too
     drive_gate(p, dt);
 }
 
@@ -1084,41 +1126,39 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     }
     synthlib_cc_in_reset(&p->ccState);
     synthlib_swap_fade_init(&p->fade);
-    p->sampleRate          = 48000.0;
-    p->hostTempo           = 120.0;
-    p->noise               = 0x9E3779B9u;
-    p->oversample          = OVERSAMPLE_DEFAULT;
+    p->sampleRate     = 48000.0;
+    p->hostTempo      = 120.0;
+    p->noise          = 0x9E3779B9u;
+    p->oversample     = OVERSAMPLE_DEFAULT;
     free_running_phases(p);
-    p->randomSeed          = 0x2545F491u * ++gRandomInstances;   // p2Patch notes §8: each instance its own, the same each run
+    p->randomSeed     = 0x2545F491u * ++gRandomInstances;        // p2Patch notes §8: each instance its own, the same each run
     snprintf(p->soundName, sizeof(p->soundName), "INIT");
     p2_arp_reset(&p->arp);
-    p->hwChannelKnown      = -1.0;
-    p->hwLock              = -1;
+    p->hwChannelKnown = -1.0;
+    p->hwLock         = -1;
 #ifndef P2_NO_EDITOR
     p2_hardware_init();
     synthlib_panel_ui_prefs_init("Pulse2Alike");   // the prefs file, the dial mode and the look
 #endif
-    p->filterEnv.timeScale = FILTER_ENV_TIME_SCALE;
-    p->ampEnv.timeScale    = 1.0;
 
     for (uint32_t i = 0; i < kP2ParamCount; i++) {
         p->param[i] = gP2Params[i].defaultNormalized;
     }
 
-    p->oversample          = 1 << plain_int(p, kP2ParamOversample);
+    p->oversample     = 1 << plain_int(p, kP2ParamOversample);
     build_decimator(p);
     init_clicks(p);
     (void)p2_presets();
-    p->startPreset         = true;
+    p->startPreset    = true;
     p2_filter_init(&p->filter, p->sampleRate * p->oversample);
     p2_drive_init(&p->drive, p->sampleRate * p->oversample);
     glide_controls(p, true);
-    p->cutoffNow           = p->cutoffTarget = p->cutoff;
-    p->lastNote            = KEYTRACK_REFERENCE_NOTE;
-    p->glidePitch          = (int64_t)KEYTRACK_REFERENCE_NOTE * 256;   // notes §42: running before the first note
+    p->cutoffNow      = p->cutoffTarget = p->cutoff;
+    p->lastNote       = KEYTRACK_REFERENCE_NOTE;
+    p->glidePitch     = (int64_t)KEYTRACK_REFERENCE_NOTE * 256;        // notes §42: running before the first note
     update_filter(p);
 
-    p->polyLastNote        = -1;
+    p->polyLastNote   = -1;
 
     if (!gMakingVoice) {
         gMakingVoice = true;
@@ -1260,7 +1300,9 @@ static void p2_reset(void * inst) {
         }
     }
 
-    p->noteCount     = 0;
+    p->noteCount               = 0;
+    p2_lfo_restart_sync(&p->lfo1);
+    p->performed[ePerformBend] = plain(p, kP2ParamPitchBend);
 
     for (int v = 0; v < PARA_VOICES_MAX; v++) {
         p->voice[v] = (tP2Voice){
@@ -1271,13 +1313,13 @@ static void p2_reset(void * inst) {
     p2_env_reset(&p->ampEnv);
     p2_env_reset(&p->filterEnv);
     p2_arp_reset(&p->arp);
-    p->arpActiveSeen = plain_int(p, kP2ParamArpActive);
-    p->voicesSeen    = -1;
+    p->arpActiveSeen           = plain_int(p, kP2ParamArpActive);
+    p->voicesSeen              = -1;
     memset(p->sustained, 0, sizeof(p->sustained));
-    p->vca           = p->vcaTarget = 0.0;
-    p->pan[0]        = p->pan[1] = p->panTarget[0] = p->panTarget[1] = 1.0;
-    p->driveGate     = 1.0;
-    p->cutoffNow     = p->cutoffTarget = p->cutoff;
+    p->vca                     = p->vcaTarget = 0.0;
+    p->pan[0]                  = p->pan[1] = p->panTarget[0] = p->panTarget[1] = 1.0;
+    p->driveGate               = 1.0;
+    p->cutoffNow               = p->cutoffTarget = p->cutoff;
     p2_filter_reset(&p->filter);
     memset(p->history, 0, sizeof(p->history));
 }
@@ -1325,7 +1367,11 @@ static void play_note_on(tP2Plugin * p, uint8_t note, float velocity) {
     bool first = (p->noteCount == 0);
 
     p->velocity              = velocity;
+    p->releaseVelocity       = 0.0;
 
+    if (first) {
+        p->performed[ePerformVelocity] = velocity * SEVEN_BITS;   // a note over a held one slides to its velocity
+    }
     p->notes[p->noteCount++] = note;
     p->lastNote              = note;
 
@@ -1348,19 +1394,14 @@ static void play_note_on(tP2Plugin * p, uint8_t note, float velocity) {
     }
 }
 
-// notes §27: the filter envelope's trigger restarts LFO 2 (and its delay) unless it is FREE and a fast-shaped LFO 1;
+// notes §27: the filter envelope's trigger restarts both LFOs, as their Phase says, and LFO 2's delay;
 // true when the amp envelope was triggered
 static bool triggers(tP2Plugin * p, bool first, bool returning) {
     if (trigger(&p->filterEnv, plain_int(p, kP2ParamEnvFTrigger), first, returning)) {
         p->lfo2Wait = LFO2_DELAY_MS_PER_STEP2 * 0.001 * plain(p, kP2ParamLfo2Delay) * plain(p, kP2ParamLfo2Delay);
 
-        if (plain_int(p, kP2ParamLfo2Phase) != eP2LfoPhaseFree) {
-            p->lfo2.phase = LFO2_NOTE_PHASE;
-        }
-
-        if (plain_int(p, kP2ParamLfo1Shape) < LFO_SLOW_SHAPES_FROM) {
-            p2_lfo_note(&p->lfo1, (tP2LfoPhase)plain_int(p, kP2ParamLfo1Phase));
-        }
+        p2_lfo_note(&p->lfo1, (tP2LfoPhase)plain_int(p, kP2ParamLfo1Phase), plain(p, kP2ParamLfo1Speed), plain_int(p, kP2ParamLfo1Shape));
+        p2_lfo2_note(&p->lfo2, (tP2LfoPhase)plain_int(p, kP2ParamLfo2Phase));
     }
     return trigger(&p->ampEnv, plain_int(p, kP2ParamEnvATrigger), first, returning);
 }
@@ -1369,7 +1410,8 @@ static bool triggers(tP2Plugin * p, bool first, bool returning) {
 static void return_to_held(tP2Plugin * p) {
     int mode = plain_int(p, kP2ParamGlideMode);
 
-    p->lastNote = p->notes[p->noteCount - 1];
+    p->lastNote        = p->notes[p->noteCount - 1];
+    p->releaseVelocity = p->offVelocity * SEVEN_BITS;
 
     if ((mode != 1) && (mode != 2) && (mode != 4)) {
         p->glidePitch = (int64_t)p->lastNote * 256;
@@ -1432,7 +1474,7 @@ static void arp_settings(const tP2Plugin * p, tP2ArpSettings * s) {
     bool   bipolar = (accent == 1) || (accent == 2) || (accent == 4) || (accent == 5) || ((accent >= 9) && (accent <= 11));
     double v       = p->source[(accent > 0) && (accent < 25) ? accent : 0];
 
-    s->accent   = (accent == 0) ? -1.0 : fmin(127.0, fmax(0.0, bipolar ? (64.0 + (63.0 * v)) : (127.0 * v)));
+    s->accent   = (accent == 0) ? -1.0 : fmin(127.0, fmax(0.0, floor((bipolar ? (64.0 + (64.0 * v)) : (128.0 * v)) + 1e-3)));
 }
 
 static void play_note_off(tP2Plugin * p, uint8_t note);
@@ -1557,7 +1599,7 @@ static void poly_note_on(tP2Plugin * p, int voices, uint8_t note, float velocity
     bool           piano = plain_int(p, kP2ParamSameNote) != 0;
 
     if (!piano) {
-        poly_note_off(p, voices, note, p->releaseVelocity);   // notes §57: Stack lets the key's voice go on, released
+        poly_note_off(p, voices, note, p->offVelocity);   // notes §57: Stack lets the key's voice go on, released
     }
     int            i     = poly_pick(p, voices, note, piano);
     tP2Plugin *    v     = poly_engine(p, i);
@@ -1591,8 +1633,8 @@ static void poly_note_off(tP2Plugin * p, int voices, uint8_t note, float velocit
         if (p->poly[i].held && (p->poly[i].note == note)) {
             tP2Plugin * v = poly_engine(p, i);
 
-            v->releaseVelocity = velocity;
-            p->poly[i].held    = false;
+            v->offVelocity  = velocity;
+            p->poly[i].held = false;
             play_note_off(v, note);
         }
     }
@@ -1644,7 +1686,7 @@ static void p2_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
     (void)channel;
     (void)sampleOffset;
 
-    p->releaseVelocity = velocity;
+    p->offVelocity = velocity;
     note_heard(p, note, false);
     voices_follow(p);
     arp_follow_active(p);
@@ -1817,8 +1859,14 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
     arp_settings(p, &arp);
 
     if (hostClock) {
-        p->arpTicks = t->projectTimeMusic * P2_ARP_TICKS_PER_QUARTER;
+        double now = t->projectTimeMusic * P2_ARP_TICKS_PER_QUARTER;
+
+        if (!p->hostPlaying || (fabs(now - p->arpTicks) > SONG_JUMP_TICKS)) {
+            p2_lfo_restart_sync(&p->lfo1);   // p2Lfo notes §5
+        }
+        p->arpTicks = now;
     }
+    p->hostPlaying = hostClock;
 
     for (uint32_t i = 0; i < frames; i++) {
         double extNow  = (extL == NULL) ? 0.0 : (EXT_IN_GAIN * ((extR != NULL) ? (0.5 * ((double)extL[i] + (double)extR[i])) : (double)extL[i]));
@@ -1826,7 +1874,7 @@ static void render_engine(void * inst, const float *const * in, uint32_t numIn, 
 
         p->extLast    = extNow;
 
-        if (arp.active != eP2ArpOff || p->arp.running) {
+        if (arp.active != eP2ArpOff || p->arp.running || (p->arp.pendingCount > 0)) {
             p2_arp_run(&p->arp, &arp, p->arpTicks, hostClock, arp_note, p);
         }
         p->arpTicks  += tickStep;
@@ -2541,6 +2589,28 @@ static bool hz_text(double hz, char * out, size_t len) {
     return true;
 }
 
+// a cycle's length: bars above one, else a note value (a third of the next one up is its triplet, 3/2 its dotted)
+static bool beats_text(double beats, char * out, size_t len) {
+    double whole = beats / 4.0;
+
+    if (whole >= 1.0) {
+        snprintf(out, len, "%.4g bar%s", whole, (whole > 1.0) ? "s" : "");
+        return true;
+    }
+
+    for (int i = 0; i < 3; i++) {
+        double part = 1.0 / (whole / ((i == 0) ? 1.0 : ((i == 1) ? 1.5 : (2.0 / 3.0))));
+
+        if (fabs(exp2(round(log2(part))) - part) < 1e-6) {
+            snprintf(out, len, "1/%.0f%s", part, (i == 0) ? "" : ((i == 1) ? "." : "T"));
+            return true;
+        }
+    }
+
+    snprintf(out, len, "%.3g beats", beats);
+    return true;
+}
+
 static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
     bool none = fabs(value) < (0.5 * pow(10.0, -places));
 
@@ -2598,6 +2668,12 @@ static bool p2_param_units(uint32_t id, const double * values, char * out, size_
             return db_text((dial / 127.0) * (dial / 127.0), out, len);
 
         case kP2ParamLfo1Speed:
+
+            if (lround(values_plain(values, kP2ParamLfo1Shape)) >= P2_LFO_SYNCED_FROM) {
+                return beats_text(p2_lfo_beats(dial), out, len);
+            }
+            return hz_text(p2_lfo_hz(dial), out, len);
+
         case kP2ParamLfo2Speed:
             return hz_text(p2_lfo_hz(dial), out, len);
 

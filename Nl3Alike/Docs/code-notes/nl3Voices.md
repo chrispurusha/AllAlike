@@ -127,8 +127,11 @@ before it is read, as the instrument's does; the placeholder shapes still read b
 ## 21. The LFOs: rate, waves and the pitch amount (instrument, 2026-11-14)
 Each voice's LFO steps once every two samples (22050 times a second) by a phase word of 2^24 a cycle, the word being
 round(22.493 x 2^(Rate/9)): 0.0296 Hz (one cycle in 33.8 s) at 0, a ninth of an octave a step, 523 Hz at 127 - the
-manual's range, rounded as measured. On its phase p (-1..1) the waves are: Saw -p, falling; Triangle
-2|p| - 1, starting at its top; Square +1 while p > 0, else -1; Random a new held value at each wrap.
+manual's range, rounded as measured. On its phase p (-1..1, a key starting it at -1) the waves are: Saw -p, falling from
+its top; Triangle 1 - 2|p|, rising from its bottom; Square +1 while p < 0, else -1; Random a new held value at each
+wrap. Triangle and Square were upside down until 2026-12-23: seen on keyed notes only (a filter swept by each wave from
+the key, 50 ms at a time), as a free LFO sounds the same either way up. In Env mode a Triangle is one hump and a Square
+is high for half its cycle, then low.
 To an oscillator's pitch a full swing is Amount^3 / 16384 semitones, 127 counting as 128: 0.03 at 8, 2 at 32, 16 at
 64, 54 at 96, 128 at the top - measured, the peak pitch offset at each Amount with a fast saw, within the sampled
 saw's own shortfall of its peak. Invert turns the sign.
@@ -155,6 +158,10 @@ envelope to the filter is taken to follow the same law. With the Filter envelope
 by velocity/128 - a straight line (Amount 64: 0.5 semitones at velocity 1, 32 at 64, 50 at 100, 63.5 at 127). The
 amplifier itself takes no velocity: its level is the same at every velocity (velocity reaches it through the
 velocity morph). Keyboard Track adds a semitone a note above C2 (note 36), measured at C2 to C6.
+
+Every modulation Amount - this one, the Mod Env's and both LFOs' - counts 127 as 128 and is taken over 128, whatever the
+destination (2026-12-23; before, only pitch did). With it the cutoff is within 0.02 semitones at every Amount and Sustain
+tried; without it, 1.1 low at Amount 127, and a pulse with Shape driven by an Amount of 127 was 15 dB too loud.
 
 ## 24. The Mod envelope's destinations (instrument, 2026-11-14)
 Its twelve positions are the LFOs' to Osc Mod, then Osc Mix and LFO 1's Amount. To pitch it follows the LFOs' cube

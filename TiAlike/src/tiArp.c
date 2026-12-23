@@ -122,6 +122,8 @@ static uint32_t pattern(const uint8_t * pageB, const uint8_t * pageC, const uint
     return count;
 }
 
+#define SWING_TICKS    (2.0)                 // notes §2: a swung step starts on a whole one of the instrument's own ticks, 48 a quarter note
+
 // notes §2: Swing - within each pair of steps the first takes (64 + swing / 4) / 128 of the pair
 static double swung(int64_t ticks, int stepTicks, int swing) {
     double w    = (64.0 + (swing / 4)) / 128.0;
@@ -129,7 +131,9 @@ static double swung(int64_t ticks, int stepTicks, int swing) {
     double at   = floor((double)ticks / pair) * pair;
     double q    = (double)ticks - at;
 
-    return at + ((q < stepTicks) ? (q * 2.0 * w) : ((2.0 * w * stepTicks) + ((q - stepTicks) * (2.0 - (2.0 * w)))));
+    double to   = (q < stepTicks) ? (q * 2.0 * w) : ((2.0 * w * stepTicks) + ((q - stepTicks) * (2.0 - (2.0 * w))));
+
+    return at + (SWING_TICKS * floor((to / SWING_TICKS) + 0.5));
 }
 
 static uint32_t next_random(tTiArp * a) {
@@ -273,6 +277,7 @@ uint32_t ti_arp_run(tTiArp * a, const uint8_t * pageA, const uint8_t * pageB, co
     int                stepTicks = kClockTicks[clock];
     int                range     = pageB[3] & 3;
     double             perFrame  = (bpm * TICKS_PER_QUARTER / 60.0) / rate;
+    double             grain     = (pageB[6] < 4) ? SWING_TICKS : 1.0;   // notes §2: without Swing every step is cut to the instrument's ticks
     uint32_t           n         = 0;
     double             end;
 
@@ -324,7 +329,7 @@ uint32_t ti_arp_run(tTiArp * a, const uint8_t * pageA, const uint8_t * pageB, co
         const tTiArpStep * st     = &steps[a->entry % count];
 
         a->stepTicks     = a->nextTick;
-        a->nextTick     += (int64_t)floor(((double)st->duration * stepTicks / STEP_UNIT) + (1.0 / 64.0)); // notes §2: whole ticks, cut short
+        a->nextTick     += (int64_t)(grain * floor(((double)st->duration * stepTicks / STEP_UNIT / grain) + (1.0 / 64.0))); // notes §2: whole ticks, cut short
         a->entry         = (a->entry + 1u) % count;
 
         if ((st->velocity < 1) || (a->keys == 0)) {

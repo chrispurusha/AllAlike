@@ -1271,7 +1271,7 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
     }
 
     // osc notes §19: Osc 2 Noise - Fine picks the filter in thirds, Coarse gives way to the Noise Frequency
-    if (choice(v, kNl3ParamOsc2Waveform) == 4) {
+    if ((choice(v, kNl3ParamOsc2Waveform) == 4) && !s->osc[1].sync) {   // osc notes §22: synced, it keeps Coarse and Fine
         s->osc[1].noise2    = 1 + (int)(plain(v, kNl3ParamOsc2NoiseType) * 3.0 / 128.0);
         s->osc[1].semitones = plain(v, kNl3ParamOsc2NoiseFreq) - 64.0;
         s->osc[1].cents     = 0.0;
@@ -1286,7 +1286,7 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
             s->osc[o].sync      = false;
             s->osc[o].noise     = false;
             s->osc[o].noise2    = 0;
-            s->osc[o].syncSeed  = ((uint32_t)lround(plain(v, (o == 0) ? kNl3ParamOsc1NoiseSeed : kNl3ParamOsc2NoiseSeed)) & 0x78u) << 16;
+            s->osc[o].syncSeed  = (((uint32_t)lround(plain(v, (o == 0) ? kNl3ParamOsc1NoiseSeed : kNl3ParamOsc2NoiseSeed)) * 15u) >> 7) << 19;
             s->osc[o].semitones = (o == 1) ? s->osc[o].semitones : 0.0;
         }
     }
@@ -1356,7 +1356,7 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
         .attack   = plain(v, kNl3ParamFEnvAttack), .decay = plain(v, kNl3ParamFEnvDecay),
         .sustain  = plain(v, kNl3ParamFEnvSustain), .release = plain(v, kNl3ParamFEnvRelease),
         .velocity = on(v, kNl3ParamFEnvVelocity) ? 127.0 : 64.0, .exponential = on(v, kNl3ParamFEnvExpAttack),
-        .amount   = plain(v, kNl3ParamFEnvAmount) * ENV_CUTOFF_SCALE, .invert = on(v, kNl3ParamFEnvInvert),   // voices notes §43
+        .amount   = nl3_amount_steps(plain(v, kNl3ParamFEnvAmount)) * ENV_CUTOFF_SCALE, .invert = on(v, kNl3ParamFEnvInvert),   // voices notes §43
     };
     int  dest     = choice(v, kNl3ParamMEnvDest);
     bool modEnvAr = choice(v, kNl3ParamMEnvRelease) == 1;   // 1: AR
@@ -1366,19 +1366,18 @@ void nl3_sound_from_values(const double * v, tNl3Sound * s) {
         .attack  = plain(v, kNl3ParamMEnvAttack), .decay = plain(v, kNl3ParamMEnvDecay), .sustain = modEnvAr ? 127.0 : 0.0,
         .release = plain(v, kNl3ParamMEnvDecay), .velocity = 64.0, .exponential = on(v, kNl3ParamMEnvExpAttack),
         .repeat  = !modEnvAr && on(v, kNl3ParamMEnvRepeat),
-        .amount  = ((dest == 3) || (dest == 5)) ? (plain(v, kNl3ParamMEnvAmount) * ENV_CUTOFF_SCALE) : 0.0, .invert = on(v, kNl3ParamMEnvInvert),
+        .amount  = ((dest == 3) || (dest == 5)) ? (nl3_amount_steps(plain(v, kNl3ParamMEnvAmount)) * ENV_CUTOFF_SCALE) : 0.0, .invert = on(v, kNl3ParamMEnvInvert),
     };
     {
         // voices notes §24: pitch cubic in the Amount as the LFOs', Shape and Osc Mix a step a step; Invert is
         // env_both_ways()'s (voices notes §43) - a sign here as well cancelled it
-        double amount = plain(v, kNl3ParamMEnvAmount);
-        double cube   = (amount >= 127.0) ? 128.0 : amount;
+        double amount = nl3_amount_steps(plain(v, kNl3ParamMEnvAmount));
 
-        s->modEnvPitch[0] = ((dest == 0) || (dest == 2)) ? (cube * cube * cube / LFO_PITCH_CUBE) : 0.0;
-        s->modEnvPitch[1] = ((dest == 1) || (dest == 2)) ? (cube * cube * cube / LFO_PITCH_CUBE) : 0.0;
+        s->modEnvPitch[0] = ((dest == 0) || (dest == 2)) ? (amount * amount * amount / LFO_PITCH_CUBE) : 0.0;
+        s->modEnvPitch[1] = ((dest == 1) || (dest == 2)) ? (amount * amount * amount / LFO_PITCH_CUBE) : 0.0;
         s->modEnvWidth[0] = ((dest == 6) || (dest == 8)) ? (amount / 128.0) : 0.0;
         s->modEnvWidth[1] = ((dest == 7) || (dest == 8)) ? (amount / 128.0) : 0.0;
-        s->modEnvMix      = (dest == 10) ? (amount / 127.0) : 0.0;
+        s->modEnvMix      = (dest == 10) ? (amount / 128.0) : 0.0;
         s->modEnvLfo1     = (dest == 11) ? amount : 0.0;
         s->modEnvOscMod   = (dest == 9) ? amount : 0.0;                                       // osc notes §17
         s->modEnvCutoff2  = ((dest == 4) || (dest == 5)) ? (amount * ENV_CUTOFF_SCALE) : 0.0; // voices notes §39
@@ -1740,7 +1739,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
         {
             int    to   = choice(values, kNl3ParamMEnvDest);
             double sign = on(values, kNl3ParamMEnvInvert) ? -1.0 : 1.0;
-            double cube = (dial >= 127.0) ? 128.0 : dial;
+            double cube = nl3_amount_steps(dial);
 
             if (to <= 2) {
                 return signed_text(sign * cube * cube * cube / LFO_PITCH_CUBE, 2, "st", out, len);

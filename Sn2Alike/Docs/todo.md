@@ -19,6 +19,11 @@ of short sounds mean nothing: look at the first 50 ms.
 Against the instrument:
 - Attack 127 reads 19.1 s by the law against about 13 s measured once
 
+- 2026-12-23, a phrase: 38 of 1424 more than 3 dB apart, 14 with the LFOs keyed - Formula Spit (its tail, below -85 dB), CHIRP 3 and 7, CrystalSimmer, Burbler, REZ3, Wah 2, Breakdown Kick, DistortOrgan and Fuller Organ (FLOAT 1 dB low), Noise Sweep 5, Pulsebass, Pluck Knows
+- A held note, 2026-12-23: 223, 356, 230, 1143, 1106 more than 3 dB apart in level
+- Against the reference, still 3-6 dB after three takes: Self Osc (its start), String Shot; Rez FX 11 (its noise). Ensemble programs (U-no Bass 1, WidthBass) differ by chance: ours start each voice's oscillators scattered, a freshly started reference has them all at one phase, 3.5 dB louder on three oscillators in tune
+- Not compared as phrases: effects, mono and stolen voices, unison beyond the programs that store it
+
 ## First
 - Tails: swap two voice sets at a change of sound instead of copying about 1.4 MB (voices, the fixed set, the effects) on the audio thread - ProphAlike plugin notes §18 (2026-12-16); matters most on the MPC
 - CPU on the MPC (owner 2026-12-11): Sn2Alike uses a lot of it there - profile and cut it
@@ -56,7 +61,6 @@ Against the instrument:
 - Arpeggiator: A001 stores it Off though the instrument stepped a held C - check the instrument's own Arp switch; whether a new transpose key moves a step already sounding
 - Mixer level routes (voices notes §19): checked on Env 2 to Osc 1 only; the LFO and Env 3 routes and the ring and noise slots take the same law untested
 - Filter Oscs Bypass: whether the ring products go round the filter with the oscillators
-- Self Osc (6:85): Resonance 127, Q Normalise 127, a short Env 2 noise burst - ours starts self-oscillating from 33 dB lower and reaches full 0.3 s late; the filter words match ours, the cause is elsewhere
 - Free LFO restart: whether it restarts under held notes too, and S+H's start
 
 - Same key again (11-16, Square Basics A16 against the reference, effects off, six C4s 0.2 s apart in the release): Osc Trigger Percussive's re-strikes carry 5-10 dB more above 8 kHz at the note-on than the reference's (-45..-47 against -52..-61 dB re peak); Ensemble within a few dB. The reference restarts something too - find what (phase, envelope from its level, voice) before changing it. Then declick what remains: FLOAT zeroes the phases and the 4x filter history on a sounding voice (a naked step), FIXED clears the whole voice (`../../Docs/osc-reset-survey.md`)

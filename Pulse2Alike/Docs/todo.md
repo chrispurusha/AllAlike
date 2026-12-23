@@ -73,13 +73,11 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - The VCA's release tail (p2Env notes §4a): 3-4 dB low 0.2-0.3 s into a release at low volume; the knee reached a little early
 - Library sweep leftovers (findings 2026-10-24): P017 3-7 dB short after the thump (findings 2026-10-25; at note 48 the engine dips to -63 dBFS 80-200 ms after it where the instrument holds -39, and misses its rise to -66 from 0.6 s - findings 2026-11-09); PARA-4 voice gain unchecked with its two pulses apart in pitch since 11-09; P018 UNISON-P: sustain level fixed (findings 2026-11-09), attack (Attack 97) unchecked since; P019 3 dB quiet by ear (CT 11-09; the sustain at note 48 matches, so look at the attack and per-side pan); unison at width 0 29 dB under the saw on the instrument, silent in the engine; P051 harmonics (osc 2 synced 29 st over osc 3, LFO 2 on osc 2 pitch: the instrument's energy higher); P102 cannot be compared (unison at Detune 0 is a random draw), P052 X3 attack (9)
 - Mod matrix: every target takes the modulation in its own dial steps (p2Plugin notes §51, §54); checked on cutoff, pitch, pan and the envelope rates - spot-check osc levels, volume, LFO 1 speed, PW, resonance against captures
-- Capture to confirm the math sources: M-DELAY's time against amount (16 ms per step?), M-SMOOTH's rate, M-PRODUCT/MIN/MAX on two LFOs
 - Osc 3's LEVEL2 / VCF / DRIVE depths and FB (depths are guesses beyond LEVEL2 at 8 Hz)
 - FB alone sings on the instrument from FB 64 (cutoff 64, ~950 Hz, -40 dB); the engine does not - frequency-dependent feedback?
 - Amp Velocity: the engine moved P011 1.7 dB more than the instrument (velocity 100, Amp Velocity 95) - check the law away from velocity 64/127
 - Arp Pattern (0-14): what it selects
 - PITCH FLW now follows the glide and the bend (the manual; 2026-11-06) - 64 presets use it, P004 and P006 among them: recheck those two by ear and in the regression
-- Arp SOFT and HARD: measure their velocity offsets (the plug-in uses -32 and +64)
 - Arp, by program change: does a chord kept by one HOLD sound start again after a non-arp sound, in the next HOLD sound? (the plug-in does so with Anomalies on - p2Plugin notes §45)
 - The 1 kHz leak (−96 dBFS with a note sounding): decide whether to model it
 

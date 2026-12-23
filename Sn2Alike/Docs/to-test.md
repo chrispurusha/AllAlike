@@ -69,3 +69,5 @@ Finished work not yet checked against the instrument.
 - Osc Reset (2026-12-22, voices notes §29): GLOBAL > PLUG-IN > Osc Reset On - every note starts the same, repeated notes sound alike, and a key struck again in the release does not click
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear
+- Key to Pitch (2026-12-23): PITCH page and the front panel's oscillator menus; programs that store less than 127 now play other pitches away from middle C
+- Short, repeated and overlapping notes (2026-12-23) in a host, FLOAT and FIXED: drums, one-voice programs, S&H and free LFOs, noise in unison, sync, fast LFOs, the Res and + filters with a route to the resonance

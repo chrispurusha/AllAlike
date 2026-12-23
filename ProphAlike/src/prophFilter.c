@@ -195,12 +195,12 @@ static double process_fixed(tProphFilter * f, const tProphFilterSet * s, double 
     f->notch = word(m);
     m       += times(NOTCH_LOW, f->low);
     f->high  = word(m);
-    m        = (int64_t)f->band << 16;
+    m        = (int64_t)f->band * 65536;
     m       += times(f->f, f->high);
     m       += times(f->f, f->high);
     f->band  = word(m);
     f->thru  = (int32_t)((uint32_t)in << 8);
-    m        = (int64_t)f->low << 16;
+    m        = (int64_t)f->low * 65536;
     m       += times(f->f, f->band);
     m       += times(f->f, f->band);
     f->low   = word(m);

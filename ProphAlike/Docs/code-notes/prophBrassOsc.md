@@ -64,7 +64,8 @@ state to start from. The host gives it one. On every program load it writes a re
 69, breath 0x3445B242, pressure 0 - and the program runs on it until the first note. The rest lip gain is the type's
 times the Pressure EG where a load leaves it: its Start Level, less what Velocity Control takes at no velocity; an EG
 that starts at 0 with no attack time stands at its Attack Level. After a note-off every pressure word goes to 0, and
-what the bore keeps is enough for the next note, however long after.
+what the bore keeps is enough for the next note, however long after. The key's gate is a word of its own (c49), 1 while the key is
+down and 0 from the note-off (2026-12-23).
 
 The rest is the same for every voice, so there is one (`tProphBrassRest`), run for 8192 frames: four for each sample
 played or slept from the moment a program arrives, and whatever is left when the first note comes. A voice becoming a

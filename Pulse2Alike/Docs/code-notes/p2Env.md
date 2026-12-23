@@ -1,17 +1,23 @@
 # p2Env.c / p2Env.h - notes
 
-One generator for both envelopes, from the amp-envelope captures (findings 2026-10-17). The filter envelope uses
-the same laws until its own session says otherwise.
+One generator for both envelopes: the instrument's two run the same laws (findings 2026-12-23).
 
-## 1. The tables
-Measured every 8 steps plus 127: attack to −1 dB, decay/release to −40 dB, sustain in dB. Times are interpolated
-on a log scale, since they grow by ratios (doubling every 8 steps through the middle). The 127 entries are
-extrapolated from the curve's shape (attack: −12 dB at 34 s; release: −20 dB at 39.8 s); value 0's sustain is
-silence.
+## 1. The times
+The generator steps once a millisecond; the engine works out the same step for whatever time has passed.
+- **Attack** adds the same amount each step. From nothing to full takes (v + 6)^3 / 268 ms below 57, never less than
+  1 ms, and 65535 / (128 - v) ms from there.
+- **Decay and release** cover a share of the way still to go each step: from 10 to 84 one over
+  1.91285 e^(0.0873388 v) - 0.50664 ms; from 85 (264.74 - 2.0876 v) / 262144; below 10 a quadratic in the exponent,
+  and at 0 the whole way at once.
+All within 1% of the instrument's steps, attacks under 10 ms apart, and in line with the October captures the earlier tables came from
+(attack to -1 dB, release to -40 dB, every eight steps). `kSustainDb` remains the measured sustain table (§2).
+
+## 1a. Where a decay settles
+At (256 S + 255) / 32767 of full: Sustain 0 rests just above nothing (0.8%), not at it.
 
 ## 2. Generator and VCA curve
 The generator is simple: a linear attack from 0 to 1, then an exponential decay towards the sustain level
-(S/127), and an exponential release towards 0. What the ear hears is the VCA's response to it, `p2_env_vca_gain()`.
+(§1a), and an exponential release towards 0. What the ear hears is the VCA's response to it, `p2_env_vca_gain()`.
 That response is the measured sustain table read as a curve of the envelope's level. One curve explains three
 separate measurements (findings, "one generator, one VCA curve"):
 - the sustain levels;
@@ -20,7 +26,7 @@ separate measurements (findings, "one generator, one VCA curve"):
   0.53 s measured at decay 64).
 
 The times were measured at the output, so they convert to the generator through where the curve crosses
-−1 dB (E = 0.955) and −40 dB (E = 0.124). The filter envelope is the same generator with no curve: it adds
+−1 dB (E = 0.916) and −40 dB (E = 0.138). The filter envelope is the same generator with no curve: it adds
 2 × (amount − 64) × E cutoff steps.
 
 ## 3. Retriggering
@@ -32,19 +38,13 @@ attack again from there (not from zero); the cycle at A 40, D 50, S 64 was 1.05 
 level, then back up to full at the same decay rate, and so on. Sustain sets the lower level; the period hardly
 changes with it (1.9 / 1.75 / 1.6 s at S 32 / 64 / 96). The manual's "full scale to zero ... Sustain controls the
 speed" is not what the instrument does.
-A loop turns when the decay has got exactly there. Since 2026-11-07 the decay moves each step by the exponential's
-amount or by the creep (DECAY_CREEP, 1000/65536 of full scale per second), whichever is larger: an exponential until
-it is within creep × tau of its target, then a straight line in. So the wait before a turn grows with the decay's
-time, not as a fixed fraction (the 1/1024 threshold it replaced). A-D loops at Attack 5, Sustain 28, Decay
-10/26/40/56 (P022 taken apart, findings 2026-11-07): 41.2/155/454/1485 ms on the instrument, 37.5/155/466/1528 in the
-engine (with the threshold: 25/116/410/1613). P022's filter envelope D-D loop (Decay 24) is 7 % slow with §6's
-1.08, 1.5 % with 1.0.
+A loop turns when the decay has got exactly there. Each step is the exponential's amount rounded up to a whole unit,
+1/65535 of full, so it never stops short: an exponential, then a straight line in at a unit a millisecond. The release
+does the same down to nothing.
 
-## 6. The filter envelope is slower
-Measured on the self-oscillating filter's cutoff (amount full, Sustain 0) at Decay 48, 56, 63 and 72: the filter
-envelope's time constant is 1.08 times the engine's at every one, while the amp envelope (times to -20 and -30 dB
-at Decay 56 and 63) matches within about 2%. The two share the table, which was measured through the amp envelope;
-the filter envelope's decay and release are scaled by 1.08 (timeScale). Its release is assumed to go with its decay.
+## 6. The filter envelope is not slower
+It was run 1.08 times slower than the amp envelope until 2026-12-23, to fit four captures of the singing filter. With
+the times of §1 and the level of §1a the two are the same, and the factor is gone.
 
 ## 4. The volume law (remeasured 2026-12-07)
 `kVcaDb` is the level at Volume 0, 8, 16 ... 120, 127, in dB relative to 127, of a steady saw through the open filter

@@ -22,9 +22,14 @@
 #include <stdint.h>
 
 typedef struct {
-    double   phase;      // 0..1
+    double   phase;      // 0..1: how far it has run since it was last restarted
+    double   offset;     // 0..1: where the last note put its start (synced shapes: notes §5)
+    double   last;       // the phase last heard, -0.5..0.5, for S&H's draws
     double   held;       // S&H's current value
-    uint32_t random;     // xorshift state
+    uint32_t random;     // the generator's state
+    double   from;       // synced shapes: the beat the running cycle is counted from
+    double   barFrom;    //   and the last four-beat mark
+    int      division;   //   the division playing, -1 for none yet
 } tP2Lfo;
 
 typedef enum {
@@ -36,10 +41,16 @@ typedef enum {
     eP2LfoPhase270
 } tP2LfoPhase;
 
-double p2_lfo_hz(double speed);
-void p2_lfo_note(tP2Lfo * l, tP2LfoPhase phase);     // notes §3: a note's start, as the Phase setting says
-// One step of dt seconds; shape is the instrument's list (SINE, TRI, SAW, SQR, S&H, then the slow five).
-// Returns -1..+1.
-double p2_lfo_step(tP2Lfo * l, double dt, double speed, int shape);
+#define P2_LFO_SYNCED_FROM    (5)   // sSIN on: locked to the tempo
+
+double p2_lfo_hz(double value);
+double p2_lfo_beats(double speed);                                                // notes §5: a synced cycle's length in beats
+void p2_lfo_restart_sync(tP2Lfo * l);                                             // notes §5: the song has started or jumped
+void p2_lfo_note(tP2Lfo * l, tP2LfoPhase phase, double speed, int shape);         // notes §3: a note's start, as the Phase setting says
+void p2_lfo2_note(tP2Lfo * l, tP2LfoPhase phase);                                 // LFO 2's own (notes §3)
+// One step of dt seconds; shape is the instrument's list (SINE, TRI, SAW, SQR, S&H, then the same five synced to
+// the beat). Returns -1..+1.
+double p2_lfo_step(tP2Lfo * l, double dt, double speed, int shape, double beats);
+double p2_lfo2_step(tP2Lfo * l, double dt, double speed);                         // a triangle from its bottom
 
 #endif // __P2_LFO_H__

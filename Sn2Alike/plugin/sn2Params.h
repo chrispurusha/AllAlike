@@ -358,6 +358,9 @@ enum {
     kSn2ParamArpZoneHigh,
     kSn2ParamArpZoneTune,
     kSn2ParamOscReset,     // GLOBAL: a new note starts the oscillators at one phase (sn2Voices notes §29)
+    kSn2ParamOsc1Track,    // sn2Voices notes §30
+    kSn2ParamOsc2Track,
+    kSn2ParamOsc3Track,
     kSn2ParamCount
 };
 

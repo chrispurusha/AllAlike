@@ -14,16 +14,20 @@ One cycle, lifted to sit on zero (so it swings 0..2), from the Keytrigger phase 
 then it rests where the cycle ended - the value just before that phase, the end of the cycle when it is 0 - until the
 next note. From the top that is the bottom, 0. Against reference renders through Filter Gain, saw and square at
 Keytrigger 1 to 113: a square started in its first half rests high, in its second half low; a saw rests lower the later
-it starts (2026-11-12; K030 FunkMamaBC, Keytrigger 57, was silent here once its cycle was spent). Its rate has its own law (2026-12-02, from the instrument's LFO slope at rates 30-80): the fall curve read at (127 - dial) itself, without §1's 15/16 and +8, at 0.8 of §1's scale - within 0.2-0.6% of the instrument, where the old "twice the LFO's rate" was 2-12% out - unless the LFO is clocked, when its cycle is the clock's note value, as without Env Mode (against reference renders, Clock 6 and 10, 2026-11-12: U076 OfcHell ended its note in half the time here). S&H and S&G are not lifted, and they end holding their value rather than falling to nothing.
+it starts (2026-11-12; K030 FunkMamaBC, Keytrigger 57, was silent here once its cycle was spent). Its rate has its own law (2026-12-02, from the instrument's LFO slope at rates 30-80): the fall curve read at (127 - dial) itself, without §1's 15/16 and +8, at 0.8 of §1's scale - within 0.2-0.6% of the instrument, where the old "twice the LFO's rate" was 2-12% out - unless the LFO is clocked, when its cycle is the clock's note value, as without Env Mode (against reference renders, Clock 6 and 10, 2026-11-12: U076 OfcHell ended its note in half the time here). **Clocked with Keytrigger off it never ends**: it takes the clock's phase and goes round for as long as the note is held, still lifted (2026-12-23; 122 factory Singles clock an Env Mode LFO, and before this it did not move at all in a voice on its own: ComeDown, BladeRun, FogHat). S&H and S&G are not lifted, and they end holding their value rather than falling to nothing.
 
 ## 3. Contour
-Bends the phase, so a shape's ends stay where they are.
+With c = (Contour - 64) / 64, read from the instrument's own LFO word over whole cycles (2026-12-23):
 
-The sine is the exception (2026-11-09, osc 2's pitch tracked on the instrument, LFO 1 at rate 48): its phase is not
-bent. Above the middle, Contour drives it into a limit - gain (1 - contour)^-0.8, so it holds at the top and bottom for
-about half the cycle at Symmetry 96, most of it at 112, and is a square with sine-shaped edges at 127. Below the
-middle it stays a sine (at 0 the instrument's is slightly skewed; not modelled). The triangle's bend was checked
-against the instrument at 64, 96 and 127 and matches.
+- Triangle and square: the triangle peaks, and the square drops, at Contour / 128 of the cycle.
+- Sine and saw above the middle: driven by 1 / (1 - c) into their limits, so they hold at the top and bottom.
+- Sine below the middle: a mix with the triangle, all triangle at 0.
+- Saw below the middle: with y the saw from 1 down to 0, y = (1 - p) 2^(-4 k p) at place p, where k is -c through the
+  five points 0, 1/16, 1/4, 1/2, 1 - a fall that is steep at first, within 1% of the instrument's.
+- The wave shapes (6 and up): below the middle only the first Contour / 64 of the wave is read, and the jump back comes
+  at the cycle's end; above it Contour does nothing.
+
+Until then it bent the phase of everything but the sine, which was right for the triangle and square alone.
 
 ## 3a. The wave shapes' sign
 The wave shapes (6 and up) read the oscillators' waves, and the oscillators are the other way up from the output
@@ -46,10 +50,11 @@ within 0.5-2.1 cents rms (without the lead the instrument's cycle ran 2.75 ms ah
 overshoot the triangle). A free LFO takes none: given one too it moved D025, D015 and A027 away. Env Mode, S&H and
 S&G read their present value rather than one ahead.
 
-## 6. LFO 3's Keyfollow
-LFO 3's Keyfollow (page B 10) scales its rate about note 60 by 2^x, x = (note - 60)/12 x Keyfollow/128, read straight
-between half-octave points (2^(k/2)), so a quarter octave reads 1.2071 rather than 1.1892. Only a per-voice LFO 3
-follows the key; a Mono one does not. Read from the instrument's pitch words at Keyfollow 0, 32, 64, 96 and 127 and
+## 6. Keyfollow
+Each LFO's Keyfollow scales its rate about note 60, Transpose included, by 2^x, x = (note - 60)/12 x Keyfollow/128, read straight
+between half-octave points (2^(k/2)), so a quarter octave reads 1.2071 rather than 1.1892. Only a per-voice LFO
+follows the key: not a Mono one, not a clocked one and not one in Env Mode. (Until 2026-12-23 only LFO 3's was built;
+417 factory Singles use LFO 1's or 2's, and at note 48 they ran up to twice too fast.) Read from the instrument's pitch words at Keyfollow 0, 32, 64, 96 and 127 and
 notes 36-72 (2026-12-02): the half-octave points fall within 0.3%, the quarter points show the straight line's +0.024
 octave. The rate does not depend on the dial: the ratio is the same at rate 70, 94 and 110. It had been ignored, so
 D015-style patches with Keyfollow 60 ran LFO 3 37% fast at note 48.

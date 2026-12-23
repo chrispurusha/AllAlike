@@ -12,13 +12,15 @@ The waves have an envelope of their own, linear, following envelope 1's stages.
 
 ## 3. What a voice is given
 Loudness, cutoff (inverted: 0 is open), emphasis, two wave numbers and two increments, each in eight-bit steps that wrap or saturate where the program's do.
-Pitch is in 1/32 semitone.
+Pitch is in 1/32 semitone. The increment has fifteen bits and no limit: an oscillator sent above note 108 (a voice set 40 or 50 semitones up, played high) wraps
+and comes back as a low one, as the instrument's does.
 
 ## 4. LFO
 The phase moves by rate + 1. Triangle, ramp, falling ramp, square by the shape knob's quarter. A new note restarts the fade-in; Touch to Mod takes the fade from pressure instead.
 
 ## 5. Voices
-A new note takes the voice longest released, else the oldest.
+A new note takes, of the released voices, the one whose note began first; with none released, the same of the held ones. The age counts notes since a voice's own
+began and letting go does not restart it.
 
 ## 6. Velocity
 The accent (velocity + 160, at most 253) is the program's. The touch that VL and VF use comes from the keyboard's own sensor, which over MIDI stays at 20

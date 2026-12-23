@@ -22,7 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define P2_ARP_NOTES                (32)
+#define P2_ARP_NOTES                (16)
 #define P2_ARP_STEPS                (16)
 #define P2_ARP_TICKS_PER_QUARTER    (96.0)
 #define P2_ARP_PENDING              (32)    // notes still sounding: a step can outlast 16 more (notes §10)
@@ -57,10 +57,14 @@ typedef struct {
     int      keysDown;
     bool     down[128];                  // which keys are physically held (notes §11)
     bool     running;
-    double   nextStep;                   // in ticks, on the caller's clock
+    double   grid;                       // the next step's place on the step grid, in ticks on the caller's clock
+    double   nextStep;                   //   and when it plays (notes §8)
+    double   last;                       // the caller's clock when last run
     uint32_t stepCount;                  // since the start: which half of a swing pair, and the pattern step
     uint32_t cycle;                      // pattern passes, for EVEN and ODD
-    int      index;                      // in the note sequence
+    int      index;                      // the key playing, -1 before the first
+    int      octave;                     //   and its octave
+    bool     falling;                    // ALT's way down
     uint8_t  pending[P2_ARP_PENDING];    // the notes playing, oldest first (notes §10)
     double   pendingOff[P2_ARP_PENDING]; // when each ends, in ticks
     int      pendingCount;

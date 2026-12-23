@@ -17,7 +17,7 @@
 - Hear the plug-in in a host: portamento modes, ENV triggers, the bender and mod wheel depths, the output level
 - Hear the arpeggio, Hold and the sustain pedal in a host; the first note at once versus waiting for the grid (a101Arp.md §2)
 - Sequencer accent on the 101: velocity 120 heard through VELOCITY and TB-303 Accent, all Off by default - decide whether accent should open them by itself
-- Key priority: last note (ours) or lowest note first, as some describe the instrument - decide
+- Key priority: ours is always last note. The instrument's follows ENV TRIG: the newest key at GATE+TRIG, the lowest key held at GATE and LFO - decide whether to follow it
 - TB-303 Slide/Accent laws (a101Plugin.md §13) and Scatter's step order (a101Arp.md §5) are first guesses; tune by ear
 - Effects: hear Tone, Crusher, Delay and Reverb in a host
 - Anti-alias switch: the VCO is band-limited and the voice runs at twice the rate below 88.2 kHz, so there is no aliasing to switch; revisit if the filter's tanh is heard
