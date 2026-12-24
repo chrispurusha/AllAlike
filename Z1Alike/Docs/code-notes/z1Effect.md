@@ -2,7 +2,7 @@
 
 The Z1's own effects (2026-12-18): Effect 1 into Effect 2, the Master Effect fed by the Effect Send, then the 2-band
 EQ. They replace the Prophecy's chain (z1Fx.c), which no Z1 program uses; z1Fx.c keeps only the 2-band EQ's law (its
-§6), the pan (§7) and the reverb program the Hall and Room run (§14).
+§6), the pan (§7) and the reverb the Hall runs (§14).
 
 **Status (2026-12-18).** Fitted against takes of the Z1 with its GLOBAL Master Effect set to AVAIL and every
 program's Effect Send above 0 (§19): every type, on noise, sawtooth and click takes, type by type and setting by
@@ -125,7 +125,7 @@ echo and the engine's on the click, so the same window held different passes.
 
 ## §9 The Master Effect
 After the inserts, crossfaded with the sound by its own balance. Stereo Delay: a line each side, Cross feeding each
-into the other. The Hall runs the reverb program (z1Fx notes §14), the Room a network of its own (below). The Hall's decay matches the Z1 (RT60 2.43 s
+into the other. The Hall is the program effects' reverb (z1Fx notes §14), the Room a network of its own (below). The Hall's decay matches the Z1 (RT60 2.43 s
 against 2.50 at Time 25, 4.62 against 4.99 at 50, 9.0 against 10.0 at 100) and its level is raised 2.7 dB to meet it.
 Pre Delay 100 moves the Z1's onset by 116 ms, within the takes' timing. The Room's tail stands 11 dB over the Hall's
 on the Z1 at Reverb Level 99, and its Early Reflections are two clusters a side, about 28 ms apart, the right side 3

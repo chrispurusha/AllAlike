@@ -16,6 +16,7 @@
  */
 // Notes: Docs/code-notes/z1Patch.md - "// notes §k" refers there.
 
+#include <pthread.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -549,25 +550,29 @@ void z1_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%s%03d", letters, ((number - 1) % Z1_BANK_SIZE));   // the instrument counts from 000
 }
 
-tPresetBanks * z1_presets(void) {
-    static tPresetBanks * pb;
+static tPresetBanks * gPresets;
 
-    if (pb == NULL) {
-        pb = preset_banks_create(&(tPresetBanksDesc){
-            .title         = "Z1Alike",
-            .singleLength  = Z1_SINGLE_LENGTH,
-            .nameLength    = Z1_SINGLE_NAME_LENGTH,
-            .bankSize      = Z1_BANK_SIZE,
-            .minBanks      = Z1_FACTORY_BANKS,
-            .maxBanks      = Z1_MAX_BANKS,
-            .numberedBanks = false,
-            .path          = z1_presets_path,
-            .initSingle    = z1_patch_init_single,
-            .address       = z1_patch_address,
-            .name          = z1_patch_name,
-            .readFile      = z1_patch_read_file,
-            .label         = z1_preset_label,
-        });
-    }
-    return pb;
+static void presets_make(void) {
+    gPresets = preset_banks_create(&(tPresetBanksDesc){
+        .title         = "Z1Alike",
+        .singleLength  = Z1_SINGLE_LENGTH,
+        .nameLength    = Z1_SINGLE_NAME_LENGTH,
+        .bankSize      = Z1_BANK_SIZE,
+        .minBanks      = Z1_FACTORY_BANKS,
+        .maxBanks      = Z1_MAX_BANKS,
+        .numberedBanks = false,
+        .path          = z1_presets_path,
+        .initSingle    = z1_patch_init_single,
+        .address       = z1_patch_address,
+        .name          = z1_patch_name,
+        .readFile      = z1_patch_read_file,
+        .label         = z1_preset_label,
+    });
+}
+
+tPresetBanks * z1_presets(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;   // any thread may ask first
+
+    (void)pthread_once(&once, presets_make);
+    return gPresets;
 }

@@ -34,27 +34,27 @@ is what they do and what to watch for.
 - Near-silent windows (a tail 90 dB down) can score badly without being audible: check the level.
 
 ## Parity map, stage by stage (2026-12-06)
-Each stage of one voice compared with the instrument's own words at the same point, sample by sample, and fixed at the
+Each stage of one voice compared with the instrument at the same point, sample by sample, and fixed at the
 first stage that differs. Where a stage stands, and what is not yet certain. The open items are in the todo.
 
 **Exact or matching**
 - Envelopes, LFO words, the arpeggiator's patterns: number for number (earlier sessions).
 - Patch Volume's modulation: one value for the part, from the newest voice, after the distortion (2026-12-07, two notes at two velocities; voices notes §7).
 - A modulated Sustain: the filter envelope sits at the modulated sustain at every update, with no slope (2026-12-07,
-  envelope notes §6). The amplifier's envelope is taken to do the same, not yet traced.
+  envelope notes §6). The amplifier's envelope is taken to do the same, not yet checked.
 - The Classic oscillators at moderate pitch: the same wave, the same way up (Init, note 48: correlation 0.997, residue
   -23 dB, a fixed scale between the two).
 - The Classic emphasis before the filters: exact on the instrument's own input (voices notes §7h).
-- Filter 1 and Filter 2: coefficients and outputs identical to the word (Init, B094).
+- Filter 1 and Filter 2: coefficients and outputs identical (Init, B094).
 - DC through the filters, and the DC blocker on the summed voices: the instrument's own coefficients, and the summed bus after it matches (Init 0.988, a synced saw 0.984; voices notes §7).
 - The Overdrives (Distortion Curves 20-24): every filter, the shaper and the Intensity and Tone laws, against the
-  instrument's own buffers stage by stage (2026-12-07, effects notes §2b).
+  instrument stage by stage (2026-12-07, effects notes §2b).
 - Which way up each oscillator model is: Classic, Wave PWM, HyperSaw, Osc 3, Wavetable, Grain and Formant all match
   (voices notes §7f).
 
 **Matching, with open points**
 - The emphasis: rate, pitch modulation into its threshold, Osc 3, the sub with no Classic oscillator, the off-Classic
-  ring, Split's second side, Punch - placed by analogy, not by trace (voices notes §7h).
+  ring, Split's second side, Punch - placed by analogy, not checked (voices notes §7h).
 - The ring product's own DC block (about 4 Hz): ours has one; not yet seen in the instrument.
 
 **Differs, located**

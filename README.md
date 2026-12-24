@@ -38,7 +38,7 @@ Fuzz drive not yet close.
 sub, noise, ring, sync and FM, and user wavetables from PPG, Serum-style and Waldorf files; both filters with the analog
 ladder modes, every routing and the saturation curves; four envelopes, three LFOs and the matrix; Poly, Mono and Hold,
 unison to 16, portamento and Smooth Mode; the arpeggiator; channel, poly and MPE pressure; Filter Bank, Distortion,
-Character, Phaser, Chorus, EQ, Delay (Classic, Tape, Pattern) and Reverb; the anti-alias switch; the instrument's fixed
+Character, Phaser, Chorus, EQ, Delay (Classic, Tape, Pattern) and Reverb; the anti-alias switch; fixed
 point for the envelopes and the filter's biquad. Singles and 23 banks of presets, Link, reading banks from a Virus TI
 (writing them built, untried), Receive CCs. A side-chain input: audio through the voices, as an FM source, an envelope
 follower, the vocoder and the Atomizer.
@@ -51,20 +51,18 @@ Multi mode; fixed point beyond the envelopes and biquad.
 **In the code:** three oscillators (Saw, Square, Double Saw) with width, Soften, sync, skew and formant width, two ring
 modulators, noise and FM; all twelve filter types at 12, 18 and 24 dB with overdrive; three envelopes, two LFOs with
 tempo sync and the modulation routes; poly and mono, unison 2-8, glide; the arpeggiator with its pattern banks; Chorus,
-Phaser, the comb, Delay, Reverb, Distortion, EQ and auto-pan in every effects order; the audio-input oscillators; floating point or the instrument's own fixed-point
-arithmetic (Maths); the anti-alias switch. Programs as `.syx` and `.mid`, banks A-L and added banks, Read from
-Hardware, Link, Receive CCs.
+Phaser, the comb, Delay, Reverb, Distortion, EQ and auto-pan in every effects order; the audio-input oscillators;
+the anti-alias switch. Programs as `.syx` and `.mid`, banks A-L and added banks, Read from Hardware, Link, Receive CCs.
 
-**Not yet:** Performances; FLOAT and FIXED still differ on a few programs.
+**Not yet:** Performances.
 
 ### [Nl3Alike](Nl3Alike/) - inspired by the Clavia Nord Lead 3
 
 **In the code:** Saw, Pulse, Triangle, Sine, Noise and Dual Sine with sync; all six Osc Mod types; every filter type and
 the six multi modes; the amp, filter and mod envelopes; two LFOs, each to twelve destinations; the four morph groups;
 vibrato; unison, mono and legato with note priority, glide, Transpose, Chord Memory; the arpeggiator with Sub, Mask and
-Keyboard Sync; the LFOs' Clock, Mono, Smooth and Special waves; the instrument's fixed point
-for the oscillators and filter; the anti-alias switch. Programs read and written byte for byte, eight banks and added
-banks, Read from Hardware, Link, Receive CCs.
+Keyboard Sync; the LFOs' Clock, Mono, Smooth and Special waves; fixed point for the oscillators and filter; the
+anti-alias switch. Programs read and written byte for byte, eight banks and added banks, Read from Hardware, Link, Receive CCs.
 
 **Not yet:** fixed point for DM, DIST and RM; Chord Memory with the arpeggiator and Unison is unchecked.
 

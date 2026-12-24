@@ -16,12 +16,10 @@
  */
 // Notes: Docs/code-notes/vyPlugin.md - "// notes §k" refers there.
 
-#include <ctype.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 #include <string.h>
 
 #include "synthlibHeadroom.h"
@@ -34,7 +32,9 @@
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibSynthParts.h"
 #include "vyDco.h"
+#include "pvDump.h"
 #include "vyVco.h"
 #include "vyDrive.h"
 #include "vyArp.h"
@@ -628,7 +628,7 @@ static void update_dcos(tVyPlugin * p) {
     vy_dco_set(&p->dco[1], osc_pitch(p, note, kVyParamOsc2Semitone, kVyParamOsc2Detune), width_from_dial((int32_t)lround(fmin(127.0, fmax(0.0, dial14(p, kVyParamOsc2Width) + p->mod[eModPulseWidth2])))),
                (shape2 >= SHAPE_X3PWM) ? eVyShapePulse : dco_shape(shape2), rate);
     // osc 3: SQR is an exact square (vyDco notes §4); SAW and TRI as the others
-    vy_dco_set(&p->dco[2], osc_pitch(p, note, kVyParamOsc3Semitone, kVyParamOsc3Detune), VY_WIDTH_SQUARE,
+    vy_dco_set(&p->dco[2], osc_pitch(p, note, kVyParamOsc3Semitone, kVyParamOsc3Detune), PV_WIDTH_SQUARE,
                (shape3 == 0) ? eVyShapePulse : dco_shape(shape3), rate);
     // vyDco notes §13: the Voyager's Wave for the plain shapes; unison, para and the gated pulses stay as they were
     int32_t shape1 = plain_int(p, kVyParamOsc1Shape);
@@ -3739,50 +3739,6 @@ static double values_plain(const double * values, uint32_t id) {
     return gVyParams[id].plainMin + (values[id] * (gVyParams[id].plainMax - gVyParams[id].plainMin));
 }
 
-static bool db_text(double gain, char * out, size_t len) {
-    if (gain <= 0.0) {
-        snprintf(out, len, "-inf dB");
-    } else {
-        double db = 20.0 * log10(gain);
-
-        snprintf(out, len, "%.1f dB", (fabs(db) < 0.05) ? 0.0 : db);
-    }
-    return true;
-}
-
-static bool ms_text(double ms, char * out, size_t len) {
-    if (ms < 10.0) {
-        snprintf(out, len, "%.1f ms", ms);
-    } else if (ms < 999.5) {
-        snprintf(out, len, "%.0f ms", ms);
-    } else {
-        snprintf(out, len, (ms < 9995.0) ? "%.2f s" : "%.1f s", ms / 1000.0);
-    }
-    return true;
-}
-
-static bool hz_text(double hz, char * out, size_t len) {
-    if (hz < 0.01) {
-        snprintf(out, len, "%.4f Hz", hz);
-    } else if (hz < 1.0) {
-        snprintf(out, len, "%.3f Hz", hz);
-    } else if (hz < 100.0) {
-        snprintf(out, len, "%.2f Hz", hz);
-    } else if (hz < 999.5) {
-        snprintf(out, len, "%.0f Hz", hz);
-    } else {
-        snprintf(out, len, "%.2f kHz", hz / 1000.0);
-    }
-    return true;
-}
-
-static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
-    bool none = fabs(value) < (0.5 * pow(10.0, -places));
-
-    snprintf(out, len, none ? "%.*f %s" : "%+.*f %s", places, none ? 0.0 : value, unit);
-    return true;
-}
-
 // The VCA's level for an envelope x volume, against its level at full (notes §15)
 static double vca_db_gain(double x) {
     return vy_vca_gain(x) / vy_vca_gain(1.0);
@@ -3795,49 +3751,49 @@ static bool vy_param_units(uint32_t id, const double * values, char * out, size_
         case kVyParamOsc1Semitone:
         case kVyParamOsc2Semitone:
         case kVyParamOsc3Semitone:
-            return signed_text(dial, 0, "st", out, len);
+            return synthlib_signed_text(dial, 0, "st", out, len);
 
         case kVyParamOsc1Detune:
         case kVyParamOsc2Detune:
         case kVyParamOsc3Detune:      // notes §9: 1/256 semitone units, DETUNE_PITCH_PER_STEP a step
-            return signed_text((dial - 64.0) * DETUNE_PITCH_PER_STEP * 100.0 / 256.0, 1, "ct", out, len);
+            return synthlib_signed_text((dial - 64.0) * DETUNE_PITCH_PER_STEP * 100.0 / 256.0, 1, "ct", out, len);
 
         case kVyParamUnisonDetune:    // notes §21: between neighbouring copies
             snprintf(out, len, "%.1f ct", dial * UNISON_SPACING * 100.0 / 256.0);
             return true;
 
         case kVyParamCutoff:
-            return hz_text(vy_filter_oscillation_hz(values_plain(values, id) / VOYAGER_STEPS), out, len);
+            return synthlib_hz_text(vy_filter_oscillation_hz(values_plain(values, id) / VOYAGER_STEPS), out, len);
 
         case kVyParamEnvFAttack:
         case kVyParamEnvAAttack:
-            return ms_text(1000.0 * vy_env_attack_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * vy_env_attack_seconds(dial), out, len);
 
         case kVyParamEnvFDecay:
         case kVyParamEnvFRelease:
         case kVyParamEnvADecay:
         case kVyParamEnvARelease:
-            return ms_text(1000.0 * vy_env_decay_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * vy_env_decay_seconds(dial), out, len);
 
         case kVyParamEnvFSustain:
             snprintf(out, len, "%.0f %%", 100.0 * vy_env_sustain_level(dial));
             return true;
 
         case kVyParamEnvASustain:
-            return db_text(vca_db_gain(vy_env_sustain_level(dial)), out, len);
+            return synthlib_db_text(vca_db_gain(vy_env_sustain_level(dial)), out, len);
 
         case kVyParamVolume:
-            return db_text(volume_gain(dial / 127.0), out, len);
+            return synthlib_db_text(volume_gain(dial / 127.0), out, len);
 
         case kVyParamMaster:          // notes §19: the square
-            return db_text((dial / 127.0) * (dial / 127.0), out, len);
+            return synthlib_db_text((dial / 127.0) * (dial / 127.0), out, len);
 
         case kVyParamLfo1Speed:
         case kVyParamLfo2Speed:
-            return hz_text(vy_lfo_hz(dial), out, len);
+            return synthlib_hz_text(vy_lfo_hz(dial), out, len);
 
         case kVyParamLfo2Delay:       // notes §14
-            return ms_text(LFO2_DELAY_MS_PER_STEP2 * dial * dial, out, len);
+            return synthlib_ms_text(LFO2_DELAY_MS_PER_STEP2 * dial * dial, out, len);
 
         case kVyParamBendUp:
         case kVyParamBendDown:
@@ -3977,31 +3933,6 @@ static void vy_init_patch(void * user) {
     synthlib_swap_fade_end(&p->fade);
 }
 
-// notes §23: the sound's name from the file's - without the folder, ".syx" and a leading "NNN ", in capitals
-static void name_from_path(const char * path, char name[VY_SOUND_NAME_LENGTH + 1]) {
-    const char * slash = strrchr(path, '/');
-    const char * from  = (slash != NULL) ? slash + 1 : path;
-    size_t       n     = strlen(from);
-    int          k     = 0;
-
-    if ((n > 4) && (strcmp(from + n - 4, ".syx") == 0)) {
-        n -= 4;
-    }
-
-    if ((n > 4) && isdigit((unsigned char)from[0]) && isdigit((unsigned char)from[1]) && isdigit((unsigned char)from[2]) && (from[3] == ' ')) {
-        from += 4;
-        n    -= 4;
-    }
-
-    for (size_t i = 0; (i < n) && (k < VY_SOUND_NAME_LENGTH); i++) {
-        char c = (char)toupper((unsigned char)from[i]);
-
-        name[k++] = ((c >= 32) && (c < 127)) ? c : ' ';
-    }
-
-    name[k] = '\0';
-}
-
 // The sound as it is now, as a dump: the host's values over the dump it came from
 static void current_dump(void * user, const char * path, uint8_t dump[VY_DUMP_LENGTH]) {
     tVyPlugin * p = (tVyPlugin *)user;
@@ -4015,7 +3946,7 @@ static void current_dump(void * user, const char * path, uint8_t dump[VY_DUMP_LE
     if (p->soundName[0] != '\0') {
         snprintf(name, sizeof(name), "%s", p->soundName);
     } else {
-        name_from_path(path, name);
+        pv_dump_name_from_path(path, name, VY_SOUND_NAME_LENGTH);
     }
     vy_patch_to_syx(values, p->haveBase ? p->baseDump : NULL, name, dump);
 }
@@ -4170,13 +4101,6 @@ static bool preset_edited(tVyPlugin * p, void * user) {
 
 #define CLIP_HOLD_S            (1.5)
 
-static double now_seconds(void) {
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + (t.tv_nsec * 1e-9);
-}
-
 // notes §41: the Voyager's Panel Dump asked for and awaited, so that what the plug-in does not model stays as it is
 static tHardwareResult hardware_base(uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
     tHardwareResult result = vy_hardware_panel_request();
@@ -4235,7 +4159,7 @@ static void hardware_follow(tVyPlugin * p, void * user) {
     int             ccCount = 0;
     int             changes = 0;
     int             channel = (int)lround(synthlib_plugin_param_value(user, kVyParamHwChannel) * 15.0);
-    double          now     = now_seconds();
+    double          now     = synthlib_now_seconds();
     double          values[kVyParamCount];
 
     if (synthlib_plugin_param_value(user, kVyParamHwLink) < 0.5) {
@@ -4253,7 +4177,7 @@ static void hardware_follow(tVyPlugin * p, void * user) {
         return;
     }
 
-    if (p->hwMissing && (now_seconds() < p->hwRetryAt)) {
+    if (p->hwMissing && (synthlib_now_seconds() < p->hwRetryAt)) {
         return;
     }
 
@@ -4342,9 +4266,9 @@ static void hardware_follow(tVyPlugin * p, void * user) {
     if (result != eHardwareSent) {
         synthlib_log_line("Link: no instrument (result %d), again in %g s", (int)result, HW_RETRY_S);
         p->hwValid   = false;
-        p->hwRetryAt = now_seconds() + HW_RETRY_S;
+        p->hwRetryAt = synthlib_now_seconds() + HW_RETRY_S;
 
-        if (!p->hwMissing && ((now_seconds() - p->panelAt) < 0.5)) {    // told once, and only with the window open
+        if (!p->hwMissing && ((synthlib_now_seconds() - p->panelAt) < 0.5)) {    // told once, and only with the window open
             vy_draw_hardware_problem((int)result);
         }
         p->hwMissing = true;
@@ -4438,9 +4362,9 @@ static void vy_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&p->clipped, false)) {
-        p->clipUntil = now_seconds() + CLIP_HOLD_S;
+        p->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    vy_draw_set_clip(now_seconds() < p->clipUntil);
+    vy_draw_set_clip(synthlib_now_seconds() < p->clipUntil);
     vy_draw_set_taps(&p->tap, &p->tap);
 
     if (atomic_exchange(&p->startPreset, false)) {   // notes §48: no audio block yet - the editor loads it
@@ -4448,8 +4372,8 @@ static void vy_panel_sync(void * user) {
     }
 
     // notes §48: another process's store shows within a second
-    if ((now_seconds() - p->presetsChecked) >= 1.0) {
-        p->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - p->presetsChecked) >= 1.0) {
+        p->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(vy_presets());
     }
     program_follow(p);
@@ -4459,7 +4383,7 @@ static void vy_panel_sync(void * user) {
     vy_draw_set_link_busy(p->hwBusy);
     synthlib_panel_ui_set_effect(p->through.on, kVyParamHwEngine);
     vy_draw_set_link_missing(p->hwMissing);
-    p->panelAt = now_seconds();
+    p->panelAt = synthlib_now_seconds();
 
     synthlib_panel_ui_sync(user);
 }

@@ -17,14 +17,12 @@
 // Notes: Docs/code-notes/uaDraw.md - "// notes §k" refers there. UltraAlike's own part of the panel: the sample bar,
 // the layer tabs and the waveform, and the sample's loading. The dials and buttons are SynthLib's synthlibPanelUi.
 
-#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 #include "uaDraw.h"
+#include "sampleFolder.h"
 #include "uaBankVoice.h"
 
 #include "synthlibUpdate.h"
@@ -77,7 +75,6 @@
 #define MAX_PAGE_TABS          (9)
 #define PAGE_Y                 (PAGE_TAB_Y + PAGE_TAB_H + 14.0)
 #define CONTROL_W              (50.0)      // twelve controls across the first row
-#define MAX_FOLDER_FILES       (4096)
 #define START_COLOUR           {0.95, 0.80, 0.25}
 #define PROTECT_COLOUR         {0.80, 0.55, 0.85}
 #define PLAYHEAD_COLOUR        {0.95, 0.95, 0.95}
@@ -118,11 +115,6 @@ static const double * layer_values(int layer) {
 static tRgb held_colour(const void * id, tRgb colour) {
     return synthlib_button_held(id) ? synthlib_button_held_colour(colour) : colour;
 }
-
-// notes §2: the folder of the sample shown, listed again only when the folder changes
-static char                  gFolder[2048];
-static char *                gFolderFiles[MAX_FOLDER_FILES];
-static int                   gFolderCount;
 
 void ua_draw_set_pages(const tUaPage * pages, uint32_t count) {
     gPages     = pages;
@@ -166,14 +158,6 @@ void ua_draw_set_host(const tUaSampleHost * host) {
 
 void ua_draw_set_user(void * user) {
     gUser = user;
-}
-
-// The last / or \ in a path - a Windows path may have either (uaDraw notes §17)
-static char * last_separator(const char * path) {
-    const char * a = strrchr(path, '/');
-    const char * b = strrchr(path, '\\');
-
-    return (char *)((a == NULL) ? b : ((b == NULL) ? a : ((a > b) ? a : b)));
 }
 
 static bool have_host(void) {
@@ -247,7 +231,7 @@ static bool load(const char * path, bool reportFailure) {
     }
 
     if (reportFailure) {
-        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(path) ? last_separator(path) + 1 : path, error);
+        snprintf(message, sizeof(message), "%s\n\n%s", path_last_separator(path) ? path_last_separator(path) + 1 : path, error);
         show_alert("Load Sample", message);
     }
     return false;
@@ -263,7 +247,7 @@ static const char * browser_start(void) {
     static char folder[2048];
 
     snprintf(folder, sizeof(folder), "%s", current_path());
-    char *      slash = last_separator(folder);
+    char *      slash = path_last_separator(folder);
 
     if (slash != NULL) {
         *slash = '\0';
@@ -282,61 +266,6 @@ void ua_draw_open_sample(void) {
     open_file_browser_read(on_file_chosen);
 }
 
-static int compare_names(const void * a, const void * b) {
-    return strcasecmp(*(char *const *)a, *(char *const *)b);
-}
-
-static void list_folder(const char * folder) {
-    DIR *           dir;
-    struct dirent * entry;
-
-    if (strcmp(folder, gFolder) == 0) {
-        return;
-    }
-
-    for (int i = 0; i < gFolderCount; i++) {
-        free(gFolderFiles[i]);
-    }
-
-    gFolderCount = 0;
-    snprintf(gFolder, sizeof(gFolder), "%s", folder);
-    dir          = opendir(folder);
-
-    if (dir == NULL) {
-        return;
-    }
-
-    while (((entry = readdir(dir)) != NULL) && (gFolderCount < MAX_FOLDER_FILES)) {
-        if (sampler_sample_is_audio_file(entry->d_name)) {
-            gFolderFiles[gFolderCount] = strdup(entry->d_name);
-            gFolderCount              += (gFolderFiles[gFolderCount] != NULL) ? 1 : 0;
-        }
-    }
-    closedir(dir);
-    qsort(gFolderFiles, (size_t)gFolderCount, sizeof(gFolderFiles[0]), compare_names);
-}
-
-// The current sample's folder, listed, and its place there (-1 when not found)
-static int place_in_folder(void) {
-    char         folder[2048];
-    const char * path  = current_path();
-    const char * slash = last_separator(path);
-
-    if (slash == NULL) {
-        return -1;
-    }
-    snprintf(folder, sizeof(folder), "%.*s", (int)(slash - path), path);
-    list_folder(folder);
-
-    for (int i = 0; i < gFolderCount; i++) {
-        if (strcmp(gFolderFiles[i], slash + 1) == 0) {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
 // notes §2: wraps, and passes over a file that will not load
 void ua_draw_step_sample(int direction) {
     if (have_host() && (gHost->stepPreset != NULL) && gHost->stepPreset(gUser, gLayer, direction)) {   // notes §18
@@ -345,10 +274,10 @@ void ua_draw_step_sample(int direction) {
         }
         return;
     }
-    int  at = place_in_folder();
+    int  at = sample_folder_place(current_path());
     char path[4200];
 
-    if (gFolderCount == 0) {
+    if (sample_folder_count() == 0) {
         ua_draw_open_sample();
         return;
     }
@@ -357,9 +286,9 @@ void ua_draw_step_sample(int direction) {
         at = (direction > 0) ? -1 : 0;
     }
 
-    for (int tries = 0; tries < gFolderCount; tries++) {
-        at = (((at + direction) % gFolderCount) + gFolderCount) % gFolderCount;
-        snprintf(path, sizeof(path), "%s/%s", gFolder, gFolderFiles[at]);
+    for (int tries = 0; tries < sample_folder_count(); tries++) {
+        at = (((at + direction) % sample_folder_count()) + sample_folder_count()) % sample_folder_count();
+        sample_folder_file(at, path, sizeof(path));
 
         if (load(path, false)) {
             return;
@@ -384,7 +313,7 @@ static void draw_tabs(void) {
 
     for (int i = 0; i < UA_LAYERS; i++) {
         const char * path = have_host() ? gHost->path(gUser, i) : "";
-        const char * base = last_separator(path);
+        const char * base = path_last_separator(path);
         bool         full = (lround(layer_values(i)[kUaParamLowKey] * 127.0) == 0) && (lround(layer_values(i)[kUaParamHighKey] * 127.0) == 127);
         char         keys[32] = "", low[8], high[8], text[600];
 
@@ -441,8 +370,8 @@ static void draw_sample_bar(void) {
     char         label[600];
     char         place[32] = "";
     const char * path      = current_path();
-    const char * base      = last_separator(path);
-    int          at        = place_in_folder();
+    const char * base      = path_last_separator(path);
+    int          at        = sample_folder_place(current_path());
     double       x;
 
     gPrevRect  = (tRectangle){{
@@ -511,7 +440,7 @@ static void draw_sample_bar(void) {
     }
 
     if (at >= 0) {
-        snprintf(place, sizeof(place), "  %d/%d", at + 1, gFolderCount);
+        snprintf(place, sizeof(place), "  %d/%d", at + 1, sample_folder_count());
     }
     snprintf(label, sizeof(label), "%s", base + 1);
     fit_text(label, 11.0, UA_CANVAS_W - MARGIN_X - x - get_text_width(place, 11.0, eNoCache));

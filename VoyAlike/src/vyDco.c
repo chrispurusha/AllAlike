@@ -22,48 +22,7 @@
 #include "vyVco.h"
 
 int32_t vy_pitch_from_midi_note(double note) {
-    return (int32_t)lround(note * VY_PITCH_PER_SEMITONE) + VY_PITCH_MIDI_ZERO;
-}
-
-// notes §2
-static uint32_t base_period(int32_t semitoneInOctave) {
-    double hz = 440.0 * pow(2.0, ((double)semitoneInOctave - 105.0) / 12.0);
-
-    return (uint32_t)floor((2.0 * VY_DCO_CLOCK_HZ) / hz);
-}
-
-// notes §3
-uint32_t vy_dco_period_ticks(int32_t pitch) {
-    if (pitch < 0) {
-        pitch = 0;
-    } else if (pitch > VY_PITCH_MAX) {
-        pitch = VY_PITCH_MAX;
-    }
-    int32_t  semitone = pitch / VY_PITCH_PER_SEMITONE;
-    int32_t  fraction = pitch % VY_PITCH_PER_SEMITONE;
-    int32_t  note     = semitone % 12;
-    int32_t  octave   = semitone / 12;
-    uint32_t base     = base_period(note);
-    uint32_t slope    = base - base_period(note + 1);
-
-    return (base - ((slope * (uint32_t)fraction) >> 8)) >> (octave + 1);
-}
-
-// notes §4
-// notes §4
-double vy_dco_pulse_fraction(int32_t width) {
-    if (width <= 0) {
-        return 0.0;
-    }
-
-    if (width >= VY_WIDTH_SQUARE) {
-        return 0.5;
-    }
-
-    if (width > VY_WIDTH_MAX) {
-        width = VY_WIDTH_MAX;
-    }
-    return (double)(((uint32_t)(width + 0x200) * (uint32_t)width) >> 15) / 65536.0;
+    return (int32_t)lround(note * PV_PITCH_PER_SEMITONE) + VY_PITCH_MIDI_ZERO;
 }
 
 #define PULSE_EDGE_HZ        (16000.0) // notes §11
@@ -73,7 +32,7 @@ double vy_dco_pulse_fraction(int32_t width) {
 #define FLIP_CHANCE          (0.68)
 
 void vy_dco_set(tVyDco * dco, int32_t pitch, int32_t width, tVyShape shape, double sampleRate) {
-    uint32_t period = vy_dco_period_ticks(pitch);
+    uint32_t period = pv_dco_period_ticks(pitch);
     bool     isLong = period > LONG_PERIOD_TICKS;
 
     // notes §12: leaving the long-period range can lose one of the pulse's toggles; inside it the pin is re-set
@@ -88,9 +47,9 @@ void vy_dco_set(tVyDco * dco, int32_t pitch, int32_t width, tVyShape shape, doub
     dco->longPeriod    = isLong;
 
     // notes §14: the Voyager's oscillators are VCOs - their rate straight from the pitch, below the DCO's lowest too
-    dco->increment     = dco->voyager ? (440.0 * pow(2.0, (((double)(pitch - VY_PITCH_MIDI_ZERO) / VY_PITCH_PER_SEMITONE) - 69.0) / 12.0) / sampleRate)
-                                      : ((VY_DCO_CLOCK_HZ / (double)period) / sampleRate);
-    dco->pulseFraction = vy_dco_pulse_fraction(width);
+    dco->increment     = dco->voyager ? (440.0 * pow(2.0, (((double)(pitch - VY_PITCH_MIDI_ZERO) / PV_PITCH_PER_SEMITONE) - 69.0) / 12.0) / sampleRate)
+                                      : ((PV_DCO_CLOCK_HZ / (double)period) / sampleRate);
+    dco->pulseFraction = pv_dco_pulse_fraction(width);
     dco->shape         = shape;
     dco->edgeCoef      = 1.0 - exp(-2.0 * M_PI * PULSE_EDGE_HZ / sampleRate);
 }

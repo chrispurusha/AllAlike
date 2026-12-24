@@ -16,6 +16,8 @@ SOURCES=(
     "$HERE/src/uaLfo.c"
     "$HERE/src/uaModDials.c"
     "$HERE/src/uaFx.c"
+    "$HERE/../Shared/kaiserHalf.c"
+    "$HERE/../Shared/sampleFolder.c"
     "$HERE/src/uaEosFx.c"
     "$HERE/plugin/uaParams.c"
     "$HERE/plugin/uaDraw.c"

@@ -3,8 +3,8 @@
 The Comb Filter oscillator: OSC 1 whenever the OSC Set puts a Comb in slot 1 (Sets 5-7: Comb+Comb, Comb+VPM,
 Comb+MOD), OSC 2 whenever it puts one in slot 2 (Sets 2 and 5: Std+Comb, Comb+Comb). Written 2026-12-15 on the
 Prophecy's Comb; since 2026-12-17 it is the Z1's, which has its own controls (z1Params §26). The delay structure
-(§1, §3) is the Prophecy's arithmetic; the Z1's laws on top of it (§11-§15) were measured on a Z1, its outputs
-against settings swept one at a time, so they are fits, not the instrument's own words. The floating-point half is
+(§1, §3) is the Prophecy's; the Z1's laws on top of it (§11-§15) were measured on a Z1, its outputs
+against settings swept one at a time, so they are fits. The floating-point half is
 the same structure in doubles.
 
 ## §1 The structure
@@ -22,7 +22,7 @@ Impulse - §13). Each comb is a delay line of
 The second comb is excited by the first's line input, through the same Input Gain, and its output is the
 oscillator's. A read `d` samples back returns the word written `d` samples earlier; both lines are read before this
 sample's words are written. The arithmetic helpers (`times`, `times24`, `high`, `sample24`) are the Standard
-oscillator's (z1StdOsc §3), with the accumulator wrapped at 52 bits.
+oscillator's (z1StdOsc §3), with sums wrapped at 52 bits.
 
 ## §2 The words
 
@@ -37,7 +37,7 @@ oscillator's (z1StdOsc §3), with the accumulator wrapped at 52 bits.
 | Delay length | one period less one sample, in samples x 2^16: `floor(2^48 / inc) - 2^16` |
 
 A 15-bit fraction `h` is the word `h x 0x10002`, and a whole `0x7FFF` is `0x7FFFFFFF`. The length's last bit can
-differ by one from the instrument's own, which derives it from the note by another route: 1/65536 of a sample.
+differ by one from the instrument's: 1/65536 of a sample.
 The length is held between 1 and 8190 samples so both reads stay in the line.
 
 The Prophecy's Comb had a wave of its own (Saw, Square, Triangle); the Z1's takes another oscillator instead (§11).

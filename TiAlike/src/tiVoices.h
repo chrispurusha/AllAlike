@@ -19,6 +19,7 @@
 #ifndef __TI_VOICES_H__
 #define __TI_VOICES_H__
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -31,6 +32,7 @@
 #include "tiOsc.h"
 #include "tiVocoder.h"
 #include "synthlibDeclick.h"
+#include "synthlibSynthParts.h"
 
 #define TI_WIDTH_LATE      (12)         // blocks: an update at 192 kHz
 #define TI_MAX_VOICES      (32)
@@ -155,33 +157,27 @@ typedef struct {
     uint8_t a[TI_PAGE], b[TI_PAGE], c[TI_PAGE], d[TI_PAGE];
 } tTiSound;
 
-// notes §5: a control gliding to its new value as the instrument's Smooth On does
-typedef struct {
-    bool   started;
-    double current, target, step;
-    double left;          // samples to go
-} tTiSmooth;
-
 typedef struct {
     tTiVoice        voice[TI_MAX_VOICES + TI_INPUT_VOICES];
-    tTiSmooth       cutoff, resonance, cutoff2, resonance2, balance;
+    tSynthLibSmooth cutoff, resonance, cutoff2, resonance2, balance;
     tTiLfo          monoLfo[3];
-    uint32_t        limit;        // 1..TI_MAX_VOICES (design §1: the instance's voice limit)
+    uint32_t        limit;                                                                 // 1..TI_MAX_VOICES (design §1: the instance's voice limit)
     double          rate, tempo;
-    double          seconds;      // since the instance started, for the free LFOs
-    double          loaded;       // notes §20: seconds at the sound's load, where the free LFOs count from
-    double          freePhase[3]; // notes §20: each free LFO's phase at that moment
-    double          clockLag;     // notes §20a: how long before the load a clocked LFO's cycles start
-    double          monoClock[3]; // notes §13: the clock's phase as a Mono LFO last saw it
-    bool            monoSync[3];  // notes §20a: a clocked Mono LFO takes its phase from the time at its next tick
-    bool            hostPlaying;  // notes §5: Quantise counts the host's beats while it plays
-    double          hostBeats;    // quarter notes, as of the next sample to render
-    bool            releaseHeld;  // notes §5: the transport started - held controls land now
-    bool            heard;        // sound holds a Single
-    bool            glideNow;     // notes §10: the note being started glides
-    tTiArp          arp;          // notes §33: while it runs, the keys go to it
-    double          fxMod[128];   // the newest voice's modulation, for the effects
+    double          seconds;                                                               // since the instance started, for the free LFOs
+    double          loaded;                                                                // notes §20: seconds at the sound's load, where the free LFOs count from
+    double          freePhase[3];                                                          // notes §20: each free LFO's phase at that moment
+    double          clockLag;                                                              // notes §20a: how long before the load a clocked LFO's cycles start
+    double          monoClock[3];                                                          // notes §13: the clock's phase as a Mono LFO last saw it
+    bool            monoSync[3];                                                           // notes §20a: a clocked Mono LFO takes its phase from the time at its next tick
+    bool            hostPlaying;                                                           // notes §5: Quantise counts the host's beats while it plays
+    double          hostBeats;                                                             // quarter notes, as of the next sample to render
+    bool            releaseHeld;                                                           // notes §5: the transport started - held controls land now
+    bool            heard;                                                                 // sound holds a Single
+    bool            glideNow;                                                              // notes §10: the note being started glides
+    tTiArp          arp;                                                                   // notes §33: while it runs, the keys go to it
+    double          fxMod[128];                                                            // the newest voice's modulation, for the effects
     double          control[eTiCtlCount];
+    atomic_bool     pedalLifted;                                                           // notes §10a
     tTiFilterTables filterTables;
     tTiTone         tone[eTiToneCount];                                                    // tiOsc notes §11, at this rate
     uint64_t        clock;
@@ -197,7 +193,7 @@ typedef struct {
     uint32_t        heldCount;
     int             lastNote;
     bool            legatoNow;                     // the note being started follows a held key (mono)
-    bool            fixedPoint;                    // notes §19: the arithmetic the instrument uses
+    bool            fixedPoint;                    // notes §19: fixed or floating point
     double          masterTune;                    // notes §43: semitones, every oscillator
     bool            antiAlias;                     // tiOsc notes §9: off plays the instrument's own aliases
     bool            piano;                         // notes §34: Same Note Piano

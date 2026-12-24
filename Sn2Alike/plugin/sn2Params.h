@@ -205,7 +205,7 @@ enum {
     kSn2ParamRing13Lfo2Level,
     kSn2ParamRing23Lfo2Level,
     kSn2ParamNoiseLfo2Level,
-    kSn2ParamArithmetic,     // sn2Twin notes §9: Maths - FLOAT, or FIXED in the instrument's own words
+    kSn2ParamArithmetic,     // Plugin notes §20a: Maths - FLOAT; kept so that saved projects read as before
     kSn2ParamFilterWidth,    // sn2Filter notes §7: Special Filter Width - the two sections apart
     kSn2ParamOsc1SyncEnv2,   // sn2Osc notes §5: what moves each oscillator's Sync, from the program
     kSn2ParamOsc2SyncEnv2,

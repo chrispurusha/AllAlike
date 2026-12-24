@@ -20,6 +20,7 @@
 #include <pthread.h>
 
 #include "uaEmuInterp.h"
+#include "kaiserHalf.h"
 
 #define ENGINE_RATE    (44100.0)   // notes §2: the rate the ratios are measured against
 #define PHASES         (256)       // table points per source frame
@@ -48,26 +49,15 @@ static const double     kStepRatio[UA_EMU_SETTINGS - 1] = {1.25, 1.75, 2.25, 2.7
 static float            gTable[UA_EMU_SETTINGS][TABLE_SIZE];                                    // each kernel from -MAX_HALF to +MAX_HALF frames
 static pthread_once_t   gOnce                           = PTHREAD_ONCE_INIT;
 
-static double bessel_i0(double x) {
-    double sum = 1.0, term = 1.0;
-
-    for (int k = 1; k < 50; k++) {
-        term *= (x / (2.0 * k)) * (x / (2.0 * k));
-        sum  += term;
-    }
-
-    return sum;
-}
-
 static void build(void) {
     for (int s = 0; s < UA_EMU_SETTINGS; s++) {
         const tEmuKernel * k    = &kKernel[s];
-        double             norm = bessel_i0(k->beta);
+        double             norm = kaiser_bessel_i0(k->beta);
 
         for (int i = 0; i < TABLE_SIZE; i++) {
             double t      = ((double)i / PHASES) - MAX_HALF;
             double r      = t / k->halfLength;
-            double window = (fabs(r) < 1.0) ? bessel_i0(k->beta * sqrt(1.0 - (r * r))) / norm : 0.0;
+            double window = (fabs(r) < 1.0) ? kaiser_bessel_i0(k->beta * sqrt(1.0 - (r * r))) / norm : 0.0;
             double x      = k->cutoff * t;
             double sinc   = (fabs(x) < 1e-12) ? 1.0 : sin(M_PI * x) / (M_PI * x);
 

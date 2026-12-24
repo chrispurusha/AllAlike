@@ -1,7 +1,7 @@
 # z1Filter.c
 
-The Prophecy's filter, taken from the instrument's own arithmetic (2026-11-21). One structure gives all five types;
-the plug-in has it twice over, in the instrument's fixed point and in floating point.
+The Prophecy's filter, checked against the instrument (2026-11-21). One structure gives all five types;
+the plug-in has it twice over, in fixed point and in floating point.
 
 ## §1. Rate
 The instrument's voice runs at 48 kHz; so does the engine, whatever the host's rate.
@@ -38,10 +38,10 @@ After each sample the input gain and the damping each glide one pole toward thei
 with k1 = 0.0044 for the gain (about 5 ms) and 1/128 for the damping (2.7 ms).
 
 ## §8. Fixed point
-32-bit words with 1.0 at 2^31; a 24-bit input sample. Products go into a 48-bit accumulator: a coefficient times the
-24-bit input shifted down 7; a coefficient times a word through the multiplier's A port - the word's low 8 bits
-cut - shifted down 15. A word is stored as the accumulator's bits 16 up, saturating past 48 bits; the output is the
-selected word's top 24 bits. Checked word for word against the instrument's arithmetic over a cutoff change and at
+32-bit words with 1.0 at 2^31; a 24-bit input sample. Products are summed in 48 bits: a coefficient times the
+24-bit input shifted down 7; a coefficient times a word, the word's low 8 bits cut, shifted down 15. A word is stored as the
+sum's bits 16 up, saturating past 48 bits; the output is the selected word's top 24 bits. Checked against the instrument
+over a cutoff change and at
 Resonance 99. The floating-point path is the same structure without the truncations; the two agree to better than
 -95 dB away from full scale.
 
@@ -51,25 +51,26 @@ Cutoff and Resonance on loud input ran the floating-point states to 8-15 times f
 fixed path held at 1.0. Below full scale the two still agree as before.
 
 ## §9. Level in and out
-The filter's program forms each filter's input from the mixer's levels (2026-12-12):
-- Filter 1's input is `c40·(½·OSC1 + c19·shaped) + c41·(½·OSC2 + c1B·shaped) + c42·noise + c43·sub + c44·feedback`,
-  then times the input gain (§10). The halves are the program's own input weights; the shaped paths are zero in a
+Each filter's input is made from the mixer's levels (2026-12-12):
+- Filter 1's input is `l1·(½·OSC1 + s1·shaped) + l2·(½·OSC2 + s2·shaped) + ln·noise + ls·sub + lf·feedback`,
+  then times the input gain (§10). The l are the mixer's levels, the s the shapers' Outputs, and the halves are fixed;
+  the shaped paths are zero in a
   plain program.
 - A mixer level v (0..99) is the word `(x >> 2)·0x10002`, with `x = floor(v·32767/99)` and 50 exactly 16384: a
   quarter of full scale at 99. The sub oscillator's level is `x >> 3`; feedback's is x itself. Filter 2's levels are
   the same words.
 - So a Standard oscillator at Mixer Level 99 reaches the filter at one eighth of its own word. `FILTER_IN` is the
-  quarter every level shares and `DSP_INPUT_HALF` the half OSC 1 is taken in at; the other oscillators are not the
+  quarter every level shares, and OSC 1 is taken in at a half; the other oscillators are not the
   instrument's yet and keep their balance against OSC 1.
-- `FILTER_OUT` stands for the stages after the filter, not decoded yet. Since 2026-12-15 it is 0.585, calibrated so
+- `FILTER_OUT` stands for the stages after the filter, not worked out yet. Since 2026-12-15 it is 0.585, calibrated so
   that program A000 with Filter 1 at THRU plays at the instrument's own level (at velocity 100). It was 4, which kept
   the plug-in's old loudness but ran the voice 16.7 dB hot, so loud programs clipped at the host ceiling - heard as a
   filter that distorted where the instrument's stays linear.
 
 ## §10. Input Trim
 Input Trim (0..99) scales the resonance's input gain (§6): the gain's 16-bit part g, and `x = floor(v·32767/99)`
-(50 exactly 16384), give `ceil(x·g / 2^31)`, written back as `·0x10002` (32767 as full scale). Checked against every
-logged word at resonance 90 and the end points at resonance 0 (2026-12-12).
+(50 exactly 16384), give `ceil(x·g / 2^31)`, written back as `·0x10002` (32767 as full scale). Checked against the
+instrument at resonance 90 and the end points at resonance 0 (2026-12-12).
 
 ## §11. Modulation
 Modulation adds Cutoff steps and the sum goes through the table (§5): target = base(Cutoff + m), m the modulation in
@@ -125,7 +126,7 @@ The noise generator's filter (z1Voices notes §51) is the same structure and ari
 own constants, a second `tResonanceLaw` beside the Z1's (§12): the cutoff target is 0.8 of the table (§5) where the
 voice filters take 1.893; the lift at Resonance 99 reaches 2.44 where theirs stops at 1.80; the input gain holds
 a little under one up to Resonance 50 and falls from there to 0.06 at 99; the damping is its own curve. The values are
-round figures fitted to the noise at Cutoff 99, not read off words, and are assumed at the other settings. One more
+round figures fitted to the noise at Cutoff 99, and are assumed at the other settings. One more
 difference is its floor: the voice filters close when modulation takes the sum to step 0 (§11), but the noise filter's
 target never goes below 14, so modulating its Cutoff down darkens the noise but never shuts it off.
 

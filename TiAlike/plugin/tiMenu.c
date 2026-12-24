@@ -179,7 +179,7 @@ static void action_help_global(int index) {
                "above the top of the audio band. Off makes them as the instrument does, aliasing included - the "
                "classic oscillators, the sub, Osc 3, sync and the HyperSaw - for its grittier top end. Off costs more "
                "processing, most of all with a big HyperSaw.\n\n"
-               "Maths - FLOAT, or FIXED for the instrument's own fixed-point arithmetic where it is built (the filter "
+               "Maths - FLOAT, or FIXED for fixed-point arithmetic where it is built (the filter "
                "so far). The two differ only far below the signal.\n\n"
                "Headroom - how far under the instrument's own level the plug-in plays, 0 to -30 dB. -6 dB (the default) keeps the "
                "loudest sounds under full scale; 0 dB plays at the instrument's level, for comparing with it directly.\n\n"

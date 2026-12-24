@@ -1,7 +1,7 @@
 # sn2Osc.c - the oscillator
 
 ## 1. Shape
-Phase runs -1..1. A saw is that ramp multiplied by a curve (§4) of the distance from the jump, which gives the edge its band limit and its ripple. A square is two such saws subtracted, the second offset by Width, so Width 64 is square and 0 silence. Double Saw adds them, the offset counted from Width 64. The curve stops at point 1007, which is the level of the body of the wave.
+Phase runs -1..1. A saw is that ramp multiplied by a curve (`Shared/edgeCurve.c`) of the distance from the jump, which gives the edge its band limit and its ripple. A square is two such saws subtracted, the second offset by Width, so Width 64 is square and 0 silence. Double Saw adds them, the offset counted from Width 64. The curve stops at point 1007, which is the level of the body of the wave.
 
 ## 2. Stretch
 How many curve points a unit of distance covers, and so how wide the edge is: the lower of a limit set by pitch and one set by Soften. Both are a count of octaves read in straight lines, 64 x 2^w (1 + f) less 15 for a square and 30 for anything else, whole numbers: Soften's is (dial x 128/127 - 2)/16 octaves, the pitch's 6 - log2(increment / 0.0071649). Exact at every Soften from 0 to 127 and every note from 40 to 112 against the fixed path's own word (2026-11-22; the fit before was 29 for 45 at Soften 0, which took 2.5 dB off a square and up to 8 dB off its third harmonic).
@@ -18,7 +18,7 @@ Calculated when an instance starts, in three parts fitted to measurements. The r
 
 ## 5. Sync
 Hard sync with no second oscillator: each sample the slave's phase is worked out from the oscillator's own (both
--1..1, a cycle 2.0) as the instrument's arithmetic does it. With r the ratio, the slave has run r(p + 1)/2 cycles since
+-1..1, a cycle 2.0) as the instrument does it. With r the ratio, the slave has run r(p + 1)/2 cycles since
 the oscillator's cycle began; its phase is twice the part past the whole cycles, less 1 - it restarts with every one
 of the oscillator's cycles - except in the last, partial cycle (the part f of r past a whole number), which is moved up
 by 1 - f so that it is centred on zero rather than starting at -1.
@@ -38,7 +38,7 @@ by 1 - f so that it is centred on zero rather than starting at -1.
   still runs through the slave (r = 1 is the oscillator itself), so a route can sweep a sound into sync. Env 2,
   Env 3 and the wheel checked against Maths FIXED.
 
-Checked 2026-11-22 against the instrument's arithmetic (Maths FIXED), harmonic by harmonic with the filter open: saw,
+Checked 2026-11-22 against Maths FIXED, harmonic by harmonic with the filter open: saw,
 square, a narrow pulse and the double saw within 0.1-0.9 dB median from Sync 12 to 96, levels within 0.1 dB; to about 1
 dB (0.5-1.7 dB in level) above the cap; above 8 kHz ours is up to 1.8 dB brighter (the instrument softens the restart
 slightly more). Found through Supernova program A007 (FM EP), whose Sync 63 with LFO 2 on it puts its energy near the

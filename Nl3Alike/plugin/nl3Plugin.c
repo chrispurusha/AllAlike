@@ -48,6 +48,7 @@
 #include "nl3Effects.h"
 #include "nl3Voices.h"
 #include "synthlibTap.h"
+#include "synthlibSynthParts.h"
 
 // touch /tmp/nl3alike-log, read /tmp/nl3alike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -333,17 +334,6 @@ static bool asleep(const tNl3Plugin * t) {
     return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
-// notes §24
-static void count_quiet(tNl3Plugin * t, const float * l, const float * r, uint32_t frames) {
-    float peak = 0.0f;
-
-    for (uint32_t i = 0; i < frames; i++) {
-        peak = fmaxf(peak, fmaxf(fabsf(l[i]), (r != NULL) ? fabsf(r[i]) : 0.0f));
-    }
-
-    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
-}
-
 static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     t->lastSound = *sound;   // notes §20: what a tail taken at the next change keeps
     t->lastGain  = gain;
@@ -459,10 +449,10 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         }
 
         synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
-        count_quiet(t, outL, outR, chunk);
-        outL   += chunk;
-        outR    = (outR != NULL) ? (outR + chunk) : NULL;
-        frames -= chunk;
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, outL, outR, chunk);   // notes §24
+        outL       += chunk;
+        outR        = (outR != NULL) ? (outR + chunk) : NULL;
+        frames     -= chunk;
     }
 }
 
@@ -1195,13 +1185,6 @@ static bool nl3_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint
 
 #ifndef SYNTHLIB_NO_EDITOR   // notes §21: the MPC build has no editor and no instrument link
 
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 // notes §14: the middle of the controller values that land on the position, exact however narrow the share
 static uint8_t link_position_value(long position, int positions) {
     long first = ((position * 128) + positions - 1) / positions;
@@ -1395,17 +1378,17 @@ static void nl3_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
-        t->clipUntil = now_seconds() + CLIP_HOLD_S;
+        t->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    nl3_draw_set_clip(now_seconds() < t->clipUntil);
+    nl3_draw_set_clip(synthlib_now_seconds() < t->clipUntil);
     nl3_draw_set_taps(&t->tapVoices, &t->tapOutput);
     nl3_draw_set_link_busy(t->hwBusy);
     synthlib_panel_ui_set_effect(t->through.on, kNl3ParamHwEngine);
     preset_panel_read_tick();
 
     // another instance's store shows within a second
-    if ((now_seconds() - t->presetsChecked) >= 1.0) {
-        t->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - t->presetsChecked) >= 1.0) {
+        t->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(nl3_presets());
     }
     preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync

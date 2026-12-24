@@ -171,7 +171,7 @@ bool ti_chorus_runs(const uint8_t * a) {
     return (type == eTiChorusVintage) || (type == eTiChorusRotary);
 }
 
-// §26: a word of the instrument's in hertz
+// §26: a sweep word in hertz
 static double rate_hz(double word) {
     return 25000.0 * exp2((32.0 / 3.0) * (word - 1.0));
 }

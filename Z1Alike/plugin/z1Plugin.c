@@ -46,9 +46,10 @@
 #include "hardwareLinkMenu.h"
 #include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
-#include "z1Effects.h"
+#include "pzEffects.h"
 #include "z1Voices.h"
 #include "synthlibTap.h"
+#include "synthlibSynthParts.h"
 
 // touch /tmp/z1alike-log, read /tmp/z1alike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -104,7 +105,7 @@ typedef struct {
     tZ1Voices *            voices;
     tSynthLibResampler     resampler;    // notes §12
     tSynthLibResampler     resamplerR;
-    tZ1Effects             effects;
+    tPzEffects             effects;
     tZ1Effect              fxSets[2]; // effect notes §18: the program's own effects, the live set and the tail's
     tZ1Effect *            fx;
     double                 hostRate;
@@ -140,9 +141,9 @@ typedef struct {
     _Atomic uint32_t       edits;        // notes §29: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool           clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tZ1Voices *            tailVoices;   // notes §18: the last sound, playing out beside the new one
-    tZ1Effects             tailEffects;
+    tPzEffects             tailEffects;
     tZ1Sound               tailSound, lastSound;
-    tZ1EffectsSound        tailFx, lastFx;
+    tPzEffectsSound        tailFx, lastFx;
     tZ1Effect *            tailFxState; // notes §18: the old sound's effects, playing out with the tail
     tZ1EffectSound         tailFxSound, lastFxSound;
     double                 tailGain, lastGain;
@@ -202,7 +203,7 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     z1_voices_init(t->voices);
     z1_voices_set_clean(t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
     z1_voices_set_fixed(t->voices, t->values[kZ1ParamArithmetic] >= 0.5);
-    z1_effects_reset(&t->effects);
+    pz_effects_reset(&t->effects);
     t->fx          = &t->fxSets[0];
     t->tailFxState = &t->fxSets[1];
     z1_effect_reset(t->fx);
@@ -320,7 +321,7 @@ static void tail_voice(tZ1Plugin * t, uint32_t need) {
 
     fx_modulate(&fx, t->tailVoices, &t->tailSound);
     z1_effect_process(t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
-    z1_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
 }
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
@@ -410,21 +411,10 @@ static bool asleep(const tZ1Plugin * t) {
     return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
-// notes §21
-static void count_quiet(tZ1Plugin * t, const float * l, const float * r, uint32_t frames) {
-    float peak = 0.0f;
-
-    for (uint32_t i = 0; i < frames; i++) {
-        peak = fmaxf(peak, fmaxf(fabsf(l[i]), (r != NULL) ? fabsf(r[i]) : 0.0f));
-    }
-
-    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
-}
-
 static tZ1EffectSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound);
 
 static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
-    tZ1EffectsSound effects = z1_effects_sound(t->values, t->tempo);
+    tPzEffectsSound effects = z1_effects_sound(t->values, t->tempo);
 
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
     t->lastFx    = effects;
@@ -468,7 +458,7 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
         t->lastFxSound = fx;                                      // notes §18: what a tail taken at the next change plays through
         z1_effect_process(t->fx, &fx, t->engine, t->engineL, t->engineR, need);
 
-        z1_effects_clamp(&t->effects, t->engineL, t->engineR, need);
+        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need);
 
         if (t->tailOn) {
             tail_render(t, need);
@@ -499,10 +489,10 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
         }
 
         synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
-        count_quiet(t, outL, outR, chunk);
-        outL   += chunk;
-        outR    = (outR != NULL) ? (outR + chunk) : NULL;
-        frames -= chunk;
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, outL, outR, chunk);   // notes §21
+        outL       += chunk;
+        outR        = (outR != NULL) ? (outR + chunk) : NULL;
+        frames     -= chunk;
     }
 }
 
@@ -1626,7 +1616,7 @@ static void take_new_sound(tZ1Plugin * t, const tZ1Sound * sound) {
     }
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        z1_effects_reset(&t->effects);
+        pz_effects_reset(&t->effects);
         z1_voices_all_off(t->voices);                // the old sound's notes stop too, rather than playing on in the new one
         z1_voices_program_arrived(t->voices, sound); // voices notes §58, §67
     }
@@ -2120,13 +2110,6 @@ static bool preset_edited(tZ1Plugin * t, void * user) {
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
 
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tZ1Plugin * t, void * user) {
     tHardwareClaim  claim  = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kZ1ParamHwLink) >= 0.5);
@@ -2255,9 +2238,9 @@ static void z1_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
-        t->clipUntil = now_seconds() + CLIP_HOLD_S;
+        t->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    z1_draw_set_clip(now_seconds() < t->clipUntil);
+    z1_draw_set_clip(synthlib_now_seconds() < t->clipUntil);
     z1_draw_set_taps(&t->tapVoices, &t->tapOutput);
     z1_draw_set_link_busy(t->hwBusy);
     synthlib_panel_ui_set_effect(t->through.on, kZ1ParamHwEngine);
@@ -2270,8 +2253,8 @@ static void z1_panel_sync(void * user) {
     }
 
     // another instance's store shows within a second
-    if ((now_seconds() - t->presetsChecked) >= 1.0) {
-        t->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - t->presetsChecked) >= 1.0) {
+        t->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(z1_presets());
     }
     preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync

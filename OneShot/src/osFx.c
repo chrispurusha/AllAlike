@@ -43,37 +43,11 @@ static inline double adaa(tOsSatMode mode, double x, double * last);
 
 // ---- 2x oversampling - notes §6 -----------------------------------------------------------------------------
 
-#define HB_TAPS    ((2 * OS_FX_HALF) - 1)    // 47: a half-band low-pass, its centre at 23
-#define HB_BETA    (8.0)
-
 static double         gHalf[OS_FX_HALF];     // the even taps; every odd one is 0 but the centre, which is 1/2
 static pthread_once_t gHalfOnce = PTHREAD_ONCE_INIT;
 
-static double bessel_i0(double x) {
-    double sum = 1.0, term = 1.0;
-
-    for (int k = 1; k < 50; k++) {
-        term *= (x / (2.0 * k)) * (x / (2.0 * k));
-        sum  += term;
-    }
-
-    return sum;
-}
-
 static void build_half(void) {
-    double centre = (HB_TAPS - 1) / 2.0, sum = 0.5;
-
-    for (int j = 0; j < OS_FX_HALF; j++) {
-        double u = (2.0 * j) - centre;   // odd: a half-band's taps at even distances from the centre are all 0
-        double r = u / centre;
-
-        gHalf[j] = 0.5 * (sin(M_PI * u / 2.0) / (M_PI * u / 2.0)) * bessel_i0(HB_BETA * sqrt(1.0 - (r * r))) / bessel_i0(HB_BETA);
-        sum     += gHalf[j];
-    }
-
-    for (int j = 0; j < OS_FX_HALF; j++) {
-        gHalf[j] /= sum;   // unity at DC, with the centre's 1/2
-    }
+    kaiser_half_band(gHalf);
 }
 
 static inline double ring(const double * r, int newest, int back) {

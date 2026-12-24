@@ -9,6 +9,8 @@ AU_SUBTYPE="OnSh"
 
 SOURCES=(
     "$HERE/src/osFx.c"
+    "$HERE/../Shared/kaiserHalf.c"
+    "$HERE/../Shared/sampleFolder.c"
     "$HERE/src/osBody.c"
     "$HERE/src/osDrum.c"
     "$HERE/../808Alike/src/tr808Circuit.c"    # osDrum notes §1: 808Alike and 909Alike own them

@@ -24,8 +24,6 @@
 
 #include "synthlibFixed.h"
 
-#define NL3_EDGE_POINTS        (1024)
-
 #define NL3_STEP_RESOLUTION    (128)                                         // notes §5: table points a sample
 #define NL3_STEP_SAMPLES       (4)                                           // notes §5: each side of the jump
 #define NL3_CLEAN_SAMPLES      (16)                                          // notes §7
@@ -73,9 +71,6 @@ double nl3_pitch_increment(double note);
 tSynthLibWord nl3_pitch_increment_fixed(double note);
 // a phase word advanced, wrapping as the instrument's does
 tSynthLibWord nl3_phase_advance(tSynthLibWord phase, tSynthLibWord increment);
-
-// notes §4: fills NL3_EDGE_POINTS values
-void nl3_edge_build(double * edge);
 
 // notes §2: the edge table's stretch for a note's increment and a Soften of 0..127
 double nl3_osc_stretch(double increment, double soften);

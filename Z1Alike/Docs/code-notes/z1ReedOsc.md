@@ -1,7 +1,8 @@
 # z1ReedOsc - notes
 
-The Reed oscillator (OSC Set 11, OSC 1), in the instrument's fixed point and in floating point. Built 2026-12-15
-for A001 "Airworks"; the fixed-point half follows the instrument's own program word for word.
+The Reed oscillator (OSC Set 11, OSC 1), in fixed point and in floating point. Built 2026-12-15 for A001
+"Airworks" and checked against the instrument. The reed and the bell are `Shared/pzReed.c` (pzReed notes); the bore, the
+controls and the types are here.
 
 ## §1 The structure
 
@@ -12,14 +13,14 @@ A waveguide reed on a pipe of two sections, joined at a hole:
 - the pressure difference: the wave returning from the bore plus the breath;
 - a state-variable filter on that difference, tuned to the note (§2 Filter); its high-pass output, times the
   smoothed reed word and offset, sets the reed's opening `x`;
-- the reed's two regions: below a threshold the opening is `x + c98 (1/2 + x/2)`; above it `1 + 16 (c9A + c99 (x - c9B))`,
+- the reed's two regions: below a threshold the opening is `x + curve (1/2 + x/2)`; above it `1 + 16 (top + slope (x - knee))`,
   saturated;
 - the output: the opening times the pressure difference, a 24-bit sample, written into the FIRST delay line, the
   bore from the reed to the hole;
-- the hole, a scattering junction of coefficient `c84 = j`: with `a` the wave back from the bell and `b` the wave
+- the hole, a scattering junction of coefficient `junction = j`: with `a` the wave back from the bell and `b` the wave
   arriving down the first section, `k = j (a - b)`; `b + k` returns to the reed and `a + k` goes on into the SECOND
   delay line, the bore from the hole to the bell;
-- the bell: the second line's end through a one-pole low-pass (cA5, cA6) and the reflection cA7, back to the hole.
+- the bell: the second line's end through a one-pole low-pass and its reflection, back to the hole.
 
 Each line is read with linear interpolation. Until 2026-12-22 one line fed both sections and the junction's second
 output was left out; with two, the types' own values (§4) play as they stand.
@@ -30,16 +31,16 @@ output was left out; with two, the types' own values (§4) play as they stand.
 
 | Word | Law |
 |---|---|
-| Noise (c89) | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
-| Filter (c90) | `2 sin(pi f / 48000)`, `f` the pitch with its modulation, the type's transposition and tune and the breath's bend (§5, §13) |
-| Noise low-pass (c12) | the mixer's Noise filter word (voices notes §32), the same coefficient |
-| Lengths (c9E/c9F, cA1/cA2) | the two sections in samples, whole and fraction (§5) |
+| Noise | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
+| Filter | `2 sin(pi f / 48000)`, `f` the pitch with its modulation, the type's transposition and tune and the breath's bend (§5, §13) |
+| Noise low-pass | the mixer's Noise filter word (voices notes §32), the same coefficient |
+| Lengths | the two sections in samples, whole and fraction (§5) |
 
 The noise low-pass is the mixer's own word.
 
 ## §3 Pressure and reed modulation
 
-Pressure (c85) `= P x clamp(EG x A / 99 + LFO x Li / 99 + Source x Si / 99 + Source2 x Si2 / 99, 0, 1)`, a straight
+Pressure `= P x clamp(EG x A / 99 + LFO x Li / 99 + Source x Si / 99 + Source2 x Si2 / 99, 0, 1)`, a straight
 line, where `A` is the EG Intensity moved by its own modulator, `clamp(EG Int + EG Mod Int x mod, 0, 99)`, and
 Source2 the Z1's Pressure Mod2 (z1Params notes §37). `P` is the type's full pressure, which follows the key:
 `P = clamp((pressure + pressureKey x (key - centre) / 127) / 99, 0, 1)`, the centre key `28 + pressureCentre`.
@@ -49,7 +50,7 @@ Each modulator is one of the Z1's mod sources; the Pressure EG selector is 1-4 f
 
 ### §3a The reed modulation
 
-The reed word (c93) `= (reed + m (ceiling - reed)) / 99`, `m = f(Reed Mod Int) x source`, the same line for both signs: a
+The reed word `= (reed + m (ceiling - reed)) / 99`, `m = f(Reed Mod Int) x source`, the same line for both signs: a
 full negative source takes it as far below the type's word as a full positive one takes it above. `f(i)` is `i / 99`
 except at 50, exactly one half.
 
@@ -63,20 +64,20 @@ mode. Nothing is fitted for this.
 A type is seventeen values of the program (`kTypes`), which the program dump holds and the Z1 plays one by one: put
 into the edit buffer, HardSax1 with the Pan Flute's values plays the Pan Flute. (Only the type's NUMBER is ignored in
 a dump; an earlier reading that no value could be moved apart from its type was wrong.) So each was moved alone on
-the Z1 (2026-12-22) and its law read off the sound.
+the Z1 (2026-12-22) and its law taken from the sound.
 
 | Dial | Word or use |
 |---|---|
-| resonance | filter damping c92 `= b/99 - 1`; at 99 the filter rings by itself |
-| open | the reed's offset c97 `= b/99` |
+| resonance | filter damping `= b/99 - 1`; at 99 the filter rings by itself |
+| open | the reed's offset `= b/99` |
 | ceiling | the reed word's end under Reed Mod (§3a) |
-| reed | the reed word c93 `= b/99` |
-| knee | c98 `= 0.1 + 0.9 b/99`; c9B `= (2 - c98)/(2 + c98)`; c99 `= -1/(16 (1 - c9B))`; c9A 0 |
+| reed | the reed word `= b/99` |
+| knee | curve `= 0.1 + 0.9 b/99`; knee `= (2 - curve)/(2 + curve)`; slope `= -1/(16 (1 - knee))`; top 0 |
 | pressure, pressureKey, pressureCentre | full pressure by key (§3) |
-| reflection | the bell's reflection cA7 `= b/99` |
-| junction | the hole's junction c84 `= b/99` |
+| reflection | the bell's reflection `= b/99` |
+| junction | the hole's junction `= b/99` |
 | bore, boreFine, boreOffset, split | the two lengths (§5) |
-| lowPass | the bell's low-pass cA5 `= b/99`, cA6 `= 1 - cA5` |
+| lowPass | the bell's low-pass `= b/99`, what it keeps `= 1 - b/99` |
 | transpose, tune | semitones and 99ths of one, on the bore and the filter |
 
 The lengths were read with the reed word at 0 and noise as the breath, which leaves a linear pipe whose echoes give
@@ -96,7 +97,7 @@ and its words at zero.
 
 ## §6 The noise
 
-The program's noise generator: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
+The breath's own noise: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
 oscillator's.
 
 ## §7 Floating point
@@ -108,21 +109,21 @@ reed it stays within 0.00024 RMS of the fixed point.
 
 Smooth Bending moves the taps as well as the filter, by `s` semitones: the bender reaches only the filter (§5), so
 Smooth Bending is what lets a Reed bend without the breath breaking. `s` is in voices notes §43. Against the
-reference on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
+Prophecy on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
 1, 2, 6 and 12, the sounding pitch agrees within 0.02 semitones (0.08 at the bender's extremes).
 
 ## §9 The words land every 195 samples
 
-The instrument writes the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
-samples, as it does the filter cutoff (voices notes §23), and the DSP holds each until the next. The voice does the same:
+The instrument moves the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
+samples, as it does the filter cutoff (voices notes §23), and holds each until the next. The voice does the same:
 it works the words out as the note starts and then every 195 samples, and holds them between.
 
-This decides the reed's regime, not just its timing. A fast pressure attack lands in one write, a step the DSP's own
-smoothing (c86) rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
+This decides the reed's regime, not just its timing. A fast pressure attack lands in one step, which the
+smoothing rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
 The same attack followed every 32 samples is a ramp over 2 ms, which settles the same reed into a weak, nearly sine
 oscillation 15 dB short in its upper harmonics - the "dark Airworks" that the words themselves never explained. Shown by
-driving the FIXED program with the reference's own word stream (exact, 0.1 dB) and then with only the pressure replaced
-by the ramp (the dark result).
+driving the FIXED reed with the instrument's own steps (exact, 0.1 dB) and then with only the pressure replaced by the
+ramp (the dark result).
 
 ## §10 Where it stands
 

@@ -24,8 +24,10 @@
 
 #include "nl3Envelope.h"
 #include "nl3Filter.h"
+#include "../../Shared/edgeCurve.h"
 #include "nl3Osc.h"
 #include "synthlibDeclick.h"
+#include "synthlibSynthParts.h"
 
 #define NL3_OSCS            (3)
 #define NL3_MOD_ENVS        (2)    // Env 2 and 3
@@ -256,43 +258,36 @@ typedef struct {
        .amount   = ((values)[amount_] * 127.0) - 64.0,                                      \
 }
 
-// notes §5: a control gliding to its new value as the instrument's Smooth On does
 typedef struct {
-    bool   started;
-    double current, target, step;
-    double left;          // samples to go
-} tNl3Smooth;
-
-typedef struct {
-    tNl3Voice     voice[NL3_MAX_VOICES];
-    tNl3Smooth    cutoff, resonance;
-    uint32_t      limit;      // 1..NL3_MAX_VOICES (design §1: the instance's voice limit)
-    double        rate;
-    uint64_t      clock;
-    int           lastNote;      // notes §12: -1 before the first
-    bool          keyDown[128];  // voices notes §54: the keys down, the pedal's included, and when each was pressed
-    double        keyTime[128];
-    float         lastVelocity;
-    double        now;           // seconds rendered
-    bool          windowOpen;    // voices notes §55
-    double        windowEnd;
-    uint64_t      windowClock;
-    uint64_t      eventClock;                 // voices notes §47: a chord's notes leave each other alone
-    uint8_t       order[NL3_MAX_VOICES];      // voices notes §28: the voices in the order the next notes take them, ranked at the last note event
-    uint32_t      orderNext;
-    bool          pedal;                      // as the last block saw it
-    double        lfoFree[NL3_LFOS];          // the phase of a free running LFO
-    tNl3SharedLfo shared[NL3_LFOS];           // voices notes §50, §51
-    double        beats, tempo;               // voices notes §50: the host's clock at the next sub-block
-    int           newest;                     // the voice the last note took
-    bool          pedalled[128];              // keys up while the pedal held them
-    double        edge[NL3_EDGE_POINTS];
-    bool          fixedPoint;                 // notes §19: the arithmetic the instrument uses
-    bool          clean;                      // notes §20: the Aliasing setting
-    double        vibratoPhase;               // voices notes §31: one vibrato for every voice, 0..1
-    tNl3Steps     steps;
-    tNl3Sound     voiceSound[NL3_MAX_VOICES]; // voices notes §25: a voice's sound with its morphs, when it has any
-    bool          voiceMorphed[NL3_MAX_VOICES];
+    tNl3Voice       voice[NL3_MAX_VOICES];
+    tSynthLibSmooth cutoff, resonance;
+    uint32_t        limit;    // 1..NL3_MAX_VOICES (design §1: the instance's voice limit)
+    double          rate;
+    uint64_t        clock;
+    int             lastNote;     // notes §12: -1 before the first
+    bool            keyDown[128]; // voices notes §54: the keys down, the pedal's included, and when each was pressed
+    double          keyTime[128];
+    float           lastVelocity;
+    double          now;         // seconds rendered
+    bool            windowOpen;  // voices notes §55
+    double          windowEnd;
+    uint64_t        windowClock;
+    uint64_t        eventClock;                 // voices notes §47: a chord's notes leave each other alone
+    uint8_t         order[NL3_MAX_VOICES];      // voices notes §28: the voices in the order the next notes take them, ranked at the last note event
+    uint32_t        orderNext;
+    bool            pedal;                      // as the last block saw it
+    double          lfoFree[NL3_LFOS];          // the phase of a free running LFO
+    tNl3SharedLfo   shared[NL3_LFOS];           // voices notes §50, §51
+    double          beats, tempo;               // voices notes §50: the host's clock at the next sub-block
+    int             newest;                     // the voice the last note took
+    bool            pedalled[128];              // keys up while the pedal held them
+    double          edge[EDGE_CURVE_POINTS];
+    bool            fixedPoint;                 // notes §19: fixed or floating point
+    bool            clean;                      // notes §20: the Aliasing setting
+    double          vibratoPhase;               // voices notes §31: one vibrato for every voice, 0..1
+    tNl3Steps       steps;
+    tNl3Sound       voiceSound[NL3_MAX_VOICES]; // voices notes §25: a voice's sound with its morphs, when it has any
+    bool            voiceMorphed[NL3_MAX_VOICES];
 } tNl3Voices;
 
 // voices notes §14: from the normalised Volume

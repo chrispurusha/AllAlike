@@ -370,8 +370,8 @@ const tSynthLibParam     gZ1Params[kZ1ParamCount] = {
     {kZ1ParamUserScale0 + 9,                       "User Scale A",                                    "A",         eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamUserScale0 + 10,                      "User Scale A#",                                   "A#",        eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamUserScale0 + 11,                      "User Scale B",                                    "B",         eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kZ1ParamHwEngine,                              "Plug-in Engine",                                 "Engine",    eSynthLibUnitIndexed,    0.0,           1.0,                                1.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kZ1ParamHwNotes,                               "Notes to Hardware",                                "Notes",     eSynthLibUnitIndexed,    0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kZ1ParamHwEngine,                             "Plug-in Engine",                                  "Engine",    eSynthLibUnitIndexed,    0.0,           1.0,                                1.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kZ1ParamHwNotes,                              "Notes to Hardware",                               "Notes",     eSynthLibUnitIndexed,    0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §23
@@ -546,10 +546,10 @@ static const tEnvelope   kAmpEgShape        = {kAmpEgStages, sizeof(kAmpEgStages
 
 double z1_env_view_seconds(uint32_t paramId, double normalized, void * user) {
     double     dial = round(normalized * 99.0);
-    tZ1EgShape shape;
+    tPzEgShape shape;
 
     (void)user;
-    z1_eg_shape(0.0, dial, 0.0, dial, 0.0, dial, 0.0, dial, ENV_RATE, &shape);
+    pz_eg_shape(0.0, dial, 0.0, dial, 0.0, dial, 0.0, dial, ENV_RATE, &shape);
 
     switch (paramId) {
         case kZ1ParamAmpAttack:
@@ -567,12 +567,12 @@ double z1_env_view_seconds(uint32_t paramId, double normalized, void * user) {
 }
 
 double z1_env_view_level(uint32_t paramId, double normalized, void * user) {
-    tZ1EgShape shape;
+    tPzEgShape shape;
     double     dial = round(normalized * 99.0);
 
     (void)paramId;
     (void)user;
-    z1_eg_shape(dial, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ENV_RATE, &shape);
+    pz_eg_shape(dial, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ENV_RATE, &shape);
     return shape.start;   // every level is the dial over 99
 }
 
@@ -736,8 +736,8 @@ static const tZ1Section  kLevelsPage[]      = {
 };
 static const tZ1Control  kHardware[]        = {
     {kZ1ParamHwLink,   "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kZ1ParamHwEngine,   "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kZ1ParamHwNotes,   "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kZ1ParamHwEngine, "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kZ1ParamHwNotes,  "Notes",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kZ1ParamHwDevice, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},     // z1Hardware notes §2
 };
 static const tZ1Control  kPan[]             = {
@@ -966,8 +966,8 @@ static const tZ1Page kInheritedPages[] __attribute__((unused)) = {
     {"LEVELS", kLevelsPage,      COUNT(kLevelsPage)     }, {"EFFECTS", kEffectsPage, COUNT(kEffectsPage)},
 };
 
-tZ1EffectsSound z1_effects_sound(const double * v, double tempo) {
-    return (tZ1EffectsSound){
+tPzEffectsSound z1_effects_sound(const double * v, double tempo) {
+    return (tPzEffectsSound){
         .dry            = v[kZ1ParamEffectsDry] * 127.0,
         .chorusSend     = v[kZ1ParamChorusSend] * 127.0,
         .chorusSpeed    = v[kZ1ParamChorusSpeed] * 127.0,
@@ -1187,7 +1187,7 @@ void z1_controls_sound(const double * v, tZ1Sound * sound) {
 
     sound->mono                  = (v[kZ1ParamPolyMode] > 0.5) || z1_function_on(v, eZ1FnMono);
     sound->fm13                  = v[kZ1ParamFm13] > 0.5;                                              // z1Voices notes §18
-    sound->oneShot               = v[kZ1ParamOneShot] > 0.5;                                           // z1Envelope notes §9
+    sound->oneShot               = v[kZ1ParamOneShot] > 0.5;                                           // pzEnvelope notes §9
     sound->oscsAround            = v[kZ1ParamOscsBypass] > 0.5;                                        // z1Voices notes §20
 
     // z1Voices notes §19

@@ -7,7 +7,7 @@ and the hold begins. A key let go releases at once from wherever the envelope is
 (checked on the instrument mid-attack and mid-decay, 2026-11-22).
 
 ## 2. Times
-From the dials by the instrument's laws, which FIXED shares (sn2Twin notes §8): exact, nothing fitted.
+From the dials by the laws in `sn2Laws.c` (sn2Laws notes §3): exact, nothing fitted.
 
 ## 3. Sustain
 The dial over 128, squared on the amplifier. Sustain Time adds to a clock that ends the hold at a half; 127 adds nothing.

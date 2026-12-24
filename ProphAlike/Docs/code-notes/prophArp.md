@@ -2,8 +2,8 @@
 
 The arpeggiator as the instrument plays it: its ten patterns (UP, DOWN, ALT 1, ALT 2, RANDOM and the five step
 patterns PAT 1-5), kept in the instrument's own 128-byte pattern records, and the laws it plays them by - each one
-traced on the reference note by note (onset, pitch, velocity, length) and checked against it in 124 of 133 traced
-cases; the nine left are explained in §10. It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
+checked against the instrument note by note (onset, pitch, velocity, length) in 124 of 133 cases; the nine left are
+explained in §10. It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
 the plug-in feeds it keys at their clock and takes notes back at theirs (prophPlugin notes §23).
 
 ## §1 What it is set by
@@ -64,7 +64,7 @@ controlled down to nothing still plays a sliver (SHORTEST). At 100 % a note is l
 note starts, and the next step at the same pitch extends it rather than playing it again.
 
 ## §10 Where the traces differ
-Nine of the 133 traced cases do not match, and none is a law: two use out-of-range values the panel cannot set (step
+Nine of the 133 cases do not match, and none is a law: two use out-of-range values the panel cannot set (step
 velocities above 127, offsets of +-100 %); five are the reference's latency (its first note with Key Sync 2 ms late,
 its octave wrap 2.6 ms late); one is the plug-in's (keys held before the arpeggiator is switched on); and the
 reference takes a controller move about a clock late, which the comparison allows.

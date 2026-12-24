@@ -3,7 +3,7 @@
 set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SL="${SYNTHLIB_DIR:-$HERE/../../SynthLib}"
-INC=(-I"$HERE/src" -I"$HERE/plugin" -I"$SL/src" -I"$SL/plugin" -I"$SL/audio" -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include")
+INC=(-I"$HERE/src" -I"$HERE/plugin" -I"$HERE/../Shared" -I"$SL/src" -I"$SL/plugin" -I"$SL/audio" -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include")
 "$SL/do-build" >/dev/null   # the patch code reads presets through SynthLib
-clang -O2 -Wall -Wextra $INC "$HERE/tools/sn2render.c" "$HERE"/src/*.c "$HERE/plugin/sn2Patch.c" "$HERE/plugin/sn2Params.c" "$SL/build/libSynthLib.a" -framework CoreFoundation -lm -o "$HERE/tools/sn2render"
+clang -O2 -Wall -Wextra $INC "$HERE/tools/sn2render.c" "$HERE"/src/*.c "$HERE/../Shared/edgeCurve.c" "$HERE/plugin/sn2Patch.c" "$HERE/plugin/sn2Params.c" "$SL/build/libSynthLib.a" -framework CoreFoundation -lm -o "$HERE/tools/sn2render"
 clang -O2 -Wall -Wextra -I"$HERE/src" "$HERE/tools/sn2filtertest.c" "$HERE/src/sn2Filter.c" -lm -o "$HERE/tools/sn2filtertest"

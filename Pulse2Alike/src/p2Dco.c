@@ -21,48 +21,7 @@
 #include "p2Dco.h"
 
 int32_t p2_pitch_from_midi_note(double note) {
-    return (int32_t)lround(note * P2_PITCH_PER_SEMITONE) + P2_PITCH_MIDI_ZERO;
-}
-
-// notes §2
-static uint32_t base_period(int32_t semitoneInOctave) {
-    double hz = 440.0 * pow(2.0, ((double)semitoneInOctave - 105.0) / 12.0);
-
-    return (uint32_t)floor((2.0 * P2_DCO_CLOCK_HZ) / hz);
-}
-
-// notes §3
-uint32_t p2_dco_period_ticks(int32_t pitch) {
-    if (pitch < 0) {
-        pitch = 0;
-    } else if (pitch > P2_PITCH_MAX) {
-        pitch = P2_PITCH_MAX;
-    }
-    int32_t  semitone = pitch / P2_PITCH_PER_SEMITONE;
-    int32_t  fraction = pitch % P2_PITCH_PER_SEMITONE;
-    int32_t  note     = semitone % 12;
-    int32_t  octave   = semitone / 12;
-    uint32_t base     = base_period(note);
-    uint32_t slope    = base - base_period(note + 1);
-
-    return (base - ((slope * (uint32_t)fraction) >> 8)) >> (octave + 1);
-}
-
-// notes §4
-// notes §4
-double p2_dco_pulse_fraction(int32_t width) {
-    if (width <= 0) {
-        return 0.0;
-    }
-
-    if (width >= P2_WIDTH_SQUARE) {
-        return 0.5;
-    }
-
-    if (width > P2_WIDTH_MAX) {
-        width = P2_WIDTH_MAX;
-    }
-    return (double)(((uint32_t)(width + 0x200) * (uint32_t)width) >> 15) / 65536.0;
+    return (int32_t)lround(note * PV_PITCH_PER_SEMITONE) + P2_PITCH_MIDI_ZERO;
 }
 
 #define PULSE_EDGE_HZ        (16000.0) // notes §11
@@ -72,7 +31,7 @@ double p2_dco_pulse_fraction(int32_t width) {
 #define FLIP_CHANCE          (0.68)
 
 void p2_dco_set(tP2Dco * dco, int32_t pitch, int32_t width, tP2Shape shape, double sampleRate) {
-    uint32_t period = p2_dco_period_ticks(pitch);
+    uint32_t period = pv_dco_period_ticks(pitch);
     bool     isLong = period > LONG_PERIOD_TICKS;
 
     // notes §12: leaving the long-period range can lose one of the pulse's toggles; inside it the pin is re-set
@@ -86,8 +45,8 @@ void p2_dco_set(tP2Dco * dco, int32_t pitch, int32_t width, tP2Shape shape, doub
     }
     dco->longPeriod    = isLong;
 
-    dco->increment     = (P2_DCO_CLOCK_HZ / (double)period) / sampleRate;
-    dco->pulseFraction = p2_dco_pulse_fraction(width);
+    dco->increment     = (PV_DCO_CLOCK_HZ / (double)period) / sampleRate;
+    dco->pulseFraction = pv_dco_pulse_fraction(width);
     dco->shape         = shape;
     dco->edgeCoef      = 1.0 - exp(-2.0 * M_PI * PULSE_EDGE_HZ / sampleRate);
 }

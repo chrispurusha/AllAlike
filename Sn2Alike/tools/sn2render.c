@@ -108,11 +108,9 @@ int main(int argc, char ** argv) {
     sn2_voices_init(&voices);
     sn2_voices_set_clean(&voices, getenv("SN2_CLEAN") != NULL);   // GLOBAL's Anti-alias
 
-    if (getenv("SN2_TWIN")) {   // Maths FIXED: the voices in the instrument's own words
-        sound.fixedPoint = true;
-        sn2_twin_program_words(gPrograms[index], sound.fixedWords);
-        sn2_voices_set_fixed(&voices, true);
-    }
+#ifdef SN2_TWIN
+    TWIN_RENDER(&voices, &sound, gPrograms[index]);
+#endif
     sn2_voices_set_limit(&voices, 16);
     sn2_voices_note_on(&voices, &sound, (uint8_t)atoi(argv[4]), (argc > 6) ? (float)(atof(argv[6]) / 127.0) : 1.0f);
 

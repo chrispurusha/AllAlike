@@ -142,10 +142,16 @@ enum {
 static const tSynthLibFrontItem kGlobalItems[] = {
     {kSn2ParamMasterTune, "Master tune", NULL}, {kSn2ParamHeadroom, "Headroom", NULL},
     {kSn2ParamVoiceLimit, "Voices", NULL}, {kSn2ParamSameNote, "Same note", NULL},
+#ifdef SN2_TWIN   // sn2Plugin notes §20a
     {kSn2ParamAntiAlias, "Anti-alias", NULL}, {kSn2ParamArithmetic, "Maths", NULL},
     {kSn2ParamOscReset, "Osc reset", NULL}, {kSn2ParamTails, "Tails", NULL},
     {kSn2ParamHwLink, "Link", NULL}, {kSn2ParamHwChannel, "Channel", NULL},
     {kSn2ParamReceiveCc, "CC in", NULL},
+#else
+    {kSn2ParamAntiAlias, "Anti-alias", NULL}, {kSn2ParamOscReset, "Osc reset", NULL},
+    {kSn2ParamTails, "Tails", NULL}, {kSn2ParamReceiveCc, "CC in", NULL},
+    {kSn2ParamHwLink, "Link", NULL}, {kSn2ParamHwChannel, "Channel", NULL},
+#endif
 };
 
 static const tSynthLibFrontItem kArpItems[] = {

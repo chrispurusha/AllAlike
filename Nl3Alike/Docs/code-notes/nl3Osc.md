@@ -5,7 +5,7 @@ placeholder engine's, inherited from Sn2Alike, and stand in for Pulse until it i
 Saw for now.
 
 ## 1. Shape
-Phase runs -1..1. A saw is that ramp multiplied by a curve (§4) of the distance from the jump, which gives the edge its band limit and its ripple. A square is two such saws subtracted, the second offset by Width, so Width 64 is square and 0 silence. Double Saw adds them, the offset counted from Width 64. The curve stops at point 1007, which is the level of the body of the wave.
+Phase runs -1..1. A saw is that ramp multiplied by a curve (`Shared/edgeCurve.c`) of the distance from the jump, which gives the edge its band limit and its ripple. A square is two such saws subtracted, the second offset by Width, so Width 64 is square and 0 silence. Double Saw adds them, the offset counted from Width 64. The curve stops at point 1007, which is the level of the body of the wave.
 
 ## 2. Stretch
 How many curve points a unit of distance covers, and so how wide the edge is: the lower of a limit set by pitch and one set by Soften. The pitch limit is 30 / increment less 25, within about 2% of its stepped measurements. The Soften limit doubles every 16 steps and runs nearly straight between them; it is low above Soften 112, which only matters below about note 30.
@@ -40,7 +40,7 @@ filter gives -50 and -37.
 As the instrument computes it: the distance to the jump is the phase plus a half cycle, as a word, wrapping. The table
 place is that distance times the increment's reciprocal: the increment normalised to 0.5..1, 0.25 divided by it to
 nine bits, and the normalising shift taken back. The place is truncated, limited to ±511 and read from the table of
-words. Checked word for word against the measured output at four notes from C1 to C8, 4284 samples: 4273
+words. Checked against the measured output at four notes from C1 to C8, 4284 samples: 4273
 equal, the other 11 one apart, all of them through the 10 table words above.
 
 Float runs the same law in doubles, with the exact distance and a straight line between table points; it differs from
@@ -56,16 +56,16 @@ point, whatever the Arithmetic setting.
 An oscillator's pitch, in notes with fractions (the note, octave and semitone, fine tune, bend, modulation), becomes
 its increment as the instrument computes it. Counted from the E below: a 16-bit mantissa floor(32768 · 2^(k/12)) for
 k semitones above that E (E itself is 0.25), an exponent of one per octave, the octave starting at E. The mantissa
-times the instrument's tuning word 0x3D376D, shifted by the octave and truncated, is the increment word: 0x028DB6 at
-A4, 439.89 Hz - every note sits 0.43-0.47 cents below equal temperament, as on the instrument. Checked word for word
-at the twelve semitones and the next C. Float is the same law without the floor and the truncation:
+times the tuning constant 0x3D376D, shifted by the octave and truncated, is the increment word: 0x028DB6 at
+A4, 439.89 Hz - every note sits 0.43-0.47 cents below equal temperament, as on the instrument. Checked exactly at the
+twelve semitones and the next C. Float is the same law without the floor and the truncation:
 increment = (0x3D376D / 2²³) · 2^((note − 64)/12 − 5), within 5·10⁻⁷ of the fixed path.
 
-Not yet known: the resolution for fractions of a semitone (assumed the same formula), and whether the tuning word
-follows the instrument's Master Tune.
+Not yet known: the resolution for fractions of a semitone (assumed the same formula), and whether the tuning follows the
+instrument's Master Tune.
 
 ## 8a. Held below Nyquist (2026-11-16)
-The increment saturates just below Nyquist in both arithmetics, as the instrument's word does (`nl3_word_limit`).
+The increment saturates just below Nyquist in both arithmetics, as the instrument's does (`nl3_word_limit`).
 The float one used not to: a pitch far above the top - 1:4 "Ethereality" at full mod wheel, whose wheel morph swings
 Osc 2 by 128 semitones - made it larger than a period, the phase outran its one-step wrap, the Sine's polynomial left
 its range and, with Shape feeding it back, the output grew without bound until the plug-in went silent. Held, every
@@ -79,7 +79,7 @@ a correction that is multiplied by the increment and taken away, negated at the 
 increment squared x 0x0D5F85 is added.
 - The correction table is four times the integral, from each point to the end, of what remains of the Saw's jump
   (§5): a band-limited corner from a band-limited step. 511 of its 512 words come out within 1 LSB of the
-  instrument's; the first, the corner itself, is the instrument's word 0x3750DA.
+  instrument's; the first, the corner itself, is set to the instrument's 0x3750DA.
 - At the valley the index is formed as a negative number and shifted, which rounds it up; at the peaks it rounds
   down. Without that the fixed-point wave is off by up to 1000 LSB beside the valley.
 - Checked sample by sample at A4: the fixed-point wave is exact on 990 of 1052 samples and within 10 LSB on all;
@@ -151,7 +151,7 @@ as a Saw. Osc 2's Noise (Noise Type, Noise Frequency) is another routine and sti
 path's colour is still unset.
 
 ## 16. Osc 2's Coarse, in semitones or partials
-Measured on the instrument's own pitch arithmetic (a note held, Coarse stepped through all 128 values, Osc 2's
+Measured on the instrument's pitch (a note held, Coarse stepped through all 128 values, Osc 2's
 pitch read against Osc 1's at each): in semitones Coarse is value - 64, -64 to +63 - not clamped at +-60 as first
 built. With Partial on it is a frequency ratio: 25 is unison, 26-43 run 1.5 to 10 in halves, 44 up whole partials,
 11 to 94 (the readings at C4 stop at 84.3, the oscillator's top); 24 is 3/4, and below it the ratio falls in binary
@@ -160,17 +160,15 @@ fractions - 20-23 are 5/16 to 8/16, 12-19 are 9/64 to 16/64, 6-11 are 11/128 to 
 Partial) played Osc 2 39 semitones down instead of in unison. Fine Tune adds its cents in both modes.
 
 ## 17. Osc Mod FM and DFM
-Measured on the instrument's own arithmetic (2026-11-16, both oscillators sine, the multiply traced at Amount 16, 32,
+Measured on the instrument (2026-11-16, both oscillators sine, at Amount 16, 32,
 64 and 127): Osc Mod's depth is the square of its Amount over 128 - 1/64, 1/16, 1/4 - and 127 counts as 1. With FM,
 Osc 1's increment gains 4 x depth x Osc 2's last Osc Mod signal - half its output, +out / 2, the word Osc 2 hands Osc
-Mod (2026-11-20: first built on the whole output, twice too deep; plain sines with DFM 64 at A4 now match the
-instrument's arithmetic within about 1 dB on ten lines, where they were 5-50 dB apart), a fixed deviation whatever the note, so the spectrum changes
+Mod (2026-11-20: first built on the whole output, twice too deep; plain sines with DFM 64 at A4 now match the instrument within about 1 dB on ten lines, where they were 5-50 dB apart), a fixed deviation whatever the note, so the spectrum changes
 across the keyboard; with DFM it gains 16 x depth x the change in that signal between its last two samples - phase
 modulation, the index the same at every pitch, as the instrument's manual describes. Increments are in the units the
-phase uses (2.0 a cycle). The Mod Env's OSCMOD destination adds its Amount steps to Osc Mod's before the square. The modulated increment is
-stored as the accumulator's middle word, not limited: past half a cycle a sample it wraps round, as a phase does
+phase uses (2.0 a cycle). The Mod Env's OSCMOD destination adds its Amount steps to Osc Mod's before the square. The modulated increment is stored without a limit: past half a cycle a sample it wraps round, as a phase does
 (limiting it, as first built, pinned Osc 1 at the top of the band - FM 127 lost its fundamental by some 56 dB).
-Checked 2026-11-22 against the instrument's arithmetic with plain sines, Osc 2 detuned so that their phase sweeps:
+Checked 2026-11-22 against the instrument with plain sines, Osc 2 detuned so that their phase sweeps:
 FM and DFM at 64, 96 and 127 agree within 0.7 dB in every octave band. Where the two oscillators share a pitch the
 result rests on the phase between them, which is free (plain waves) or, for Dual Sine FM, set at the note's start
 within a sample or so by when the increments arrive - it differs from note to note on the instrument too, and at
@@ -192,7 +190,7 @@ the Amount (Mod Env steps added) and d = A / 128, 127 counting as 1:
   the keyboard as Osc 1 does. It is raised to 0..1, (1 + sine) / 2, multiplied with the mix, the product times 8 is
   clipped to +-1 and halved. The hidden sine's phase is free-running.
 
-Against the instrument's arithmetic (2026-11-20, both oscillators sine, A4, Amount 64, levels against the same sound
+Against the instrument (2026-11-20, both oscillators sine, A4, Amount 64, levels against the same sound
 with Osc Mod at 0): DIST's harmonics within 1 dB to h9; RM's two lines within 0.3 dB; DM within 1-3 dB on its strong
 lines (the weak ones hang on the hidden sine's phase against Osc 1). Built in floating point in both arithmetics.
 
@@ -211,8 +209,8 @@ FM Amount word in Dual Sine FM (Shape / 128 or Amount / 128), applied squared.
 - **Phases on a new note**: Osc 1's Dual Sine FM starts A at 0.5 and B at -59/128; Osc 2 starts both at 69/128, or in
   FM A at 69/128 and B at -54/128. Osc 1's plain Dual Sine runs on.
 
-Measured on the instrument's arithmetic (2026-11-20): every Carrier and Modulator value read off the pitch words,
-Partial included (all within the laws above); against renders of it at A4, plain Dual Sine's lines within about
+Measured on the instrument (2026-11-20): every Carrier and Modulator value's effect on the pitch, Partial
+included (all within the laws above); against renders of it at A4, plain Dual Sine's lines within about
 1.5 dB; Dual Sine FM's spectra have the right shape but the sidebands differ by 1-3 dB (Osc 1, ours stronger) and
 about 4 dB (Osc 2, ours weaker) - to settle sample for sample. The Osc Mod FM's modulator from a Dual Sine Osc 2 is
 the instrument's (2026-11-20): -(A + 3 s^2 B) / 4 in plain Dual Sine and -A / 4 in Dual Sine FM, where a plain
@@ -235,15 +233,15 @@ keyboard (and Osc 2's Keyboard Track switch) and Fine Tune does nothing. Shape i
   the same times N; high pass N^2 times the sample alone.
 - **Output**: low pass 64 x (low + the last low), band pass 64 x band, high pass 256 x high, each held to a word.
 
-Against renders of the instrument's arithmetic (2026-11-20, A4, Noise Frequency 100): third-octave spectra within
+Against renders of the instrument (2026-11-20, A4, Noise Frequency 100): third-octave spectra within
 about 0.5 dB in all three modes at Shape 64, level against a plain sine within 0.1 dB; at Shape 127 the resonant peak
 and skirts within 1-3 dB and the level 1.6 dB high. Built in floating point in both arithmetics.
 
 ## 21. Osc 2 Keyboard Track off
 Osc 2 plays from MIDI note 64 instead of the key played, with no Octave Shift and no glide: in semitones Coarse is
 then the MIDI note itself (64 is E4, 70 is 70), and Partial plays no part. In Noise the cutoff is the Noise Frequency
-as a MIDI note; in Dual Sine A takes Coarse's note and B Modulator's, Carrier playing no part. Read off the
-instrument's pitch words (2026-11-20) at notes 48, 69 and 84, with and without Octave Shift, Coarse 64 and 70,
+as a MIDI note; in Dual Sine A takes Coarse's note and B Modulator's, Carrier playing no part. Measured on the
+instrument's pitch (2026-11-20) at notes 48, 69 and 84, with and without Octave Shift, Coarse 64 and 70,
 Carrier 0-127 and Modulator 0-127 in Dual Sine, Partial on and off. Fine Tune, bend and modulation are taken to apply
 as with tracking on - not yet checked. It was read from the program but not acted on before: 1:1 TD Style Lead's
 Osc 2 (its DFM modulator, fixed at C3) followed the keys, so its timbre did not sweep through the glide as on the
@@ -254,7 +252,7 @@ With Sync on, Shape is the sync pitch (§13), so whatever modulates Shape - the 
 pitch, in Sync Detune steps (half a semitone each), held to 0-127. It moved only the pulse width word before, which a
 synced oscillator does not use (it plays at Shape 0 whatever the knob's own setting; until 2026-12-23 ours still bent
 the Pulse, Triangle and Sine by it): 1:1 TD Style Lead's LFO 1 to Shape 1 (raised by its velocity morph) did nothing.
-Found by blame against the instrument's arithmetic (2026-11-20): score 7.5 -> 2.3.
+Found by blame against the instrument (2026-11-20): score 7.5 -> 2.3.
 
 ## 22. Synched noise
 Noise with Sync on (either oscillator): the same stretch of noise restarted every cycle, so it sounds at the note's

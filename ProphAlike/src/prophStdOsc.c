@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Standard oscillator (saw and pulse), in the instrument's fixed point and in floating point.
+ * ProphAlike - the Standard oscillator (saw and pulse), in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -83,9 +83,9 @@ static double clip1(double x) {
     return fmin(1.0, fmax(-1.0, x));
 }
 
-// ---- the instrument's arithmetic - notes §3 --------------------------------------------------------------------
+// ---- fixed point - notes §3 ---------------------------------------------------------------------------------
 
-static int64_t times(int32_t c, int32_t a) {   // a word through the multiplier's A port
+static int64_t times(int32_t c, int32_t a) {   // a word, its low 8 bits dropped
     return ((int64_t)c * (int64_t)(int32_t)((uint32_t)a & 0xFFFFFF00u)) >> 15;
 }
 
@@ -93,7 +93,7 @@ static int64_t times24(int32_t c, int32_t d) {   // a coefficient times a 24-bit
     return ((int64_t)c * d) >> 7;
 }
 
-static int64_t read_out(int64_t m, int shift) {   // the accumulator shifted up and saturated at 48 bits
+static int64_t read_out(int64_t m, int shift) {   // a sum shifted up and saturated at 48 bits
     static const int64_t before[5] = {0xF800000000000, 0, 0xFE00000000000, 0, 0xFF80000000000};
     int64_t              top       = m & before[shift];
     bool                 over      = (top != 0) && (top != before[shift]);
@@ -104,7 +104,7 @@ static int64_t read_out(int64_t m, int shift) {   // the accumulator shifted up 
     return over ? ((m < 0) ? (-ACC_TOP - 1) : ACC_TOP) : r;
 }
 
-static int32_t high(int64_t m, int shift) {   // a store of the accumulator's high word
+static int32_t high(int64_t m, int shift) {   // a sum's high word
     return (int32_t)(uint32_t)(uint64_t)(read_out(m, shift) >> 16);
 }
 

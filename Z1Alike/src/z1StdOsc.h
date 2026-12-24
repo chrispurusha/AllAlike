@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Standard oscillator (saw and pulse), in the instrument's fixed point and in floating point.
+ * Z1Alike - the Standard oscillator (saw and pulse), in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -59,7 +59,7 @@ tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * sound, double increment);
 // notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
 void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscWords * w);
 
-// notes §1: one sample, -1..1, in the instrument's arithmetic or in floating point
+// notes §1: one sample, -1..1, in fixed or in floating point
 double z1_std_osc_fixed(tZ1StdOsc * o, const tZ1StdOscWords * w);
 double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w);
 

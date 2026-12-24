@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Brass oscillator, the instrument's own program run instruction by instruction.
+ * Z1Alike - the Brass oscillator: the shared brass model (Shared/pzBrass), set from the panel's controls and the pitch.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -18,11 +18,10 @@
 // Notes: Docs/code-notes/z1BrassOsc.md - "// notes §k" refers there.
 
 #include <math.h>
-#include <string.h>
+#include <stddef.h>
 
 #include "z1BrassOsc.h"
 
-#define ONE              ((int32_t)0x7FFFFFFF)
 #define Q31              (2147483648.0)
 #define PERIOD_KEY       (60.0)
 #define PERIOD_AT        (183.469)    // notes §3: the period at that key, in samples
@@ -36,10 +35,9 @@
 #define MUTE_FLOOR       (0x02800000)
 #define MUTE_TOP         (0x0CCC0000)
 #define DAMPING_SPAN     (0.96875)
-#define PRESSURE_KEYS    (63.5)   // notes §4a: keys over which the pressure's key slope runs in full
-#define PRESSURE_TRIM    (0.74)   // notes §3a: semitones from full pressure to none
-
-#include "z1BrassProgram.inc"
+#define PRESSURE_KEYS    (63.5)       // notes §4a: keys over which the pressure's key slope runs in full
+#define SMOOTHING        (0x00600000) // notes §2: the length's glide
+#define PRESSURE_TRIM    (0.74)       // notes §3a: semitones from full pressure to none
 
 // notes §8: what an instrument type sets
 typedef struct {
@@ -65,21 +63,6 @@ static const struct {
     int to, first, others;   // Brass1's, and the other types'
 }                       kPeriods[]             = {
     {35, 1, 1}, {41, 2, 2}, {53, 3, 3}, {58, 4, 4}, {65, 3, 3}, {70, 4, 4}, {71, 5, 5}, {72, 5, 6}, {73, 5, 5}, {77, 5, 6}, {82, 6, 8}, {83, 7, 10}, {84, 7, 12}, {85, 7, 10}, {89, 8, 12}, {127, 8, 16},
-};
-
-static const int        kTypeAt[8]             = {0x42, 0x53, 0x55, 0x5A, 0x5B, 0x5C, 0x65, 0x71};   // notes §8: where the type's words go
-#define SMOOTHING    (0x00600000)
-
-// notes §1: the program's constants, by address
-static const struct {
-    int     at;
-    int32_t value;
-}                       kConstants[]           = {
-    {0x02, 0x7FFFFFFF}, {0x03, (int32_t)0x80000001}, {0x04, 0x3FFFFFFF}, {0x05, (int32_t)0xC0000001}, {0x06, 0x1FFFFFFF},
-    {0x07, 0x00000001}, {0x08,          0x3D000000}, {0x10, 0x00000001}, {0x11,          0x00000001}, {0x25, 0x24000000}, {0x44, 0x03000000},
-    {0x45, 0x7CFFFFFF}, {0x47,          0x00880000}, {0x48, 0x7F77FFFF}, {0x49,          0x7FFFFFFF}, {0x4A, 0x00880000}, {0x4B, 0x7F77FFFF},
-    {0x4D, 0x00100000}, {0x4E,          0x7FEFFFFF}, {0x50, 0x00880000}, {0x51,          0x7F77FFFF}, {0x61, 0x00002000}, {0x6D, 0x2052BF5A},
-    {0x6F, 0x7FFFFFFF}, {0x77,          0x00880000}, {0x78, 0x7F77FFFF},
 };
 
 static double clampd(double x, double lo, double hi) {
@@ -139,72 +122,45 @@ tZ1BrassOscWords z1_brass_osc_words(const tZ1BrassOsc * o, const tZ1BrassOscSoun
     double             lipGain  = 0.14 + (0.667 * t->lipGain / 99.0) + (0.65 * blown) - (0.2 * (key - PERIOD_KEY) / 127.0);                                         // notes §8a
     double             lipTune  = -0.17 + (4.0 * t->lipTune / 99.0) + (0.5 * t->lipTuneKey / 99.0 * pow(2.0, (key - PERIOD_KEY) / 12.0));
 
-    w.length      = (int32_t)round(fmin(bore * o->ratio, (double)(Z1_BRASS_MEMORY / 2 - 2)) * 65536.0);   // notes §3
-    w.lipFilter   = word(2.0 * sin(M_PI * fmin(0.45, pow(2.0, lipTune / 12.0) / period)));
-    w.boreFilter  = word(2.0 * sin(M_PI * fmin(0.45, pow(2.0, -t->boreOctaves / 99.0) / period)));
-    w.pressure    = word(blown);
-    w.lipGain     = word(clampd(lipGain, 0.0, 1.0));
-    w.breath      = word(blown);
-    w.noise       = (int32_t)round(NOISE_TOP * level(s->noiseLevel));   // notes §5
-    w.lip         = word(lip);
-    w.bellFilter  = s->bellType ? (int32_t)round(MUTE_FLOOR + ((MUTE_TOP - MUTE_FLOOR) * level(s->bellTone))) : word(fmax(TONE_LEAST, TONE_TOP * pow(level(s->bellTone), 3.0)));
-    w.bellDamping = word(-DAMPING_TOP * (1.0 - (DAMPING_SPAN * level(s->bellResonance))));
-    w.bellTap     = s->bellType ? 0x6A000000 : 0x69000000;              // notes §5: the bell filter's band-pass, or its high-pass
-    w.noiseLpf    = noiseLpf;
-    w.type[0]     = SMOOTHING;
-    w.type[1]     = word(t->lipDrive / 99.0);
-    w.type[2]     = word(-0.1 * (1.0 - (t->lipDamping / 99.0)));
-    w.type[3]     = word(t->section[0] / 99.0);
-    w.type[4]     = word(t->section[1] / 99.0);
-    w.type[5]     = word(t->section[2] / 99.0);
-    w.type[6]     = word(t->feedback / 99.0);
-    w.type[7]     = word(-1.0 + (t->boreDamping / 99.0));
-    w.gain        = t->level;
+    w.model.length      = (int32_t)round(fmin(bore * o->ratio, (double)PZ_BRASS_LONGEST) * 65536.0);   // notes §3
+    w.model.lipFilter   = word(2.0 * sin(M_PI * fmin(0.45, pow(2.0, lipTune / 12.0) / period)));
+    w.model.boreFilter  = word(2.0 * sin(M_PI * fmin(0.45, pow(2.0, -t->boreOctaves / 99.0) / period)));
+    w.model.pressure    = word(blown);
+    w.model.lipGain     = word(clampd(lipGain, 0.0, 1.0));
+    w.model.breath      = word(blown);
+    w.model.noise       = (int32_t)round(NOISE_TOP * level(s->noiseLevel));   // notes §5
+    w.model.lip         = word(lip);
+    w.model.bellFilter  = s->bellType ? (int32_t)round(MUTE_FLOOR + ((MUTE_TOP - MUTE_FLOOR) * level(s->bellTone))) : word(fmax(TONE_LEAST, TONE_TOP * pow(level(s->bellTone), 3.0)));
+    w.model.bellDamping = word(-DAMPING_TOP * (1.0 - (DAMPING_SPAN * level(s->bellResonance))));
+    w.model.mute        = s->bellType ? 1 : 0;       // notes §5: the bell filter's band-pass, or its high-pass
+    w.model.noiseFilter = noiseLpf;
+    w.model.glide       = SMOOTHING;
+    w.model.lipDrive    = word(t->lipDrive / 99.0);
+    w.model.lipDamping  = word(-0.1 * (1.0 - (t->lipDamping / 99.0)));
+    w.model.section[0]  = word(t->section[0] / 99.0);
+    w.model.section[1]  = word(t->section[1] / 99.0);
+    w.model.section[2]  = word(t->section[2] / 99.0);
+    w.model.feedback    = word(t->feedback / 99.0);
+    w.model.boreDamping = word(-1.0 + (t->boreDamping / 99.0));
+    w.gain              = t->level;
     return w;
 }
 
 double z1_brass_osc_fixed(tZ1BrassOsc * o, const tZ1BrassOscWords * w) {
-    int32_t * c = o->dsp.c;
-
-    o->dsp.mem = o->memory;   // the voice may have moved
-    c[0x41]    = w->length;
-    c[0x54]    = w->lipFilter;
-    c[0x70]    = w->boreFilter;
-    c[0x4C]    = w->pressure;
-    c[0x46]    = w->lipGain;
-    c[0x4F]    = w->breath;
-    c[0x52]    = w->noise;
-    c[0x76]    = w->lip;
-    c[0x66]    = w->bellFilter;
-    c[0x67]    = w->bellDamping;
-    c[0x6C]    = w->bellTap;
-    c[0x12]    = w->noiseLpf;
-
-    for (int i = 0; i < 8; i++) {
-        c[kTypeAt[i]] = w->type[i];
-    }
-
-    return brass_frame(&o->dsp, 0) / 8388608.0 * w->gain;
+    return pz_brass_step(&o->model, &w->model) / 8388608.0 * w->gain;
 }
 
 void z1_brass_osc_start(tZ1BrassOsc * o, const tZ1BrassOscSound * s, double increment) {
     double ratio = length_ratio(type_of(s), increment);
 
     if ((o->ratio <= 0.0) || (fabs(ratio / o->ratio - 1.0) > ZONE_JUMP)) {   // notes §3: another partial, the other line
-        o->dsp.c[0x43] = o->dsp.c[0x43] ? 0 : ONE;
+        pz_brass_swap_lines(&o->model);
     }
-    o->ratio       = ratio;
-    o->dsp.c[0x49] = ONE;
+    o->ratio = ratio;
 }
 
 void z1_brass_osc_reset(tZ1BrassOsc * o) {
-    memset(o, 0, sizeof(*o));
-
-    for (size_t i = 0; i < sizeof(kConstants) / sizeof(kConstants[0]); i++) {
-        o->dsp.c[kConstants[i].at] = kConstants[i].value;
-    }
-
-    o->dsp.mem     = o->memory;
-    o->dsp.memMask = Z1_BRASS_MEMORY - 1;
-    o->primed      = true;
+    pz_brass_reset(&o->model);
+    o->ratio  = 0.0;
+    o->primed = true;
 }

@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the MOD oscillator (Ring, Cross, Sync), in the instrument's fixed point and in floating point.
+ * Z1Alike - the MOD oscillator (Ring, Cross, Sync), in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *

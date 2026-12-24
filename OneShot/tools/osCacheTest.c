@@ -1,4 +1,4 @@
-// Build: clang -O2 -Isrc -I../../SynthLib/audio tools/osCacheTest.c src/osFx.c ../../SynthLib/build/libSynthLib.a -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
+// Build: clang -O2 -Isrc -I../Shared -I../../SynthLib/audio tools/osCacheTest.c src/osFx.c ../Shared/kaiserHalf.c ../../SynthLib/build/libSynthLib.a -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
 // Checks the resampled copies (samplerCache notes): a note through a copy
 // plays what the live interpolator plays, forwards and reversed; Reverse at the file's own rate is the file backwards;
 // what 8 voices cost each way; and the audio thread taking and dropping copies while the worker builds and evicts.

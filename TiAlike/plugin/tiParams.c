@@ -22,6 +22,7 @@
 #include "tiParams.h"
 #include "synthlibCcIn.h"
 #include "synthlibDefs.h"
+#include "synthlibSynthParts.h"
 #include "tiEffects.h"
 #include "tiEnvelope.h"
 #include "tiFilter.h"
@@ -950,28 +951,6 @@ const uint32_t           gTiPageCount                   = sizeof(gTiPages) / siz
 
 // ---- values in their units - notes §4, from the engine's own laws ------------------------------------------------
 
-static bool db_text(double gain, char * out, size_t len) {
-    if (gain <= 0.0) {
-        snprintf(out, len, "-inf dB");
-    } else {
-        double db = 20.0 * log10(gain);
-
-        snprintf(out, len, "%.1f dB", (fabs(db) < 0.05) ? 0.0 : db);
-    }
-    return true;
-}
-
-static bool ms_text(double ms, char * out, size_t len) {
-    if (ms < 10.0) {
-        snprintf(out, len, "%.1f ms", ms);
-    } else if (ms < 999.5) {
-        snprintf(out, len, "%.0f ms", ms);
-    } else {
-        snprintf(out, len, (ms < 9995.0) ? "%.2f s" : "%.1f s", ms / 1000.0);
-    }
-    return true;
-}
-
 static bool hz_text(double hz, char * out, size_t len) {
     if (hz <= 0.0) {
         snprintf(out, len, "0 Hz");
@@ -990,13 +969,6 @@ static bool hz_text(double hz, char * out, size_t len) {
 }
 
 // A distance either way: no sign on nothing
-static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
-    bool none = fabs(value) < (0.5 * pow(10.0, -places));
-
-    snprintf(out, len, none ? "%.*f %s" : "%+.*f %s", places, none ? 0.0 : value, unit);
-    return true;
-}
-
 #define UNIT_RATE         (48000.0)           // only to turn a per-sample step into seconds
 #define SEMIS_PER_STEP    (120.0 / 128.0)     // tiFilter notes: Cutoff's 128 steps are ten octaves
 
@@ -1010,7 +982,7 @@ static bool half_text(double mul, char * out, size_t len) {
         snprintf(out, len, "Hold");
         return true;
     }
-    return ms_text(1000.0 * log(0.5) / (log(mul) * UNIT_RATE), out, len);
+    return synthlib_ms_text(1000.0 * log(0.5) / (log(mul) * UNIT_RATE), out, len);
 }
 
 static tTiEnvShape env_at(double attack, double fall, double sustainTime) {
@@ -1064,7 +1036,7 @@ static bool sustain_time_text(double dial, char * out, size_t len) {
     }
 
     if (shape.slopeStep > 0.0) {
-        (void)ms_text(1000.0 / (shape.slopeStep * UNIT_RATE), text, sizeof(text));
+        (void)synthlib_ms_text(1000.0 / (shape.slopeStep * UNIT_RATE), text, sizeof(text));
     } else {
         (void)half_text(shape.slopeMul, text, sizeof(text));
     }
@@ -1100,7 +1072,7 @@ static bool delay_text(const double * values, char * out, size_t len) {
             return true;
         }
     }
-    return ms_text(1000.0 * ti_delay_seconds(byte_of(values, kTiParamA114DelayTapeDelayTime), type != 0), out, len);
+    return synthlib_ms_text(1000.0 * ti_delay_seconds(byte_of(values, kTiParamA114DelayTapeDelayTime), type != 0), out, len);
 }
 
 // notes §5: what the filters' dials are while the vocoder has them
@@ -1129,7 +1101,7 @@ static bool vocoder_text(uint32_t id, double dial, char * out, size_t len) {
             double      share = (id == kTiParamFilterAttack) ? (32.0 * (double)shape.attackRate) : (-16.0 * (double)shape.decayRate);
 
             share = fmin(share / 8388608.0, 1.0);   // a block, tiVoices notes §46
-            return ms_text(1000.0 * (TI_VOCODER_BLOCK / UNIT_RATE) * ((share >= 0.5) ? 1.0 : (log(0.5) / log(1.0 - share))), out, len);
+            return synthlib_ms_text(1000.0 * (TI_VOCODER_BLOCK / UNIT_RATE) * ((share >= 0.5) ? 1.0 : (log(0.5) / log(1.0 - share))), out, len);
         }
 
         default:
@@ -1150,39 +1122,39 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
             return true;
 
         case kTiParamVolume:
-            return db_text(ti_patch_volume(dial), out, len);
+            return synthlib_db_text(ti_patch_volume(dial), out, len);
 
         case kTiParamMaster:
         case kTiParamOsc3Volume:
-            return db_text(dial / 127.0, out, len);
+            return synthlib_db_text(dial / 127.0, out, len);
 
         case kTiParamSub:
         case kTiParamNoise:
         case kTiParamRing:
-            return db_text(ti_mix_level(dial), out, len);
+            return synthlib_db_text(ti_mix_level(dial), out, len);
 
         case kTiParamOscVolume:
 
             if (dial > 64.0) {   // past the centre it is the filter's drive
-                return signed_text(dial - 64.0, 0, "Drv", out, len);
+                return synthlib_signed_text(dial - 64.0, 0, "Drv", out, len);
             }
-            return db_text(ti_osc_volume(dial) / ti_osc_volume(64.0), out, len);
+            return synthlib_db_text(ti_osc_volume(dial) / ti_osc_volume(64.0), out, len);
 
         case kTiParamOsc1Semi:
         case kTiParamOsc2Semi:
-            return signed_text(fmin(fmax(dial - 64.0, -48.0), 48.0), 0, "st", out, len);   // tiVoices notes §7b
+            return synthlib_signed_text(fmin(fmax(dial - 64.0, -48.0), 48.0), 0, "st", out, len);   // tiVoices notes §7b
 
         case kTiParamOsc3Semi:
         case kTiParamTranspose:
         case kTiParamB26BenderRangeUp:
         case kTiParamB27BenderRangeDown:
-            return signed_text(dial - 64.0, 0, "st", out, len);
+            return synthlib_signed_text(dial - 64.0, 0, "st", out, len);
 
         case kTiParamOsc2Detune:
-            return signed_text(ti_osc2_detune_cents(dial), 1, "ct", out, len);
+            return synthlib_signed_text(ti_osc2_detune_cents(dial), 1, "ct", out, len);
 
         case kTiParamOsc3Detune:
-            return signed_text(-ti_osc3_detune_cents(dial), 1, "ct", out, len);
+            return synthlib_signed_text(-ti_osc3_detune_cents(dial), 1, "ct", out, len);
 
         case kTiParamUnisonDetune:
 
@@ -1203,16 +1175,16 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
         {
             uint32_t polarity = (id == kTiParamEnvAmount1) ? kTiParamB30Filter1EnvPolarity : kTiParamB31Filter2EnvPolarity;
 
-            return signed_text(((byte_of(values, polarity) < 1.0) ? -1.0 : 1.0) * ti_env_amount(dial) * SEMIS_PER_STEP, 0, "st", out, len);
+            return synthlib_signed_text(((byte_of(values, polarity) < 1.0) ? -1.0 : 1.0) * ti_env_amount(dial) * SEMIS_PER_STEP, 0, "st", out, len);
         }
 
         case kTiParamAmpAttack:
-            return ms_text(1000.0 / (env_at(dial, 0.0, 64.0).attackStep * UNIT_RATE), out, len);
+            return synthlib_ms_text(1000.0 / (env_at(dial, 0.0, 64.0).attackStep * UNIT_RATE), out, len);
 
         case kTiParamFilterAttack:
         case kTiParamEnv3Attack:
         case kTiParamEnv4Attack:
-            return ms_text(1000.0 * attack_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * attack_seconds(dial), out, len);
 
         case kTiParamAmpDecay:
         case kTiParamAmpRelease:
@@ -1225,7 +1197,7 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
             return half_text(env_at(0.0, dial, 64.0).decayMul, out, len);
 
         case kTiParamAmpSustain:
-            return db_text(ti_env_sustain_level(dial) / ti_env_sustain_level(127.0), out, len);
+            return synthlib_db_text(ti_env_sustain_level(dial) / ti_env_sustain_level(127.0), out, len);
 
         case kTiParamAmpSustainTime:
         case kTiParamFilterSustainTime:
@@ -1248,12 +1220,12 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
                 snprintf(out, len, "Off");
                 return true;
             }
-            return ms_text(1000.0 * ti_glide_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * ti_glide_seconds(dial), out, len);
 
         case kTiParamB95LoweqGain:
         case kTiParamB92MideqGain:
         case kTiParamB96HigheqGain:
-            return signed_text(ti_eq_db((uint8_t)dial), 2, "dB", out, len);
+            return synthlib_signed_text(ti_eq_db((uint8_t)dial), 2, "dB", out, len);
 
         case kTiParamB45LoweqFrequency:
             return hz_text(ti_eq_low_hz(dial), out, len);
@@ -1293,7 +1265,7 @@ bool ti_param_units(uint32_t id, const double * values, char * out, size_t len) 
                 snprintf(out, len, "%s", kListNumDelayClockdividers[(clock > 16) ? 16 : clock]);
                 return true;
             }
-            return ms_text(1000.0 * ti_reverb_predelay_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * ti_reverb_predelay_seconds(dial), out, len);
         }
 
         default:

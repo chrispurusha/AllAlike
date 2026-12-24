@@ -14,8 +14,8 @@ being drawn on each sync, and the panel reaches its sample only through `tOsSamp
 
 ## 2. Prev / Next
 Step through the audio files in the current sample's folder, sorted case-insensitively, wrapping. A file that will
-not load is passed over silently. The folder is listed again only when it changes. With no sample, Prev/Next opens
-the file browser.
+not load is passed over silently. The folder is listed again only when it changes
+(sampleFolder notes §2). With no sample, Prev/Next opens the file browser.
 
 ## 3. Waveform
 A 512-column min/max of the left and right averaged, over the frames in view (§12) - worked out by the panel when the view
@@ -93,7 +93,7 @@ interface (`oversampling`, `setOversampling`). Every tab shows the same state.
 
 ## 17. Windows paths
 A sample's name (the tabs, the sample bar, a load error) and its folder (Prev/Next) are found at the path's last / or
-\ - a Windows path from the file browser may use either. Folder listings are joined with /, which Windows takes.
+\ (sampleFolder notes §1).
 
 ## 18. Shift for fine adjustment
 With Shift held, dragging a dial moves it a quarter as far for the same distance - the same on the Mac and Windows

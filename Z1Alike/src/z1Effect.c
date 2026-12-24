@@ -878,7 +878,7 @@ static void master(tZ1Effect * e, const tZ1EffectSound * s, float * L, float * R
             wl[i] = (float)l;
             wr[i] = (float)r;
         }
-    } else {   // notes §9: the Hall through the reverb program, the Room through its own network
+    } else {   // notes §9: the Hall through the program effects' reverb, the Room through its own network
         int      pre  = (type == kZ1MfxHall) ? 4 : 6;
         tBq      lo = shelf1(PRE_LOW_HZ, set[pre + 1] / 2.0, false), hi = shelf1(PRE_HIGH_HZ, set[pre + 2] / 2.0, true);
         double   trim = fraction(set[pre]);

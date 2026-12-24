@@ -109,7 +109,7 @@ A001 with effects and distortion off, held 1/2/4/8 notes (48 55 60 64 67 72 76 7
 - Hardware captures with Osc 2 alone, Sync 0 and 47, Skew and Formant Width swept: `/Volumes/ext-ssd/Captures/Sn2Alike/hw/skew_2026-11-22/` and `skew_formant_2026-11-22/`. The first set's levels were read against the wrong fundamental (Osc 2 is an octave down) and are withdrawn. FLOAT and FIXED are not yet compared with them.
 
 ## 2026-11-22 - FLOAT, FIXED and the instrument
-- FIXED's words checked against the instrument's own (sn2Twin notes §8). Fixed in it: key release and One Shot, fine tune, LFO ranges, LFO fades, the width routes, FM and Filter OSCs Bypass, glide, mono, bend and wheel.
+- FIXED checked against the instrument. Fixed in it: key release and One Shot, fine tune, LFO ranges, LFO fades, the width routes, FM and Filter OSCs Bypass, glide, mono, bend and wheel.
 - FLOAT against FIXED over 1421 programs: spectrum more than 3 dB apart 216 -> 52, more than 1 dB 380 -> 208; level more than 3 dB apart 188 -> 28. The drums left are mostly FIXED's own rounding under a closed filter.
 - Fourteen programs dry on the instrument (A000 2 4 6 7 8 9 11 12 22 23 24 26 27), the rig's 12.3 dB off: FIXED within 1-3 dB in every band above the recording's noise, FLOAT within 2 except A007 and A026 held (up to 5 dB in places) and A023. Captures in `/Volumes/ext-ssd/Captures/Sn2Alike/hw/ab_2026-11-22/`.
 - The output tilt noted earlier on 11-22 does not appear here: an open saw agrees to 0.2 dB from 250 Hz to 8 kHz, 0.8 dB above.
@@ -119,8 +119,8 @@ A001 with effects and distortion off, held 1/2/4/8 notes (48 55 60 64 67 72 76 7
 Measured with 16 notes at 48 kHz: FIXED cost 30.4% of real time against FLOAT's 8.2%, nearly all of it in the
 generated per-sample code (the pass about 70%, the head about 28%). The address step tested each register's mode and
 used `%` on every update, though only r6's mode ever changes; and the state was reached through a pointer, so the
-compiler reloaded the registers after every memory write. Choosing the step by register and running on a local copy
-(sn2Twin notes §2a) took a 17-voice, 20-second render from 6.22 s to 3.17 s. The output is byte-identical: 51
+compiler reloaded it after every memory write. Choosing the step once and running on a local copy took a 17-voice,
+20-second render from 6.22 s to 3.17 s. The output is byte-identical: 51
 programs of a full bank, FIXED, as six-note chords. -O3 bought nothing and link-time optimisation about 5%; neither is
 used.
 
@@ -131,5 +131,5 @@ over octave bands and time windows.
 - A held note: level more than 3 dB apart 21 -> 6 programs, tone 36 -> 20.
 - Against the reference, voices only, four sets of 95 programs, best of three takes: median 0.8-0.9 dB, 90% within 1.6-2.2,
   half the programs within 0.4 dB in level. FIXED and FLOAT score alike.
-- What was found: sn2Voices notes §30-§36, sn2Twin notes §10, §16 and §17, sn2Osc notes §2 and §5, sn2Filter notes §9.
+- What was found: sn2Voices notes §30-§36, sn2Osc notes §2 and §5, sn2Filter notes §9.
 - 44.1, 48, 88.2 and 96 kHz, both Maths, Anti-alias on and off, blocks of 17 to 1024: no bad samples, sanitisers clean.

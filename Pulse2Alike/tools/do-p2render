@@ -4,8 +4,8 @@ set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SL="${SYNTHLIB_DIR:-$HERE/../../SynthLib}"
 "$SL/do-build"
-clang -O2 -Wall -Wextra -Werror -DP2_NO_EDITOR -I"$HERE/src" -I"$HERE/plugin" -I"$SL/plugin" -I"$SL/src" \
+clang -O2 -Wall -Wextra -Werror -Wno-unused-function -DP2_NO_EDITOR -I"$HERE/src" -I"$HERE/plugin" -I"$HERE/../Shared" -I"$SL/plugin" -I"$SL/src" \
       -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include" \
       "$HERE/tools/p2render.c" "$HERE/plugin/p2Plugin.c" "$HERE/plugin/p2Params.c" "$HERE/plugin/p2Patch.c" \
-      "$HERE/src/p2Dco.c" "$HERE/src/p2Filter.c" "$HERE/src/p2Env.c" "$HERE/src/p2Lfo.c" "$HERE/src/p2Drive.c" "$HERE/src/p2Arp.c" \
-      "$SL/build/libSynthLib.a" -o "$HERE/tools/p2render"
+      "$HERE/src/p2Dco.c" "$HERE/../Shared/pvDco.c" "$HERE/../Shared/pvDump.c" "$HERE/src/p2Filter.c" "$HERE/src/p2Env.c" "$HERE/src/p2Lfo.c" "$HERE/src/p2Drive.c" "$HERE/src/p2Arp.c" \
+      "$SL/build/libSynthLib.a" -framework CoreFoundation -framework CoreMIDI -framework Cocoa -o "$HERE/tools/p2render"

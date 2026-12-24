@@ -16,6 +16,7 @@
  */
 // Notes: Docs/code-notes/sn2Patch.md - "// notes §k" refers there.
 
+#include <pthread.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -620,25 +621,29 @@ void sn2_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%s%03d", letters, ((number - 1) % SN2_BANK_SIZE));   // the instrument counts from 000
 }
 
-tPresetBanks * sn2_presets(void) {
-    static tPresetBanks * pb;
+static tPresetBanks * gPresets;
 
-    if (pb == NULL) {
-        pb = preset_banks_create(&(tPresetBanksDesc){
-            .title         = "Sn2Alike",
-            .singleLength  = SN2_SINGLE_LENGTH,
-            .nameLength    = SN2_SINGLE_NAME_LENGTH,
-            .bankSize      = SN2_BANK_SIZE,
-            .minBanks      = SN2_FACTORY_BANKS,
-            .maxBanks      = SN2_MAX_BANKS,
-            .numberedBanks = false,
-            .path          = sn2_presets_path,
-            .initSingle    = sn2_patch_init_single,
-            .address       = sn2_patch_address,
-            .name          = sn2_patch_name,
-            .readFile      = sn2_patch_read_file,
-            .label         = sn2_preset_label,
-        });
-    }
-    return pb;
+static void presets_make(void) {
+    gPresets = preset_banks_create(&(tPresetBanksDesc){
+        .title         = "Sn2Alike",
+        .singleLength  = SN2_SINGLE_LENGTH,
+        .nameLength    = SN2_SINGLE_NAME_LENGTH,
+        .bankSize      = SN2_BANK_SIZE,
+        .minBanks      = SN2_FACTORY_BANKS,
+        .maxBanks      = SN2_MAX_BANKS,
+        .numberedBanks = false,
+        .path          = sn2_presets_path,
+        .initSingle    = sn2_patch_init_single,
+        .address       = sn2_patch_address,
+        .name          = sn2_patch_name,
+        .readFile      = sn2_patch_read_file,
+        .label         = sn2_preset_label,
+    });
+}
+
+tPresetBanks * sn2_presets(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;   // any thread may ask first
+
+    (void)pthread_once(&once, presets_make);
+    return gPresets;
 }

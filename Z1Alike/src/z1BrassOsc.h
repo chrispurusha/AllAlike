@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Brass oscillator, the instrument's own program run instruction by instruction.
+ * Z1Alike - the Brass oscillator: the shared brass model (Shared/pzBrass), set from the panel's controls and the pitch.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -22,10 +22,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "z1Dsp.h"
+#include "../../Shared/pzBrass.h"
 
-#define Z1_BRASS_MEMORY    (16384) // notes §1: the two bore lines' words
-#define Z1_BRASS_TYPES     (6)     // notes §8: the Z1's instrument types
+#define Z1_BRASS_TYPES    (6)      // notes §8: the Z1's instrument types
 
 // The Brass oscillator's controls, in the panel's units
 typedef struct {
@@ -54,18 +53,16 @@ typedef struct {
     int32_t pressureSource2;
 } tZ1BrassOscMods;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: the words the controls and the pitch set
 typedef struct {
-    int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf;
-    int32_t type[8];   // notes §3: the instrument type's words
-    double  gain;      // notes §8: the type's level
+    tPzBrassWords model;
+    double        gain;     // notes §8: the type's level
 } tZ1BrassOscWords;
 
 typedef struct {
-    tZ1Dsp  dsp;
-    int32_t memory[Z1_BRASS_MEMORY];
-    double  ratio;     // notes §3: the length's fraction of the period, chosen as the note starts
-    bool    primed;    // notes §6: its bore emptied since it became a Brass
+    tPzBrass model;
+    double   ratio;     // notes §3: the length's fraction of the period, chosen as the note starts
+    bool     primed;    // notes §6: its bore emptied since it became a Brass
 } tZ1BrassOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation

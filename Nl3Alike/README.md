@@ -7,7 +7,7 @@ Not affiliated with or endorsed by Clavia.
 partials and fixed pitch, and all six Osc Mod types; every filter type (Classic and Distorted LP among them) and the
 multi modes; the envelopes, both LFOs and their destinations, the four morph groups, Unison, vibrato, glide, Chord Memory
 and the arpeggiator with its Sub and Mask modes. Programs load, are written back byte for byte, and can follow on the instrument (Link).
-The sound can be played in floating point or in the instrument's own fixed point, where a stage has it.
+The sound can be played in floating point or in fixed point matching the instrument, where a stage has it.
 
 Not working yet: fixed point for the DM, DIST and RM Osc Mod types. See [`Docs/todo.md`](Docs/todo.md) and [`Docs/design.md`](Docs/design.md).
 

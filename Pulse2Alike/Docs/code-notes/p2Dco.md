@@ -3,21 +3,8 @@
 ## 1. The pitch origin
 Pitch 0 is MIDI note −36, so a MIDI note is `n·256 + 36·256`. The range is 196 semitones (`0..0xC400`).
 
-## 2. The base periods
-The period of each semitone of the bottom octave, in two-tick units, is `floor(24 MHz / f)`, with `f` the
-equal-tempered frequency of MIDI note `i − 36`. `tools/dcocheck` checks the law against the frequencies captured
-from the instrument (design §2.1).
-
-## 3. The period law
-`(base − slope·frac/256) >> (octave + 1)`. The period, not the frequency, is interpolated between semitones,
-which is design §2.1's 0.7 cent. Integer arithmetic throughout, so the reproduction lands on whole-tick periods,
-which is what the captured pitches agree with.
-
-## 4. The pulse width
-design §2.2: the pulse is high for ((W + 512)·W >> 15) / 65536 of the cycle, W = PW << 8 (at most `0x7E00`, 49.2%),
-the same at every pitch - measured to ±0.001 at PW 40-127 on C4 and F#4 (findings, "pulse width", 2026-10-23).
-Osc 3's SQR (`P2_WIDTH_SQUARE`) is an exact half cycle, measured to ±0.0003: its even harmonics sit 62-87 dB down
-on the instrument, which a 49.2% pulse could not do.
+## 2. The base periods, 3. The period law, 4. The pulse width
+In `Shared/pvDco.c`, one copy for Pulse2Alike and VoyAlike: its notes §1, §2 and §3.
 
 ## 5. polyBLEP
 Two-sample polynomial band-limited step, the usual one. A stand-in until the captures say what the edges look

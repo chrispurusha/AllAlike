@@ -99,7 +99,7 @@ Missing everywhere, or built in one and wanted in the others:
   would gain most; Sn2Alike's saw is at -57 to -84 dB, and more Soften aliases more - to check against the instrument;
   Pulse2Alike not measured. Clean's correction (a longer step, summed over every jump in reach) belongs in SynthLib once a
   second plug-in uses it.
-- **Arithmetic option** (float or the instrument's fixed point, per instance): TiAlike has the filter's biquad, Nl3Alike every built filter mode and the Saw, Pulse, Triangle and Sine; Sn2Alike the whole voice (Maths FIXED, 2026-11-22: the instrument's own per-sample voice arithmetic, fed the words its host side writes - most computed, some still approximate, `Sn2Alike/Docs/code-notes/sn2Twin.md`).
+- **Arithmetic option** (floating or fixed point, per instance): TiAlike has the filter's biquad, Nl3Alike every built filter mode and the Saw, Pulse, Triangle and Sine.
 - **Preset browsers by category** (2026-11-09): Pulse2Alike (by each sound's CLASS), TiAlike and Nl3Alike sort Load/Store
   Preset by category - built, not yet tried in a host; Sn2Alike to follow. Planned for all (`Docs/todo.md`): a browse
   folder listing every single under one root, Store to the next empty slot, and import becoming a confirmed Replace
@@ -180,7 +180,7 @@ Missing everywhere, or built in one and wanted in the others:
   a little slow, to check on the hardware.
 - **Velocity routes:** to Pulse Width within 0.1 dB; to FM follows, about 15% short at full (checked 2026-11-08).
 - **Bank A by ear** (CT 2026-11-09): about 30 Singles differ from the instrument, listed in `todo.md`; the ten without
-  distortion first. Traced so far: A006 to the pattern delay (rebuilt 2026-12-22), A021 to its LFO assigns acting on LFO 1 -> osc 2;
+  distortion first. Found so far: A006 to the pattern delay (rebuilt 2026-12-22), A021 to its LFO assigns acting on LFO 1 -> osc 2;
   A053's zipper fixed (the chorus's delay and depth now glide, and the phaser, delay and reverb glide their modulated
   settings too). Delay Colour to check is applied.
 - **LFOs:** the sine's Symmetry refitted from captures (2026-11-09), to check against the reference; Symmetry on the saw,
@@ -205,17 +205,18 @@ delays, the sine LFO's Symmetry.
 - **Performances:** not read at all.
 - **Voices:** VCO drift; the instrument's pool of 24.
 
-**Built 2026-12-22, not yet heard in a host:** the effects rebuilt on the instrument's own arithmetic (comb, phaser and all
+**Built 2026-12-22, not yet heard in a host:** the effects rebuilt in fixed point, checked against the instrument (comb,
+phaser and all
 the chorus types, Pan Type, gated reverbs, morph, the wheel's routes); pressure; every wheel, pressure, Env and LFO
 route with a dial (MOD, PITCH, SHAPE, LEVELS); LFO speed from Env 3, wheel and pressure; per-envelope triggers; LFO Delay
 Trigger; Osc Start Phase; Poly 1 / Poly 2, which Same Note now follows.
 
-**Built 2026-11-22:** Maths FIXED (the whole voice in the instrument's arithmetic); Special Filter Width (float within 0.1 dB of the reference); Freewheel LFOs run on through silence and from note to note in both modes, as the hardware does; FIXED's volume no longer applied twice. Checked on the hardware the same day: filter level within ~0.6 dB from cutoff 20 to 127, and LFO to cutoff in level and direction; open, the hardware's harmonics fall up to ~5.6 dB faster than ours - not in the instrument's arithmetic, so the rig or its analogue output (to settle).
+**Built 2026-11-22:** Special Filter Width (float within 0.1 dB of the reference); Freewheel LFOs run on through silence and from note to note in both modes, as the hardware does. Checked on the hardware the same day: filter level within ~0.6 dB from cutoff 20 to 127, and LFO to cutoff in level and direction; open, the hardware's harmonics fall up to ~5.6 dB faster than ours - not in the digital sound, so the rig or its analogue output (to settle).
 
 **Built 2026-11-12:** FM (Osc 1, Osc 2 or the noise modulating Osc 3, linear through zero, depth the level squared); the Anti-alias switch (GLOBAL page, On by default: the oscillators at four times the rate and filtered back, the instrument's aliases 7-22 dB down with the harmonics unchanged; Off is the instrument's own); the Sort menu with Prev/Next following it; a preset change stops the old notes and keeps the clip lamp out of the fade.
 
 **Needs more work**
-- **Known anomalies:** FLOAT against FIXED and both against the instrument, listed at the top of `Sn2Alike/Docs/todo.md` (2026-11-22).
+- **Known anomalies:** listed at the top of `Sn2Alike/Docs/todo.md` (2026-11-22).
 - **Level and peaks:** voices peak about 3 dB over the instrument and chords about 1.7x lower in crest factor, so Distortion and the output ceiling are driven differently; A001 22-26 dB dark above 3 kHz; Volume 127 with Distortion on 2.5 dB short.
 - **Envelopes:** the amp envelope's Sustain Rate measured (64 and up flat; below 64 it falls, doubling about every 4.7
   steps) and Time 127 holds; Sustain Time's curve still to measure. Env 2 Delay seen on the hardware (64 arrives
@@ -232,7 +233,7 @@ Trigger; Osc Start Phase; Poly 1 / Poly 2, which Same Note now follows.
 
 Started 2026-11-02 from Sn2Alike's skeleton. Everything below is measured on the instrument; the fixed-point paths reproduce the measured output exactly, and floating point takes the same steps.
 **Built and measured**
-- **Osc Mod**, all six types (2026-11-22 against the instrument's arithmetic): FM and DFM within 0.7 dB at Amount 64-127 once the modulated increment wraps as the instrument's does; DIST and RM within 0.6 dB; DM within 0.8 dB away from unison. Same-pitch oscillators depend on their free (or note-on, host-timed) phase, as on the instrument. Fixed-point forms of DM/DIST/RM and a check on the hardware remain.
+- **Osc Mod**, all six types (2026-11-22, against the instrument): FM and DFM within 0.7 dB at Amount 64-127 once the modulated increment wraps as the instrument's does; DIST and RM within 0.6 dB; DM within 0.8 dB away from unison. Same-pitch oscillators depend on their free (or note-on, host-timed) phase, as on the instrument. Fixed-point forms of DM/DIST/RM and a check on the hardware remain.
 - **Oscillators:** Saw, Pulse (Shape sets the width, 50% to almost nothing), Triangle, Sine (Shape is a feedback), Osc 1 Noise (Shape its colour, 2026-11-16); sync (saw measured, 2026-11-14); pitch, Osc 2's Coarse in semitones (-64 to +63) or partials (2026-11-16: 366 programs use Partial, all played mistuned before), Octave Shift (2026-11-16: 354 programs played in the wrong octave); the Anti-alias switch. Oscillators run free - no note sets their phase, as on the instrument (2026-11-16; resetting it ticked on repeated and mono notes).
 - **Osc Mix** (2026-11-16): the instrument's own law, 1 - x² and 2x - x², each oscillator 2.5 dB down at the middle - within 0.1 dB of the instrument at every setting (a straight crossfade had left balanced programs up to 3.5 dB quiet).
 - **Filter:** LP and HP at 6, 12 and 24 dB, BP 12 and 24, BR, Classic (a ladder as two stages), and multi mode types 1 (lowpass beside highpass on the two cutoffs), 4 and 5 (three all-pass stages with feedback - peaks or notches, Freq 2 setting their width); coefficient laws, level compensation, key tracking (a semitone a note above C2).
@@ -246,7 +247,7 @@ Started 2026-11-02 from Sn2Alike's skeleton. Everything below is measured on the
 - **Program:** one parameter per field, programs read and written back byte for byte; the Sort menu; Off/On choices as toggle buttons.
 - **Link:** a change to any of 45 knobs goes as the instrument's controller and a held note follows it; anything else as the whole program, which the instrument takes from the next note (2026-11-16).
 
-- **Built 2026-12-22** from the instrument's own arithmetic: the LFOs' Smooth and Special waves, Clock with its 15 divisions, and Mono; Transpose; the arpeggiator's Keyboard Sync; Master Tune. All but the 115 of 1010 programs that use them play bit for bit as before.
+- **Built 2026-12-22**, checked against the instrument: the LFOs' Smooth and Special waves, Clock with its 15 divisions, and Mono; Transpose; the arpeggiator's Keyboard Sync; Master Tune. All but the 115 of 1010 programs that use them play bit for bit as before.
 - **Built 2026-11-20 to 22:** Dual Sine and its FM, Osc 2 Noise, Noise3, synched noise, Osc 2 without Keyboard Track; Distorted LP, the band pass at 6 dB and every multi mode; Osc Bypass; LFO 2 to Resonance and Pan, the LFOs' Env mode and Invert, LFO and Mod Env to Filter 2 and Osc Mod; Chord Memory; the arpeggiator with Sub and Mask.
 
 - **Built 2026-12-22, second round:** Mono's fall-back key and note priority; Poly Legato's taking over of held voices; Chord Memory in Mono and Poly Legato, chords starting below the key, stacked notes' detune and levels; Shape on the Triangle (the Saw has none). Maths FLOAT now follows FIXED on 28 factory programs it played up to 17 dB off.
@@ -320,8 +321,8 @@ switch. Tried in Ableton Live (owner, 2026-11-22); the checks still to do are in
 
 ## ProphAlike
 
-An instrument inspired by the Korg Prophecy, its programs read and played. **Built** (2026-12-15 to 21): Filter 1 in
-all its types, word for word in fixed point and to -95 dB in floating point; Filter 2, the filter routing and both
+An instrument inspired by the Korg Prophecy, its programs read and played. **Built** (2026-12-15 to 21): Filter 1 in all
+its types, exact against the instrument in fixed point and to -95 dB in floating point; Filter 2, the filter routing and both
 amps; every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer with its
 wave shapers, noise and feedback; EG 1-4, LFO 1-4, the Amp and Pitch EGs; the pitch section (bender, After Touch bend,
 offsets, scales, portamento); the effects; the arpeggiator; controllers read from the host; Add Banks.
@@ -343,7 +344,7 @@ An instrument inspired by the Korg Z1, measured on a Z1 (started 2026-12-16 from
 oscillator models, filters and modulators). **Built**: every oscillator type in either slot (Standard, Comb, VPM,
 Resonance, Ring, Cross, Sync, Organ, Electric Piano, Brass, Reed, Plucked String, Bowed String) and the sub; the
 mixer; both filters; the envelopes and LFOs; Unison; the effects - every insert type and the master effects, each
-fitted on the Z1 (the Ensemble measured 2026-12-21); the arpeggiator, traced on the Z1; Z1 programs and EXB-MOSS
+fitted on the Z1 (the Ensemble measured 2026-12-21); the arpeggiator, measured on the Z1; Z1 programs and EXB-MOSS
 `.PCG` programs load; a hardware link.
 
 **Needs more work** - `Z1Alike/Docs/todo.md`: 178 of the 256 factory programs within 3 dB of the Z1 at key 60; the

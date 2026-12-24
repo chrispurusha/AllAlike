@@ -21,9 +21,6 @@
 
 #include "nl3Voices.h"
 
-#define SMOOTH_S          (2048.0 / 46875.0)        // notes §5
-#define VELOCITY_FLOOR    (0.0157)
-#define VELOCITY_RANGE    (0.98)
 #define RING_GAIN         (2.0)
 #define MIX_SCALE         (2.0 / 3.0)          // osc notes §18: Osc Mix's gains on the instrument carry 2/3
 #define OSC_MOD_SOURCE    (0.5)                // osc notes §17: Osc 2 hands Osc Mod half its output
@@ -49,23 +46,13 @@
 
 static void rank_voices(tNl3Voices * v);
 
-static double next_random(uint32_t * seed) {
-    uint32_t x = *seed;
-
-    x    ^= x << 13;
-    x    ^= x >> 17;
-    x    ^= x << 5;
-    *seed = x;
-    return ((double)x / 2147483648.0) - 1.0;
-}
-
 void nl3_voices_init(tNl3Voices * v) {
     memset(v, 0, sizeof(*v));
     v->limit    = 24;
     v->rate     = NL3_ENGINE_HZ;
     v->lastNote = -1;
     v->tempo    = 120.0;
-    nl3_edge_build(v->edge);
+    edge_curve_build(v->edge);
     nl3_steps_build(&v->steps);
 
     // voices notes §8: the oscillators run free and are never set back - each starts somewhere of its own
@@ -80,7 +67,7 @@ void nl3_voices_init(tNl3Voices * v) {
 
     for (int l = 0; l < NL3_LFOS; l++) {
         v->shared[l].seed = 0x9E3779B9u + (uint32_t)l;
-        v->shared[l].held = next_random(&v->shared[l].seed);
+        v->shared[l].held = synthlib_next_random(&v->shared[l].seed);
     }
 
     rank_voices(v);
@@ -115,7 +102,7 @@ static double osc_pitch(const tNl3OscSound * o, double note, double bend, double
     return 60.0 + semitones;
 }
 
-// voices notes §12: the glide's speed in semitones a second, Rate 1-127, measured on the instrument's arithmetic (no
+// voices notes §12: the glide's speed in semitones a second, Rate 1-127, measured on the instrument (no
 // closed form found yet - see the notes)
 static const double kGlideRate[127] = {
     578.9, 578.9, 571.5, 559.2, 549.5, 534.9, 522.5, 503.3, 485.1, 470.6, 466.5, 464.6, 458.5, 442.2, 424.7, 404.1,
@@ -152,7 +139,7 @@ static void lfo_restart(tNl3Voice * vc, const tNl3Sound * sound) {
     vc->lfoAge = 0.0;
 
     for (int l = 0; l < NL3_LFOS; l++) {
-        vc->lfoHeld[l] = next_random(&vc->noiseSeed);
+        vc->lfoHeld[l] = synthlib_next_random(&vc->noiseSeed);
 
         if (sound->lfo[l].keyed) {
             vc->lfoPhase[l] = 0.0;
@@ -221,7 +208,7 @@ static void shared_restart(tNl3Voices * v, const tNl3Sound * sound) {
     for (int l = 0; l < NL3_LFOS; l++) {
         if (sound->lfo[l].keyed && (sound->lfo[l].beats <= 0.0)) {
             v->shared[l].phase = 0.0;
-            v->shared[l].held  = next_random(&v->shared[l].seed);
+            v->shared[l].held  = synthlib_next_random(&v->shared[l].seed);
         }
     }
 }
@@ -241,7 +228,7 @@ static void shared_advance(tNl3Voices * v, const tNl3Sound * sound, double secon
 
             if (cycle != s->cycle) {
                 s->cycle = cycle;
-                s->held  = next_random(&s->seed);
+                s->held  = synthlib_next_random(&s->seed);
             }
             s->phase = cycles - floor(cycles);
         } else {
@@ -251,7 +238,7 @@ static void shared_advance(tNl3Voices * v, const tNl3Sound * sound, double secon
                 next = nextafter(1.0, 0.0);
             } else if (next >= 1.0) {
                 next   -= floor(next);
-                s->held = next_random(&s->seed);
+                s->held = synthlib_next_random(&s->seed);
             }
             s->phase = next;
         }
@@ -449,7 +436,7 @@ static void lfo_advance(const tNl3Voices * v, tNl3Voice * vc, const tNl3Sound * 
             next = nextafter(1.0, 0.0);   // voices notes §37: Env mode holds the end of its one cycle
         } else if (next >= 1.0) {
             next          -= floor(next);
-            vc->lfoHeld[l] = next_random(&vc->noiseSeed);
+            vc->lfoHeld[l] = synthlib_next_random(&vc->noiseSeed);
         }
         vc->lfoPhase[l] = next;
         double               wave   = shared ? v->shared[l].smooth : lfo_smooth(lfo->shape, lfo->hz, seconds, lfo_wave(lfo->shape, next, vc->lfoHeld[l]), &vc->lfoSmooth[l]);
@@ -827,7 +814,7 @@ static void start_voice(tNl3Voices * v, const tNl3Sound * sound, uint8_t key, co
         if (!sound->lfo[l].keyed) {
             pick->lfoPhase[l] = v->lfoFree[l];   // voices notes §29: a free LFO starting from silence joins the others' phase
         }
-        pick->lfoSmooth[l] = lfo_wave(sound->lfo[l].shape, v->lfoFree[l], next_random(&v->shared[l].seed));   // voices notes §49: it was running unheard
+        pick->lfoSmooth[l] = lfo_wave(sound->lfo[l].shape, v->lfoFree[l], synthlib_next_random(&v->shared[l].seed));   // voices notes §49: it was running unheard
     }
 
     nl3_env_gate(&pick->amp, true);
@@ -930,29 +917,6 @@ void nl3_voices_all_off(tNl3Voices * v) {
     rank_voices(v);
 }
 
-static void smooth_toward(tNl3Smooth * s, double target, double rate) {
-    if (!s->started) {
-        s->started = true;
-        s->current = s->target = target;
-        s->left    = 0.0;
-    } else if (target != s->target) {
-        s->target = target;
-        s->left   = SMOOTH_S * rate;
-        s->step   = (target - s->current) / s->left;
-    }
-}
-
-static double smooth_advance(tNl3Smooth * s, uint32_t frames) {
-    if (s->left > (double)frames) {
-        s->current += s->step * frames;
-        s->left    -= frames;
-    } else {
-        s->current = s->target;
-        s->left    = 0.0;
-    }
-    return s->current;
-}
-
 // voices notes §11
 // voices notes §44: Noise3 - the noise generator's words, each averaged with the one before, at the instrument's level
 static double noise3(tNl3Voice * vc) {
@@ -980,18 +944,6 @@ static double drive_word(double overdrive) {
 
 static double drive(double x, double word) {
     return x / (1.0 + (word * (fabs(x) - 1.0)));
-}
-
-// voices notes §10
-static double velocity_level(double velocity, double amount) {
-    double curve = VELOCITY_FLOOR + (VELOCITY_RANGE * velocity * velocity * velocity);
-
-    if (amount >= 64.0) {
-        double a = (amount - 64.0) / 63.0;
-
-        return 1.0 - a + (a * curve);
-    }
-    return 1.0 - (((64.0 - amount) / 64.0) * curve);
 }
 
 // voices notes §26: the 6-tap fractional read, sinc(t) x hann(t/3) about the point `delay` samples back
@@ -1189,7 +1141,7 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
         set_pitch(vc, vs);
         double               stretch[NL3_OSCS];
         vc->share     += (vc->shareTarget - vc->share) * SHARE_GLIDE;
-        double               level      = velocity_level(vc->velocity, vs->ampVelocity) * vc->share;
+        double               level      = synthlib_velocity_level(vc->velocity, vs->ampVelocity) * vc->share;
         tNl3FilterCoeffs     coeffs;
 
         // voices notes §9
@@ -1436,8 +1388,8 @@ void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, flo
     }
     v->pedal = sound->pedal;
 
-    smooth_toward(&v->cutoff, sound->cutoff, v->rate);
-    smooth_toward(&v->resonance, sound->resonance, v->rate);
+    synthlib_smooth_toward(&v->cutoff, sound->cutoff, v->rate);
+    synthlib_smooth_toward(&v->resonance, sound->resonance, v->rate);
     tNl3EnvShape amp;
 
     nl3_env_shape(sound->ampAttack, sound->ampDecay, sound->ampSustain, sound->ampRelease, true, sound->ampExponential, v->rate, &amp);
@@ -1453,8 +1405,8 @@ void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, flo
     // notes §4: the coefficients every sub-block, the same for every voice until keyfollow and envelopes come
     for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
         uint32_t n      = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
-        double   cutoff = smooth_advance(&v->cutoff, n);
-        double   res    = smooth_advance(&v->resonance, n);
+        double   cutoff = synthlib_smooth_advance(&v->cutoff, n);
+        double   res    = synthlib_smooth_advance(&v->resonance, n);
 
         shared_advance(v, sound, (double)n / v->rate);
         render_sub_block(v, sound, cutoff, res, &amp, mods, out + done, (outRight != NULL) ? (outRight + done) : NULL, n, gain);

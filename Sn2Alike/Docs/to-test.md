@@ -1,7 +1,6 @@
 # Sn2Alike to test
 
 Finished work not yet checked against the instrument.
-- FIXED in a host after the speed-up (sn2Twin notes §2a): sounds as before, CPU about half (2026-12-08)
 - Presets > Load Preset / Store Preset to...: the browser reads Bank A-L, Loc 000-127 (as A000-L127), names without the slot prefix; A-Z sorts by name (2026-11-06)
 - Filter tab no longer crashes: not yet opened in a host
 - A new instance starts on A001: seen in the log, with stored presets that are all Init
@@ -28,28 +27,21 @@ Finished work not yet checked against the instrument.
 - Fast wheel/bend/aftertouch moves (11-16, SynthLib synthlibCtlPoints.h): smooth, not stepping once a host block
 - Same Note (11-17, sn2Voices notes §21): Piano with the sustain pedal down, one key struck over and over - one voice; Stack - each strike rings on beside the last
 - Panel colours (11-17, ../Docs/panel-layout.md Colours): no grey sections; OFF/ON settings are buttons that flip on release, dimmed when off; CLIP dimmed when off; no Link HW in the patch bar (11-17) - Link is on the GLOBAL page only - all readable
-- A/B after 2026-11-22 (earlier verdicts on these are stale): Maths FIXED on A000, A007, A011 (were very quiet - the volume was applied twice) and A004; FIXED's pitch envelopes, pitch LFOs and LFO to cutoff (were missing); A001 with the arpeggiator off on the instrument (Freewheel LFOs no longer restart, in FLOAT and FIXED); FM EP (A007) in FLOAT still holds where the instrument decays (known)
 - LFO Trigger reads Freewheel / Keysync on the panel and in the host (2026-11-22)
 - Oscillator Sync (2026-11-22): the SYNC dials on the OSC page (editor now 560 high), and synced programs in FLOAT - A007 FM EP against the instrument (110 of the backup's programs sync an oscillator)
 - Link's Channel (2026-11-22): set to the instrument's Global MIDI channel it loads the patch, follows preset changes, and changing Channel sends again; no Device dial, and no notes sent (each key sounds once)
-- Sync Skew and Formant Width (2026-11-22): A001 and A024 in FLOAT, FIXED and on the instrument; FIXED note starts (the first half cycle was muted); Ensemble programs in FIXED no longer beat alike on every key
-- Envelopes, LFO delay and fade, noise, FM, Volume 127, Resonance / Soften / width routes, LFO Sync to tempo in FLOAT; release, One Shot, mono, glide, bend and wheel in FIXED (2026-11-22): by ear in a host against the instrument - drums and Volume 127 programs changed most (those are up to 3.6 dB louder)
 - HARDWARE Channel is a list, 1-16 (2026-11-22)
 - Key Sync, LFO Soften, envelope repeats and key tracking in FLOAT (2026-11-22): checked on the instrument from captures, not yet by ear in a host
 - Unison (2026-11-22): Voices and Detune in UNISON on the GLOBAL page, poly and mono, in a host; glide, which did nothing before
-- Oscillator Shape (2026-11-22): changed on the panel it now reaches FIXED, Link and stored presets (it reached none of them); Init from no program (neutral bytes, sn2Patch notes §9)
 - OSC page: Sync, Skew, Key and Formant dials for each oscillator; Noise Soften routes (Env 2, Env 3, LFOs, wheel); noise at high Soften (2026-11-22)
 - Buttons of two options flip on a click instead of opening a list (2026-11-22, ../Docs/panel-layout.md)
 - Dial values in their units, panel and host, while dragging too (2026-11-22, sn2Params notes §4)
 - Glide Auto glides every note in poly, legato only in mono (2026-11-22, sn2Voices notes §12b): A016 against the instrument
 - EQ, Dry and Distortion levels from the instrument (2026-11-22, sn2Effects notes §7b, §8a): A015 and everything else with effects on, by ear - more bass than before; A024 no longer rings up
-- FLOAT's Soften and Overdrive laws made exact (2026-11-22, sn2Osc notes §2, sn2Filter notes §5): A013 and other low-Soften sounds, FLOAT against FIXED and the instrument
-- Glide: FLOAT on FIXED's law, and FIXED's third note of a run starting where the second one got to (2026-11-22, sn2Voices notes §12c)
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
 - Arpeggiator (2026-12-07), matched offline with the reference: by ear against the instrument on A073, A076, A103, B051, B076, H011 and a poly one (A010) - order, timing, gate, glide steps, programmed accents; Keysync and Quantise restarts while playing; Latch, Latch type Pattern and the sustain pedal as a latch
 - Panel now SynthLib's synthlibPanelUi (2026-12-13): page tabs, dials in each drag mode, double-click reset, Shift fine, lists and Off/On buttons, envelope points dragged (two-parameter points too), the patch bar (Prev/Next/Load, name edit), Link's NO PORT/BUSY amber, Controls menu; editor otherwise pixel-identical; the delay and arp Sync menu now offers all 35 values in narrow cells (was cut at 32)
-- MPC build (2026-12-13): Maths set to FIXED reads Float and plays FLOAT; the desktop plug-in still plays FIXED (sn2Plugin notes §20a)
 - Headroom dial (2026-12-13): GLOBAL's Headroom steps 0 to -30 dB, -6 the default; check the level changes by the steps it says
 - Asleep when silent (2026-12-14): 3 s after the last sound the engine stops (MPC idle Sn2Alike 25% -> 10%, owner); check the first note after a pause plays at once and whole, a long delay/reverb tail is not cut, and a fresh instance plays its first note
 - MPC build (2026-12-14): Anti-alias defaults Off and the resampler filter is half length (equal rates pass straight through); check the sound on the MPC is acceptable and turning Anti-alias On there still works
@@ -70,4 +62,3 @@ Finished work not yet checked against the instrument.
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear
 - Key to Pitch (2026-12-23): PITCH page and the front panel's oscillator menus; programs that store less than 127 now play other pitches away from middle C
-- Short, repeated and overlapping notes (2026-12-23) in a host, FLOAT and FIXED: drums, one-voice programs, S&H and free LFOs, noise in unison, sync, fast LFOs, the Res and + filters with a route to the resonance

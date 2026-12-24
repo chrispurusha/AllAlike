@@ -109,7 +109,7 @@ Auto as with Normal (A016, against the instrument by ear; it was legato only her
 
 ## 12c. One law for both (2026-11-22)
 A glide moves every four samples: Linear by a step set from its interval, Exponential by a step and a part of what is left
-(`sn2_twin_glide`, the words the fixed path plays). FLOAT had fitted times; it now follows FIXED within 0.004 semitones on slow
+(`sn2_glide_law`, the words the fixed path plays). FLOAT had fitted times; it now follows FIXED within 0.004 semitones on slow
 glides, and starts about 0.3 ms before it on fast ones. The share drops its fraction at each step, half a step on average, which is taken
 off. The glide's place is moved on whichever maths plays the voice: in FIXED it stood still until this date, so a third
 note began its glide where the one before had begun.
@@ -166,7 +166,7 @@ Env 2 and Env 3 move each oscillator's pitch from the program (bytes 29 and 30 f
 with no dials yet: amount a = depth - 64, a x |a| / 28.8 semitones at a full envelope - twice the LFOs' law (§15), as
 an LFO counts half - times the envelope's level and its velocity setting. Checked 2026-11-22 against the instrument's
 arithmetic (Maths FIXED): steady offsets within 0.1 semitone up and down, and Env 3 decays tracked step for step. Past
-about 45 semitones the instrument's pitch word runs out of range (FIXED wraps; ours does not) - only extreme settings
+about 45 semitones the instrument's pitch runs out of range (FIXED wraps; ours does not) - only extreme settings
 reach it.
 
 ## 23. Routes to Soften, Resonance and pulse width
@@ -187,7 +187,7 @@ glided); its rate was checked on the instrument in both curves.
 ## 25. Releasing every note, and copying the engine
 For Tails (sn2Plugin notes §18): every sounding voice goes into its release, whatever holds it - the sustain pedal, the keys
 still down, a mono voice's held notes - so the old sound plays out and starts nothing new.
-sn2_voices_copy copies the whole engine into another but keeps the copy's own fixed-point twins, filled from the source's, so the two never share memory.
+sn2_voices_copy copies the whole engine into another; the two never share memory.
 
 ## 26. The stretch, kept (2026-12-14)
 Each voice keeps, for each oscillator, the last stretch `sn2_osc_stretch()` gave and what it was given (shape,
@@ -202,7 +202,7 @@ GLOBAL, A4 at 420 to 460 Hz, held by the host and not in the program. FLOAT adds
 FIXED adds it to the pitch words, in 256ths of a semitone, when a note starts, so there a sounding note keeps its tuning.
 
 ## 28. What the wheel, pressure and Env 3 deepen (2026-12-22)
-All read from the instrument's own arithmetic; FIXED's words are exact over 400 random settings of each.
+All checked against the instrument; FIXED is exact over 400 random settings of each.
 - LFO 1 to each oscillator's pitch, LFO 2 to cutoff, LFO 2 to resonance: the dial, plus wheel x its amount, plus pressure
   x its amount (wheel and pressure 0..127, in 128ths), held within +-64, and only then squared as any LFO depth. For
   pitch the sum is cut to whole dial steps first, so a slow wheel is heard in steps, as on the instrument.
@@ -247,9 +247,14 @@ every note.
 The instrument works its modulation out every 4 samples; a sub-block here is 32. That is only heard where an LFO is
 fast - above about 12 Hz at the depths programs use - or fades out quickly, so `lfo_step()` takes 4-sample steps for those
 sounds alone. They cost about 45% more, the rest as before. The LFO is read 6 samples late, and is silent for its first
-two ticks, as the instrument's pitch words show.
+two ticks, as on the instrument.
 
 ## 36. Routes to the resonance on the Res and + types (2026-12-23)
 On filter types that have a Special Width (`sn2_filter_has_width()`), what LFO 1, LFO 2, Env 2, Env 3, the wheel and
 pressure would add to the resonance moves the Width, 0..127, and leaves the resonance where its dial is. Checked against
 the reference on eight types.
+
+## 37. A second set of voices (2026-12-24)
+A build may define `SN2_TWIN` and bring `sn2Twin.h` and `sn2Twin.inc`: another implementation of a voice, run beside each
+voice here and heard in its place while `tSn2Sound.twin` is set, for comparing two. Nothing here defines it, and the
+`twin_` calls are then empty. FIXED in these notes means such a set, in fixed point.

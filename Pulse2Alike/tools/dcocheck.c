@@ -20,7 +20,7 @@ static const struct {
 
 int main(void) {
     for (unsigned i = 0; i < sizeof(kCaptured) / sizeof(kCaptured[0]); i++) {
-        double law      = P2_DCO_CLOCK_HZ / p2_dco_period_ticks(p2_pitch_from_midi_note(kCaptured[i].note));
+        double law      = PV_DCO_CLOCK_HZ / pv_dco_period_ticks(p2_pitch_from_midi_note(kCaptured[i].note));
         double measured = kCaptured[i].hz / (1.0 + CLOCK_OFFSET_PPM * 1e-6);
         double cents    = 1200.0 * log2(measured / law);
 

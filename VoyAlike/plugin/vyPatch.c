@@ -27,6 +27,7 @@
 #include <strings.h>
 
 #include "vyPatch.h"
+#include "pvDump.h"
 #include "soundFiles.h"
 #include "synthlibPluginFiles.h"
 #include "vyVoyager.h"
@@ -390,26 +391,9 @@ static int read_sounds(const char * path, uint8_t * dumps, int capacity) {
     return sound_file_read(path, VY_DUMP_LENGTH, add_if_sound, from_voyager, dumps, capacity);
 }
 
-// notes §7: each to the slot it is addressed to, the first to claim it, or in turn when addressed to the edit buffer
 static int arrange(const uint8_t * found, int count, uint8_t * out, int capacity, bool fromFirstBank) {
-    int next = 0, used = 0;
-
     (void)fromFirstBank;
-
-    for (int i = 0; i < count; i++) {
-        const uint8_t * dump = found + ((size_t)i * VY_DUMP_LENGTH);
-        int             slot = (dump[5] << 7) | dump[6];
-
-        slot = ((dump[5] == 0x7F) || (slot >= capacity)) ? next : slot;
-
-        if ((slot < capacity) && (out[(size_t)slot * VY_DUMP_LENGTH] == 0)) {
-            memcpy(out + ((size_t)slot * VY_DUMP_LENGTH), dump, VY_DUMP_LENGTH);
-            used = (slot + 1 > used) ? (slot + 1) : used;
-        }
-        next = slot + 1;
-    }
-
-    return used;
+    return pv_dump_arrange(found, count, out, capacity, VY_DUMP_LENGTH);   // notes §7
 }
 
 static tPresetBanks * gPresets;

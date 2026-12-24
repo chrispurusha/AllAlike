@@ -22,9 +22,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "z1Envelope.h"
+#include "../../Shared/pzEnvelope.h"
 #include "z1Filter.h"
-#include "z1Osc.h"
+#include "../../Shared/edgeCurve.h"
+#include "../../Shared/pzOsc.h"
 #include "z1StdOsc.h"
 #include "z1CombOsc.h"
 #include "z1ReedOsc.h"
@@ -36,9 +37,10 @@
 #include "z1OrganOsc.h"
 #include "z1EPianoOsc.h"
 #include "z1BowedOsc.h"
-#include "z1SubOsc.h"
+#include "../../Shared/pzSubOsc.h"
 #include "z1Modulators.h"
 #include "synthlibDeclick.h"
+#include "synthlibSynthParts.h"
 
 #define Z1_OSCS            (3)
 #define Z1_CLEAN_TAPS      (48)   // notes §17: the low-pass back from four times the rate
@@ -88,7 +90,7 @@ typedef struct {
     tZ1StdOsc        std2;                                  // OSC 2 when the OSC Set makes it Standard (notes §33)
     tZ1CombOsc       comb[2];                               // OSC 1 and OSC 2 when the OSC Set makes them Combs
     tZ1ReedOsc       reed;                                  // OSC 1 when the OSC Set makes it a Reed (reedOsc notes)
-    tZ1ReedOscWords  reedWords;                             // reedOsc notes §9: held between the instrument's word updates
+    tZ1ReedOscWords  reedWords;                             // reedOsc notes §9: held from one control tick to the next
     double           reedTicks;                             // samples to the next
     tZ1PluckOscWords pluckWords;                            // pluckOsc notes §11: the same for the Pluck
     double           pluckTicks;
@@ -100,7 +102,7 @@ typedef struct {
     tZ1OrganOsc      organ[2];                              // a slot playing Organ
     tZ1EPianoOsc     epiano[2];                             // a slot playing E.Piano
     tZ1BowedOsc      bowed;                                 // OSC 1 playing Bowed String (z1BowedOsc notes)
-    tZ1SubOsc        sub;                                   // subOsc notes
+    tPzSubOsc        sub;                                   // subOsc notes
     double           lastFiltered;                          // modOsc notes §4: the voice's last filtered sample, MOD's F.B.
     double           lastF1, lastF2;                        // vpmOsc notes §10: each filter's last sample, a VPM modulator's input
     double           vpmOther;                              // vpmOsc notes §6: OSC 2's last sample, for OSC 1
@@ -113,7 +115,7 @@ typedef struct {
     int              pickAt;
     double           lastOut;                               // notes §30: the voice's last output, the mixer's Feedback
     double           increment[Z1_OSCS];
-    tZ1Eg            amp;                                   // envelope notes §10: the amp EG
+    tPzEg            amp;                                   // envelope notes §10: the amp EG
     double           glide;                                 // notes §12: semitones from the note
     double           glideRate;                             // semitones a second, for a straight glide
     double           glideSpan;                             // notes §40a: the whole glide, from where it began; 0 when none
@@ -123,7 +125,7 @@ typedef struct {
     uint32_t         whiteAt, whiteLag;
     bool             noiseCold;                             // notes §51: its filter is to be filled before the note
     double           noiseLow, noiseLast;
-    tZ1Env           env[Z1_MOD_ENVS];
+    tPzEnv           env[Z1_MOD_ENVS];
     tZ1ModEg         eg[Z1_MOD_EGS];                       // modulators notes: EG 1-4
     tZ1ModLfo        modLfo[Z1_MOD_LFOS];                  // LFO 1-4
     double           pitchSemis[2];                        // notes §22: OSC 1 and OSC 2 pitch modulation
@@ -141,7 +143,7 @@ typedef struct {
     tZ1FilterSet     filter2Set;                           // notes §24
     tZ1ModEg         ampEg;                                // notes §24: the A.EG
     tZ1ModEg         pitchEg;                              // notes §34: the Pitch EG, mod source 5
-    double           ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 as the DSP glides them
+    double           ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 and their glide
     bool             ampOpen;                              // notes §24: a voice from silence takes its first gain at once
     tZ1FilterSet     filterSet;                            // filter notes §2: what the panel asks of it
     double           lfoPhase[Z1_LFOS];                    // 0..1
@@ -157,6 +159,7 @@ typedef struct {
     tSynthLibDeclick declickFast[Z1_OSCS];                 // and at four times it, before the low-pass
     tSynthLibDeclick subDeclick;
     bool             oscRestart;                           // notes §70: the next sample marks the declicks
+    uint8_t          modelsRan;                            // notes §75: eZ1Model bits, the models to clear at the next start from silence
 } tZ1Voice;
 
 // notes §24: Amp 1 or Amp 2
@@ -218,7 +221,7 @@ typedef struct {
 
 // One oscillator, in the panel's units
 typedef struct {
-    tZ1OscShape shape;
+    tPzOscShape shape;
     double      octaves, semitones, cents;
     double      width;                // 0..2, 1 square
     double      soften;               // 0..127
@@ -298,7 +301,7 @@ typedef struct {
     bool              bowedOn;
     tZ1ModOscSound    mod[2];                                        // Ring, Cross or Sync in either slot (modOsc notes, z1Params notes §24)
     bool              modOn[2];
-    tZ1SubOscSound    sub;                                           // the sub oscillator (subOsc notes)
+    tPzSubOscSound    sub;                                           // the sub oscillator (subOsc notes)
     struct {                                            // notes §57: the Sub's own pitch, as an oscillator's
         double   octaves, semitones, cents, freqOffset; // freqOffset in Hz
         uint32_t key;                                   // Center Key, both slopes
@@ -394,7 +397,7 @@ typedef struct {
 
 // One oscillator's sound from normalised parameters
 #define OSC_SOUND(values, shape_, width_, soften_, level_, octave_, semitone_, fine_)                   { \
-       .shape     = (tZ1OscShape)lround((values)[shape_] * 2.0),                                          \
+       .shape     = (tPzOscShape)lround((values)[shape_] * 2.0),                                          \
        .octaves   = ((values)[octave_] * 4.0) - 2.0,                                                      \
        .semitones = ((values)[semitone_] * 24.0) - 12.0,                                                  \
        .cents     = ((values)[fine_] * 127.0) - 64.0,                                                     \
@@ -415,38 +418,31 @@ typedef struct {
        .sustainRate = (values)[rate_] * 127.0,                                                            \
 }
 
-// notes §5: a control gliding to its new value as the instrument's Smooth On does
 typedef struct {
-    bool   started;
-    double current, target, step;
-    double left;          // samples to go
-} tZ1Smooth;
-
-typedef struct {
-    tZ1Voice   voice[Z1_MAX_VOICES];
-    tZ1Smooth  cutoff, resonance;
-    uint32_t   limit;         // 1..Z1_MAX_VOICES (design §1: the instance's voice limit)
-    double     rate;
-    uint64_t   clock;
-    int        lastNote;            // notes §12: -1 before the first
-    uint8_t    heldNote[128];       // mono: the keys down, oldest first
-    float      monoVelocity;        // notes §42: the last note's, which a return to a held key takes
-    uint16_t   pitchRandom;         // notes §41: stepped at every note change
-    uint32_t   unisonSeed;          // notes §59: the unison voices' start phases
-    uint32_t   organSeed;           // z1OrganOsc notes §1: the drawbars' start phases
-    uint32_t   vpmSeed;             // vpmOsc notes §9: the VPM modulators' start phases
-    uint32_t   subSeed;             // notes §67: stepped at each program's arrival
-    int32_t    subStart;            // notes §67: the Sub's start phase, OSC 1 and 2 starting at 0
-    uint32_t   heldCount;
-    bool       pedal;               // as the last block saw it
-    double     lfoFree[Z1_LFOS];    // the phase of a free running LFO
-    double     now;                 // notes §71: engine samples run, sounding or idle
-    double     arrivedAt;           // notes §71: when the program arrived
-    bool       pedalled[128];       // keys up while the pedal held them
-    double     edge[Z1_EDGE_POINTS];
-    bool       clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    bool       fixedPoint;          // filter notes §8: the instrument's arithmetic
-    tZ1EgShape ampShape;            // envelope notes §10: this block's, for the keys
+    tZ1Voice        voice[Z1_MAX_VOICES];
+    tSynthLibSmooth cutoff, resonance;
+    uint32_t        limit;    // 1..Z1_MAX_VOICES (design §1: the instance's voice limit)
+    double          rate;
+    uint64_t        clock;
+    int             lastNote;         // notes §12: -1 before the first
+    uint8_t         heldNote[128];    // mono: the keys down, oldest first
+    float           monoVelocity;     // notes §42: the last note's, which a return to a held key takes
+    uint16_t        pitchRandom;      // notes §41: stepped at every note change
+    uint32_t        unisonSeed;       // notes §59: the unison voices' start phases
+    uint32_t        organSeed;        // z1OrganOsc notes §1: the drawbars' start phases
+    uint32_t        vpmSeed;          // vpmOsc notes §9: the VPM modulators' start phases
+    uint32_t        subSeed;          // notes §67: stepped at each program's arrival
+    int32_t         subStart;         // notes §67: the Sub's start phase, OSC 1 and 2 starting at 0
+    uint32_t        heldCount;
+    bool            pedal;            // as the last block saw it
+    double          lfoFree[Z1_LFOS]; // the phase of a free running LFO
+    double          now;              // notes §71: engine samples run, sounding or idle
+    double          arrivedAt;        // notes §71: when the program arrived
+    bool            pedalled[128];    // keys up while the pedal held them
+    double          edge[EDGE_CURVE_POINTS];
+    bool            clean;            // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
+    bool            fixedPoint;       // filter notes §8: fixed or floating point
+    tPzEgShape      ampShape;         // envelope notes §10: this block's, for the keys
 } tZ1Voices;
 
 // voices notes §14: from the normalised Volume

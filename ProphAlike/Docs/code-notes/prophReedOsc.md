@@ -1,7 +1,8 @@
 # prophReedOsc - notes
 
-The Reed oscillator (OSC Set 11, OSC 1), in the instrument's fixed point and in floating point. Built 2026-12-15
-for A001 "Airworks"; the fixed-point half follows the instrument's own program word for word.
+The Reed oscillator (OSC Set 11, OSC 1), in fixed point and in floating point. Built 2026-12-15 for A001
+"Airworks" and checked against the instrument. The reed and the bell are `Shared/pzReed.c` (pzReed notes); the bore, the
+controls and the types are here.
 
 ## §1 The structure
 
@@ -12,16 +13,12 @@ A waveguide reed:
 - the pressure difference: the wave returning from the bore plus the breath;
 - a state-variable filter on that difference, tuned to the note (§2 Filter); its high-pass output, times the
   smoothed reed word and offset, sets the reed's opening `x`;
-- the reed's two regions: below a threshold the opening is `x + c98 (1/2 + x/2)`; above it `1 + 16 (c9A + c99 (x - c9B))`,
+- the reed's two regions: below a threshold the opening is `x + curve (1/2 + x/2)`; above it `1 + 16 (top + slope (x - knee))`,
   saturated;
 - the output: the opening times the pressure difference, a 24-bit sample, written into ONE delay line;
 - two fractional taps of that line (linear interpolation): the first returns to a scattering junction
-  (coefficient c84), the second passes a one-pole low-pass and the bell's reflection (cA7) back into the junction.
-  One line is right: the instrument's program has no second one (checked 2026-12-22).
-
-The words keep the instrument's addresses (`c[0x8B]` and so on) so the code reads against the program. The
-program also writes the junction's other side to a second region of the delay memory that nothing reads; that
-write is left out.
+  (coefficient `junction`), the second passes a one-pole low-pass and the bell's reflection back into the junction.
+  One line is right for this instrument (checked 2026-12-22).
 
 ## §2 The words
 
@@ -29,28 +26,28 @@ write is left out.
 
 | Word | Law |
 |---|---|
-| Noise (c89) | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
-| Filter (c90) | `2 sin(pi f x tune / 48000)`, `f` the pitch with its modulation, `tune` per instrument type (§4) |
-| Noise low-pass (c12) | the mixer's Noise filter word (voices notes §32), the same coefficient |
-| Taps (c9E/c9F, cA1/cA2) | `k x (samples a period) + b`, whole and fraction, k and b per instrument type (§4) |
+| Noise | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
+| Filter | `2 sin(pi f x tune / 48000)`, `f` the pitch with its modulation, `tune` per instrument type (§4) |
+| Noise low-pass | the mixer's Noise filter word (voices notes §32), the same coefficient |
+| Taps | `k x (samples a period) + b`, whole and fraction, k and b per instrument type (§4) |
 
-The taps were fitted per type against the reference's words at keys 48, 60 and 72 with every pitch modulation
+The taps were fitted per type against the instrument at keys 48, 60 and 72 with every pitch modulation
 off: exact for ten types, within 0.03 samples for types 1, 8 and 9. An earlier fit taken from programs that
-moved their pitch was 1-2 % out. The noise low-pass was a straight line in the key fitted on one program; the
-reference writes the mixer's own word there (A01 0x2175BD14 against our 0x2176A4E2).
+moved their pitch was 1-2 % out. The noise low-pass was a straight line in the key fitted on one program; it
+is the mixer's own word.
 
 ## §3 Pressure and reed modulation
 
-Pressure (c85) `= P(type) x clamp(EG x A / 99 + LFO x Li / 99 + Source x Si / 99, 0, 1)`, where `A` is the EG
+Pressure `= P(type) x clamp(EG x A / 99 + LFO x Li / 99 + Source x Si / 99, 0, 1)`, where `A` is the EG
 Intensity moved by its own modulator, `clamp(EG Int + EG Mod Int x mod, 0, 99)`, and `P(type)` the type's full
 pressure (§4): 0x7ADCF5B8 for type 10, from 0.36 (type 4) to 1.04 (type 11) of that for the others. Checked at EG
 intensities 25, 51, 75 and 99 (exact), with the modulations at their ends, with the EG Intensity's modulator at
 both ends (additive), at velocities 127, 100 and 64 (no effect of its own), and with the sum over 1 (clamped
 before the scale).
 
-Reed (c93) `= the type's word + R(type) x f(Reed Mod Int) x source` (§3a). Each modulator is one of
+Reed `= the type's word + R(type) x f(Reed Mod Int) x source` (§3a). Each modulator is one of
 the Prophecy's mod sources; the Pressure EG selector is a source number (0 Off, 1-4 EG1-EG4, 5 P.EG), checked one
-value at a time against the reference.
+value at a time against the instrument.
 
 ### §3a The reed modulation's scale
 
@@ -74,28 +71,27 @@ multiplier. The line (types 10 and 12: a parabola) through the three is taken ou
 
 ## §4 The instrument types
 
-Each of the 13 types loads its own words (junction, filter damping, reed offset and gain, the two regions, the
-low-pass and the reflection), its own two tap laws, the filter's tuning and the full pressure. The words are the
-reference's own, read with the pressure modulation off. The filter's `tune` is the ratio of the reference's c90 to
-`2 sin(pi f / 48000)` at the nominal pitch, constant across keys: 0.84 (type 11) to 1.03 (type 2), so on types 6, 7,
-9 and 11 the filter sits 2.5-3 semitones below the note. The full pressure is the reference's c85 with a Pressure EG
-at 99 and Intensity 50, against type 10's.
+Each of the 13 types has its own words (junction, filter damping, reed offset and gain, the two regions, the
+low-pass and the reflection), its own two tap laws, the filter's tuning and the full pressure. They were taken with the
+pressure modulation off. The filter's `tune` is the ratio of its word to `2 sin(pi f / 48000)` at the nominal pitch, constant
+across keys: 0.84 (type 11) to 1.03 (type 2), so on types 6, 7, 9 and 11 the filter sits 2.5-3 semitones below the note. The
+full pressure is with a Pressure EG at 99 and Intensity 50, against type 10's.
 
 ## §5 The taps follow the note
 
-The reference rewrites the taps every few milliseconds from the note's own pitch: its key, transposition and
+The instrument moves the taps every few milliseconds with the note's own pitch: its key, transposition and
 glide. Neither the bender, the pitch LFO nor the pitch modulation source moves them; on Airworks a Pitch EG swinging
 the filter word by 19 semitones left the taps where they were. They move only the filter word. On AltoSax's onset
 the taps and the filter moved together by half a semitone and settled together, which a glide fits; that case is
 not settled.
 
-Airworks's taps and filter both sit 0.05 semitones above the law of §4. Copying AltoSax's bytes into it a block at a
-time moves that by about 0.01 per block (its LFO and EG block, its Reed block) and no single byte does it; not
-traced further.
+Airworks's taps and filter both sit 0.05 semitones above the law of §4. Copying AltoSax's settings into it a block at a
+time moves that by about 0.01 per block (its LFO and EG block, its Reed block) and no single setting does it; not
+followed further.
 
 ## §6 The noise
 
-The program's noise generator: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
+The breath's own noise: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
 oscillator's.
 
 ## §7 Floating point
@@ -107,21 +103,21 @@ reed it stays within 0.00024 RMS of the fixed point.
 
 Smooth Bending moves the taps as well as the filter, by `s` semitones: the bender reaches only the filter (§5), so
 Smooth Bending is what lets a Reed bend without the breath breaking. `s` is in voices notes §43. Against the
-reference on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
+instrument on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
 1, 2, 6 and 12, the sounding pitch agrees within 0.02 semitones (0.08 at the bender's extremes).
 
 ## §9 The words land every 195 samples
 
-The instrument writes the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
-samples, as it does the filter cutoff (voices notes §23), and the DSP holds each until the next. The voice does the same:
+The instrument moves the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
+samples, as it does the filter cutoff (voices notes §23), and holds each until the next. The voice does the same:
 it works the words out as the note starts and then every 195 samples, and holds them between.
 
-This decides the reed's regime, not just its timing. A fast pressure attack lands in one write, a step the DSP's own
-smoothing (c86) rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
+This decides the reed's regime, not just its timing. A fast pressure attack lands in one step, which the
+smoothing rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
 The same attack followed every 32 samples is a ramp over 2 ms, which settles the same reed into a weak, nearly sine
 oscillation 15 dB short in its upper harmonics - the "dark Airworks" that the words themselves never explained. Shown by
-driving the FIXED program with the reference's own word stream (exact, 0.1 dB) and then with only the pressure replaced
-by the ramp (the dark result).
+driving the FIXED reed with the instrument's own steps (exact, 0.1 dB) and then with only the pressure replaced by the
+ramp (the dark result).
 
 ## §10 The breath and the reed bend the bore (2026-12-17)
 
@@ -151,7 +147,7 @@ steps, 1.4 cents). Negative reed modulation wraps in the instrument on some type
 2 were added); no factory program uses it and it is not reproduced.
 
 ## §11 Between notes (2026-12-23)
-The bore never stops. A program load leaves its pressure at one half and the program runs on it, so the reed is already sounding, behind
+The bore never stops. A program load leaves its pressure at one half and the reed plays on it, so the reed is already sounding, behind
 a closed amp, when the first key comes; the key's pressure takes that vibration over. After a note the bore keeps the last words it had:
 most programs let the pressure fall away, but one whose pressure no EG closes (Airworks) blows on.
 

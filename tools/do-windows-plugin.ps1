@@ -28,8 +28,8 @@ $G2AMDir = if ($env:G2AM_DIR) { $env:G2AM_DIR } else { Join-Path (Split-Path -Pa
 
 # SynthLib from source, as the Mac library takes it but without the Mac's files
 $slSources = @(Get-ChildItem "$SynthLib\src\*.c", "$SynthLib\audio\*.c", "$SynthLib\plugin\*.c" |
-               Where-Object { $_.Name -notin 'synthlibMidi.c', 'synthlibMidiPorts.c', 'synthlibPluginAu.c', 'device.c' } |
-               ForEach-Object FullName) + @("$Win\synthlibMidiWin.c", "$Win\synthlibMidiPortsWin.c")
+               Where-Object { $_.Name -notin 'synthlibPluginAu.c', 'device.c' } |
+               ForEach-Object FullName)
 $slCxx = @(Get-ChildItem "$SynthLib\src\*.cpp" | ForEach-Object FullName) +
          @("$SynthLib\plugin\synthlibPluginVst3.cpp", "$SynthLib\plugin\synthlibPluginVst3ViewWin.cpp") +
          @('pluginterfaces\base\funknown.cpp', 'pluginterfaces\base\coreiids.cpp', 'public.sdk\source\vst\vstinitiids.cpp',
@@ -64,7 +64,8 @@ function Build-Product([string]$product, $t, [string]$archName) {
     $incs = @("$dir\src", "$dir\plugin", "$SynthLib\src", "$SynthLib\audio", "$SynthLib\plugin",
               "$Third\glfw\include", "$Third\freetype\include") + @($sources + $productCxx | Split-Path -Parent | Select-Object -Unique) | ForEach-Object { Quote "-I$_" }
     $base = @('-O2', '-include', (Quote "$Win\winCompat.h"), '-include', (Quote "$AllAlike\tools\windows\alikeCompat.h"),
-              '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1')
+              '-D_USE_MATH_DEFINES', '-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-DSYNTHLIB_PLUGIN_BUILD=1',
+              '-DSYNTHLIB_NO_WINDOWS_MIDI=1')    # the Hardware link has not been tried on Windows
     if ($env:SYNTHLIB_RELEASE_BUILD) { $base += '-DSYNTHLIB_RELEASE_BUILD=1' }    # a release: the weekly update check
 
     # A product on G2AlikeMaths (ModAlike) compiles it with its own includes - its headers share names with SynthLib's

@@ -292,8 +292,8 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamUserScale0 + 9,   "User Scale A",                   "A",         eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamUserScale0 + 10,  "User Scale A#",                  "A#",        eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamUserScale0 + 11,  "User Scale B",                   "B",         eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kProphParamHwEngine,          "Plug-in Engine",                "Engine",    eSynthLibUnitIndexed,    0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kProphParamHwNotes,           "Notes to Hardware",               "Notes",     eSynthLibUnitIndexed,    0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamHwEngine,         "Plug-in Engine",                 "Engine",    eSynthLibUnitIndexed,    0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamHwNotes,          "Notes to Hardware",              "Notes",     eSynthLibUnitIndexed,    0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 
@@ -460,11 +460,11 @@ static const tEnvStage     kAmpEgStages[] = {
 static const tEnvelope     kAmpEgShape    = {kAmpEgStages, sizeof(kAmpEgStages) / sizeof(kAmpEgStages[0]), 0.0, ENV_MAX_SECONDS, kProphParamAmpStart};
 
 double proph_env_view_seconds(uint32_t paramId, double normalized, void * user) {
-    double        dial = round(normalized * 99.0);
-    tProphEgShape shape;
+    double     dial = round(normalized * 99.0);
+    tPzEgShape shape;
 
     (void)user;
-    proph_eg_shape(0.0, dial, 0.0, dial, 0.0, dial, 0.0, dial, ENV_RATE, &shape);
+    pz_eg_shape(0.0, dial, 0.0, dial, 0.0, dial, 0.0, dial, ENV_RATE, &shape);
 
     switch (paramId) {
         case kProphParamAmpAttack:
@@ -482,12 +482,12 @@ double proph_env_view_seconds(uint32_t paramId, double normalized, void * user) 
 }
 
 double proph_env_view_level(uint32_t paramId, double normalized, void * user) {
-    tProphEgShape shape;
-    double        dial = round(normalized * 99.0);
+    tPzEgShape shape;
+    double     dial = round(normalized * 99.0);
 
     (void)paramId;
     (void)user;
-    proph_eg_shape(dial, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ENV_RATE, &shape);
+    pz_eg_shape(dial, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, ENV_RATE, &shape);
     return shape.start;   // every level is the dial over 99
 }
 
@@ -655,8 +655,8 @@ static const tProphSection kLevelsPage[]      = {
 };
 static const tProphControl kHardware[]        = {
     {kProphParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kProphParamHwEngine,    "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kProphParamHwNotes,    "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kProphParamHwEngine,  "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kProphParamHwNotes,   "Notes",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kProphParamHwDevice,  "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},    // hardware notes §2
     {kProphParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},    // hardware notes §5
 };
@@ -842,8 +842,8 @@ static const tProphPage kInheritedPages[] __attribute__((unused)) = {
     {"LEVELS", kLevelsPage,      COUNT(kLevelsPage)     }, {"EFFECTS", kEffectsPage, COUNT(kEffectsPage)},
 };
 
-tProphEffectsSound proph_effects_sound(const double * v, double tempo) {
-    return (tProphEffectsSound){
+tPzEffectsSound proph_effects_sound(const double * v, double tempo) {
+    return (tPzEffectsSound){
         .dry            = v[kProphParamEffectsDry] * 127.0,
         .chorusSend     = v[kProphParamChorusSend] * 127.0,
         .chorusSpeed    = v[kProphParamChorusSpeed] * 127.0,
@@ -935,7 +935,7 @@ void proph_controls_sound(const double * v, tProphSound * sound) {
 
     sound->mono           = (v[kProphParamPolyMode] > 0.5) || (lround(v[kProphParamVoiceLimit] * (PROPH_MAX_VOICES - 1)) == 0); // notes §23
     sound->fm13           = v[kProphParamFm13] > 0.5;                                                                           // prophVoices notes §18
-    sound->oneShot        = v[kProphParamOneShot] > 0.5;                                                                        // prophEnvelope notes §9
+    sound->oneShot        = v[kProphParamOneShot] > 0.5;                                                                        // pzEnvelope notes §9
     sound->oscsAround     = v[kProphParamOscsBypass] > 0.5;                                                                     // prophVoices notes §20
 
     // prophVoices notes §19

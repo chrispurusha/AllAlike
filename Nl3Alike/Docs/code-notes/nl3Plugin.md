@@ -85,7 +85,7 @@ before osc notes §8a. It is a net, not the fix: a log line means something to c
 
 ## 18. The wheel steps to a new value
 The instrument reaches each new wheel value in 8 equal steps about 0.9 ms apart, 6.5 ms in all, whatever the size of
-the move - measured on its own control arithmetic: a cutoff morph and a pitch morph each moved in 8 steps for wheel
+the move - measured on it: a cutoff morph and a pitch morph each moved in 8 steps for wheel
 jumps of 32, 8, 87 and 127. So the plug-in does the same before anything reads the wheel: the value the engine hears
 steps from where it was to the host's, the host block ends at each step, and each step remakes the sound and every
 voice's morphed sound - morphs, the wheel's pitch and vibrato all follow it alike. A wheel arriving in 7-bit steps
@@ -117,7 +117,7 @@ A second change while a tail still plays replaces it. Each tail voice keeps the 
 
 ## 21. The MPC build (2026-12-08)
 
-AllAlike's `./do-mpc Nl3Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `nl3_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's.
+AllAlike's `./do-mpc Nl3Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `link_position_value()` to `nl3_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's.
 
 Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `./mpc-install <address> bank <Plug-in> [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
 

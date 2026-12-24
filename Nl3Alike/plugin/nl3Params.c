@@ -26,6 +26,7 @@
 #include "nl3Envelope.h"
 #include "nl3Voices.h"
 #include "synthlibDefs.h"
+#include "synthlibSynthParts.h"
 
 #ifndef ALIKE_HEADROOM_DEFAULT     // the MPC build: 0 dB (AllAlike do-mpc)
 #define ALIKE_HEADROOM_DEFAULT    (5.0 / 7.0)
@@ -1562,57 +1563,13 @@ void nl3_arp_from_values(const double * v, tNl3ArpSettings * arp) {
 
 // ---- values in their units - notes §6, from the engine's own laws ------------------------------------------------
 
-static bool db_text(double gain, char * out, size_t len) {
-    if (gain <= 0.0) {
-        snprintf(out, len, "-inf dB");
-    } else {
-        double db = 20.0 * log10(gain);
-
-        snprintf(out, len, "%.1f dB", (fabs(db) < 0.05) ? 0.0 : db);
-    }
-    return true;
-}
-
-static bool ms_text(double ms, char * out, size_t len) {
-    if (ms < 10.0) {
-        snprintf(out, len, "%.1f ms", ms);
-    } else if (ms < 999.5) {
-        snprintf(out, len, "%.0f ms", ms);
-    } else {
-        snprintf(out, len, (ms < 9995.0) ? "%.2f s" : "%.1f s", ms / 1000.0);
-    }
-    return true;
-}
-
-static bool hz_text(double hz, char * out, size_t len) {
-    if (hz < 0.01) {
-        snprintf(out, len, "%.4f Hz", hz);
-    } else if (hz < 1.0) {
-        snprintf(out, len, "%.3f Hz", hz);
-    } else if (hz < 100.0) {
-        snprintf(out, len, "%.2f Hz", hz);
-    } else if (hz < 999.5) {
-        snprintf(out, len, "%.0f Hz", hz);
-    } else {
-        snprintf(out, len, "%.2f kHz", hz / 1000.0);
-    }
-    return true;
-}
-
 // A distance either way: no sign on nothing
-static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
-    bool none = fabs(value) < (0.5 * pow(10.0, -places));
-
-    snprintf(out, len, none ? "%.*f %s" : "%+.*f %s", places, none ? 0.0 : value, unit);
-    return true;
-}
-
 static bool pitch_text(double semitones, bool partial, char * out, size_t len) {
     if (partial) {
         snprintf(out, len, "x %.4g", exp2(semitones / 12.0));
         return true;
     }
-    return signed_text(semitones, 0, "st", out, len);
+    return synthlib_signed_text(semitones, 0, "st", out, len);
 }
 
 static bool half_text(double dial, char * out, size_t len) {
@@ -1620,7 +1577,7 @@ static bool half_text(double dial, char * out, size_t len) {
         snprintf(out, len, "Hold");
         return true;
     }
-    return ms_text(1000.0 * nl3_env_half_seconds(dial), out, len);
+    return synthlib_ms_text(1000.0 * nl3_env_half_seconds(dial), out, len);
 }
 
 static bool cutoff_text(double dial, char * out, size_t len) {
@@ -1628,7 +1585,7 @@ static bool cutoff_text(double dial, char * out, size_t len) {
         snprintf(out, len, "Open");   // filter notes §4: the dial's top is no 127th step
         return true;
     }
-    return hz_text(nl3_filter_hz(dial), out, len);
+    return synthlib_hz_text(nl3_filter_hz(dial), out, len);
 }
 
 // An oscillator's Shape: the pulse's duty, and Osc 1's noise the corner it is closed to
@@ -1652,11 +1609,11 @@ static bool osc2_text(uint32_t id, const double * v, double dial, char * out, si
             if ((wave == 4) || ((wave == 5) && !fixed)) {
                 return false;   // other dials set the pitch
             }
-            return fixed ? hz_text(440.0 * exp2((dial - 69.0) / 12.0), out, len)
+            return fixed ? synthlib_hz_text(440.0 * exp2((dial - 69.0) / 12.0), out, len)
                          : pitch_text(osc2_coarse_semitones(dial, partial), partial, out, len);
 
         case kNl3ParamOsc2Fine:
-            return (wave < 4) && signed_text((dial - 64.0) * 50.0 / 64.0, 1, "ct", out, len);
+            return (wave < 4) && synthlib_signed_text((dial - 64.0) * 50.0 / 64.0, 1, "ct", out, len);
 
         case kNl3ParamOsc2Carrier:
             return (wave == 5) && !fixed && pitch_text(osc2_carrier_semitones(dial, partial), partial, out, len);
@@ -1666,7 +1623,7 @@ static bool osc2_text(uint32_t id, const double * v, double dial, char * out, si
             if (wave != 5) {
                 return false;
             }
-            return fixed ? hz_text(440.0 * exp2((dial - 69.0) / 12.0), out, len)
+            return fixed ? synthlib_hz_text(440.0 * exp2((dial - 69.0) / 12.0), out, len)
                          : pitch_text(12.0 * log2(osc2_modulator_ratio(dial, partial)), partial, out, len);
 
         default:
@@ -1681,9 +1638,9 @@ static bool lfo_amount_text(int l, int to, double dial, bool invert, char * out,
     nl3_lfo_targets(l, to, dial, invert, &t);
 
     if (to <= 2) {
-        return signed_text((to == 1) ? t.pitch[1] : t.pitch[0], 2, "st", out, len);
+        return synthlib_signed_text((to == 1) ? t.pitch[1] : t.pitch[0], 2, "st", out, len);
     }
-    return (to <= 5) && signed_text((invert ? -1.0 : 1.0) * ((to == 4) ? t.cutoff2 : t.cutoff), 0, "st", out, len);
+    return (to <= 5) && synthlib_signed_text((invert ? -1.0 : 1.0) * ((to == 4) ? t.cutoff2 : t.cutoff), 0, "st", out, len);
 }
 
 bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len) {
@@ -1693,10 +1650,10 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
 
     switch (id) {
         case kNl3ParamLevel:
-            return db_text(dial * dial / (127.0 * 127.0), out, len);   // voices notes §14: the square
+            return synthlib_db_text(dial * dial / (127.0 * 127.0), out, len);   // voices notes §14: the square
 
         case kNl3ParamMaster:
-            return db_text(dial / 127.0, out, len);
+            return synthlib_db_text(dial / 127.0, out, len);
 
         case kNl3ParamOsc1Shape:
             return shape_text(0, choice(values, kNl3ParamOsc1Waveform), dial, out, len);
@@ -1722,7 +1679,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
         case kNl3ParamFEnvAttack:
         case kNl3ParamAmpAttack:
         case kNl3ParamMEnvAttack:
-            return ms_text(1000.0 * nl3_env_attack_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * nl3_env_attack_seconds(dial), out, len);
 
         case kNl3ParamFEnvDecay:
         case kNl3ParamFEnvRelease:
@@ -1735,11 +1692,11 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
         {
             double level = (dial >= 127.0) ? 1.0 : (dial / 128.0);
 
-            return db_text(level * level, out, len);                   // envelope notes §3
+            return synthlib_db_text(level * level, out, len);                   // envelope notes §3
         }
 
         case kNl3ParamFEnvAmount:
-            return signed_text((on(values, kNl3ParamFEnvInvert) ? -1.0 : 1.0) * dial * ENV_CUTOFF_SCALE, 0, "st", out, len);
+            return synthlib_signed_text((on(values, kNl3ParamFEnvInvert) ? -1.0 : 1.0) * dial * ENV_CUTOFF_SCALE, 0, "st", out, len);
 
         case kNl3ParamMEnvAmount:
         {
@@ -1748,9 +1705,9 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
             double cube = nl3_amount_steps(dial);
 
             if (to <= 2) {
-                return signed_text(sign * cube * cube * cube / LFO_PITCH_CUBE, 2, "st", out, len);
+                return synthlib_signed_text(sign * cube * cube * cube / LFO_PITCH_CUBE, 2, "st", out, len);
             }
-            return (to <= 5) && signed_text(sign * dial * ENV_CUTOFF_SCALE, 0, "st", out, len);
+            return (to <= 5) && synthlib_signed_text(sign * dial * ENV_CUTOFF_SCALE, 0, "st", out, len);
         }
 
         case kNl3ParamLfo1Rate:
@@ -1759,7 +1716,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
             if (on(values, (id == kNl3ParamLfo1Rate) ? kNl3ParamLfo1ClockSync : kNl3ParamLfo2ClockSync)) {
                 return false;   // the Divisor's
             }
-            return hz_text(lfo_hz(dial), out, len);
+            return synthlib_hz_text(lfo_hz(dial), out, len);
 
         case kNl3ParamLfo1Divisor:
         case kNl3ParamLfo2Divisor:
@@ -1771,7 +1728,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
             return true;
 
         case kNl3ParamTranspose:
-            return signed_text(transpose_semis((int)dial), 2, "st", out, len);
+            return synthlib_signed_text(transpose_semis((int)dial), 2, "st", out, len);
 
         case kNl3ParamLfo1Amount:
             return lfo_amount_text(0, choice(values, kNl3ParamLfo1Dest), dial, on(values, kNl3ParamLfo1Invert), out, len);
@@ -1788,7 +1745,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
             return true;
 
         case kNl3ParamVibratoRate:
-            return hz_text(vibrato_hz(dial), out, len);
+            return synthlib_hz_text(vibrato_hz(dial), out, len);
 
         case kNl3ParamVibratoAmount:
             snprintf(out, len, "%.0f ct", 100.0 * vibrato_semis(dial));
@@ -1805,7 +1762,7 @@ bool nl3_param_units(uint32_t id, const double * values, char * out, size_t len)
             if (on(values, kNl3ParamArpClockSync)) {
                 return false;   // the Divisor's
             }
-            return ms_text(1000.0 * nl3_arp_step_seconds(&arp, 120.0), out, len);
+            return synthlib_ms_text(1000.0 * nl3_arp_step_seconds(&arp, 120.0), out, len);
         }
 
         case kNl3ParamArpDivisor:

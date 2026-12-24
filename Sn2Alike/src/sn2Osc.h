@@ -21,8 +21,6 @@
 
 #include <stdint.h>
 
-#define SN2_EDGE_POINTS    (1024)
-
 typedef enum {
     eTiOscSaw = 0,
     eTiOscSquare,
@@ -31,9 +29,6 @@ typedef enum {
     eTiOscIn2,
     eTiOscShapes
 } tSn2OscShape;
-
-// notes §4: fills SN2_EDGE_POINTS values
-void sn2_edge_build(double * edge);
 
 // notes §2: the edge table's stretch for a note's increment (cycles of -1..1 a sample) and a Soften of 0..127
 double sn2_osc_stretch(tSn2OscShape shape, double increment, double soften);

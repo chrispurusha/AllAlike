@@ -9,7 +9,7 @@ The skeleton is Sn2Alike's, renamed: plug-in wrappers, panel, presets, patch bar
 still Sn2Alike's and plays as a placeholder; every section is to be replaced by the Nord Lead 3's own.
 
 **The filter is the Nord Lead 3's (2026-11-07):** LP and HP at 12 and 24 dB, its coefficient laws and level
-compensation, in the instrument's own fixed-point arithmetic or in floating point (the Arithmetic parameter). The
+compensation, in fixed point, checked against the instrument, or in floating point (the Arithmetic parameter). The
 voices run at 44.1 kHz, the instrument's rate. See `code-notes/nl3Filter.md`.
 
 ## The instrument
@@ -51,12 +51,11 @@ chorus, delay and reverb, which the Nord Lead 3 does not have). The plan:
    (2026-11-07):** 199 program parameters; programs from the instrument read in and write back byte for byte, and
    the instrument takes a program written from parameters. The voice still plays through an interim mapping
    (`code-notes/nl3Params.md` §5).
-2. **Voice:** oscillators (each waveform, Shape, sync) - **the Saw is built (2026-11-07)**, word for word in
-   fixed point, with an Anti-alias switch (On, the default, or Off for the instrument's own aliases) - Osc Mod types, mixer and Noise3, the filter's remaining
+2. **Voice:** oscillators (each waveform, Shape, sync) - **the Saw is built (2026-11-07)**, in fixed point exactly as the instrument, with an Anti-alias switch (On, the default, or Off for the instrument's own aliases) - Osc Mod types, mixer and Noise3, the filter's remaining
    modes, envelopes, LFOs and Mod Env with their destinations, then morph.
 3. **Play:** glide, vibrato, mono/legato/unison, arpeggiator, chord memory, slots last if at all.
 
-Each law is measured on the instrument and kept in both arithmetics (Float and the instrument's Fixed).
+Each law is measured on the instrument and kept in both arithmetics (Float and Fixed).
 
 ## Validation
 

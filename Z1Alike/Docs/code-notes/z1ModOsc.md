@@ -1,10 +1,10 @@
 # z1ModOsc.c / .h
 
 The MOD oscillator: OSC 2 whenever the OSC Set puts MOD in slot 2 (Sets 4, 7 and 9: Std+MOD, Comb+MOD, VPM+MOD) -
-it is never in slot 1. The fixed-point path is the instrument's arithmetic word for word; the floating-point path is
+it is never in slot 1. The fixed-point path matches the instrument; the floating-point path is
 the same algebra in doubles.
 
-## §1 The program
+## §1 The three types
 
 All three types run every sample; Modulation Type picks which is heard.
 
@@ -79,7 +79,7 @@ The carriers at no depth are the Z1's: Saw, a square, a triangle of odd harmonic
 
 The Ring can go 6 dB past a full-scale word, so it leaves the oscillator divided by `Z1_MOD_RING_HEADROOM` and the
 voice restores it after the shapers, as for the Resonance oscillator (z1Voices §56). Both arithmetics compute it in
-floating point; the fixed point takes its carrier from the instrument's words.
+floating point; the fixed point takes its carrier from the fixed-point oscillator.
 
 ## §8 The Z1's Cross and Sync (2026-12-17)
 

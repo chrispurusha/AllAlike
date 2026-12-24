@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../Shared/kaiserHalf.h"
+
 // notes §5: Soft is a gentle shape - Low Cut 12 dB/octave from two one-pole stages, High Cut 6 dB/octave from one
 typedef enum {
     eOsSlopeSoft = 0,
@@ -49,9 +51,9 @@ typedef struct {
     bool       minimumPhase;    // notes §7: oversampling through all-pass half-bands instead: no latency to report
 } tOsFx;
 
-#define OS_FX_LATENCY    (23)   // notes §6: frames, with oversampling on, saturating or not
-#define OS_FX_HALF       (24)   // the half-band filter's taps a phase
-#define OS_FX_ALLPASS    (8)    // notes §7: the minimum-phase half-band's all-pass sections, both branches
+#define OS_FX_LATENCY    (23)               // notes §6: frames, with oversampling on, saturating or not
+#define OS_FX_HALF       (KAISER_HALF_TAPS) // the half-band filter's taps a phase
+#define OS_FX_ALLPASS    (8)                // notes §7: the minimum-phase half-band's all-pass sections, both branches
 
 // A 2-pole state-variable filter's two integrators
 typedef struct {

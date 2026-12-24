@@ -83,7 +83,7 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
-A second change while a tail still plays replaces it. The tail's fixed-point twins live in memory allocated when the instance is made, never on the audio thread (sn2_voices_copy).
+A second change while a tail still plays replaces it. What the tail needs is allocated when the instance is made, never on the audio thread (sn2_voices_copy).
 
 ## 18a. The tail is moved, not copied (2026-12-11)
 Taking the tail now also empties the live voices and effects there and then. Before this, a load from the main thread had the audio thread take the tail at the start of a block, but the live voices were only cleared once the new values arrived, a block or more later. Until then the old sound played twice, about 6 dB up, and was then cut dead: the tick heard at a change of sound with Tails On. A program change on the audio thread did not have the gap, but goes through the same path.
@@ -99,16 +99,14 @@ stops its notes at once.
 A change of sound - a program change, a preset, a file - empties the arpeggiator: its held and latched keys go, and it starts again only from new keys. Before this it kept its keys and went on stepping, now playing the new sound, while every other note had stopped (§15) or gone into the tail (§18). The tail is now taken at the very start of a block, before the arpeggiator plans that block's notes, so no step already planned lands in the new sound.
 ## 20. The MPC build (2026-12-08)
 
-AllAlike's `./do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `now_seconds()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
+AllAlike's `./do-mpc Sn2Alike` builds the plug-in for the Akai MPC and Force, with no editor (`SYNTHLIB_NO_EDITOR`). That leaves out the preferences, everything from `hardware_link()` to `sn2_create_view()` (the panel, the backdoor and the instrument link, which needs a MIDI port the MPC build does not have) and the `createView` callback. The sound, the presets and the state are the desktop build's. The SDK's host simulator reports about 1000 output samples below 1e-30 per pass. They are normal floats rather than denormals: the wrapper flushes denormals to zero, so they cost nothing.
 
 Programs (2026-12-08): on the MPC the presets file is the user's `AllAlike Presets/<Plug-in>.syx` at the top of the drive (AllAlike's `Docs/mpc.md`; `./mpc-install <address> bank <Plug-in> [file]` puts one there), else `Content/Presets.syx` in the plug-in's own folder, which no build fills: every program is Init. Found from the library's path (SynthLib's synthlibPluginFiles). The Program parameter's text is the stored sound's name, which is what the MPC's preset list shows.
 
-## 20a. The MPC build plays FLOAT only (2026-12-13)
-Maths FIXED runs the voice in the instrument's own words and costs about five times FLOAT (about 1% of real time a
-voice on an M4 against 0.2%), which on the MPC's processor would be close to a third of it a voice. The owner decided
-the MPC build has no need of it, so there `fixed_maths()` answers false whatever the parameter says: the voices never
-switch to FIXED, no program words are prepared, and the parameter reads Float. The parameter itself stays, so a
-program or state saved on the desktop loads unchanged, and plays FIXED again there.
+## 20a. Maths (2026-12-24)
+The voices are floating point. The Maths parameter stays, unused and off the panel, so that parameter numbers, saved
+projects and states read as before. A build may define `SN2_TWIN` and supply a second set of voices of its own (sn2Voices
+notes §37), which the parameter then chooses.
 
 ## 21. The panel's taps (2026-12-12)
 

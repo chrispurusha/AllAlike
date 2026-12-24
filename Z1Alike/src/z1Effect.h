@@ -93,7 +93,7 @@ typedef struct {   // notes §9: the Room's own network, eight lines mixed each 
 typedef struct {
     tZ1EffectState slot[2];
     tZ1EffectState master;
-    tZ1FxHall      hall;                       // notes §9: the reverb program, its delay memory
+    tZ1FxHall      hall;                       // notes §9: the Hall's reverb and its lines
     tZ1Room        room;
     double         panAngle;
     double         eqX[2][2][2], eqY[2][2][2]; // the 2-band EQ, each side

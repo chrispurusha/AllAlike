@@ -32,8 +32,8 @@ and is silent without it. It is not yet compared with an instrument.
 factory sounds, and 909Alike's hats and cymbals need your own samples (see its Help).
 
 Sn2Alike sounds different from 1.0.9, and closer to the instrument: the EQ, Distortion and dry level now follow
-measurements of it, so most sounds with effects on have more bass. FLOAT (the default) is the fast one; FIXED
-follows the instrument's own arithmetic and costs more. They agree closely on most sounds, not on all. The
+measurements of it, so most sounds with effects on have more bass. FLOAT (the default) is the fast one; FIXED is
+matched more closely to the instrument and costs more. They agree closely on most sounds, not on all. The
 arpeggiator, Phaser, comb and audio inputs are built; Performances are not.
 
 Nl3Alike: the LFOs' Clock, Divisor and Mono and their Smooth and Special waves, Transpose and the arpeggiator's

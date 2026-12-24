@@ -1,10 +1,10 @@
 # prophModOsc.c / .h
 
 The MOD oscillator: OSC 2 whenever the OSC Set puts MOD in slot 2 (Sets 4, 7 and 9: Std+MOD, Comb+MOD, VPM+MOD) -
-it is never in slot 1. The fixed-point path is the instrument's arithmetic word for word; the floating-point path is
+it is never in slot 1. The fixed-point path matches the instrument; the floating-point path is
 the same algebra in doubles.
 
-## §1 The program
+## §1 The three types
 
 All three types run every sample; Modulation Type picks which is heard.
 
@@ -38,7 +38,7 @@ parts in a million below its word; the floating point settles on it.
 
 Input Select: OSC 1's sample of the same frame, the feedback bus, or the noise. Sync with a
 Standard OSC 1 follows its phase rather than its sample, so the slave restarts once per OSC 1 cycle whatever the wave;
-with a VPM or Comb OSC 1 it follows the sample itself (read on the reference for both, 2026-12-17), so a deeply
+with a VPM or Comb OSC 1 it follows the sample itself (checked for both, 2026-12-17), so a deeply
 modulated VPM restarts the slave many times a cycle. With F.B. or Noise it follows that signal's upward zero crossings. The instrument's feedback bus comes from its mixer, which ProphAlike
 does not have yet: F.B. is the voice's last filtered sample, the nearest it has.
 

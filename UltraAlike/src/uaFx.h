@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../Shared/kaiserHalf.h"
+
 // notes §5: Soft is a gentle shape - Low Cut 12 dB/octave from two one-pole stages, High Cut 6 dB/octave from one
 typedef enum {
     eUaSlopeSoft = 0,
@@ -48,8 +50,8 @@ typedef struct {
     bool       oversample;      // notes §6: the curve at twice the rate - and every layer UA_FX_LATENCY late
 } tUaFx;
 
-#define UA_FX_LATENCY    (23)   // notes §6: frames, with oversampling on, saturating or not
-#define UA_FX_HALF       (24)   // the half-band filter's taps a phase
+#define UA_FX_LATENCY    (23)               // notes §6: frames, with oversampling on, saturating or not
+#define UA_FX_HALF       (KAISER_HALF_TAPS) // the half-band filter's taps a phase
 
 // A 2-pole state-variable filter's two integrators
 typedef struct {

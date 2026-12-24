@@ -26,7 +26,7 @@
 #define SAW_TILT           (256.0)    // notes §5
 #define INDEX_LAST         (NL3_STEP_POINTS - 1)
 #define CORNER_SCALE       (4.0)      // notes §9
-#define CORNER_AT_ZERO     (0x3750DA) // notes §9: the instrument's own word at the corner
+#define CORNER_AT_ZERO     (0x3750DA) // notes §9: the value at the corner
 #define TRIANGLE_LIFT      (0x0D5F85) // notes §9: times the increment squared
 
 static double blackman(double u) {
@@ -233,7 +233,7 @@ double nl3_sine_feedback(double phase, double shape, double last, double out) {
     return phase - ((phase >= 1.0) ? 2.0 : ((phase < -1.0) ? -2.0 : 0.0));
 }
 
-#define TUNE_WORD         (0x3D376D)  // notes §8: the instrument's tuning word
+#define TUNE_WORD         (0x3D376D)  // notes §8: the tuning constant
 #define PITCH_E           (64.0)      // the note whose mantissa is 0.25
 #define MANTISSA_ONE      (32768.0)   // 0.25 in the 16-bit mantissa
 #define MANTISSA_SHIFT    (6)

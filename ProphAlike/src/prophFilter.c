@@ -53,19 +53,19 @@ static const uint32_t kDampTarget[11]  = {0x80010004, 0x988D311C, 0xAE7E5CFE, 0x
 #define STEP_SAMPLES      (128)                 // notes §2: a cutoff change glides over this many samples
 #define Q31               (2147483648.0)
 
-// ---- the instrument's arithmetic - notes §8 ---------------------------------------------------------------------
+// ---- fixed point - notes §8 ----------------------------------------------------------------------------------
 
 #define ACC_TOP    (((int64_t)1 << 47) - 1)
 
-static int64_t clip_acc(int64_t m) {   // the accumulator read out saturates past 48 bits
+static int64_t clip_acc(int64_t m) {   // a sum saturates past 48 bits
     return (m > ACC_TOP) ? ACC_TOP : ((m < -ACC_TOP - 1) ? (-ACC_TOP - 1) : m);
 }
 
-static int32_t word(int64_t m) {        // a store of the accumulator's high part: >> 16, to 32 bits
+static int32_t word(int64_t m) {        // a sum's high part: >> 16, to 32 bits
     return (int32_t)(uint32_t)((uint64_t)(clip_acc(m) >> 16));
 }
 
-static int64_t times(int32_t c, int32_t a) {   // a coefficient times a word through the multiplier's A port
+static int64_t times(int32_t c, int32_t a) {   // a coefficient times a word, its low 8 bits dropped
     return ((int64_t)c * (int64_t)(int32_t)((uint32_t)a & 0xFFFFFF00u)) >> 15;
 }
 

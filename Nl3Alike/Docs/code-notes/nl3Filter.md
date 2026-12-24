@@ -1,8 +1,8 @@
 # nl3Filter.c - the filter
 
 The Nord Lead 3's single-mode lowpass and highpass at 6, 12 and 24 dB band-pass at 12 and 24 dB and band-reject, in
-two arithmetics: FIXED is the instrument's
-own, word for word (24-bit words, 56-bit accumulator, see SynthLib's `synthlibFixed.h` notes), FLOAT is the same steps in doubles. The
+two arithmetics: FIXED matches the
+instrument exactly (24-bit words, 56-bit sums, see SynthLib's `synthlibFixed.h` notes), FLOAT is the same steps in doubles. The
 other modes (Classic, Distorted, the multi modes) are not built yet, and play as the
 nearest built one.
 
@@ -24,8 +24,8 @@ nears full scale, which is what holds a self-oscillating filter at a steady leve
 word. 24 dB is two identical stages: LP feeds stage 2 with 2·low₁/8 (averaged again, §1), HP with N²·2·high₁/8.
 
 ## 3. Fixed point
-`stage_fixed` is the stage as the instrument computes it, each step the same operation in the same order: products
-doubled, sums kept in the 56-bit accumulator, a value limited to a word only where the instrument moves one out. The
+`stage_fixed` is the stage in 24-bit words, the order of the steps part of the sound: products doubled, sums kept in 56
+bits, a value limited to a word only where it is stored. The
 output is 2·low (LP) or 2·(u − low − damping) (HP) as a word, times the gain rounded convergently, shifted up 5 and
 down 2. Checked sample for sample on noise against the measured output: LP and HP, 12 and 24 dB, cutoff 20,
 64, 100 and 127, resonance 0, 64, 120 and 127, two input levels, 3000 samples each - no difference in any word.
@@ -151,16 +151,16 @@ goes up 3 (not 5) into the distortion, which ends with the output's quarter like
 So at Distortion 0 it is the plain 12 dB lowpass (four times the stage level, the same output); up to 32 a soft cubic
 on the unchanged level; above it the drive rises with the cube and the sound clips. The distortion follows the
 filter rather than sitting in a feedback loop, whatever the manual's wording. Nothing modulates Distortion.
-Checked against the instrument's arithmetic sample for sample (2026-11-20, a saw, Freq 80, Resonance 40): at
+Checked against the instrument sample for sample (2026-11-20, a saw, Freq 80, Resonance 40): at
 Distortion 32 the output is 0.179 of the stage's, at 127 every sample matches the formula exactly. In fixed point
-the stage is the instrument's own arithmetic and the distortion is computed as here.
+the stage is as §3 and the distortion is computed as here.
 
 ## 18. Osc Mod FILT
 Osc 2 frequency-modulates the cutoff, linearly and at audio rate: Osc 2's raw output times d^3 / 2 (d = Osc Mod
 Amount / 128, 127 as 1, the Mod Env's steps added) is added to the cutoff word w of §4, the sum folded at zero -
 w' = |w + offset| - and the coefficients of §5 worked out again from it every sample, for both cutoffs of a multi mode
 alike. The offset is Osc 2's sample before, as the instrument computes the next sample's coefficients from it. The
-audio itself passes Osc Mod untouched. Against renders of the instrument's arithmetic (2026-11-20, sines, Osc 2 a
+audio itself passes Osc Mod untouched. Against renders of the instrument (2026-11-20, sines, Osc 2 a
 fifth up, Freq 60, Resonance 60, Amount 48, 64 and 96): half-octave bands within about 1 dB.
 The coefficients are worked out every second sample, and held for the one between (2026-12-23): against 22.05 kHz the
 modulated filter leaves the instrument's own tones below the fundamental, 24 dB under it with two saws at C4, which were
@@ -174,7 +174,7 @@ takes d^4); the coefficients are the band pass's (prewarped, N not N^2). Per sam
 u = (x + x') / 16; low = low' + F band'; damping D = k band' + (1 - k)(1 - F) band'^3; high H = u - 2 low - 2D;
 band = band' + 2F H; and the output is N H from the sample before, less this low and the last, halved - times the
 gain, up 4 and down 2 as the other modes. The gain is 1 - 0.75 (1 - d^2), as the 12 dB lowpass's, not the 12 dB band
-pass's 0.875, which left it 2 dB low at Resonance 64 and 6 at 127 (2026-12-23). Against renders of the instrument's arithmetic (2026-11-20, a saw at A4,
+pass's 0.875, which left it 2 dB low at Resonance 64 and 6 at 127 (2026-12-23). Against renders of the instrument (2026-11-20, a saw at A4,
 Freq 60 Res 0 and 64, Freq 100 Res 110): harmonics 1-16 within about 1 dB. It played as the 12 dB band pass before,
 which is far steeper (harmonic 2 26 dB down where this is 15) - 1:15 Open Air sounded more closed than the
 instrument. In fixed point it runs in floating point for now.
@@ -191,6 +191,6 @@ the one on the second side by side or in series.
 - **Type 3, band pass beside band pass**: the input times the gain into a band pass on each cutoff as type 0's band
   pass; out (4 x band 1 + 4 x band 2) / 4.
 
-Against renders of the instrument's arithmetic (2026-11-20, a saw at A4, cutoffs 60 and 90, Resonance 40): harmonics
+Against renders of the instrument (2026-11-20, a saw at A4, cutoffs 60 and 90, Resonance 40): harmonics
 1-16 within about 1 dB for all three. They played as the single filter before - 157 of the 1010 programs use them.
 In fixed point they run in floating point for now.

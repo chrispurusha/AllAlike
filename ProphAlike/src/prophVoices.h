@@ -22,9 +22,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "prophEnvelope.h"
+#include "../../Shared/pzEnvelope.h"
 #include "prophFilter.h"
-#include "prophOsc.h"
+#include "../../Shared/edgeCurve.h"
+#include "../../Shared/pzOsc.h"
 #include "prophStdOsc.h"
 #include "prophCombOsc.h"
 #include "prophReedOsc.h"
@@ -32,9 +33,10 @@
 #include "prophPluckOsc.h"
 #include "prophVpmOsc.h"
 #include "prophModOsc.h"
-#include "prophSubOsc.h"
+#include "../../Shared/pzSubOsc.h"
 #include "prophModulators.h"
 #include "synthlibDeclick.h"
+#include "synthlibSynthParts.h"
 
 #define PROPH_OSCS            (3)
 #define PROPH_CLEAN_TAPS      (48)   // notes §17: the low-pass back from four times the rate
@@ -62,7 +64,7 @@ typedef struct {
     tProphStdOsc        std2;         // OSC 2 when the OSC Set makes it Standard (notes §33)
     tProphCombOsc       comb[2];      // OSC 1 and OSC 2 when the OSC Set makes them Combs
     tProphReedOsc       reed;         // OSC 1 when the OSC Set makes it a Reed (reedOsc notes)
-    tProphReedOscWords  reedWords;    // reedOsc notes §9: held between the instrument's word updates
+    tProphReedOscWords  reedWords;    // reedOsc notes §9: held from one control tick to the next
     double              reedTicks;    // samples to the next
     tProphPluckOscWords pluckWords;   // pluckOsc notes §11: the same for the Pluck
     double              pluckTicks;
@@ -70,20 +72,20 @@ typedef struct {
     tProphPluckOsc      pluck;        // OSC 1 when the OSC Set makes it a Pluck (pluckOsc notes)
     tProphVpmOsc        vpm[2];       // OSC 1 and OSC 2 when the OSC Set makes them VPM
     tProphModOsc        mod;          // OSC 2 when the OSC Set makes it MOD
-    tProphSubOsc        sub;          // subOsc notes
+    tPzSubOsc           sub;          // subOsc notes
     double              lastFiltered; // modOsc notes §4: the voice's last filtered sample, MOD's F.B.
     double              vpmOther;     // vpmOsc notes §6: OSC 2's last sample, for OSC 1
     double              shaped[2];    // notes §29: each wave shaper's last output
     double              lastOut;      // notes §30: the voice's last output, the mixer's Feedback
     double              increment[PROPH_OSCS];
-    tProphEg            amp;          // envelope notes §10: the amp EG
+    tPzEg               amp;          // envelope notes §10: the amp EG
     double              glide;        // notes §12: semitones from the note
     double              glideRate;    // semitones a second, for a straight glide
     double              glideSpan;    // notes §40a: the whole glide, from where it began; 0 when none
     uint32_t            noiseSeed;
     double              noiseLow, noiseLast;
     uint32_t            lcg;                                  // notes §11: the noise generator
-    tProphEnv           env[PROPH_MOD_ENVS];
+    tPzEnv              env[PROPH_MOD_ENVS];
     tProphModEg         eg[PROPH_MOD_EGS];                    // modulators notes: EG 1-4
     tProphModLfo        modLfo[PROPH_MOD_LFOS];               // LFO 1-4
     double              pitchSemis[2];                        // notes §22: OSC 1 and OSC 2 pitch modulation
@@ -95,7 +97,7 @@ typedef struct {
     tProphFilterSet     filter2Set;                           // notes §24
     tProphModEg         ampEg;                                // notes §24: the A.EG
     tProphModEg         pitchEg;                              // notes §34: the Pitch EG, mod source 5
-    double              ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 as the DSP glides them
+    double              ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 and their glide
     tProphFilterSet     filterSet;                            // filter notes §2: what the panel asks of it
     double              lfoPhase[PROPH_LFOS];                 // 0..1
     double              lfoHeld[PROPH_LFOS];                  // sample and hold
@@ -107,6 +109,7 @@ typedef struct {
     tSynthLibDeclick    declickFast[PROPH_OSCS];              // and at four times it, before the low-pass
     tSynthLibDeclick    subDeclick;
     bool                oscRestart;                           // notes §49: the next sample marks the declicks
+    uint8_t             modelsRan;                            // notes §52: eProphModel bits, the models to clear at the next start from silence
 } tProphVoice;
 
 // notes §24: Amp 1 or Amp 2
@@ -150,15 +153,15 @@ typedef struct {
 
 // One oscillator, in the panel's units
 typedef struct {
-    tProphOscShape shape;
-    double         octaves, semitones, cents;
-    double         width;                // 0..2, 1 square
-    double         soften;               // 0..127
-    double         level;                // 0..1
-    double         bendRange;            // semitones at full bend, negative inverts the wheel
-    double         wheelPitch;           // semitones at full wheel
-    double         lfoPitch[PROPH_LFOS]; // semitones at full swing
-    double         lfoWidth[PROPH_LFOS]; // in width units
+    tPzOscShape shape;
+    double      octaves, semitones, cents;
+    double      width;                   // 0..2, 1 square
+    double      soften;                  // 0..127
+    double      level;                   // 0..1
+    double      bendRange;               // semitones at full bend, negative inverts the wheel
+    double      wheelPitch;              // semitones at full wheel
+    double      lfoPitch[PROPH_LFOS];    // semitones at full swing
+    double      lfoWidth[PROPH_LFOS];    // in width units
 } tProphOscSound;
 
 // Env 2 or 3, in the panel's units
@@ -208,7 +211,7 @@ typedef struct {
     bool                brassOn;
     tProphModOscSound   mod;                                               // OSC 2, the MOD oscillator (modOsc notes)
     bool                modOn;
-    tProphSubOscSound   sub;                                               // the sub oscillator (subOsc notes)
+    tPzSubOscSound      sub;                                               // the sub oscillator (subOsc notes)
     double              osc2Out1, subOut1;                                 // mixer Output1 levels, 0..99 (voices notes §21)
     double              osc1Mix;                                           // 0..99, its mixer level into the filter
     double              filterTrim;                                        // 0..99, Filter 1 Input Trim
@@ -289,7 +292,7 @@ typedef struct {
 
 // One oscillator's sound from normalised parameters
 #define OSC_SOUND(values, shape_, width_, soften_, level_, octave_, semitone_, fine_)                   { \
-       .shape     = (tProphOscShape)lround((values)[shape_] * 2.0),                                       \
+       .shape     = (tPzOscShape)lround((values)[shape_] * 2.0),                                          \
        .octaves   = ((values)[octave_] * 4.0) - 2.0,                                                      \
        .semitones = ((values)[semitone_] * 24.0) - 12.0,                                                  \
        .cents     = ((values)[fine_] * 127.0) - 64.0,                                                     \
@@ -310,19 +313,12 @@ typedef struct {
        .sustainRate = (values)[rate_] * 127.0,                                                            \
 }
 
-// notes §5: a control gliding to its new value as the instrument's Smooth On does
-typedef struct {
-    bool   started;
-    double current, target, step;
-    double left;          // samples to go
-} tProphSmooth;
-
 typedef struct {
     tProphVoice     voice[PROPH_MAX_VOICES];
     tProphBrassRest brassRest; // brassOsc notes §6: before the fields a set carries to another
     tProphReedRest  reedRest;  // reedOsc notes §11: the same
     uint32_t        primeLeft; // combOsc notes §7: frames of priming still to spend
-    tProphSmooth    cutoff, resonance;
+    tSynthLibSmooth cutoff, resonance;
     uint32_t        limit;     // 1..PROPH_MAX_VOICES (design §1: the instance's voice limit)
     double          rate;
     uint64_t        clock;
@@ -336,10 +332,10 @@ typedef struct {
     uint32_t        noiseRun;            // notes §11: samples since the start, where the noise has got to
     bool            freshProgram;        // notes §50: no note has played since a program arrived
     bool            pedalled[128];       // keys up while the pedal held them
-    double          edge[PROPH_EDGE_POINTS];
+    double          edge[EDGE_CURVE_POINTS];
     bool            clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    bool            fixedPoint;          // filter notes §8: the instrument's arithmetic
-    tProphEgShape   ampShape;            // envelope notes §10: this block's, for the keys
+    bool            fixedPoint;          // filter notes §8: fixed or floating point
+    tPzEgShape      ampShape;            // envelope notes §10: this block's, for the keys
     double          dcIn, dcOut;         // notes §27: the DC-blocking highpass after the voices
 } tProphVoices;
 

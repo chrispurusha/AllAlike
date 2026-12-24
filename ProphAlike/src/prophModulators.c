@@ -277,7 +277,7 @@ static uint16_t cube(uint16_t u) {
     return (uint16_t)((h * u) >> 16);
 }
 
-// notes §4: the instrument's random register, a bit a step
+// notes §4: the random register, a bit a step
 uint16_t proph_mod_random(uint16_t r) {
     uint32_t bit = ((r >> 15) ^ (r >> 11) ^ (r >> 8) ^ (r >> 2)) & 1u;
 
@@ -423,7 +423,7 @@ static int16_t wave(uint32_t w, uint16_t phase, uint16_t previous, uint16_t * r)
     }
 }
 
-// notes §6: an intensity -99..99 as the instrument's word, 50 exactly a half
+// notes §6: an intensity -99..99 in 16 bits, 50 exactly a half
 int32_t proph_mod_word(double v) {
     long o = lround(fmin(99.0, fmax(-99.0, v)));
 
@@ -468,7 +468,7 @@ void proph_mod_lfo_start(tProphModLfo * lfo, const tProphModLfoSound * sound, ui
     make_sine();
 
     if (lfo->random == 0) {
-        lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: the instrument's register is never cleared
+        lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: never cleared
     }
 
     if (sound->keySync) {

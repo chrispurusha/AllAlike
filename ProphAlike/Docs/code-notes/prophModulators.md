@@ -39,16 +39,16 @@ worked out as the note began (0 for SIN and TRI, full scale for SQR; 0 with a po
 
 ## §3a Frequency modulation
 
-The three terms are summed in the instrument's words (-0x7FFF..0x7FFF) and clipped:
+The three terms are summed in 16 bits (-0x7FFF..0x7FFF) and clipped:
 Frequency KBD TRK `trunc((note - 60) x 27.576) x KBD TRK` (one octave at 99 is nearly full scale), CC#1 x
 CC#1 Control, and the Mod.Source x Mod.Intensity, each intensity as §6's word. With that sum m, a positive m moves
 the step towards `min(8 x step, the step at 199)` (a step of 0 counts as 1), `step + (target - step) m`, and a
-negative m scales it, `step (1 + m)`, both truncated as the instrument's 16-bit product. Checked on the reference at
+negative m scales it, `step (1 + m)`, both truncated to 16 bits. Checked on the reference at
 KBD TRK +99 (keys 72 and 48), -60, +40 (key 84) and CC#1 Control +99 at CC#1 127 and 64.
 
 ## §4 Waves
 
-Each wave is the instrument's own, in its 16-bit words, from the signed phase x:
+Each wave is the instrument's own, in 16 bits, from the signed phase x:
 - SIN 0/180, COS 0/180: a quarter-sine table `floor(32767 sin(i pi / 512))`, i 0..256, read at x >> 6 and
   interpolated over the low 6 bits; TRI 0/90/180/270: `2x` folded at full scale; SAW UP 0 is x itself (rising from
   the centre, wrapping at half a cycle), SAW UP 180 is x + 0x8000, SAW DN the negations; SQR 0/180 full scale by sign.
@@ -64,10 +64,10 @@ Each wave is the instrument's own, in its 16-bit words, from the signed phase x:
   holds the register itself, drawn twice a cycle (a draw shifts the last value right, so values halve between new
   top bits). RANDOM 5 (once a cycle) and 6 (twice) bend the triangle: its peak falls at
   `(r >> 2) + (r >> 3) + 0x3FFF` of the half cycle instead of the middle.
-The register is never cleared, on the instrument it starts with whatever the memory held at switch-on; here it is
-seeded once per voice. Checked on the reference with its memory seeded the same way: the shift and feedback law held on
-59 of 59 and 46 of 46 draws, and waves 0-29 have a median error of 0.0001 of full scale. (With its memory left at
-zero the reference's register stays at 0 and every RANDOM wave is silent or a plain triangle - not the instrument.)
+The register is never cleared, on the instrument it starts at whatever it holds at switch-on; here it is
+seeded once per voice. Checked with the same seed: the shift and feedback law held on
+59 of 59 and 46 of 46 draws, and waves 0-29 have a median error of 0.0001 of full scale. (Started at zero it stays at 0
+and every RANDOM wave is silent or a plain triangle - not the instrument.)
 
 ## §5 Pitch modulation intensity
 

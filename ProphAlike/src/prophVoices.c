@@ -22,13 +22,10 @@
 
 #include "prophVoices.h"
 
-#define SMOOTH_S            (2048.0 / 46875.0)      // notes §5
 #define MIDDLE_C_HZ         (261.663)
 #define COUNT(a)    (sizeof(a) / sizeof((a)[0]))
 #define PITCH_TOP_HZ        (13283.6)   // notes §38: the instrument's pitch words stop here
 #define PITCH_BOTTOM_HZ     (8.177)
-#define VELOCITY_FLOOR      (0.0157)
-#define VELOCITY_RANGE      (0.98)
 #define RING_GAIN           (2.0)
 #define NOISE_TRACK_KEY     (63.0)
 #define NOISE_TRACK_STEP    (2.0 / 127.0)
@@ -47,11 +44,11 @@
 #define FILTER_MOD_STEP     (0.972)                     // notes §23: Cutoff steps a unit of intensity x source
 #define DC_POLE             (1.0 - (1.0 / 2048.0))      // notes §27: the highpass after the voices, at 48 kHz
 #define AMP_KEYS            (64.0)                      // notes §24: keys over which full key tracking takes an Amp to nothing
-#define AMP_GLIDE           (128.0)                     // notes §24: samples the DSP takes to reach a new Amp gain
+#define AMP_GLIDE           (128.0)                     // notes §24: samples to reach a new Amp gain
 #define FILTER_TICK         (195.0)                     // notes §23: samples between the instrument's cutoff updates
 #define SUB_BLOCK           (32u)                       // notes §4
 
-// filter notes §9: a 0..99 mixer level as the instrument's word, in quarters of full scale (1 at 99)
+// filter notes §9: a 0..99 mixer level in quarters of full scale (1 at 99)
 static double mixer_level(double v) {
     double  l = fmin(99.0, fmax(0.0, v));
     int64_t x = (fabs(l - 50.0) < 1e-9) ? 16384 : (int64_t)floor(l * 32767.0 / 99.0);
@@ -91,12 +88,12 @@ typedef struct {
 
 #define CLEAN_FACTOR    (4)        // notes §17
 
+// notes §52: v comes zeroed, so that what no program has used is never touched
 void proph_voices_init(tProphVoices * v) {
-    memset(v, 0, sizeof(*v));
     v->limit    = 24;
     v->rate     = PROPH_ENGINE_HZ;
     v->lastNote = -1;
-    proph_edge_build(v->edge);
+    edge_curve_build(v->edge);
 
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {   // notes §49
         tProphVoice * vc = &v->voice[i];
@@ -149,7 +146,7 @@ void proph_voices_set_limit(tProphVoices * v, uint32_t limit) {
     // notes §2: voices above a lowered limit are released, not cut
     for (uint32_t i = limit; i < PROPH_MAX_VOICES; i++) {
         v->voice[i].gate = false;
-        proph_eg_gate(&v->voice[i].amp, &v->ampShape, false);
+        pz_eg_gate(&v->voice[i].amp, &v->ampShape, false);
     }
 }
 
@@ -319,7 +316,7 @@ static void shaper_step(tProphVoice * vc, const tShaperWords w[2], const double 
     }
 }
 
-// notes §24: Amp 1 or Amp 2's gain, before the DSP's glide
+// notes §24: Amp 1 or Amp 2's gain, before its glide
 static double amp_target(const tProphVoice * vc, const tProphSound * sound, const tProphAmp * a) {
     double eg  = (a->egIntensity > 0.0) ? ((mod_source(vc, sound, (int)a->eg + 1) / 32767.0) * level_fraction(a->egIntensity)) : 0.0;
     double src = mod_source(vc, sound, (int)a->source) / 32767.0;
@@ -453,22 +450,11 @@ static void set_pitch(tProphVoice * vc, const tProphSound * sound, double rate) 
     }
 }
 
-// voices notes §15
-static double next_random(uint32_t * seed) {
-    uint32_t x = *seed;
-
-    x    ^= x << 13;
-    x    ^= x >> 17;
-    x    ^= x << 5;
-    *seed = x;
-    return ((double)x / 2147483648.0) - 1.0;
-}
-
 static void lfo_restart(tProphVoice * vc, const tProphSound * sound) {
     vc->lfoAge = 0.0;
 
     for (int l = 0; l < PROPH_LFOS; l++) {
-        vc->lfoHeld[l] = next_random(&vc->noiseSeed);
+        vc->lfoHeld[l] = synthlib_next_random(&vc->noiseSeed);
 
         if (sound->lfo[l].keyed) {
             vc->lfoPhase[l] = 0.0;
@@ -516,7 +502,7 @@ static void lfo_advance(tProphVoices * v, tProphVoice * vc, const tProphSound * 
 
         if (next >= 1.0) {
             next          -= floor(next);
-            vc->lfoHeld[l] = next_random(&vc->noiseSeed);
+            vc->lfoHeld[l] = synthlib_next_random(&vc->noiseSeed);
         }
         vc->lfoPhase[l] = next;
         double                 value = (lfo_wave(lfo->shape, next, vc->lfoHeld[l]) + lfo->offset) * fade; // notes §15: the offset fades in too
@@ -647,27 +633,41 @@ static uint32_t noise_at(uint32_t steps) {
     return x;
 }
 
+// notes §52
+enum {
+    MODEL_COMB  = 1 << 0,  // and 1 << 1, one to an oscillator
+    MODEL_PLUCK = 1 << 2
+};
+
+static uint8_t models_of(const tProphSound * sound) {
+    return (uint8_t)((sound->combOn[0] ? MODEL_COMB : 0) | (sound->combOn[1] ? (MODEL_COMB << 1) : 0) | (sound->pluckOn ? MODEL_PLUCK : 0));
+}
+
 // notes §8, §48: what a voice starting from silence starts afresh; a sounding voice's run on
 static void models_from_silence(const tProphVoices * v, const tProphSound * sound, tProphVoice * vc) {
     uint32_t at = v->noiseRun + ((uint32_t)(vc - v->voice) * 0x9E3779B1u);   // notes §11: unison voices apart
 
-    vc->lcg          = noise_at(at);
+    vc->lcg                   = noise_at(at);
 
     if (!sound->oscsFree || sound->oscReset) {   // notes §49: Osc Reset whatever Osc Trigger says
         memset(vc->phase, 0, sizeof(vc->phase));
         proph_std_osc_reset(&vc->std);
         proph_std_osc_reset(&vc->std2);
-        memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a restarted wave starts its filter clean
-        proph_sub_osc_reset(&vc->sub);                     // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
+        memset(vc->cleanHist, 0, sizeof(vc->cleanHist)); // notes §17: a restarted wave starts its filter clean
+        pz_sub_osc_reset(&vc->sub);                      // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
         proph_mod_osc_reset(&vc->mod);
         proph_vpm_osc_reset(&vc->vpm[0]);
         proph_vpm_osc_reset(&vc->vpm[1]);
         vc->vpmOther = 0.0;
     }
-    vc->lastFiltered = 0.0;
-    proph_pluck_osc_reset(&vc->pluck);   // pluckOsc notes §3: a sounding string is struck again, not cleared
-    vc->reed.lcg     = (int32_t)vc->lcg;
-    vc->pluck.lcg    = (int32_t)vc->lcg;
+    vc->lastFiltered          = 0.0;
+
+    if (vc->modelsRan & MODEL_PLUCK) {   // pluckOsc notes §3: a sounding string is struck again, not cleared
+        proph_pluck_osc_reset(&vc->pluck);
+        vc->modelsRan &= (uint8_t) ~MODEL_PLUCK;
+    }
+    vc->reed.model.noise.seed = vc->lcg;
+    vc->pluck.noise.seed      = vc->lcg;
 }
 
 // notes §49: Osc Reset - a sounding voice's oscillator phases back to where a voice from silence starts them; levels,
@@ -677,7 +677,7 @@ static void oscs_restart(tProphVoice * vc) {
     proph_std_osc_restart(&vc->std);
     proph_std_osc_restart(&vc->std2);
     proph_mod_osc_restart(&vc->mod);
-    proph_sub_osc_reset(&vc->sub);
+    pz_sub_osc_reset(&vc->sub);
     proph_vpm_osc_restart(&vc->vpm[0]);
     proph_vpm_osc_restart(&vc->vpm[1]);
     vc->vpmOther   = 0.0;
@@ -733,10 +733,15 @@ static void models_strike(tProphVoices * v, const tProphSound * sound, tProphVoi
 
     for (int c = 0; c < 2; c++) {
         if (fromSilence) {   // combOsc notes §7: a voice from silence, a comb that has run since the last note
-            proph_comb_osc_reset(&vc->comb[c]);
+            if (vc->modelsRan & (MODEL_COMB << c)) {   // notes §52
+                proph_comb_osc_reset(&vc->comb[c]);
+                vc->modelsRan &= (uint8_t) ~(MODEL_COMB << c);
+            }
+            vc->comb[c].lcg = 1;   // as a clear leaves it, for the prime
 
             if (sound->combOn[c]) {
                 proph_comb_osc_prime(&vc->comb[c], &sound->comb[c], vc->increment[c], v->fixedPoint, &v->primeLeft);
+                vc->modelsRan |= (uint8_t)(MODEL_COMB << c);
             }
             vc->comb[c].lcg = (int32_t)vc->lcg;
         } else if (sound->oscReset && sound->combOn[c]) {   // notes §49
@@ -745,11 +750,11 @@ static void models_strike(tProphVoices * v, const tProphSound * sound, tProphVoi
     }
 
     if (sound->reedOn && !vc->reed.primed) {   // reedOsc notes §11: the bore keeps what the last note left
-        int32_t lcg = vc->reed.lcg;
+        uint32_t seed = vc->reed.model.noise.seed;
 
         reed_rest_advance(v, sound, UINT32_MAX);
         proph_reed_osc_prime(&vc->reed, &v->reedRest);
-        vc->reed.lcg = lcg;
+        vc->reed.model.noise.seed = seed;
     }
 
     if (sound->brassOn) {   // brassOsc notes §6: the bore keeps what the last note left
@@ -788,10 +793,10 @@ static void voice_gate_on(tProphVoices * v, const tProphSound * sound, tProphVoi
     lfo_restart(vc, sound);
     modulators_gate(vc, sound, true);
     modulators_advance(vc, sound, 0.0);
-    proph_eg_gate(&vc->amp, &v->ampShape, true);
+    pz_eg_gate(&vc->amp, &v->ampShape, true);
 
     for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-        proph_env_gate(&vc->env[e], true);
+        pz_env_gate(&vc->env[e], true);
     }
 
     if (fromSilence) {
@@ -833,16 +838,16 @@ static void mono_play(tProphVoices * v, const tProphSound * sound, uint8_t note,
     }
 }
 
-// A key let go: the envelopes release, except a one-shot's (prophEnvelope notes §9)
+// A key let go: the envelopes release, except a one-shot's (pzEnvelope notes §9)
 static void let_go(const tProphSound * sound, tProphVoice * voice) {
     voice->gate = false;
 
     if (!sound->oneShot) {
-        proph_eg_gate(&voice->amp, NULL, false);
+        pz_eg_gate(&voice->amp, NULL, false);
         modulators_gate(voice, sound, false);
 
         for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-            proph_env_gate(&voice->env[e], false);
+            pz_env_gate(&voice->env[e], false);
         }
     }
 }
@@ -1019,7 +1024,7 @@ void proph_voices_all_off(tProphVoices * v) {
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
         v->voice[i].active = false;
         v->voice[i].gate   = false;
-        v->voice[i].amp    = (tProphEg){
+        v->voice[i].amp    = (tPzEg){
             0
         };
         proph_filter_reset(&v->voice[i].filter);
@@ -1028,29 +1033,6 @@ void proph_voices_all_off(tProphVoices * v) {
         memset(v->voice[i].ampGain, 0, sizeof(v->voice[i].ampGain));
         memset(v->voice[i].env, 0, sizeof(v->voice[i].env));
     }
-}
-
-static void smooth_toward(tProphSmooth * s, double target, double rate) {
-    if (!s->started) {
-        s->started = true;
-        s->current = s->target = target;
-        s->left    = 0.0;
-    } else if (target != s->target) {
-        s->target = target;
-        s->left   = SMOOTH_S * rate;
-        s->step   = (target - s->current) / s->left;
-    }
-}
-
-static double smooth_advance(tProphSmooth * s, uint32_t frames) {
-    if (s->left > (double)frames) {
-        s->current += s->step * frames;
-        s->left    -= frames;
-    } else {
-        s->current = s->target;
-        s->left    = 0.0;
-    }
-    return s->current;
 }
 
 // notes §11: the instrument's noise, -1..1
@@ -1067,7 +1049,7 @@ static double noise_corner(const tProphSound * sound, int note) {
     return fmin(1.0, fmax(0.0, c));
 }
 
-// notes §32: the noise filter's coefficient as the DSP's word, for the oscillators that take the noise in
+// notes §32: the noise filter's coefficient, for the oscillators that take the noise in
 static int32_t noise_word(const tProphSound * sound, int note) {
     return (int32_t)fmin(2147483647.0, noise_corner(sound, note) * 2147483648.0);
 }
@@ -1082,18 +1064,6 @@ static double mix_value(const tProphVoice * vc, const tProphSound * sound, const
     double f = level_fraction(m->level) + (copysign(level_fraction(fabs(m->intensity)), m->intensity) * (mod_source(vc, sound, m->source) / 32767.0));
 
     return 99.0 * fmin(1.0, fmax(0.0, f));
-}
-
-// voices notes §10
-static double velocity_level(double velocity, double amount) {
-    double curve = VELOCITY_FLOOR + (VELOCITY_RANGE * velocity * velocity * velocity);
-
-    if (amount >= 64.0) {
-        double a = (amount - 64.0) / 63.0;
-
-        return 1.0 - a + (a * curve);
-    }
-    return 1.0 - (((64.0 - amount) / 64.0) * curve);
 }
 
 // combOsc notes §9: one of the Prophecy's mod sources as a 15-bit signed value, from what the voices have
@@ -1166,15 +1136,17 @@ static double sync_master(const tProphVoice * vc, const tProphSound * sound, dou
     return fixed ? (vc->std.phase / 2147483648.0) : vc->std.fphase;
 }
 
-static void render_sub_block(tProphVoices * v, const tProphSound * sound, double cutoff, double res, const tProphEgShape * amp, const tProphEnvShape * mods,
+static void render_sub_block(tProphVoices * v, const tProphSound * sound, double cutoff, double res, const tPzEgShape * amp, const tPzEnvShape * mods,
                              float * out, uint32_t frames, double gain) {
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
-        tProphVoice * vc    = &v->voice[i];
+        tProphVoice * vc = &v->voice[i];
 
         if (!vc->active) {
             lfos_advance(vc, sound, 1000.0 * frames / v->rate);   // notes §50: a silent voice's LFOs run on
             continue;
         }
+        vc->modelsRan |= models_of(sound);   // notes §52
+
         double        lfoCut;
         double        width[PROPH_OSCS];
 
@@ -1191,7 +1163,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         double        moved = (sound->wheel * sound->wheelCutoff * ENV_TO_CUTOFF) + lfoCut;
 
         for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-            moved += vc->env[e].level * sound->env[e].amount * ENV_TO_CUTOFF * velocity_level(vc->velocity, sound->env[e].velocity);
+            moved += vc->env[e].level * sound->env[e].amount * ENV_TO_CUTOFF * synthlib_velocity_level(vc->velocity, sound->env[e].velocity);
         }
 
         vc->filterTicks -= frames * 48000.0 / v->rate;
@@ -1209,7 +1181,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             }
         }
         // notes §19: each mixer level moved by the wheel, Env 2, Env 3 and the LFOs
-        const double       source[PROPH_LEVEL_ROUTES] = {sound->wheel, vc->env[0].level * velocity_level(vc->velocity, sound->env[0].velocity), vc->env[1].level * velocity_level(vc->velocity, sound->env[1].velocity), LFO_TO_LEVEL * vc->lfoValue[0], LFO_TO_LEVEL * vc->lfoValue[1]};
+        const double       source[PROPH_LEVEL_ROUTES] = {sound->wheel, vc->env[0].level * synthlib_velocity_level(vc->velocity, sound->env[0].velocity), vc->env[1].level * synthlib_velocity_level(vc->velocity, sound->env[1].velocity), LFO_TO_LEVEL * vc->lfoValue[0], LFO_TO_LEVEL * vc->lfoValue[1]};
         const double       base[PROPH_LEVEL_SLOTS]    = {sound->osc1Mix / 99.0, sound->osc[1].level, sound->osc[2].level, sound->ring13, sound->ring23, sound->noiseLevel};
         double             slot[PROPH_LEVEL_SLOTS];
 
@@ -1226,7 +1198,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         double             oscLevel[PROPH_OSCS];
 
         for (int o = 0; o < PROPH_OSCS; o++) {
-            stretch[o]  = proph_osc_stretch(vc->increment[o], sound->osc[o].soften);
+            stretch[o]  = pz_osc_stretch(vc->increment[o], sound->osc[o].soften);
             oscLevel[o] = slot[o];
         }
 
@@ -1242,7 +1214,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         double             noiseOut2    = mixer_level(mix_value(vc, sound, &mx[eProphMixNoise][1]));
         double             corner       = noise_corner(sound, vc->note);
 
-        tProphSubOscWords  subWords     = proph_sub_osc_words(&sound->sub, vc->increment[(sound->sub.source == 1) ? 1 : 0]);
+        tPzSubOscWords     subWords     = pz_sub_osc_words(&sound->sub, vc->increment[(sound->sub.source == 1) ? 1 : 0]);
         double             subLevel     = sub_level(mix_value(vc, sound, &mx[eProphMixSub][0]));
         double             subLevel2    = sub_level(mix_value(vc, sound, &mx[eProphMixSub][1]));  // notes §24: Output2, Filter 2's input
         double             oscLevel2[2] = {mixer_level(mix_value(vc, sound, &mx[eProphMixOsc1][1])), mixer_level(mix_value(vc, sound, &mx[eProphMixOsc2][1]))};
@@ -1339,8 +1311,8 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
         double              fmDN       = sound->fmNoise ? (FM_DEPTH * pow(noiseLevel * 128.0, 2.0)) : 0.0;
         bool                fm         = (fmD13 != 0.0) || (fmD23 != 0.0) || (fmDN != 0.0);
 
-        fmD13         *= (sound->osc[0].shape == eTiOscSquare) ? 1.0 : FM_SAW;
-        fmD23         *= (sound->osc[1].shape == eTiOscSquare) ? 1.0 : FM_SAW;
+        fmD13         *= (sound->osc[0].shape == ePzOscSquare) ? 1.0 : FM_SAW;
+        fmD23         *= (sound->osc[1].shape == ePzOscSquare) ? 1.0 : FM_SAW;
 
         bool                mark       = vc->oscRestart;   // notes §49: the first sample after Osc Reset
 
@@ -1352,7 +1324,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             double noiseNow = next_noise(vc, corner);
 
             for (int e = 0; e < PROPH_MOD_ENVS; e++) {
-                (void)proph_env_next(&vc->env[e], &mods[e]);
+                (void)pz_env_next(&vc->env[e], &mods[e]);
             }
 
             double wave[PROPH_OSCS];
@@ -1384,7 +1356,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 } else if ((o == 1) && (sound->brassOn || sound->pluckOn || sound->reedOn)) { // notes §44: one oscillator, OSC 2 silent
                     wave[o] = 0.0;
                     jump    = false;
-                } else if ((o == 0) && sound->brassOn) {                                      // brassOsc notes §1: the program itself, in both modes
+                } else if ((o == 0) && sound->brassOn) {                                      // brassOsc notes §1: the same in both modes
                     wave[o] = proph_brass_osc_fixed(&vc->brass, &brassWords);
                     jump    = false;
                 } else if ((o == 0) && sound->pluckOn) {                                      // pluckOsc notes §1: at the host's rate in both modes
@@ -1408,7 +1380,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                         } else if ((o == 1) && sound->std2On) { // notes §33
                             s = v->fixedPoint ? proph_std_osc_fixed(&vc->std2, &std2Quarter) : proph_std_osc_float(&vc->std2, &std2Quarter);
                         } else {
-                            s             = proph_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
+                            s             = pz_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
                             double sub = vc->increment[o];
 
                             if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output
@@ -1447,7 +1419,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 } else if ((o == 1) && sound->std2On) {   // notes §33
                     wave[o] = v->fixedPoint ? proph_std_osc_fixed(&vc->std2, &std2Words) : proph_std_osc_float(&vc->std2, &std2Words);
                 } else {
-                    wave[o]       = proph_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
+                    wave[o]       = pz_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid);
                     double inc = vc->increment[o];
 
                     if (fm3) {   // through zero, within a cycle a sample
@@ -1485,7 +1457,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             vc->vpmOther     = wave[1];
 
             if ((subLevel > 0.0) || (subLevel2 > 0.0)) {   // notes §21
-                double subNow = v->fixedPoint ? proph_sub_osc_fixed(&vc->sub, &subWords) : proph_sub_osc_float(&vc->sub, &subWords);
+                double subNow = v->fixedPoint ? pz_sub_osc_fixed(&vc->sub, &subWords) : pz_sub_osc_float(&vc->sub, &subWords);
 
                 if (mark) {   // notes §49
                     synthlib_declick_mark(&vc->subDeclick);
@@ -1528,7 +1500,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
 
             double y      = (a1 * vc->ampGain[0]) + (a2 * vc->ampGain[1]);
 
-            proph_eg_next(&vc->amp, amp);   // the old amp EG still marks a voice starting from silence
+            pz_eg_next(&vc->amp, amp);   // the old amp EG still marks a voice starting from silence
             vc->lastFiltered = fmin(1.0, fmax(-1.0, y));
             vc->lastOut      = clamp_word(y / FILTER_OUT);
 
@@ -1556,23 +1528,23 @@ void proph_voices_render(tProphVoices * v, const tProphSound * sound, float * ou
     v->noiseRun += frames;   // notes §11
     prime_ahead(v, sound, frames);
 
-    smooth_toward(&v->cutoff, sound->cutoff, v->rate);
-    smooth_toward(&v->resonance, sound->resonance, v->rate);
-    proph_eg_shape(sound->ampStart, sound->ampAttack, sound->ampAttackLevel, sound->ampDecay, sound->ampBreak, sound->ampSlope, sound->ampSustain,
-                   sound->ampRelease, v->rate, &v->ampShape);   // envelope notes §10
-    tProphEnvShape mods[PROPH_MOD_ENVS];
+    synthlib_smooth_toward(&v->cutoff, sound->cutoff, v->rate);
+    synthlib_smooth_toward(&v->resonance, sound->resonance, v->rate);
+    pz_eg_shape(sound->ampStart, sound->ampAttack, sound->ampAttackLevel, sound->ampDecay, sound->ampBreak, sound->ampSlope, sound->ampSustain,
+                sound->ampRelease, v->rate, &v->ampShape);      // envelope notes §10
+    tPzEnvShape mods[PROPH_MOD_ENVS];
 
     for (int e = 0; e < PROPH_MOD_ENVS; e++) {
         const tProphModEnv * m = &sound->env[e];
 
-        proph_env_shape(m->attack, m->decay, m->sustain, m->release, sound->oneShot ? -1.0 : m->sustainTime, m->sustainRate, false, v->rate, &mods[e]);
+        pz_env_shape(m->attack, m->decay, m->sustain, m->release, sound->oneShot ? -1.0 : m->sustainTime, m->sustainRate, false, v->rate, &mods[e]);
     }
 
     // notes §4: the coefficients every sub-block, the same for every voice until keyfollow and envelopes come
     for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
         uint32_t n      = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
-        double   cutoff = smooth_advance(&v->cutoff, n);
-        double   res    = smooth_advance(&v->resonance, n);
+        double   cutoff = synthlib_smooth_advance(&v->cutoff, n);
+        double   res    = synthlib_smooth_advance(&v->resonance, n);
 
         render_sub_block(v, sound, cutoff, res, &v->ampShape, mods, out + done, n, gain);
 

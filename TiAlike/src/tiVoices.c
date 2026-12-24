@@ -39,7 +39,6 @@
 #define LFO3_FADE_START       (-0.125)                          // notes §37a: the fade-in waits an eighth of its length
 #define LFO3_FADE_SCALE       (46875.0 / (16.0 * SYNTHLIB_Q23)) // notes §37a: a fall-curve word, per update of 16 at 46875 Hz
 
-#define SMOOTH_S              (2048.0 / 46875.0)                // notes §5
 #define FX_QUIET              (1e-6f)                           // notes §41
 #define FX_SLEEP_FRAMES       (TI_DELAY_LINE + TI_REVERB_PRE + TI_REVERB_LINE)
 #define MPE_BEND_SEMITONES    (48.0)                            // notes §40: MPE's default per-note bend range
@@ -74,7 +73,7 @@
 #define OSC3_DETUNE_BEND      (20.0)                    // notes §7b: past this many cents each further one counts for less
 #define OSC3_DETUNE_EASE      (0.04)
 #define OSC3_DETUNE_FULL      (51.3)                    // notes §7b: the depth the curve scales, fitted to reference renders
-#define WORD_TOP              (1.0 - (1.0 / 8388608.0)) // full scale, as the instrument's words have it
+#define WORD_TOP              (1.0 - (1.0 / 8388608.0)) // a 24-bit word's full scale
 #define MOD_DEPTH             (128.0)                   // notes §9: full amount, in dial units
 #define KEY_DIAL_PER_SEMI     (1.08)                    // notes §11
 #define PITCH_MOD_DEPTH       (128.0)                   // notes §9: full amount, in semitones
@@ -285,7 +284,7 @@ void ti_voices_tap_mix(const float * l0, const float * r0, const float * l1, con
     }
 }
 
-// the cutoff control as the filter's index word: 1 + 30 x control points, in 256ths, from $100
+// the cutoff control as the filter's index word: 1 + 30 x control points, in 256ths, from 256
 static double state_cutoff_index(double cutoff, double rate) {
     double ctrl = fmin(fmax((cutoff / 128.0) + (log2(46875.0 / rate) / 10.0), 0.0), 1.0);
 
@@ -455,8 +454,18 @@ void ti_voices_control(tTiVoices * v, tTiControlId id, double value) {
         v->arp.pedal = (value >= 0.5);   // tiArp notes §1: at once, for the keys let go before the next block
     }
 
-    // notes §10: the pedal up releases every voice whose key is no longer down
-    for (uint32_t i = 0; lifted && (i < TI_MAX_VOICES); i++) {
+    if (lifted) {
+        atomic_store(&v->pedalLifted, true);
+    }
+}
+
+// notes §10a: the pedal up releases every voice whose key is no longer down - on the audio thread, before anything else it does
+static void pedal_release(tTiVoices * v) {
+    if (!atomic_exchange(&v->pedalLifted, false)) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < TI_MAX_VOICES; i++) {
         tTiVoice * vc   = &v->voice[i];
         bool       down = false;
 
@@ -940,6 +949,7 @@ static bool arp_on(const tTiVoices * v) {
 }
 
 void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity) {
+    pedal_release(v);
     ti_atomizer_key(&v->atomizer, note, true);
 
     if (arp_on(v)) {
@@ -951,6 +961,7 @@ void ti_voices_note_on(tTiVoices * v, uint8_t note, float velocity) {
 
 // notes §39: a release reaches both lists, whichever took the key - the sound may have changed while it was down
 void ti_voices_note_off(tTiVoices * v, uint8_t note, float velocity) {
+    pedal_release(v);
     ti_atomizer_key(&v->atomizer, note, false);
     ti_arp_key(&v->arp, v->sound.b, note, velocity, false);
 
@@ -971,6 +982,7 @@ void ti_voices_all_off(tTiVoices * v) {
 
 // notes §5b: every sounding note let go, pedals and Hold included, and the arpeggiator stopped
 void ti_voices_release_all(tTiVoices * v) {
+    pedal_release(v);
     ti_arp_reset(&v->arp);
     ti_atomizer_reset(&v->atomizer);
 
@@ -983,6 +995,8 @@ void ti_voices_release_all(tTiVoices * v) {
 // notes §5a: every voice stopped where it stands - a new sound starts no note of its own and continues none of the
 // last one's. The keys still down are remembered, so their releases still land.
 void ti_voices_silence(tTiVoices * v) {
+    pedal_release(v);
+
     for (uint32_t i = 0; i < (TI_MAX_VOICES + TI_INPUT_VOICES); i++) {
         tTiVoice * vc = &v->voice[i];
 
@@ -1033,14 +1047,14 @@ void ti_voices_hear(tTiVoices * v, const tTiSound * s) {
     hear(v, s);
 }
 
-static void smooth_toward(tTiSmooth * s, double target, double rate, bool instant) {
+static void smooth_toward(tSynthLibSmooth * s, double target, double rate, bool instant) {
     if (!s->started || instant) {
         s->started = true;
         s->current = s->target = target;
         s->left    = 0.0;
     } else if (target != s->target) {
         s->target = target;
-        s->left   = SMOOTH_S * rate;
+        s->left   = SYNTHLIB_SMOOTH_S * rate;
         s->step   = (target - s->current) / s->left;
     }
 }
@@ -1070,17 +1084,6 @@ static void advance_grain(double g[3], double inc, const double k[2], double dow
     g[2] = wrap1(g[2] + (inc * k[1] * (down - 1.0)));
 }
 
-static double smooth_advance(tTiSmooth * s, uint32_t frames) {
-    if (s->left > (double)frames) {
-        s->current += s->step * frames;
-        s->left    -= frames;
-    } else {
-        s->current = s->target;
-        s->left    = 0.0;
-    }
-    return s->current;
-}
-
 // notes §6: the two filters' coefficients and how their outputs mix, for one sub-block
 typedef struct {
     tTiFilterCoeffs f1, f2;
@@ -1108,7 +1111,7 @@ static double osc_working_share(uint8_t mode) {
 #ifndef SAT_UNIT
 #define SAT_UNIT            TI_FIXED_UNIT
 #define SAT_BIT_STEP        (2.0)            // notes §17: the Bit Reducer rounds at twice the table's step
-#define SERIAL_F2_GAIN      (0.707)          // notes §36: the instrument's word for it
+#define SERIAL_F2_GAIN      (0.707)          // notes §36
 #define SAT_RECTIFIER_DC    (14.7)
 #endif
 
@@ -2591,7 +2594,7 @@ static void env_shape_mod(const uint8_t * base, const double * mod, int first, d
     double t = clamp(base[3] + m[3], 0.0, 127.0), r = clamp(base[4] + m[4], 0.0, 127.0);
 
     if (fixed) {
-        ti_env_shape_fixed(a, d, s, t, r, rate, amplifier, shape);   // tiEnvelope notes §7: the instrument's own arithmetic
+        ti_env_shape_fixed(a, d, s, t, r, rate, amplifier, shape);   // tiEnvelope notes §7
     } else {
         ti_env_shape(a, d, s, t, r, rate, amplifier, shape);
     }
@@ -2612,6 +2615,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
 // notes §33: the arpeggiator's notes, each at its own frame of the block
 void ti_voices_render(tTiVoices * v, const tTiSound * given, float * left, float * right, uint32_t frames) {
+    pedal_release(v);
     tTiArpEvent events[TI_ARP_EVENTS];
     uint32_t    n    = 0;
     uint32_t    done = 0;
@@ -2804,11 +2808,11 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
     // notes §4: per voice every sub-block, because every voice's keyfollow, envelopes and modulation differ
     for (uint32_t done = 0; done < frames; done += SUB_BLOCK) {
         uint32_t      length    = ((frames - done) < SUB_BLOCK) ? (frames - done) : SUB_BLOCK;
-        double        cutoff    = smooth_advance(&v->cutoff, length);
-        double        res       = smooth_advance(&v->resonance, length);
-        double        cutoff2   = smooth_advance(&v->cutoff2, length);
-        double        res2      = smooth_advance(&v->resonance2, length);
-        double        balance   = smooth_advance(&v->balance, length);
+        double        cutoff    = synthlib_smooth_advance(&v->cutoff, length);
+        double        res       = synthlib_smooth_advance(&v->resonance, length);
+        double        cutoff2   = synthlib_smooth_advance(&v->cutoff2, length);
+        double        res2      = synthlib_smooth_advance(&v->resonance2, length);
+        double        balance   = synthlib_smooth_advance(&v->balance, length);
         double        blockTime = length / v->rate;
         double        none[kDstCount];
         double        mono[3];

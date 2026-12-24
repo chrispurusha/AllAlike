@@ -20,6 +20,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "sn2Laws.h"
 #include "sn2Params.h"
 #include "synthlibCcIn.h"
 #include "synthlibDefs.h"
@@ -377,8 +378,8 @@ const tSynthLibParam     gSn2Params[kSn2ParamCount] = {
     {kSn2ParamOsc1Track,          "Osc 1 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamOsc2Track,          "Osc 2 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kSn2ParamOsc3Track,          "Osc 3 Key Tracking",         "Track",    eSynthLibUnitGeneric,   0.0,          127.0,                         1.0,                127, SYNTHLIB_MIDI_NONE,                                                                             0},
-    {kSn2ParamHwEngine,            "Plug-in Engine",            "Engine",   eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kSn2ParamHwNotes,             "Notes to Hardware",           "Notes",    eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamHwEngine,           "Plug-in Engine",             "Engine",   eSynthLibUnitIndexed,   0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kSn2ParamHwNotes,            "Notes to Hardware",          "Notes",    eSynthLibUnitIndexed,   0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -970,8 +971,8 @@ static const tSn2Section kLevelsPage[]        = {
 static const char *const kChannels[]          = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tSn2Control kHardware[]          = {
     {kSn2ParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kSn2ParamHwEngine,    "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
-    {kSn2ParamHwNotes,    "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kSn2ParamHwEngine,  "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kSn2ParamHwNotes,   "Notes",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kSn2ParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},
     {kSn2ParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}}, // sn2Plugin notes §24
 };
@@ -1139,8 +1140,8 @@ void sn2_controls_sound(const double * v, double tempo, tSn2Sound * sound) {
         sound->lfo[l]       = (tSn2LfoSound){
             .shape   = (int)lround(v[kSn2ParamLfo1Shape + at] * 3.0),
             .hz      = sn2_lfo_hz(fmax(0.0, speed), (int)lround(v[kSn2ParamLfo1Range + at] * 2.0)),
-            .soften  = sn2_twin_lfo_soften(v[kSn2ParamLfo1Soften + l] * 127.0),
-            .fade    = sn2_twin_lfo_delay(v[kSn2ParamLfo1Delay + at] * 127.0, v[kSn2ParamLfo1Fade + l] > 0.5),
+            .soften  = sn2_lfo_soften(v[kSn2ParamLfo1Soften + l] * 127.0),
+            .fade    = sn2_lfo_delay_step(v[kSn2ParamLfo1Delay + at] * 127.0, v[kSn2ParamLfo1Fade + l] > 0.5),
             .fadeOut = v[kSn2ParamLfo1Fade + l] > 0.5,
             .offset  = v[kSn2ParamLfo1Offset + at],
             .keyed   = v[kSn2ParamLfo1Trigger + at] > 0.5,
@@ -1150,7 +1151,7 @@ void sn2_controls_sound(const double * v, double tempo, tSn2Sound * sound) {
         int    sync  = (int)lround(v[kSn2ParamLfo1Sync + l] * 34.0);
 
         if (sync > 0) {   // sn2Voices notes §15: locked to the host's tempo
-            sound->lfo[l].hz = sn2_twin_lfo_sync_hz(sync) * tempo / 120.0;
+            sound->lfo[l].hz = sn2_lfo_sync_hz(sync) * tempo / 120.0;
         } else {
             sound->lfo[l].speed    = speed;
             sound->lfo[l].speedEnv = 2.0 * ((v[by] * 127.0) - 64.0);
@@ -1295,7 +1296,7 @@ static double steps_ms(double steps) {
 
 // An envelope's dial: a straight line's whole time, a fall's time to half, 127 of Sustain Time for ever
 static bool env_text(tSn2EnvLaw law, double dial, char * out, size_t len) {
-    double step = sn2_twin_env_step(law, dial, 0);
+    double step = sn2_env_step(law, dial, 0);
 
     if (step <= 0.0) {
         snprintf(out, len, "Hold");
@@ -1339,7 +1340,7 @@ double sn2_env_view_seconds(uint32_t paramId, double normalized, void * user) {
         default:
             break;
     }
-    step = sn2_twin_env_step(law, dial, 0);
+    step = sn2_env_step(law, dial, 0);
 
     if (step <= 0.0) {
         return ENV_MAX_SECONDS;
@@ -1447,7 +1448,7 @@ bool sn2_param_units(uint32_t id, const double * values, char * out, size_t len)
         case kSn2ParamLfo2Delay:
         {
             bool   fadeOut = values[(id == kSn2ParamLfo1Delay) ? kSn2ParamLfo1Fade : kSn2ParamLfo2Fade] > 0.5;
-            double step    = sn2_twin_lfo_delay(dial, fadeOut);
+            double step    = sn2_lfo_delay_step(dial, fadeOut);
 
             return ms_text(steps_ms(fadeOut ? (log(0.5) / log(fmax(1e-9, 1.0 + step))) : (1.0 / step)), out, len);
         }

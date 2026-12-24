@@ -204,17 +204,17 @@ straight line. Built (voices notes §32), the 32-sample block the filters use. A
   3 ms: Atx Bass -16.3 -> -29.8, instrument -26.0; Bad Pop -14.7 -> -19.9, -19.0; Bomber -33.3 -> -39.5, -38.2). Held
   notes unchanged within 0.1 dB except content 50 dB and more below the note.
 
-## 2026-11-11 - The amplifier envelope in the instrument's arithmetic
+## 2026-11-11 - The amplifier envelope in fixed point
 
 A sweep of every page A and B parameter against the reference (one at a time on a plain sound, compared cycle by
 cycle) left the amp envelope's Sustain Time worst: at 0 ours 12 dB loud, at 32 its fall 150 ms late. The cause was the
 sustain level - 2% low at the top of the dial, full scale on the instrument at 127 - so a Decay 127 sound took 150 ms
-to reach it before Sustain Time could begin. Rather than fit the curve again, the envelope now runs on the
-instrument's own arithmetic in Fixed mode (tiEnvelope notes §7): 48-bit level, 16-sample updates, the curves' points,
-and the same rounding; every rate and every sustain level is the same word as the reference's, and a whole note's
+to reach it before Sustain Time could begin. Rather than fit the curve again, the envelope now runs in fixed point in
+Fixed mode (tiEnvelope notes §7): 48-bit level, 16-sample updates, the curves' points,
+and the same rounding; every rate and every sustain level is the same as the reference's, and a whole note's
 level matches at every update. Sweep of A59-A63 after: worst level difference 12.2 -> 2.2 dB (Sustain Time 0, where
 both sit at the floor), Sustain Time 32 falling with the reference from the first frame.
-The filter's envelope and envelopes 3 and 4 share the update and the Decay, Release and Sustain Time rates word for word;
+The filter's envelope and envelopes 3 and 4 share the update and the Decay, Release and Sustain Time rates exactly;
 their Attack reads the fall curve (about eight times slower than the amplifier's at 64), their sustain is a straight
 line, and they start at 0 and rise to full scale. All four now run on it in Fixed mode; filter-envelope Attack 0 went
 from 6.3 dB of band error against the reference to 0.5.
@@ -244,7 +244,7 @@ C052 Flangepad (Filter 2 high pass with a strong envelope), C029 CrstlCave (Spli
 
 ## 2026-11-11 (late night) - The arpeggiator
 
-Built from the instrument's own: the note choice of each mode, the 63 preset patterns (each a list of steps with a
+Built as the instrument's own: the note choice of each mode, the 63 preset patterns (each a list of steps with a
 length, duration and velocity), the 96-a-quarter clock and the Arp Clock divisions, Note Length, Swing and the step
 velocity rule (tiArp notes). Against the reference: Up, Down, Up&Down, As Played over chords played in and out
 of order and one to four octaves, note for note; 63 of 64 patterns onset for onset within 6 ms; swing at 0, 64 and 127

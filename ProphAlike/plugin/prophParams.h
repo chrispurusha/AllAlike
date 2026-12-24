@@ -21,7 +21,7 @@
 
 #include "synthlibPlugin.h"
 #include "prophDraw.h"
-#include "prophEffects.h"
+#include "../../Shared/pzEffects.h"
 #include "prophVoices.h"
 
 // The ids are what host projects save; few users yet, so a new one goes where it belongs (owner 2026-11-17)
@@ -170,12 +170,12 @@ enum {
     kProphParamFm13,           // prophVoices notes §18: Osc 1 frequency-modulates Osc 3, at the 1x3 level
     kProphParamFm23,           // Osc 2 does
     kProphParamFmNoise,        // the noise does, at the noise level
-    kProphParamAmpSustainRate, // prophEnvelope notes §8
+    kProphParamAmpSustainRate, // pzEnvelope notes §8
     kProphParamEnv2SustainTime,
     kProphParamEnv2SustainRate,
     kProphParamEnv3SustainTime,
     kProphParamEnv3SustainRate,
-    kProphParamOneShot,          // prophEnvelope notes §9
+    kProphParamOneShot,          // pzEnvelope notes §9
     kProphParamOscsBypass,       // prophVoices notes §20
     kProphParamRing13WheelLevel, // prophVoices notes §19: the mixer levels' own routes
     kProphParamRing23WheelLevel,
@@ -204,7 +204,7 @@ enum {
     kProphParamRing13Lfo2Level,
     kProphParamRing23Lfo2Level,
     kProphParamNoiseLfo2Level,
-    kProphParamArithmetic,     // filter notes §8: the instrument's fixed point or floating point
+    kProphParamArithmetic,     // filter notes §8: fixed or floating point
     kProphParamAmpStart,       // envelope notes §10: the amp EG's levels and segments
     kProphParamAmpAttackLevel,
     kProphParamAmpBreak,
@@ -316,7 +316,7 @@ extern const tProphPage         gProphPages[];
 extern const uint32_t           gProphPageCount;
 
 // The effects as the engine takes them, from normalised parameters
-tProphEffectsSound proph_effects_sound(const double * values, double tempo);
+tPzEffectsSound proph_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void proph_controls_sound(const double * values, tProphSound * sound);

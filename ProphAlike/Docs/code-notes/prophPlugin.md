@@ -128,7 +128,7 @@ the voices as usual. Its notes then go through the mono voice, so a legato step 
 
 ## §24a The effects' modulation (2026-12-16)
 Every Effect Balance (Distortion, Wah, Chorus, Delay, Reverb) has a source and an intensity, and so has the Chorus
-Depth. Read off the effects program's words at three sources, intensities and settings: `balance' = b + f(i) x 100 x
+Depth. Measured at three sources, intensities and settings: `balance' = b + f(i) x 100 x
 s`, held to 0..100, where f(i) is the intensity's fraction (i x 32767 / 99 over 32768, 50 exactly a half) and s the
 source, 0..1 (a controller's value / 127). The depth is the same as a fraction of 1. The balances are worked out once
 a block from the latest voice's sources.

@@ -125,7 +125,7 @@ tZ1CombOscWords z1_comb_osc_words(const tZ1CombOscSound * s, double increment, d
     return w;
 }
 
-// ---- the instrument's arithmetic - notes §1 ------------------------------------------------------------------------
+// ---- fixed point - notes §1 -------------------------------------------------------------------------------------
 
 static int64_t wrap52(int64_t m) {
     return (int64_t)((uint64_t)m << 12) >> 12;
@@ -135,7 +135,7 @@ static int32_t wrap(int64_t v) {
     return (int32_t)(uint32_t)(uint64_t)v;
 }
 
-static int64_t times(int32_t c, int32_t a) {   // a word through the multiplier's A port
+static int64_t times(int32_t c, int32_t a) {   // a word, its low 8 bits dropped
     return wrap52(((int64_t)c * (int32_t)((uint32_t)a & 0xFFFFFF00u)) >> 15);
 }
 
@@ -143,7 +143,7 @@ static int64_t times24(int32_t c, int32_t d) {   // a coefficient times a 24-bit
     return wrap52(((int64_t)c * d) >> 7);
 }
 
-static int64_t read_out(int64_t m, int shift) {   // the accumulator shifted up and saturated
+static int64_t read_out(int64_t m, int shift) {   // a sum shifted up and saturated
     int64_t before = (shift == 0) ? 0xF800000000000 : 0xFF80000000000;
     int64_t u      = wrap52(m) & M52;
     int64_t r      = wrap52(m) * ((int64_t)1 << shift);
@@ -153,7 +153,7 @@ static int64_t read_out(int64_t m, int shift) {   // the accumulator shifted up 
     return over ? ((wrap52(m) < 0) ? (-ACC_TOP - 1) : ACC_TOP) : r;
 }
 
-static int32_t high(int64_t m, int shift) {   // a store of the accumulator's high word
+static int32_t high(int64_t m, int shift) {   // a sum's high word
     return wrap(read_out(m, shift) >> 16);
 }
 
@@ -161,7 +161,7 @@ static int32_t sample24(int64_t m) {   // a store as a 24-bit sample
     return (int32_t)((uint32_t)(uint64_t)(read_out(m, 0) >> 24) << 8) >> 8;
 }
 
-static int64_t from24(int32_t d) {   // a 24-bit sample loaded into the accumulator
+static int64_t from24(int32_t d) {   // a 24-bit sample as a sum
     return (int64_t)d * ((int64_t)1 << 24);
 }
 

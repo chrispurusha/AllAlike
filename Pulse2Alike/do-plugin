@@ -10,6 +10,8 @@ MORE_AUDIO_UNITS=("aufx|P2ax|Chris Purusha: Pulse2Alike FX|Pulse2Alike FX - edit
 
 SOURCES=(
     "$HERE/src/p2Dco.c"
+    "$HERE/../Shared/pvDco.c"
+    "$HERE/../Shared/pvDump.c"
     "$HERE/src/p2Filter.c"
     "$HERE/src/p2Env.c"
     "$HERE/src/p2Lfo.c"

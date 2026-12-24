@@ -19,7 +19,7 @@
 #include <math.h>
 
 #include "sn2Envelope.h"
-#include "sn2Twin.h"
+#include "sn2Laws.h"
 
 #define SILENT       (1.0 / 65536.0) // notes §4
 #define NEAR         (1.0 / 128.0)   // notes §3: the decay is done
@@ -27,14 +27,14 @@
 #define HOLD_DONE    (0.5)
 
 void sn2_env_shape(const tSn2EnvDials * dials, bool amplifier, bool oneShot, int note, tSn2EnvShape * shape) {
-    int moved = sn2_twin_key_moves(note, dials->track, false);   // notes §5
+    int moved = sn2_env_key_moves(note, dials->track, false);   // notes §5
 
-    shape->delay   = sn2_twin_env_step(eSn2EnvDelay, dials->delay, 0);
-    shape->attack  = sn2_twin_env_step(eSn2EnvAttack, dials->attack, sn2_twin_key_moves(note, dials->track, true));
-    shape->decay   = sn2_twin_env_step(eSn2EnvDecay, dials->decay, moved);
-    shape->release = sn2_twin_env_step(amplifier ? eSn2EnvRelease : eSn2EnvDecay, dials->release, moved);
-    shape->hold    = sn2_twin_env_step(eSn2EnvTime, dials->time, moved);
-    shape->rate    = sn2_twin_env_step(eSn2EnvRate, dials->rate, moved);
+    shape->delay   = sn2_env_step(eSn2EnvDelay, dials->delay, 0);
+    shape->attack  = sn2_env_step(eSn2EnvAttack, dials->attack, sn2_env_key_moves(note, dials->track, true));
+    shape->decay   = sn2_env_step(eSn2EnvDecay, dials->decay, moved);
+    shape->release = sn2_env_step(amplifier ? eSn2EnvRelease : eSn2EnvDecay, dials->release, moved);
+    shape->hold    = sn2_env_step(eSn2EnvTime, dials->time, moved);
+    shape->rate    = sn2_env_step(eSn2EnvRate, dials->rate, moved);
     shape->sustain = dials->sustain / 128.0;
     shape->sustain = amplifier ? (shape->sustain * shape->sustain) : shape->sustain;
     shape->oneShot = oneShot;

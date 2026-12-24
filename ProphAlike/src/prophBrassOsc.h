@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Brass oscillator, the instrument's own program run instruction by instruction.
+ * ProphAlike - the Brass oscillator: the shared brass model (Shared/pzBrass), set from the panel's controls and the pitch.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -22,10 +22,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "prophDsp.h"
+#include "../../Shared/pzBrass.h"
 
-#define PROPH_BRASS_MEMORY    (16384) // notes §1: the two bore lines' words
-#define PROPH_BRASS_TYPES     (4)
+#define PROPH_BRASS_TYPES    (4)
 
 // The Brass oscillator's controls, in the panel's units
 typedef struct {
@@ -51,21 +50,17 @@ typedef struct {
     double  smooth;   // notes §7: Smooth Bending, semitones
 } tProphBrassOscMods;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
-typedef struct {
-    int32_t length, lipFilter, boreFilter, pressure, lipGain, breath, noise, lip, bellFilter, bellDamping, bellTap, noiseLpf, gate;
-    int32_t type[8];   // notes §3: the instrument type's words
-} tProphBrassOscWords;
+typedef tPzBrassWords tProphBrassOscWords;   // notes §2: the words the controls and the pitch set
 
 typedef struct {
-    tProphDsp dsp;
-    int32_t   memory[PROPH_BRASS_MEMORY];
-    double    ratio;   // notes §3: the length's fraction of the period, chosen as the note starts
-    bool      primed;  // notes §6: has run on the rest words since it became a Brass
+    tPzBrass model;
+    double   ratio;    // notes §3: the length's fraction of the period, chosen as the note starts
+    bool     primed;   // notes §6: has run on the rest words since it became a Brass
 } tProphBrassOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
 // held is the same without the bender or any modulation, which reach only the filters (notes §7)
+// gate is the key: nothing in the model hears it (notes §6)
 tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, int32_t noiseLpf, bool gate);
 
 double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w);

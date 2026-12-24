@@ -1,7 +1,7 @@
 # prophCombOsc - notes
 
 The Comb Filter oscillator: OSC 1 whenever the OSC Set puts a Comb in slot 1 (Sets 5-7: Comb+Comb, Comb+VPM,
-Comb+MOD), OSC 2 whenever it puts one in slot 2 (Sets 2 and 5: Std+Comb, Comb+Comb). Written 2026-12-15. The fixed-point half is the instrument's own arithmetic, word for word; the
+Comb+MOD), OSC 2 whenever it puts one in slot 2 (Sets 2 and 5: Std+Comb, Comb+Comb). Written 2026-12-15. The fixed-point half matches the instrument; the
 floating-point half is the same structure in doubles.
 
 ## §1 The structure
@@ -18,7 +18,7 @@ An input wave and a noise are mixed into the first of **two comb filters in seri
 The second comb is excited by the first's line input plus a little more of its low-pass (§5), and its output is the
 oscillator's. A read `d` samples back returns the word written `d` samples earlier; both lines are read before this
 sample's words are written. The arithmetic helpers (`times`, `times24`, `high`, `sample24`) are the Standard
-oscillator's (prophStdOsc §3), with the accumulator wrapped at 52 bits.
+oscillator's (prophStdOsc §3), with sums wrapped at 52 bits.
 
 ## §2 The words
 
@@ -34,7 +34,7 @@ oscillator's (prophStdOsc §3), with the accumulator wrapped at 52 bits.
 | Delay length | one period less one sample, in samples x 2^16: `floor(2^48 / inc) - 2^16` |
 
 A 15-bit fraction `h` is the word `h x 0x10002`, and a whole `0x7FFF` is `0x7FFFFFFF`. The length's last bit can
-differ by one from the instrument's own, which derives it from the note by another route: 1/65536 of a sample.
+differ by one from the instrument's: 1/65536 of a sample.
 The length is held between 1 and 8190 samples so both reads stay in the line.
 
 The input wave is a 32-bit phase stepped by `inc`: Saw is the phase itself, Triangle `2 (1/2 - |phase|)`, and
@@ -64,9 +64,9 @@ The same structure in doubles, the allpass coefficient from the same polynomial,
 
 ## §7 Starting
 
-The instrument's comb runs all the time, on the program's words between notes; a voice here is rendered only while
-it plays. So a voice taken from silence is reset and then run for a tenth of a second (4800 frames) on the
-program's words with its modulation at rest, at the note's pitch, before its first sample: its lines are as full
+The instrument's comb runs all the time, on the program's settings between notes; a voice here is rendered only while
+it plays. So a voice taken from silence is reset and then run for a tenth of a second (4800 frames) on the program's
+settings with its modulation at rest, at the note's pitch, before its first sample: its lines are as full
 as the instrument's would be. That matters most where a note's modulation drives the Feedback to the top: there the
 Input Gain is capped to nothing (§2) and the comb sounds only with what it held. Kentar (OSC 2 Feedback 67 with
 EG 1 at +39) was 30 dB under the reference with empty lines and is within 3 dB primed, as is a Feedback of 99.

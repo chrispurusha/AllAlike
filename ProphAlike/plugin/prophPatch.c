@@ -16,6 +16,7 @@
  */
 // Notes: Docs/code-notes/prophPatch.md - "// notes §k" refers there.
 
+#include <pthread.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -328,27 +329,31 @@ void proph_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%s%03d", letters, ((number - 1) % PROPH_BANK_SIZE));   // the instrument counts from 000
 }
 
-tPresetBanks * proph_presets(void) {
-    static tPresetBanks * pb;
+static tPresetBanks * gPresets;
 
-    if (pb == NULL) {
-        pb = preset_banks_create(&(tPresetBanksDesc){
-            .title         = "ProphAlike",
-            .singleLength  = PROPH_SINGLE_LENGTH,
-            .nameLength    = PROPH_SINGLE_NAME_LENGTH,
-            .bankSize      = PROPH_BANK_SIZE,
-            .minBanks      = PROPH_FACTORY_BANKS,
-            .maxBanks      = PROPH_MAX_BANKS,
-            .numberedBanks = false,
-            .path          = proph_presets_path,
-            .initSingle    = proph_patch_init_single,
-            .address       = proph_patch_address,
-            .name          = proph_patch_name,
-            .readFile      = proph_patch_read_file,
-            .label         = proph_preset_label,
-        });
-    }
-    return pb;
+static void presets_make(void) {
+    gPresets = preset_banks_create(&(tPresetBanksDesc){
+        .title         = "ProphAlike",
+        .singleLength  = PROPH_SINGLE_LENGTH,
+        .nameLength    = PROPH_SINGLE_NAME_LENGTH,
+        .bankSize      = PROPH_BANK_SIZE,
+        .minBanks      = PROPH_FACTORY_BANKS,
+        .maxBanks      = PROPH_MAX_BANKS,
+        .numberedBanks = false,
+        .path          = proph_presets_path,
+        .initSingle    = proph_patch_init_single,
+        .address       = proph_patch_address,
+        .name          = proph_patch_name,
+        .readFile      = proph_patch_read_file,
+        .label         = proph_preset_label,
+    });
+}
+
+tPresetBanks * proph_presets(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;   // any thread may ask first
+
+    (void)pthread_once(&once, presets_make);
+    return gPresets;
 }
 
 #include "prophKnobTargets.inc"

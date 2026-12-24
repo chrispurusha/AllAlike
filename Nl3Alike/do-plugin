@@ -10,7 +10,7 @@ MORE_AUDIO_UNITS=("aufx|Nl3x|Chris Purusha: Nl3Alike FX|Nl3Alike FX - edits the 
 
 SOURCES=(
     "$HERE/src/nl3Osc.c"
-    "$HERE/src/nl3Edge.c"
+    "$HERE/../Shared/edgeCurve.c"
     "$HERE/src/nl3Effects.c"
     "$HERE/src/nl3Envelope.c"
     "$HERE/src/nl3Filter.c"

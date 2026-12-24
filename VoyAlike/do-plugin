@@ -10,6 +10,8 @@ MORE_AUDIO_UNITS=("aufx|VyAx|Chris Purusha: VoyAlike FX|VoyAlike FX - edits the 
 
 SOURCES=(
     "$HERE/src/vyDco.c"
+    "$HERE/../Shared/pvDco.c"
+    "$HERE/../Shared/pvDump.c"
     "$HERE/src/vyVco.c"
     "$HERE/src/vyFilter.c"
     "$HERE/src/vyEnv.c"

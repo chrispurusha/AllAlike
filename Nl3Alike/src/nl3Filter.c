@@ -721,7 +721,7 @@ static tSynthLibWord stage_fixed(tSynthLibWord * low, tSynthLibWord * band, tSyn
     return high;
 }
 
-// notes §1: the input averaged over the two stored words, from a pre-shifted accumulator
+// notes §1: the input averaged over the two stored words, from a pre-shifted sum
 static tSynthLibAcc smooth_fixed(tSynthLibWord * in, tSynthLibWord * mean, tSynthLibAcc b) {
     tSynthLibWord prev = *in;
 
@@ -869,7 +869,7 @@ tSynthLibWord nl3_filter_process_fixed(tNl3Filter * f, const tNl3FilterCoeffs * 
         case eNl3FilterBp6:       // notes §19: in floating point for now
             return synthlib_word(nl3_filter_process(f, c, synthlib_word_value(x)));
 
-        case eNl3FilterDistLp:     // notes §17: the stage in the instrument's arithmetic, the distortion as in floating point
+        case eNl3FilterDistLp:     // notes §17: the stage in fixed point, the distortion as in floating point
         {
             tSynthLibAcc o;
 

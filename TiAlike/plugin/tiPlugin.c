@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "synthlibHeadroom.h"
 #include "synthlibHardwareNotes.h"
@@ -50,6 +49,7 @@
 #include "tiVoices.h"
 #include "synthlibTap.h"
 #include "synthlibCtlPoints.h"
+#include "synthlibSynthParts.h"
 
 // touch /tmp/tialike-log, read /tmp/tialike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -624,17 +624,6 @@ static bool asleep(const tTiPlugin * t) {
     return t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate);
 }
 
-// notes §22
-static void count_quiet(tTiPlugin * t, const float * left, const float * right, uint32_t frames) {
-    float peak = 0.0f;
-
-    for (uint32_t i = 0; i < frames; i++) {
-        peak = fmaxf(peak, fmaxf(fabsf(left[i]), fabsf(right[i])));
-    }
-
-    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
-}
-
 // notes §25: the side-chain's next frames to the voices, at the engine's rate, while a sound hears them
 static void feed_input(tTiPlugin * t, uint32_t frames, uint32_t need) {
     const float * in[2] = {t->hostIn[0], t->hostIn[1]};
@@ -684,7 +673,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         feed_input(t, frames, frames);
         ti_voices_render(&t->voices, &t->sound, left, right, frames);
         render_tail(t, left, right, frames, t->hostRate);
-        count_quiet(t, left, right, frames);
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, left, right, frames);   // notes §22
         return;
     }
 
@@ -692,7 +681,7 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         uint32_t chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
         uint32_t need  = synthlib_resample_needed(&t->resampler, chunk);
 
-        need    = (need > ENGINE_FRAMES) ? ENGINE_FRAMES : need;
+        need        = (need > ENGINE_FRAMES) ? ENGINE_FRAMES : need;
         memset(t->engineL, 0, (size_t)need * sizeof(float));
         memset(t->engineR, 0, (size_t)need * sizeof(float));
         feed_input(t, chunk, need);
@@ -700,10 +689,10 @@ static void render_host(tTiPlugin * t, float * left, float * right, uint32_t fra
         render_tail(t, t->engineL, t->engineR, need, t->voices.rate);
         synthlib_resample_process(&t->resampler, t->engineL, left, chunk);
         synthlib_resample_process(&t->resamplerR, t->engineR, right, chunk);
-        count_quiet(t, left, right, chunk);
-        left   += chunk;
-        right  += chunk;
-        frames -= chunk;
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, left, right, chunk);   // notes §22
+        left       += chunk;
+        right      += chunk;
+        frames     -= chunk;
     }
 }
 
@@ -1250,13 +1239,6 @@ static bool preset_edited(tTiPlugin * t, void * user) {
 #ifndef SYNTHLIB_NO_EDITOR   // notes §18: the MPC build has no editor and no instrument link
 #define CLIP_HOLD_S    (1.5)
 
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 static const tTiPatchHost gPatchHost = {
     .sound     = {
         .load = ti_load_faded, .save = ti_save_patch, .storePreset = ti_store_preset,
@@ -1310,10 +1292,10 @@ static void hardware_link(tTiPlugin * t, void * user) {
                 (void)ti_hardware_send_byte(i, single[i]);
             }
         }
-    } else if ((now_seconds() - t->hwSentAt) >= LINK_SOUND_SECONDS) {
+    } else if ((synthlib_now_seconds() - t->hwSentAt) >= LINK_SOUND_SECONDS) {
         tHardwareResult r = ti_hardware_send_sound(single);
 
-        t->hwSentAt = now_seconds();
+        t->hwSentAt = synthlib_now_seconds();
         synthlib_log_line("Link: sound sent (result %d)", (int)r);
         sent        = (r == eHardwareSent);   // else again, until it is there
     } else {
@@ -1369,16 +1351,16 @@ static void ti_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&((tTiPlugin *)user)->clipped, false)) {
-        ((tTiPlugin *)user)->clipUntil = now_seconds() + CLIP_HOLD_S;
+        ((tTiPlugin *)user)->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    ti_draw_set_clip(now_seconds() < ((tTiPlugin *)user)->clipUntil);
+    ti_draw_set_clip(synthlib_now_seconds() < ((tTiPlugin *)user)->clipUntil);
     ti_draw_set_taps(&t->tapVoices, &t->tapOutput);
     ti_draw_set_link_busy(t->hwBusy);
     synthlib_panel_ui_set_effect(t->through.on, kTiParamHwEngine);
 
     // another instance's store shows within a second
-    if ((now_seconds() - t->presetsChecked) >= 1.0) {
-        t->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - t->presetsChecked) >= 1.0) {
+        t->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(ti_presets());
     }
     preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync

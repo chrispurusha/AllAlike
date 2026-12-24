@@ -1,12 +1,12 @@
 # prophVpmOsc.c / .h
 
 The VPM oscillator: OSC 1 whenever the OSC Set puts VPM in slot 1 (Sets 8 and 9: VPM+VPM, VPM+MOD), OSC 2 whenever
-it puts one in slot 2 (Sets 3, 6 and 8: Std+VPM, Comb+VPM, VPM+VPM). The fixed-point path is the instrument's
-arithmetic word for word; the floating-point path is the same algebra in doubles.
+it puts one in slot 2 (Sets 3, 6 and 8: Std+VPM, Comb+VPM, VPM+VPM). The fixed-point path matches the instrument; the
+floating-point path is the same algebra in doubles.
 
-## §1 The program
+## §1 The structure
 
-A modulator and a carrier, each a phase accumulator (a cycle is 2^32). A sample:
+A modulator and a carrier, each a running phase (a cycle is 2^32). A sample:
 
 - The three slow words - carrier level, modulator level and table shape - each move 1/128 of the way to their
   targets (§3).
@@ -18,14 +18,12 @@ A modulator and a carrier, each a phase accumulator (a cycle is 2^32). A sample:
   many table cycles fit in one carrier cycle, from 1.125 at 0 to 16 at 99.
 - The table: the input itself (Saw), its triangle (Tri), the sine of its triangle (Sin), or that sine times 256,
   saturated (Squ).
-- The sine is `x + x (a + b x^2 + c x^4)` of the triangle `x`, with a, b, c the instrument's three words - a
-  polynomial for sin(pi x / 2).
+- The sine is `x + x (a + b x^2 + c x^4)` of the triangle `x`, with a, b, c three constants - a polynomial for sin(pi x / 2).
 - The table's output is windowed by `1/2 + 2u(1 - |u|)`, `u` the reading point plus a half: one at the reading
   point's centre and zero at its ends, so the many table cycles end where they begin. Then times the carrier level.
 
-Checked against the instrument's own program on 523 traced samples (Sin into Sin), and the 16 pairs of waves against
-an exact interpreter of that program; the C fixed point equals that, sample for sample, over 92,000 samples covering
-every pair, the other oscillator, the extremes of every word.
+Checked against the instrument, sample for sample: 523 samples of Sin into Sin, and 92,000 covering the 16 pairs of
+waves, the other oscillator and the extremes of every word.
 
 ## §2 The words
 
@@ -38,7 +36,7 @@ every pair, the other oscillator, the extremes of every word.
   the modulator move two semitones a key, -99 holds it still.
 - The levels are 15-bit dial words (as the Comb's, 50 exactly a half); Table Shape is `0x09000000 + 60926 t`, `t` its
   15-bit dial value; Feedback is `v/99` of full scale.
-- Wave choices: the program picks its waves by address, the host writing the one chosen.
+- Wave choices pick one of the waves of §1.
 
 ## §3 The glides
 
@@ -55,7 +53,7 @@ five velocities and three intensities for each target.
 
 The selectors hold mod source numbers: an EG selector 1..6 (EG1..EG4, P.EG, A.EG), an LFO selector 7..10
 (LFO1..LFO4). Modulator Level's EG Int. KTrk adds to the EG Int by the key: `EG Int + k (key - 67) / 12`, held to
-+-99, pivot G4 as for the modulator's pitch tracking (read off the words at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
++-99, pivot G4 as for the modulator's pitch tracking (measured at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
 (prophCombOsc §9).
 
 ## §4a Int. KTrk
@@ -71,5 +69,5 @@ point differs from itself started one step of phase apart (13 dB).
 ## §6 The other oscillator, and the rate
 
 Modulator wave OSC is the other oscillator: OSC 1's modulator hears OSC 2's previous sample, OSC 2's hears OSC 1's
-sample of the same frame, as the program reads them. Like the Comb, VPM runs at the host's rate in both Anti-alias
+sample of the same frame, as on the instrument. Like the Comb, VPM runs at the host's rate in both Anti-alias
 modes, with the instrument's aliasing.

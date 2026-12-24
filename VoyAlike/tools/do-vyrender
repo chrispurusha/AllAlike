@@ -4,7 +4,7 @@ set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SL="${SYNTHLIB_DIR:-$HERE/../../SynthLib}"
 "$SL/do-build"
-clang -O2 -Wall -Wextra -Werror -DVY_NO_EDITOR -I"$HERE/src" -I"$HERE/plugin" -I"$SL/plugin" -I"$SL/src" \
+clang -O2 -Wall -Wextra -Werror -Wno-unused-function -DVY_NO_EDITOR -I"$HERE/src" -I"$HERE/plugin" -I"$HERE/../Shared" -I"$SL/plugin" -I"$SL/src" \
       -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include" \
-      "$HERE/tools/vyrender.c" "$HERE"/plugin/vy{Plugin,Params,Patch,Voyager,Hardware}.c "$HERE"/src/*.c \
+      "$HERE/tools/vyrender.c" "$HERE"/plugin/vy{Plugin,Params,Patch,Voyager,Hardware}.c "$HERE"/src/*.c "$HERE"/../Shared/pv{Dco,Dump}.c \
       "$SL/build/libSynthLib.a" -lc++ -lz -lbz2 "$SL/build/libfreetype.a" -framework CoreFoundation -framework CoreAudio -framework CoreMIDI -framework Cocoa -framework Metal -framework QuartzCore -o "$HERE/tools/vyrender"

@@ -21,7 +21,7 @@
 
 #include "synthlibPlugin.h"
 #include "z1Draw.h"
-#include "z1Effects.h"
+#include "../../Shared/pzEffects.h"
 #include "z1Voices.h"
 
 // The ids are what host projects save; few users yet, so a new one goes where it belongs (owner 2026-11-17)
@@ -170,12 +170,12 @@ enum {
     kZ1ParamFm13,           // z1Voices notes §18: Osc 1 frequency-modulates Osc 3, at the 1x3 level
     kZ1ParamFm23,           // Osc 2 does
     kZ1ParamFmNoise,        // the noise does, at the noise level
-    kZ1ParamAmpSustainRate, // z1Envelope notes §8
+    kZ1ParamAmpSustainRate, // pzEnvelope notes §8
     kZ1ParamEnv2SustainTime,
     kZ1ParamEnv2SustainRate,
     kZ1ParamEnv3SustainTime,
     kZ1ParamEnv3SustainRate,
-    kZ1ParamOneShot,          // z1Envelope notes §9
+    kZ1ParamOneShot,          // pzEnvelope notes §9
     kZ1ParamOscsBypass,       // z1Voices notes §20
     kZ1ParamRing13WheelLevel, // z1Voices notes §19: the mixer levels' own routes
     kZ1ParamRing23WheelLevel,
@@ -204,7 +204,7 @@ enum {
     kZ1ParamRing13Lfo2Level,
     kZ1ParamRing23Lfo2Level,
     kZ1ParamNoiseLfo2Level,
-    kZ1ParamArithmetic,     // filter notes §8: the instrument's fixed point or floating point
+    kZ1ParamArithmetic,     // filter notes §8: fixed or floating point
     kZ1ParamAmpStart,       // envelope notes §10: the amp EG's levels and segments
     kZ1ParamAmpAttackLevel,
     kZ1ParamAmpBreak,
@@ -413,7 +413,7 @@ extern const tZ1Page  gZ1Pages[];
 extern const uint32_t gZ1PageCount;
 
 // The effects as the engine takes them, from normalised parameters
-tZ1EffectsSound z1_effects_sound(const double * values, double tempo);
+tPzEffectsSound z1_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void z1_controls_sound(const double * values, tZ1Sound * sound);

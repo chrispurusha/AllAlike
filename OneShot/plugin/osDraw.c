@@ -25,6 +25,7 @@
 #include <strings.h>
 
 #include "osDraw.h"
+#include "sampleFolder.h"
 #include "osPreset.h"
 
 #include "synthlibUpdate.h"
@@ -86,7 +87,6 @@
 #define WAVE_H                 (130.0)
 #define PAGE_Y                 (WAVE_Y + WAVE_H + 20.0)
 #define CONTROL_W              (50.0)      // twelve controls across the first row
-#define MAX_FOLDER_FILES       (4096)
 #define START_COLOUR           {0.95, 0.80, 0.25}
 #define PROTECT_COLOUR         {0.80, 0.55, 0.85}
 #define PLAYHEAD_COLOUR        {0.95, 0.95, 0.95}
@@ -149,11 +149,6 @@ static void face(const void * id, tRectangle outer, const char * text, tRgb colo
     set_rgb_colour(textColour);
     render_text(mainArea, (tRectangle){{inner.coord.x + DRAW_BUTTON_MARGIN + 2.0, inner.coord.y + DRAW_BUTTON_MARGIN + ((inner.size.h - h) / 2.0)}, {0.0, h}}, text);
 }
-
-// notes §2: the folder of the sample shown, listed again only when the folder changes
-static char   gFolder[2048];
-static char * gFolderFiles[MAX_FOLDER_FILES];
-static int    gFolderCount;
 
 int os_draw_layer(void) {
     return gLayer;
@@ -241,14 +236,6 @@ void os_draw_set_user(void * user) {
     }
 }
 
-// The last / or \ in a path - a Windows path may have either (osDraw notes §17)
-static char * last_separator(const char * path) {
-    const char * a = strrchr(path, '/');
-    const char * b = strrchr(path, '\\');
-
-    return (char *)((a == NULL) ? b : ((b == NULL) ? a : ((a > b) ? a : b)));
-}
-
 static bool have_host(void) {
     return (gHost != NULL) && (gUser != NULL);
 }
@@ -311,7 +298,7 @@ static void on_clear_confirmed(bool confirmed) {
 static void on_init_confirmed(bool confirmed) {
     if (confirmed && have_host() && (gHost->init != NULL)) {
         gHost->init(gUser);
-        char * slash = last_separator(gPresetPath);   // named Init, in the same folder, so < Preset / Preset > still step from there
+        char * slash = path_last_separator(gPresetPath);   // named Init, in the same folder, so < Preset / Preset > still step from there
 
         if (slash != NULL) {
             snprintf(slash + 1, sizeof(gPresetPath) - (size_t)(slash + 1 - gPresetPath), "Init");
@@ -340,15 +327,13 @@ static void remember_preset_folder(const char * path) {
     char   folder[2048];
 
     snprintf(folder, sizeof(folder), "%s", path);
-    char * slash = last_separator(folder);
+    char * slash = path_last_separator(folder);
 
     if (slash != NULL) {
         *slash = '\0';
         os_set_preset_folder(folder);
     }
 }
-
-static int compare_names(const void * a, const void * b);
 
 // notes §22: the previous or next preset in the folder of the one last loaded, wrapping; the browser when there is none
 static void on_preset_chosen(const char * path);
@@ -357,7 +342,7 @@ void os_draw_step_preset(int direction) {
     static char *   names[MAX_PRESETS];
     int             count = 0, at = -1;
     char            folder[2048];
-    const char *    slash = last_separator(gPresetPath);
+    const char *    slash = path_last_separator(gPresetPath);
 
     if (slash == NULL) {
         os_draw_load_preset();
@@ -382,7 +367,7 @@ void os_draw_step_preset(int direction) {
         }
     }
     closedir(dir);
-    qsort(names, (size_t)count, sizeof(names[0]), compare_names);
+    qsort(names, (size_t)count, sizeof(names[0]), path_compare);
 
     for (int i = 0; i < count; i++) {
         at = (strcmp(names[i], slash + 1) == 0) ? i : at;
@@ -418,7 +403,7 @@ static void on_preset_saving(const char * path) {
     store_preset_path();
 
     if (!gHost->savePreset(gUser, named, error, sizeof(error))) {
-        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(named) ? last_separator(named) + 1 : named, error);
+        snprintf(message, sizeof(message), "%s\n\n%s", path_last_separator(named) ? path_last_separator(named) + 1 : named, error);
         show_alert("Save Preset", message);
     }
 }
@@ -443,7 +428,7 @@ static void on_preset_chosen(const char * path) {
     }
 
     if (!loaded || (error[0] != '\0')) {   // read, but a sample it names is missing: say which
-        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(path) ? last_separator(path) + 1 : path, error);
+        snprintf(message, sizeof(message), "%s\n\n%s", path_last_separator(path) ? path_last_separator(path) + 1 : path, error);
         show_alert("Load Preset", message);
     }
 }
@@ -491,7 +476,7 @@ static bool load(const char * path, bool reportFailure) {
     }
 
     if (reportFailure) {
-        snprintf(message, sizeof(message), "%s\n\n%s", last_separator(path) ? last_separator(path) + 1 : path, error);
+        snprintf(message, sizeof(message), "%s\n\n%s", path_last_separator(path) ? path_last_separator(path) + 1 : path, error);
         show_alert("Load Sample", message);
     }
     return false;
@@ -507,7 +492,7 @@ static const char * browser_start(void) {
     static char folder[2048];
 
     snprintf(folder, sizeof(folder), "%s", current_path());
-    char *      slash = last_separator(folder);
+    char *      slash = path_last_separator(folder);
 
     if (slash != NULL) {
         *slash = '\0';
@@ -527,67 +512,12 @@ void os_draw_open_sample(void) {
     open_file_browser_read(on_file_chosen);
 }
 
-static int compare_names(const void * a, const void * b) {
-    return strcasecmp(*(char *const *)a, *(char *const *)b);
-}
-
-static void list_folder(const char * folder) {
-    DIR *           dir;
-    struct dirent * entry;
-
-    if (strcmp(folder, gFolder) == 0) {
-        return;
-    }
-
-    for (int i = 0; i < gFolderCount; i++) {
-        free(gFolderFiles[i]);
-    }
-
-    gFolderCount = 0;
-    snprintf(gFolder, sizeof(gFolder), "%s", folder);
-    dir          = opendir(folder);
-
-    if (dir == NULL) {
-        return;
-    }
-
-    while (((entry = readdir(dir)) != NULL) && (gFolderCount < MAX_FOLDER_FILES)) {
-        if (sampler_sample_is_audio_file(entry->d_name)) {
-            gFolderFiles[gFolderCount] = strdup(entry->d_name);
-            gFolderCount              += (gFolderFiles[gFolderCount] != NULL) ? 1 : 0;
-        }
-    }
-    closedir(dir);
-    qsort(gFolderFiles, (size_t)gFolderCount, sizeof(gFolderFiles[0]), compare_names);
-}
-
-// The current sample's folder, listed, and its place there (-1 when not found)
-static int place_in_folder(void) {
-    char         folder[2048];
-    const char * path  = current_path();
-    const char * slash = last_separator(path);
-
-    if (slash == NULL) {
-        return -1;
-    }
-    snprintf(folder, sizeof(folder), "%.*s", (int)(slash - path), path);
-    list_folder(folder);
-
-    for (int i = 0; i < gFolderCount; i++) {
-        if (strcmp(gFolderFiles[i], slash + 1) == 0) {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
 // notes §2: wraps, and passes over a file that will not load
 void os_draw_step_sample(int direction) {
-    int  at = place_in_folder();
+    int  at = sample_folder_place(current_path());
     char path[4200];
 
-    if (gFolderCount == 0) {
+    if (sample_folder_count() == 0) {
         os_draw_open_sample();
         return;
     }
@@ -596,9 +526,9 @@ void os_draw_step_sample(int direction) {
         at = (direction > 0) ? -1 : 0;
     }
 
-    for (int tries = 0; tries < gFolderCount; tries++) {
-        at = (((at + direction) % gFolderCount) + gFolderCount) % gFolderCount;
-        snprintf(path, sizeof(path), "%s/%s", gFolder, gFolderFiles[at]);
+    for (int tries = 0; tries < sample_folder_count(); tries++) {
+        at = (((at + direction) % sample_folder_count()) + sample_folder_count()) % sample_folder_count();
+        sample_folder_file(at, path, sizeof(path));
 
         if (load(path, false)) {
             return;
@@ -630,7 +560,7 @@ static void draw_tabs(void) {
 
     for (int i = 0; i < OS_LAYERS; i++) {
         const char * path   = have_host() ? gHost->path(gUser, i) : "";
-        const char * base   = last_separator(path);
+        const char * base   = path_last_separator(path);
         bool         full   = (lround(layer_values(i)[kOsParamLowKey] * 127.0) == 0) && (lround(layer_values(i)[kOsParamHighKey] * 127.0) == 127);
         char         keys[32] = "", low[8], high[8], text[600];
 
@@ -708,7 +638,7 @@ static tRectangle bar_rect(double x, double y, double w) {
 // notes §29: the top row - the preset's Prev / Next / Load and name, Play and Auto-play, the levels
 static void draw_preset_bar(void) {
     char         preset[600];
-    const char * presetBase = last_separator(gPresetPath);
+    const char * presetBase = path_last_separator(gPresetPath);
 
     gPresetPrevRect = bar_rect(BAR_X, TITLE_Y + 2.0, STEP_W);
     gPresetNextRect = bar_rect(BAR_X + STEP_W + BAR_GAP, TITLE_Y + 2.0, STEP_W);
@@ -740,8 +670,8 @@ static void draw_sample_bar(void) {
     char         label[600];
     char         place[32] = "";
     const char * path      = current_path();
-    const char * base      = last_separator(path);
-    int          at        = place_in_folder();
+    const char * base      = path_last_separator(path);
+    int          at        = sample_folder_place(current_path());
     double       x         = BAR_X + (2.0 * (STEP_W + BAR_GAP)) + LOAD_W + BAR_GAP;
 
     set_rgb_colour((tRgb)RGB_GREY_7);
@@ -799,7 +729,7 @@ static void draw_sample_bar(void) {
     }
 
     if (at >= 0) {
-        snprintf(place, sizeof(place), "  %d/%d", at + 1, gFolderCount);
+        snprintf(place, sizeof(place), "  %d/%d", at + 1, sample_folder_count());
     }
     snprintf(label, sizeof(label), "%s", base + 1);
     fit_text(label, 11.0, room - get_text_width(place, 11.0, eNoCache));
@@ -1129,7 +1059,7 @@ static void on_wave_chosen(const char * path) {
 
 static void draw_wave_heading(const tSynthLibSection * section, double x, double y) {
     const char * path = have_host() ? gHost->wavePath(gUser, gLayer) : "";
-    const char * base = last_separator(path);
+    const char * base = path_last_separator(path);
     char         name[600];
 
     gWaveFileRect = (tRectangle){{

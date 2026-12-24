@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Comb Filter oscillator, in the instrument's fixed point and in floating point.
+ * ProphAlike - the Comb Filter oscillator, in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -69,14 +69,14 @@ typedef struct {
 // modulators, each a 15-bit signed value (32767 is full)
 tProphCombOscWords proph_comb_osc_words(const tProphCombOscSound * sound, double increment, int32_t egValue, int32_t sourceValue);
 
-// notes §1: one sample, -1..1, in the instrument's arithmetic or in floating point
+// notes §1: one sample, -1..1, in fixed or in floating point
 double proph_comb_osc_fixed(tProphCombOsc * o, const tProphCombOscWords * w);
 double proph_comb_osc_float(tProphCombOsc * o, const tProphCombOscWords * w);
 
 // clears the delay lines; the next sample starts the glides at their targets
 void proph_comb_osc_reset(tProphCombOsc * o);
 
-// notes §7: run the comb on the program's rest words, as the instrument's runs between notes
+// notes §7: run the comb on the program's rest settings, as the instrument's runs between notes
 void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint, uint32_t * budget);
 
 // voices notes §49: Osc Reset - the input wave's phase to where a primed comb leaves it; the lines ring on

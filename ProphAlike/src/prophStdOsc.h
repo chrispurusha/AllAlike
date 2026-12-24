@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Standard oscillator (saw and pulse), in the instrument's fixed point and in floating point.
+ * ProphAlike - the Standard oscillator (saw and pulse), in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -54,7 +54,7 @@ tProphStdOscWords proph_std_osc_words(const tProphStdOscSound * sound, double in
 // notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
 void proph_std_osc_glide(tProphStdOsc * o, const tProphStdOscWords * w);
 
-// notes §1: one sample, -1..1, in the instrument's arithmetic or in floating point
+// notes §1: one sample, -1..1, in fixed or in floating point
 double proph_std_osc_fixed(tProphStdOsc * o, const tProphStdOscWords * w);
 double proph_std_osc_float(tProphStdOsc * o, const tProphStdOscWords * w);
 

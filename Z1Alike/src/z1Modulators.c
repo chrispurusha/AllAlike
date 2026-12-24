@@ -106,7 +106,7 @@ static const uint16_t kFadeStep[100] = {
     27,      27,   26, 26
 };
 
-#define LFO_TICK_MS    (4.096)               // notes §3: the Z1 ticks every 4.096 ms
+#define LFO_TICK_MS      (4.096)   // notes §3: the Z1 ticks every 4.096 ms
 
 #define Z1_EG_TICK_MS    (4.096)   // notes §2a: the instrument's EG tick
 
@@ -283,7 +283,7 @@ static uint16_t cube(uint16_t u) {
     return (uint16_t)((h * u) >> 16);
 }
 
-// notes §4: the instrument's random register, a bit a step
+// notes §4: the random register, a bit a step
 uint16_t z1_mod_random(uint16_t r) {
     uint32_t bit = ((r >> 15) ^ (r >> 11) ^ (r >> 8) ^ (r >> 2)) & 1u;
 
@@ -441,7 +441,7 @@ static int16_t wave(uint32_t w, uint16_t phase, uint16_t previous, uint16_t * r)
     }
 }
 
-// notes §6: an intensity -99..99 as the instrument's word, 50 exactly a half
+// notes §6: an intensity -99..99 in 16 bits, 50 exactly a half
 int32_t z1_mod_word(double v) {
     long o = lround(fmin(99.0, fmax(-99.0, v)));
 
@@ -482,9 +482,9 @@ static void fade_tick(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound) {
 
 void z1_mod_lfo_sync(tZ1ModLfo * lfo) {
     lfo->startPhase = (uint16_t)(((uint32_t)lfo->startPhase + lfo->random) * 25173u + 13849u);   // notes §4a
-    lfo->previous = 0x8000u;
-    lfo->phase    = 0;
-    lfo->ticks    = 0.0;
+    lfo->previous   = 0x8000u;
+    lfo->phase      = 0;
+    lfo->ticks      = 0.0;
 }
 
 void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t seed) {
@@ -493,7 +493,7 @@ void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t se
     make_sine();
 
     if (lfo->random == 0) {
-        lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: the instrument's register is never cleared
+        lfo->random = (uint16_t)((seed >> 8) | 1u);   // notes §4: never cleared
     }
 
     if (sound->keySync == 2) {   // notes §12: by Voice

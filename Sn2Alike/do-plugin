@@ -10,16 +10,14 @@ MORE_AUDIO_UNITS=("aufx|Sn2x|Chris Purusha: Sn2Alike FX|Sn2Alike FX - edits the 
 
 SOURCES=(
     "$HERE/src/sn2Osc.c"
-    "$HERE/src/sn2Edge.c"
+    "$HERE/../Shared/edgeCurve.c"
     "$HERE/src/sn2Effects.c"
     "$HERE/src/sn2Envelope.c"
     "$HERE/src/sn2Filter.c"
     "$HERE/src/sn2Voices.c"
     "$HERE/src/sn2Arp.c"
     "$HERE/src/sn2ArpPatterns.c"
-    "$HERE/src/sn2Twin.c"
-    "$HERE/src/sn2TwinCode.c"
-    "$HERE/src/sn2TwinWords.c"
+    "$HERE/src/sn2Laws.c"
     "$HERE/plugin/sn2Params.c"
     "$HERE/plugin/sn2Patch.c"
     "$HERE/plugin/sn2Draw.c"

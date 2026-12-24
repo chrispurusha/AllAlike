@@ -71,7 +71,7 @@ At Soften 127 noise is the difference of successive white samples, rising 6 dB a
 ## 12. Glide
 A constant rate, as the instrument's manual says: a straight line in semitones, so a wider interval takes longer.
 Rate 0 is no glide; Rate 1 is about 580 semitones a second, 32 about 255, 64 about 98, 96 about 36 and 127 about 1.9 -
-measured on the instrument's arithmetic at all 127 settings (2026-11-20: a legato C3 to C6, every write of Osc 1's
+measured on the instrument at all 127 settings (2026-11-20: a legato C3 to C6, every step of Osc 1's
 pitch word logged; the pitch moves in equal steps about every 4.3 ms, alternating single and double), smoothed by at
 most 3% and held as a table, since no closed form fits both ends (low down it falls about a third every 16 steps; the
 top 15 settings fall in a straight line towards zero). Glide Mode: 0 Off, 1 On, 2 Auto - Auto glides only over a held
@@ -101,14 +101,15 @@ new note after all keys are up glides from whatever pitch was last sounding - No
 legato. So a glide starts from the pitch the voice had reached.
 In poly (Mono off) there is no glide from note to note, Legato on or off (instrument, by ear, 2026-11-17), although the
 manual describes each voice gliding from its own last note. The fixed-interval glide types are untouched in poly; not
-checked on the instrument. The instrument's own arithmetic does glide each poly voice from its own last pitch with Glide
+checked on the instrument. The instrument itself does glide each poly voice from its own last pitch with Glide
 On (2026-12-22), so the ear and the code disagree: to be heard again on the instrument. Poly Legato glides (§55).
 
 ## 19. Arithmetic and the filter's level
-The Arithmetic parameter chooses, per instance, between the instrument's fixed-point arithmetic and floating point for
+The Arithmetic parameter chooses, per instance, between fixed-point arithmetic, matching the instrument, and floating
+point for
 the stages built both ways (so far the filter, `nl3Filter.md` §3). It is an instance setting, not part of a sound.
 The filter leaves a quarter of its input at DC on every mode, as the instrument's does. The oscillator mix reaches the
-filter at 2/3 of itself (DRIVE_IN x FILTER_IN): traced in the reference (2026-11-21), the filter's input for a
+filter at 2/3 of itself (DRIVE_IN x FILTER_IN): checked on the reference (2026-11-21), the filter's input for a
 full-level saw at Init peaks at 1/3, and the ratio to ours was the same for saw and square (x2.68 when ours took the
 mix at 1/4) and held across Osc Mix 0, 64 and 127 (x2.60-2.67) - a scale, not a shape. The output is scaled by
 1.5 = 4 x (1/4) / (2/3), so the level heard is unchanged; what changes is how hard the level-dependent parts work: the
@@ -291,8 +292,8 @@ to 3.5 dB quiet against the instrument (owner, 2026-11-16).
 
 ## 37. LFO Env mode
 Env/KB Sync 1 is Env, 2 KB Sync (the manual: Shift + Waveform once for single-cycle, twice for keyboard sync). Both
-restart the LFO on a key; Env then runs one cycle and holds where the cycle ends, as an envelope. Seen on the
-instrument's arithmetic with 1:15 Open Air (LFO 2, Saw, inverted, Amount 41, to Filter 1, 2026-11-20): Filter 1's
+restart the LFO on a key; Env then runs one cycle and holds where the cycle ends, as an envelope. Seen on the instrument
+with 1:15 Open Air (LFO 2, Saw, inverted, Amount 41, to Filter 1, 2026-11-20): Filter 1's
 cutoff rises steadily in semitones from the note, about 10.5 a second, then stays put from about 3.8 s - where ours
 looped, dropping back each cycle. Ours takes 4.2 s for the same rise (Rate 27, 0.237 Hz), about 8% longer: the rate
 law at Rate 27, or where Env mode's cycle starts, is still to check.
@@ -301,7 +302,7 @@ law at Rate 27, or where Env mode's cycle starts, is still to check.
 Osc 2 goes round the filter and is added to its output; with Noise3 on, the noise goes through the filter alone and
 both oscillators go round it (the manual's rule). Osc Mod then works on Osc 1 alone when Osc 2 is bypassed, as the
 instrument's code leaves Osc 2 out of what it hands Osc Mod. What goes round is added at a quarter of the filter's
-word, after the filter's own output (filter notes §3) - checked against the instrument's arithmetic (2026-11-20):
+word, after the filter's own output (filter notes §3) - checked against the instrument (2026-11-20):
 a sine on Osc 2 with Bypass on and the filter closed comes out at the level of the same sine through the open filter
 with Bypass off, on both (0.0 dB).
 
@@ -318,12 +319,12 @@ wave and keeps it one way: the modulation still runs from 0 to the Amount, the w
 ones (pitch, Osc Mix) flipping and negating are the same. Found by blame on 1:15 Open Air (2026-11-20; LFO 2, an
 inverted Saw in Env mode, Amount 41, to Filter 1): on the instrument the cutoff rises from the knob to about +39 and
 holds; Invert as a negative amount had it start 41 semitones below the knob instead - the filter far more closed and
-9-13 dB quiet against the instrument's arithmetic. With the wave flipped the blame score fell from 11.5 to 2.7. Mod Env
+9-13 dB quiet against the instrument. With the wave flipped the blame score fell from 11.5 to 2.7. Mod Env
 Invert is still a negative amount - to check the same way.
 
 ## 41. Mod Env AR measured from the top
 In AR mode the Mod Env reaches the both-ways destinations (pitch, Osc Mix) as Amount x (level - 1): nothing while the key is held at the top,
-the destination bent below on the way up and again on release. Seen on the instrument's arithmetic with 1:14 ElecGit
+the destination bent below on the way up and again on release. Seen on the instrument with 1:14 ElecGit
 (2026-11-20; Mod Env AR, Attack 33, Amount 63, to Osc 1's pitch): Osc 1 starts about 13 semitones under the note,
 reaches it as the attack ends, holds in tune, and falls away on release; in AD mode the same settings rise 14
 semitones over the note and decay back. Ours held +15 semitones for the whole note. Blame score 19.2 -> 14.3.
@@ -341,7 +342,7 @@ without Invert, of opposite sign - where ours swung +-1.07 and held at the far e
 ## 43. Envelope Invert
 The Filter Env's and Mod Env's Invert work as the LFO's (§40): on a one-way destination (filter, Shape, Osc Mod, LFO 1
 Amount) the shape is flipped and still one way - Amount x (1 - level) - and on pitch and Osc Mix it is a sign. Seen on
-the instrument's arithmetic (2026-11-20, Filter Env and Mod Env to the filter, Amount 64, decay 60, sustain 0): the
+the instrument (2026-11-20, Filter Env and Mod Env to the filter, Amount 64, decay 60, sustain 0): the
 cutoff starts near the knob and rises to knob + 64, where Invert as a negative amount had it dip below and come back.
 
 From round 2 until 2026-11-21 Invert was applied twice on the both-ways destinations - as a sign in the Mod Env's
@@ -353,7 +354,7 @@ the owner heard with one tone out of tune: blame 11.8 -> 4.9.
 ## 44. Noise3
 The noise that takes Osc 2's place in the mix: the generator's words (osc notes §15), each averaged with the one before
 - nearly white, 2 dB down at 6-9 kHz and 4 dB at 9-13 kHz - 6.1 dB under a saw at the same Osc Mix. Measured against
-the instrument's arithmetic (2026-11-20): half-octave bands within about 0.5 dB, the level matched. The first version
+the instrument (2026-11-20): half-octave bands within about 0.5 dB, the level matched. The first version
 was a low-passed placeholder from the Sn2Alike skeleton, 15 dB quiet. Blame on 1:17 Icisematta: 21.8 -> 8.7 (then 1.6
 with the multi modes, filter notes §20).
 
@@ -383,7 +384,7 @@ programs with chords wrong: the odd counts were the sign of the first interval.)
 - **Level.** Every note of a chord plays at the count's level: 1, 0.7579, 0.6444, 0.5743, 0.5253, 0.4884, 0.4592,
   0.4353 ... A voice taken over in Poly Legato (§55) plays at full level instead. The change glides over a few ms here.
 - In Mono the chord's notes sit on the first voices, one each, and move together.
-Checked against the instrument's arithmetic: detune within 0.1 cent for 3, 5 and 8 equal notes at Detune 0-127, levels
+Checked against the instrument: detune within 0.1 cent for 3, 5 and 8 equal notes at Detune 0-127, levels
 within 0.1 dB, notes and timing in Poly, Mono and Poly Legato.
 
 ## 48. Releasing every note
@@ -423,7 +424,7 @@ The keys down are kept with the time each was pressed, and the last velocity.
   only remembered. Letting go of the sounding key goes back to the highest / lowest left only if that key was itself
   pressed within the last 73 ms (300 ticks of 1/4096 s) - a chord not struck quite together. Otherwise the note ends,
   although keys are held.
-A legato change takes the new velocity too, envelopes running on. Each case was played on the instrument's arithmetic
+A legato change takes the new velocity too, envelopes running on. Each case was played on the instrument
 and here: the same notes at the same times.
 
 ## 55. Poly Legato (instrument, 2026-12-22)

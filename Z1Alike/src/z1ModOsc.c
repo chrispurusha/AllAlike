@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the MOD oscillator (Ring, Cross, Sync), in the instrument's fixed point and in floating point.
+ * Z1Alike - the MOD oscillator (Ring, Cross, Sync), in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -102,7 +102,7 @@ tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * s, double increment, doub
     return w;
 }
 
-// ---- the instrument's arithmetic - notes §1 ------------------------------------------------------------------------
+// ---- fixed point - notes §1 -------------------------------------------------------------------------------------
 
 static int64_t wrap52(int64_t m) {
     return (int64_t)((uint64_t)m << 12) >> 12;
@@ -120,7 +120,7 @@ static int64_t times(int32_t c, int32_t a) {
     return wrap52(((int64_t)c * (int32_t)((uint32_t)a & 0xFFFFFF00u)) >> 15);
 }
 
-static int64_t read_out(int64_t m, int shift) {   // the accumulator shifted up and saturated
+static int64_t read_out(int64_t m, int shift) {   // a sum shifted up and saturated
     int64_t before = (shift == 0) ? 0xF800000000000 : ((shift == 2) ? 0xFE00000000000 : 0xFF80000000000);
     int64_t u      = wrap52(m) & M52;
     int64_t r      = wrap52(m) * ((int64_t)1 << shift);

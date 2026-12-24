@@ -1,4 +1,4 @@
-// Build: clang -O2 -Isrc tools/osFxTest.c src/osFx.c -o /tmp/osFxTest
+// Build: clang -O2 -Isrc -I../Shared tools/osFxTest.c src/osFx.c ../Shared/kaiserHalf.c -o /tmp/osFxTest
 // Checks the per-layer effects (osFx notes): Low Cut and High Cut are -3 dB at their cutoff and fall 12 or 24 dB an
 // octave beyond it; each saturation mode bends a sine into harmonics, and the antiderivative keeps what folds back
 // down - a 5 kHz tone driven hard at 48 kHz - at least 4 dB under the same curve applied sample by sample (osFx notes §4 has the figures).

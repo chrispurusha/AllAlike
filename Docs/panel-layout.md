@@ -70,7 +70,7 @@ The last tab. Its sections, in this order:
    | Voices | 1-32 (or the plug-in's most) | how many voices the instance plays |
    | Same Note | STACK / PIANO | a key struck again: a new voice beside the last, or its own voice back (Sn2Alike adds PROGRAM between them, its default: as the program says) |
    | Anti-alias | OFF / ON | ON, the default, clean oscillators; OFF the instrument's own aliasing |
-   | Maths | FLOAT / FIXED | where the instrument's fixed-point arithmetic is built |
+   | Maths | FLOAT / FIXED | where a fixed-point version is built |
    | Headroom | a dial: 0, -3, -6, -9, -12, -18, -24, -30 DB | -6 DB, the default; 0 DB at the instrument's level, to compare directly (a -6 / 0 DB switch 2026-12-02, a dial 2026-12-13) |
    | Pressure | CHANNEL / POLY / MPE | what a sound's pressure reads: one for all notes (the default), each key's polyphonic pressure, or each MPE note's own channel (pressure and bend) - TiAlike so far (2026-12-08) |
    | Aftertouch | OFF / ON | ON, the default, as the instrument; OFF ignores every pressure, for controllers whose pads press at a touch (the MPC) - only in a plug-in that takes pressure: TiAlike, Pulse2Alike, Nl3Alike (2026-12-08) |

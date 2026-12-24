@@ -16,12 +16,10 @@
  */
 // Notes: Docs/code-notes/p2Plugin.md - "// notes §k" refers there.
 
-#include <ctype.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 #include <string.h>
 
 #include "synthlibHeadroom.h"
@@ -33,9 +31,11 @@
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibSynthParts.h"
 #include "synthlibDeclick.h"
 #include "synthlibCcIn.h"
 #include "p2Dco.h"
+#include "pvDump.h"
 #include "p2Drive.h"
 #include "p2Arp.h"
 #include "p2Filter.h"
@@ -480,7 +480,7 @@ static void update_dcos(tP2Plugin * p) {
     p2_dco_set(&p->dco[1], osc_pitch(p, note, kP2ParamOsc2Semitone, kP2ParamOsc2Detune), width_from_dial(p, kP2ParamOsc2Width, eModPulseWidth2),
                (shape2 >= SHAPE_X3PWM) ? eP2ShapePulse : dco_shape(shape2), rate);
     // osc 3: SQR is an exact square (p2Dco notes §4); SAW and TRI as the others
-    p2_dco_set(&p->dco[2], osc_pitch(p, note, kP2ParamOsc3Semitone, kP2ParamOsc3Detune), P2_WIDTH_SQUARE,
+    p2_dco_set(&p->dco[2], osc_pitch(p, note, kP2ParamOsc3Semitone, kP2ParamOsc3Detune), PV_WIDTH_SQUARE,
                (shape3 == 0) ? eP2ShapePulse : dco_shape(shape3), rate);
     set_unison(p);
 }
@@ -2593,43 +2593,6 @@ static double values_plain(const double * values, uint32_t id) {
     return gP2Params[id].plainMin + (values[id] * (gP2Params[id].plainMax - gP2Params[id].plainMin));
 }
 
-static bool db_text(double gain, char * out, size_t len) {
-    if (gain <= 0.0) {
-        snprintf(out, len, "-inf dB");
-    } else {
-        double db = 20.0 * log10(gain);
-
-        snprintf(out, len, "%.1f dB", (fabs(db) < 0.05) ? 0.0 : db);
-    }
-    return true;
-}
-
-static bool ms_text(double ms, char * out, size_t len) {
-    if (ms < 10.0) {
-        snprintf(out, len, "%.1f ms", ms);
-    } else if (ms < 999.5) {
-        snprintf(out, len, "%.0f ms", ms);
-    } else {
-        snprintf(out, len, (ms < 9995.0) ? "%.2f s" : "%.1f s", ms / 1000.0);
-    }
-    return true;
-}
-
-static bool hz_text(double hz, char * out, size_t len) {
-    if (hz < 0.01) {
-        snprintf(out, len, "%.4f Hz", hz);
-    } else if (hz < 1.0) {
-        snprintf(out, len, "%.3f Hz", hz);
-    } else if (hz < 100.0) {
-        snprintf(out, len, "%.2f Hz", hz);
-    } else if (hz < 999.5) {
-        snprintf(out, len, "%.0f Hz", hz);
-    } else {
-        snprintf(out, len, "%.2f kHz", hz / 1000.0);
-    }
-    return true;
-}
-
 // a cycle's length: bars above one, else a note value (a third of the next one up is its triplet, 3/2 its dotted)
 static bool beats_text(double beats, char * out, size_t len) {
     double whole = beats / 4.0;
@@ -2652,13 +2615,6 @@ static bool beats_text(double beats, char * out, size_t len) {
     return true;
 }
 
-static bool signed_text(double value, int places, const char * unit, char * out, size_t len) {
-    bool none = fabs(value) < (0.5 * pow(10.0, -places));
-
-    snprintf(out, len, none ? "%.*f %s" : "%+.*f %s", places, none ? 0.0 : value, unit);
-    return true;
-}
-
 // The VCA's level for an envelope x volume, against its level at full (notes §15)
 static double vca_db_gain(double x) {
     return p2_vca_gain(x) / p2_vca_gain(1.0);
@@ -2671,55 +2627,55 @@ static bool p2_param_units(uint32_t id, const double * values, char * out, size_
         case kP2ParamOsc1Semitone:
         case kP2ParamOsc2Semitone:
         case kP2ParamOsc3Semitone:
-            return signed_text(dial, 0, "st", out, len);
+            return synthlib_signed_text(dial, 0, "st", out, len);
 
         case kP2ParamOsc1Detune:
         case kP2ParamOsc2Detune:
         case kP2ParamOsc3Detune:      // notes §9: 1/256 semitone units, DETUNE_PITCH_PER_STEP a step
-            return signed_text((dial - 64.0) * DETUNE_PITCH_PER_STEP * 100.0 / 256.0, 1, "ct", out, len);
+            return synthlib_signed_text((dial - 64.0) * DETUNE_PITCH_PER_STEP * 100.0 / 256.0, 1, "ct", out, len);
 
         case kP2ParamUnisonDetune:    // notes §21: between neighbouring copies
             snprintf(out, len, "%.1f ct", dial * UNISON_SPACING * 100.0 / 256.0);
             return true;
 
         case kP2ParamCutoff:
-            return hz_text(p2_filter_oscillation_hz(dial), out, len);
+            return synthlib_hz_text(p2_filter_oscillation_hz(dial), out, len);
 
         case kP2ParamEnvFAttack:
         case kP2ParamEnvAAttack:
-            return ms_text(1000.0 * p2_env_attack_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * p2_env_attack_seconds(dial), out, len);
 
         case kP2ParamEnvFDecay:
         case kP2ParamEnvFRelease:
         case kP2ParamEnvADecay:
         case kP2ParamEnvARelease:
-            return ms_text(1000.0 * p2_env_decay_seconds(dial), out, len);
+            return synthlib_ms_text(1000.0 * p2_env_decay_seconds(dial), out, len);
 
         case kP2ParamEnvFSustain:
             snprintf(out, len, "%.0f %%", 100.0 * p2_env_sustain_level(dial));
             return true;
 
         case kP2ParamEnvASustain:
-            return db_text(vca_db_gain(p2_env_sustain_level(dial)), out, len);
+            return synthlib_db_text(vca_db_gain(p2_env_sustain_level(dial)), out, len);
 
         case kP2ParamVolume:
-            return db_text(vca_db_gain(dial / 127.0), out, len);
+            return synthlib_db_text(vca_db_gain(dial / 127.0), out, len);
 
         case kP2ParamMaster:          // notes §19: the square
-            return db_text((dial / 127.0) * (dial / 127.0), out, len);
+            return synthlib_db_text((dial / 127.0) * (dial / 127.0), out, len);
 
         case kP2ParamLfo1Speed:
 
             if (lround(values_plain(values, kP2ParamLfo1Shape)) >= P2_LFO_SYNCED_FROM) {
                 return beats_text(p2_lfo_beats(dial), out, len);
             }
-            return hz_text(p2_lfo_hz(dial), out, len);
+            return synthlib_hz_text(p2_lfo_hz(dial), out, len);
 
         case kP2ParamLfo2Speed:
-            return hz_text(p2_lfo_hz(dial), out, len);
+            return synthlib_hz_text(p2_lfo_hz(dial), out, len);
 
         case kP2ParamLfo2Delay:       // notes §14
-            return ms_text(LFO2_DELAY_MS_PER_STEP2 * dial * dial, out, len);
+            return synthlib_ms_text(LFO2_DELAY_MS_PER_STEP2 * dial * dial, out, len);
 
         case kP2ParamBendUp:
         case kP2ParamBendDown:
@@ -2867,31 +2823,6 @@ static void p2_init_patch(void * user) {
     synthlib_swap_fade_end(&p->fade);
 }
 
-// notes §23: the sound's name from the file's - without the folder, ".syx" and a leading "NNN ", in capitals
-static void name_from_path(const char * path, char name[P2_SOUND_NAME_LENGTH + 1]) {
-    const char * slash = strrchr(path, '/');
-    const char * from  = (slash != NULL) ? slash + 1 : path;
-    size_t       n     = strlen(from);
-    int          k     = 0;
-
-    if ((n > 4) && (strcmp(from + n - 4, ".syx") == 0)) {
-        n -= 4;
-    }
-
-    if ((n > 4) && isdigit((unsigned char)from[0]) && isdigit((unsigned char)from[1]) && isdigit((unsigned char)from[2]) && (from[3] == ' ')) {
-        from += 4;
-        n    -= 4;
-    }
-
-    for (size_t i = 0; (i < n) && (k < P2_SOUND_NAME_LENGTH); i++) {
-        char c = (char)toupper((unsigned char)from[i]);
-
-        name[k++] = ((c >= 32) && (c < 127)) ? c : ' ';
-    }
-
-    name[k] = '\0';
-}
-
 // The sound as it is now, as a dump: the host's values over the dump it came from
 static void current_dump(void * user, const char * path, uint8_t dump[P2_DUMP_LENGTH]) {
     tP2Plugin * p = (tP2Plugin *)user;
@@ -2905,7 +2836,7 @@ static void current_dump(void * user, const char * path, uint8_t dump[P2_DUMP_LE
     if (p->soundName[0] != '\0') {
         snprintf(name, sizeof(name), "%s", p->soundName);
     } else {
-        name_from_path(path, name);
+        pv_dump_name_from_path(path, name, P2_SOUND_NAME_LENGTH);
     }
     p2_patch_to_syx(values, p->haveBase ? p->baseDump : NULL, name, dump);
 }
@@ -3102,13 +3033,6 @@ static int hw_cc(uint32_t id) {
 
 #define CLIP_HOLD_S    (1.5)
 
-static double now_seconds(void) {
-    struct timespec t;
-
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + (t.tv_nsec * 1e-9);
-}
-
 static int p2_send_to_hardware(void * user) {
     tP2Plugin *     p         = (tP2Plugin *)user;
     bool            temporary = p->hwLock < 0;     // notes §49: a one-off send holds it only while it sends
@@ -3180,7 +3104,7 @@ static void hardware_follow(tP2Plugin * p, void * user) {
         return;
     }
 
-    if (p->hwMissing && (now_seconds() < p->hwRetryAt)) {
+    if (p->hwMissing && (synthlib_now_seconds() < p->hwRetryAt)) {
         return;
     }
     p->hwDumpDue |= !p->hwValid;
@@ -3200,7 +3124,7 @@ static void hardware_follow(tP2Plugin * p, void * user) {
         synthlib_log_line("Link: P%03d as bank %d program %d on channel %d (result %d)", number, change[2], change[4], channel + 1, (int)result);
         p->hwProgram       = number;
         p->hwDumpDue       = true;
-        p->hwDumpNotBefore = now_seconds() + HW_PROGRAM_SETTLE;
+        p->hwDumpNotBefore = synthlib_now_seconds() + HW_PROGRAM_SETTLE;
     }
 
     for (uint32_t id = 0; id < kP2ParamCount; id++) {
@@ -3229,12 +3153,12 @@ static void hardware_follow(tP2Plugin * p, void * user) {
     p->hwDumpDue |= (changes > HW_CHANGES_FOR_DUMP);
 
     if (p->hwDumpDue) {
-        if (((now_seconds() - p->hwLastDump) >= HW_DUMP_INTERVAL) && (now_seconds() >= p->hwDumpNotBefore)) {
+        if (((synthlib_now_seconds() - p->hwLastDump) >= HW_DUMP_INTERVAL) && (synthlib_now_seconds() >= p->hwDumpNotBefore)) {
             result        = (tHardwareResult)p2_send_to_hardware(user);
             synthlib_log_line("Link: sound dump sent (result %d), sound from %s, file number %d, last program sent %d",
                               (int)result, p->patchPath, number, p->hwProgram);
             p->hwDumpDue  = false;
-            p->hwLastDump = now_seconds();
+            p->hwLastDump = synthlib_now_seconds();
         }
     } else if (result == eHardwareSent) {
         for (int i = 0; (i < ccCount) && (result == eHardwareSent); i++) {
@@ -3246,9 +3170,9 @@ static void hardware_follow(tP2Plugin * p, void * user) {
     if (result != eHardwareSent) {
         synthlib_log_line("Link: no instrument (result %d), again in %g s", (int)result, HW_RETRY_S);
         p->hwValid   = false;
-        p->hwRetryAt = now_seconds() + HW_RETRY_S;
+        p->hwRetryAt = synthlib_now_seconds() + HW_RETRY_S;
 
-        if (!p->hwMissing && ((now_seconds() - p->panelAt) < 0.5)) {    // told once, and only with the window open
+        if (!p->hwMissing && ((synthlib_now_seconds() - p->panelAt) < 0.5)) {    // told once, and only with the window open
             p2_draw_hardware_problem((int)result);
         }
         p->hwMissing = true;
@@ -3403,9 +3327,9 @@ static void p2_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&p->clipped, false)) {
-        p->clipUntil = now_seconds() + CLIP_HOLD_S;
+        p->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    p2_draw_set_clip(now_seconds() < p->clipUntil);
+    p2_draw_set_clip(synthlib_now_seconds() < p->clipUntil);
     p2_draw_set_taps(&p->tap, &p->tap);
 
     if (atomic_exchange(&p->startPreset, false)) {   // notes §48: no audio block yet - the editor loads it
@@ -3413,8 +3337,8 @@ static void p2_panel_sync(void * user) {
     }
 
     // notes §48: another process's store shows within a second
-    if ((now_seconds() - p->presetsChecked) >= 1.0) {
-        p->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - p->presetsChecked) >= 1.0) {
+        p->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(p2_presets());
     }
     program_follow(p);
@@ -3425,7 +3349,7 @@ static void p2_panel_sync(void * user) {
     p2_draw_set_link_busy(p->hwBusy);
     synthlib_panel_ui_set_effect(p->through.on, kP2ParamHwEngine);
     p2_draw_set_link_missing(p->hwMissing);
-    p->panelAt = now_seconds();
+    p->panelAt = synthlib_now_seconds();
 
     synthlib_panel_ui_sync(user);
 }

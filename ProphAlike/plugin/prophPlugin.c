@@ -46,9 +46,10 @@
 #include "hardwareLinkMenu.h"
 #include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
-#include "prophEffects.h"
+#include "pzEffects.h"
 #include "prophVoices.h"
 #include "synthlibTap.h"
+#include "synthlibSynthParts.h"
 
 // touch /tmp/prophalike-log, read /tmp/prophalike.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -122,7 +123,7 @@ typedef struct {
     tProphVoices *         voices;
     tSynthLibResampler     resampler;    // notes §12
     tSynthLibResampler     resamplerR;
-    tProphEffects          effects;
+    tPzEffects             effects;
     tProphFx               fx; // the program's own effects
     double                 hostRate;
     double                 tempo;
@@ -157,9 +158,9 @@ typedef struct {
     _Atomic uint32_t       edits;               // notes §28: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool           clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tProphVoices *         tailVoices;          // notes §18: the last sound, playing out beside the new one
-    tProphEffects          tailEffects;
+    tPzEffects             tailEffects;
     tProphSound            tailSound, lastSound;
-    tProphEffectsSound     tailFx, lastFx;
+    tPzEffectsSound        tailFx, lastFx;
     tProphFx               tailFxState; // notes §18: the old sound's effects, playing out with the tail
     tProphFxSound          tailFxSound, lastFxSound;
     tProphFxSources        tailFxSources, lastFxSources;
@@ -236,7 +237,7 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     proph_voices_init(t->voices);
     proph_voices_set_clean(t->voices, t->values[kProphParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
     proph_voices_set_fixed(t->voices, t->values[kProphParamArithmetic] >= 0.5);
-    proph_effects_reset(&t->effects);
+    pz_effects_reset(&t->effects);
     proph_fx_reset(&t->fx);
     proph_voices_init(t->tailVoices);
     t->hostRate    = 48000.0;
@@ -364,7 +365,7 @@ static void tail_voice(tProphPlugin * t, uint32_t need) {
         t->tailR[k] *= t->tailChord;
     }
 
-    proph_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
 }
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
@@ -453,21 +454,10 @@ static bool asleep(const tProphPlugin * t) {
     return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
-// notes §21
-static void count_quiet(tProphPlugin * t, const float * l, const float * r, uint32_t frames) {
-    float peak = 0.0f;
-
-    for (uint32_t i = 0; i < frames; i++) {
-        peak = fmaxf(peak, fmaxf(fabsf(l[i]), (r != NULL) ? fabsf(r[i]) : 0.0f));
-    }
-
-    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
-}
-
 static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound);
 
 static void render_host(tProphPlugin * t, const tProphSound * sound, float * outL, float * outR, uint32_t frames, double gain) {
-    tProphEffectsSound effects = proph_effects_sound(t->values, t->tempo);
+    tPzEffectsSound effects = proph_effects_sound(t->values, t->tempo);
 
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
     t->lastFx    = effects;
@@ -511,7 +501,7 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             t->engineR[i] *= chord;
         }
 
-        proph_effects_clamp(&t->effects, t->engineL, t->engineR, need);
+        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need);
 
         t->lastChord     = chord;
 
@@ -544,10 +534,10 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
         }
 
         synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
-        count_quiet(t, outL, outR, chunk);
-        outL   += chunk;
-        outR    = (outR != NULL) ? (outR + chunk) : NULL;
-        frames -= chunk;
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, outL, outR, chunk);   // notes §21
+        outL       += chunk;
+        outR        = (outR != NULL) ? (outR + chunk) : NULL;
+        frames     -= chunk;
     }
 }
 
@@ -1425,7 +1415,7 @@ static void take_new_sound(tProphPlugin * t) {
     }
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        proph_effects_reset(&t->effects);
+        pz_effects_reset(&t->effects);
         proph_voices_all_off(t->voices);         // the old sound's notes stop too, rather than playing on in the new one
         proph_voices_program_arrived(t->voices); // voices notes §50
     }
@@ -1918,13 +1908,6 @@ static bool preset_edited(tProphPlugin * t, void * user) {
 
 #ifndef SYNTHLIB_NO_EDITOR   // an editor-less build (the MPC) leaves out the panel and the instrument link
 
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 // hardware notes §5: the instrument's program after its panel moved - what changed, as edits, not a program change
 static void follow_single(tProphPlugin * t, void * user, const uint8_t single[PROPH_SINGLE_LENGTH]) {
     double values[kProphParamCount];
@@ -1943,7 +1926,7 @@ static void follow_single(tProphPlugin * t, void * user, const uint8_t single[PR
     knobs_settle(t);
     t->haveBase     = true;
     t->hw.sent      = true;
-    t->hwFollowedAt = now_seconds();
+    t->hwFollowedAt = synthlib_now_seconds();
     hardware_sender_has(&t->hw, single);
 }
 
@@ -1975,7 +1958,7 @@ static void hardware_link(tProphPlugin * t, void * user) {
     }
     current_single(user, single);
 
-    if ((now_seconds() - t->hwFollowedAt) < LINK_FOLLOW_SECONDS) {
+    if ((synthlib_now_seconds() - t->hwFollowedAt) < LINK_FOLLOW_SECONDS) {
         hardware_sender_has(&t->hw, single);   // hardware notes §5: the instrument's own edit is not sent back to it
         return;
     }
@@ -2089,9 +2072,9 @@ static void proph_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
-        t->clipUntil = now_seconds() + CLIP_HOLD_S;
+        t->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    proph_draw_set_clip(now_seconds() < t->clipUntil);
+    proph_draw_set_clip(synthlib_now_seconds() < t->clipUntil);
     proph_draw_set_taps(&t->tapVoices, &t->tapOutput);
     proph_draw_set_link_busy(t->hwBusy);
     synthlib_panel_ui_set_effect(t->through.on, kProphParamHwEngine);
@@ -2104,8 +2087,8 @@ static void proph_panel_sync(void * user) {
     }
 
     // another instance's store shows within a second
-    if ((now_seconds() - t->presetsChecked) >= 1.0) {
-        t->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - t->presetsChecked) >= 1.0) {
+        t->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(proph_presets());
     }
     preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync

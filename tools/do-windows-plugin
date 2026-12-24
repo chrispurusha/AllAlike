@@ -17,7 +17,7 @@
 #   <prefix>Hardware.c       -> plugin/<prefix>HardwareWin.c where there is one (no MIDI to the instrument yet)
 #   synthlibPanelView.m      -> SynthLib's synthlibPanelViewWin.c (HWND + OpenGL)
 #   synthlibPluginVst3View.mm -> SynthLib's synthlibPluginVst3ViewWin.cpp
-#   synthlibMidi*.c          -> G2Alike's platform/windows stand-ins, and its winCompat.h
+#   winCompat.h              G2Alike's, from its platform/windows
 # SynthLib is compiled from source: Windows does not use libSynthLib.a (SynthLib/Docs/build.md).
 #
 # Environment: VST3_SDK, LLVM_MINGW, SYNTHLIB_DIR, G2ALIKE_DIR, ALIKE_WIN_VERSION (the version string).
@@ -76,11 +76,10 @@ use_arch() {
 SL_SOURCES=()
 for src in $SL/src/*.c $SL/audio/*.c $SL/plugin/*.c; do
     case ${src:t} in
-        synthlibMidi.c|synthlibMidiPorts.c|synthlibPluginAu.c|device.c) ;;    # CoreMIDI, the Audio Unit, CoreAudio
+        synthlibPluginAu.c|device.c) ;;    # the Audio Unit, CoreAudio
         *) SL_SOURCES+=($src) ;;
     esac
 done
-SL_SOURCES+=($WIN/synthlibMidiWin.c $WIN/synthlibMidiPortsWin.c)
 SL_CXX=(
     $SL/src/*.cpp
     $SL/plugin/synthlibPluginVst3.cpp
@@ -93,7 +92,8 @@ SL_CXX=(
     $SDK/pluginterfaces/base/conststringtable.cpp
 )
 
-FLAGS=(-O2 -include $WIN/winCompat.h -include $HERE/windows/alikeCompat.h -D_USE_MATH_DEFINES -D_POSIX_THREAD_SAFE_FUNCTIONS=200112L -DSYNTHLIB_PLUGIN_BUILD=1)
+FLAGS=(-O2 -include $WIN/winCompat.h -include $HERE/windows/alikeCompat.h -D_USE_MATH_DEFINES -D_POSIX_THREAD_SAFE_FUNCTIONS=200112L -DSYNTHLIB_PLUGIN_BUILD=1
+       -DSYNTHLIB_NO_WINDOWS_MIDI=1)    # the Hardware link has not been tried on Windows
 [[ -n ${SYNTHLIB_RELEASE_BUILD:-} ]] && FLAGS+=(-DSYNTHLIB_RELEASE_BUILD=1)    # do-release-windows: the weekly update check
 
 build_one() {

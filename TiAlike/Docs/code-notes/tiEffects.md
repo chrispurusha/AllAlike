@@ -24,7 +24,7 @@ Nearly every curve is a shaper with no memory, then a delay of 26 samples, then 
 - The Rate Reducers pass no DC: a hold landing on the same point of each cycle gives silence, not a constant.
 
 ## 2b. The Overdrives
-Each Overdrive is the instrument's own chain: first-order filters around a shaper, then the delay and high-pass of §2. Traced word for word in the instrument (2026-12-07); every stage of every curve matches its output to within rounding.
+Each Overdrive is the instrument's own chain: first-order filters around a shaper, then the delay and high-pass of §2. Checked against the instrument (2026-12-07); every stage of every curve matches its output to within rounding.
 
 **Filters.** Every filter is a bilinear first-order section, its corner on a 1/12-octave grid from 13.6 Hz. Low-pass and high-pass have unity gain unless a gain is given. The **tilt** is a low-pass and a high-pass on one corner f, weighted 1/r and r, with r = sqrt(f / 82.42 Hz). It has a zero fixed at 82.42 Hz and a pole at f: the lows are cut by sqrt(82.42 / f), the highs lifted by sqrt(f / 82.42), and it is unity at the geometric mean of the two. A **split** feeds one input to a low-pass and a high-pass with gains of their own, and sums them; Tone moves the gains. Pepper's **band-pass** is a two-pole band-pass whose peak gain is 1.
 
@@ -192,8 +192,8 @@ The place, moved for the rate as tiTone notes §1 says, reads a grid of 32 colum
 Rate, Depth and Shape run an LFO of their own: the voices' LFO (tiLfo notes §1) at half its rate - 0.29 Hz at Rate 50,
 1.14 Hz at 80 - with its first six shapes. Taken from 0 to 1 (u), it shortens the left tap by D u and the right by D (1 - u),
 D = 0.2 x Depth/128 of the delay time: each tap swings D/2 either way, the two in antiphase, and both sit D/2 short of
-the delay time on average. The LFO starts at u = 1, the left tap at its shortest and the right at the delay time (read
-from the probe's echo times at Depth 64 and 117, Rate 8, within 2-12 ms, 2026-12-02; the earlier form kept both taps
+the delay time on average. The LFO starts at u = 1, the left tap at its shortest and the right at the delay time
+(measured from the echo times at Depth 64 and 117, Rate 8, within 2-12 ms, 2026-12-02; the earlier form kept both taps
 centred on the delay time and swung 0.104 either way, so a slow, deep modulation repeated 18% too slowly on the left). In the Ping Pong modes the swing is
 a share of the Delay Time (or its clocked length), not of either side's tap; in a Pattern, of its longer side (§8). Measured from the pitch track of a sine's echo
 in reference renders, wet only: the rate within 1% at Rate 50 and 80, the swing 10.4% at Depth 127 at both rates. The
@@ -218,8 +218,8 @@ the reference levels off near -29 dB above 4 kHz where ours keeps falling); at 1
 Under the matrix (Delay Coloration, tiVoices notes §22b) the filter takes the moved Colour unrounded, and its
 coefficient is set outright at each block - it does not glide as the delay's other settings do (§25), and the low or
 high pass is chosen from the same moved value, so a sweep through 64 switches cleanly. The reference re-derives the
-coefficients from the moved value every 64 samples and writes them straight in, with no smoothing (read from its
-coefficient words, 2026-12-02). With a bipolar LFO at full amount through 32 and through 64, against reference renders:
+coefficients from the moved value every 64 samples and writes them straight in, with no smoothing (checked 2026-12-02).
+With a bipolar LFO at full amount through 32 and through 64, against reference renders:
 octave-band error 2.6 -> 2.2 and 4.4 -> 2.9 (fast LFO), the static sound's own being 2.3.
 
 

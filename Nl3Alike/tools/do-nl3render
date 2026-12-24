@@ -3,6 +3,6 @@
 set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SL="${SYNTHLIB_DIR:-$HERE/../../SynthLib}"
-INC=(-I"$HERE/src" -I"$HERE/plugin" -I"$SL/src" -I"$SL/plugin" -I"$SL/audio" -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include")
-clang -O2 -Wall -Wextra $INC "$HERE/tools/nl3render.c" "$HERE"/src/*.c "$HERE/plugin/nl3Patch.c" "$HERE/plugin/nl3Params.c" "$SL/build/libSynthLib.a" -framework CoreFoundation -lm -o "$HERE/tools/nl3render"
+INC=(-I"$HERE/src" -I"$HERE/plugin" -I"$HERE/../Shared" -I"$SL/src" -I"$SL/plugin" -I"$SL/audio" -I"$SL/ThirdParty/glfw/include" -I"$SL/ThirdParty/freetype/include")
+clang -O2 -Wall -Wextra $INC "$HERE/tools/nl3render.c" "$HERE"/src/*.c "$HERE/../Shared/edgeCurve.c" "$HERE/plugin/nl3Patch.c" "$HERE/plugin/nl3Params.c" "$SL/build/libSynthLib.a" -framework CoreFoundation -lm -o "$HERE/tools/nl3render"
 clang -O2 -Wall -Wextra -I"$HERE/src" -I"$SL/src" "$HERE/tools/nl3filtertest.c" "$HERE/src/nl3Filter.c" -lm -o "$HERE/tools/nl3filtertest"

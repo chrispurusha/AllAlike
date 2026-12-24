@@ -24,7 +24,11 @@
 
 #include "sn2Envelope.h"
 #include "sn2Filter.h"
+#ifdef SN2_TWIN   // notes §37
 #include "sn2Twin.h"
+#endif
+#include "../../Shared/edgeCurve.h"
+#include "sn2Laws.h"
 #include "sn2Osc.h"
 #include "synthlibDeclick.h"
 
@@ -47,39 +51,40 @@ typedef struct {
 // notes §6: how the two filters are put together
 typedef struct {
     bool             active;
-    tSn2StretchMemo  stretchMemo[SN2_OSCS][2];            // notes §26: free running, and synced
+    tSn2StretchMemo  stretchMemo[SN2_OSCS][2];                  // notes §26: free running, and synced
 
-    double           cleanHist[SN2_OSCS][SN2_CLEAN_TAPS]; // notes §17: each oscillator at four times the rate
+    double           cleanHist[SN2_OSCS][SN2_CLEAN_TAPS];       // notes §17: each oscillator at four times the rate
     uint32_t         cleanAt;
-    tSynthLibDeclick click[SN2_OSCS];                     // notes §29: Osc Reset's jumps, each oscillator's before its low-pass
-    tSynthLibDeclick clickFixed;                          // and at the voice's output, where Maths is FIXED
-    bool             gate;
-    uint8_t          note;
-    int              which;     // notes §24: its number in a unison
-    float            velocity;
-    double           phase[SN2_OSCS];
-    double           increment[SN2_OSCS];
-    double           window[SN2_OSCS]; // sn2Osc notes §7: Formant Width's, 1 as each cycle starts
-    tSn2Env          amp;              // the amplifier envelope
-    double           glide;            // notes §12: semitones from the note
-    double           glideHeard;       // notes §33: what the pitch hears of it over this sub-block
-    double           glideStep;        // notes §12: semitones a tick,
-    double           glideShare;       // and the part of what is left
-    bool             glideShort;       // notes §33: this note takes the quickest glide, whatever Glide Time says
-    uint32_t         noiseSeed;
-    uint32_t         noise, noiseCount;
-    double           noiseLow;
-    tSn2Env          env[SN2_MOD_ENVS];
-    tSn2Filter       filter;
-    double           lfoPhase[SN2_LFOS]; // 0..1
-    double           lfoHeld[SN2_LFOS];  // sample and hold
-    double           lfoValue[SN2_LFOS]; // this sub-block's, for the level routes
-    double           lfoAge[SN2_LFOS];   // seconds since its delay began
-    double           lfoSemis[SN2_OSCS];
-    double           syncMod[SN2_OSCS];  // Sync steps the LFOs add this sub-block
-    uint64_t         started;            // for stealing the oldest
-    tSn2TwinVoice * fixed;              // sn2Twin notes §9: its twin in the instrument's own words, with Maths FIXED
-    uint32_t         quiet;              // samples silent since it was let go
+    tSynthLibDeclick click[SN2_OSCS];                           // notes §29: Osc Reset's jumps, each oscillator's before its low-pass
+#ifdef SN2_TWIN
+    TWIN_VOICE_FIELDS
+#endif
+    bool gate;
+    uint8_t    note;
+    int        which;             // notes §24: its number in a unison
+    float      velocity;
+    double     phase[SN2_OSCS];
+    double     increment[SN2_OSCS];
+    double     window[SN2_OSCS];             // sn2Osc notes §7: Formant Width's, 1 as each cycle starts
+    tSn2Env    amp;                          // the amplifier envelope
+    double     glide;                        // notes §12: semitones from the note
+    double     glideHeard;                   // notes §33: what the pitch hears of it over this sub-block
+    double     glideStep;                    // notes §12: semitones a tick,
+    double     glideShare;                   // and the part of what is left
+    bool       glideShort;                   // notes §33: this note takes the quickest glide, whatever Glide Time says
+    uint32_t   noiseSeed;
+    uint32_t   noise, noiseCount;
+    double     noiseLow;
+    tSn2Env    env[SN2_MOD_ENVS];
+    tSn2Filter filter;
+    double     lfoPhase[SN2_LFOS];             // 0..1
+    double     lfoHeld[SN2_LFOS];              // sample and hold
+    double     lfoValue[SN2_LFOS];             // this sub-block's, for the level routes
+    double     lfoAge[SN2_LFOS];               // seconds since its delay began
+    double     lfoSemis[SN2_OSCS];
+    double     syncMod[SN2_OSCS];              // Sync steps the LFOs add this sub-block
+    uint64_t   started;                        // for stealing the oldest
+    uint32_t   quiet;                          // samples silent since it was let go
 } tSn2Voice;
 
 #define SN2_LFOS    (2)
@@ -176,8 +181,10 @@ typedef struct {
     bool         piano;                                         // notes §21: Same Note Piano
     bool         oscReset;                                      // notes §29: a new note starts every oscillator at Start Phase
     bool         sameVoice;                                     // notes §21: the program's Poly 2, a key struck again takes its own voice
-    bool         fixedPoint;                                    // sn2Twin notes §9: Maths FIXED
-    uint32_t     fixedWords[SN2_TWIN_WORDS];                   // the program's words for the host side to write
+    bool         twin;                                          // notes §37: played by the second set of voices; else false
+#ifdef SN2_TWIN
+    TWIN_SOUND_FIELDS
+#endif
 } tSn2Sound;
 
 // One oscillator's sound from normalised parameters
@@ -212,26 +219,37 @@ typedef struct {
 } tSn2Smooth;
 
 typedef struct {
-    tSn2Voice        voice[SN2_MAX_VOICES];
-    tSn2Smooth       cutoff, resonance;
-    uint32_t         limit;   // 1..SN2_MAX_VOICES (design §1: the instance's voice limit)
-    double           rate;
-    uint64_t         clock;
-    int              lastNote;      // notes §12: -1 before the first
-    uint8_t          heldNote[128]; // mono: the keys down, oldest first
-    float            heldVelocity[128];
-    uint32_t         heldCount;
-    bool             pedal;                 // as the last block saw it
-    double           level;                 // notes §28: the wheel's and pressure's, smoothed; below 0 before the first block
-    double           lfoFree[SN2_LFOS];     // the phase of a free running LFO
-    double           lfoFreeHeld[SN2_LFOS]; // notes §34: and its sample and hold
-    uint32_t         lfoSeed;
-    bool             pedalled[128];         // keys up while the pedal held them
-    double           edge[SN2_EDGE_POINTS];
-    bool             clean;                 // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    const float *    input[2];              // sn2Osc notes §3: the audio inputs for the next render, at the engine's rate; NULL with none
-    tSn2TwinVoice * fixed;                 // sn2Twin notes §9: allocated the first time Maths FIXED is chosen
+    tSn2Voice     voice[SN2_MAX_VOICES];
+    tSn2Smooth    cutoff, resonance;
+    uint32_t      limit;          // 1..SN2_MAX_VOICES (design §1: the instance's voice limit)
+    double        rate;
+    uint64_t      clock;
+    int           lastNote;               // notes §12: -1 before the first
+    uint8_t       heldNote[128];          // mono: the keys down, oldest first
+    float         heldVelocity[128];
+    uint32_t      heldCount;
+    bool          pedal;                          // as the last block saw it
+    double        level;                          // notes §28: the wheel's and pressure's, smoothed; below 0 before the first block
+    double        lfoFree[SN2_LFOS];              // the phase of a free running LFO
+    double        lfoFreeHeld[SN2_LFOS];          // notes §34: and its sample and hold
+    uint32_t      lfoSeed;
+    bool          pedalled[128];                  // keys up while the pedal held them
+    double        edge[EDGE_CURVE_POINTS];
+    bool          clean;                          // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
+    const float * input[2];                       // sn2Osc notes §3: the audio inputs for the next render, at the engine's rate; NULL with none
+#ifdef SN2_TWIN
+    TWIN_VOICES_FIELDS
+#endif
 } tSn2Voices;
+
+// notes §13: what a note over a sounding voice begins again - the envelopes (a bit each), the LFOs' phases and delays
+typedef struct {
+    unsigned envs;       // 1 the amplifier, 2 Env 2, 4 Env 3
+    bool     lfo[SN2_LFOS];
+    bool     delay[SN2_LFOS];
+    bool     fadeOut[SN2_LFOS];
+    bool     glideSet;   // the glide begins at the note's own start, not at the pitch reached
+} tSn2Again;
 
 // voices notes §14: from the normalised Volume
 static inline double sn2_volume_gain(double normalized) {
@@ -243,12 +261,11 @@ double sn2_glide_seconds(double time, bool curved, double interval);
 void sn2_voices_init(tSn2Voices * v);
 void sn2_voices_set_limit(tSn2Voices * v, uint32_t limit);
 void sn2_voices_set_clean(tSn2Voices * v, bool clean);   // notes §17: Anti-alias
-void sn2_voices_set_fixed(tSn2Voices * v, bool fixed);   // sn2Twin notes §9: Maths
 void sn2_voices_free(tSn2Voices * v);
 void sn2_voices_note_on(tSn2Voices * v, const tSn2Sound * sound, uint8_t note, float velocity);
 void sn2_voices_note_off(tSn2Voices * v, const tSn2Sound * sound, uint8_t note);
 void sn2_voices_all_off(tSn2Voices * v);
-void sn2_voices_copy(tSn2Voices * to, const tSn2Voices * from);       // notes §25: Tails - to keeps its own fixed twins
+void sn2_voices_copy(tSn2Voices * to, const tSn2Voices * from);       // notes §25: Tails
 void sn2_voices_release_all(tSn2Voices * v, const tSn2Sound * sound); // notes §25: Tails - every note let go, pedal or not
 // sn2Osc notes §3: the audio inputs the next sn2_voices_render() plays, as many frames as it renders; NULL silent
 void sn2_voices_set_input(tSn2Voices * v, const float * in1, const float * in2);

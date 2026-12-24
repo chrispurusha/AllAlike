@@ -110,7 +110,7 @@ static void ladder_coeffs(const tTiFilterTables * t, tTiFilterMode mode, double 
     c->tapGain  = (c->poles == 1u) ? (c->postGain * LADDER_TAP1_GAIN) : 1.0;
 }
 
-// notes §7: interpolate a word table at a fraction held as a word at half scale; the accumulator, Q47
+// notes §7: interpolate a word table at a fraction held as a word at half scale; the sum, Q47
 static int64_t lerp_word(int32_t a, int32_t b, int64_t half) {
     return ((int64_t)a * 16777216LL) + (((int64_t)b - a) * half * 2);
 }
@@ -119,7 +119,7 @@ static int32_t acc_word(int64_t acc) {
     return synthlib_word_limit(acc >> 24);   // moved out without rounding
 }
 
-// notes §7: the poles and the numerator's base as the instrument builds them, in words
+// notes §7: the poles and the numerator's base in words
 static void word_coeffs(const tTiFilterTables * t, bool high, double point, double row, tTiFilterCoeffs * c) {
     int32_t ip = (int32_t)(point * 256.0), ir = (int32_t)(row * 256.0);
 

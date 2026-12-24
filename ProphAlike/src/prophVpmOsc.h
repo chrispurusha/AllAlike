@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the VPM oscillator, in the instrument's fixed point and in floating point.
+ * ProphAlike - the VPM oscillator, in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *

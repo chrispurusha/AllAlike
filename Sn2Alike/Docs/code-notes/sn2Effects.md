@@ -1,6 +1,6 @@
 # sn2Effects.c - notes
 
-Rewritten 2026-12-22 on the instrument's own arithmetic; the measured models it replaces are in this file's history. Every
+In fixed point throughout (2026-12-22). Every
 effect alone, every order, and the effect settings of all 1424 programs of the owner's backup, compared with the
 instrument's arithmetic: the median program is within 0.01 dB in every octave from 60 Hz up, the sample-by-sample
 remainder at -59 dB. A sweep left free-running is the one thing that need not line up.

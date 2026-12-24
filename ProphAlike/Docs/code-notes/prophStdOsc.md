@@ -1,6 +1,6 @@
 # prophStdOsc.c notes
 
-The Standard oscillator, OSC 1, from the instrument's own arithmetic: the fixed point is checked word for word, and every control word against its law at every step (2026-12-12).
+The Standard oscillator, OSC 1, in fixed and floating point: the fixed point is checked against the instrument, and every control against its law at every step (2026-12-12).
 
 ## §1 The waveform
 The phase P is a wrapping 32-bit word, a cycle being 2^32. Near the wrap a saw is P x (1 - (1 - E)^4), where E is the distance to the wrap times the Edge word times 1024, clipped at 1.
@@ -19,7 +19,7 @@ The phase P is a wrapping 32-bit word, a cycle being 2^32. Near the wrap a saw i
 - Above note 84 the ramp hands its share to the sine at 510.2122 per semitone, less 35.911, in 32767ths.
 
 ## §3 Fixed point
-The steps follow the program. Products go through the multiplier's A port, with the low 8 bits gone and the result >> 15. The 48-bit accumulator is read out shifted and saturated. Shift 4 applies twice and then shift 2 for E, which is 1024 x Edge x distance.
+A product of two words drops the second's low 8 bits and is shifted down 15. A sum is kept wide, and shifted and saturated at 48 bits when it is stored. Shift 4 applies twice and then shift 2 for E, which is 1024 x Edge x distance.
 
 ## §4 Floating point
 The same algebra with no truncation. It stays within 2e-3 of the fixed point.

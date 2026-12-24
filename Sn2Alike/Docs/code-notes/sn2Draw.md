@@ -91,7 +91,7 @@ instrument BUSY, both in amber.
 
 ## 17. Envelope drawings (2026-12-12)
 A section given an envelope (its `envelope` field in sn2Params.c) gains `ENV_COLUMNS` columns at its start for
-SynthLib's envelope view (its notes), and its dials move along. Amp, Env 2 and Env 3 - the last two with their Delay as a first, flat stage - in the times the unit text gives (`sn2_twin_env_step`, a fall drawn to four halves); the amplifier's sustain squared, as `sn2_env_shape` has it. Sustain Time and Rate are drawn flat for now. A press on a point grabs it before any dial,
+SynthLib's envelope view (its notes), and its dials move along. Amp, Env 2 and Env 3 - the last two with their Delay as a first, flat stage - in the times the unit text gives (`sn2_env_step`, a fall drawn to four halves); the amplifier's sustain squared, as `sn2_env_shape` has it. Sustain Time and Rate are drawn flat for now. A press on a point grabs it before any dial,
 the pointer stays visible (`sn2_draw_keeps_pointer`) and the point follows it, snapping to the dial's steps; one drag
 can move two parameters (time and level), so an edit carries a second (`paramId2`). The design, and what is still to
 draw, are in `AllAlike/Docs/envelope-editor-design.md`.

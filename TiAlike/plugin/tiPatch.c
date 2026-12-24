@@ -16,6 +16,7 @@
  */
 // Notes: Docs/code-notes/tiPatch.md - "// notes §k" refers there.
 
+#include <pthread.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -530,25 +531,29 @@ void ti_preset_label(int number, char * out, size_t len) {
     snprintf(out, len, "%s%03d", letters, ((number - 1) % TI_BANK_SIZE) + 1);
 }
 
-tPresetBanks * ti_presets(void) {
-    static tPresetBanks * pb;
+static tPresetBanks * gPresets;
 
-    if (pb == NULL) {
-        pb = preset_banks_create(&(tPresetBanksDesc){
-            .title         = "TiAlike",
-            .singleLength  = TI_SINGLE_LENGTH,
-            .nameLength    = TI_SINGLE_NAME_LENGTH,
-            .bankSize      = TI_BANK_SIZE,
-            .minBanks      = TI_FACTORY_BANKS,
-            .maxBanks      = TI_MAX_BANKS,
-            .numberedBanks = false,
-            .path          = ti_presets_path,
-            .initSingle    = ti_patch_init_single,
-            .address       = ti_patch_address,
-            .name          = ti_patch_name,
-            .readFile      = ti_patch_read_file,
-            .label         = ti_preset_label,
-        });
-    }
-    return pb;
+static void presets_make(void) {
+    gPresets = preset_banks_create(&(tPresetBanksDesc){
+        .title         = "TiAlike",
+        .singleLength  = TI_SINGLE_LENGTH,
+        .nameLength    = TI_SINGLE_NAME_LENGTH,
+        .bankSize      = TI_BANK_SIZE,
+        .minBanks      = TI_FACTORY_BANKS,
+        .maxBanks      = TI_MAX_BANKS,
+        .numberedBanks = false,
+        .path          = ti_presets_path,
+        .initSingle    = ti_patch_init_single,
+        .address       = ti_patch_address,
+        .name          = ti_patch_name,
+        .readFile      = ti_patch_read_file,
+        .label         = ti_preset_label,
+    });
+}
+
+tPresetBanks * ti_presets(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;   // any thread may ask first
+
+    (void)pthread_once(&once, presets_make);
+    return gPresets;
 }

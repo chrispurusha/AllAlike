@@ -84,7 +84,7 @@ Resonance 50 never reaches the limit.
 
 ## §4 Floating point in both arithmetics
 
-The instrument's own words for this oscillator are not known, so both arithmetics run the same floating-point
+The instrument's own laws for this oscillator are not known, so both arithmetics run the same floating-point
 model.
 
 ## §5 Levels

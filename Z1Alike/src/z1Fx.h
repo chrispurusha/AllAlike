@@ -21,11 +21,11 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "z1Dsp.h"
+#include "../../Shared/pzDistortion.h"
+#include "../../Shared/pzReverb.h"
 
-#define Z1_FX_DELAY_LINE       (65536u)  // notes §2: 1.2 s at 48 kHz, and a little
-#define Z1_FX_CHORUS_LINE      (8192u)   // notes §3: 100 ms and the depth, at 48 kHz
-#define Z1_FX_REVERB_MEMORY    (131072u) // notes §10: the delay memory the REVERB program addresses, in words
+#define Z1_FX_DELAY_LINE     (65536u)    // notes §2: 1.2 s at 48 kHz, and a little
+#define Z1_FX_CHORUS_LINE    (8192u)     // notes §3: 100 ms and the depth, at 48 kHz
 
 // A program's effect settings, in its own units
 typedef struct {
@@ -53,24 +53,23 @@ typedef struct {
 } tZ1FxSound;
 
 typedef struct {
-    double   wahIn[2], wahRes[2], wahLp[2], wahS;
-    float    delayLine[Z1_FX_DELAY_LINE];
-    uint32_t delayWrite;
-    double   delayDamped;
-    float    chorusLine[Z1_FX_CHORUS_LINE];
-    uint32_t chorusWrite;
-    double   chorusLast, chorusM;
-    double   eqX[2][2], eqY[2][2]; // notes §6: each band's last two inputs and outputs
-    double   panAngle;
-    tZ1Dsp   dist, reverb;         // notes §8: the instrument's program, run word for word
-    bool     reverbOn;             // the REVERB program was running last block
-    int32_t  reverbMemory[Z1_FX_REVERB_MEMORY];
+    double        wahIn[2], wahRes[2], wahLp[2], wahS;
+    float         delayLine[Z1_FX_DELAY_LINE];
+    uint32_t      delayWrite;
+    double        delayDamped;
+    float         chorusLine[Z1_FX_CHORUS_LINE];
+    uint32_t      chorusWrite;
+    double        chorusLast, chorusM;
+    double        eqX[2][2], eqY[2][2]; // notes §6: each band's last two inputs and outputs
+    double        panAngle;
+    tPzDistortion dist;                 // notes §8
+    tPzReverb     reverb;               // notes §8
+    bool          reverbOn;             // the Reverb was running last block
 } tZ1Fx;
 
-// notes §14: the REVERB program alone, its delay memory, for the Z1's Reverb-Hall
+// notes §14: the Reverb alone, for the Z1's Reverb-Hall
 typedef struct {
-    tZ1Dsp  dsp;
-    int32_t memory[Z1_FX_REVERB_MEMORY];
+    tPzReverb reverb;
 } tZ1FxHall;
 
 void z1_fx_reset(tZ1Fx * fx);

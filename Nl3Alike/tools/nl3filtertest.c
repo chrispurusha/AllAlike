@@ -1,5 +1,5 @@
 // Prints a filter's magnitude response: nl3filtertest type slope cutoff resonance [fixed]
-//   type 0 LP, 1 HP; slope 0 12 dB, 1 24 dB; fixed 1 runs the instrument's arithmetic
+//   type 0 LP, 1 HP; slope 0 12 dB, 1 24 dB; fixed 1 runs the fixed-point path
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

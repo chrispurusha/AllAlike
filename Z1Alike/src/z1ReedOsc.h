@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Reed oscillator, in the instrument's fixed point and in floating point.
+ * Z1Alike - the Reed oscillator, in fixed point and in floating point.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -22,8 +22,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "../../Shared/pzReed.h"
 
-#define Z1_REED_LINE     (16384) // notes §1: the bore's words
+#define Z1_REED_LINE     (16384) // notes §1: each of the bore's two sections, in samples
 #define Z1_REED_TYPES    (17)    // notes §10: the Z1's instrument types
 
 // The Reed oscillator's controls, in the panel's units
@@ -53,20 +54,19 @@ typedef struct {
 
 // notes §2: the words the controls and the pitch set; 1.0 is 2^31
 typedef struct {
-    int32_t table[17];             // notes §4: the instrument type's words
-    int32_t pressure, noise, filter, reed, noiseLpf;
-    int32_t whole[2], fraction[2]; // the two sections
-    double  gain;                  // notes §10: the level at the output
+    tPzReedWords model;
+    int32_t      whole[2], fraction[2]; // the two sections, in samples
+    double       gain;                  // notes §10: the level at the output
 } tZ1ReedOscWords;
 
 typedef struct {
-    int32_t  lcg, noise;
-    int32_t  c[256];                      // the program's own words, by their addresses (notes §1)
-    int32_t  line[2][Z1_REED_LINE];       // notes §1: to the hole, and on to the bell
-    double   f[256], fnoise;
-    float    fline[2][Z1_REED_LINE];
+    tPzReed  model;
+    int32_t  hole, bell;                       // notes §1: the two waves coming back to the junction
+    double   holeFloat, bellFloat;
+    int32_t  line[2][Z1_REED_LINE];            // notes §1: to the hole, and on to the bell
+    float    lineFloat[2][Z1_REED_LINE];
     uint32_t at;
-    double   length[2];                   // notes §5: set as the note starts
+    double   length[2];                        // notes §5: set as the note starts
 } tZ1ReedOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, held as the note starts (notes §5);
@@ -77,6 +77,7 @@ tZ1ReedOscWords z1_reed_osc_words(tZ1ReedOsc * o, const tZ1ReedOscSound * sound,
 double z1_reed_osc_fixed(tZ1ReedOsc * o, const tZ1ReedOscWords * w);
 double z1_reed_osc_float(tZ1ReedOsc * o, const tZ1ReedOscWords * w);
 
+void z1_reed_osc_init(tZ1ReedOsc * o);    // of zeroed memory
 void z1_reed_osc_reset(tZ1ReedOsc * o);
 
 #endif // __Z1_REED_OSC_H__

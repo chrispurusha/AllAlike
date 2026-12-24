@@ -5,8 +5,8 @@ Not affiliated with or endorsed by Novation.
 
 Programs load and play through the three oscillators (sync, skew, formant width, soften, FM, ring and noise),
 the filter in all its types, the envelopes, both LFOs (tempo sync among them), the modulation routes, unison, glide, the
-arpeggiator with its pattern banks, EQ, distortion, comb, chorus and phaser, delay, reverb and auto-pan, in floating point or in the
-instrument's own fixed point (Maths). Programs load and save as `.syx` and `.mid`, banks A-L and any added after them;
+arpeggiator with its pattern banks, EQ, distortion, comb, chorus and phaser, delay, reverb and auto-pan.
+Programs load and save as `.syx` and `.mid`, banks A-L and any added after them;
 a Supernova can follow along (Link) or be read from.
 
 Not built yet: Performances. Known problems are at the top of [`Docs/todo.md`](Docs/todo.md).

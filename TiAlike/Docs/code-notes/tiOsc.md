@@ -109,7 +109,7 @@ own way of making the classic models, aliases included. Off reproduces it step f
    come at 70-84 kHz whatever the note (40 a cycle at C7, 32 at C sharp 7, 28 at F7, 24 at G7).
 2. **A point's value** is the classic mix of §1 with nothing band-limited: the saw at the point's own place in the
    cycle, the wave and the pulse at the point before (the wave is read in full, every partial).
-3. **A short filter** on the points: (p0 + 4 p1 + 5 p2 + 4 p3 + p4) / 15 - unit gain. (It was / 16, as the shape had been read, which left every oscillator with Anti-alias off at 15/16 of its level, 0.56 dB low; against the instrument's oscillator stream every shape, Osc Volume and Balance now sits within 0.05-0.08 dB.)
+3. **A short filter** on the points: (p0 + 4 p1 + 5 p2 + 4 p3 + p4) / 15 - unit gain. (It was / 16, as the shape had been read, which left every oscillator with Anti-alias off at 15/16 of its level, 0.56 dB low; against the instrument's oscillators every shape, Osc Volume and Balance now sits within 0.05-0.08 dB.)
 4. **Two passes a sample.** Each pass moves the place in the cycle on by half a sample; a pass that crosses a point
    takes it in. The value is the filter's last two outputs interpolated in a straight line by how far the place is past
    the newest point, and the second pass of each sample is the one heard.
@@ -133,8 +133,8 @@ forward ramp). Osc 2 restarts at its restart phase, Detune/128 of a cycle (tiVoi
 synced oscillator (Osc 2 a fifth up, C6 and C7) the energy between the harmonics is within 0.2 dB, and the lines
 themselves within 1-2 dB at C3. The restart is one point late: the point where Osc 1 wraps
 repeats the old cycle's last place, and Osc 2 carries on at its exact place from the next point - so the jump at a
-restart comes a point after Osc 1's wrap while Osc 2's own wraps in between stay on time (the instrument's
-oscillator stream shows exactly this). At a whole-number ratio that leaves a faint line at every harmonic of Osc 1:
+restart comes a point after Osc 1's wrap while Osc 2's own wraps in between stay on time (the instrument shows exactly
+this). At a whole-number ratio that leaves a faint line at every harmonic of Osc 1:
 Osc 2 an octave up at C3 is now within 2 dB rms of the instrument over 16 harmonics (it had none of those lines,
 44 dB rms apart). At three times (a twelfth up) the in-between lines are still 6-7 dB weak.
 
@@ -169,7 +169,7 @@ moves by its step for that point, cut to a 24-bit word, plus the FM: the step ti
 The swing's share is one word too, so no point moves Osc 2 by more than half a cycle through FM - which is what keeps
 the brightest hi-hats from turning to noise (Osc 2 three octaves up, FM 127: 13 dB out before, 1 now). Every point a
 pass crosses counts towards Osc 2's phase, not only the newest one heard. Without FM a wrap starts Osc 2 again on the
-first point exactly; under FM it carries what is left over. Against the instrument's oscillator stream, FM Modes 0 to 2
+first point exactly; under FM it carries what is left over. Against the instrument's oscillators, FM Modes 0 to 2
 and any Osc 1 model follow it sample by sample (correlation 0.99 and better, 2026-12-23).
 
 ### 9d. FM Mode 2's modulator

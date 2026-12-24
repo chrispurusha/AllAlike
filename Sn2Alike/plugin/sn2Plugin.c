@@ -48,6 +48,7 @@
 #include "sn2Effects.h"
 #include "sn2Voices.h"
 #include "synthlibTap.h"
+#include "synthlibSynthParts.h"
 #include "sn2Arp.h"
 
 // touch /tmp/sn2alike-log, read /tmp/sn2alike.log - see SynthLib's plugin/synthlibLog.h.
@@ -89,16 +90,6 @@ static const uint8_t gFxControllerUid[16] = {0x41, 0x6E, 0x7D, 0x34, 0xA4, 0xFE,
 #define GATE_NOTE              (60)      // notes §27: the instrument's C3
 #define GATE_VELOCITY          (100.0f / 127.0f)
 #define ENGINE_FRAMES          (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
-
-// notes §20a: the MPC build plays FLOAT only - FIXED costs five times as much
-static bool fixed_maths(double normalized) {
-#ifdef SYNTHLIB_NO_EDITOR
-    (void)normalized;
-    return false;
-#else
-    return normalized >= 0.5;
-#endif
-}
 
 typedef struct {
     uint32_t offset;
@@ -164,6 +155,15 @@ typedef struct {
     bool                   gateHeld;     // notes §27: Constant Gate's key is down
 } tSn2Plugin;
 
+// notes §20a: an optional second set of voices, chosen by Maths
+#ifdef SN2_TWIN
+#include "sn2TwinPlugin.inc"
+#else
+#define twin_chosen(normalized)    (false)
+#define twin_set(voices, on)       ((void)(voices))
+#define twin_words(t, sound)       ((void)(sound))
+#endif
+
 static uint32_t voice_limit(const tSn2Plugin * t) {
     return 1u + (uint32_t)lround(t->values[kSn2ParamVoiceLimit] * (SN2_MAX_VOICES - 1));
 }
@@ -192,10 +192,10 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     sn2_voices_init(&t->voices);
     sn2_arp_reset(&t->arp);
     sn2_voices_set_clean(&t->voices, t->values[kSn2ParamAntiAlias] >= 0.5);        // voices notes §17: On unless the host says otherwise
-    sn2_voices_set_fixed(&t->voices, fixed_maths(t->values[kSn2ParamArithmetic])); // sn2Twin notes §9
+    twin_set(&t->voices, twin_chosen(t->values[kSn2ParamArithmetic]));
     sn2_effects_reset(&t->effects);
     sn2_voices_init(&t->tailVoices);
-    sn2_voices_set_fixed(&t->tailVoices, true);   // notes §18: its own twins, allocated here and not on the audio thread
+    twin_set(&t->tailVoices, true);   // allocated here and not on the audio thread
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
     synthlib_resample_init(&t->resampler, SN2_ENGINE_HZ, t->hostRate);
@@ -350,17 +350,6 @@ static bool asleep(const tSn2Plugin * t) {
     return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
-// notes §22
-static void count_quiet(tSn2Plugin * t, const float * l, const float * r, uint32_t frames) {
-    float peak = 0.0f;
-
-    for (uint32_t i = 0; i < frames; i++) {
-        peak = fmaxf(peak, fmaxf(fabsf(l[i]), (r != NULL) ? fabsf(r[i]) : 0.0f));
-    }
-
-    t->outQuiet = (peak < TAIL_FLOOR) ? (t->outQuiet + frames) : 0u;
-}
-
 // notes §26: the side-chain's next frames, at the engine's rate and into the voices, while a sound plays them
 static void feed_input(tSn2Plugin * t, const tSn2Sound * sound, uint32_t chunk, uint32_t need) {
     bool live = (t->hostIn[0] != NULL) && (sn2_sound_uses_input(sound) || (t->tailOn && sn2_sound_uses_input(&t->tailSound)));
@@ -460,10 +449,10 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
         }
 
         synthlib_tap_write(&t->tapOutput, outL, outR, chunk);
-        count_quiet(t, outL, outR, chunk);
-        outL   += chunk;
-        outR    = (outR != NULL) ? (outR + chunk) : NULL;
-        frames -= chunk;
+        t->outQuiet = synthlib_count_quiet(t->outQuiet, TAIL_FLOOR, outL, outR, chunk);   // notes §22
+        outL       += chunk;
+        outR        = (outR != NULL) ? (outR + chunk) : NULL;
+        frames     -= chunk;
     }
 }
 
@@ -673,20 +662,13 @@ static tSn2Sound make_sound(const tSn2Plugin * t) {
     };
 
     sn2_controls_sound(t->values, t->tempo, &sound);
-    sound.tempo      = t->tempo;
+    sound.tempo = t->tempo;
 
     if (t->values[kSn2ParamArpOn] >= 0.5) {
         sound.pedal = false;   // notes §19: with the arpeggiator on the pedal latches it, and holds no voice
     }
-    sound.fixedPoint = fixed_maths(t->values[kSn2ParamArithmetic]);   // sn2Twin notes §9: the program's words for the host side
-
-    if (sound.fixedPoint) {
-        uint8_t single[SN2_SINGLE_LENGTH];
-
-        sn2_patch_to_single(t->values, t->haveBase ? t->base : NULL, t->soundName, single);
-        sn2_twin_program_words(single, sound.fixedWords);
-        sound.fixedWords[SN2_TWIN_TUNE] = (uint32_t)lround(sound.masterTune * 256.0);
-    }
+    sound.twin  = twin_chosen(t->values[kSn2ParamArithmetic]);
+    twin_words(t, &sound);
     return sound;
 }
 
@@ -894,7 +876,7 @@ static void take_edits(tSn2Plugin * t) {
     }
 
     if ((edits & EDIT_ARITHMETIC) != 0u) {
-        sn2_voices_set_fixed(&t->voices, fixed_maths(t->values[kSn2ParamArithmetic]));   // sn2Twin notes §9
+        twin_set(&t->voices, twin_chosen(t->values[kSn2ParamArithmetic]));
     }
 }
 
@@ -1104,7 +1086,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
     } else if (id == kSn2ParamFilterType) {
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 11) ? 11 : step)]);
     } else if (id == kSn2ParamArithmetic) {
-        snprintf(out, len, "%s", fixed_maths(step) ? "Fixed" : "Float");
+        snprintf(out, len, "%s", twin_chosen(step) ? "Fixed" : "Float");
     } else if (id == kSn2ParamChorusType) {
         static const char *const types[] = {"Quad Chorus", "Chorus/Flanger", "Phaser", "Ensemble", "Rotary Speaker"};
 
@@ -1392,13 +1374,6 @@ static bool preset_edited(tSn2Plugin * t, void * user) {
 
 #ifndef SYNTHLIB_NO_EDITOR   // notes §20: the MPC build has no editor and no instrument link
 
-static double now_seconds(void) {
-    struct timespec ts;
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (ts.tv_nsec * 1e-9);
-}
-
 // notes §14: the instrument follows the sound, whole; notes and controllers come from the host
 static void hardware_link(tSn2Plugin * t, void * user) {
     tHardwareClaim  claim  = hardware_sender_claim(&t->hw, synthlib_plugin_param_value(user, kSn2ParamHwLink) >= 0.5);
@@ -1503,9 +1478,9 @@ static void sn2_panel_sync(void * user) {
     preset_panel_set_user(user);
 
     if (atomic_exchange(&t->clipped, false)) {
-        t->clipUntil = now_seconds() + CLIP_HOLD_S;
+        t->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
     }
-    sn2_draw_set_clip(now_seconds() < t->clipUntil);
+    sn2_draw_set_clip(synthlib_now_seconds() < t->clipUntil);
     sn2_draw_set_taps(&t->tapVoices, &t->tapOutput);
     sn2_draw_set_link_busy(t->hwBusy);
     synthlib_panel_ui_set_effect(t->through.on, kSn2ParamHwEngine);
@@ -1518,8 +1493,8 @@ static void sn2_panel_sync(void * user) {
     }
 
     // another instance's store shows within a second
-    if ((now_seconds() - t->presetsChecked) >= 1.0) {
-        t->presetsChecked = now_seconds();
+    if ((synthlib_now_seconds() - t->presetsChecked) >= 1.0) {
+        t->presetsChecked = synthlib_now_seconds();
         (void)preset_banks_refresh(sn2_presets());
     }
     preset_panel_set_file(t->patchPath, t->patchIndex);   // this instance's, every sync

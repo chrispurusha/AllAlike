@@ -95,13 +95,13 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Drawn panel: `*Draw.c` + `*Menu.c` + `*Prefs.c`, 8 copies (~490 / ~100 / ~24 lines shared) - a SynthLib panel UI driven by each product's page / section / control tables (flow layout, value menus, drag modes, double-click reset and toggles from OneShot, fitted text, the Controls menu, dial-mode prefs); products add their own widgets (arp steps, table step, presets bar); start from ModAlike's cut
 - Note expression (Channel / Poly / MPE pressure, per-note bend, per-note CC): TiAlike only so far, wanted by Nl3Alike, Sn2Alike, UltraAlike - make it a SynthLib router (hidden per-channel params, the `midiMapping` callback, per-voice lookup) before the second copy
 - Host render loop in `*Plugin.c`, 8 copies (~220 lines shared): event queue with controller points, host-rate resampling, tails, swap fade - a shared "voices host" around an engine's render / note / control callbacks
-- Band-limited edge tables `*Edge.c`: identical in Nl3Alike, ProphAlike, Sn2Alike - check where the coefficients came from before moving
-- Leave: `*Effects.c` in Nl3Alike / ProphAlike are copies of Sn2Alike's until each has its own effects (a fix in Sn2Alike's does not reach them); `*Params.c`, `*Arp.c` and envelopes are each product's own
+- Band-limited edges: in `Shared/edgeCurve` since 2026-12-24, with the other parts several of the synths compile (`Shared/Docs/code-notes/`)
+- Leave: `*Params.c`, `*Arp.c` and envelopes are each product's own
 
 ## Akai MPC and Force (parked 11-21: TiAlike and Pulse2Alike load and play on the owner's MPC Live)
 - On the Live's SSD (MpcLive, `MPC_DRIVE=4`) since 2026-12-14: TiAlike, Pulse2Alike, ProphAlike, Sn2Alike, Nl3Alike, OneShot, UltraAlike (all at their 12-14 builds). Not MPC-buildable yet: ModAlike (G2AlikeMaths would need building for ARM Linux)
 - MPC: Pulse2Alike - profiled 2026-12-14: its filter's G and k are now kept while cutoff and resonance hold (p2Filter notes §14: bit-identical, -16% of a held note); left: the drive's tanh on the signal, and the gains under a moving cutoff
-- MPC: ProphAlike - profiled 2026-12-14: ~25% is pow/log, almost all dist_curve() (prophEffects.c, two pow() a sample on the signal itself, and the distortion is always in the path), so a kept value cannot help; only a cheaper curve would, which changes the sound slightly - measure the difference before deciding. The resampler (48 kHz to 44.1) is its largest single cost
+- MPC: ProphAlike - profiled 2026-12-14: ~25% is pow/log, almost all the distortion curve (`Shared/pzEffects.c`, two pow() a sample on the signal itself, and the distortion is always in the path), so a kept value cannot help; only a cheaper curve would, which changes the sound slightly - measure the difference before deciding. The resampler (48 kHz to 44.1) is its largest single cost
 - MPC: Nl3Alike and TiAlike - profiled 2026-12-14: maths-library calls are ~5% of a note in each; nothing worth reusing
 - MPC: Sn2Alike still works its stretch out again under vibrato, glide, a moving Soften or Skew (sn2Voices notes §26) - a cheaper exact form of sn2_osc_stretch() would cover those
 - MPC: try single-precision maths in the voices for the ARM32 machines (Live, X, One, Force); measure on the MPC itself before keeping it
@@ -127,7 +127,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## New plug-ins
 
-- VoyAlike (CT 2026-12-15): a synthesizer inspired by the Moog Voyager, as a SynthLib plug-in (VST3 + AU) from the shared skeleton - the owner has the instrument (SynthPatchLibEdit already edits it: its dump map and layout are the parameter list to start from); measured from captures, as an analogue instrument has no firmware sound to read
+- VoyAlike (CT 2026-12-15): a synthesizer inspired by the Moog Voyager, as a SynthLib plug-in (VST3 + AU) from the shared skeleton - the owner has the instrument (SynthPatchLibEdit already edits it: its dump map and layout are the parameter list to start from); measured from captures, as an analogue instrument's sound can only be measured
 - A wavetable synth (owner 2026-12-22, idea, nothing started): PPG-style first - digital wavetable oscillators into an analogue filter and VCA modelled from the circuit, if schematics can be had - then a Blofeld-style one
 - G2 player (CT 2026-12-12): a plug-in that plays G2 patches and performances without the modular editing - a panel like the Alikes' (patch browser, the eight morphs / variation, volume, Voices), on G2AlikeMaths' engine; light enough for the MPC and Force (do-mpc, no editor) and similar hosts. G2Alike's plug-in already plays the engine; what is new is the small panel, a preset list from patch folders, and the editor-less build
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return
