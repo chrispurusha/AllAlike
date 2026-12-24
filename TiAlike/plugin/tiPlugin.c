@@ -24,6 +24,9 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibInput.h"
 #include "synthlibUndo.h"
 #include "synthlibResample.h"
@@ -59,13 +62,16 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0x53, 0x8A, 0xA3, 0x55, 0x5C, 0x3A, 0x41, 0x46, 0x9F, 0xB9, 0x39, 0xEC, 0x9A, 0x23, 0x65, 0x91};
-static const uint8_t gControllerUid[16] = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0x46, 0xCC, 0x81, 0xB5, 0xBF, 0x53, 0xDE, 0x05, 0xF8, 0x30};
+static const uint8_t gProcessorUid[16]    = {0x53, 0x8A, 0xA3, 0x55, 0x5C, 0x3A, 0x41, 0x46, 0x9F, 0xB9, 0x39, 0xEC, 0x9A, 0x23, 0x65, 0x91};
+static const uint8_t gControllerUid[16]   = {0x30, 0x99, 0xDF, 0x1B, 0xE1, 0x40, 0x46, 0xCC, 0x81, 0xB5, 0xBF, 0x53, 0xDE, 0x05, 0xF8, 0x30};
+static const uint8_t gFxProcessorUid[16]  = {0x0D, 0xA4, 0xC3, 0x45, 0xF3, 0x29, 0x42, 0x62, 0xB9, 0x5D, 0xE7, 0x5E, 0x4F, 0x71, 0xD4, 0x28};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x5C, 0x50, 0x86, 0xB5, 0x72, 0x53, 0x4C, 0x6A, 0x86, 0xBF, 0xD6, 0x16, 0x5E, 0x0C, 0xE0, 0xBF};
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define TIA_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
 #define TIA_AU_SUBTYPE         FOUR_CC('T', 'I', 'a', 'l')
+#define TIA_AU_FX_SUBTYPE      FOUR_CC('T', 'I', 'a', 'x')
 #define TIA_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
 #define TIA_AU_BUNDLE_ID       "com.chrispurusha.tialike.au"
 
@@ -112,6 +118,9 @@ typedef struct {
     double                 presetsChecked;
     // notes §9: Link, on the editor's frame
     int                    hwLock;
+    bool                   hwBusy;  // Link on, but another instance has the instrument
+    tSynthLibHardwareNotes hwNotes; // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through; // the effect: the instrument's own sound, unchanged
     bool                   hwSent;
     double                 hwSentAt;
     uint8_t                hwLast[TI_SINGLE_LENGTH];
@@ -156,14 +165,15 @@ static uint32_t voice_limit(const tTiPlugin * t) {
     return 1u + (uint32_t)lround(t->values[kTiParamVoiceLimit] * (TI_MAX_VOICES - 1));
 }
 
+static void link_tick(void * inst);
+
 static void * ti_create(const tSynthLibPluginDesc * desc) {
     tTiPlugin * t = (tTiPlugin *)calloc(1, sizeof(tTiPlugin));
-
-    (void)desc;
 
     if (t == NULL) {
         return NULL;
     }
+    t->through.on        = !desc->isInstrument;
     synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kTiParamCount; i++) {
@@ -188,12 +198,16 @@ static void * ti_create(const tSynthLibPluginDesc * desc) {
     ti_hardware_init();
     synthlib_panel_ui_prefs_init("TiAlike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("hardwarePort", "Virus TI (its own USB port)");
+    synthlib_idle_add(t, link_tick);
 #endif
     synthlib_log_line("created - TiAlike %s", TIA_VERSION_STRING);
     return t;
 }
 
 static void ti_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tTiPlugin *)inst)->hwNotes);
+    synthlib_through_free(&((tTiPlugin *)inst)->through);
     tTiPlugin * t = (tTiPlugin *)inst;
 
     for (int k = 0; k < 2; k++) {
@@ -399,12 +413,15 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
         ti_osc_wavetables_wait();               // and every wavetable from its first sample
     }
+    synthlib_hardware_notes_prepare(&t->hwNotes, setup);
+    synthlib_through_prepare(&t->through, setup);
 }
 
 static void ti_set_active(void * inst, bool active) {
     (void)active;
     ((tTiPlugin *)inst)->eventCount = 0;
     ti_voices_all_off(&((tTiPlugin *)inst)->voices);
+    synthlib_hardware_notes_stop(&((tTiPlugin *)inst)->hwNotes);
 }
 
 static void play(tTiPlugin * t, const tTiEvent * e) {
@@ -441,9 +458,20 @@ static void note_heard(tTiPlugin * t, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tTiPlugin * t = (const tTiPlugin *)inst;
+
+    return t->through.on || ((t->values[kTiParamHwLink] >= 0.5) && !(t->values[kTiParamHwEngine] >= 0.5));
+}
+
 static void ti_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     // notes §9: the instrument takes its notes from the host, not from Link; notes §20: the channel for MPE
     note_heard((tTiPlugin *)inst, note, true);
+
+    if (engine_off(inst)) {
+        return;
+    }
     queue((tTiPlugin *)inst, (tTiEvent){sampleOffset, note, true, velocity, (uint8_t)(channel & 0x0F), false});
 }
 
@@ -840,6 +868,14 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 }
 
+static void ti_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                               uint32_t frames, const tSynthLibTransport * transport) {
+    tTiPlugin * t = (tTiPlugin *)inst;
+
+    synthlib_hardware_notes_block(&t->hwNotes, frames);
+    synthlib_through_process(&t->through, ti_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
+}
+
 static void ti_load_single(void * user, const uint8_t * single, const char * path, int index, int preset);
 
 static bool tails(const tTiPlugin * t) {
@@ -1017,7 +1053,7 @@ static bool ti_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", filters[(step < 0) ? 0 : ((step > 3) ? 3 : step)]);
     } else if (id == kTiParamRouting) {
         snprintf(out, len, "%s", routes[(step < 0) ? 0 : ((step > 3) ? 3 : step)]);
-    } else if ((id == kTiParamFilterLink) || (id == kTiParamOscReset)) {
+    } else if ((id == kTiParamFilterLink) || (id == kTiParamHwEngine) || (id == kTiParamHwNotes) || (id == kTiParamHwChannel) || (id == kTiParamOscReset)) {
         snprintf(out, len, "%s", (step != 0) ? "On" : "Off");
     } else if (id == kTiParamProgram) {   // notes §10: the stored sound the program change would load
         tTiPlugin * t    = (tTiPlugin *)inst;
@@ -1052,7 +1088,7 @@ static bool ti_dial_display(uint32_t paramId, const double * values, int32_t * s
 
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
-    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && (id != kTiParamOscReset) && ((id < kTiParamPressureMode) || (id >= kTiParamInputMode)) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
+    return (id != kTiParamProgram) && (id != kTiParamBank) && (id != kTiParamMaster) && (id != kTiParamVoiceLimit) && (id != kTiParamArithmetic) && (id != kTiParamHwLink) && (id != kTiParamHwEngine) && (id != kTiParamHwNotes) && (id != kTiParamHwChannel) && (id != kTiParamDelayOn) && (id != kTiParamReverbOn) && (id != kTiParamAntiAlias) && (id != kTiParamSameNote) && (id != kTiParamHeadroom) && (id != kTiParamTails) && (id != kTiParamOscReset) && ((id < kTiParamPressureMode) || (id >= kTiParamInputMode)) && ((id < kTiParamBend) || (id > kTiParamSostenuto));
 }
 
 static void current_values(void * user, double values[kTiParamCount]) {
@@ -1246,14 +1282,17 @@ static void hardware_link(tTiPlugin * t, void * user) {
     if (synthlib_plugin_param_value(user, kTiParamHwLink) < 0.5) {
         hardware_link_release(&t->hwLock);
         t->hwSent = false;
+        t->hwBusy = false;
         return;
     }
+    t->hwBusy = !hardware_link_claim(&t->hwLock);
 
-    if (!hardware_link_claim(&t->hwLock)) {
+    if (t->hwBusy) {
         return;
     }
     uint8_t single[TI_SINGLE_LENGTH];
     int     changed = 0;
+    bool    sent    = true;
 
     current_single(user, single);
 
@@ -1276,11 +1315,12 @@ static void hardware_link(tTiPlugin * t, void * user) {
 
         t->hwSentAt = now_seconds();
         synthlib_log_line("Link: sound sent (result %d)", (int)r);
+        sent        = (r == eHardwareSent);   // else again, until it is there
     } else {
         return;
     }
     memcpy(t->hwLast, single, TI_SINGLE_LENGTH);
-    t->hwSent = true;
+    t->hwSent = sent;
 }
 
 // notes: a plain-text channel, off until /tmp/tialike-backdoor exists
@@ -1313,6 +1353,15 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,     .save   = ti_save_patch,.init  = ti_init_patch,
 };
 
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tTiPlugin * t = (tTiPlugin *)inst;
+
+    hardware_link(t, inst);
+    synthlib_hardware_notes_tick(&t->hwNotes, (t->hwLock >= 0) && (synthlib_plugin_param_value(inst, kTiParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kTiParamHwChannel) * 15.0));
+}
+
 static void ti_panel_sync(void * user) {
     synthlib_backdoor_poll("tialike", &gBackdoor, user);
     tTiPlugin * t = (tTiPlugin *)user;
@@ -1324,6 +1373,8 @@ static void ti_panel_sync(void * user) {
     }
     ti_draw_set_clip(now_seconds() < ((tTiPlugin *)user)->clipUntil);
     ti_draw_set_taps(&t->tapVoices, &t->tapOutput);
+    ti_draw_set_link_busy(t->hwBusy);
+    synthlib_panel_ui_set_effect(t->through.on, kTiParamHwEngine);
 
     // another instance's store shows within a second
     if ((now_seconds() - t->presetsChecked) >= 1.0) {
@@ -1337,11 +1388,10 @@ static void ti_panel_sync(void * user) {
 
     synthlib_panel_ui_sync(user);
 
-    hardware_link(t, user);
     ti_draw_transfer_tick();
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = TI_CANVAS_W,
     .init         = ti_panel_init,
     .sync         = ti_panel_sync,
@@ -1362,6 +1412,36 @@ static void * ti_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
+
+// notes §27: what the host plays, to the plug-in and to the linked instrument
+static void ti_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tTiPlugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    ti_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void ti_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tTiPlugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    ti_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void ti_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kTiParamCount) {
+        synthlib_hardware_notes_control(&((tTiPlugin *)inst)->hwNotes, &gTiParams[id], normalized);
+    }
+    ti_set_param(inst, id, normalized);
+}
+
+static void ti_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+    synthlib_hardware_notes_pressure(&((tTiPlugin *)inst)->hwNotes, note, pressure, sampleOffset);
+    ti_poly_pressure(inst, channel, note, pressure, sampleOffset);
+}
+
+static void ti_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    if (id < kTiParamCount) {
+        synthlib_hardware_notes_points(&((tTiPlugin *)inst)->hwNotes, &gTiParams[id], points, count);
+    }
+    ti_param_points(inst, id, points, count);
+}
 
 static const tSynthLibBus        gInputs[1]  = {{"Side-chain", 2, true, false}};   // notes §25
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
@@ -1404,13 +1484,13 @@ static const tSynthLibPluginDesc gDescriptor = {
         .destroy      = ti_destroy,
         .prepare      = ti_prepare,
         .setActive    = ti_set_active,
-        .process      = ti_process,
-        .noteOn       = ti_note_on,
-        .noteOff      = ti_note_off,
-        .polyPressure = ti_poly_pressure,
+        .process      = ti_process_or_mute,
+        .noteOn       = ti_host_note_on,
+        .noteOff      = ti_host_note_off,
+        .polyPressure = ti_host_poly_pressure,
         .midiMapping  = ti_midi_mapping,
-        .setParam     = ti_set_param,
-        .paramPoints  = ti_param_points,
+        .setParam     = ti_host_set_param,
+        .paramPoints  = ti_host_param_points,
         .getParam     = ti_get_param,
         .paramText    = ti_param_text,
         .getState     = ti_get_state,
@@ -1421,13 +1501,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "tialike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "TiAlike FX", gFxProcessorUid, gFxControllerUid, TIA_AU_FX_SUBTYPE, "tialike")

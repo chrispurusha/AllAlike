@@ -15,10 +15,12 @@ one of the six 8 KB chip files with the others beside it, and remembers where it
 With [SynthLib](https://github.com/chrispurusha/SynthLib) beside AllAlike (`../../SynthLib`):
 
 ```
-./do-plugin              # VST3 and Audio Unit, and installs them
-./do-plugin au           # one format
+./do-plugin              # VST3, Audio Unit and application, and installs them
+./do-plugin au           # one format: vst3, au or app
 ./do-plugin --no-install
 ./do-uncrustify
 ```
 
 See [`Docs/design.md`](Docs/design.md). GPLv3. Not connected with, or endorsed by, the makers of the instrument.
+
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).

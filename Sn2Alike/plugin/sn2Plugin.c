@@ -24,6 +24,9 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -58,13 +61,16 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0xA3, 0xAF, 0x37, 0xA1, 0x94, 0xDF, 0x43, 0xD3, 0xB9, 0x53, 0xDF, 0x1E, 0x87, 0x62, 0xF5, 0xA2};
-static const uint8_t gControllerUid[16] = {0x2B, 0xE4, 0x1E, 0xF9, 0xA5, 0x0F, 0x4C, 0xF3, 0xAF, 0x46, 0xF5, 0x6D, 0x8F, 0x77, 0x8D, 0x53};
+static const uint8_t gProcessorUid[16]    = {0xA3, 0xAF, 0x37, 0xA1, 0x94, 0xDF, 0x43, 0xD3, 0xB9, 0x53, 0xDF, 0x1E, 0x87, 0x62, 0xF5, 0xA2};
+static const uint8_t gControllerUid[16]   = {0x2B, 0xE4, 0x1E, 0xF9, 0xA5, 0x0F, 0x4C, 0xF3, 0xAF, 0x46, 0xF5, 0x6D, 0x8F, 0x77, 0x8D, 0x53};
+static const uint8_t gFxProcessorUid[16]  = {0xCD, 0x72, 0x14, 0x8F, 0x64, 0x93, 0x48, 0x1C, 0x94, 0xD0, 0xD7, 0x8C, 0x05, 0x5F, 0xE7, 0xFB};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x41, 0x6E, 0x7D, 0x34, 0xA4, 0xFE, 0x49, 0x11, 0x8A, 0x2F, 0x6F, 0x24, 0x14, 0x94, 0x63, 0x97};
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define SN2_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
 #define SN2_AU_SUBTYPE         FOUR_CC('S', 'n', '2', 'a')
+#define SN2_AU_FX_SUBTYPE      FOUR_CC('S', 'n', '2', 'x')
 #define SN2_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
 #define SN2_AU_BUNDLE_ID       "com.chrispurusha.sn2alike.au"
 
@@ -102,71 +108,75 @@ typedef struct {
 } tSn2Event;
 
 typedef struct {
-    tSynthLibTap       tapVoices;  // notes §21: the voices before the effects, and what leaves the plug-in, for the panel
-    tSynthLibTap       tapOutput;
-    tSynthLibHeldNotes held;
-    tSn2Voices         voices;
-    tSynthLibResampler resampler;  // notes §12
-    tSynthLibResampler resamplerR;
-    tSn2Effects        effects;
-    double             hostRate;
-    double             tempo;
-    float              engine[ENGINE_FRAMES];
-    float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    tSn2Event          events[MAX_EVENTS];
-    uint32_t           eventCount;
-    double             values[kSn2ParamCount]; // normalized
+    tSynthLibTap           tapVoices; // notes §21: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap           tapOutput;
+    tSynthLibHeldNotes     held;
+    tSn2Voices             voices;
+    tSynthLibResampler     resampler; // notes §12
+    tSynthLibResampler     resamplerR;
+    tSn2Effects            effects;
+    double                 hostRate;
+    double                 tempo;
+    float                  engine[ENGINE_FRAMES];
+    float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
+    tSn2Event              events[MAX_EVENTS];
+    uint32_t               eventCount;
+    double                 values[kSn2ParamCount]; // normalized
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
-    char               soundName[SN2_SINGLE_NAME_LENGTH + 1];
-    bool               haveBase;
-    uint8_t            base[SN2_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
-    char               patchPath[1024];
-    int                patchIndex;              // its place in that file
-    int                preset;                  // from 1, 0 none
-    double             presetsChecked;
-    tSynthLibSwapFade  fade;
-    _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
-    double             clipUntil;
+    char                   soundName[SN2_SINGLE_NAME_LENGTH + 1];
+    bool                   haveBase;
+    uint8_t                base[SN2_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
+    char                   patchPath[1024];
+    int                    patchIndex;              // its place in that file
+    int                    preset;                  // from 1, 0 none
+    double                 presetsChecked;
+    tSynthLibSwapFade      fade;
+    _Atomic bool           clipped; // the audio thread saw the ceiling; the panel holds the lamp
+    double                 clipUntil;
     // notes §14: the link to the instrument
-    tHardwareSender    hw;           // the link to the instrument, hardwareLink notes §3
-    uint8_t            hwDevice;
-    _Atomic bool       startPreset;  // notes: a new instance plays A000
-    _Atomic int        wantPreset;   // a program change waiting for the fade
-    _Atomic uint32_t   edits;        // notes §28: a setting of the voices' own changed, for the audio thread to take
-    _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tSn2Voices         tailVoices;   // notes §18: the last sound, playing out beside the new one
-    tSn2Effects        tailEffects;
-    tSn2Sound          tailSound, lastSound;
-    tSn2EffectsSound   tailFx, lastFx;
-    double             tailGain, lastGain;
-    bool               tailOn, haveLast;
-    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
-    uint32_t           outQuiet;     // notes §22: host frames the output has been silent
-    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
-    float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
-    tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
-    tSn2Arp            arp;          // notes §19: between the keys and the voices
-    int                arpTranspose; // sn2Arp notes §8: the last zone key, in semitones
-    bool               arpPedal;     // the pedal as the arpeggiator last saw it
-    tSynthLibCcInState ccState;      // notes §24
-    tSynthLibInput     input;        // notes §26: the side-chain at the engine's rate
-    const float *      hostIn[2];    // this block's, as far as it has been rendered; NULL with none
-    float              engineIn[2][ENGINE_FRAMES];
-    bool               gateHeld;     // notes §27: Constant Gate's key is down
+    tHardwareSender        hw;           // the link to the instrument, hardwareLink notes §3
+    bool                   hwBusy;       // Link on, but another instance has the instrument
+    tSynthLibHardwareNotes hwNotes;      // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through;      // the effect: the instrument's own sound, unchanged
+    uint8_t                hwDevice;
+    _Atomic bool           startPreset;  // notes: a new instance plays A000
+    _Atomic int            wantPreset;   // a program change waiting for the fade
+    _Atomic uint32_t       edits;        // notes §28: a setting of the voices' own changed, for the audio thread to take
+    _Atomic bool           clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tSn2Voices             tailVoices;   // notes §18: the last sound, playing out beside the new one
+    tSn2Effects            tailEffects;
+    tSn2Sound              tailSound, lastSound;
+    tSn2EffectsSound       tailFx, lastFx;
+    double                 tailGain, lastGain;
+    bool                   tailOn, haveLast;
+    uint32_t               tailQuiet;    // engine frames below TAIL_FLOOR
+    uint32_t               outQuiet;     // notes §22: host frames the output has been silent
+    _Atomic bool           tailWanted;   // a load from the main thread waits for the audio thread to take the tail
+    float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
+    tSynthLibCtlPoints     ctl;          // notes §17: this block's wheel and bend, each at its frame
+    tSn2Arp                arp;          // notes §19: between the keys and the voices
+    int                    arpTranspose; // sn2Arp notes §8: the last zone key, in semitones
+    bool                   arpPedal;     // the pedal as the arpeggiator last saw it
+    tSynthLibCcInState     ccState;      // notes §24
+    tSynthLibInput         input;        // notes §26: the side-chain at the engine's rate
+    const float *          hostIn[2];    // this block's, as far as it has been rendered; NULL with none
+    float                  engineIn[2][ENGINE_FRAMES];
+    bool                   gateHeld;     // notes §27: Constant Gate's key is down
 } tSn2Plugin;
 
 static uint32_t voice_limit(const tSn2Plugin * t) {
     return 1u + (uint32_t)lround(t->values[kSn2ParamVoiceLimit] * (SN2_MAX_VOICES - 1));
 }
 
+static void link_tick(void * inst);
+
 static void * sn2_create(const tSynthLibPluginDesc * desc) {
     tSn2Plugin * t = (tSn2Plugin *)calloc(1, sizeof(tSn2Plugin));
-
-    (void)desc;
 
     if (t == NULL) {
         return NULL;
     }
+    t->through.on  = !desc->isInstrument;
     synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kSn2ParamCount; i++) {
@@ -198,12 +208,16 @@ static void * sn2_create(const tSynthLibPluginDesc * desc) {
     sn2_hardware_init();
     synthlib_panel_ui_prefs_init("Sn2Alike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("hardwarePort", NULL);
+    synthlib_idle_add(t, link_tick);
 #endif
     synthlib_log_line("created - Sn2Alike %s", SN2_VERSION_STRING);
     return t;
 }
 
 static void sn2_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tSn2Plugin *)inst)->hwNotes);
+    synthlib_through_free(&((tSn2Plugin *)inst)->through);
     sn2_voices_free(&((tSn2Plugin *)inst)->voices);
     sn2_voices_free(&((tSn2Plugin *)inst)->tailVoices);
     hardware_link_release(&((tSn2Plugin *)inst)->hw.lock);
@@ -455,6 +469,8 @@ static void sn2_prepare(void * inst, const tSynthLibSetup * setup) {
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
     }
+    synthlib_hardware_notes_prepare(&t->hwNotes, setup);
+    synthlib_through_prepare(&t->through, setup);
 }
 
 static void sn2_set_active(void * inst, bool active) {
@@ -463,6 +479,7 @@ static void sn2_set_active(void * inst, bool active) {
     ((tSn2Plugin *)inst)->gateHeld   = false;
     sn2_voices_all_off(&((tSn2Plugin *)inst)->voices);
     sn2_arp_reset(&((tSn2Plugin *)inst)->arp);
+    synthlib_hardware_notes_stop(&((tSn2Plugin *)inst)->hwNotes);
 }
 
 static void sn2_set_param(void * inst, uint32_t id, double normalized);
@@ -792,9 +809,20 @@ static void note_heard(tSn2Plugin * t, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tSn2Plugin * t = (const tSn2Plugin *)inst;
+
+    return t->through.on || ((t->values[kSn2ParamHwLink] >= 0.5) && !(t->values[kSn2ParamHwEngine] >= 0.5));
+}
+
 static void sn2_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     (void)channel;
     note_heard((tSn2Plugin *)inst, note, true);
+
+    if (engine_off(inst)) {
+        return;
+    }
     queue((tSn2Plugin *)inst, (tSn2Event){sampleOffset, note, true, velocity});
 }
 
@@ -949,6 +977,14 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
             memcpy(out[ch], left, (size_t)frames * sizeof(float));
         }
     }
+}
+
+static void sn2_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                                uint32_t frames, const tSynthLibTransport * transport) {
+    tSn2Plugin * t = (tSn2Plugin *)inst;
+
+    synthlib_hardware_notes_block(&t->hwNotes, frames);
+    synthlib_through_process(&t->through, sn2_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
 }
 
 static void sn2_set_param(void * inst, uint32_t id, double normalized) {
@@ -1142,7 +1178,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if ((id == kSn2ParamArpOn) || (id == kSn2ParamArpKeysync) || (id == kSn2ParamArpLatch)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
-    } else if ((id == kSn2ParamHwLink) || (id == kSn2ParamPanEffects) || (id == kSn2ParamOscReset)) {
+    } else if ((id == kSn2ParamHwLink) || (id == kSn2ParamHwEngine) || (id == kSn2ParamHwNotes) || (id == kSn2ParamPanEffects) || (id == kSn2ParamOscReset)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if (id == kSn2ParamHwChannel) {
         snprintf(out, len, "%ld", step + 1);
@@ -1183,7 +1219,7 @@ static bool sn2_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
     return (id != kSn2ParamVoiceLimit) && (id != kSn2ParamAntiAlias) && (id != kSn2ParamArithmetic) && (id != kSn2ParamSameNote) && (id != kSn2ParamHeadroom) && (id != kSn2ParamTails) && (id != kSn2ParamOscReset) && (id != kSn2ParamMaster) && (id != kSn2ParamEffectsBypass) && (id != kSn2ParamSustainPedal)
-           && (id != kSn2ParamHwLink) && (id != kSn2ParamHwChannel) && (id != kSn2ParamHwDevice) && (id != kSn2ParamProgram) && (id != kSn2ParamBank)
+           && (id != kSn2ParamHwLink) && (id != kSn2ParamHwEngine) && (id != kSn2ParamHwNotes) && (id != kSn2ParamHwChannel) && (id != kSn2ParamHwDevice) && (id != kSn2ParamProgram) && (id != kSn2ParamBank)
            && (id != kSn2ParamPitchBend) && (id != kSn2ParamModWheel) && (id != kSn2ParamPressure) && (id != kSn2ParamArpZone) && ((id < kSn2ParamReceiveCc) || (id > kSn2ParamMasterTune));
 }
 
@@ -1355,7 +1391,7 @@ static void hardware_link(tSn2Plugin * t, void * user) {
     uint8_t         single[SN2_SINGLE_LENGTH];
     tHardwareResult result;
 
-    sn2_draw_set_link_busy(claim == eHardwareTaken);
+    t->hwBusy = (claim == eHardwareTaken);
 
     if (claim != eHardwareHeld) {
         return;
@@ -1436,6 +1472,15 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,      .save   = sn2_save_patch,.init  = sn2_init_patch,
 };
 
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tSn2Plugin * t = (tSn2Plugin *)inst;
+
+    hardware_link(t, inst);
+    synthlib_hardware_notes_tick(&t->hwNotes, (t->hw.lock >= 0) && (synthlib_plugin_param_value(inst, kSn2ParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kSn2ParamHwChannel) * 15.0));
+}
+
 static void sn2_panel_sync(void * user) {
     synthlib_backdoor_poll("sn2alike", &gBackdoor, user);
     tSn2Plugin * t  = (tSn2Plugin *)user;
@@ -1447,7 +1492,8 @@ static void sn2_panel_sync(void * user) {
     }
     sn2_draw_set_clip(now_seconds() < t->clipUntil);
     sn2_draw_set_taps(&t->tapVoices, &t->tapOutput);
-    hardware_link(t, user);
+    sn2_draw_set_link_busy(t->hwBusy);
+    synthlib_panel_ui_set_effect(t->through.on, kSn2ParamHwEngine);
     preset_panel_read_tick();
     int          id = hardware_link_identified(); // hardware notes §4
 
@@ -1469,7 +1515,7 @@ static void sn2_panel_sync(void * user) {
     synthlib_panel_ui_sync(user);
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = SN2_CANVAS_W,
     .init         = sn2_panel_init,
     .sync         = sn2_panel_sync,
@@ -1490,6 +1536,36 @@ static void * sn2_create_view(const tSynthLibPluginDesc * desc, void * inst, dou
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
+
+// notes §29: what the host plays, to the plug-in and to the linked instrument
+static void sn2_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tSn2Plugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    sn2_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void sn2_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tSn2Plugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    sn2_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void sn2_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kSn2ParamCount) {
+        synthlib_hardware_notes_control(&((tSn2Plugin *)inst)->hwNotes, &gSn2Params[id], normalized);
+    }
+    sn2_set_param(inst, id, normalized);
+}
+
+static void sn2_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+    synthlib_hardware_notes_pressure(&((tSn2Plugin *)inst)->hwNotes, note, pressure, sampleOffset);
+    sn2_poly_pressure(inst, channel, note, pressure, sampleOffset);
+}
+
+static void sn2_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    if (id < kSn2ParamCount) {
+        synthlib_hardware_notes_points(&((tSn2Plugin *)inst)->hwNotes, &gSn2Params[id], points, count);
+    }
+    sn2_param_points(inst, id, points, count);
+}
 
 static const tSynthLibBus        gInputs[1]  = {{"Side-chain (In 1/2)", 2, true, false}};   // notes §26
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
@@ -1533,13 +1609,13 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = sn2_prepare,
         .latencySamples = sn2_latency_samples,
         .setActive      = sn2_set_active,
-        .process        = sn2_process,
-        .noteOn         = sn2_note_on,
-        .noteOff        = sn2_note_off,
-        .polyPressure   = sn2_poly_pressure,
-        .setParam       = sn2_set_param,
+        .process        = sn2_process_or_mute,
+        .noteOn         = sn2_host_note_on,
+        .noteOff        = sn2_host_note_off,
+        .polyPressure   = sn2_host_poly_pressure,
+        .setParam       = sn2_host_set_param,
         .midiMapping    = sn2_midi_mapping,
-        .paramPoints    = sn2_param_points,
+        .paramPoints    = sn2_host_param_points,
         .getParam       = sn2_get_param,
         .paramText      = sn2_param_text,
         .getState       = sn2_get_state,
@@ -1550,13 +1626,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "sn2alike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "Sn2Alike FX", gFxProcessorUid, gFxControllerUid, SN2_AU_FX_SUBTYPE, "sn2alike")

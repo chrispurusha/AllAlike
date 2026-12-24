@@ -252,6 +252,8 @@ enum {
     kProphParamMasterTune,   // GLOBAL: A4 in hertz (voices notes §51)
     kProphParamUserScale0,   // GLOBAL: the user scale's twelve notes, in cents (voices notes §39)
     kProphParamUserScale11 = kProphParamUserScale0 + 11,
+    kProphParamHwEngine,     // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kProphParamHwNotes,      // GLOBAL: the host's notes to the linked instrument too; appended
     kProphParamCount
 };
 

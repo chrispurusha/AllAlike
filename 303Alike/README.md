@@ -8,6 +8,8 @@ A SynthLib plug-in, VST3 and Audio Unit (`aumu A303 CPur`), mono, played from th
 `Docs/code-notes/a303Plugin.md`); the sequencer, its randomizer and its editor are `plugin/monoSeq.c`,
 `plugin/monoRand.c` and `plugin/monoSeqTab.c` (shared with 101Alike).
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 ## Controls
 
 Four tabs: **303**, **SEQ**, **CIRCUIT** and **GLOBAL**.

@@ -376,14 +376,15 @@ input units) on the mix fits saws at levels 32, 63, 95 and 127 to 1.0 dB rms ove
 Left: the instrument's small overshoot right at each jump, and level 32's top octave 2-3 dB dark.
 
 ## 41. Link: the instrument following the sound
-With Link on, the editor's frame (`p2_panel_sync`, so only while this instance's editor is open, never on the audio
-thread) compares every sound parameter with what the instrument was last given. A change to one the instrument
+With Link on, `link_tick()` (`synthlibIdle`: the main thread, window or not, since 2026-12-24) compares every sound parameter with what the instrument was last given. A change to one the instrument
 takes by CC goes as that CC, on the Hardware MIDI Channel setting - the value is the parameter's sound byte, as the
 measurement rig sends it; a change to one without (the mod matrix, LFOs, bend range, arp steps), or more than 8 at
 once (a new sound), sends the whole sound as one edit-buffer dump, at most every 0.1 s. Switching Link on sends the
 sound. A sound from a preset (Load Preset, Prev/Next, a program change) is also sent as its bank select
 (CC 32) and program change, so the instrument's display shows the same number; the dump follows 0.4 s later, once
-the instrument has loaded that program, and carries any edits. A failed send switches Link off and says why. File > Send Sound to Pulse 2 sends it once. Both paths checked
+the instrument has loaded that program, and carries any edits. Link stays on when the instrument does not answer (2026-12-24; it switched itself off before, which
+lost it from a project opened with the instrument off): it tries again every 2 s and sends all of the sound, the button
+reads NO PORT or NO REPLY, and the reason is told once, only with the window open. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. File > Send Sound to Pulse 2 sends it once. Both paths checked
 on the instrument (the dump read back byte for byte; a cutoff CC read back).
 
 ## 42. Pitch goes on moving in the release
@@ -471,8 +472,8 @@ A reset (the host stopping the plug-in) forgets the arp's keys and every note.
 ## 46. The Pulse 2's MIDI channel is remembered
 The channel Link sends on belongs to the rig, not to a project, so it is kept in the plug-in's settings file
 (`synthlibPanelUi`; key `pulse2Channel`, 1-16). Changing the Channel dial saves
-it; each instance takes it when its editor first opens, over whatever a project saved (Link only sends while the
-editor is open, so nothing goes out on the old channel first). Before anything is saved the default is still 1.
+it; each instance takes it before Link sends anything, or when its editor first opens, over whatever a project saved.
+Link waits five ticks after it is switched on, as a project's state may still be arriving. Before anything is saved the default is still 1.
 
 ## 47. The fault guard
 Hiss switched on once broke the engine live (2026-10-21): off brought it back, on again was fine. Nothing offline
@@ -833,3 +834,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 rebuilt has a sample rate of zero for a moment, and a block that met it gave NaN from there on. It now stores the value and
 leaves a mark in `edits`; `take_edits()` does the work on the audio thread, before the next note or block. The extra voices'
 engines are followed on the audio thread already, and take theirs at once.
+
+## 78. What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `p2_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## 79. The effect
+
+Pulse2Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

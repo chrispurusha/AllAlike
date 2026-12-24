@@ -43,6 +43,7 @@ typedef bool (*tNl3DialDisplay)(uint32_t paramId, const double * values, int32_t
 typedef bool (*tNl3UnitText)(uint32_t paramId, const double * values, char * text, size_t len);
 void nl3_draw_init(const tNl3Page * pages, uint32_t pageCount, tNl3UnitText units, tNl3DialDisplay display);
 void nl3_draw_set_clip(bool on);
+void nl3_draw_set_link_busy(bool busy);                                           // Link on, but another instance has the instrument
 void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §20: the meters and the oscilloscope
 void nl3_draw_set_mouse(double x, double y);
 

@@ -27,7 +27,7 @@
 #include "vyPatch.h"
 #include "vyVoyager.h"
 
-#define SINGLE_LENGTH       (154)
+#define SINGLE_LENGTH       (VY_VOYAGER_SINGLE_LENGTH)
 #define PANEL_LENGTH        (149)
 #define BANK_LENGTH         (VY_VOYAGER_BANK_LENGTH)
 #define BANK_SHIFT_BITS     (17)       // notes §3: preset 1's fields in the bank, past the same field in a single
@@ -944,12 +944,10 @@ static void put_name(uint8_t * p, size_t len, long base, const char * name) {
     }
 }
 
-void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+// notes §12: a Panel Dump's fields or, §19, a single's, over what p holds
+static void encode(const double n[kVyParamCount], const char * name, uint8_t * p, size_t len, long base) {
     static const int kRawOfPoles[4]     = {0, 2, 1, 3};
     static const int kBendSemitones[10] = {0, 2, 3, 4, 5, 7, 12, 19, 24, 31};
-    uint8_t *        p                  = panel + 1;
-    size_t           len                = PANEL_LENGTH - 2;
-    long             base               = -7;
     const tField *   gated[5]           = {&kExtLevel, &kOsc1Level, &kOsc2Level, &kOsc3Level, &kNoiseLevel};
     int              gateSwitch         = (int)lround(current_plain(n, kVyParamTsGateSwitch));
     double           was[kVyParamCount];
@@ -1243,4 +1241,18 @@ void vy_voyager_to_panel(const double n[kVyParamCount], const char * name, uint8
     if ((name != NULL) && (strcasecmp(name, wasName) != 0)) {
         put_name(p, len, base, name);
     }
+}
+
+void vy_voyager_to_panel(const double normalized[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]) {
+    encode(normalized, name, panel + 1, PANEL_LENGTH - 2, -7);
+}
+
+// notes §19
+void vy_voyager_to_single(const double normalized[kVyParamCount], const char * name, int category, uint8_t single[VY_VOYAGER_SINGLE_LENGTH]) {
+    encode(normalized, name, single + 1, SINGLE_LENGTH - 2, 0);
+    put_field(single + 1, SINGLE_LENGTH - 2, 0, kCategory, category);
+}
+
+void vy_voyager_rename_single(uint8_t single[VY_VOYAGER_SINGLE_LENGTH], const char * name) {
+    put_name(single + 1, SINGLE_LENGTH - 2, 0, name);
 }

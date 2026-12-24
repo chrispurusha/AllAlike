@@ -49,7 +49,8 @@ SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
 SOURCES=(${SOURCES:#*Prefs.c})
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
-          $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c
+          $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c $SL/plugin/synthlibIdle.c
+          $SL/plugin/synthlibHardwareNotes.c $SL/plugin/synthlibThrough.c
           $SL/audio/synthlibResample.c $SL/audio/synthlibInput.c $SL/src/synthlibTap.c $SL/src/presetBanks.c $SL/src/soundFiles.c $SL/src/hardwareLink.c)   # the presets store, without its menus
 grep -qs '"emuBank.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/src/emuBank.c)   # UltraAlike's banks and SFZ
 [[ -n ${(M)SOURCES:#*/808Alike/src/*} ]] && SOURCES+=($SL/src/circuitSolver.c $SL/src/fxVoiceDrive.c)   # OneShot's kicks

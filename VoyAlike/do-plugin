@@ -6,6 +6,7 @@ PREFIX=VYA
 PLUGIN_NAME="VoyAlike"
 DESCRIPTION="a reproduction inspired by the Moog Voyager"
 AU_SUBTYPE="VyAl"
+MORE_AUDIO_UNITS=("aufx|VyAx|Chris Purusha: VoyAlike FX|VoyAlike FX - edits the Moog Voyager from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/vyDco.c"
@@ -24,5 +25,9 @@ SOURCES=(
     "$HERE/plugin/vyHardware.c"
     "$HERE/plugin/vyPlugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/vyStore.c")
+LIBRARIAN=gVyLibrarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

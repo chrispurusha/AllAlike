@@ -64,6 +64,7 @@ void p2_draw_backup_done(int found, bool stored); // found 0: cancelled
 void p2_draw_send_to_hardware(void);
 void p2_draw_store_to_hardware_browser(void);     // notes §13: Store Sound to Pulse 2 Slot - choose, then confirm
 void p2_draw_set_link_busy(bool busy);            // notes §8: Link on, the instrument another instance's
+void p2_draw_set_link_missing(bool missing);
 void p2_draw_hardware_problem(int result);        // a tP2HardwareResult that is not eP2HardwareSent
 double p2_draw_value(uint32_t paramId);
 void p2_draw_edit(uint32_t paramId, double normalized);

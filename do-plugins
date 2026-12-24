@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Build and install every plug-in. Arguments go to each do-plugin:
+# Build and install every plug-in and application. Arguments go to each do-plugin:
 #
-#   ./do-plugins                 VST3 and Audio Unit, and installs them
-#   ./do-plugins au              one format
+#   ./do-plugins                 VST3, Audio Unit and application, and installs them
+#   ./do-plugins au              one format: vst3, au or app
 #   ./do-plugins --no-install
 #
 # A failed build does not stop the others; the summary names it and the script exits non-zero.

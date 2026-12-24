@@ -13,12 +13,17 @@ Not built yet: Performances. Known problems are at the top of [`Docs/todo.md`](D
 
 One of the plug-ins in [AllAlike](../README.md), built on [SynthLib](https://github.com/chrispurusha/SynthLib).
 
+With the real instrument connected, Link makes the plug-in its editor. Sn2Alike FX, an effect in the same bundle, does it from the audio track the
+instrument comes in on. See [Using a plug-in as the editor of the real instrument](../Docs/hardware-link.md). Sn2Alike is also
+an application for the Mac, with a librarian for the sounds in the instrument's own memory. See
+[The applications, and the librarian](../Docs/applications.md).
+
 ## Building
 
 ```
 git clone --recurse-submodules https://github.com/chrispurusha/SynthLib.git ../../SynthLib
-./do-plugin            # VST3 and Audio Unit, and installs them
-./do-plugin au         # one format
+./do-plugin            # VST3, Audio Unit and application, and installs them
+./do-plugin au         # one format: vst3, au or app
 ./do-plugin --no-install
 ./do-uncrustify        # after editing sources
 ```

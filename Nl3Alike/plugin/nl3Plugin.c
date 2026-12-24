@@ -25,6 +25,9 @@
 
 #include "synthlibKeyRing.h"
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibBackdoor.h"
@@ -57,13 +60,16 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0x17, 0xE5, 0xB8, 0x3A, 0x85, 0xFE, 0x42, 0x7F, 0x94, 0xA6, 0x6C, 0x41, 0x8F, 0x65, 0x56, 0xBD};
-static const uint8_t gControllerUid[16] = {0xDB, 0xDA, 0x8B, 0x35, 0x1F, 0xAB, 0x42, 0xB0, 0xB4, 0xFC, 0x91, 0xDC, 0xD8, 0xC4, 0x54, 0x30};
+static const uint8_t gProcessorUid[16]    = {0x17, 0xE5, 0xB8, 0x3A, 0x85, 0xFE, 0x42, 0x7F, 0x94, 0xA6, 0x6C, 0x41, 0x8F, 0x65, 0x56, 0xBD};
+static const uint8_t gControllerUid[16]   = {0xDB, 0xDA, 0x8B, 0x35, 0x1F, 0xAB, 0x42, 0xB0, 0xB4, 0xFC, 0x91, 0xDC, 0xD8, 0xC4, 0x54, 0x30};
+static const uint8_t gFxProcessorUid[16]  = {0x5A, 0xC6, 0xDF, 0x46, 0x62, 0xC0, 0x46, 0x29, 0xA3, 0x53, 0x4D, 0xD1, 0xEF, 0xB5, 0x6E, 0xC1};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x05, 0x4F, 0xB5, 0xD1, 0x5A, 0x17, 0x45, 0x6F, 0xAC, 0x51, 0x8D, 0x70, 0xBB, 0xB6, 0x83, 0xF9};
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define NL3_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
 #define NL3_AU_SUBTYPE         FOUR_CC('N', 'l', '3', 'a')
+#define NL3_AU_FX_SUBTYPE      FOUR_CC('N', 'l', '3', 'x')
 #define NL3_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
 #define NL3_AU_BUNDLE_ID       "com.chrispurusha.nl3alike.au"
 
@@ -90,74 +96,78 @@ typedef struct {
 } tNl3Event;
 
 typedef struct {
-    tSynthLibTap       tapVoices;  // notes §23: the voices before the effects, and what leaves the plug-in, for the panel
-    tSynthLibTap       tapOutput;
-    tSynthLibHeldNotes held;
-    tNl3Voices         voices;
-    tSynthLibResampler resampler;  // notes §12
-    tSynthLibResampler resamplerR;
-    tNl3Effects        effects;
-    double             hostRate;
-    double             wheelHeard, wheelFrom, wheelTo; // notes §18: the wheel the engine hears, stepping to the host's
-    int                wheelStep;                      // 0..WHEEL_STEPS, WHEEL_STEPS when arrived
-    tSynthLibCtlPoints ctl;                            // notes §18: this block's wheel, bend and pressure, each at its frame
-    double             wheelLeft;                      // host frames to the next step
-    double             tempo;
-    tNl3Arp            arp;                            // arp notes: the arpeggiator, audio thread only
-    tNl3ArpSettings    arpSet;                         // this block's
-    const tNl3Sound *  playSound;                      // the sound an arpeggio's notes start with
-    double             beats;                          // arp notes §5: quarter notes at this block's start - the host's, or run on at its tempo
-    double             beatZero;                       // arp notes §8: where KB Sync last started the clock
-    float              engine[ENGINE_FRAMES];
-    float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    float              engineRight[ENGINE_FRAMES];   // voices notes §23: the voices' right channel
-    tNl3Event          events[MAX_EVENTS];
-    uint32_t           eventCount;
-    double             values[kNl3ParamCount];   // normalized
-    double             morphed[kNl3ParamCount];  // voices notes §25: one voice's values with its morphs, audio thread only
+    tSynthLibTap           tapVoices; // notes §23: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap           tapOutput;
+    tSynthLibHeldNotes     held;
+    tNl3Voices             voices;
+    tSynthLibResampler     resampler; // notes §12
+    tSynthLibResampler     resamplerR;
+    tNl3Effects            effects;
+    double                 hostRate;
+    double                 wheelHeard, wheelFrom, wheelTo; // notes §18: the wheel the engine hears, stepping to the host's
+    int                    wheelStep;                      // 0..WHEEL_STEPS, WHEEL_STEPS when arrived
+    tSynthLibCtlPoints     ctl;                            // notes §18: this block's wheel, bend and pressure, each at its frame
+    double                 wheelLeft;                      // host frames to the next step
+    double                 tempo;
+    tNl3Arp                arp;                            // arp notes: the arpeggiator, audio thread only
+    tNl3ArpSettings        arpSet;                         // this block's
+    const tNl3Sound *      playSound;                      // the sound an arpeggio's notes start with
+    double                 beats;                          // arp notes §5: quarter notes at this block's start - the host's, or run on at its tempo
+    double                 beatZero;                       // arp notes §8: where KB Sync last started the clock
+    float                  engine[ENGINE_FRAMES];
+    float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
+    float                  engineRight[ENGINE_FRAMES]; // voices notes §23: the voices' right channel
+    tNl3Event              events[MAX_EVENTS];
+    uint32_t               eventCount;
+    double                 values[kNl3ParamCount];  // normalized
+    double                 morphed[kNl3ParamCount]; // voices notes §25: one voice's values with its morphs, audio thread only
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
-    char               soundName[NL3_SINGLE_NAME_LENGTH + 1];
-    bool               haveBase;
-    uint8_t            base[NL3_SINGLE_LENGTH];  // the Single it came from, whose bytes a save keeps
-    char               patchPath[1024];
-    int                patchIndex;               // its place in that file
-    int                preset;                   // from 1, 0 none
-    double             presetsChecked;
-    tSynthLibSwapFade  fade;
-    tSynthLibKeyRing   keys;        // notes §27: the front panel's
-    _Atomic bool       wantPanic;   // and its Panic
-    _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
-    double             clipUntil;
+    char                   soundName[NL3_SINGLE_NAME_LENGTH + 1];
+    bool                   haveBase;
+    uint8_t                base[NL3_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
+    char                   patchPath[1024];
+    int                    patchIndex;              // its place in that file
+    int                    preset;                  // from 1, 0 none
+    double                 presetsChecked;
+    tSynthLibSwapFade      fade;
+    tSynthLibKeyRing       keys;      // notes §27: the front panel's
+    _Atomic bool           wantPanic; // and its Panic
+    _Atomic bool           clipped;   // the audio thread saw the ceiling; the panel holds the lamp
+    double                 clipUntil;
     // notes §14: the link to the instrument
-    tHardwareSender    hw;                           // the link to the instrument, hardwareLink notes §3
-    double             hwLastValues[kNl3ParamCount]; // notes §14: as last sent, to find what changed
-    _Atomic bool       startPreset;                  // notes: a new instance plays 1:1
-    _Atomic int        wantPreset;                   // a program change waiting for the fade
-    _Atomic uint32_t   edits;                        // notes §28: a setting of the voices' own changed, for the audio thread to take
-    _Atomic bool       clearEffects;                 // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tNl3Voices         tailVoices;                   // notes §20: the last sound's notes, playing out beside the new one
-    tNl3Sound          tailSound, lastSound;
-    double             tailGain, lastGain;
-    bool               tailOn, haveLast;
-    uint32_t           tailQuiet;     // engine frames below TAIL_FLOOR
-    uint32_t           outQuiet;      // notes §24: host frames the output has been silent
-    _Atomic bool       tailWanted;    // a load from the main thread waits for the audio thread to take the tail
-    float              tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
-    tSynthLibCcInState ccState;       // notes §26
+    tHardwareSender        hw;                           // the link to the instrument, hardwareLink notes §3
+    bool                   hwBusy;                       // Link on, but another instance has the instrument
+    tSynthLibHardwareNotes hwNotes;                      // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through;                      // the effect: the instrument's own sound, unchanged
+    double                 hwLastValues[kNl3ParamCount]; // notes §14: as last sent, to find what changed
+    _Atomic bool           startPreset;                  // notes: a new instance plays 1:1
+    _Atomic int            wantPreset;                   // a program change waiting for the fade
+    _Atomic uint32_t       edits;                        // notes §28: a setting of the voices' own changed, for the audio thread to take
+    _Atomic bool           clearEffects;                 // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tNl3Voices             tailVoices;                   // notes §20: the last sound's notes, playing out beside the new one
+    tNl3Sound              tailSound, lastSound;
+    double                 tailGain, lastGain;
+    bool                   tailOn, haveLast;
+    uint32_t               tailQuiet;  // engine frames below TAIL_FLOOR
+    uint32_t               outQuiet;   // notes §24: host frames the output has been silent
+    _Atomic bool           tailWanted; // a load from the main thread waits for the audio thread to take the tail
+    float                  tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
+    tSynthLibCcInState     ccState;    // notes §26
 } tNl3Plugin;
 
 static uint32_t voice_limit(const tNl3Plugin * t) {
     return 1u + (uint32_t)lround(t->values[kNl3ParamVoiceLimit] * (NL3_MAX_VOICES - 1));
 }
 
+static void link_tick(void * inst);
+
 static void * nl3_create(const tSynthLibPluginDesc * desc) {
     tNl3Plugin * t = (tNl3Plugin *)calloc(1, sizeof(tNl3Plugin));
-
-    (void)desc;
 
     if (t == NULL) {
         return NULL;
     }
+    t->through.on  = !desc->isInstrument;
     synthlib_cc_in_reset(&t->ccState);
 
     for (uint32_t i = 0; i < kNl3ParamCount; i++) {
@@ -186,12 +196,16 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     nl3_hardware_init();
     synthlib_panel_ui_prefs_init("Nl3Alike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("hardwarePort", NULL);
+    synthlib_idle_add(t, link_tick);
 #endif
     synthlib_log_line("created - Nl3Alike %s", NL3_VERSION_STRING);
     return t;
 }
 
 static void nl3_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tNl3Plugin *)inst)->hwNotes);
+    synthlib_through_free(&((tNl3Plugin *)inst)->through);
     hardware_link_release(&((tNl3Plugin *)inst)->hw.lock);
     synthlib_resample_free(&((tNl3Plugin *)inst)->resampler);
     synthlib_resample_free(&((tNl3Plugin *)inst)->resamplerR);
@@ -448,12 +462,15 @@ static void nl3_prepare(void * inst, const tSynthLibSetup * setup) {
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
     }
+    synthlib_hardware_notes_prepare(&t->hwNotes, setup);
+    synthlib_through_prepare(&t->through, setup);
 }
 
 static void nl3_set_active(void * inst, bool active) {
     (void)active;
     ((tNl3Plugin *)inst)->eventCount = 0;
     nl3_voices_all_off(&((tNl3Plugin *)inst)->voices);
+    synthlib_hardware_notes_stop(&((tNl3Plugin *)inst)->hwNotes);
 }
 
 static void nl3_set_param(void * inst, uint32_t id, double normalized);
@@ -532,11 +549,22 @@ static void note_heard(tNl3Plugin * t, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tNl3Plugin * t = (const tNl3Plugin *)inst;
+
+    return t->through.on || ((t->values[kNl3ParamHwLink] >= 0.5) && !(t->values[kNl3ParamHwEngine] >= 0.5));
+}
+
 static void nl3_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tNl3Plugin * t = (tNl3Plugin *)inst;
 
     (void)channel;
     note_heard(t, note, true);   // notes §14: the instrument takes its notes from the host, not from Link
+
+    if (engine_off(inst)) {
+        return;
+    }
     queue((tNl3Plugin *)inst, (tNl3Event){sampleOffset, note, true, velocity});
 }
 
@@ -549,6 +577,9 @@ static void nl3_note_off(void * inst, uint8_t channel, uint8_t note, float veloc
     queue((tNl3Plugin *)inst, (tNl3Event){sampleOffset, note, false, 0.0f});
 }
 
+static void nl3_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+static void nl3_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+
 // notes §27: notes played on the front panel, at the block's start
 static void take_panel_keys(tNl3Plugin * t) {
     uint8_t note;
@@ -560,9 +591,9 @@ static void take_panel_keys(tNl3Plugin * t) {
 
     while (synthlib_key_ring_take(&t->keys, &note, &velocity)) {
         if (velocity > 0.0f) {
-            nl3_note_on(t, 0, note, velocity, 0);
+            nl3_host_note_on(t, 0, note, velocity, 0);
         } else {
-            nl3_note_off(t, 0, note, 0.0f, 0);
+            nl3_host_note_off(t, 0, note, 0.0f, 0);
         }
     }
 }
@@ -765,6 +796,14 @@ static void nl3_process(void * inst, const float *const * in, uint32_t numIn, fl
             memcpy(out[ch], left, (size_t)frames * sizeof(float));
         }
     }
+}
+
+static void nl3_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                                uint32_t frames, const tSynthLibTransport * transport) {
+    tNl3Plugin * t = (tNl3Plugin *)inst;
+
+    synthlib_hardware_notes_block(&t->hwNotes, frames);
+    synthlib_through_process(&t->through, nl3_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
 }
 
 static void nl3_set_param(void * inst, uint32_t id, double normalized) {
@@ -1232,6 +1271,8 @@ static void hardware_link(tNl3Plugin * t, void * user) {
     uint8_t         single[NL3_SINGLE_LENGTH];
     tHardwareResult result;
 
+    t->hwBusy = (claim == eHardwareTaken);
+
     if (claim != eHardwareHeld) {
         return;
     }
@@ -1318,6 +1359,15 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,      .save   = nl3_save_patch,.init  = nl3_init_patch,
 };
 
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tNl3Plugin * t = (tNl3Plugin *)inst;
+
+    hardware_link(t, inst);
+    synthlib_hardware_notes_tick(&t->hwNotes, (t->hw.lock >= 0) && (synthlib_plugin_param_value(inst, kNl3ParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kNl3ParamHwChannel) * 15.0));
+}
+
 static void nl3_panel_sync(void * user) {
     synthlib_backdoor_poll("nl3alike", &gBackdoor, user);
     tNl3Plugin * t = (tNl3Plugin *)user;
@@ -1329,7 +1379,8 @@ static void nl3_panel_sync(void * user) {
     }
     nl3_draw_set_clip(now_seconds() < t->clipUntil);
     nl3_draw_set_taps(&t->tapVoices, &t->tapOutput);
-    hardware_link(t, user);
+    nl3_draw_set_link_busy(t->hwBusy);
+    synthlib_panel_ui_set_effect(t->through.on, kNl3ParamHwEngine);
     preset_panel_read_tick();
 
     // another instance's store shows within a second
@@ -1345,7 +1396,7 @@ static void nl3_panel_sync(void * user) {
     synthlib_panel_ui_sync(user);
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = NL3_CANVAS_W,
     .init         = nl3_panel_init,
     .sync         = nl3_panel_sync,
@@ -1366,6 +1417,36 @@ static void * nl3_create_view(const tSynthLibPluginDesc * desc, void * inst, dou
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
+
+// notes §29: what the host plays, to the plug-in and to the linked instrument
+static void nl3_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tNl3Plugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    nl3_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void nl3_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tNl3Plugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    nl3_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void nl3_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kNl3ParamCount) {
+        synthlib_hardware_notes_control(&((tNl3Plugin *)inst)->hwNotes, &gNl3Params[id], normalized);
+    }
+    nl3_set_param(inst, id, normalized);
+}
+
+static void nl3_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+    synthlib_hardware_notes_pressure(&((tNl3Plugin *)inst)->hwNotes, note, pressure, sampleOffset);
+    nl3_poly_pressure(inst, channel, note, pressure, sampleOffset);
+}
+
+static void nl3_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    if (id < kNl3ParamCount) {
+        synthlib_hardware_notes_points(&((tNl3Plugin *)inst)->hwNotes, &gNl3Params[id], points, count);
+    }
+    nl3_param_points(inst, id, points, count);
+}
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
@@ -1406,13 +1487,13 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = nl3_prepare,
         .latencySamples = nl3_latency_samples,
         .setActive      = nl3_set_active,
-        .process        = nl3_process,
-        .noteOn         = nl3_note_on,
-        .noteOff        = nl3_note_off,
-        .polyPressure   = nl3_poly_pressure,
-        .setParam       = nl3_set_param,
+        .process        = nl3_process_or_mute,
+        .noteOn         = nl3_host_note_on,
+        .noteOff        = nl3_host_note_off,
+        .polyPressure   = nl3_host_poly_pressure,
+        .setParam       = nl3_host_set_param,
         .midiMapping    = nl3_midi_mapping,
-        .paramPoints    = nl3_param_points,
+        .paramPoints    = nl3_host_param_points,
         .getParam       = nl3_get_param,
         .paramText      = nl3_param_text,
         .getState       = nl3_get_state,
@@ -1423,13 +1504,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "nl3alike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "Nl3Alike FX", gFxProcessorUid, gFxControllerUid, NL3_AU_FX_SUBTYPE, "nl3alike")

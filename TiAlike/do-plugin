@@ -6,6 +6,7 @@ PREFIX=TIA
 PLUGIN_NAME="TiAlike"
 DESCRIPTION="a reproduction inspired by the Access Virus TI"
 AU_SUBTYPE="TIal"
+MORE_AUDIO_UNITS=("aufx|TIax|Chris Purusha: TiAlike FX|TiAlike FX - edits the Access Virus TI from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/tiOsc.c"
@@ -32,5 +33,9 @@ SOURCES=(
     "$HERE/plugin/tiMenu.c"
     "$HERE/plugin/tiPlugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/tiStore.c")
+LIBRARIAN=gTiLibrarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

@@ -7,6 +7,8 @@ parts list run as circuits, sample by sample, by SynthLib's circuit solver. A VS
 **Alpha.** Every voice plays: bass drum, snare, low, mid and high toms, rim shot, hand clap, closed and open hats,
 crash and ride. A sequencer and randomizer of its own; no factory kits yet. See `Docs/todo.md`.
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 ## The hats and cymbals need your own samples
 
 On the TR-909 the hats and cymbals are 6-bit samples, read from three mask ROMs (HN61256P) and played through their

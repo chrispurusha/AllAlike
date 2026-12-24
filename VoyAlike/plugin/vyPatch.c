@@ -38,7 +38,7 @@
 static const uint8_t kHeader[5] = {0xF0, 0x7D, 0x56, 0x59, 0x01};
 
 bool vy_patch_carries(uint32_t id) {
-    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink)
+    return (id != kVyParamVoices) && (id != kVyParamSameNote) && (id != kVyParamOversample) && (id != kVyParamAnomalies) && (id != kVyParamHiss) && (id != kVyParamThump) && (id != kVyParamHeadroom) && (id != kVyParamAftertouch) && (id != kVyParamHwLink) && (id != kVyParamHwEngine) && (id != kVyParamHwNotes)
            && (id != kVyParamHwChannel) && (id != kVyParamMaster) && (id != kVyParamMasterTune) && (id != kVyParamTranspose)
            && (id != kVyParamControlX) && (id != kVyParamControlXIn) && ((id < kVyParamReceiveCc) || (id > kVyParamCcInLast)) && ((id < kVyParamTouchX) || (id > kVyParamTouchA))
            && (id != kVyParamTouchGate) && (id != kVyParamOutput) && (id != kVyParamProgram) && (id != kVyParamBank) && ((id < kVyParamPitchBend) || (id > kVyParamSustain));

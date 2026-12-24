@@ -25,6 +25,7 @@
 #include <stdlib.h>
 
 #include "p2Draw.h"
+#include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "p2Hardware.h"
@@ -79,64 +80,21 @@
 // notes §2: the open value menu - which control it sets, and what was chosen
 
 // notes §4: the patch bar
-static const tP2PatchHost * gHost;
-static bool                 gLinkBusy;
-static bool                 gBackupRunning;
-static int                  gBackupAsked, gBackupFound;
+static const tP2PatchHost *   gHost;
+static bool                   gLinkBusy;
+static bool                   gLinkMissing; // and the instrument does not answer
+static bool                   gBackupRunning;
+static int                    gBackupAsked, gBackupFound;
 
-static bool                 gClip;
+static bool                   gClip;
 
 // notes §20: the voices before the effects, for the oscilloscope and a meter, and what leaves the plug-in
-static const tSynthLibTap * gTapVoices;
-static const tSynthLibTap * gTapOutput;
-static tSynthLibMeter       gMeterVoices, gMeterLeft, gMeterRight;
+static const tSynthLibTap *   gTapVoices;
+static const tSynthLibTap *   gTapOutput;
 
 void p2_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output) {
     gTapVoices = voices;
     gTapOutput = output;
-}
-
-#define LEVELS_W        (102.0)
-#define SCOPE_W         (74.0)
-#define LEVELS_Y        (23.0)
-#define LEVELS_H        (32.0)
-#define METER_W         (6.0)
-#define METER_GAP       (2.0)
-#define SCOPE_COLOUR    {0.40, 0.95, 0.60}
-
-// notes §20
-static void draw_levels(void) {
-    struct timespec now;
-    double          x          = P2_CANVAS_W - MARGIN_X - LEVELS_W;
-    float           l, r;
-
-    if ((gTapVoices == NULL) || (gTapOutput == NULL)) {
-        return;
-    }
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    double          seconds    = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
-
-    bool            voiceMeter = (gTapVoices != gTapOutput); // one tap where there are no effects to come after the voices
-
-    if (voiceMeter) {
-        synthlib_tap_take_peaks((tSynthLibTap *)gTapVoices, &l, &r);
-        synthlib_meter_update(&gMeterVoices, fmaxf(l, r), seconds);
-    } else {
-        x += METER_W + (2.0 * METER_GAP);
-    }
-    synthlib_tap_take_peaks((tSynthLibTap *)gTapOutput, &l, &r);
-    synthlib_meter_update(&gMeterLeft, l, seconds);
-    synthlib_meter_update(&gMeterRight, r, seconds);
-
-    synthlib_scope_draw((tRectangle){{x, LEVELS_Y}, {SCOPE_W, LEVELS_H}}, gTapVoices, (tRgb)SCOPE_COLOUR);
-    x += SCOPE_W + (2.0 * METER_GAP);
-
-    if (voiceMeter) {
-        synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterVoices);
-        x += METER_W + (2.0 * METER_GAP);
-    }
-    synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterLeft);
-    synthlib_meter_draw((tRectangle){{x + METER_W + METER_GAP, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterRight);
 }
 
 void p2_draw_set_clip(bool on) {
@@ -319,6 +277,10 @@ void p2_draw_set_link_busy(bool busy) {
     gLinkBusy = busy;
 }
 
+void p2_draw_set_link_missing(bool missing) {
+    gLinkMissing = missing;
+}
+
 void p2_draw_hardware_problem(int result) {
     show_alert("Pulse 2", (result == eHardwareNotFound) ? "No MIDI port with \"Pulse\" in its name. Is the Pulse 2 connected by USB?"
                : (result == eHardwareBusy) ? "Another Pulse2Alike has the Pulse 2 (its Link is on), or a backup is running. Turn that off first."
@@ -396,7 +358,6 @@ static void draw_steps(void) {
     }
 }
 
-#define CLIP_COLOUR    {1.0, 0.15, 0.1}
 
 // ---- SynthLib's panel ---------------------------------------------------------------------------------------
 // The sections, tabs, envelopes and value menus are SynthLib's synthlibPanelUi; what follows is Pulse2Alike's own part
@@ -410,12 +371,8 @@ void p2_draw_set_mouse(double x, double y) {
 static void draw_before(void * user) {
     (void)user;
     // the clip lamp just after the title, and nothing to its right may start before it ends
-    tRectangle clipRect = {{MARGIN_X + get_text_width("Pulse2Alike", 18.0, eNoCache) + 10.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}};
-
-    synthlib_panel_ui_fitted_button(clipRect, "CLIP", gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
-                                    gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-    draw_levels();
-    preset_panel_draw(fmax(clipRect.coord.x + clipRect.size.w + (3.0 * PATCH_BUTTON_GAP), synthlib_panel_ui_tab_rect(PATCH_ABOVE_TAB).coord.x));
+    double titleEnd = sllv_draw_taps(gTapVoices, gTapOutput, gClip, "Pulse2Alike", P2_CANVAS_W);
+    preset_panel_draw(fmax(titleEnd + (3.0 * PATCH_BUTTON_GAP), synthlib_panel_ui_tab_rect(PATCH_ABOVE_TAB).coord.x));
 }
 
 static tSynthLibPanelUi gPanelUi;   // below
@@ -490,6 +447,10 @@ static const char * warning(void * user, uint32_t paramId) {
 
     if (paramId != kP2ParamHwLink) {
         return NULL;
+    }
+
+    if (gLinkMissing) {
+        return (hardware_link_port_index() < 0) ? "NO PORT" : "NO REPLY";
     }
     return gLinkBusy ? "BUSY" : NULL;
 }

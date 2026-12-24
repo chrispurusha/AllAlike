@@ -373,8 +373,7 @@ input units) on the mix fits saws at levels 32, 63, 95 and 127 to 1.0 dB rms ove
 Left: the instrument's small overshoot right at each jump, and level 32's top octave 2-3 dB dark.
 
 ## 41. Link: the instrument following the sound
-With Link on, the editor's frame (`vy_panel_sync`, so only while this instance's editor is open, never on the audio
-thread) keeps the Voyager playing the plug-in's sound (2026-12-17):
+With Link on, `link_tick()` (`synthlibIdle`: the main thread, window or not, since 2026-12-24) keeps the Voyager playing the plug-in's sound (2026-12-17):
 
 - A preset of the Voyager's own bank (1-128) goes as its program change on the Channel setting, so the Voyager
   plays that preset from its own memory - the exact sound, the parts the plug-in does not model included.
@@ -386,7 +385,9 @@ thread) keeps the Voyager playing the plug-in's sound (2026-12-17):
   busses' PGM sources, the touch surface, the Pot Maps, bend range, kb mode, the pole switches), or more than 8 at
   once, sends a Panel Dump written over the Voyager's own (vyVoyager notes §12), at most every 0.1 s.
 
-A failed send, or a Panel Dump request not answered within 1 s, switches Link off and says why. Voyager > Send
+Link stays on when the instrument does not answer (2026-12-24; it switched itself off before, which
+lost it from a project opened with the instrument off): it tries again every 2 s and sends all of the sound, the button
+reads NO PORT or NO REPLY, and the reason is told once, only with the window open. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. Voyager > Send
 Sound to Voyager does the dump once. Nothing writes the Voyager's memory. Checked on the instrument 2026-12-17
 through a MIDI interface: in a host, Link sent program 1 and read the panel back, a cutoff edit went as its controller
 and a Touch Gate switch edit as a Panel Dump, both read back from the Voyager.
@@ -480,8 +481,8 @@ A reset (the host stopping the plug-in) forgets the arp's keys and every note.
 ## 46. The Voyager's MIDI channel is remembered
 The channel Link sends on belongs to the rig, not to a project, so it is kept in the plug-in's settings file
 (`synthlibPanelUi`; key `voyagerChannel`, 1-16). Changing the Channel dial saves
-it; each instance takes it when its editor first opens, over whatever a project saved (Link only sends while the
-editor is open, so nothing goes out on the old channel first). Before anything is saved the default is still 1.
+it; each instance takes it before Link sends anything, or when its editor first opens, over whatever a project saved.
+Link waits five ticks after it is switched on, as a project's state may still be arriving. Before anything is saved the default is still 1.
 
 ## 47. The fault guard
 Hiss switched on once broke the engine live (2026-10-21): off brought it back, on again was fine. Nothing offline
@@ -1506,3 +1507,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 rebuilt has a sample rate of zero for a moment, and a block that met it gave NaN from there on. It now stores the value and
 leaves a mark in `edits`; `take_edits()` does the work on the audio thread, before the next note or block. The extra voices'
 engines are followed on the audio thread already, and take theirs at once.
+
+## 128. What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `vy_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## 129. The effect
+
+VoyAlike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

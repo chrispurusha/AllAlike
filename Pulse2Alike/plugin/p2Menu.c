@@ -25,6 +25,7 @@
 #include "synthlibVersion.h"
 #include "synthlibUpdate.h"
 #include "contextMenu.h"
+#include "hardwareLinkMenu.h"
 #include "alertDialog.h"
 #include "bankBrowser.h"
 
@@ -97,9 +98,11 @@ static void action_about(int index) {
 }
 
 // notes §2: one alert per topic; each about 11 wrapped lines at most, or it runs off the 320-high panel
-#define HELP_TOPICS    (6)
+#define HELP_TOPICS      (8)
+#define HELP_HARDWARE    (4)
+#define HELP_PROJECT     (5)
 
-static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Pulse 2", "Plug-in Settings", "Anomalies"};
+static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Pulse 2", "Using the Hardware", "Hardware in a Project", "Plug-in Settings", "Anomalies"};
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
@@ -126,15 +129,14 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "to its default.\n\n"
     "A host project keeps its sound as edited: reopening it does not reload the preset.",
 
-    "Link (HARDWARE, GLOBAL page; amber BUSY while another instance has the instrument) makes a Pulse 2 on USB follow the sound: each change goes "
-    "to it as it is made, by MIDI controller where the instrument has one and as a sound dump otherwise. A sound "
-    "loaded by number also selects that number on the instrument.\n\n"
-    "Set Channel on the GLOBAL page to the instrument's MIDI channel; it is remembered for every project.\n\n"
-    "Pulse 2 > Send Sound to Pulse 2 sends the sound once. Both only ever replace the instrument's edit buffer: "
-    "nothing is stored to its memory. Pulse 2 > Store Sound to Pulse 2 Slot is the one thing that does: it writes "
-    "the sound into one of the instrument's slots, P001-P499, after asking. P500 is never written: it is the "
-    "Pulse 2's random sound generator.\n\n"
-    "Link works while the plug-in's window is open.",
+    "A sound loaded by number also selects that number on the instrument; then each change goes by MIDI controller where "
+    "the Pulse 2 has one, and the whole sound as a dump otherwise.\n\n"
+    "Pulse 2 > Send Sound to Pulse 2 sends the sound once, to its edit buffer. Pulse 2 > Store Sound to Pulse 2 Slot is the "
+    "one thing that writes to its memory: the sound into one of its slots, P001-P499, after asking. P500 is never written: it "
+    "is the Pulse 2's random sound generator.\n\n"
+    "Using the Hardware and Hardware in a Project, in this menu, say how to set Link up.",
+
+    NULL, NULL,   // SynthLib's, below
 
     "Oversample: 1, 2 or 4 times the host's rate (2 by default, 4 the cleanest). Changing it clicks once.\n\n"
     "Hiss (off by default): the instrument's faint hiss while a note sounds, about 74 dB under it - its air on "
@@ -171,7 +173,13 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
 static void action_help(int index) {
     int topic = (int)gContextMenu.items[index].param;
 
-    show_alert(kHelpTitles[topic], kHelpTexts[topic]);
+    if (topic == HELP_HARDWARE) {
+        show_alert(kHelpTitles[topic], hardware_link_help_setup("Pulse 2", "Connect the Pulse 2 over USB; its port is found by itself. Set Channel to its MIDI channel, which is remembered for every project."));
+    } else if (topic == HELP_PROJECT) {
+        show_alert(kHelpTitles[topic], hardware_link_help_project("Pulse 2", NULL));
+    } else {
+        show_alert(kHelpTitles[topic], kHelpTexts[topic]);
+    }
 }
 
 static void open_help_menu(tCoord anchor) {

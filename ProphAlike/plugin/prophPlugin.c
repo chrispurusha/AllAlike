@@ -24,6 +24,9 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
 #include "synthlibKeyRing.h"
@@ -58,13 +61,16 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0x88, 0x5B, 0xB1, 0xF5, 0x0A, 0x59, 0x44, 0x6F, 0x9B, 0xFB, 0xA4, 0x2B, 0x9D, 0x02, 0xBB, 0xB4};
-static const uint8_t gControllerUid[16] = {0x1B, 0xA4, 0x4D, 0x94, 0xB8, 0x7D, 0x49, 0x39, 0xB0, 0xBB, 0x6F, 0x69, 0x51, 0x7B, 0xE9, 0x7E};
+static const uint8_t gProcessorUid[16]    = {0x88, 0x5B, 0xB1, 0xF5, 0x0A, 0x59, 0x44, 0x6F, 0x9B, 0xFB, 0xA4, 0x2B, 0x9D, 0x02, 0xBB, 0xB4};
+static const uint8_t gControllerUid[16]   = {0x1B, 0xA4, 0x4D, 0x94, 0xB8, 0x7D, 0x49, 0x39, 0xB0, 0xBB, 0x6F, 0x69, 0x51, 0x7B, 0xE9, 0x7E};
+static const uint8_t gFxProcessorUid[16]  = {0x51, 0xF8, 0x49, 0x1F, 0xFB, 0x04, 0x44, 0xCF, 0x8A, 0xDE, 0x66, 0x91, 0x04, 0x4D, 0xBA, 0x87};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x21, 0x84, 0x32, 0x55, 0x40, 0x50, 0x43, 0xCA, 0x80, 0x2E, 0x58, 0x97, 0x51, 0x94, 0x49, 0x37};
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define PROPH_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
 #define PROPH_AU_SUBTYPE         FOUR_CC('P', 'r', 'p', 'h')
+#define PROPH_AU_FX_SUBTYPE      FOUR_CC('P', 'r', 'p', 'x')
 #define PROPH_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
 #define PROPH_AU_BUNDLE_ID       "com.chrispurusha.prophalike.au"
 
@@ -109,70 +115,74 @@ typedef struct {
 } tProphFxSources;
 
 typedef struct {
-    tSynthLibTap       tapVoices;  // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
-    tSynthLibTap       tapOutput;
-    tSynthLibHeldNotes held;
-    tProphVoices       voiceSets[2]; // notes §18: the live set and the tail's, swapped at a change of sound
-    tProphVoices *     voices;
-    tSynthLibResampler resampler;    // notes §12
-    tSynthLibResampler resamplerR;
-    tProphEffects      effects;
-    tProphFx           fx;   // the program's own effects
-    double             hostRate;
-    double             tempo;
-    tSynthLibKeyRing   keys;         // notes §27: the front panel's
-    float              engine[ENGINE_FRAMES];
-    float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    tProphEvent        events[MAX_EVENTS];
-    uint32_t           eventCount;
-    double             values[kProphParamCount]; // normalized
+    tSynthLibTap           tapVoices; // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap           tapOutput;
+    tSynthLibHeldNotes     held;
+    tProphVoices           voiceSets[2]; // notes §18: the live set and the tail's, swapped at a change of sound
+    tProphVoices *         voices;
+    tSynthLibResampler     resampler;    // notes §12
+    tSynthLibResampler     resamplerR;
+    tProphEffects          effects;
+    tProphFx               fx; // the program's own effects
+    double                 hostRate;
+    double                 tempo;
+    tSynthLibKeyRing       keys;     // notes §27: the front panel's
+    float                  engine[ENGINE_FRAMES];
+    float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
+    tProphEvent            events[MAX_EVENTS];
+    uint32_t               eventCount;
+    double                 values[kProphParamCount]; // normalized
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
-    char               soundName[PROPH_SINGLE_NAME_LENGTH + 1];
-    bool               haveBase;
-    uint8_t            base[PROPH_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
-    char               patchPath[1024];
-    int                patchIndex;                // its place in that file
-    int                preset;                    // from 1, 0 none
-    double             presetsChecked;
-    tSynthLibSwapFade  fade;
-    _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
-    double             clipUntil;
+    char                   soundName[PROPH_SINGLE_NAME_LENGTH + 1];
+    bool                   haveBase;
+    uint8_t                base[PROPH_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
+    char                   patchPath[1024];
+    int                    patchIndex;                // its place in that file
+    int                    preset;                    // from 1, 0 none
+    double                 presetsChecked;
+    tSynthLibSwapFade      fade;
+    _Atomic bool           clipped; // the audio thread saw the ceiling; the panel holds the lamp
+    double                 clipUntil;
     // notes §14: the link to the instrument
-    tHardwareSender    hw;                  // the link to the instrument, hardwareLink notes §3
-    double             hwFollowedAt;        // hardware notes §5: when the instrument's own edit last came in
-    uint8_t            knobAt[PROPH_KNOBS]; // notes §26: where each performance knob last acted, 0-127
-    bool               knobMoved[PROPH_KNOBS];
-    _Atomic bool       startPreset;         // notes: a new instance plays A000
-    _Atomic int        wantPreset;          // a program change waiting for the fade
-    _Atomic uint32_t   edits;               // notes §28: a setting of the voices' own changed, for the audio thread to take
-    _Atomic bool       clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tProphVoices *     tailVoices;          // notes §18: the last sound, playing out beside the new one
-    tProphEffects      tailEffects;
-    tProphSound        tailSound, lastSound;
-    tProphEffectsSound tailFx, lastFx;
-    tProphFx           tailFxState;  // notes §18: the old sound's effects, playing out with the tail
-    tProphFxSound      tailFxSound, lastFxSound;
-    tProphFxSources    tailFxSources, lastFxSources;
-    double             tailGain, lastGain;
-    float              tailChord, lastChord;                               // notes §22: the headroom it was heard with
-    float              dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES];   // notes §18: a replaced tail's last 5 ms
-    uint32_t           dropAt, dropCount;
-    bool               tailOn, haveLast;
-    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
-    uint32_t           outQuiet;     // notes §21: host frames the output has been silent
-    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
-    float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
-    tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
+    tHardwareSender        hw;                  // the link to the instrument, hardwareLink notes §3
+    bool                   hwHeld;
+    bool                   hwBusy;              // Link on, but another instance has the instrument
+    tSynthLibHardwareNotes hwNotes;             // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through;             // the effect: the instrument's own sound, unchanged
+    double                 hwFollowedAt;        // hardware notes §5: when the instrument's own edit last came in
+    uint8_t                knobAt[PROPH_KNOBS]; // notes §26: where each performance knob last acted, 0-127
+    bool                   knobMoved[PROPH_KNOBS];
+    _Atomic bool           startPreset;         // notes: a new instance plays A000
+    _Atomic int            wantPreset;          // a program change waiting for the fade
+    _Atomic uint32_t       edits;               // notes §28: a setting of the voices' own changed, for the audio thread to take
+    _Atomic bool           clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tProphVoices *         tailVoices;          // notes §18: the last sound, playing out beside the new one
+    tProphEffects          tailEffects;
+    tProphSound            tailSound, lastSound;
+    tProphEffectsSound     tailFx, lastFx;
+    tProphFx               tailFxState; // notes §18: the old sound's effects, playing out with the tail
+    tProphFxSound          tailFxSound, lastFxSound;
+    tProphFxSources        tailFxSources, lastFxSources;
+    double                 tailGain, lastGain;
+    float                  tailChord, lastChord;                             // notes §22: the headroom it was heard with
+    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
+    uint32_t               dropAt, dropCount;
+    bool                   tailOn, haveLast;
+    uint32_t               tailQuiet;  // engine frames below TAIL_FLOOR
+    uint32_t               outQuiet;   // notes §21: host frames the output has been silent
+    _Atomic bool           tailWanted; // a load from the main thread waits for the audio thread to take the tail
+    float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
+    tSynthLibCtlPoints     ctl;        // notes §17: this block's wheel and bend, each at its frame
     // notes §23: the arpeggiator
-    tProphArp          arp;
-    uint8_t            arpPatterns[PROPH_ARP_PATTERNS][PROPH_ARP_RECORD];
-    bool               arpTaken[128];   // keys it took, whose release is its too
-    bool               arpWasOn;
-    double             arpTick;         // its clock, in MIDI clocks: the host's song position while it plays
-    tProphEvent        arpEvents[MAX_EVENTS];
-    uint32_t           arpEventCount;
-    double             arpBlockTick, arpSamplesPerTick;
-    uint32_t           arpFrames;
+    tProphArp              arp;
+    uint8_t                arpPatterns[PROPH_ARP_PATTERNS][PROPH_ARP_RECORD];
+    bool                   arpTaken[128]; // keys it took, whose release is its too
+    bool                   arpWasOn;
+    double                 arpTick;       // its clock, in MIDI clocks: the host's song position while it plays
+    tProphEvent            arpEvents[MAX_EVENTS];
+    uint32_t               arpEventCount;
+    double                 arpBlockTick, arpSamplesPerTick;
+    uint32_t               arpFrames;
 } tProphPlugin;
 
 static uint32_t voice_limit(const tProphPlugin * t) {
@@ -199,14 +209,15 @@ static void knobs_settle(tProphPlugin * t) {
     }
 }
 
+static void link_tick(void * inst);
+
 static void * proph_create(const tSynthLibPluginDesc * desc) {
     tProphPlugin * t = (tProphPlugin *)calloc(1, sizeof(tProphPlugin));
-
-    (void)desc;
 
     if (t == NULL) {
         return NULL;
     }
+    t->through.on  = !desc->isInstrument;
 
     for (uint32_t i = 0; i < kProphParamCount; i++) {
         t->values[i] = gProphParams[i].defaultNormalized;
@@ -242,12 +253,16 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     proph_hardware_init();
     synthlib_panel_ui_prefs_init("ProphAlike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("hardwarePort", NULL);
+    synthlib_idle_add(t, link_tick);
 #endif
     synthlib_log_line("created - ProphAlike %s", PROPH_VERSION_STRING);
     return t;
 }
 
 static void proph_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tProphPlugin *)inst)->hwNotes);
+    synthlib_through_free(&((tProphPlugin *)inst)->through);
     hardware_link_release(&((tProphPlugin *)inst)->hw.lock);
     synthlib_resample_free(&((tProphPlugin *)inst)->resampler);
     synthlib_resample_free(&((tProphPlugin *)inst)->resamplerR);
@@ -551,12 +566,15 @@ static void proph_prepare(void * inst, const tSynthLibSetup * setup) {
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
     }
+    synthlib_hardware_notes_prepare(&t->hwNotes, setup);
+    synthlib_through_prepare(&t->through, setup);
 }
 
 static void proph_set_active(void * inst, bool active) {
     (void)active;
     ((tProphPlugin *)inst)->eventCount = 0;
     proph_voices_all_off(((tProphPlugin *)inst)->voices);
+    synthlib_hardware_notes_stop(&((tProphPlugin *)inst)->hwNotes);
 }
 
 static void proph_set_param(void * inst, uint32_t id, double normalized);
@@ -1081,12 +1099,23 @@ static void note_heard(tProphPlugin * t, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tProphPlugin * t = (const tProphPlugin *)inst;
+
+    return t->through.on || ((t->values[kProphParamHwLink] >= 0.5) && !(t->values[kProphParamHwEngine] >= 0.5));
+}
+
 static void proph_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tProphPlugin * t = (tProphPlugin *)inst;
 
     (void)t;   // notes §14: the instrument takes its notes from the host, not from Link
     (void)channel;
     note_heard((tProphPlugin *)inst, note, true);
+
+    if (engine_off(inst)) {
+        return;
+    }
     queue((tProphPlugin *)inst, (tProphEvent){sampleOffset, note, true, velocity});
 }
 
@@ -1100,6 +1129,9 @@ static void proph_note_off(void * inst, uint8_t channel, uint8_t note, float vel
     queue((tProphPlugin *)inst, (tProphEvent){sampleOffset, note, false, 0.0f});
 }
 
+static void proph_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+static void proph_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+
 // notes §27: notes played on the front panel, at the block's start
 static void take_panel_keys(tProphPlugin * t) {
     uint8_t note;
@@ -1107,9 +1139,9 @@ static void take_panel_keys(tProphPlugin * t) {
 
     while (synthlib_key_ring_take(&t->keys, &note, &velocity)) {
         if (velocity > 0.0f) {
-            proph_note_on(t, 0, note, velocity, 0);
+            proph_host_note_on(t, 0, note, velocity, 0);
         } else {
-            proph_note_off(t, 0, note, 0.0f, 0);
+            proph_host_note_off(t, 0, note, 0.0f, 0);
         }
     }
 }
@@ -1513,6 +1545,14 @@ static void proph_process(void * inst, const float *const * in, uint32_t numIn, 
     }
 }
 
+static void proph_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                                  uint32_t frames, const tSynthLibTransport * transport) {
+    tProphPlugin * t = (tProphPlugin *)inst;
+
+    synthlib_hardware_notes_block(&t->hwNotes, frames);
+    synthlib_through_process(&t->through, proph_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
+}
+
 // patch notes §6a: Bank Select picks a bank of 64 (0 A, 1 B), a program change 0-63 the program in it; 0 for one
 // the instrument ignores (64-127, or a bank that is not there)
 static int program_number(double bankNormalized, double programNormalized) {
@@ -1675,7 +1715,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
         snprintf(out, len, "%s", (step > 0) ? "Key" : "Free");
     } else if ((id == kProphParamLfo1Fade) || (id == kProphParamLfo2Fade)) {
         snprintf(out, len, "%s", (step > 0) ? "Out" : "In");
-    } else if ((id == kProphParamHwLink) || (id == kProphParamPanEffects) || (id == kProphParamReceiveCc)) {
+    } else if ((id == kProphParamHwLink) || (id == kProphParamHwEngine) || (id == kProphParamHwNotes) || (id == kProphParamPanEffects) || (id == kProphParamReceiveCc)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if (id == kProphParamHwChannel) {
         snprintf(out, len, "%ld", step + 1);
@@ -1702,7 +1742,7 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
     return (id != kProphParamVoiceLimit) && (id != kProphParamAntiAlias) && (id != kProphParamArithmetic) && (id != kProphParamSameNote) && (id != kProphParamHeadroom) && (id != kProphParamTails) && (id != kProphParamMaster) && (id != kProphParamEffectsBypass) && (id != kProphParamSustainPedal)
-           && (id != kProphParamHwLink) && (id != kProphParamHwChannel) && (id != kProphParamHwDevice) && (id != kProphParamProgram) && (id != kProphParamBank)
+           && (id != kProphParamHwLink) && (id != kProphParamHwEngine) && (id != kProphParamHwNotes) && (id != kProphParamHwChannel) && (id != kProphParamHwDevice) && (id != kProphParamProgram) && (id != kProphParamBank)
            && (id != kProphParamPitchBend) && (id != kProphParamModWheel) && (id < kProphParamArpOn);
 }
 
@@ -1913,12 +1953,16 @@ static void hardware_link(tProphPlugin * t, void * user) {
     uint8_t         single[PROPH_SINGLE_LENGTH];
     tHardwareResult result;
 
-    proph_draw_set_link_busy(claim == eHardwareTaken);
+    t->hwBusy = (claim == eHardwareTaken);
 
     if (claim != eHardwareHeld) {
-        (void)proph_hardware_follow(0, false, NULL);
+        if (t->hwHeld) {
+            (void)proph_hardware_follow(0, false, NULL);   // only the one that listened: it is every instance's
+        }
+        t->hwHeld = false;
         return;
     }
+    t->hwHeld = true;
 
     if (!hardware_sender_ready(&t->hw, device)) {
         return;
@@ -2028,6 +2072,15 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,        .save   = proph_save_patch,.init  = proph_init_patch,
 };
 
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tProphPlugin * t = (tProphPlugin *)inst;
+
+    hardware_link(t, inst);
+    synthlib_hardware_notes_tick(&t->hwNotes, (t->hw.lock >= 0) && (synthlib_plugin_param_value(inst, kProphParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kProphParamHwDevice) * 15.0));
+}
+
 static void proph_panel_sync(void * user) {
     synthlib_backdoor_poll("prophalike", &gBackdoor, user);
     tProphPlugin * t  = (tProphPlugin *)user;
@@ -2039,7 +2092,8 @@ static void proph_panel_sync(void * user) {
     }
     proph_draw_set_clip(now_seconds() < t->clipUntil);
     proph_draw_set_taps(&t->tapVoices, &t->tapOutput);
-    hardware_link(t, user);
+    proph_draw_set_link_busy(t->hwBusy);
+    synthlib_panel_ui_set_effect(t->through.on, kProphParamHwEngine);
     preset_panel_read_tick();
     int            id = hardware_link_identified(); // hardware notes §4
 
@@ -2061,7 +2115,7 @@ static void proph_panel_sync(void * user) {
     synthlib_panel_ui_sync(user);
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = PROPH_CANVAS_W,
     .init         = proph_panel_init,
     .sync         = proph_panel_sync,
@@ -2082,6 +2136,31 @@ static void * proph_create_view(const tSynthLibPluginDesc * desc, void * inst, d
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
+
+// notes §29: what the host plays, to the plug-in and to the linked instrument
+static void proph_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tProphPlugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    proph_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void proph_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tProphPlugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    proph_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void proph_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kProphParamCount) {
+        synthlib_hardware_notes_control(&((tProphPlugin *)inst)->hwNotes, &gProphParams[id], normalized);
+    }
+    proph_set_param(inst, id, normalized);
+}
+
+static void proph_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    if (id < kProphParamCount) {
+        synthlib_hardware_notes_points(&((tProphPlugin *)inst)->hwNotes, &gProphParams[id], points, count);
+    }
+    proph_param_points(inst, id, points, count);
+}
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
@@ -2122,11 +2201,11 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = proph_prepare,
         .latencySamples = proph_latency_samples,
         .setActive      = proph_set_active,
-        .process        = proph_process,
-        .noteOn         = proph_note_on,
-        .noteOff        = proph_note_off,
-        .setParam       = proph_set_param,
-        .paramPoints    = proph_param_points,
+        .process        = proph_process_or_mute,
+        .noteOn         = proph_host_note_on,
+        .noteOff        = proph_host_note_off,
+        .setParam       = proph_host_set_param,
+        .paramPoints    = proph_host_param_points,
         .getParam       = proph_get_param,
         .paramText      = proph_param_text,
         .getState       = proph_get_state,
@@ -2137,13 +2216,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "prophalike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "ProphAlike FX", gFxProcessorUid, gFxControllerUid, PROPH_AU_FX_SUBTYPE, "prophalike")

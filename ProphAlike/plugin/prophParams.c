@@ -292,6 +292,8 @@ const tSynthLibParam       gProphParams[kProphParamCount] = {
     {kProphParamUserScale0 + 9,   "User Scale A",                   "A",         eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamUserScale0 + 10,  "User Scale A#",                  "A#",        eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kProphParamUserScale0 + 11,  "User Scale B",                   "B",         eSynthLibUnitGeneric, -100.0,            100.0,                     0.5,                  200, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kProphParamHwEngine,          "Plug-in Engine",                "Engine",    eSynthLibUnitIndexed,    0.0,              1.0,                     1.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kProphParamHwNotes,           "Notes to Hardware",               "Notes",     eSynthLibUnitIndexed,    0.0,              1.0,                     0.0,                    1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 
@@ -653,6 +655,8 @@ static const tProphSection kLevelsPage[]      = {
 };
 static const tProphControl kHardware[]        = {
     {kProphParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kProphParamHwEngine,    "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kProphParamHwNotes,    "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kProphParamHwDevice,  "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},    // hardware notes §2
     {kProphParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},    // hardware notes §5
 };

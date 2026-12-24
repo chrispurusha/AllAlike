@@ -60,6 +60,10 @@ int vy_voyager_cc(tVyVoyagerCc * s, const double current[kVyParamCount], int con
 #define VY_VOYAGER_PANEL_LENGTH    (149)
 bool vy_voyager_is_panel(const uint8_t * data, size_t len);
 void vy_voyager_to_panel(const double normalized[kVyParamCount], const char * name, uint8_t panel[VY_VOYAGER_PANEL_LENGTH]);
+// notes §19: a Single Preset Dump the same way, over the one that is in the preset now; and only its name
+#define VY_VOYAGER_SINGLE_LENGTH    (154)
+void vy_voyager_to_single(const double normalized[kVyParamCount], const char * name, int category, uint8_t single[VY_VOYAGER_SINGLE_LENGTH]);
+void vy_voyager_rename_single(uint8_t single[VY_VOYAGER_SINGLE_LENGTH], const char * name);
 double vy_voyager_time_position(uint32_t id, double plain);
 bool vy_voyager_carries(uint32_t id);    // the parameter is one of the Voyager's own, which a Panel Dump holds
 

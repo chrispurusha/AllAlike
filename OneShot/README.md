@@ -17,6 +17,8 @@ plug-ins after it. Not yet: the other drum voices, a category browser, OGG, and 
 The VST3 half needs the VST3 SDK at `~/Documents/vst3sdk` (or `$VST3_SDK`); `./do-plugin au` does not.
 Run `./do-uncrustify` after editing.
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 ## The panel
 - Top row: **CLIP** lights when the output reaches full scale. **< Preset / Preset >** step through the `.oneshot` presets
   in the folder of the last one loaded or saved, **Load Preset...** opens one; its name follows. **Play** (or Space)

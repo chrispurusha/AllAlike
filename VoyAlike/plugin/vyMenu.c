@@ -77,9 +77,11 @@ static void action_about(int index) {
 }
 
 // notes §2: one alert per topic; each about 11 wrapped lines at most, or it runs off the 320-high panel
-#define HELP_TOPICS    (6)
+#define HELP_TOPICS      (8)
+#define HELP_HARDWARE    (4)
+#define HELP_PROJECT     (5)
 
-static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Voyager", "Plug-in Settings", "Anomalies"};
+static const char *const kHelpTitles[HELP_TOPICS] = {"The Panel", "The PANEL Tab", "Sounds and Program Changes", "Linking a Voyager", "Using the Hardware", "Hardware in a Project", "Plug-in Settings", "Anomalies"};
 static const char *const kHelpTexts[HELP_TOPICS]  = {
     "The pages across the top hold every control of the instrument; GLOBAL has the performance and plug-in settings.\n\n"
     "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the pointer "
@@ -107,13 +109,12 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "to its default.\n\n"
     "A host project keeps its sound as edited: reopening it does not reload the preset.",
 
-    "Link (HARDWARE, GLOBAL page; amber BUSY while another instance has the instrument) makes a Voyager follow the "
-    "sound. A preset 1-128 selects the same preset on the Voyager; then each change goes to it as it is made, by "
-    "the panel's own MIDI controller where there is one and as a Panel Dump otherwise.\n\n"
-    "Voyager > MIDI Port picks the port the Voyager is on (its MIDI OUT must come back on the same port's input), "
-    "and Channel on the GLOBAL page its MIDI channel; both are remembered for every project.\n\n"
+    "A preset 1-128 selects the same preset on the Voyager; then each change goes as it is made, by the panel's own MIDI "
+    "controller where there is one and as a Panel Dump otherwise.\n\n"
     "Voyager > Send Sound to Voyager sends the sound once. Neither stores anything to the Voyager's memory.\n\n"
-    "Link works while the plug-in's window is open.",
+    "Using the Hardware and Hardware in a Project, in this menu, say how to set Link up.",
+
+    NULL, NULL,   // SynthLib's, below
 
     "Oversample: 1, 2 or 4 times the host's rate (2 by default, 4 the cleanest). Changing it clicks once.\n\n"
     "Thump (on by default): the low bump the Voyager makes as its amplifier opens, a step in the first few "
@@ -144,7 +145,13 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
 static void action_help(int index) {
     int topic = (int)gContextMenu.items[index].param;
 
-    show_alert(kHelpTitles[topic], kHelpTexts[topic]);
+    if (topic == HELP_HARDWARE) {
+        show_alert(kHelpTitles[topic], hardware_link_help_setup("Voyager", "Choose the Voyager's port in Voyager > MIDI Port; its MIDI OUT must come back on the same port. Set Channel to its MIDI channel. Both are remembered."));
+    } else if (topic == HELP_PROJECT) {
+        show_alert(kHelpTitles[topic], hardware_link_help_project("Voyager", NULL));
+    } else {
+        show_alert(kHelpTitles[topic], kHelpTexts[topic]);
+    }
 }
 
 static void open_help_menu(tCoord anchor) {

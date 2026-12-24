@@ -48,7 +48,8 @@ typedef bool (*tTiDialDisplay)(uint32_t paramId, const double * values, int32_t 
 typedef bool (*tTiUnitText)(uint32_t paramId, const double * values, char * text, size_t len);
 void ti_draw_init(const tTiPage * pages, uint32_t pageCount, tTiUnitText units, tTiDialDisplay display);
 void ti_draw_set_clip(bool on);
-void ti_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output);   // notes §23: the meters and the oscilloscope
+void ti_draw_set_link_busy(bool busy);                                           // Link on, but another instance has the instrument
+void ti_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output); // notes §23: the meters and the oscilloscope
 void ti_draw_set_mouse(double x, double y);
 
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.

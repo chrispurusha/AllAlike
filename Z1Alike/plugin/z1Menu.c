@@ -75,7 +75,7 @@ static void action_panel_help(int index) {
                "loaded. Off cuts them, as the instrument does.\n\n"
                "Amp Start (PLUG-IN, GLOBAL page): where a retriggered note's amp envelope starts - Zero, or Current, the level it had "
                "reached.\n\n"
-               "Link (HARDWARE, GLOBAL page): a Z1 on the port chosen in the MIDI menu follows this sound.\n\n"
+               "Link (HARDWARE, GLOBAL page): a Z1 on the port chosen in the MIDI menu follows this sound. Using the Hardware, in this menu, says how to set it up.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/z1alike-log, then reload the plug-in; the log is "
                "/tmp/z1alike.log.");
 }
@@ -93,22 +93,21 @@ static void action_panel_tab_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[5];
+    static const tMenuItem         topics[] = {
+        {"The Panel...",     ITEM, action_panel_help,     0, NULL, 0, 0.0, NULL},
+        {"The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL},
+        END_OF_MENU
+    };
+    static const tHardwareLinkHelp help     = {
+        .about       = "About Z1Alike...",
+        .instrument  = "Z1",
+        .setup       = "Choose the Z1's port in the MIDI menu, set Channel to its global MIDI channel, and set the instrument to take system-exclusive messages.",
+        .topics      = topics,
+        .showUpdates = action_check_for_updates,
+        .showAbout   = action_about,
+    };
 
-    items[0] = (tMenuItem){
-        "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "About Z1Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
+    hardware_link_help_menu(anchor, &help);
 }
 
 static const tMenuBarItem gMenuBar[] = {

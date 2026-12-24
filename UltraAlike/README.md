@@ -17,4 +17,6 @@ cords a voice play too, with key and velocity crossfades, chorus, glide and the 
 and bend. Still to come: the Solo modes' differences (all play mono), the glide's curves and the filter types only
 Emulator X has. See `Docs/design.md` and `Docs/todo.md`.
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 GPLv3. See [LICENSE](../LICENSE).

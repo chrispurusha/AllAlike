@@ -6,6 +6,7 @@ PREFIX=P2A
 PLUGIN_NAME="Pulse2Alike"
 DESCRIPTION="a reproduction inspired by the Waldorf Pulse 2"
 AU_SUBTYPE="P2al"
+MORE_AUDIO_UNITS=("aufx|P2ax|Chris Purusha: Pulse2Alike FX|Pulse2Alike FX - edits the Waldorf Pulse 2 from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/p2Dco.c"
@@ -22,5 +23,9 @@ SOURCES=(
     "$HERE/plugin/p2Hardware.c"
     "$HERE/plugin/p2Plugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/p2Store.c")
+LIBRARIAN=gP2Librarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

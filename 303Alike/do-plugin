@@ -19,4 +19,6 @@ SOURCES=(
 
 MORE_LIBS=(-framework Accelerate)
 
+APP=1
+
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

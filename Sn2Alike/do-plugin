@@ -6,6 +6,7 @@ PREFIX=SN2
 PLUGIN_NAME="Sn2Alike"
 DESCRIPTION="a reproduction inspired by the Novation Supernova II"
 AU_SUBTYPE="Sn2a"
+MORE_AUDIO_UNITS=("aufx|Sn2x|Chris Purusha: Sn2Alike FX|Sn2Alike FX - edits the Novation Supernova II from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/sn2Osc.c"
@@ -27,5 +28,9 @@ SOURCES=(
     "$HERE/plugin/sn2Hardware.c"
     "$HERE/plugin/sn2Plugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/sn2Store.c")
+LIBRARIAN=gSn2Librarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

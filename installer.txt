@@ -1,0 +1,17 @@
+# What the installer offers from this repository, and the one list of the plug-ins that are applications too: do-release reads
+# it for the Read Me. ChrisPurushaInstaller/Docs/adding-products.md says how it is read; the plug-ins are products.txt's.
+list|products.txt|Instruments and effects
+app|Pulse2Alike|Applications|Pulse2Alike without a DAW, and a librarian for the Pulse 2's own memory.
+app|TiAlike|Applications|TiAlike without a DAW, and a librarian for the Virus TI's own memory.
+app|Sn2Alike|Applications|Sn2Alike without a DAW, and a librarian for the Supernova II's own memory.
+app|Nl3Alike|Applications|Nl3Alike without a DAW, and a librarian for the Nord Lead 3's own memory.
+app|UltraAlike|Applications|UltraAlike without a DAW.
+app|OneShot|Applications|OneShot without a DAW.
+app|ProphAlike|Applications|ProphAlike without a DAW, and a librarian for the Prophecy's own memory.
+app|Z1Alike|Applications|Z1Alike without a DAW, and a librarian for the Z1's own memory.
+app|VoyAlike|Applications|VoyAlike without a DAW, and a librarian for the Voyager's own memory.
+app|PpgAlike|Applications|PpgAlike without a DAW.
+app|808Alike|Applications|808Alike without a DAW.
+app|909Alike|Applications|909Alike without a DAW.
+app|303Alike|Applications|303Alike without a DAW.
+app|101Alike|Applications|101Alike without a DAW.

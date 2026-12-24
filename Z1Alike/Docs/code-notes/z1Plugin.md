@@ -38,11 +38,11 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
 
 ## §14 Link
-With Link on, the instrument follows the sound: the panel's sync builds the current sound as a Single, and when it
+With Link on, the instrument follows the sound: about 30 times a second, window or not (`synthlibIdle`, 2026-12-24), the current sound is built as a Single, and when it
 differs from the last one sent, sends it whole to the Z1's edit buffer (z1Hardware notes §2), at most every 0.5 s, so a
 dial being turned reaches the Z1 two times a second and its final position always does. A whole program is 666 bytes, a
 fifth of a second of MIDI, so sending each change as its own parameter message would gain little. Bend, wheel, pedal
-and notes reach the Z1 from the host with the notes, not from Link.
+and notes reach the Z1 from the host with the notes, not from Link. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land.
 
 ## §15
 
@@ -157,3 +157,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 only store a value the next block reads. The Voice Limit, Arithmetic and Anti-alias rearrange the voices themselves, and
 doing that under a block being rendered could crash it. `z1_set_param()` leaves a mark in `edits`, and `take_edits()` does
 the work at the start of the next block.
+
+## §30 What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `z1_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## §31 The effect
+
+Z1Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

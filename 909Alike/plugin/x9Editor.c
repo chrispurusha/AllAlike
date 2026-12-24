@@ -177,8 +177,8 @@ static void draw_top(void * user) {   // notes §5, §6: the meters, the preset 
 
     if (!x9_rom_found()) {
         set_rgb_colour((tRgb){0.85, 0.6, 0.15});
-        render_text(mainArea, (tRectangle){{670.0, 34.0}, {0.0, 13.0}}, "Hats or cymbals without samples");
-        render_text(mainArea, (tRectangle){{670.0, 52.0}, {0.0, 13.0}}, "are silent. See Help > Hat and Cymbal Samples.");
+        render_text(mainArea, (tRectangle){{820.0, 34.0}, {0.0, 13.0}}, "Hats or cymbals without samples");
+        render_text(mainArea, (tRectangle){{820.0, 52.0}, {0.0, 13.0}}, "are silent. See Help > Hat and Cymbal Samples.");
     }
 }
 

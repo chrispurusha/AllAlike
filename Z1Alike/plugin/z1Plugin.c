@@ -24,6 +24,9 @@
 #include <time.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibKeyRing.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
@@ -58,13 +61,16 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0x0E, 0xAC, 0xB6, 0xEA, 0xB6, 0xE8, 0x4E, 0x2E, 0xAE, 0x12, 0xA8, 0xDA, 0xE7, 0xA0, 0xFF, 0xD8};
-static const uint8_t gControllerUid[16] = {0xF9, 0x59, 0x81, 0x88, 0x0B, 0xC6, 0x44, 0x58, 0xB2, 0x0B, 0x3D, 0x99, 0xC8, 0xA6, 0x8A, 0x19};
+static const uint8_t gProcessorUid[16]    = {0x0E, 0xAC, 0xB6, 0xEA, 0xB6, 0xE8, 0x4E, 0x2E, 0xAE, 0x12, 0xA8, 0xDA, 0xE7, 0xA0, 0xFF, 0xD8};
+static const uint8_t gControllerUid[16]   = {0xF9, 0x59, 0x81, 0x88, 0x0B, 0xC6, 0x44, 0x58, 0xB2, 0x0B, 0x3D, 0x99, 0xC8, 0xA6, 0x8A, 0x19};
+static const uint8_t gFxProcessorUid[16]  = {0xBF, 0xDB, 0x0A, 0xC7, 0x35, 0x6E, 0x44, 0xB5, 0x98, 0xF6, 0xEA, 0x8A, 0xC2, 0xCC, 0x9C, 0x3F};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x88, 0xC5, 0xD4, 0xE2, 0x03, 0x0C, 0x48, 0xD4, 0x83, 0x28, 0x1A, 0x35, 0xF9, 0x8C, 0x79, 0x1E};
 
 // THESE MUST MATCH do-plugin - the bundle identifier especially
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define Z1_AU_TYPE            FOUR_CC('a', 'u', 'm', 'u')
 #define Z1_AU_SUBTYPE         FOUR_CC('Z', '1', 'a', 'l')
+#define Z1_AU_FX_SUBTYPE      FOUR_CC('Z', '1', 'a', 'x')
 #define Z1_AU_MANUFACTURER    FOUR_CC('C', 'P', 'u', 'r')
 #define Z1_AU_BUNDLE_ID       "com.chrispurusha.z1alike.au"
 
@@ -91,72 +97,75 @@ typedef struct {
 } tZ1Event;
 
 typedef struct {
-    tSynthLibTap       tapVoices;  // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
-    tSynthLibTap       tapOutput;
-    tSynthLibHeldNotes held;
-    tZ1Voices          voiceSets[2]; // notes §18: the live set and the tail's, swapped at a change of sound
-    tZ1Voices *        voices;
-    tSynthLibResampler resampler;    // notes §12
-    tSynthLibResampler resamplerR;
-    tZ1Effects         effects;
-    tZ1Effect          fxSets[2]; // effect notes §18: the program's own effects, the live set and the tail's
-    tZ1Effect *        fx;
-    double             hostRate;
-    double             tempo;
-    float              engine[ENGINE_FRAMES];
-    float              engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
-    tZ1Event           events[MAX_EVENTS];
-    uint32_t           eventCount;
+    tSynthLibTap           tapVoices; // notes §20: the voices before the effects, and what leaves the plug-in, for the panel
+    tSynthLibTap           tapOutput;
+    tSynthLibHeldNotes     held;
+    tZ1Voices              voiceSets[2]; // notes §18: the live set and the tail's, swapped at a change of sound
+    tZ1Voices *            voices;
+    tSynthLibResampler     resampler;    // notes §12
+    tSynthLibResampler     resamplerR;
+    tZ1Effects             effects;
+    tZ1Effect              fxSets[2]; // effect notes §18: the program's own effects, the live set and the tail's
+    tZ1Effect *            fx;
+    double                 hostRate;
+    double                 tempo;
+    float                  engine[ENGINE_FRAMES];
+    float                  engineL[ENGINE_FRAMES], engineR[ENGINE_FRAMES];
+    tZ1Event               events[MAX_EVENTS];
+    uint32_t               eventCount;
     // z1Params notes §35: what each key played, for the octave switches and the sostenuto
-    uint8_t            sounding[128];
-    bool               keyDown[128], sostHeld[128], sostDeferred[128], sostOn;
-    bool               momentary[3];          // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
-    double             pedalGain;             // z1Params notes §35: the pedal's volume, smoothed a sample at a time
-    double             values[kZ1ParamCount]; // normalized
+    uint8_t                sounding[128];
+    bool                   keyDown[128], sostHeld[128], sostDeferred[128], sostOn;
+    bool                   momentary[3];          // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
+    double                 pedalGain;             // z1Params notes §35: the pedal's volume, smoothed a sample at a time
+    double                 values[kZ1ParamCount]; // normalized
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
-    char               soundName[Z1_SINGLE_NAME_LENGTH + 1];
-    bool               haveBase;
-    uint8_t            base[Z1_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
-    char               patchPath[1024];
-    int                patchIndex;             // its place in that file
-    int                preset;                 // from 1, 0 none
-    double             presetsChecked;
-    tSynthLibSwapFade  fade;
-    _Atomic bool       clipped;     // the audio thread saw the ceiling; the panel holds the lamp
-    double             clipUntil;
+    char                   soundName[Z1_SINGLE_NAME_LENGTH + 1];
+    bool                   haveBase;
+    uint8_t                base[Z1_SINGLE_LENGTH]; // the Single it came from, whose bytes a save keeps
+    char                   patchPath[1024];
+    int                    patchIndex;             // its place in that file
+    int                    preset;                 // from 1, 0 none
+    double                 presetsChecked;
+    tSynthLibSwapFade      fade;
+    _Atomic bool           clipped; // the audio thread saw the ceiling; the panel holds the lamp
+    double                 clipUntil;
     // notes §14: the link to the instrument
-    tHardwareSender    hw;           // the link to the instrument, hardwareLink notes §3
-    _Atomic bool       startPreset;  // notes: a new instance plays A000
-    _Atomic int        wantPreset;   // a program change waiting for the fade
-    _Atomic uint32_t   edits;        // notes §29: a setting of the voices' own changed, for the audio thread to take
-    _Atomic bool       clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
-    tZ1Voices *        tailVoices;   // notes §18: the last sound, playing out beside the new one
-    tZ1Effects         tailEffects;
-    tZ1Sound           tailSound, lastSound;
-    tZ1EffectsSound    tailFx, lastFx;
-    tZ1Effect *        tailFxState; // notes §18: the old sound's effects, playing out with the tail
-    tZ1EffectSound     tailFxSound, lastFxSound;
-    double             tailGain, lastGain;
-    float              dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
-    uint32_t           dropAt, dropCount;
-    bool               tailOn, haveLast;
-    uint32_t           tailQuiet;    // engine frames below TAIL_FLOOR
-    uint32_t           outQuiet;     // notes §21: host frames the output has been silent
-    _Atomic bool       tailWanted;   // a load from the main thread waits for the audio thread to take the tail
-    float              tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
-    tSynthLibCtlPoints ctl;          // notes §17: this block's wheel and bend, each at its frame
+    tHardwareSender        hw;           // the link to the instrument, hardwareLink notes §3
+    bool                   hwBusy;       // Link on, but another instance has the instrument
+    tSynthLibHardwareNotes hwNotes;      // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through;      // the effect: the instrument's own sound, unchanged
+    _Atomic bool           startPreset;  // notes: a new instance plays A000
+    _Atomic int            wantPreset;   // a program change waiting for the fade
+    _Atomic uint32_t       edits;        // notes §29: a setting of the voices' own changed, for the audio thread to take
+    _Atomic bool           clearEffects; // notes §15: a new sound starts with empty effects, the old one's echoes gone
+    tZ1Voices *            tailVoices;   // notes §18: the last sound, playing out beside the new one
+    tZ1Effects             tailEffects;
+    tZ1Sound               tailSound, lastSound;
+    tZ1EffectsSound        tailFx, lastFx;
+    tZ1Effect *            tailFxState; // notes §18: the old sound's effects, playing out with the tail
+    tZ1EffectSound         tailFxSound, lastFxSound;
+    double                 tailGain, lastGain;
+    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
+    uint32_t               dropAt, dropCount;
+    bool                   tailOn, haveLast;
+    uint32_t               tailQuiet;  // engine frames below TAIL_FLOOR
+    uint32_t               outQuiet;   // notes §21: host frames the output has been silent
+    _Atomic bool           tailWanted; // a load from the main thread waits for the audio thread to take the tail
+    float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
+    tSynthLibCtlPoints     ctl;        // notes §17: this block's wheel and bend, each at its frame
     // notes §23: the arpeggiator
-    tZ1Arp             arp;
-    uint8_t            arpPatterns[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
-    bool               arpTaken[128];   // keys it took, whose release is its too
-    tSynthLibKeyRing   panelKeys;       // notes §28: the front panel's
-    bool               arpPassed[128];  // and those of them the voices play as well (Keyboard)
-    bool               arpWasOn;
-    double             arpTick;         // its clock, in MIDI clocks: the host's song position while it plays
-    tZ1Event           arpEvents[MAX_EVENTS];
-    uint32_t           arpEventCount;
-    double             arpBlockTick, arpSamplesPerTick;
-    uint32_t           arpFrames;
+    tZ1Arp                 arp;
+    uint8_t                arpPatterns[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
+    bool                   arpTaken[128];  // keys it took, whose release is its too
+    tSynthLibKeyRing       panelKeys;      // notes §28: the front panel's
+    bool                   arpPassed[128]; // and those of them the voices play as well (Keyboard)
+    bool                   arpWasOn;
+    double                 arpTick;        // its clock, in MIDI clocks: the host's song position while it plays
+    tZ1Event               arpEvents[MAX_EVENTS];
+    uint32_t               arpEventCount;
+    double                 arpBlockTick, arpSamplesPerTick;
+    uint32_t               arpFrames;
 } tZ1Plugin;
 
 static uint32_t voice_limit(const tZ1Plugin * t) {
@@ -166,14 +175,15 @@ static uint32_t voice_limit(const tZ1Plugin * t) {
 static void arp_refresh(tZ1Plugin * t, bool tellHost);
 static void keys_reset(tZ1Plugin * t);
 
+static void link_tick(void * inst);
+
 static void * z1_create(const tSynthLibPluginDesc * desc) {
     tZ1Plugin * t = (tZ1Plugin *)calloc(1, sizeof(tZ1Plugin));
-
-    (void)desc;
 
     if (t == NULL) {
         return NULL;
     }
+    t->through.on  = !desc->isInstrument;
     keys_reset(t);
     t->pedalGain   = 1.0;
 
@@ -212,12 +222,16 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     z1_hardware_init();
     synthlib_panel_ui_prefs_init("Z1Alike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("hardwarePort", NULL);
+    synthlib_idle_add(t, link_tick);
 #endif
     synthlib_log_line("created - Z1Alike %s", Z1_VERSION_STRING);
     return t;
 }
 
 static void z1_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tZ1Plugin *)inst)->hwNotes);
+    synthlib_through_free(&((tZ1Plugin *)inst)->through);
     hardware_link_release(&((tZ1Plugin *)inst)->hw.lock);
     synthlib_resample_free(&((tZ1Plugin *)inst)->resampler);
     synthlib_resample_free(&((tZ1Plugin *)inst)->resamplerR);
@@ -501,6 +515,8 @@ static void z1_prepare(void * inst, const tSynthLibSetup * setup) {
     if (setup->offline) {
         atomic_store(&t->startPreset, false);   // an offline render plays what it is given
     }
+    synthlib_hardware_notes_prepare(&t->hwNotes, setup);
+    synthlib_through_prepare(&t->through, setup);
 }
 
 static void z1_set_active(void * inst, bool active) {
@@ -508,6 +524,7 @@ static void z1_set_active(void * inst, bool active) {
     ((tZ1Plugin *)inst)->eventCount = 0;
     keys_reset((tZ1Plugin *)inst);
     z1_voices_all_off(((tZ1Plugin *)inst)->voices);
+    synthlib_hardware_notes_stop(&((tZ1Plugin *)inst)->hwNotes);
 }
 
 static void z1_set_param(void * inst, uint32_t id, double normalized);
@@ -1294,12 +1311,23 @@ static void note_heard(tZ1Plugin * t, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tZ1Plugin * t = (const tZ1Plugin *)inst;
+
+    return t->through.on || ((t->values[kZ1ParamHwLink] >= 0.5) && !(t->values[kZ1ParamHwEngine] >= 0.5));
+}
+
 static void z1_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tZ1Plugin * t = (tZ1Plugin *)inst;
 
     (void)t;   // notes §14: the instrument takes its notes from the host, not from Link
     (void)channel;
     note_heard((tZ1Plugin *)inst, note, true);
+
+    if (engine_off(inst)) {
+        return;
+    }
     queue((tZ1Plugin *)inst, (tZ1Event){sampleOffset, note, true, velocity});
 }
 
@@ -1313,6 +1341,9 @@ static void z1_note_off(void * inst, uint8_t channel, uint8_t note, float veloci
     queue((tZ1Plugin *)inst, (tZ1Event){sampleOffset, note, false, 0.0f});
 }
 
+static void z1_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+static void z1_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset);
+
 // notes §28: notes played on the front panel, at the block's start
 static void take_panel_keys(tZ1Plugin * t) {
     uint8_t note;
@@ -1320,9 +1351,9 @@ static void take_panel_keys(tZ1Plugin * t) {
 
     while (synthlib_key_ring_take(&t->panelKeys, &note, &velocity)) {
         if (velocity > 0.0f) {
-            z1_note_on(t, 0, note, velocity, 0);
+            z1_host_note_on(t, 0, note, velocity, 0);
         } else {
-            z1_note_off(t, 0, note, 0.0f, 0);
+            z1_host_note_off(t, 0, note, 0.0f, 0);
         }
     }
 }
@@ -1711,6 +1742,14 @@ static void z1_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 }
 
+static void z1_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                               uint32_t frames, const tSynthLibTransport * transport) {
+    tZ1Plugin * t = (tZ1Plugin *)inst;
+
+    synthlib_hardware_notes_block(&t->hwNotes, frames);
+    synthlib_through_process(&t->through, z1_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
+}
+
 static void z1_set_param(void * inst, uint32_t id, double normalized) {
     tZ1Plugin * t = (tZ1Plugin *)inst;
 
@@ -1853,7 +1892,7 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
         snprintf(out, len, "%s", (step > 0) ? "Key" : "Free");
     } else if ((id == kZ1ParamLfo1Fade) || (id == kZ1ParamLfo2Fade)) {
         snprintf(out, len, "%s", (step > 0) ? "Out" : "In");
-    } else if ((id == kZ1ParamHwLink) || (id == kZ1ParamPanEffects)) {
+    } else if ((id == kZ1ParamHwLink) || (id == kZ1ParamHwEngine) || (id == kZ1ParamHwNotes) || (id == kZ1ParamPanEffects)) {
         snprintf(out, len, "%s", (step > 0) ? "On" : "Off");
     } else if (id == kZ1ParamHwChannel) {
         snprintf(out, len, "%ld", step + 1);
@@ -1880,7 +1919,7 @@ static bool z1_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
 // What a sound carries: everything but the plug-in's own settings
 static bool sound_param(uint32_t id) {
     return (id != kZ1ParamMasterTune) && ((id < kZ1ParamUserScale0) || (id > kZ1ParamUserScale11)) && (id != kZ1ParamVoiceLimit) && (id != kZ1ParamAntiAlias) && (id != kZ1ParamArithmetic) && (id != kZ1ParamSameNote) && (id != kZ1ParamHeadroom) && (id != kZ1ParamTails) && (id != kZ1ParamMaster) && (id != kZ1ParamEffectsBypass) && (id != kZ1ParamSustainPedal)
-           && (id != kZ1ParamHwLink) && (id != kZ1ParamHwChannel) && (id != kZ1ParamHwDevice) && (id != kZ1ParamProgram) && (id != kZ1ParamBank)
+           && (id != kZ1ParamHwLink) && (id != kZ1ParamHwEngine) && (id != kZ1ParamHwNotes) && (id != kZ1ParamHwChannel) && (id != kZ1ParamHwDevice) && (id != kZ1ParamProgram) && (id != kZ1ParamBank)
            && (id != kZ1ParamPitchBend) && (id != kZ1ParamModWheel) && (id != kZ1ParamSw1) && (id != kZ1ParamSw2) && (id != kZ1ParamFootSw) && (id < kZ1ParamCcPortamento)
            && ((id < kZ1ParamArpOn) || (id == kZ1ParamStdSineLevel) || (id == kZ1ParamStd2SineLevel) || (id >= kZ1ParamFirstOwn)) // z1Params notes §22-§26: the Z1's own settings, types and later additions
            && ((id < kZ1ParamArpKeyboard) || (id > kZ1ParamArpTiming));                                                           // notes §23: the arpeggiator's, which a program brings by its own road
@@ -2088,7 +2127,7 @@ static void hardware_link(tZ1Plugin * t, void * user) {
     uint8_t         single[Z1_SINGLE_LENGTH];
     tHardwareResult result;
 
-    z1_draw_set_link_busy(claim == eHardwareTaken);
+    t->hwBusy = (claim == eHardwareTaken);
 
     if (claim != eHardwareHeld) {
         return;
@@ -2193,6 +2232,15 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,     .save   = z1_save_patch,.init  = z1_init_patch,
 };
 
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tZ1Plugin * t = (tZ1Plugin *)inst;
+
+    hardware_link(t, inst);
+    synthlib_hardware_notes_tick(&t->hwNotes, (t->hw.lock >= 0) && (synthlib_plugin_param_value(inst, kZ1ParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kZ1ParamHwDevice) * 15.0));
+}
+
 static void z1_panel_sync(void * user) {
     synthlib_backdoor_poll("z1alike", &gBackdoor, user);
     tZ1Plugin * t  = (tZ1Plugin *)user;
@@ -2204,7 +2252,8 @@ static void z1_panel_sync(void * user) {
     }
     z1_draw_set_clip(now_seconds() < t->clipUntil);
     z1_draw_set_taps(&t->tapVoices, &t->tapOutput);
-    hardware_link(t, user);
+    z1_draw_set_link_busy(t->hwBusy);
+    synthlib_panel_ui_set_effect(t->through.on, kZ1ParamHwEngine);
     preset_panel_read_tick();
     int         id = hardware_link_identified();    // hardware notes §4
 
@@ -2278,7 +2327,7 @@ static void panel_release(void * user, double x, double y) {
     }
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = Z1_CANVAS_W,
     .init         = z1_panel_init,
     .sync         = z1_panel_sync,
@@ -2299,6 +2348,31 @@ static void * z1_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
+
+// notes §30: what the host plays, to the plug-in and to the linked instrument
+static void z1_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tZ1Plugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    z1_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void z1_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tZ1Plugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    z1_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void z1_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kZ1ParamCount) {
+        synthlib_hardware_notes_control(&((tZ1Plugin *)inst)->hwNotes, &gZ1Params[id], normalized);
+    }
+    z1_set_param(inst, id, normalized);
+}
+
+static void z1_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    if (id < kZ1ParamCount) {
+        synthlib_hardware_notes_points(&((tZ1Plugin *)inst)->hwNotes, &gZ1Params[id], points, count);
+    }
+    z1_param_points(inst, id, points, count);
+}
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 
@@ -2339,11 +2413,11 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = z1_prepare,
         .latencySamples = z1_latency_samples,
         .setActive      = z1_set_active,
-        .process        = z1_process,
-        .noteOn         = z1_note_on,
-        .noteOff        = z1_note_off,
-        .setParam       = z1_set_param,
-        .paramPoints    = z1_param_points,
+        .process        = z1_process_or_mute,
+        .noteOn         = z1_host_note_on,
+        .noteOff        = z1_host_note_off,
+        .setParam       = z1_host_set_param,
+        .paramPoints    = z1_host_param_points,
         .getParam       = z1_get_param,
         .paramText      = z1_param_text,
         .getState       = z1_get_state,
@@ -2354,13 +2428,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "z1alike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "Z1Alike FX", gFxProcessorUid, gFxControllerUid, Z1_AU_FX_SUBTYPE, "z1alike")

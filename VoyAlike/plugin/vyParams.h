@@ -230,7 +230,9 @@ enum {
     kVyParamPgmShape1Value,
     kVyParamPgmShape2Source,
     kVyParamPgmShape2Value,
-    kVyParamOscReset,        // GLOBAL: a new note starts the oscillators at one phase (vyPlugin notes §126); appended
+    kVyParamOscReset, // GLOBAL: a new note starts the oscillators at one phase (vyPlugin notes §126); appended
+    kVyParamHwEngine, // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kVyParamHwNotes,  // GLOBAL: the host's notes to the linked instrument too; appended
     kVyParamCount
 };
 

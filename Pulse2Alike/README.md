@@ -14,6 +14,11 @@ changes, Link to a Pulse 2 and Store to a Pulse 2 slot, Receive CCs. Not yet: Ar
 the CV OUT modulation target, restoring presets to the instrument; Tube and Fuzz are not yet close. See
 [`Docs/todo.md`](Docs/todo.md).
 
+With the real instrument connected, Link makes the plug-in its editor. Pulse2Alike FX, an effect in the same bundle, does it from the audio track the
+instrument comes in on. See [Using a plug-in as the editor of the real instrument](../Docs/hardware-link.md). Pulse2Alike is also
+an application for the Mac, with a librarian for the sounds in the instrument's own memory. See
+[The applications, and the librarian](../Docs/applications.md).
+
 ## Working with LLMs
 
 Development started as a solo project. As the project has evolved, I've recently incorporated LLM-assisted development into the workflow, using it as a tool for research, coding, debugging, and experimentation.
@@ -45,8 +50,8 @@ changes and linking a Pulse 2.
 ## Building
 
 ```
-./do-plugin            # VST3 and Audio Unit, and installs them
-./do-plugin au         # one format
+./do-plugin            # VST3, Audio Unit and application, and installs them
+./do-plugin au         # one format: vst3, au or app
 ./do-plugin --no-install
 tools/do-dcocheck      # offline check of the oscillator law
 ./do-uncrustify        # after editing sources

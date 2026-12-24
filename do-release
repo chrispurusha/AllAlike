@@ -1,8 +1,8 @@
 #!/bin/zsh
 #
-# do-release - builds one AllAlike release for the Mac: every plug-in in products.txt, VST3 and Audio Unit, universal, into
-# AllAlike-<version>.dmg; then Windows, Linux and the MPC at the same version (ALLALIKE_RELEASE_SKIP_WINDOWS=1, _SKIP_LINUX=1
-# or _SKIP_MPC=1 leaves one out).
+# do-release - builds one AllAlike release for the Mac: every plug-in in products.txt, VST3 and Audio Unit, and the
+# applications in installer.txt, universal, into AllAlike-<version>.dmg; then Windows, Linux and the MPC at the same version
+# (ALLALIKE_RELEASE_SKIP_WINDOWS=1, _SKIP_LINUX=1 or _SKIP_MPC=1 leaves one out).
 #
 #   ./do-release beta|patch|minor|major|final   the next version, from the newest tag
 #   ./do-release 0.9.0-rc1                      a version as given; none reuses the newest tag
@@ -23,13 +23,17 @@ NAMES=(${PRODUCTS%%|*})
 LIST=""
 for entry in $PRODUCTS; do LIST+="    ${entry%%|*}: ${entry#*|}"$'\n'; done
 
+APPS=(${(f)"$(sed -n 's/^app|\([^|]*\)|.*/\1/p' installer.txt)"})
+
 release_mac_plugins $NAMES
+for app in $APPS; do [[ -d $RELEASE_DIR/$app.app ]] || release_error "installer.txt names $app.app, which was not built"; done
 release_plugin_licences
 cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
 release_read_me <<EOF
 AllAlike $VERSION_CLEAN
-Reproductions of synthesizers as VST3 and Audio Unit plug-ins for macOS 12 or later (Apple silicon and Intel).
+Reproductions of synthesizers as VST3 and Audio Unit plug-ins, and as applications, for macOS 12 or later (Apple silicon
+and Intel).
 
 $LIST
 $(<Docs/release-expectations.txt)
@@ -46,6 +50,10 @@ $(print -l "    "$^NAMES.component)
 
 In Finder: Go > Go to Folder..., type the folder's path, and drag the plug-in in.
 
+To /Applications, to play one without a DAW (each plug-in works without its application, and the other way round):
+
+$(print -l "    "$^APPS.app)
+
 These builds are not notarized (there is no paid Apple developer membership behind them), so macOS
 quarantines them and a host will refuse to load them until the quarantine is cleared. In Terminal, for the
 ones you copied:
@@ -54,6 +62,10 @@ $(for name in $NAMES; do
     print "    sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/$name.vst3"
     print "    sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/Components/$name.component"
 done)
+
+And for an application:
+
+$(for name in $APPS; do print "    sudo xattr -dr com.apple.quarantine /Applications/$name.app"; done)
 
 Then restart the host (or rescan its plug-ins). For the Audio Unit, a log-out and in may be needed
 before the host sees it.
@@ -65,6 +77,19 @@ To fill them, use Import Presets in its Presets or File menu, with .syx or .mid 
 No instrument's sounds ship with these plug-ins; PpgAlike has eight starter presets of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
 
+WITH THE REAL INSTRUMENT
+
+Nl3Alike, ProphAlike, Pulse2Alike, Sn2Alike, TiAlike, VoyAlike and Z1Alike can be the editor of the instrument itself: with
+Link on (GLOBAL page), opening a project sends its sound to the instrument. Help > Using the Hardware, in the plug-in,
+says how to set it up, and Hardware in a Project how to work with it.
+
+Each of the seven also installs an effect, listed with FX after its name, for the audio track the instrument comes in on:
+its sound goes through unchanged while the plug-in edits the instrument.
+
+The applications of those seven have a librarian (Window > Librarian): it reads the sounds in the instrument's own memory,
+shows them beside your presets, and writes back the ones you choose, after a backup and a question. A new and lightly
+tested thing: keep a backup of your instrument made another way too.
+
 LICENCE
 
 GPL version 3 - see LICENSE.txt.
@@ -75,5 +100,5 @@ the Licences folder.
 
 Built from AllAlike $(git describe --always --dirty --abbrev=12)
 EOF
-release_pack "${#BUNDLES} plug-in bundles, Read Me First.txt, LICENSE.txt, Licences/"
+release_pack "${#BUNDLES} plug-ins and applications, Read Me First.txt, LICENSE.txt, Licences/"
 release_others ALLALIKE windows linux mpc

@@ -323,6 +323,8 @@ enum {
     kZ1ParamMasterTune,          // GLOBAL: A4 in hertz (voices notes §73)
     kZ1ParamUserScale0,          // GLOBAL: the user scale's twelve notes, in cents (voices notes §39)
     kZ1ParamUserScale11 = kZ1ParamUserScale0 + 11,
+    kZ1ParamHwEngine,            // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kZ1ParamHwNotes,             // GLOBAL: the host's notes to the linked instrument too; appended
     kZ1ParamCount
 };
 

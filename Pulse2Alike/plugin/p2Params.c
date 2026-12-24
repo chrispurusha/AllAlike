@@ -220,6 +220,8 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     SYNTHLIB_CC_IN_ROWS(kP2ParamCcIn),   // SynthLib synthlibCcIn notes §1
     {kP2ParamOscReset,        "Osc Reset",            "Osc Reset",  eSynthLibUnitIndexed,     0.0,   1.0,      0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamDriveFade,       "Drive Fade",           "Drive Fade", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamHwEngine,         "Plug-in Engine",      "Engine",     eSynthLibUnitIndexed,     0.0,   1.0, 1.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamHwNotes,          "Notes to Hardware",     "Notes",      eSynthLibUnitIndexed,     0.0,   1.0, 0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -448,6 +450,8 @@ const char * const * p2_param_names(uint32_t id) {
 
         case kP2ParamHiss: return kNamesHiss;
 
+        case kP2ParamHwEngine:
+        case kP2ParamHwNotes:
         case kP2ParamHwLink: return kNamesHwLink;
 
         case kP2ParamThump: return kNamesThump;
@@ -621,6 +625,8 @@ static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
 static const char *const kNamesChannel[]    = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tP2Control  kHardware[]        = {
     {kP2ParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
+    {kP2ParamHwEngine,    "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
+    {kP2ParamHwNotes,    "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
     {kP2ParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kNamesChannel, {0, 0, 0}},
     {kP2ParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,    {0, 0, 0}}, // p2Plugin notes §75
 };

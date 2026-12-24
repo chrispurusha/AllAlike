@@ -39,7 +39,7 @@ on each editor frame; the presets file itself at most once a second.
 The host's values written over the Single they came from, redone only when something changed. A mono output hears both sides. A project from before a parameter existed takes that parameter from its Single.
 
 ## 9. Link
-With Link on, the editor's frame compares the sound with what the instrument was last given and sends the difference, so only while the editor is open and never on the audio thread. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). Link takes the machine's one hardware lock; if another instance has it, this one stays idle. The local engine keeps sounding: use the Volume to choose what is heard.
+With Link on, the sound is compared with what the instrument was last given, and the difference sent. Run about 30 times a second on the main thread from `synthlibIdle`, window or not (2026-12-24), so a project's sound reaches the instrument as it opens; from the panel's sync until then. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. A sound that could not be sent is tried again. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). Link takes the machine's one hardware lock; if another instance has it, this one stays idle. The local engine keeps sounding unless Engine is Off.
 
 ## 10. Program changes
 A program change selects a stored sound: Bank Select picks the bank, as on the instrument. If that sound is already loaded nothing happens, so edits survive a sequencer resending the same program. Otherwise the output fades down (`synthlibSwapFade`) and the sound changes at the top of the next block once it is silent, because a host may deliver the change on the audio thread. Loads from the panel use the same fade, and the effects are emptied behind it (§12).
@@ -190,3 +190,14 @@ A host may set a parameter from a thread of its own while the audio thread rende
 only store a value the next block reads. The Voice Limit and Arithmetic rearrange the voices themselves, and doing that under a
 block being rendered could crash it. `ti_set_param()` leaves a mark in `edits`, and `take_edits()` does the work at the
 start of the next block.
+
+## 27. What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `ti_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+Its Channel is for this alone: the sound goes to the edit buffer whatever the channel.
+
+## 28. The effect
+
+TiAlike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

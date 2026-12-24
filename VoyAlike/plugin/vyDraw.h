@@ -57,6 +57,7 @@ void vy_draw_pad_drag(void * user, double x, double y);
 void vy_draw_pad_release(void);
 void vy_draw_send_to_hardware(void);
 void vy_draw_set_link_busy(bool busy);        // notes §8: Link on, the instrument another instance's
+void vy_draw_set_link_missing(bool missing);
 void vy_draw_hardware_problem(int result);    // a tVyHardwareResult that is not eVyHardwareSent
 double vy_draw_value(uint32_t paramId);
 void vy_draw_edit(uint32_t paramId, double normalized);

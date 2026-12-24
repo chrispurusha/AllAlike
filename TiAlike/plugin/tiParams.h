@@ -320,7 +320,10 @@ enum {
     kTiParamAtomizer,
     kTiParamInputFollower,
     kTiParamVocoderMode,
-    kTiParamOscReset,     // GLOBAL: a new note starts the oscillators at one phase (tiVoices notes §47)
+    kTiParamOscReset,  // GLOBAL: a new note starts the oscillators at one phase (tiVoices notes §47)
+    kTiParamHwEngine,  // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kTiParamHwNotes,   // GLOBAL: the host's notes to the linked instrument too; appended
+    kTiParamHwChannel, // and the channel they are played on
     kTiParamCount
 };
 

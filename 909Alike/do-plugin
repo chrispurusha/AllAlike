@@ -24,4 +24,6 @@ SOURCES=(
 
 source_flags() { print -- -ffp-contract=off; }
 
+APP=1
+
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

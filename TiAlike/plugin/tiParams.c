@@ -368,6 +368,9 @@ const tSynthLibParam     gTiParams[kTiParamCount] = {
     {kTiParamInputFollower,                   "Input Follower",          "Follower",          eSynthLibUnitIndexed,   0.0,           3.0,                                             0.0,                 3, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamVocoderMode,                     "Vocoder Mode",            "Vocoder",           eSynthLibUnitIndexed,   0.0,           6.0,                                             0.0,                 6, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kTiParamOscReset,                        "Osc Reset",               "Osc Reset",         eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamHwEngine,                         "Plug-in Engine",         "Engine",            eSynthLibUnitIndexed,   0.0,           1.0,                                             1.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamHwNotes,                          "Notes to Hardware",        "Notes",             eSynthLibUnitIndexed,   0.0,           1.0,                                             0.0,                 1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kTiParamHwChannel,                          "Hardware MIDI Channel",        "Channel",             eSynthLibUnitGeneric, 1.0, 16.0, 0.0, 15, SYNTHLIB_MIDI_NONE,       0                                                    },
 };
 
 #define COUNT(table)    (sizeof(table) / sizeof((table)[0]))   // ../Docs/panel-layout.md: never a count by hand
@@ -588,8 +591,12 @@ static const tTiControl  kVoices[]                      = {
     {kTiParamDelayOn,      "Delay",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
     {kTiParamReverbOn,     "Reverb",     eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kOffOn,         {0, 0, 0}},
 };
+static const char *const kHwChannels[]                  = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tTiControl  kHardware[]                    = {
     {kTiParamHwLink,    "Link",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kTiParamHwEngine,    "Engine",eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kTiParamHwNotes,    "Notes",eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},
+    {kTiParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kHwChannels, {0, 0, 0}},
     {kTiParamReceiveCc, "CC In", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kOffOn, {0, 0, 0}},   // tiPlugin notes §24
 };
 

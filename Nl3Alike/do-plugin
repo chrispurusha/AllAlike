@@ -6,6 +6,7 @@ PREFIX=NL3
 PLUGIN_NAME="Nl3Alike"
 DESCRIPTION="a reproduction inspired by the Clavia Nord Lead 3"
 AU_SUBTYPE="Nl3a"
+MORE_AUDIO_UNITS=("aufx|Nl3x|Chris Purusha: Nl3Alike FX|Nl3Alike FX - edits the Clavia Nord Lead 3 from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/nl3Osc.c"
@@ -23,5 +24,9 @@ SOURCES=(
     "$HERE/plugin/nl3Hardware.c"
     "$HERE/plugin/nl3Plugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/nl3Store.c")
+LIBRARIAN=gNl3Librarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

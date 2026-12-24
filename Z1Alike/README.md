@@ -17,6 +17,11 @@ and [`Docs/todo.md`](Docs/todo.md).
 
 One of the plug-ins in [AllAlike](../README.md), built on [SynthLib](https://github.com/chrispurusha/SynthLib).
 
+With the real instrument connected, Link makes the plug-in its editor. Z1Alike FX, an effect in the same bundle, does it from the audio track the
+instrument comes in on. See [Using a plug-in as the editor of the real instrument](../Docs/hardware-link.md). Z1Alike is also
+an application for the Mac, with a librarian for the sounds in the instrument's own memory. See
+[The applications, and the librarian](../Docs/applications.md).
+
 ## Presets
 
 Z1Alike ships with no programs. Put a dump of your own Z1's programs (an all-programs dump or any number of
@@ -26,8 +31,8 @@ single-program dumps, as `.syx` or `.mid`) at `~/Library/Application Support/Z1A
 ## Building
 
 ```
-./do-plugin            # VST3 and Audio Unit, and installs them
-./do-plugin au         # one format
+./do-plugin            # VST3, Audio Unit and application, and installs them
+./do-plugin au         # one format: vst3, au or app
 ./do-plugin --no-install
 ./do-uncrustify        # after editing sources
 ```

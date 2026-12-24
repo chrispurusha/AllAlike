@@ -27,6 +27,7 @@
 
 #include "nl3Draw.h"
 #include "nl3FrontPanel.h"
+#include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "nl3Hardware.h"
 #include "nl3Params.h"
@@ -71,60 +72,22 @@
 #define PAGE_Y         (90.0)
 #define PATCH_BAR_X    (300.0)
 
-static const tNl3PatchHost * gHost;
-static bool                  gClip;
+static const tNl3PatchHost *    gHost;
+static bool                     gClip;
 
 // notes §20: the voices before the effects, for the oscilloscope and a meter, and what leaves the plug-in
-static const tSynthLibTap *  gTapVoices;
-static const tSynthLibTap *  gTapOutput;
-static tSynthLibMeter        gMeterVoices, gMeterLeft, gMeterRight;
+static const tSynthLibTap *     gTapVoices;
+static const tSynthLibTap *     gTapOutput;
 
 void nl3_draw_set_taps(const tSynthLibTap * voices, const tSynthLibTap * output) {
     gTapVoices = voices;
     gTapOutput = output;
 }
 
-#define LEVELS_W        (102.0)
-#define SCOPE_W         (74.0)
-#define LEVELS_Y        (23.0)
-#define LEVELS_H        (32.0)
-#define METER_W         (6.0)
-#define METER_GAP       (2.0)
-#define SCOPE_COLOUR    {0.40, 0.95, 0.60}
+static bool                     gLinkBusy; // another instance has the instrument
 
-// notes §20
-static void draw_levels(void) {
-    struct timespec now;
-    double          x          = NL3_CANVAS_W - MARGIN_X - LEVELS_W;
-    float           l, r;
-
-    if ((gTapVoices == NULL) || (gTapOutput == NULL)) {
-        return;
-    }
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    double          seconds    = (double)now.tv_sec + ((double)now.tv_nsec * 1e-9);
-
-    bool            voiceMeter = (gTapVoices != gTapOutput); // one tap where there are no effects to come after the voices
-
-    if (voiceMeter) {
-        synthlib_tap_take_peaks((tSynthLibTap *)gTapVoices, &l, &r);
-        synthlib_meter_update(&gMeterVoices, fmaxf(l, r), seconds);
-    } else {
-        x += METER_W + (2.0 * METER_GAP);
-    }
-    synthlib_tap_take_peaks((tSynthLibTap *)gTapOutput, &l, &r);
-    synthlib_meter_update(&gMeterLeft, l, seconds);
-    synthlib_meter_update(&gMeterRight, r, seconds);
-
-    synthlib_scope_draw((tRectangle){{x, LEVELS_Y}, {SCOPE_W, LEVELS_H}}, gTapVoices, (tRgb)SCOPE_COLOUR);
-    x += SCOPE_W + (2.0 * METER_GAP);
-
-    if (voiceMeter) {
-        synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterVoices);
-        x += METER_W + (2.0 * METER_GAP);
-    }
-    synthlib_meter_draw((tRectangle){{x, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterLeft);
-    synthlib_meter_draw((tRectangle){{x + METER_W + METER_GAP, LEVELS_Y}, {METER_W, LEVELS_H}}, &gMeterRight);
+void nl3_draw_set_link_busy(bool busy) {
+    gLinkBusy = busy;
 }
 
 void nl3_draw_set_clip(bool on) {
@@ -201,7 +164,6 @@ void nl3_draw_step_sort(void) {
     bank_browser_set_sort_mode((bank_browser_sort_mode() + 1) % 3);
 }
 
-#define CLIP_COLOUR    {1.0, 0.15, 0.1}
 
 // ---- SynthLib's panel ---------------------------------------------------------------------------------------
 // The sections, tabs, envelopes and value menus are SynthLib's synthlibPanelUi; what follows is Nl3Alike's own part
@@ -214,10 +176,7 @@ void nl3_draw_set_mouse(double x, double y) {
 
 static void draw_before(void * user) {
     (void)user;
-    synthlib_panel_ui_fitted_button((tRectangle){{MARGIN_X + 92.0, TITLE_Y + 8.5 - (PANEL_CLIP_H / 2.0)}, {PANEL_CLIP_W, PANEL_CLIP_H}}, "CLIP",
-                                    gClip ? (tRgb)CLIP_COLOUR : synthlib_button_off_colour((tRgb)CLIP_COLOUR),
-                                    gClip ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
-    draw_levels();
+    (void)sllv_draw_taps(gTapVoices, gTapOutput, gClip, "Nl3Alike", NL3_CANVAS_W);
     preset_panel_draw(PATCH_BAR_X);
 }
 
@@ -244,10 +203,10 @@ static const char * warning(void * user, uint32_t paramId) {
         return NULL;
     }
 
-    if (hardware_link_port()[0] == '\0') {
+    if (hardware_link_port_index() < 0) {
         return "NO PORT";
     }
-    return NULL;
+    return gLinkBusy ? "BUSY" : NULL;
 }
 
 static void tick(void) {

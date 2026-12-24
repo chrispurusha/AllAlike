@@ -39,7 +39,7 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 
 ## §14
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+The link to the instrument: the changed sound goes whole, at most every 0.5 s. Run about 30 times a second on the main thread from `synthlibIdle`, window or not (2026-12-24), so a project's sound reaches the instrument as it opens; from the panel's sync until then. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. Only the instance that listened to the instrument stops the listening, for it is shared by all.
 
 ## §15
 
@@ -159,3 +159,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 only store a value the next block reads. The Voice Limit, Arithmetic and Anti-alias rearrange the voices themselves, and
 doing that under a block being rendered could crash it. `proph_set_param()` leaves a mark in `edits`, and `take_edits()` does
 the work at the start of the next block.
+
+## §29 What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `proph_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## §30 The effect
+
+ProphAlike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

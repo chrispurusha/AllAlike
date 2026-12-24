@@ -361,6 +361,8 @@ enum {
     kSn2ParamOsc1Track,    // sn2Voices notes §30
     kSn2ParamOsc2Track,
     kSn2ParamOsc3Track,
+    kSn2ParamHwEngine, // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kSn2ParamHwNotes,  // GLOBAL: the host's notes to the linked instrument too; appended
     kSn2ParamCount
 };
 

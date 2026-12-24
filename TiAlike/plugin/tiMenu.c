@@ -187,7 +187,7 @@ static void action_help_global(int index) {
                "Tails - On, the default, lets the notes and echoes of the sound you leave play out when another is loaded. Off cuts "
                "them, as the instrument does.\n\n"
                "Delay and Reverb - switch those effects off for this instance, to use the host's instead.\n\n"
-               "HARDWARE: Link - follows the sound on a connected Virus TI (see The Virus TI). CC In (Receive CCs in the host) - On "
+               "HARDWARE: Link, Engine and Notes - see Using the Hardware and Hardware in a Project; Channel is for Notes. CC In (Receive CCs in the host) - On "
                "lets the instrument's own knobs, sent as MIDI controllers, move the plug-in; off by default.\n\n"
                "The INPUT page brings audio in through the plug-in's side-chain: through the voices, as an envelope follower, the "
                "vocoder or the Atomizer.\n\n"
@@ -198,7 +198,7 @@ static void action_help_hardware(int index) {
     (void)index;
     show_alert("The Virus TI",
                "With a Virus TI connected over USB, Link on the GLOBAL page sends it the sound and then every edit, so "
-               "the instrument plays what the panel shows. MIDI chooses the port, the instrument's own USB port by "
+               "the instrument plays what the panel shows. Using the Hardware, in this menu, says more. MIDI chooses the port, the instrument's own USB port by "
                "default.\n\n"
                "The Virus TI menu reads the instrument's banks into the presets - A-D, or every bank A-W - and writes "
                "a bank of presets to one of its RAM banks. Both ask first: reading replaces those presets, writing "
@@ -207,34 +207,25 @@ static void action_help_hardware(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[9];
+    static const tMenuItem         topics[] = {
+        {"The Panel...",           ITEM, action_help_panel,     0, NULL, 0, 0.0, NULL},
+        {"The PANEL Tab...",       ITEM, action_help_panel_tab, 0, NULL, 0, 0.0, NULL},
+        {"Patches and Presets...", ITEM, action_help_patches,   0, NULL, 0, 0.0, NULL},
+        {"User Wavetables...",     ITEM, action_help_tables,    0, NULL, 0, 0.0, NULL},
+        {"Global Settings...",     ITEM, action_help_global,    0, NULL, 0, 0.0, NULL},
+        {"The Virus TI...",        ITEM, action_help_hardware,  0, NULL, 0, 0.0, NULL},
+        END_OF_MENU
+    };
+    static const tHardwareLinkHelp help     = {
+        .about       = "About TiAlike...",
+        .instrument  = "Virus TI",
+        .setup       = "Connect the Virus TI over USB; its own port is found by itself, or choose another in the MIDI menu.",
+        .topics      = topics,
+        .showUpdates = action_check_for_updates,
+        .showAbout   = action_about,
+    };
 
-    items[0] = (tMenuItem){
-        "The Panel...", ITEM, action_help_panel, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "The PANEL Tab...", ITEM, action_help_panel_tab, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Patches and Presets...", ITEM, action_help_patches, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "User Wavetables...", ITEM, action_help_tables, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = (tMenuItem){
-        "Global Settings...", ITEM, action_help_global, 0, NULL, 0, 0.0, NULL
-    };
-    items[5] = (tMenuItem){
-        "The Virus TI...", ITEM, action_help_hardware, 0, NULL, 0, 0.0, NULL
-    };
-    items[6] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
-    };
-    items[7] = (tMenuItem){
-        "About TiAlike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
-    };
-    items[8] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
+    hardware_link_help_menu(anchor, &help);
 }
 
 static const tMenuBarItem gMenuBar[] = {

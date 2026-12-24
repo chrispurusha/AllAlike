@@ -10,6 +10,8 @@ in `Docs/code-notes/sh101Circuit.md`); the plug-in is `plugin/` (notes in `Docs/
 arpeggio is `plugin/a101Arp.c`; the sequencer, shared with 303Alike, is SynthLib's `plugin/monoSeq.c` and its
 neighbours.
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 ## Controls
 
 Seven tabs: **101**, **ARP**, **SEQ**, **EXTRAS**, **CIRCUIT**, **PANEL** (the instrument's own front panel) and **GLOBAL**. The **101** tab is the SH-101's panel

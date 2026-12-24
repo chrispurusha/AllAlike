@@ -48,7 +48,7 @@ The host's tempo, always - there is no tempo setting. 120 BPM until the host giv
 (a stopped transport, say), the last it gave. Delay Sync uses it.
 
 ## 14. The link to the instrument
-Run from the panel's sync, so it needs the editor open. The instrument takes a whole sound into its edit buffer for the NEXT note only - a note already sounding keeps the old one (measured 2026-11-16: Osc Mix sent three ways under a held note, no change; each fresh note followed). So a change made only to knobs the instrument has a controller for (45 of them, each 7 bits, the CC value the knob's - measured by sending every CC and reading the slot back) goes as those controllers on the Hardware MIDI Channel, at once, and a sounding note follows it - and since 2026-11-20 the
+Run about 30 times a second on the main thread from `synthlibIdle`, window or not (2026-12-24), so a project's sound reaches the instrument as it opens; from the panel's sync until then. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. The instrument takes a whole sound into its edit buffer for the NEXT note only - a note already sounding keeps the old one (measured 2026-11-16: Osc Mix sent three ways under a held note, no change; each fresh note followed). So a change made only to knobs the instrument has a controller for (45 of them, each 7 bits, the CC value the knob's - measured by sending every CC and reading the slot back) goes as those controllers on the Hardware MIDI Channel, at once, and a sounding note follows it - and since 2026-11-20 the
 switches too (15 of them: waveforms, Osc Mod type, LFO waveforms and destinations, Mod Env destination, slope, Env/KB
 Sync, glide mode, vibrato source, mono priority, octave shift), each position sent in the middle of its share of 0-127
 ((2p + 1) x 64 / n, as measured), and Filter Type as one 12-position switch over the single modes then the multi
@@ -163,3 +163,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 only store a value the next block reads. The Voice Limit and Arithmetic, and Anti-alias, rearrange the voices themselves, and doing that under a
 block being rendered could crash it. `nl3_set_param()` leaves a mark in `edits`, and `take_edits()` does the work at the
 start of the next block.
+
+## 29. What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `nl3_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## 30. The effect
+
+Nl3Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

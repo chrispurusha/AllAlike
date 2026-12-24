@@ -29,6 +29,10 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 - Browse folder (SynthLib, then every Alike): one root folder, remembered in prefs, listed as every single in every `.syx`/`.mid` beneath it, subfolders included; loading from it never writes the presets
 - Browse folder: rows show name, category and source (`Subfolder/File #12`), sortable A-Z, by category and by source - the bank browser needs the source column
+- Link without the window, Engine On/Off, Notes On/Off (built 2026-12-24, checked against a stand-in MIDI port only): try each on its instrument - Nord Lead 3, Prophecy, Pulse 2, Supernova II, Virus TI, Voyager, Z1 - a project opened with no window, then with the instrument switched on after it
+- The FX version of each (built 2026-12-24, its sound checked bit for bit in a test host): try it in Ableton on the audio track of the real instrument, with Link on
+- The applications and their librarian (built 2026-12-24, checked against simulated instruments only; [applications.md](applications.md)): on each real instrument, first Read Bank and Read All, then with the owner's word one sound written to a place that can be spared, and its backup put back
+- The applications: Windows and Linux; following MIDI clock
 - Browse folder: Prev/Next step through the browse list while browsing; program changes and the hardware link still address the presets only
 - Browse folder: an index (path, modification time, names, categories) beside the presets, rescanned only when the folder changes
 - Store to next empty slot, beside Store Preset, so a kept sound never lands on an occupied one

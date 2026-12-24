@@ -61,7 +61,7 @@ static void action_panel_help(int index) {
                "Patches: < Prev and Next > step through the presets, A000-L127 and any banks added after them, in the order the Sort menu sets; Load... opens a .syx or .mid file of "
                "Singles, choosing one when it holds several. The name beside them edits on a click. A Single keeps "
                "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (after L come M ... Z, then AA, AB and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
-               "Link (HARDWARE, GLOBAL page): the Supernova II follows this sound. Play it from the host on its own MIDI channel: Link sends no notes, so a key sounds once. Choose its output in the MIDI menu (the button reads NO PORT, in amber, until you do, and BUSY while another instance has the instrument); Channel must match the instrument's Global MIDI channel. Only its edit buffer is written, never a stored program.\n\n"
+               "Link (HARDWARE, GLOBAL page): the Supernova II follows this sound. It plays nothing by itself: turn Notes on, or play it from a MIDI track. Choose its output in the MIDI menu (the button reads NO PORT, in amber, until you do, and BUSY while another instance has the instrument); Channel must match the instrument's Global MIDI channel. Only its edit buffer is written, never a stored program. Using the Hardware, in this menu, says how to set it up.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
                "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
@@ -95,22 +95,21 @@ static void action_panel_tab_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[5];
+    static const tMenuItem         topics[] = {
+        {"The Panel...",     ITEM, action_panel_help,     0, NULL, 0, 0.0, NULL},
+        {"The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL},
+        END_OF_MENU
+    };
+    static const tHardwareLinkHelp help     = {
+        .about       = "About Sn2Alike...",
+        .instrument  = "Supernova II",
+        .setup       = "Choose the Supernova's port in the MIDI menu, and set Channel to its Global MIDI channel.",
+        .topics      = topics,
+        .showUpdates = action_check_for_updates,
+        .showAbout   = action_about,
+    };
 
-    items[0] = (tMenuItem){
-        "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "About Sn2Alike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
+    hardware_link_help_menu(anchor, &help);
 }
 
 static const tMenuBarItem gMenuBar[] = {

@@ -370,6 +370,8 @@ const tSynthLibParam     gZ1Params[kZ1ParamCount] = {
     {kZ1ParamUserScale0 + 9,                       "User Scale A",                                    "A",         eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamUserScale0 + 10,                      "User Scale A#",                                   "A#",        eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kZ1ParamUserScale0 + 11,                      "User Scale B",                                    "B",         eSynthLibUnitGeneric, -100.0,         100.0,                                0.5,               200, SYNTHLIB_MIDI_NONE,                                                                             0},
+    {kZ1ParamHwEngine,                              "Plug-in Engine",                                 "Engine",    eSynthLibUnitIndexed,    0.0,           1.0,                                1.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kZ1ParamHwNotes,                               "Notes to Hardware",                                "Notes",     eSynthLibUnitIndexed,    0.0,           1.0,                                0.0,                 1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
 };
 
 // notes §23
@@ -734,6 +736,8 @@ static const tZ1Section  kLevelsPage[]      = {
 };
 static const tZ1Control  kHardware[]        = {
     {kZ1ParamHwLink,   "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kZ1ParamHwEngine,   "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
+    {kZ1ParamHwNotes,   "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kOffOn,    {0, 0, 0}},
     {kZ1ParamHwDevice, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kChannels, {0, 0, 0}},     // z1Hardware notes §2
 };
 static const tZ1Control  kPan[]             = {

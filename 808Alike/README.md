@@ -8,6 +8,8 @@ macOS (and Windows).
 maracas, cowbell, cymbal, open and closed hats. A sequencer and randomizer of its own; no factory kits yet. See
 `Docs/todo.md`.
 
+It is also an application for the Mac, to play without a DAW: see [The applications](../Docs/applications.md).
+
 ## Playing it
 
 - **Keys** follow the General MIDI drum map: 36 bass drum, 38 snare, 37 rim shot, 39 clap, 41/45/48 the toms,

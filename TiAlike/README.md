@@ -8,6 +8,11 @@ reference renders sample by sample (see [`Docs/design.md`](Docs/design.md)).
 
 A loaded Single plays through every oscillator model (Classic, HyperSaw, Wavetable, Wave PWM, Grain and Formant), Osc 3, sub, noise, ring, sync and FM, both filters (the analog modes included), the envelopes, three LFOs, the matrix, unison, the mono modes and the arpeggiator, then Distortion, the Filter Bank, Character, Phaser, Chorus, Delay (Classic, Tape and Pattern), Reverb and the EQ, in stereo; pressure as channel, poly or MPE; Smooth Mode. Each oscillator can also play a wavetable of your own, loaded from a PPG, Serum-style or Waldorf file, and a Global switch turns anti-aliasing off for the instrument's own aliasing. Maths FIXED plays the envelopes in the instrument's own arithmetic (the filter's biquad is in it always). Presets: Singles from `.syx` and `.mid`, 23 banks and any added after them, Link, and reading banks from a Virus TI (writing them is built, not yet tried). A side-chain brings audio in: through the voices with or without a key, as an FM source, into the filter as an envelope follower, through the vocoder, or cut into slices by the Atomizer. Not yet: Multi mode, soft knobs, Arp>Matrix (it plays the keys as held), and most Character types (fixed curves for now). What is built but still being matched to the instrument is in [`Docs/todo.md`](Docs/todo.md).
 
+With the real instrument connected, Link makes the plug-in its editor. TiAlike FX, an effect in the same bundle, does it from the audio track the
+instrument comes in on. See [Using a plug-in as the editor of the real instrument](../Docs/hardware-link.md). TiAlike is also
+an application for the Mac, with a librarian for the sounds in the instrument's own memory. See
+[The applications, and the librarian](../Docs/applications.md).
+
 ## Relationship to the sibling projects
 
 One of a family that shares [SynthLib](https://github.com/chrispurusha/SynthLib) and its format-free plug-in
@@ -22,8 +27,8 @@ wrappers; the panel follows Pulse2Alike's.
 
 ```
 git clone --recurse-submodules https://github.com/chrispurusha/SynthLib.git ../../SynthLib
-./do-plugin            # VST3 and Audio Unit, and installs them
-./do-plugin au         # one format
+./do-plugin            # VST3, Audio Unit and application, and installs them
+./do-plugin au         # one format: vst3, au or app
 ./do-plugin --no-install
 ./do-uncrustify        # after editing sources
 ```

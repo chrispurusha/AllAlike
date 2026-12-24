@@ -6,6 +6,7 @@ PREFIX=PROPH
 PLUGIN_NAME="ProphAlike"
 DESCRIPTION="an instrument inspired by the Korg Prophecy"
 AU_SUBTYPE="Prph"
+MORE_AUDIO_UNITS=("aufx|Prpx|Chris Purusha: ProphAlike FX|ProphAlike FX - edits the Korg Prophecy from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/prophOsc.c"
@@ -24,5 +25,9 @@ SOURCES=(
     "$HERE/plugin/prophHardware.c"
     "$HERE/plugin/prophPlugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/prophStore.c")
+LIBRARIAN=gProphLibrarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

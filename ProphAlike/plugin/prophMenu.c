@@ -70,7 +70,7 @@ static void action_panel_help(int index) {
                "loaded. Off cuts them, as the instrument does.\n\n"
                "Amp Start (PLUG-IN, GLOBAL page): where a retriggered note's amp envelope starts - Zero, or Current, the level it had "
                "reached.\n\n"
-               "Link (HARDWARE, GLOBAL page): a Prophecy on the port chosen in the MIDI menu follows this sound. CC In (Receive Panel "
+               "Link (HARDWARE, GLOBAL page): a Prophecy on the port chosen in the MIDI menu follows this sound. Using the Hardware, in this menu, says how to set it up. CC In (Receive Panel "
                "Edits in the host) lets edits made on its panel move the plug-in; they come as SysEx, which many hosts do not pass on.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/prophalike-log, then reload the plug-in; the log is "
                "/tmp/prophalike.log.");
@@ -88,22 +88,21 @@ static void action_panel_tab_help(int index) {
 }
 
 static void open_help_menu(tCoord anchor) {
-    static tMenuItem items[5];
+    static const tMenuItem         topics[] = {
+        {"The Panel...",     ITEM, action_panel_help,     0, NULL, 0, 0.0, NULL},
+        {"The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL},
+        END_OF_MENU
+    };
+    static const tHardwareLinkHelp help     = {
+        .about       = "About ProphAlike...",
+        .instrument  = "Prophecy",
+        .setup       = "Choose the Prophecy's port in the MIDI menu, set Channel to its global MIDI channel, and set the instrument to take system-exclusive messages.",
+        .topics      = topics,
+        .showUpdates = action_check_for_updates,
+        .showAbout   = action_about,
+    };
 
-    items[0] = (tMenuItem){
-        "The Panel...", ITEM, action_panel_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[1] = (tMenuItem){
-        "The PANEL Tab...", ITEM, action_panel_tab_help, 0, NULL, 0, 0.0, NULL
-    };
-    items[2] = (tMenuItem){
-        "Check for Updates...", ITEM, action_check_for_updates, 0, NULL, 0, 0.0, NULL
-    };
-    items[3] = (tMenuItem){
-        "About ProphAlike...", ITEM, action_about, 0, NULL, 0, 0.0, NULL
-    };
-    items[4] = END_OF_MENU;
-    open_context_menu(anchor, items, 0, 0.0);
+    hardware_link_help_menu(anchor, &help);
 }
 
 static const tMenuBarItem gMenuBar[] = {

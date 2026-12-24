@@ -281,6 +281,8 @@ enum {
     kNl3ParamCcInLast = kNl3ParamCcIn + 119,
     kNl3ParamMasterTune, // GLOBAL: A4 in hertz (voices notes §53)
     kNl3ParamOscReset,   // GLOBAL: a new note starts the oscillators at one phase (voices notes §56)
+    kNl3ParamHwEngine,   // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kNl3ParamHwNotes,    // GLOBAL: the host's notes to the linked instrument too; appended
     kNl3ParamCount
 };
 

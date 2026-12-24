@@ -48,7 +48,7 @@ The host's tempo, always - there is no tempo setting. 120 BPM until the host giv
 (a stopped transport, say), the last it gave. Delay Sync uses it.
 
 ## 14. The link to the instrument
-Run from the panel's sync, so it needs the editor open. A changed sound goes whole, at most every 0.5 s, its extension 0.2 s later. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). The output is chosen in the MIDI menu and kept for the machine.
+Run about 30 times a second on the main thread from `synthlibIdle`, window or not (2026-12-24), so a project's sound reaches the instrument as it opens; from the panel's sync until then. Engine Off (`HwEngine`) starts no notes in the plug-in and mutes its output, while Link is on; everything else runs as always, so program changes still land. A changed sound goes whole, at most every 0.5 s, its extension 0.2 s later. Notes, bend, wheel and pedal are not sent: the instrument takes them from the host's own MIDI route, so a key sounds once (sent both ways, every note played twice - two voices beating in Poly; CT 2026-11-08). The output is chosen in the MIDI menu and kept for the machine.
 
 ## 15. A new sound starts with empty effects
 The delay, chorus and reverb kept running across a change of sound, so a long delay left by one preset went on echoing under the next, near-forever if the new sound's feedback was high (A003 to A004, 2026-11-02). Loading a sound sets a flag, and the audio thread clears the effects before its next block - never the loading thread, which may be the main one. The swap is already faded to silence, so nothing audible is cut. The instrument does the same: its echoes stop on a program change (checked by ear 2026-11-02).
@@ -164,3 +164,13 @@ A host may set a parameter from a thread of its own while the audio thread rende
 only store a value the next block reads. The Voice Limit and Arithmetic, and Anti-alias, rearrange the voices themselves, and doing that under a
 block being rendered could crash it. `sn2_set_param()` leaves a mark in `edits`, and `take_edits()` does the work at the
 start of the next block.
+
+## 29. What the host plays, to the instrument
+GLOBAL > Notes (`HwNotes`, off by default; 2026-12-24). The host's callbacks go through `sn2_host_...`, which hand notes, bend, wheel,
+pedals and pressure to SynthLib's `synthlibHardwareNotes` and then on as before; `link_tick()` lets them out only while this
+instance has the instrument. They are the host's own, before the plug-in's arpeggiator, for the instrument runs its own.
+
+## 30. The effect
+
+Sn2Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
+true in it, so notes reach only the instrument.

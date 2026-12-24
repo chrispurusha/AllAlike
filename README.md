@@ -1,11 +1,17 @@
 # AllAlike
 
 Reproductions of synthesizers, drum machines and their effects, and a sample player, as VST3 and Audio Unit plug-ins
-for macOS, Windows and (experimentally) Linux, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
+for macOS, Windows and (experimentally) Linux, and as applications for macOS, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
 
 **This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
+
+## Applications
+
+Every instrument is also a Mac application, to play without a DAW. For the seven modelled on an instrument you may own, it has a
+librarian for the sounds in the instrument's memory. See [Docs/applications.md](Docs/applications.md), and
+[Docs/hardware-link.md](Docs/hardware-link.md) for using a plug-in as the instrument's editor.
 
 ## Plug-ins
 
@@ -119,6 +125,12 @@ Global tab (punch, clip, EQ, saturation, level); `.oneshot` presets and Prev/Nex
 
 **Not yet:** a 909 kick (listed, silent) and the other drum voices; a category browser; OGG; samples kept inside the
 project.
+
+## Playing the real instrument
+
+Nl3Alike, ProphAlike, Pulse2Alike, Sn2Alike, TiAlike, VoyAlike and Z1Alike can be the editor of the instrument itself: with
+Link on, opening a project sends its sound to the instrument, and Engine chooses whether the plug-in plays too. Each also installs an FX
+version, an effect for the audio track the instrument comes in on: its sound goes through unchanged. How to set it up and use it in a project: [Docs/hardware-link.md](Docs/hardware-link.md).
 
 ## Roland reproductions, simulated as circuits
 

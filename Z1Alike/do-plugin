@@ -6,6 +6,7 @@ PREFIX=Z1
 PLUGIN_NAME="Z1Alike"
 DESCRIPTION="an instrument inspired by the Korg Z1"
 AU_SUBTYPE="Z1al"
+MORE_AUDIO_UNITS=("aufx|Z1ax|Chris Purusha: Z1Alike FX|Z1Alike FX - edits the Korg Z1 from the audio track it comes in on")
 
 SOURCES=(
     "$HERE/src/z1Osc.c"
@@ -24,5 +25,9 @@ SOURCES=(
     "$HERE/plugin/z1Hardware.c"
     "$HERE/plugin/z1Plugin.c"
 )
+
+APP=1
+APP_SOURCES=("$HERE/plugin/z1Store.c")
+LIBRARIAN=gZ1Librarian
 
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

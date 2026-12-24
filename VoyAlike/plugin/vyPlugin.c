@@ -25,6 +25,9 @@
 #include <string.h>
 
 #include "synthlibHeadroom.h"
+#include "synthlibHardwareNotes.h"
+#include "synthlibThrough.h"
+#include "synthlibIdle.h"
 #include "synthlibDeclick.h"
 #include "synthlibUndo.h"
 #include "synthlibPlugin.h"
@@ -65,12 +68,15 @@
 #endif
 
 // THESE MAY NEVER CHANGE: a saved project finds the plug-in by them.
-static const uint8_t gProcessorUid[16]  = {0xF2, 0xB1, 0xD0, 0xEE, 0x9F, 0x8B, 0x45, 0x1D, 0x82, 0x21, 0x8D, 0x58, 0xCE, 0x95, 0x44, 0x24};
-static const uint8_t gControllerUid[16] = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0x43, 0x15, 0x92, 0x5F, 0x12, 0x53, 0xBD, 0x5B, 0x8B, 0x8F};
+static const uint8_t gProcessorUid[16]    = {0xF2, 0xB1, 0xD0, 0xEE, 0x9F, 0x8B, 0x45, 0x1D, 0x82, 0x21, 0x8D, 0x58, 0xCE, 0x95, 0x44, 0x24};
+static const uint8_t gControllerUid[16]   = {0xF0, 0x64, 0xDB, 0x4B, 0x38, 0x07, 0x43, 0x15, 0x92, 0x5F, 0x12, 0x53, 0xBD, 0x5B, 0x8B, 0x8F};
+static const uint8_t gFxProcessorUid[16]  = {0x2A, 0x08, 0x05, 0x5A, 0xA2, 0xBF, 0x46, 0xEA, 0x92, 0x26, 0xAB, 0x0F, 0xED, 0xDA, 0x3A, 0x49};  // the effect: SynthLib's synthlibThrough
+static const uint8_t gFxControllerUid[16] = {0x79, 0x76, 0x78, 0x1F, 0x5E, 0xB1, 0x44, 0x5D, 0xB9, 0x41, 0xCA, 0x9F, 0xB8, 0x9D, 0x5B, 0x0A};
 
 #define FOUR_CC(a, b, c, d)    (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 #define VYA_AU_TYPE                      FOUR_CC('a', 'u', 'm', 'u')
 #define VYA_AU_SUBTYPE                   FOUR_CC('V', 'y', 'A', 'l')
+#define VYA_AU_FX_SUBTYPE                FOUR_CC('V', 'y', 'A', 'x')
 #define VYA_AU_MANUFACTURER              FOUR_CC('C', 'P', 'u', 'r')
 #define VYA_AU_BUNDLE_ID                 "com.chrispurusha.voyalike.au"
 
@@ -322,153 +328,159 @@ typedef struct {
 } tVyBus;
 
 typedef struct tVyPlugin_ {
-    double             sampleRate;
-    double             param[kVyParamCount]; // normalized
-    bool               isVoice;              // notes §57: an extra voice's engine
-    tVyPolyVoice       poly[POLY_VOICES_MAX];
-    tVyBus *           busOwned;             // notes §60: the plug-in's own engine only
-    tVyBus *           bus;                  // where this engine's signal goes before the drive, NULL for its own drive
-    uint32_t           busAt;                // this call's first oversampled sample in the bus
-    double             busPeak;              // the loudest it sent there this call, in output units
-    uint64_t           polyClock;
-    int                polyLastNote;
-    tVyDco             dco[DCO_COUNT];
-    tVyVoice           voice[PARA_VOICES_MAX];
-    tVyDco             unison[UNISON_OSCS]; // notes §21
-    tSynthLibDeclick   click[CLICK_COUNT];  // notes §126: Osc Reset's jumps, per oscillator path
-    tVyDrive           drive;
-    tVyArp             arp;                 // notes §32
-    double             arpTicks;            // its own clock, when no host is playing
-    double             hostTempo;           // notes §32: the last the host gave, 120 before
-    int                arpActiveSeen;       // notes §45: Arp Active as the engine last followed it
-    int                voicesSeen;          // notes §57: Voices as the engine last followed it, -1 not yet
-    bool               arpGlide;            // the arp step now starting glides
-    double             source[25];          // the mod sources at the last control tick (the arp\'s accent)
-    double             driveOut;            // notes §25: the last drive output, which osc 3\'s FB shape feeds back
-    double             releaseVelocity;     // notes §28: the last note-off\'s
-    bool               sustained[128];      // notes §28: released while the pedal was down
-    double             mixCoupled;          // notes §37
-    double             filterCoupled;
-    double             osc3Coupled;         // notes §25: the coupling capacitor on osc 3\'s control path
-    double             level2Coupled;       // notes §52: osc 3 on LEVEL2, its own coupling
-    uint32_t           voiceClock;          // allocation order, for stealing the most recent
+    double                 sampleRate;
+    double                 param[kVyParamCount]; // normalized
+    bool                   isVoice;              // notes §57: an extra voice's engine
+    tVyPolyVoice           poly[POLY_VOICES_MAX];
+    tVyBus *               busOwned;             // notes §60: the plug-in's own engine only
+    tVyBus *               bus;                  // where this engine's signal goes before the drive, NULL for its own drive
+    uint32_t               busAt;                // this call's first oversampled sample in the bus
+    double                 busPeak;              // the loudest it sent there this call, in output units
+    uint64_t               polyClock;
+    int                    polyLastNote;
+    tVyDco                 dco[DCO_COUNT];
+    tVyVoice               voice[PARA_VOICES_MAX];
+    tVyDco                 unison[UNISON_OSCS]; // notes §21
+    tSynthLibDeclick       click[CLICK_COUNT];  // notes §126: Osc Reset's jumps, per oscillator path
+    tVyDrive               drive;
+    tVyArp                 arp;                 // notes §32
+    double                 arpTicks;            // its own clock, when no host is playing
+    double                 hostTempo;           // notes §32: the last the host gave, 120 before
+    int                    arpActiveSeen;       // notes §45: Arp Active as the engine last followed it
+    int                    voicesSeen;          // notes §57: Voices as the engine last followed it, -1 not yet
+    bool                   arpGlide;            // the arp step now starting glides
+    double                 source[25];          // the mod sources at the last control tick (the arp\'s accent)
+    double                 driveOut;            // notes §25: the last drive output, which osc 3\'s FB shape feeds back
+    double                 releaseVelocity;     // notes §28: the last note-off\'s
+    bool                   sustained[128];      // notes §28: released while the pedal was down
+    double                 mixCoupled;          // notes §37
+    double                 filterCoupled;
+    double                 osc3Coupled;         // notes §25: the coupling capacitor on osc 3\'s control path
+    double                 level2Coupled;       // notes §52: osc 3 on LEVEL2, its own coupling
+    uint32_t               voiceClock;          // allocation order, for stealing the most recent
 
-    uint8_t            notes[NOTE_STACK_SIZE];
-    int                noteCount;
-    int64_t            glidePitch;                 // notes §17: the glided note, 1/256 semitone units
-    bool               glideKnown;                 // a note has sounded, so there is somewhere to glide from
-    double             glideCarry;                 // glide not yet moved, in 1/256 semitone
-    tVyLfo             lfo1, lfo2;
-    double             math[MATH_COUNT];           // notes §18
-    double             delayLine[DELAY_LINE_MS];
-    int                delayAt;
-    double             smooth;
-    _Atomic int        programShown;                        // notes §20: the last program change's sound number, for the panel
-    int                preset;                              // notes §48: main thread; the preset the sound came from, 0 none
-    _Atomic bool       clipped;                             // the output passed full scale; the panel holds the lamp
-    double             clipUntil;
-    _Atomic bool       startPreset;                         // notes §48: a new instance loads P001 - first block or first frame
-    double             presetsChecked;                      // notes §48: when the presets file was last looked at
-    bool               haveBase;
-    uint8_t            baseDump[VY_DUMP_LENGTH];            // notes §23: main thread; the bytes a save keeps
-    char               soundName[VY_SOUND_NAME_LENGTH + 1]; // notes §24: main thread, as the panel shows and a save writes it
-    char               patchPath[1024];                     // the file it came from or went to; "" for none
-    double             lfo2Wait;                            // LFO 2's delay: seconds left before it moves
-    double             velocity;                            // the last note's, 0..1
-    double             mod[MOD_TARGETS];                    // what the mod matrix adds to each target, at the last tick
-    tVyEnv             ampEnv;
-    tVyEnv             filterEnv;
-    int                tickCountdown;        // host samples to the next control tick
-    double             vcaTarget;            // what the last tick asked for
-    double             vca;                  // smoothed, applied to the audio
-    double             vcaKick;              // notes §102: the overshoot a rise leaves on it
-    double             pan[2], panTarget[2]; // notes §53: each side against the centre's VCA gain
-    double             driveGate;            // notes §55
-    double             cutoffTarget;
-    double             cutoffNow;            // the cutoff the filter is set to, smoothed
-    double             spacingCv;            // notes §93: what Spacing adds to Filter B's cutoff, on the dial's scale
-    bool               leftOnly;             // the one filter plays Filter B
+    uint8_t                notes[NOTE_STACK_SIZE];
+    int                    noteCount;
+    int64_t                glidePitch;             // notes §17: the glided note, 1/256 semitone units
+    bool                   glideKnown;             // a note has sounded, so there is somewhere to glide from
+    double                 glideCarry;             // glide not yet moved, in 1/256 semitone
+    tVyLfo                 lfo1, lfo2;
+    double                 math[MATH_COUNT];       // notes §18
+    double                 delayLine[DELAY_LINE_MS];
+    int                    delayAt;
+    double                 smooth;
+    _Atomic int            programShown;                        // notes §20: the last program change's sound number, for the panel
+    int                    preset;                              // notes §48: main thread; the preset the sound came from, 0 none
+    _Atomic bool           clipped;                             // the output passed full scale; the panel holds the lamp
+    double                 clipUntil;
+    _Atomic bool           startPreset;                         // notes §48: a new instance loads P001 - first block or first frame
+    double                 presetsChecked;                      // notes §48: when the presets file was last looked at
+    bool                   haveBase;
+    uint8_t                baseDump[VY_DUMP_LENGTH];            // notes §23: main thread; the bytes a save keeps
+    char                   soundName[VY_SOUND_NAME_LENGTH + 1]; // notes §24: main thread, as the panel shows and a save writes it
+    char                   patchPath[1024];                     // the file it came from or went to; "" for none
+    double                 lfo2Wait;                            // LFO 2's delay: seconds left before it moves
+    double                 velocity;                            // the last note's, 0..1
+    double                 mod[MOD_TARGETS];                    // what the mod matrix adds to each target, at the last tick
+    tVyEnv                 ampEnv;
+    tVyEnv                 filterEnv;
+    int                    tickCountdown;        // host samples to the next control tick
+    double                 vcaTarget;            // what the last tick asked for
+    double                 vca;                  // smoothed, applied to the audio
+    double                 vcaKick;              // notes §102: the overshoot a rise leaves on it
+    double                 pan[2], panTarget[2]; // notes §53: each side against the centre's VCA gain
+    double                 driveGate;            // notes §55
+    double                 cutoffTarget;
+    double                 cutoffNow;            // the cutoff the filter is set to, smoothed
+    double                 spacingCv;            // notes §93: what Spacing adds to Filter B's cutoff, on the dial's scale
+    bool                   leftOnly;             // the one filter plays Filter B
 
-    tVyFilter          filter;               // the right output's (Filter A), or the one side an Output of LEFT or RIGHT keeps
-    tVyFilter          filterB;              // notes §93: DUAL LP's left output (Filter B), when both sides play
-    tVyDrive           driveB;
-    double             historyB[DECIMATOR_TAPS];
-    double             filterCoupledB;
-    bool               stereo; // notes §93: the second side is running
-    double             cutoff; // gliding towards the parameter, in steps
-    double             resonance;
-    double             lastNote;
-    int                oversample; // notes §33: 1, 2 or 4
-    double             decimator[DECIMATOR_TAPS];
-    double             history[DECIMATOR_TAPS];
-    uint32_t           historyPos;
-    uint32_t           noise;                              // xorshift state
-    double             noiseLp[4];                         // notes §34: the band limit, two biquad states
-    double             noiseColour[4][2];                  // notes §97: each section's last input and output
-    double             extLast;                            // notes §65: the side-chain's previous sample, for the oversampling
-    double             extRing[DECIMATOR_TAPS_PER_FACTOR]; // notes §95: the side-chain at the host rate, for the External channel
-    uint32_t           extRingPos;
-    double             extLp;                              // notes §65: the EXT input's pole
-    double             levelTarget[5];                     // notes §43: osc 1-3, noise, the feedthrough - set per control tick
-    double             levelNow[5];                        //   and glided per sample
-    bool               levelsSet;
-    double             feedCoupled;
-    double             oscEvenDc[3];
-    double             thumpCoupled;          // notes §103
-    double             thumpLp;
-    double             volumeTarget;          // the Volume stage's gain, apart from the envelope's
-    double             paraLp;                // the paraphonic voices' own low-pass
-    double             hwSent[kVyParamCount]; // notes §41: what the instrument's edit buffer was last given
-    bool               hwValid;
-    bool               hwDumpDue;
-    double             hwLastDump;
-    int                hwProgram;                       // notes §41: the library number the instrument was last sent, 0 none
-    uint8_t            hwBase[VY_VOYAGER_PANEL_LENGTH]; // notes §41: the Voyager's own Panel Dump, what a dump is written over
-    bool               hwHaveBase;
-    bool               hwAsked;
-    double             hwAskAt, hwAskedAt;
-    double             hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
-    int                hwLock;         // notes §49: this instance's hold on the instrument, -1 none
-    bool               hwBusy;         // notes §49: Link on, but another instance owns the instrument
-    double             slewed;         // notes §40
-    double             hissLp[8];      // notes §38: the same, for the two hiss sources
-    uint32_t           faults;         // notes §47
-    tSynthLibSwapFade  fade;
-    _Atomic int        wantPreset;     // a program change waiting for the fade
-    _Atomic uint32_t   edits;          // notes §127: what a dial changed, for the audio thread to work out
+    tVyFilter              filter;               // the right output's (Filter A), or the one side an Output of LEFT or RIGHT keeps
+    tVyFilter              filterB;              // notes §93: DUAL LP's left output (Filter B), when both sides play
+    tVyDrive               driveB;
+    double                 historyB[DECIMATOR_TAPS];
+    double                 filterCoupledB;
+    bool                   stereo; // notes §93: the second side is running
+    double                 cutoff; // gliding towards the parameter, in steps
+    double                 resonance;
+    double                 lastNote;
+    int                    oversample; // notes §33: 1, 2 or 4
+    double                 decimator[DECIMATOR_TAPS];
+    double                 history[DECIMATOR_TAPS];
+    uint32_t               historyPos;
+    uint32_t               noise;                              // xorshift state
+    double                 noiseLp[4];                         // notes §34: the band limit, two biquad states
+    double                 noiseColour[4][2];                  // notes §97: each section's last input and output
+    double                 extLast;                            // notes §65: the side-chain's previous sample, for the oversampling
+    double                 extRing[DECIMATOR_TAPS_PER_FACTOR]; // notes §95: the side-chain at the host rate, for the External channel
+    uint32_t               extRingPos;
+    double                 extLp;                              // notes §65: the EXT input's pole
+    double                 levelTarget[5];                     // notes §43: osc 1-3, noise, the feedthrough - set per control tick
+    double                 levelNow[5];                        //   and glided per sample
+    bool                   levelsSet;
+    double                 feedCoupled;
+    double                 oscEvenDc[3];
+    double                 thumpCoupled;          // notes §103
+    double                 thumpLp;
+    double                 volumeTarget;          // the Volume stage's gain, apart from the envelope's
+    double                 paraLp;                // the paraphonic voices' own low-pass
+    double                 hwSent[kVyParamCount]; // notes §41: what the instrument's edit buffer was last given
+    bool                   hwValid;
+    bool                   hwDumpDue;
+    double                 hwLastDump;
+    int                    hwProgram;                       // notes §41: the library number the instrument was last sent, 0 none
+    uint8_t                hwBase[VY_VOYAGER_PANEL_LENGTH]; // notes §41: the Voyager's own Panel Dump, what a dump is written over
+    bool                   hwHaveBase;
+    bool                   hwAsked;
+    double                 hwAskAt, hwAskedAt;
+    double                 hwChannelKnown; // notes §46: the channel as last read or saved, negative before the first
+    int                    hwLock;         // notes §49: this instance's hold on the instrument, -1 none
+    bool                   hwBusy;         // notes §49: Link on, but another instance owns the instrument
+    tSynthLibHardwareNotes hwNotes;        // Notes on: what the host plays, to the instrument
+    tSynthLibThrough       through;        // the effect: the instrument's own sound, unchanged
+    bool                   hwMissing;      // it did not answer: tried again at hwRetryAt
+    double                 hwRetryAt;
+    double                 panelAt;        // the window was last drawn
+    int                    hwTicks;        // with Link on
+    double                 slewed;         // notes §40
+    double                 hissLp[8];      // notes §38: the same, for the two hiss sources
+    uint32_t               faults;         // notes §47
+    tSynthLibSwapFade      fade;
+    _Atomic int            wantPreset;     // a program change waiting for the fade
+    _Atomic uint32_t       edits;          // notes §127: what a dial changed, for the audio thread to work out
     // notes §79: the Voyager's busses - the sample and hold, its smoothed copy, osc 3 as a source, the PGM Spacing
-    double             shHeld, shSmooth, lfoPhaseWas, osc3Last, spacingMod, mod2;
-    double             busPan;                   // notes §104: the PGM bus into PAN, On's units
-    bool               glideSwitch, glideFlag;   // notes §82
-    bool               touched[3];               // notes §88: each touch axis, once moved
-    double             touchNow[3], touchMid[3]; // notes §117: where each axis has glided to, 0..1
-    bool               touchFollows[3];
-    bool               touchWas;                 // notes §107: the Touch Gate at the last control tick
-    double             envDial[8];               // notes §108: the Pot Maps' and touch axes' push on each envelope dial, F then A
-    double             busTouch[2];              // T.S. X and Y as a bus source, -1 to 1
-    uint32_t           gateFlipId;               // the parameter a touch has turned over, kVyParamCount for none
-    double             gateFlipValue;            // and what it reads while turned over
-    int                mainQuiet;                // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
-    tSynthLibTap       tap;                      // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
-    tSynthLibHeldNotes held;
-    double             waveTarget[3];            // notes §77: the oscillators' Wave dials, 0-16383
-    double             waveNow[3];               // gliding to it every sample
-    double             waveMod[3];               // its modulation, in the same steps
-    double             waveModNow[3];            // smoothed across the control ticks
-    double             busWave;                  // notes §104: the busses into WAVE, dial units, all three oscillators
-    int                audioDest[2];             // notes §115: a bus fed by an oscillator - its destination, or -1
-    int                audioOsc[2];              // and which oscillator
-    double             ownBus;                   // notes §121: osc 3's bus voltage where its own Wave agrees with it
-    double             osc3At;                   // its place in the cycle for the sample just made
-    double             audioGain[2], audioGainNow[2];
-    double             osc3Level;                // notes §111: osc 3 over its trough
-    bool               audioWave, audioCutoff;   // what the busses reach every sample
-    double             audioPitch3;              // osc 3's own rate, from the sample before
-    double             waveDc[3];                // notes §115: the oscillators' slow mean under such a Wave
-    double             busLfo;                   // and into LFO RATE
-    bool               waveSet;
-    tVyVoyagerCc       cc;                       // notes §83: what the Voyager's panel controllers have said
-    tSynthLibCcInState ccState;
+    double                 shHeld, shSmooth, lfoPhaseWas, osc3Last, spacingMod, mod2;
+    double                 busPan;                   // notes §104: the PGM bus into PAN, On's units
+    bool                   glideSwitch, glideFlag;   // notes §82
+    bool                   touched[3];               // notes §88: each touch axis, once moved
+    double                 touchNow[3], touchMid[3]; // notes §117: where each axis has glided to, 0..1
+    bool                   touchFollows[3];
+    bool                   touchWas;                 // notes §107: the Touch Gate at the last control tick
+    double                 envDial[8];               // notes §108: the Pot Maps' and touch axes' push on each envelope dial, F then A
+    double                 busTouch[2];              // T.S. X and Y as a bus source, -1 to 1
+    uint32_t               gateFlipId;               // the parameter a touch has turned over, kVyParamCount for none
+    double                 gateFlipValue;            // and what it reads while turned over
+    int                    mainQuiet;                // notes §70: blocks the plug-in's own engine has been silent with nothing to wake it
+    tSynthLibTap           tap;                      // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
+    tSynthLibHeldNotes     held;
+    double                 waveTarget[3];            // notes §77: the oscillators' Wave dials, 0-16383
+    double                 waveNow[3];               // gliding to it every sample
+    double                 waveMod[3];               // its modulation, in the same steps
+    double                 waveModNow[3];            // smoothed across the control ticks
+    double                 busWave;                  // notes §104: the busses into WAVE, dial units, all three oscillators
+    int                    audioDest[2];             // notes §115: a bus fed by an oscillator - its destination, or -1
+    int                    audioOsc[2];              // and which oscillator
+    double                 ownBus;                   // notes §121: osc 3's bus voltage where its own Wave agrees with it
+    double                 osc3At;                   // its place in the cycle for the sample just made
+    double                 audioGain[2], audioGainNow[2];
+    double                 osc3Level;                // notes §111: osc 3 over its trough
+    bool                   audioWave, audioCutoff;   // what the busses reach every sample
+    double                 audioPitch3;              // osc 3's own rate, from the sample before
+    double                 waveDc[3];                // notes §115: the oscillators' slow mean under such a Wave
+    double                 busLfo;                   // and into LFO RATE
+    bool                   waveSet;
+    tVyVoyagerCc           cc;                       // notes §83: what the Voyager's panel controllers have said
+    tSynthLibCcInState     ccState;
 } tVyPlugin;
 
 static double plain(const tVyPlugin * p, uint32_t id) {
@@ -2119,14 +2131,15 @@ static void same_phases(tVyPlugin * v, const tVyPlugin * p) {
 
 static _Thread_local bool gMakingVoice;   // notes §57: an extra voice makes no voices of its own
 
+static void link_tick(void * inst);
+
 static void * vy_create(const tSynthLibPluginDesc * desc) {
     tVyPlugin * p = (tVyPlugin *)calloc(1, sizeof(tVyPlugin));
-
-    (void)desc;
 
     if (p == NULL) {
         return NULL;
     }
+    p->through.on          = !desc->isInstrument;
     p->gateFlipId          = kVyParamCount; // notes §107: nothing turned over
     vy_voyager_cc_reset(&p->cc);
     synthlib_cc_in_reset(&p->ccState);
@@ -2144,6 +2157,7 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
     vy_hardware_init();
     synthlib_panel_ui_prefs_init("VoyAlike");   // the prefs file, the dial mode and the look
     hardware_link_menu_init("voyagerPort", NULL);
+    synthlib_idle_add(p, link_tick);
 #endif
     p->filterEnv.timeScale = FILTER_ENV_TIME_SCALE;
     p->ampEnv.timeScale    = 1.0;
@@ -2179,6 +2193,8 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
             if (i > 0) {
                 tVyPlugin * v = (tVyPlugin *)vy_create(desc);
 
+                synthlib_idle_remove(v);   // a voice's engine has no link of its own
+
                 if (v != NULL) {
                     v->isVoice     = true;
                     v->startPreset = false;
@@ -2197,6 +2213,10 @@ static void * vy_create(const tSynthLibPluginDesc * desc) {
 }
 
 static void vy_destroy(void * inst) {
+    synthlib_idle_remove(inst);
+    synthlib_hardware_notes_stop(&((tVyPlugin *)inst)->hwNotes);
+    synthlib_through_free(&((tVyPlugin *)inst)->through);
+
     for (int i = 1; i < POLY_VOICES_MAX; i++) {
         if (((tVyPlugin *)inst)->poly[i].engine != NULL) {
             vy_destroy(((tVyPlugin *)inst)->poly[i].engine);
@@ -2305,6 +2325,8 @@ static void vy_prepare(void * inst, const tSynthLibSetup * setup) {
     p->glidePitch = (int64_t)KEYTRACK_REFERENCE_NOTE * 256;
     update_filter(p);
     update_dcos(p);
+    synthlib_hardware_notes_prepare(&p->hwNotes, setup);
+    synthlib_through_prepare(&p->through, setup);
 }
 
 static void vy_reset(void * inst) {
@@ -2347,6 +2369,7 @@ static void vy_reset(void * inst) {
 static void vy_set_active(void * inst, bool active) {
     (void)active;
     vy_reset(inst);
+    synthlib_hardware_notes_stop(&((tVyPlugin *)inst)->hwNotes);
 }
 
 static void remove_note(tVyPlugin * p, uint8_t note) {
@@ -2723,6 +2746,13 @@ static void note_heard(tVyPlugin * p, uint8_t note, bool on) {
     }
 }
 
+// The linked instrument plays alone
+static bool engine_off(const void * inst) {
+    const tVyPlugin * p = (const tVyPlugin *)inst;
+
+    return p->through.on || ((plain_int(p, kVyParamHwLink) != 0) && !(plain_int(p, kVyParamHwEngine) != 0));
+}
+
 static void vy_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     tVyPlugin *    p = (tVyPlugin *)inst;
     tVyArpSettings s;
@@ -2731,6 +2761,9 @@ static void vy_note_on(void * inst, uint8_t channel, uint8_t note, float velocit
     (void)sampleOffset;
     note_heard(p, note, true);
 
+    if (engine_off(inst)) {
+        return;
+    }
     voices_follow(p);
     arp_follow_active(p);
     arp_settings(p, &s);
@@ -3501,6 +3534,14 @@ static void vy_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 }
 
+static void vy_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
+                               uint32_t frames, const tSynthLibTransport * transport) {
+    tVyPlugin * p = (tVyPlugin *)inst;
+
+    synthlib_hardware_notes_block(&p->hwNotes, frames);
+    synthlib_through_process(&p->through, vy_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
+}
+
 // notes §70: nothing that could make the plug-in's own engine sound this block
 static bool main_idle(tVyPlugin * p, const float *const * in, uint32_t numIn, uint32_t frames) {
     if (  p->poly[0].held || (p->noteCount > 0) || arp_on(p) || p->arp.running || atomic_load(&p->startPreset)
@@ -4122,6 +4163,7 @@ static bool preset_edited(tVyPlugin * p, void * user) {
 
 // ---- the instrument, over USB MIDI (notes §41) --------------------------------------------------
 
+#define HW_RETRY_S             (2.0)
 #define HW_DUMP_INTERVAL       (0.1) // seconds between dumps while something without a CC is moving
 #define HW_CHANGES_FOR_DUMP    (8)   // more changes than this at once (a new sound) go as one dump
 #define HW_PROGRAM_SETTLE      (0.4) // seconds the instrument takes to load a program before its panel is asked for
@@ -4197,8 +4239,9 @@ static void hardware_follow(tVyPlugin * p, void * user) {
     double          values[kVyParamCount];
 
     if (synthlib_plugin_param_value(user, kVyParamHwLink) < 0.5) {
-        p->hwValid = false;
-        p->hwBusy  = false;
+        p->hwValid   = false;
+        p->hwBusy    = false;
+        p->hwMissing = false;
         hardware_link_release(&p->hwLock);
         return;
     }
@@ -4207,6 +4250,10 @@ static void hardware_follow(tVyPlugin * p, void * user) {
 
     if (p->hwBusy) {
         p->hwValid = false;
+        return;
+    }
+
+    if (p->hwMissing && (now_seconds() < p->hwRetryAt)) {
         return;
     }
 
@@ -4291,10 +4338,18 @@ static void hardware_follow(tVyPlugin * p, void * user) {
         }
     }
 
+    // Link stays on: the instrument may only be switched off, and gets all of the sound when it answers
     if (result != eHardwareSent) {
-        synthlib_plugin_param_edited(user, kVyParamHwLink, 0.0);
-        p->hwValid = false;
-        vy_draw_hardware_problem((int)result);
+        synthlib_log_line("Link: no instrument (result %d), again in %g s", (int)result, HW_RETRY_S);
+        p->hwValid   = false;
+        p->hwRetryAt = now_seconds() + HW_RETRY_S;
+
+        if (!p->hwMissing && ((now_seconds() - p->panelAt) < 0.5)) {    // told once, and only with the window open
+            vy_draw_hardware_problem((int)result);
+        }
+        p->hwMissing = true;
+    } else if (p->hwHaveBase) {
+        p->hwMissing = false;
     }
 }
 
@@ -4344,10 +4399,41 @@ static const tSynthLibBackdoor gBackdoor = {
     .preset = bd_preset,     .save   = vy_save_patch,.init  = vy_init_patch,
 };
 
+// a program change: the panel names it, and a save keeps its dump's bytes
+static void program_follow(tVyPlugin * p) {
+    int number = atomic_load(&p->programShown);
+
+    if ((number != 0) && (number != p->preset)) {
+        set_sound_name(p, vy_presets_name(number));
+        vy_presets_dump(number, p->baseDump);
+        p->haveBase     = true;
+        p->patchPath[0] = '\0';
+        p->preset       = number;
+    }
+}
+
+// About 30 times a second, window or not, so a project's sound reaches the instrument as it opens
+static void link_tick(void * inst) {
+    tVyPlugin * p = (tVyPlugin *)inst;
+
+    p->hwTicks = (synthlib_plugin_param_value(inst, kVyParamHwLink) >= 0.5) ? (p->hwTicks + 1) : 0;
+
+    if ((p->hwTicks > 0) && (p->hwTicks < 5)) {
+        return;     // a project's state may still be coming in
+    }
+
+    if (p->hwTicks > 0) {
+        program_follow(p);
+        hardware_channel_pref(p, inst);
+    }
+    hardware_follow(p, inst);
+    synthlib_hardware_notes_tick(&p->hwNotes, (p->hwLock >= 0) && (synthlib_plugin_param_value(inst, kVyParamHwNotes) >= 0.5),
+                                 (int)lround(synthlib_plugin_param_value(inst, kVyParamHwChannel) * 15.0));
+}
+
 static void vy_panel_sync(void * user) {
     synthlib_backdoor_poll("voyalike", &gBackdoor, user);
-    tVyPlugin * p      = (tVyPlugin *)user;
-    int         number = atomic_load(&p->programShown);
+    tVyPlugin * p = (tVyPlugin *)user;
 
     preset_panel_set_user(user);
 
@@ -4366,20 +4452,14 @@ static void vy_panel_sync(void * user) {
         p->presetsChecked = now_seconds();
         (void)preset_banks_refresh(vy_presets());
     }
-
-    // a program change: the panel names it, and a save keeps its dump's bytes
-    if ((number != 0) && (number != p->preset)) {
-        set_sound_name(p, vy_presets_name(number));
-        vy_presets_dump(number, p->baseDump);
-        p->haveBase     = true;
-        p->patchPath[0] = '\0';
-        p->preset       = number;
-    }
+    program_follow(p);
     preset_panel_set_file(p->patchPath, 0);      // notes §24: this instance's, every sync
     preset_panel_set_preset(p->preset, preset_edited(p, user));
     hardware_channel_pref(p, user);
-    hardware_follow(p, user);
     vy_draw_set_link_busy(p->hwBusy);
+    synthlib_panel_ui_set_effect(p->through.on, kVyParamHwEngine);
+    vy_draw_set_link_missing(p->hwMissing);
+    p->panelAt = now_seconds();
 
     synthlib_panel_ui_sync(user);
 }
@@ -4417,7 +4497,7 @@ static void panel_release(void * user, double x, double y) {
     }
 }
 
-static const tSynthLibPanel      gPanel = {
+static const tSynthLibPanel gPanel = {
     .canvasWidth  = VY_CANVAS_W,
     .init         = vy_panel_init,
     .sync         = vy_panel_sync,
@@ -4439,6 +4519,29 @@ static void * vy_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
 }
 
 #endif // VY_NO_EDITOR
+
+// notes §128: what the host plays, to the plug-in and to the linked instrument
+static void vy_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tVyPlugin *)inst)->hwNotes, note, velocity, sampleOffset);
+    vy_note_on(inst, channel, note, velocity, sampleOffset);
+}
+
+static void vy_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+    synthlib_hardware_notes_key(&((tVyPlugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
+    vy_note_off(inst, channel, note, velocity, sampleOffset);
+}
+
+static void vy_host_set_param(void * inst, uint32_t id, double normalized) {
+    if (id < kVyParamCount) {
+        synthlib_hardware_notes_control(&((tVyPlugin *)inst)->hwNotes, &gVyParams[id], normalized);
+    }
+    vy_set_param(inst, id, normalized);
+}
+
+static void vy_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+    synthlib_hardware_notes_pressure(&((tVyPlugin *)inst)->hwNotes, note, pressure, sampleOffset);
+    vy_poly_pressure(inst, channel, note, pressure, sampleOffset);
+}
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
 static const tSynthLibBus        gInputs[1]  = {{"Side-chain (EXT IN)", 2, true, false}};   // notes §65
@@ -4483,11 +4586,11 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare      = vy_prepare,
         .setActive    = vy_set_active,
         .reset        = vy_reset,
-        .process      = vy_process,
-        .noteOn       = vy_note_on,
-        .noteOff      = vy_note_off,
-        .polyPressure = vy_poly_pressure,
-        .setParam     = vy_set_param,
+        .process      = vy_process_or_mute,
+        .noteOn       = vy_host_note_on,
+        .noteOff      = vy_host_note_off,
+        .polyPressure = vy_host_poly_pressure,
+        .setParam     = vy_host_set_param,
         .getParam     = vy_get_param,
         .midiMapping  = vy_midi_mapping,
         .getState     = vy_get_state,
@@ -4499,13 +4602,4 @@ static const tSynthLibPluginDesc gDescriptor = {
     }
 };
 
-static const tSynthLibPluginSet  gSet = {
-    .variants = &gDescriptor,
-    .count    = 1
-};
-
-static const tSynthLibPluginSet * plugin_variants(void) {
-    return &gSet;
-}
-
-SYNTHLIB_PLUGIN_REGISTER(plugin_variants, "voyalike")
+SYNTHLIB_THROUGH_REGISTER(gDescriptor, "VoyAlike FX", gFxProcessorUid, gFxControllerUid, VYA_AU_FX_SUBTYPE, "voyalike")

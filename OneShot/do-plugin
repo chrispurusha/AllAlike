@@ -24,4 +24,6 @@ SOURCES=(
     "$HERE/plugin/osPlugin.c"
 )
 
+APP=1
+
 source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

@@ -139,3 +139,7 @@ attack (10000) the level dips by about half for some 20 ms first, which is not m
 ## 18. An octave or KB Track move with Frequency unheard (2026-12-22)
 The first octave (or KB Track) controller used to read the Frequency knob back from the pitch after taking the new
 switch, so the knob was thrown to its end and the pitch hardly moved. It is now read first, from the switch as it was.
+
+## 19. A single preset from the parameters (2026-12-24)
+`vy_voyager_to_single()` is §12 on a Single Preset Dump, for the stand-alone application's librarian: the same fields one
+packed byte later. It is written over the dump the preset holds now, so what the plug-in does not model stays.
