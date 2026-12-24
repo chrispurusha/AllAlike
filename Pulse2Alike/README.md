@@ -1,6 +1,7 @@
 # Pulse2Alike
 
-A reproduction inspired by the Waldorf Pulse 2 as a VST3 and Audio Unit instrument.
+A synthesizer inspired by the Waldorf Pulse 2, as a VST3 and Audio Unit instrument.
+Not affiliated with or endorsed by Waldorf.
 
 The analogue parts are modelled from captures of a real Pulse 2: the oscillator wave shapes, the
 filter (LP24 / LP12 / BP12 / HP12), and the drive and VCA. Captures are taken through the instrument's

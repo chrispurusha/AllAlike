@@ -29,7 +29,7 @@ cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
 release_read_me <<EOF
 AllAlike $VERSION_CLEAN for Linux (experimental)
-Reproductions of synthesizers as VST3 plug-ins for 64-bit Linux: Intel and AMD PCs, and 64-bit ARM.
+Instruments inspired by hardware ones, as VST3 plug-ins for 64-bit Linux: Intel and AMD PCs, and 64-bit ARM.
 
 $LIST
 $(<Docs/release-expectations.txt)
@@ -61,6 +61,11 @@ Each synthesizer keeps its presets and settings in ~/.config/<plug-in>, and the 
 own sounds. No instrument's sounds ship with these plug-ins;
 PpgAlike has eight starter presets of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
+
+TRADEMARKS
+
+The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
+each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.
 
 LICENCE
 

@@ -1,5 +1,5 @@
 /*
- * VoyAlike - a reproduction inspired by the Moog Voyager, as a plug-in.
+ * VoyAlike - a synthesizer inspired by the Moog Voyager, as a plug-in.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *

@@ -83,7 +83,7 @@ Missing everywhere, or built in one and wanted in the others:
   2026-11-16.
 - **Tempo is always the host's** (CT 2026-11-07), in every Alike, with no tempo setting: 120 BPM until the host gives
   one, then the last it gave, kept when it stops giving one (a stopped transport). A sound's own tempo or arp tempo is
-  kept with the sound but not used. Built in the four synth reproductions. Sync itself stays the sound's choice where the instrument has
+  kept with the sound but not used. Built in the four synths. Sync itself stays the sound's choice where the instrument has
   one: a delay or LFO with its clock off runs at its own manual time or rate (Sn2Alike's Delay Sync 0, TiAlike's Delay
   Clock Off), and only a clocked one follows the tempo.
 - **Master Tune** (per instance, held by the host, not in the sound, on GLOBAL; A4 420-460 Hz): BUILT in every
@@ -260,7 +260,7 @@ Started 2026-11-02 from Sn2Alike's skeleton. Everything below is measured on the
 
 ## UltraAlike
 
-Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a reproduction inspired by the E-mu Ultra samplers, measured against the owner's E5000 Ultra since 2026-11-16 (rig, method and test bank in `UltraAlike/Docs/design.md`). One preset or sample an instance; EOS banks (`.E4B`), Emulator X banks (`.exb`, a bank folder or its file), SFZ instruments (`ampeg_*` envelopes, release samples, one-shots) and loose WAV or AIFF play. In `do-plugins` and the releases since 2026-11-22.
+Started 2026-11-14 from OneShot's skeleton (`aumu Ultr CPur`); a sampler inspired by the E-mu Ultra samplers, measured against the owner's E5000 Ultra since 2026-11-16 (rig, method and test bank in `UltraAlike/Docs/design.md`). One preset or sample an instance; EOS banks (`.E4B`), Emulator X banks (`.exb`, a bank folder or its file), SFZ instruments (`ampeg_*` envelopes, release samples, one-shots) and loose WAV or AIFF play. In `do-plugins` and the releases since 2026-11-22.
 
 **Built**
 - **The panel is the E5000's controls** (2026-11-16): PITCH (Transpose, Coarse, Fine in 1/64 semitones, Non-Transpose, Root, Low/High key), PLAY (Solo, Bend range), OUTPUT (Volume in dB, Pan, Velocity), AMP ENV RATE and LEVEL (the six stages Atk1-Rls2 as rates 0-127 and levels, and Depth), GLOBAL (Anti-alias, Polarity). OneShot's controls are gone from the panel.
@@ -361,7 +361,7 @@ top keys is still off.
 
 ## VoyAlike
 
-A reproduction inspired by the Moog Voyager, measured through its external audio input (started 2026-12-16 from
+A synthesizer inspired by the Moog Voyager, measured through its external audio input (started 2026-12-16 from
 Pulse2Alike's skeleton). **Built**: the three oscillators, the filter and its keyboard tracking (following the glide),
 the envelopes (the attack measured 2026-12-21), glide, the busses' pitch depth, the Voyager's 128 presets and added
 banks of All Presets Dumps, Link and Receive CCs, Thump and Anomalies.

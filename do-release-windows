@@ -49,7 +49,7 @@ cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
 release_read_me <<EOF
 AllAlike $VERSION_CLEAN for Windows
-Reproductions of synthesizers as VST3 plug-ins for 64-bit Windows 10 or later: Intel and AMD PCs, and Windows
+Instruments inspired by hardware ones, as VST3 plug-ins for 64-bit Windows 10 or later: Intel and AMD PCs, and Windows
 on ARM (Snapdragon PCs, Parallels on an Apple silicon Mac).
 
 $LIST
@@ -91,6 +91,11 @@ as on the Mac, and they start empty.
 To fill them, use Import Presets in its Presets or File menu, with .syx or .mid files of the instrument's own sounds.
 No instrument's sounds ship with these plug-ins; PpgAlike has eight starter presets of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
+
+TRADEMARKS
+
+The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
+each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.
 
 LICENCE
 

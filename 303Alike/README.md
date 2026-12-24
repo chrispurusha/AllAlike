@@ -1,7 +1,7 @@
 # 303Alike
 
 A bass line synthesizer inspired by the Roland TB-303, its voice simulated from the TB-303's main board schematic:
-the VCO, the ladder filter, the envelopes, the accent and the slide, part by part, sample by sample.
+the VCO, the ladder filter, the envelopes, the accent and the slide, part by part, sample by sample. Not affiliated with or endorsed by Roland.
 
 A SynthLib plug-in, VST3 and Audio Unit (`aumu A303 CPur`), mono, played from the host's MIDI. The voice is
 `src/tb303Circuit.c` (notes in `Docs/code-notes/tb303Circuit.md`); the plug-in is `plugin/` (notes in

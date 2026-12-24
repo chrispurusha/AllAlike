@@ -1,5 +1,5 @@
 /*
- * Nl3Alike - a reproduction inspired by the Clavia Nord Lead 3, as a VST3 and Audio Unit
+ * Nl3Alike - a synthesizer inspired by the Clavia Nord Lead 3, as a VST3 and Audio Unit
  * instrument.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>

@@ -1,7 +1,7 @@
 # UltraAlike design
 
 Placeholder, started 2026-11-14 from OneShot's skeleton (renamed, new VST3 class ids and AU subtype `Ultr`), so it
-builds and plays a sample as OneShot does. A reproduction inspired by the E-mu Ultra samplers, measured against an
+builds and plays a sample as OneShot does. A sampler inspired by the E-mu Ultra samplers, measured against an
 E5000 Ultra. `Docs/code-notes/` came across from OneShot: rewrite each as its file changes.
 
 ## The instrument to reproduce

@@ -1,5 +1,5 @@
 /*
- * Pulse2Alike - a reproduction inspired by the Waldorf Pulse 2, as a plug-in.
+ * Pulse2Alike - a synthesizer inspired by the Waldorf Pulse 2, as a plug-in.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *

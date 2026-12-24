@@ -32,7 +32,7 @@ cp LICENSE "$RELEASE_DIR/LICENSE.txt"
 
 release_read_me <<EOF
 AllAlike $VERSION_CLEAN
-Reproductions of synthesizers as VST3 and Audio Unit plug-ins, and as applications, for macOS 12 or later (Apple silicon
+Instruments inspired by hardware ones, as VST3 and Audio Unit plug-ins, and as applications, for macOS 12 or later (Apple silicon
 and Intel).
 
 $LIST
@@ -89,6 +89,11 @@ its sound goes through unchanged while the plug-in edits the instrument.
 The applications of those seven have a librarian (Window > Librarian): it reads the sounds in the instrument's own memory,
 shows them beside your presets, and writes back the ones you choose, after a backup and a question. A new and lightly
 tested thing: keep a backup of your instrument made another way too.
+
+TRADEMARKS
+
+The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
+each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.
 
 LICENCE
 

@@ -4,7 +4,7 @@
 HERE="${${(%):-%x}:A:h}"
 PREFIX=NL3
 PLUGIN_NAME="Nl3Alike"
-DESCRIPTION="a reproduction inspired by the Clavia Nord Lead 3"
+DESCRIPTION="a synthesizer inspired by the Clavia Nord Lead 3"
 AU_SUBTYPE="Nl3a"
 MORE_AUDIO_UNITS=("aufx|Nl3x|Chris Purusha: Nl3Alike FX|Nl3Alike FX - edits the Clavia Nord Lead 3 from the audio track it comes in on")
 

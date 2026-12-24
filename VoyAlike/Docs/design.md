@@ -1,6 +1,6 @@
 # VoyAlike - design
 
-Living design note, started 2026-12-16. A reproduction inspired by the Moog Voyager, measured on the owner's
+Living design note, started 2026-12-16. A synthesizer inspired by the Moog Voyager, measured on the owner's
 instrument: every law here comes from captures of it, and the captures check it.
 
 ## §1 Where it starts

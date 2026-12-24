@@ -4,7 +4,7 @@
 HERE="${${(%):-%x}:A:h}"
 PREFIX=TIA
 PLUGIN_NAME="TiAlike"
-DESCRIPTION="a reproduction inspired by the Access Virus TI"
+DESCRIPTION="a synthesizer inspired by the Access Virus TI"
 AU_SUBTYPE="TIal"
 MORE_AUDIO_UNITS=("aufx|TIax|Chris Purusha: TiAlike FX|TiAlike FX - edits the Access Virus TI from the audio track it comes in on")
 

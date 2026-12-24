@@ -1,7 +1,7 @@
 # UltraAlike
 
-A reproduction inspired by the E-mu Ultra samplers (the EOS 4 generation: E4XT Ultra, E5000 Ultra, E6400 Ultra and
-their kin), to be a SynthLib plug-in (VST3 + AU) like the other Alikes.
+A sampler inspired by the E-mu Ultra samplers (the EOS 4 generation: E4XT Ultra, E5000 Ultra, E6400 Ultra and
+their kin), to be a SynthLib plug-in (VST3 + AU) like the other Alikes. Not affiliated with or endorsed by E-mu Systems.
 
 **Alpha.** One preset or sample an instance. It opens:
 

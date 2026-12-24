@@ -2,7 +2,7 @@
 
 A drum machine inspired by the Roland TR-808, every voice simulated from the TR-808's service notes: its schematics
 and parts list run as circuits, sample by sample, by SynthLib's circuit solver. A VST3 and Audio Unit instrument for
-macOS (and Windows).
+macOS (and Windows). Not affiliated with or endorsed by Roland.
 
 **Alpha.** Every voice plays: bass drum, snare, the three toms and their congas, rim shot and claves, hand clap and
 maracas, cowbell, cymbal, open and closed hats. A sequencer and randomizer of its own; no factory kits yet. See

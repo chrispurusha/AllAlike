@@ -1,5 +1,5 @@
 /*
- * Sn2Alike - a reproduction inspired by the Novation Supernova II, as a VST3 and Audio Unit
+ * Sn2Alike - a synthesizer inspired by the Novation Supernova II, as a VST3 and Audio Unit
  * instrument.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>

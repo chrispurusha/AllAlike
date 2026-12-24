@@ -4,7 +4,7 @@
 HERE="${${(%):-%x}:A:h}"
 PREFIX=VYA
 PLUGIN_NAME="VoyAlike"
-DESCRIPTION="a reproduction inspired by the Moog Voyager"
+DESCRIPTION="a synthesizer inspired by the Moog Voyager"
 AU_SUBTYPE="VyAl"
 MORE_AUDIO_UNITS=("aufx|VyAx|Chris Purusha: VoyAlike FX|VoyAlike FX - edits the Moog Voyager from the audio track it comes in on")
 

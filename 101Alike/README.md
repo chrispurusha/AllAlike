@@ -1,7 +1,7 @@
 # 101Alike
 
 A monophonic synthesizer inspired by the Roland SH-101, its voice simulated from the SH-101's service notes: the
-circuit diagrams, the parts list and the IR3109's data sheet, solved sample by sample.
+circuit diagrams, the parts list and the IR3109's data sheet, solved sample by sample. Not affiliated with or endorsed by Roland.
 
 A SynthLib plug-in, VST3 and Audio Unit (`aumu A101 CPur`), mono, played from the host's MIDI. The voice: the
 MODULATOR, pitch and portamento, the CEM3340 VCO with band-limited edges, the sub-oscillator, the noise, the source

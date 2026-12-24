@@ -4,7 +4,7 @@
 HERE="${${(%):-%x}:A:h}"
 PREFIX=SN2
 PLUGIN_NAME="Sn2Alike"
-DESCRIPTION="a reproduction inspired by the Novation Supernova II"
+DESCRIPTION="a synthesizer inspired by the Novation Supernova II"
 AU_SUBTYPE="Sn2a"
 MORE_AUDIO_UNITS=("aufx|Sn2x|Chris Purusha: Sn2Alike FX|Sn2Alike FX - edits the Novation Supernova II from the audio track it comes in on")
 

@@ -85,6 +85,11 @@ sound jumps when a pad is touched, set Aftertouch to Off (TiAlike, Pulse2Alike, 
 
 The machines have no panel for these: their parameters are on the MPC's own plug-in screens and Q-Links.
 
+TRADEMARKS
+
+The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
+each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.
+
 LICENCE
 
 GPL version 3 - see LICENSE.txt. Source: https://github.com/chrispurusha/AllAlike

@@ -1,6 +1,6 @@
 # Sn2Alike
 
-A reproduction inspired by the Novation Supernova II, as a VST3 and Audio Unit instrument for macOS 12 or later.
+A synthesizer inspired by the Novation Supernova II, as a VST3 and Audio Unit instrument for macOS 12 or later.
 Not affiliated with or endorsed by Novation.
 
 Programs load and play through the three oscillators (sync, skew, formant width, soften, FM, ring and noise),

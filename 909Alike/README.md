@@ -2,7 +2,7 @@
 
 A drum machine inspired by the Roland TR-909, its voices simulated from the TR-909's service notes: its schematics and
 parts list run as circuits, sample by sample, by SynthLib's circuit solver. A VST3 and Audio Unit instrument for macOS
-(and Windows).
+(and Windows). Not affiliated with or endorsed by Roland.
 
 **Alpha.** Every voice plays: bass drum, snare, low, mid and high toms, rim shot, hand clap, closed and open hats,
 crash and ride. A sequencer and randomizer of its own; no factory kits yet. See `Docs/todo.md`.

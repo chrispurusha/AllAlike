@@ -1,6 +1,6 @@
 # PpgAlike
 
-A reproduction inspired by the PPG Wave 2.3, as a VST3 and Audio Unit instrument (`aumu WvAl CPur`) for macOS 12 or
+A synthesizer inspired by the PPG Wave 2.3, as a VST3 and Audio Unit instrument (`aumu WvAl CPur`) for macOS 12 or
 later. Eight voices, thirty wavetables, the control law in the instrument's own whole numbers, and its analogue filter
 and amplifier as circuit models. Early: not yet compared with an instrument.
 

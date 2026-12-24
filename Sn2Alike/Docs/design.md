@@ -1,6 +1,6 @@
 # Sn2Alike design
 
-Started 2026-10-30 as a reproduction inspired by the Novation Supernova II. The skeleton comes from TiAlike:
+Started 2026-10-30 as a synthesizer inspired by the Novation Supernova II. The skeleton comes from TiAlike:
 same layout, same SynthLib wrappers, new identifiers.
 
 ## State

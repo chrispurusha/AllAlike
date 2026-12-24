@@ -1,8 +1,10 @@
 # AllAlike
 
-Reproductions of synthesizers, drum machines and their effects, and a sample player, as VST3 and Audio Unit plug-ins
+Synthesizers and drum machines inspired by hardware instruments, a sample player and effects, as VST3 and Audio Unit plug-ins
 for macOS, Windows and (experimentally) Linux, and as applications for macOS, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
+
+An independent project, not affiliated with or endorsed by any instrument maker: see [Trademarks](#trademarks).
 
 **This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
@@ -132,7 +134,7 @@ Nl3Alike, ProphAlike, Pulse2Alike, Sn2Alike, TiAlike, VoyAlike and Z1Alike can b
 Link on, opening a project sends its sound to the instrument, and Engine chooses whether the plug-in plays too. Each also installs an FX
 version, an effect for the audio track the instrument comes in on: its sound goes through unchanged. How to set it up and use it in a project: [Docs/hardware-link.md](Docs/hardware-link.md).
 
-## Roland reproductions, simulated as circuits
+## Inspired by Roland machines, simulated as circuits
 
 Roland instruments simulated from their service notes - the schematics and parts lists run as circuits, part by part,
 sample by sample, by SynthLib's circuit solver - each a plug-in with its own panel, sequencer and effects. No factory
@@ -196,3 +198,8 @@ to expect from each plug-in: [Docs/release-expectations.txt](Docs/release-expect
 includes - edit it for each release.
 
 GPLv3. See [LICENSE](LICENSE).
+
+## Trademarks
+
+The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
+each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.

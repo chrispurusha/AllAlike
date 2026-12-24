@@ -1,6 +1,6 @@
 # Nl3Alike design
 
-Started 2026-11-02 as a reproduction inspired by the Clavia Nord Lead 3, as a SynthLib plug-in (VST3 + AU). Public, in
+Started 2026-11-02 as a synthesizer inspired by the Clavia Nord Lead 3, as a SynthLib plug-in (VST3 + AU). Public, in
 AllAlike.
 
 ## State

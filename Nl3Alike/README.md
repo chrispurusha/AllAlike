@@ -1,6 +1,6 @@
 # Nl3Alike
 
-A reproduction inspired by the Clavia Nord Lead 3, as a VST3 and Audio Unit instrument for macOS 12 or later.
+A synthesizer inspired by the Clavia Nord Lead 3, as a VST3 and Audio Unit instrument for macOS 12 or later.
 Not affiliated with or endorsed by Clavia.
 
 **Released (out of beta, 2026-12-10).** Built: Saw, Pulse, Triangle, Sine, Noise and Dual Sine, with sync, Osc 2's

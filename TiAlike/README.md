@@ -1,6 +1,7 @@
 # TiAlike
 
-A reproduction inspired by the Access Virus TI, as a VST3 and Audio Unit instrument.
+A synthesizer inspired by the Access Virus TI, as a VST3 and Audio Unit instrument.
+Not affiliated with or endorsed by Access Music.
 
 One instance plays one Single: patches are loaded per instance, with an adjustable voice limit in poly mode. There
 is no Multi or performance mode. Each section of the engine is reproduced by measurement and checked against
@@ -18,7 +19,7 @@ an application for the Mac, with a librarian for the sounds in the instrument's 
 One of a family that shares [SynthLib](https://github.com/chrispurusha/SynthLib) and its format-free plug-in
 wrappers; the panel follows Pulse2Alike's.
 
-- **Pulse2Alike**: a reproduction inspired by the Waldorf Pulse 2
+- **Pulse2Alike**: a synthesizer inspired by the Waldorf Pulse 2
 - **G2Alike**: editor for the Nord G2, and the G2Alike plug-in. The capture and analysis tools live in its `tools/`.
 - **SynthPatchLibEdit**, **EmuUtility**, **GenBridge**, **MidiSyncTool**, **MidiSeqTool**: editors and plug-ins on the same
   library.
