@@ -20,7 +20,8 @@
 
 #include "synthlibPresets.h"
 
-#define WV_BANKS    (32)   // the lists SynthLib keeps
+#define WV_BANKS    (32)   // PpgAlike lists: its Bank setting has a step for each
+#define WV_FILES    (128)  // the most looked through
 
 typedef struct {
     char        name[24], file[48];   // file: where presets stored over it go

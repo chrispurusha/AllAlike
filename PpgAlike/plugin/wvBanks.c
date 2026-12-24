@@ -76,7 +76,7 @@ static int by_name(const void * a, const void * b) {
 
 int wv_banks_read(const char * product, tWvFileBank ** out, int most) {
     char            folder[900], path[1000];
-    char            files[WV_BANKS][64];
+    char            files[WV_FILES][64];
     int             count = 0, banks = 0;
     const char *    home = getenv("HOME");
 
@@ -95,7 +95,7 @@ int wv_banks_read(const char * product, tWvFileBank ** out, int most) {
         return 0;
     }
 
-    while (((entry = readdir(dir)) != NULL) && (count < WV_BANKS)) {
+    while (((entry = readdir(dir)) != NULL) && (count < WV_FILES)) {
         size_t n = strlen(entry->d_name);
 
         if ((n > 4) && (n < sizeof(files[0])) && (entry->d_name[0] != '.') && (strcasecmp(&entry->d_name[n - 4], ".txt") == 0)) {
