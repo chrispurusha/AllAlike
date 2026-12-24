@@ -363,6 +363,14 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
         }
     }
 
+    if ((paramId >= kZ1POsc1BrassOSCInstrumentType) && (paramId <= kZ1POsc1BrassOSCNoiseLevel)) {
+        return true;
+    }
+
+    if ((paramId >= kZ1POsc1PluckOSCAttackLevel) && (paramId <= kZ1POsc1PluckOSCReleaseKeyboardTrack)) {
+        return paramId != kZ1POsc1PluckOSCAttackEdge;   // the one the engine does not read
+    }
+
     if (paramId >= kZ1POSC1WaveShapeBalanceModSource) {   // z1Params notes §36, §37: the Z1's own, added last, all played
         return true;
     }
