@@ -14,6 +14,11 @@ Every panel sets `cards` (SynthLib's `synthlibPanelUi.md` §21). When adding con
   TiAlike's LFO ASSIGN, ProphAlike's EQ, OUTPUT and PERFORMANCE and Z1Alike's SUB PITCH, AMP EG and PERFORMANCE did.
 - A grid or pad the plug-in draws stands on a card too.
 
+## Tabs, and the opening sound
+
+The sound's pages in the signal's order, then PANEL, then GLOBAL last. A new instance opens on the first preset, not on
+Init; Init is a command in the menus, or the last of the plug-in's own sounds (2026-12-24).
+
 ## Left to right is the signal's order
 
 Within a row, controls follow the signal: what acts first on the left. A sample's own gain (Normalise) before the
@@ -40,7 +45,7 @@ numbers, name the numbers (`#define COLOUR_X {r, g, b}`): uncrustify cannot alig
 
 ## The PANEL page
 
-The tab before GLOBAL (2026-12-22): the instrument's own front panel, drawn, on SynthLib's `synthlibFrontPanel` and a
+The tab before GLOBAL (2026-12-22), never the first: a window opens on the first page of the sound. It is the instrument's own front panel, drawn, on SynthLib's `synthlibFrontPanel` and a
 table of the product's (`*FrontPanel.c`). In every Alike that reproduces an instrument, but not UltraAlike. The rules:
 - the rack, desktop or keyboard version (owner, per instrument), its layout, true proportions (never stretched to the window; blanking plates fill the rest) and colours; no maker's name or logo
 - one look for every knob on a panel, at the hardware's different sizes; lettering shrinks to stay inside its own space
