@@ -4,6 +4,9 @@ Synthesizers and drum machines inspired by hardware instruments, a sample player
 for macOS, Windows and (experimentally) Linux, and as applications for macOS, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
 
+**The easiest way to install them is with [ChrisPurushaInstaller](https://github.com/chrispurusha/ChrisPurushaInstaller)**, for macOS and Windows. That also keeps them up to date, and can remove them.
+Every download, the Linux and MPC versions included, is on the [releases page](https://github.com/chrispurusha/AllAlike/releases).
+
 An independent project, not affiliated with or endorsed by any instrument maker: see [Trademarks](#trademarks).
 
 https://github.com/user-attachments/assets/82beaedd-7a6f-4680-86fb-89b363bad22c

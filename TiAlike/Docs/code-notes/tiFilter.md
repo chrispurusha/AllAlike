@@ -12,12 +12,12 @@ cutoff in hertz, the rate moves the control instead, by log2(46875/rate)/10 (thr
 whole control): +0.265 points at 44.1 kHz, -0.103 at 48 kHz. The control is then held between 0 and 1, so it stops on
 the last point. In the middle of the range this is the same cutoff as before; at the top it is not. At 44.1 kHz Cutoff
 127 lands exactly on the last point (22968.75 Hz on the table, 21609 Hz heard), where a table laid out at the running
-rate interpolated between the last two points at 0.77 and left a band pass there 5 dB louder than the reference's.
+rate interpolated between the last two points at 0.77 and left a band pass there 5 dB louder than the instrument's.
 At 48 kHz the top of the dial reaches 0.66 of the way to the last point (23520 Hz heard).
 
 ## 2. Resonance
 Nine rows, the dial's 0..127 spread over them as row = 8 x resonance/128 and interpolated. Each row is one Q at every
-cutoff, in dB: -3.0 (exactly -3 dB, not 1/sqrt 2: the instrument's own table, §7), -1, 4, 9, 14, 19, 24, 40, 48. Each row also carries an output gain: for low and high
+cutoff, in dB: -3.0 (exactly -3 dB, not 1/sqrt 2, §7), -1, 4, 9, 14, 19, 24, 40, 48. Each row also carries an output gain: for low and high
 pass 1, 7/8, 7/8, 3/4, 5/8, 0.515625, 0.40625, 0.34375, 1/4 - the level falls as the peak rises; for band pass 1,
 1.125, 2, 3, 4, 8, 12, 28, 64 - it rises.
 

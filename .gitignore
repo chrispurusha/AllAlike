@@ -5,3 +5,6 @@ Nl3Alike/tools/nl3filtertest
 Nl3Alike/tools/nl3render
 build/
 VoyAlike/tools/vyrender
+__pycache__/
+*.dSYM/
+VoyAlike/tpad.raw
