@@ -511,8 +511,9 @@ static uint32_t ua_latency(void * inst) {
 
 // notes §2: the plug-in's own state - UAS4 as OSS3 then each layer's bank preset (u32, little-endian); OSS3 the four
 // layers' paths and the instance's flags, OSS2 the paths alone, OSS1 (a one-sample project) the first's
-#define STATE_MAGIC        "UAS5"   // notes §13: one layer since 2026-11-14
+#define STATE_MAGIC        "UAS5"             // notes §13: one layer since 2026-11-14
 #define STATE_LENGTH       (STATE3_LENGTH + (UA_LAYERS * 4))
+#define STATE_SAVED        (STATE_LENGTH + 1) // notes §29: and a byte that says the lists are as they are now
 #define STATE3_MAGIC       "OSS3"
 #define STATE3_LENGTH      (4 + (UA_LAYERS * PATH_LENGTH) + 4)
 #define STATE2_MAGIC       "OSS2"
@@ -525,8 +526,8 @@ static uint32_t ua_latency(void * inst) {
 static size_t ua_get_state(void * inst, void * out, size_t len) {
     tUaPlugin * t     = (tUaPlugin *)inst;
 
-    if ((out == NULL) || (len < STATE_LENGTH)) {
-        return STATE_LENGTH;
+    if ((out == NULL) || (len < STATE_SAVED)) {
+        return STATE_SAVED;
     }
     memcpy(out, STATE_MAGIC, 4);
 
@@ -537,8 +538,8 @@ static size_t ua_get_state(void * inst, void * out, size_t len) {
     uint32_t    flags = (atomic_load(&t->oversample) ? FLAG_OVERSAMPLE : 0u) | (atomic_load(&t->tails) ? FLAG_TAILS : 0u);
     uint8_t *   f     = (uint8_t *)out + STATE2_LENGTH;
 
-    f[0] = (uint8_t)flags;
-    f[1] = f[2] = f[3] = 0;
+    f[0]                           = (uint8_t)flags;
+    f[1]                           = f[2] = f[3] = 0;
 
     for (int i = 0; i < UA_LAYERS; i++) {
         const tUaProgram * program = atomic_load(&t->layer[i].program);
@@ -550,7 +551,8 @@ static size_t ua_get_state(void * inst, void * out, size_t len) {
         q[2] = q[3] = 0;
     }
 
-    return STATE_LENGTH;
+    ((uint8_t *)out)[STATE_LENGTH] = 1;
+    return STATE_SAVED;
 }
 
 static void restore_layer(tUaPlugin * t, int layer, const uint8_t * saved, uint32_t preset) {
@@ -575,6 +577,31 @@ static void restore_layer(tUaPlugin * t, int layer, const uint8_t * saved, uint3
 
 static void restored_mod_dials(tUaPlugin * t);
 
+// notes §29: where each choice of 1.1.1's shorter lists is in today's
+static void list_moved(tUaLayer * l, uint32_t id, const uint8_t * now, uint32_t was, uint32_t is) {
+    long old = lround(atomic_load(&l->values[id]) * (double)(was - 1u));
+
+    atomic_store(&l->values[id], (double)now[old] / (double)(is - 1u));
+}
+
+static void lists_have_grown(tUaPlugin * t) {
+    static const uint8_t kFilter[4]  = {0, 1, 2, 22};
+    static const uint8_t kSource[25] = {0, 2, 3, 4, 5, 6, 8, 9, 10, 25, 26, 27, 28, 29, 30, 31, 32, 37, 38, 39, 40, 41, 42, 49, 57};
+    static const uint8_t kDest[40]   = {
+        0,   2,  3,  7,  8,  9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 30, 31,
+        39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57
+    };
+
+    for (int i = 0; i < UA_LAYERS; i++) {
+        list_moved(&t->layer[i], kUaParamFilterType, kFilter, 4u, 23u);
+
+        for (uint32_t c = 0; c < 18u; c++) {
+            list_moved(&t->layer[i], kUaParamCord00Source + (3u * c), kSource, 25u, 58u);
+            list_moved(&t->layer[i], kUaParamCord00Dest + (3u * c), kDest, 40u, 58u);
+        }
+    }
+}
+
 static void ua_set_state(void * inst, const void * data, size_t len) {
     tUaPlugin *     t  = (tUaPlugin *)inst;
     const uint8_t * p  = (const uint8_t *)data;
@@ -598,6 +625,10 @@ static void ua_set_state(void * inst, const void * data, size_t len) {
         for (int i = 1; i < UA_LAYERS; i++) {
             restore_layer(t, i, none, 0);
         }
+    }
+
+    if (len < STATE_SAVED) {
+        lists_have_grown(t);
     }
     restored_mod_dials(t);
 }

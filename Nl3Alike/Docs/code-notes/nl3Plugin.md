@@ -173,3 +173,7 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 Nl3Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## 31. Projects saved before the chord was read right
+Up to 1.1.1 the chord's count and notes were taken from the program one bit out, and the project saved them so. The project holds
+the program too, so one without the 1 at the end of the plug-in's bytes has them read from there again (`nl3_chord_again()`).

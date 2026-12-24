@@ -215,13 +215,14 @@ static void nl3_destroy(void * inst) {
 // notes §5: the plug-in's own state, after the parameters
 #define STATE_MAGIC     "TIS1"
 #define STATE_LENGTH    (4 + (NL3_SINGLE_NAME_LENGTH + 1) + 1 + NL3_SINGLE_LENGTH + 1024 + 2 + 2)
+#define STATE_SAVED     (STATE_LENGTH + 1)   // notes §31: and a byte that says the lists are as they are now
 
 static size_t nl3_get_state(void * inst, void * out, size_t len) {
     tNl3Plugin * t = (tNl3Plugin *)inst;
     uint8_t *    o = (uint8_t *)out;
 
-    if ((out == NULL) || (len < STATE_LENGTH)) {
-        return STATE_LENGTH;
+    if ((out == NULL) || (len < STATE_SAVED)) {
+        return STATE_SAVED;
     }
     memcpy(o, STATE_MAGIC, 4);
     o   += 4;
@@ -235,8 +236,23 @@ static size_t nl3_get_state(void * inst, void * out, size_t len) {
     *o++ = (uint8_t)(t->patchIndex >> 8);
     *o++ = (uint8_t)(t->patchIndex & 0xFF);
     *o++ = (uint8_t)(t->preset >> 8);
-    *o   = (uint8_t)(t->preset & 0xFF);
-    return STATE_LENGTH;
+    *o++ = (uint8_t)(t->preset & 0xFF);
+    *o   = 1;
+    return STATE_SAVED;
+}
+
+// notes §31: up to 1.1.1 the chord's notes were read wrongly from the program, which the project also holds
+static void nl3_chord_again(tNl3Plugin * t) {
+    double values[kNl3ParamCount];
+
+    if (!t->haveBase) {
+        return;
+    }
+    nl3_patch_from_single(t->base, values);
+
+    for (uint32_t id = kNl3ParamChordCount; id <= kNl3ParamChordNote11; id++) {
+        t->values[id] = values[id];
+    }
 }
 
 static void nl3_set_state(void * inst, const void * data, size_t len) {
@@ -260,6 +276,10 @@ static void nl3_set_state(void * inst, const void * data, size_t len) {
     t->patchIndex                        = (d[0] << 8) | d[1];
     t->preset                            = (d[2] << 8) | d[3];
     t->preset                            = ((t->preset >= 1) && (t->preset <= NL3_MAX_PRESETS)) ? t->preset : 0;
+
+    if (len < STATE_SAVED) {
+        nl3_chord_again(t);
+    }
 }
 
 static bool tails(const tNl3Plugin * t) {

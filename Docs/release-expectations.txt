@@ -10,7 +10,10 @@ opens with the wrong settings. In each such project:
     4. Check any automation and any controllers mapped to Sn2Alike's dials: they may now turn something else.
     5. Save the project.
 
-Your preset library (Presets.syx) is not affected. Projects using the other plug-ins should open as before.
+Your preset library (Presets.syx) is not affected. Projects saved with 1.1.1 should open with the settings they were
+saved with, in every plug-in. Many sounds were corrected towards the instruments since, so they will not all sound the same.
+Automation of a list that has grown (Sn2Alike's Osc Shape and Chorus Type, OneShot's Source, UltraAlike's cords and
+filter type) may now pick another entry: check it.
 Keep a copy of a project you care about before opening it in a new version: later ones may move parameters again.
 
 WHAT TO EXPECT

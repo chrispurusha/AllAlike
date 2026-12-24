@@ -167,3 +167,7 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 Z1Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## §32 Projects saved before a list changed
+The host's part of a project holds each choice as a fraction of its list. Scale Type had sixteen places up to 1.1.1 and has
+eleven now. The plug-in's own bytes end in a 1 since then; without it, Scale Type is put back on the scale it was saved on.

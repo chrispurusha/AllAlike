@@ -230,13 +230,14 @@ static void sn2_destroy(void * inst) {
 // notes §5: the plug-in's own state, after the parameters
 #define STATE_MAGIC     "TIS1"
 #define STATE_LENGTH    (4 + (SN2_SINGLE_NAME_LENGTH + 1) + 1 + SN2_SINGLE_LENGTH + 1024 + 2 + 2)
+#define STATE_SAVED     (STATE_LENGTH + 1)   // notes §31: and a byte that says the lists are as they are now
 
 static size_t sn2_get_state(void * inst, void * out, size_t len) {
     tSn2Plugin * t = (tSn2Plugin *)inst;
     uint8_t *    o = (uint8_t *)out;
 
-    if ((out == NULL) || (len < STATE_LENGTH)) {
-        return STATE_LENGTH;
+    if ((out == NULL) || (len < STATE_SAVED)) {
+        return STATE_SAVED;
     }
     memcpy(o, STATE_MAGIC, 4);
     o   += 4;
@@ -250,8 +251,18 @@ static size_t sn2_get_state(void * inst, void * out, size_t len) {
     *o++ = (uint8_t)(t->patchIndex >> 8);
     *o++ = (uint8_t)(t->patchIndex & 0xFF);
     *o++ = (uint8_t)(t->preset >> 8);
-    *o   = (uint8_t)(t->preset & 0xFF);
-    return STATE_LENGTH;
+    *o++ = (uint8_t)(t->preset & 0xFF);
+    *o   = 1;
+    return STATE_SAVED;
+}
+
+// notes §31: a project from 1.1.1 or before holds these as steps of a list of three; they have five now
+static void sn2_lists_have_grown(tSn2Plugin * t) {
+    static const uint32_t kGrown[] = {kSn2ParamOscShape, kSn2ParamOsc2Shape, kSn2ParamOsc3Shape, kSn2ParamChorusType};
+
+    for (size_t i = 0; i < sizeof(kGrown) / sizeof(kGrown[0]); i++) {
+        t->values[kGrown[i]] = (double)lround(t->values[kGrown[i]] * 2.0) / 4.0;
+    }
 }
 
 static void sn2_set_state(void * inst, const void * data, size_t len) {
@@ -275,6 +286,10 @@ static void sn2_set_state(void * inst, const void * data, size_t len) {
     t->patchIndex                        = (d[0] << 8) | d[1];
     t->preset                            = (d[2] << 8) | d[3];
     t->preset                            = ((t->preset >= 1) && (t->preset <= SN2_MAX_PRESETS)) ? t->preset : 0;
+
+    if (len < STATE_SAVED) {
+        sn2_lists_have_grown(t);
+    }
 }
 
 static bool tails(const tSn2Plugin * t) {

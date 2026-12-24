@@ -174,3 +174,9 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 Sn2Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## 31. Projects saved before a list grew
+The host's part of a project holds each choice as a fraction of its list, so a list that grows moves every saved choice. Osc Shape
+(three oscillators) and Chorus Type went from three entries to five after 1.1.1. The plug-in's own bytes end in a 1 since then;
+without it, `sn2_lists_have_grown()` puts the four back on the entry they were saved on. Env Trigger and Same Note grew so that
+their old values still land on the same choice. **Whoever lengthens another list adds it there, with the byte one higher.**

@@ -333,7 +333,8 @@ static void proph_set_state(void * inst, const void * data, size_t len) {
 
     if (len >= STATE_WITH_KNOBS) {
         memcpy(t->knobAt, d + sizeof(t->arpPatterns), sizeof(t->knobAt));
-    } else {
+    } else {   // notes §31: a project from 1.1.1 or before, whose Scale list had sixteen places; it has eleven now
+        t->values[kProphPScaleType] = fmin(10.0, (double)lround(t->values[kProphPScaleType] * 15.0)) / 10.0;
         knobs_settle(t);
     }
 }

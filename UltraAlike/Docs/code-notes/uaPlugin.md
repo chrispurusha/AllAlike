@@ -184,3 +184,8 @@ The voice limit is still counted per layer.
 After a layer's voices and before its older filter and saturation (§9). A preset's algorithms, settings and main sends go
 to the EFFECTS dials as its modulation does (§24). A preset set to Master uses the instrument's own master effects,
 which no bank holds, so it plays dry. The sends to the three sub outputs are read and not used.
+
+## 29. Projects saved before a list grew
+The host's part of a project holds each choice as a fraction of its list. After 1.1.1 the filter types went from 4 to 23, and the
+cords' sources and destinations from 25 and 40 to 58 each, in a new order. The plug-in's own bytes end in a 1 since then; without
+it, `lists_have_grown()` moves each saved choice to where it is now. Its tables are of the old lists and never change.

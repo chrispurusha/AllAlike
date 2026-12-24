@@ -169,3 +169,7 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 ProphAlike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## §31 Projects saved before a list changed
+The host's part of a project holds each choice as a fraction of its list. Scale Type had sixteen places up to 1.1.1 and has
+eleven now, so a state with no knob positions (§26, from the same time) has it put back on the scale it was saved on.

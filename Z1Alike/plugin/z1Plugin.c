@@ -242,13 +242,14 @@ static void z1_destroy(void * inst) {
 #define STATE_MAGIC       "TIS1"
 #define STATE_LENGTH      (4 + (Z1_SINGLE_NAME_LENGTH + 1) + 1 + Z1_SINGLE_LENGTH + 1024 + 2 + 2)
 #define STATE_WITH_ARP    (STATE_LENGTH + (Z1_ARP_PATTERNS * Z1_ARP_RECORD)) // notes §23: the patterns after, so an older state still reads
+#define STATE_SAVED       (STATE_WITH_ARP + 1)                               // notes §32: and a byte that says the lists are as they are now
 
 static size_t z1_get_state(void * inst, void * out, size_t len) {
     tZ1Plugin * t = (tZ1Plugin *)inst;
     uint8_t *   o = (uint8_t *)out;
 
-    if ((out == NULL) || (len < STATE_WITH_ARP)) {
-        return STATE_WITH_ARP;
+    if ((out == NULL) || (len < STATE_SAVED)) {
+        return STATE_SAVED;
     }
     memcpy(o, STATE_MAGIC, 4);
     o   += 4;
@@ -264,7 +265,9 @@ static size_t z1_get_state(void * inst, void * out, size_t len) {
     *o++ = (uint8_t)(t->preset >> 8);
     *o++ = (uint8_t)(t->preset & 0xFF);
     memcpy(o, t->arpPatterns, sizeof(t->arpPatterns));
-    return STATE_WITH_ARP;
+    o   += sizeof(t->arpPatterns);
+    *o   = 1;
+    return STATE_SAVED;
 }
 
 static void z1_set_state(void * inst, const void * data, size_t len) {
@@ -296,6 +299,10 @@ static void z1_set_state(void * inst, const void * data, size_t len) {
         memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
     }
     arp_refresh(t, true);
+
+    if (len < STATE_SAVED) {   // notes §32: a project from 1.1.1 or before, whose Scale list had sixteen places; it has eleven now
+        t->values[kZ1PScaleType] = fmin(10.0, (double)lround(t->values[kZ1PScaleType] * 15.0)) / 10.0;
+    }
 }
 
 static bool tails(const tZ1Plugin * t) {
