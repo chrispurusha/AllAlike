@@ -6,7 +6,7 @@ opens with the wrong settings. In each such project:
     1. If you have edited a sound and want to keep it, save it with File > Save Patch As... BEFORE updating.
        The new version cannot recover it from the project.
     2. After updating, load the preset (or the saved patch) again in each Sn2Alike.
-    3. Set the plug-in's own settings again too: Voices, Master, Maths, Link, Channel and SysEx ID.
+    3. Set the plug-in's own settings again too: Voices, Master, Link, Channel and SysEx ID.
     4. Check any automation and any controllers mapped to Sn2Alike's dials: they may now turn something else.
     5. Save the project.
 
@@ -32,12 +32,14 @@ and is silent without it. It is not yet compared with an instrument.
 factory sounds, and 909Alike's hats and cymbals need your own samples (see its Help).
 
 Sn2Alike sounds different from 1.0.9, and closer to the instrument: the EQ, Distortion and dry level now follow
-measurements of it, so most sounds with effects on have more bass. FLOAT (the default) is the fast one; FIXED is
-matched more closely to the instrument and costs more. They agree closely on most sounds, not on all. The
-arpeggiator, Phaser, comb and audio inputs are built; Performances are not.
+measurements of it, so most sounds with effects on have more bass. The arpeggiator,
+Phaser, comb and audio inputs are built; Performances are not.
 
 Nl3Alike: the LFOs' Clock, Divisor and Mono and their Smooth and Special waves, Transpose and the arpeggiator's
 Keyboard Sync, which did nothing before, now work, so programs that use them sound different.
+
+Z1Alike and ProphAlike use far less memory from 1.2.1: about 9 MB a copy instead of 64, and 4 MB instead of 40, with the
+sound unchanged.
 
 Sn2Alike, Nl3Alike, ProphAlike and Z1Alike no longer drop a note sent at the same moment as a program change.
 
