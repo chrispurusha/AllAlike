@@ -6,6 +6,10 @@ for macOS, Windows and (experimentally) Linux, and as applications for macOS, ea
 
 An independent project, not affiliated with or endorsed by any instrument maker: see [Trademarks](#trademarks).
 
+https://github.com/user-attachments/assets/82beaedd-7a6f-4680-86fb-89b363bad22c
+
+Eleven of them, each playing on its own from its Init sound. Not all of them are finished, and there are more on the way.
+
 **This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
 
