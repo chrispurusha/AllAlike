@@ -49,8 +49,8 @@ SynthLib's presets (`slp_*`) and preset bar (`slpb_*`), two lists in `~/Library/
 
 There are no factory presets. The hidden Program parameter is a host's program change: a new value loads that kit
 slot, on the audio thread at the start of the next block, through the wrapper's own parameter path so the host and
-panel follow. A re-send of the same value does nothing. Loading a saved project clears the bar's slot numbers, since
-the project's values need not be any preset's.
+panel follow. A re-send of the same value does nothing. Loading a saved project looks for the kit and the pattern
+that are exactly what it brought (SynthLib `synthlibPresets.c.md` §6), and the bar shows none where there is no such preset.
 
 ## 8. The sequencer
 

@@ -557,9 +557,24 @@ static size_t x9_get_state(void * inst, void * out, size_t len) {   // notes §8
 }
 
 static void x9_set_state(void * inst, const void * data, size_t len) {
-    atomic_store(&((tX9Synth *)inst)->presetSlot[0], 0);   // notes §7: a saved state may be anything
-    atomic_store(&((tX9Synth *)inst)->presetSlot[1], 0);
-    dsq_set_state(&((tX9Synth *)inst)->seq, data, len);
+    tX9Synth * s = (tX9Synth *)inst;
+    double     now[kParamCount];
+
+    dsq_set_state(&s->seq, data, len);
+
+    for (int i = 0; i < kParamCount; i++) {    // in already: the wrapper puts them back first
+        now[i] = atomic_load(&s->values[i]);
+    }
+
+    for (int list = 0; list < 2; list++) {      // notes §7: the presets these are, if any
+        const void * pattern = (list == 1) ? dsq_lock(&s->seq) : NULL;
+        int          slot    = slp_find(&gLists[list], now, pattern, atomic_load(&s->presetSlot[list]) - 1);
+
+        if (list == 1) {
+            dsq_unlock(&s->seq, false);
+        }
+        atomic_store(&s->presetSlot[list], slot + 1);
+    }
 }
 
 static double x9_get_param(void * inst, uint32_t id) {

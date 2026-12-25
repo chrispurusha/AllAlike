@@ -1226,12 +1226,25 @@ static size_t a101_get_state(void * inst, void * out, size_t len) {   // notes �
     return mseqp_get_state(&((t101 *)inst)->sp, A101_STATE_MAGIC, out, len);
 }
 
+static void find_presets(t101 * s) {    // notes §7: the presets a restored state is, if any; its parameters are in already
+    double now[kParamCount];
+
+    for (int i = 0; i < kParamCount; i++) {
+        now[i] = atomic_load(&s->value[i]);
+    }
+
+    atomic_store(&s->presetSlot, slp_find(&gSounds, now, NULL, atomic_load(&s->presetSlot) - 1) + 1);
+    int    slot = slp_find(&gPatterns, now, mseqp_lock(&s->sp), atomic_load(&s->patternSlot) - 1);
+
+    mseqp_unlock(&s->sp, false);
+    atomic_store(&s->patternSlot, slot + 1);
+}
+
 static void a101_set_state(void * inst, const void * data, size_t len) {
     t101 * s = (t101 *)inst;
 
-    atomic_store(&s->presetSlot, 0);   // notes §7: a saved state may be anything
-    atomic_store(&s->patternSlot, 0);
     mseqp_set_state(&s->sp, A101_STATE_MAGIC, data, len);
+    find_presets(s);
 }
 
 // ---- The editor - notes §5 -------------------------------------------------------------------------------------

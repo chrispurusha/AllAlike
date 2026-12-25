@@ -85,7 +85,7 @@ SynthLib's preset store (`synthlibPresets`) with two lists, shown as two rows at
 There is no factory content: both lists open empty and fill as the user stores. A host's program change sets the
 hidden Program parameter; a change (not the host re-sending the same value) asks the audio thread to recall that
 sound slot, which it does when the store's lock is free; an empty slot changes nothing. The slot loaded is kept for
-the rows to show; loading a saved state forgets it, as the state may be anything.
+the rows to show; loading a saved state looks for the preset that is exactly what it brought (SynthLib `synthlibPresets.c.md` §6).
 
 ## 8. The saved state
 

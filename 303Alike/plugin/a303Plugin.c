@@ -1102,12 +1102,23 @@ static size_t a303_get_state(void * inst, void * out, size_t len) { // notes §8
     return (n == 0) ? 0 : n + UNIT_BYTES;
 }
 
+static void find_presets(t303 * s) {    // notes §7: the presets a restored state is, if any; its parameters are in already
+    double now[kParamCount];
+
+    for (int i = 0; i < kParamCount; i++) {
+        now[i] = atomic_load(&s->value[i]);
+    }
+
+    atomic_store(&s->presetSlot, slp_find(&gSounds, now, NULL, atomic_load(&s->presetSlot) - 1) + 1);
+    int    slot = slp_find(&gPatterns, now, mseqp_lock(&s->sp), atomic_load(&s->patternSlot) - 1);
+
+    mseqp_unlock(&s->sp, false);
+    atomic_store(&s->patternSlot, slot + 1);
+}
+
 static void a303_set_state(void * inst, const void * data, size_t len) {
     t303 *          s = (t303 *)inst;
     const uint8_t * b = (const uint8_t *)data;
-
-    atomic_store(&s->presetSlot, 0);   // notes §7: a saved state may be anything
-    atomic_store(&s->patternSlot, 0);
 
     if ((b != NULL) && (len >= UNIT_BYTES) && (memcmp(b, A303_UNIT_MAGIC, 4) == 0)) {   // notes §14: the same unit again
         uint64_t seed = 0;
@@ -1121,6 +1132,7 @@ static void a303_set_state(void * inst, const void * data, size_t len) {
         len -= UNIT_BYTES;
     }
     mseqp_set_state(&s->sp, A303_STATE_MAGIC, b, len);
+    find_presets(s);
 }
 
 // ---- The editor - notes §5 -------------------------------------------------------------------------------------
