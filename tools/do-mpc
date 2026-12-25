@@ -47,6 +47,7 @@ source $DIR/do-plugin
 SOURCES=(${SOURCES:#*Draw.c})
 SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
+SOURCES=(${SOURCES:#*Editor.c})
 SOURCES=(${SOURCES:#*Prefs.c})
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c $SL/plugin/synthlibIdle.c
@@ -55,6 +56,14 @@ SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/p
 grep -qs '"emuBank.h"' $DIR/plugin/*.c $DIR/src/*.c && SOURCES+=($SL/src/emuBank.c)   # UltraAlike's banks and SFZ
 [[ -n ${(M)SOURCES:#*/808Alike/src/*} ]] && SOURCES+=($SL/src/circuitSolver.c $SL/src/fxVoiceDrive.c)   # OneShot's kicks
 grep -qs '"sampler[A-Z][A-Za-z]*.h"' $DIR/plugin/*.[ch] $DIR/src/*.[ch] && SOURCES+=($SL/audio/sampler{Voice,Cache,Sample,Resample,Envelope}.c $SL/audio/synthlibStretch.c $SL/audio/synthlibBetween.c $SL/audio/synthlibFft.c)   # OneShot and UltraAlike
+# The presets, sequencers and effects of the 101, 303, 808, 909 and PpgAlike. What of these draws is dropped by the linker:
+# nothing reaches it once the plug-in's .createView is left out (SYNTHLIB_NO_EDITOR)
+for part in plugin/{synthlibLevels,synthlibPresets,synthlibTails,monoSeq,monoRand,drumSeq,drumRand} \
+            src/{halfband,audioFile,fxTone,fxCrusher,fxDelay,fxReverb,fxDrive,fxVoiceDrive,sampleSets,circuitSolver}; do
+    [[ -z ${(M)SOURCES:#*/${part:t}.c} ]] && grep -qs "\"${part:t}.h\"" $DIR/plugin/*.[ch] $DIR/src/*.[ch] && SOURCES+=($SL/$part.c)
+done
+[[ -n ${(M)SOURCES:#*/fxDelay.c} && -z ${(M)SOURCES:#*/fxTone.c} ]] && SOURCES+=($SL/src/fxTone.c)
+[[ -n ${(M)SOURCES:#*/(monoSeq|drumSeq).c} ]] && SOURCES+=($SL/src/midiFileWrite.c)
 # A product's own C++ is compiled apart, as tools/do-windows-plugin does; the C++ runtime is zig's, linked in statically
 CXX_SOURCES=(${(M)SOURCES:#*.cpp})
 SOURCES=(${SOURCES:#*.cpp})
@@ -65,8 +74,8 @@ MPC_CHEAPER=(-DSYNTHLIB_RESAMPLE_HALF_WIDTH=24u -DSYNTHLIB_RESAMPLE_EQUAL_PASSES
 SLUG=${(L)PLUGIN_NAME}
 VERSION=$VERSION_STRING
 
-FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function
-       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
+FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function -Wno-unused-const-variable -Wno-date-time -D_GNU_SOURCE
+       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_DRIVE_PRESETS='"AllAlike Presets"' -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
        ${${(u)SOURCES:h}/#/-I} -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
        -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
@@ -85,12 +94,40 @@ cxx_objects() {
         print -r -- $o
     done
 }
+# g2am_objects <tag> <compiler...>: G2AlikeMaths (ModAlike's engine) compiled into G2AM_OBJS. As SynthLib's do-linux-plugin
+# does it, only g2am_* keeps its name, or its copies of SynthLib's would collide with SynthLib's own. ENGINES: four to an
+# instance, about 5 MB each
+G2AM_OBJS=()
+G2AM_SOURCES=()
+if grep -q '^G2AM=' $DIR/do-plugin; then
+    G2AM=${G2AM:A}
+    [[ -f $G2AM/Makefile ]] || { echo "error: G2AlikeMaths not found at $G2AM (set G2AM_DIR)" >&2; exit 1; }
+    FLAGS+=(-I$G2AM/include)
+    G2AM_SOURCES=($G2AM/engine/*.c $G2AM/g2alike/*.c $G2AM/src/*.c)
+fi
+LLVM=${LLVM_MINGW:-$HOME/Developer/llvm-mingw}/bin
+g2am_objects() {
+    local tag=$1 src o
+    shift
+    G2AM_OBJS=()
+    for src in $G2AM_SOURCES; do
+        o=$BUILD/obj/$tag-g2am-${src:t:r}.o
+        "$@" -std=gnu11 -O2 -fPIC -w -ffunction-sections -fdata-sections -D_GNU_SOURCE -DG2AM_ADDITIONS -DSOUND_ENGINE_MAX_ENGINES=16 \
+             -DG2AM_ENGINE_VERSION="\"$(head -1 $G2AM/g2alike/VERSION)\"" -DSYNTHLIB_PLUGIN_BUILD=1 \
+             -I$G2AM/include -I$G2AM/engine -I$G2AM/g2alike -I$G2AM/g2alike/synthlib -c $src -o $o || return 1
+        G2AM_OBJS+=($o)
+    done
+    (( ${#G2AM_OBJS} > 0 )) || return 0
+    $LLVM/llvm-nm -g --defined-only $G2AM_OBJS | awk 'NF==3 && $3 !~ /^_?g2am_/ {print $3, "g2amPrivate_" $3}' | sort -u > $BUILD/obj/$tag.map
+    for o in $G2AM_OBJS; do $LLVM/llvm-objcopy --redefine-syms=$BUILD/obj/$tag.map $o || return 1; done
+}
 CXX_LINK=()
 (( ${#CXX_SOURCES} > 0 )) && CXX_LINK=(-lc++)
 
 echo "==> $PLUGIN_NAME $VERSION: native (for host_sim)"
 NATIVE_CXX=($(cxx_objects native clang++))
-clang -std=gnu11 $FLAGS -dynamiclib -o $BUILD/native/$SLUG.dylib $SOURCES $NATIVE_CXX $CXX_LINK
+g2am_objects native clang
+clang -std=gnu11 $FLAGS -dynamiclib -Wl,-dead_strip -o $BUILD/native/$SLUG.dylib $SOURCES $G2AM_OBJS $NATIVE_CXX $CXX_LINK
 
 # Name, vendor and id as the binary reports them, which plugin.json and the folder name must match
 H=$SDK/.sdk-tools/host_sim
@@ -107,11 +144,13 @@ OUTPUTS=$(read_field numOutputs)
 echo "==> arm32"
 ARM32=(-target arm-linux-gnueabihf.2.31 -mcpu=cortex_a17)
 ARM32_CXX=($(cxx_objects arm32 $ZIG c++ $ARM32))
-$ZIG cc $ARM32 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $ARM32_CXX $CXX_LINK $LINUX
+g2am_objects arm32 $ZIG cc $ARM32
+$ZIG cc $ARM32 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $G2AM_OBJS $ARM32_CXX $CXX_LINK $LINUX
 echo "==> arm64"
 ARM64=(-target aarch64-linux-gnu.2.31 -mcpu=cortex_a55)
 ARM64_CXX=($(cxx_objects arm64 $ZIG c++ $ARM64))
-$ZIG cc $ARM64 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm64.so $SOURCES $ARM64_CXX $CXX_LINK $LINUX
+g2am_objects arm64 $ZIG cc $ARM64
+$ZIG cc $ARM64 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm64.so $SOURCES $G2AM_OBJS $ARM64_CXX $CXX_LINK $LINUX
 rm -rf $BUILD/obj
 
 OUT="$BUILD/$VENDOR - VST - $NAME"
@@ -138,15 +177,27 @@ if [[ -n $MPC_CONTENT && -d $MPC_CONTENT ]]; then   # files a product needs on t
     cp -R "$MPC_CONTENT"/. "$OUT/Content/"
     echo "==> Content: $(ls $MPC_CONTENT | tr '\n' ' ')"
 fi
+# The plug-in's own screen, where it has one (Docs/mpc-screens.md)
+UIVERSION=""
+if [[ -f $DIR/mpc/ui.json ]]; then
+    python3 $ROOT/tools/mpc-ui.py $DIR --params $BUILD/params.json --out "$OUT/Plugin Skins" --sdk $SDK
+    UIVERSION=$'\n    <uiversion>0.1.0.0</uiversion>'
+fi
 cat > "$OUT/version.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <plugincontent version="1.0">
-    <version>${VERSION%%-*}.0</version>
+    <version>${VERSION%%-*}.0</version>$UIVERSION
 </plugincontent>
 EOF
 
 echo "==> host_sim and the SDK's validator"
-$H $BUILD/native/$SLUG.dylib test --seconds 3 --notes 48,55,60,64 2>&1 | grep -E "FAIL|Result|timing:"
+CHECKED=$BUILD/host_sim.txt
+$H $BUILD/native/$SLUG.dylib test --seconds 3 --notes 48,55,60,64 > $CHECKED 2>&1 || true
+grep -E "FAIL|WARN|Result|timing:" $CHECKED
+# A saved wheel opens at rest, on purpose (SynthLib synthlibPluginState notes §7a): the one failure that is not one
+BAD=("${(@f)$(grep "^FAIL" $CHECKED | grep -v 'Wheel 3 Up' || true)}")
+[[ ${#BAD} == 1 && $BAD[1] == "FAIL  state round-trip: 1 parameter(s)"* ]] && grep -q "^FAIL.*Wheel 3 Up" $CHECKED && BAD=()
+[[ -z "${BAD[*]}" ]] || { echo "error: host_sim failed $PLUGIN_NAME" >&2; exit 1; }
 python3 $SDK/tools/validate.py "$OUT" --params $BUILD/params.json | tail -1
 echo "==> $OUT"
 )

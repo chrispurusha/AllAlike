@@ -1,0 +1,367 @@
+{
+ "kit": {
+  "accent": "ff70b8e8"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "OSC",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PITCH", "colour": "ffeecd8a", "width": 4},
+    {"slot": 8, "text": "PLAY", "colour": "ffe6b4c4", "width": 3},
+    {"slot": 11, "text": "SAMPLE", "colour": "fff6dd82", "width": 1},
+    {"slot": 12, "text": "CHORUS", "colour": "ffa3d5dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Transpose", "label": "Transp", "widget": "knob", "overlay": "menu"},
+    {"param": "Coarse", "label": "Coarse", "widget": "knob"},
+    {"param": "Fine", "label": "Fine", "widget": "knob"},
+    {"param": "Non-Transpose", "label": "NonTr", "widget": "switch"},
+    {"param": "Root Key", "label": "Root", "widget": "knob"},
+    {"param": "Low Key", "label": "Low", "widget": "knob"},
+    {"param": "High Key", "label": "High", "widget": "knob"},
+    "empty",
+    {"param": "Solo", "label": "Solo", "widget": "knob", "overlay": "menu"},
+    {"param": "Glide Rate", "label": "Glide", "widget": "knob"},
+    {"param": "Bend Range", "label": "Bend", "widget": "knob", "overlay": "menu"},
+    {"param": "Sample Start", "label": "Start", "widget": "knob"},
+    {"param": "Voice Chorus", "label": "Amount", "widget": "knob"},
+    {"param": "Voice Chorus Width", "label": "Width", "widget": "knob"},
+    {"param": "Voice Chorus Delay", "label": "Delay", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER 1",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffeeb47a", "width": 3},
+    {"slot": 4, "text": "MORPH", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter Frequency", "label": "Freq", "widget": "knob"},
+    {"param": "Filter Q", "label": "Q", "widget": "knob"},
+    "empty",
+    {"param": "Filter Morph 1", "label": "EQ1 Low", "widget": "knob"},
+    {"param": "Filter Morph 2", "label": "EQ1 High", "widget": "knob"},
+    {"param": "Filter Morph 3", "label": "EQ1 Gain", "widget": "knob"},
+    {"param": "Filter Morph 4", "label": "EQ2 Low", "widget": "knob"},
+    {"param": "Filter Morph 5", "label": "EQ2 High", "widget": "knob"},
+    {"param": "Filter Morph 6", "label": "EQ2 Gain", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "MORPH", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Morph 1", "label": "Low Freq", "widget": "knob"},
+    {"param": "Filter Morph 2", "label": "Low Shelf", "widget": "knob"},
+    {"param": "Filter Morph 3", "label": "Low Peak", "widget": "knob"},
+    {"param": "Filter Morph 4", "label": "High Freq", "widget": "knob"},
+    {"param": "Filter Morph 5", "label": "High Shelf", "widget": "knob"},
+    {"param": "Filter Morph 6", "label": "High Peak", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "AMP 1",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OUTPUT", "colour": "ffb4d5ac", "width": 3},
+    {"slot": 4, "text": "AMP ENV RATE", "colour": "ffb4dd9b", "width": 4}
+   ],
+   "controls": [
+    {"param": "Volume", "label": "Volume", "widget": "fader"},
+    {"param": "Pan", "label": "Pan", "widget": "knob"},
+    {"param": "Velocity", "label": "Velocity", "widget": "knob"},
+    "empty",
+    {"param": "Attack 1 Rate", "label": "Atk1", "widget": "fader"},
+    {"param": "Attack 2 Rate", "label": "Atk2", "widget": "fader"},
+    {"param": "Decay 1 Rate", "label": "Dcy1", "widget": "fader"},
+    {"param": "Decay 2 Rate", "label": "Dcy2", "widget": "fader"},
+    {"param": "Release 1 Rate", "label": "Rls1", "widget": "fader"},
+    {"param": "Release 2 Rate", "label": "Rls2", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "AMP 2",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "AMP ENV LEVEL", "colour": "ffb4dd9b", "width": 4}
+   ],
+   "controls": [
+    {"param": "Attack 1 Level", "label": "Atk1", "widget": "fader"},
+    {"param": "Attack 2 Level", "label": "Atk2", "widget": "fader"},
+    {"param": "Decay 1 Level", "label": "Dcy1", "widget": "fader"},
+    {"param": "Decay 2 Level", "label": "Dcy2", "widget": "fader"},
+    {"param": "Release 1 Level", "label": "Rls1", "widget": "fader"},
+    {"param": "Release 2 Level", "label": "Rls2", "widget": "fader"},
+    {"param": "Env Depth", "label": "Depth", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "ENV 1",
+   "key": 2,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "FILTER ENV RATE", "colour": "ffeeb47a", "width": 4},
+    {"slot": 8, "text": "FILTER ENV LEVEL", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Env Attack 1 Rate", "label": "Atk1", "widget": "fader"},
+    {"param": "Filter Env Attack 2 Rate", "label": "Atk2", "widget": "fader"},
+    {"param": "Filter Env Decay 1 Rate", "label": "Dcy1", "widget": "fader"},
+    {"param": "Filter Env Decay 2 Rate", "label": "Dcy2", "widget": "fader"},
+    {"param": "Filter Env Release 1 Rate", "label": "Rls1", "widget": "fader"},
+    {"param": "Filter Env Release 2 Rate", "label": "Rls2", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "Filter Env Attack 1 Level", "label": "Atk1", "widget": "fader"},
+    {"param": "Filter Env Attack 2 Level", "label": "Atk2", "widget": "fader"},
+    {"param": "Filter Env Decay 1 Level", "label": "Dcy1", "widget": "fader"},
+    {"param": "Filter Env Decay 2 Level", "label": "Dcy2", "widget": "fader"},
+    {"param": "Filter Env Release 1 Level", "label": "Rls1", "widget": "fader"},
+    {"param": "Filter Env Release 2 Level", "label": "Rls2", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "ENV 2",
+   "key": 2,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "AUX ENV RATE", "colour": "ffcda3dd", "width": 4},
+    {"slot": 8, "text": "AUX ENV LEVEL", "colour": "ffcda3dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "Aux Env Attack 1 Rate", "label": "Atk1", "widget": "fader"},
+    {"param": "Aux Env Attack 2 Rate", "label": "Atk2", "widget": "fader"},
+    {"param": "Aux Env Decay 1 Rate", "label": "Dcy1", "widget": "fader"},
+    {"param": "Aux Env Decay 2 Rate", "label": "Dcy2", "widget": "fader"},
+    {"param": "Aux Env Release 1 Rate", "label": "Rls1", "widget": "fader"},
+    {"param": "Aux Env Release 2 Rate", "label": "Rls2", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "Aux Env Attack 1 Level", "label": "Atk1", "widget": "fader"},
+    {"param": "Aux Env Attack 2 Level", "label": "Atk2", "widget": "fader"},
+    {"param": "Aux Env Decay 1 Level", "label": "Dcy1", "widget": "fader"},
+    {"param": "Aux Env Decay 2 Level", "label": "Dcy2", "widget": "fader"},
+    {"param": "Aux Env Release 1 Level", "label": "Rls1", "widget": "fader"},
+    {"param": "Aux Env Release 2 Level", "label": "Rls2", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "LFO",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "LFO 1", "colour": "ffddb4e6", "width": 4},
+    {"slot": 8, "text": "LFO 2", "colour": "ffddb4e6", "width": 4},
+    {"slot": 13, "text": "LAG", "colour": "ffb4cdee", "width": 2}
+   ],
+   "controls": [
+    {"param": "LFO 1 Rate", "label": "Rate", "widget": "knob"},
+    {"param": "LFO 1 Shape", "label": "Shape", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 1 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO 1 Variation", "label": "Var", "widget": "knob"},
+    {"param": "LFO 1 Sync", "label": "Sync", "widget": "switch"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "LFO 2 Rate", "label": "Rate", "widget": "knob"},
+    {"param": "LFO 2 Shape", "label": "Shape", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 2 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO 2 Variation", "label": "Var", "widget": "knob"},
+    {"param": "LFO 2 Sync", "label": "Sync", "widget": "switch"},
+    {"param": "Lag 0", "label": "Lag 0", "widget": "knob"},
+    {"param": "Lag 1", "label": "Lag 1", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 1",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "CORD 00", "colour": "ffcda3dd", "width": 3},
+    {"slot": 4, "text": "CORD 01", "colour": "ffcda3dd", "width": 3},
+    {"slot": 8, "text": "CORD 02", "colour": "ffcda3dd", "width": 3},
+    {"slot": 12, "text": "CORD 03", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 00 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 00 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 00 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 01 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 01 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 01 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 02 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 02 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 02 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 03 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 03 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 03 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 2",
+   "key": 4,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "CORD 04", "colour": "ffcda3dd", "width": 3},
+    {"slot": 4, "text": "CORD 05", "colour": "ffcda3dd", "width": 3},
+    {"slot": 8, "text": "CORD 06", "colour": "ffcda3dd", "width": 3},
+    {"slot": 12, "text": "CORD 07", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 04 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 04 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 04 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 05 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 05 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 05 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 06 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 06 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 06 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 07 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 07 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 07 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 3",
+   "key": 4,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "CORD 08", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 08 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 08 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 08 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 4",
+   "key": 4,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "CORD 09", "colour": "ffcda3dd", "width": 3},
+    {"slot": 4, "text": "CORD 10", "colour": "ffcda3dd", "width": 3},
+    {"slot": 8, "text": "CORD 11", "colour": "ffcda3dd", "width": 3},
+    {"slot": 12, "text": "CORD 12", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 09 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 09 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 09 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 10 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 10 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 10 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 11 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 11 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 11 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 12 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 12 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 12 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 5",
+   "key": 4,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "CORD 13", "colour": "ffcda3dd", "width": 3},
+    {"slot": 4, "text": "CORD 14", "colour": "ffcda3dd", "width": 3},
+    {"slot": 8, "text": "CORD 15", "colour": "ffcda3dd", "width": 3},
+    {"slot": 12, "text": "CORD 16", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 13 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 13 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 13 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 14 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 14 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 14 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 15 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 15 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 15 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Cord 16 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 16 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 16 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CORDS 6",
+   "key": 4,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "CORD 17", "colour": "ffcda3dd", "width": 3}
+   ],
+   "controls": [
+    {"param": "Cord 17 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 17 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Cord 17 Amount", "label": "Amount", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "EFFECTS",
+   "key": 5,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "FX B: CHORUS, DELAY, DISTORTION", "colour": "ffa3d5dd", "width": 4},
+    {"slot": 8, "text": "FX A: REVERB, MULTITAP", "colour": "ffacc4f6", "width": 4}
+   ],
+   "controls": [
+    {"param": "FX B Algorithm", "label": "Algorithm", "widget": "knob", "overlay": "menu"},
+    {"param": "FX B Send", "label": "Send", "widget": "fader"},
+    {"param": "FX B LFO Rate", "label": "LFO Rate", "widget": "knob"},
+    {"param": "FX B Delay", "label": "Delay", "widget": "knob"},
+    {"param": "FX B Feedback", "label": "Feedback", "widget": "knob"},
+    {"param": "FX B into A", "label": "Into A", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "FX A Algorithm", "label": "Algorithm", "widget": "knob", "overlay": "menu"},
+    {"param": "FX A Send", "label": "Send", "widget": "fader"},
+    {"param": "FX A Decay", "label": "Decay", "widget": "fader"},
+    {"param": "FX A HF Damping", "label": "HF Damp", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 5,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "GLOBAL", "colour": "ffacb9dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Polarity", "label": "Polarity", "widget": "switch"},
+    {"param": "Voice Limit", "label": "Voices", "widget": "knob"},
+    {"param": "Steal", "label": "Steal", "widget": "switch"},
+    {"param": "Same Note", "label": "Same Note", "widget": "switch"},
+    {"param": "Pan Bug", "label": "Pan Bug", "widget": "switch"},
+    {"param": "Master Tune", "label": "Tune", "widget": "knob", "overlay": "menu"}
+   ]
+  }
+ ]
+}

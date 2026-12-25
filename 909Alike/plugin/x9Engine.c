@@ -24,26 +24,31 @@
 #include <string.h>
 
 #include "audioFile.h"
+#include "synthlibPluginFiles.h"
 #include "x9Engine.h"
 
-#define CIN_KNOBS       (1u)
-#define CIN_ACCENT      (2u)
-#define CIN_TUNE        (4u)                // notes §6
-#define CIN_DECAY       (8u)
-#define CIN_PARTS       (16u)
-#define ROW_TUNE        (4)
-#define ROW_DECAY       (5)
-#define ROW_PARTS       (6)
-#define SET_SECONDS     (10)                // the longest hit a set holds
-#define SET_BUDGET      ((size_t)256 << 20) // bytes of sets held at most
-#define SET_VARIANTS    (8)
-#define NORMAL_GATE     (12.25)             // notes §2: a normal step's, code 21
-#define TOP_GATE        (36.5)              // the accent DAC's top, code 63
-#define PAIR_GAIN       (1.2023f)           // notes §3: +1.6 dB on a cymbal while the other runs (tr909Metal.md §6)
-#define CLOSED_HAT      (7)
-#define OPEN_HAT        (8)
-#define ROM_LENGTH      (32768)
-#define CEILING         (2.0)               // notes §8: voice units; full scale at the main output by default
+#define CIN_KNOBS          (1u)
+#define CIN_ACCENT         (2u)
+#define CIN_TUNE           (4u)             // notes §6
+#define CIN_DECAY          (8u)
+#define CIN_PARTS          (16u)
+#define ROW_TUNE           (4)
+#define ROW_DECAY          (5)
+#define ROW_PARTS          (6)
+#define SET_SECONDS        (10)             // the longest hit a set holds
+#ifndef ALIKE_SETS_ONLY                         // the MPC build: too slow for the circuits, so every hit is a render. notes §10
+#define ALIKE_SETS_ONLY    (0)
+#endif
+#define SET_BUDGET         ((size_t)(ALIKE_SETS_ONLY ? 64 : 256) << 20) // bytes of sets held at most
+#define SET_VARIANTS       (ALIKE_SETS_ONLY ? 4 : 8)
+#define ASK_FIRST          (100)                                        // the velocity made ready at the start, for the MPC
+#define NORMAL_GATE        (12.25)                                      // notes §2: a normal step's, code 21
+#define TOP_GATE           (36.5)                                       // the accent DAC's top, code 63
+#define PAIR_GAIN          (1.2023f)                                    // notes §3: +1.6 dB on a cymbal while the other runs (tr909Metal.md §6)
+#define CLOSED_HAT         (7)
+#define OPEN_HAT           (8)
+#define ROM_LENGTH         (32768)
+#define CEILING            (2.0)            // notes §8: voice units; full scale at the main output by default
 
 typedef struct tX9Shadow {                  // notes §3: the worker's circuit, given what the live one was
     tTr909Circuit c;
@@ -108,7 +113,11 @@ static const struct {                         // where each drum's codes lie, an
 }                        kPlace[SAMPLED] = {{0, 24576, 8192, 33300.0}, {0, 0, 24576, 33300.0}, {1, 0, ROM_LENGTH, 34400.0}, {2, 0, ROM_LENGTH, 34400.0}};
 
 bool x9_sample_folder(char * out, size_t size) {
-#ifdef _WIN32
+#ifdef SYNTHLIB_NO_EDITOR   // the MPC: on its drive, beside the other plug-ins' samples
+    char         drive[1024];
+    const char * base   = synthlib_plugin_library_dir((const void *)x9_sample_folder, 4, drive, sizeof(drive)) ? drive : NULL;
+    const char * format = "%s/AllAlike Samples/909Alike";
+#elif defined (_WIN32)
     const char * base   = getenv("APPDATA");
     const char * format = "%s/909Alike/Samples";
 #elif defined (__linux__)
@@ -360,6 +369,15 @@ static bool sets_make(tX9Engine * e) {
     tr909c_init(&e->shadow->c, e->rate);
     rom_give(&e->shadow->c);
     e->sets   = sset_create(X9_VOICES, SET_VARIANTS, SET_SECONDS * (int)e->rate, SET_BUDGET, worker_sig, worker_render, e);
+
+    if (ALIKE_SETS_ONLY && (e->sets != NULL)) {
+        sset_nearest(e->sets, true);
+        sset_enable(e->sets, true);
+
+        for (int v = 0; v < X9_VOICES; v++) {
+            sset_ask(e->sets, v, 0, ASK_FIRST);
+        }
+    }
     return e->sets != NULL;
 }
 
@@ -390,7 +408,7 @@ static float plays(tX9Engine * e, int v) {
     if ((v == 9) || (v == 10)) {   // rendered alone, but on the board the other's network lifts the shared accent
         int other = 19 - v;
 
-        if ((e->playing & (1u << other)) || tr909c_awake(e->circuit, other)) {
+        if ((e->playing & (1u << other)) || (!ALIKE_SETS_ONLY && tr909c_awake(e->circuit, other))) {
             out *= PAIR_GAIN;
         }
     }
@@ -557,7 +575,7 @@ void x9_antialias(tX9Engine * e, bool on) {   // notes §8
 }
 
 void x9_sample_sets(tX9Engine * e, bool on) {
-    sset_enable(e->sets, on);
+    sset_enable(e->sets, on || ALIKE_SETS_ONLY);
 }
 
 void x9_tune(tX9Engine * e, int voice, double ratio) {   // notes §6
@@ -609,7 +627,7 @@ void x9_note(tX9Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
 }
 
 static bool rings(tX9Engine * e, int v) {
-    return (e->playing & (1u << v)) || tr909c_sounding(e->circuit, v);
+    return (e->playing & (1u << v)) || (!ALIKE_SETS_ONLY && tr909c_sounding(e->circuit, v));
 }
 
 // ---- Rendering --------------------------------------------------------------------------------------------------
@@ -628,20 +646,22 @@ static void play(tX9Engine * e, uint8_t key, uint8_t velocity) {
         e->playing &= (uint16_t) ~(1u << other);
     }
 
-    if (!sampled_hit(e, voice, velocity)) {
+    if (!sampled_hit(e, voice, velocity) && !ALIKE_SETS_ONLY) {
         tr909c_hit(e->circuit, voice, gate_of(velocity, e->accent));
     }
 }
 
 static void one_sample(tX9Engine * e, float out[X9_VOICES]) {
-    tr909c_frame(e->circuit);
+    if (!ALIKE_SETS_ONLY) {
+        tr909c_frame(e->circuit);
+    }
 
     for (int v = 0; v < X9_VOICES; v++) {
         if (e->done & (1u << v)) {
             out[v] = 0.0f;
             continue;
         }
-        out[v] = vari_sample(e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        out[v] = (ALIKE_SETS_ONLY ? 0.0f : vari_sample(e->circuit, &e->vari[v], v)) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
         fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §8: live and set alike, at the circuits' rate
     }
 }

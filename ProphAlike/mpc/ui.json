@@ -1,0 +1,704 @@
+{
+ "kit": {
+  "accent": "ff50b8a8"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "PITCH 1",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OSC SET", "colour": "ffa3bcee", "width": 1},
+    {"slot": 4, "text": "OSC 1", "colour": "ff8ab4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC Set", "label": "Set", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "Osc 1 Octave", "label": "Octave", "widget": "knob"},
+    {"param": "Osc 1 Semitone", "label": "Semi", "widget": "knob"},
+    {"param": "Osc 1 Fine Tune", "label": "Fine", "widget": "knob"},
+    {"param": "OSC1 Frequency Offset", "label": "Freq Ofs", "widget": "knob"},
+    {"param": "OSC1 Pitch Slope Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "OSC1 Pitch Slope High Key", "label": "High Key", "widget": "knob"},
+    {"param": "OSC1 Pitch Slope Lower Slope", "label": "Lo Slope", "widget": "knob"},
+    {"param": "OSC1 Pitch Slope Higher Slope", "label": "Hi Slope", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "STD COMB",
+   "key": 0,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "STD", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "COMB", "colour": "ff8ab4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC1 Wave", "label": "Wave", "widget": "switch"},
+    {"param": "OSC1 Wave Edge", "label": "Edge", "widget": "knob"},
+    {"param": "OSC1 Wave Level", "label": "Wave Lvl", "widget": "knob"},
+    {"param": "OSC1 Ramp Level", "label": "Ramp Lvl", "widget": "knob"},
+    {"param": "OSC1 Wave Form", "label": "Form", "widget": "knob"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "OSC1 Comb Filter OSC Noise Leve", "label": "Noise Lvl", "widget": "fader"},
+    {"param": "OSC1 Comb Filter OSC Input Wave", "label": "InWvForm", "widget": "switch"},
+    {"param": "OSC1 Comb Filter OSC Input Wave", "nth": 2, "label": "In Wv Lvl", "widget": "knob"},
+    {"param": "OSC1 Comb Filter OSC Input Gain", "label": "In Gain", "widget": "knob"},
+    {"param": "OSC1 Comb Filter OSC Comb Filte", "label": "Feedback", "widget": "knob"},
+    {"param": "OSC1 Comb Filter OSC Loop LPF F", "label": "Loop LPF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "VPM",
+   "key": 0,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "VPM CARRIER", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "VPM MODULATOR", "colour": "ff8ab4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC1 VPM OSC Carrier Wave", "label": "Wave", "widget": "switch"},
+    {"param": "OSC1 VPM OSC Carrier Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC1 VPM OSC Carrier Level Mod.", "label": "Level EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC1 VPM OSC Carrier Table Shap", "label": "Tbl Shape", "widget": "knob"},
+    {"param": "OSC1 VPM OSC Carrier Table Shap", "nth": 2, "label": "Shp LFO", "widget": "switch"},
+    {"param": "OSC1 VPM OSC Carrier Table Shap", "nth": 3, "label": "Shp LFOI", "widget": "knob"},
+    {"param": "OSC1 VPM OSC Carrier Feedback G", "label": "Fdbk Gain", "widget": "knob"},
+    "empty",
+    {"param": "OSC1 VPM OSC Modulator Frequenc", "label": "Semi", "widget": "knob"},
+    {"param": "OSC1 VPM OSC Modulator Frequenc", "nth": 2, "label": "Fine", "widget": "knob"},
+    {"param": "OSC1 VPM OSC Modulator Pitch Ke", "label": "Pitch Kbd", "widget": "knob"},
+    {"param": "OSC1 VPM OSC Modulator Wave", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC1 VPM OSC Modulator Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC1 VPM OSC Modulator Level Mo", "label": "Level EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC1 VPM OSC Modulator Level Mo", "nth": 3, "label": "EG Kbd", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "BRS REED",
+   "key": 0,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "BRASS", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "REED", "colour": "ff8ab4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC1 Brass OSC Instrument Type", "label": "Instr Typ", "widget": "knob"},
+    {"param": "OSC1 Brass OSC Pressure EG", "label": "Press EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC1 Brass OSC Pressure LFO", "label": "Press LFO", "widget": "knob"},
+    {"param": "OSC1 Brass OSC Lip Charactor", "label": "Lip", "widget": "knob"},
+    {"param": "OSC1 Brass OSC Bell Type", "label": "Bell Type", "widget": "switch"},
+    {"param": "OSC1 Brass OSC Bell Tone", "label": "Bell Tone", "widget": "knob"},
+    {"param": "OSC1 Brass OSC Bell Resonance", "label": "Bell Reso", "widget": "knob"},
+    {"param": "OSC1 Brass OSC Noise Level", "label": "Noise Lvl", "widget": "fader"},
+    {"param": "OSC1 Reed OSC Instrument Type", "label": "Instr Typ", "widget": "knob"},
+    {"param": "OSC1 Reed OSC Pressure EG", "label": "Press EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC1 Reed OSC Pressure LFO", "label": "Press LFO", "widget": "knob"},
+    {"param": "OSC1 Reed OSC Noise Level", "label": "Noise Lvl", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PLUCK",
+   "key": 0,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "PLUCK", "colour": "ff8ab4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC1 Pluck OSC Attack Level", "label": "Att Lvl", "widget": "fader"},
+    {"param": "OSC1 Pluck OSC Attack Noise Lev", "label": "Nse Lvl", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Attack Noise Fil", "label": "Nse Flt", "widget": "switch"},
+    {"param": "OSC1 Pluck OSC Attack Noise Fil", "nth": 2, "label": "Nse Fc", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Attack Noise Fil", "nth": 4, "label": "Nse Reso", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Attack Curve Up", "label": "Curve Up", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Attack Curve Dow", "label": "Curve Dn", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Attack Edge", "label": "Edge", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC String Position", "label": "Position", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC String Loss", "label": "Loss", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Inharmonicity Am", "label": "Inharm", "widget": "knob"},
+    {"param": "OSC1 Pluck OSC Decay", "label": "Decay", "widget": "fader"},
+    {"param": "OSC1 Pluck OSC Release", "label": "Release", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PITCH 2",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OSC 2", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "Osc 2 Octave", "label": "Octave", "widget": "knob"},
+    {"param": "Osc 2 Semitone", "label": "Semi", "widget": "knob"},
+    {"param": "Osc 2 Fine Tune", "label": "Fine", "widget": "knob"},
+    {"param": "OSC2 Frequency Offset", "label": "Freq Ofs", "widget": "knob"},
+    {"param": "OSC2 Pitch Slope Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "OSC2 Pitch Slope High Key", "label": "High Key", "widget": "knob"},
+    {"param": "OSC2 Pitch Slope Lower Slope", "label": "Lo Slope", "widget": "knob"},
+    {"param": "OSC2 Pitch Slope Higher Slope", "label": "Hi Slope", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "STD COMB",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "STD", "colour": "ff8acdbc", "width": 4},
+    {"slot": 8, "text": "COMB", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC2 Std.OSC Wave Select", "label": "Wave Sel", "widget": "switch"},
+    {"param": "OSC2 Std.OSC Wave Edge", "label": "Wave Edge", "widget": "knob"},
+    {"param": "OSC2 Std.OSC Wave Level", "label": "Wave Lvl", "widget": "knob"},
+    {"param": "OSC2 Std.OSC Ramp Wave Level", "label": "Ramp Lvl", "widget": "knob"},
+    {"param": "OSC2 Std.OSC Wave Form", "label": "Wave", "widget": "knob"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "OSC2 Comb Filter OSC Noise Leve", "label": "Noise Lvl", "widget": "fader"},
+    {"param": "OSC2 Comb Filter OSC Input Wave", "label": "InWvForm", "widget": "switch"},
+    {"param": "OSC2 Comb Filter OSC Input Wave", "nth": 2, "label": "In Wv Lvl", "widget": "knob"},
+    {"param": "OSC2 Comb Filter OSC Input Gain", "label": "In Gain", "widget": "knob"},
+    {"param": "OSC2 Comb Filter OSC Comb Filte", "label": "Feedback", "widget": "knob"},
+    {"param": "OSC2 Comb Filter OSC Loop LPF F", "label": "Loop LPF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "VPM",
+   "key": 1,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "VPM CARRIER", "colour": "ff8acdbc", "width": 4},
+    {"slot": 8, "text": "VPM MODULATOR", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC2 VPM OSC Carrier Wave", "label": "Wave", "widget": "switch"},
+    {"param": "OSC2 VPM OSC Carrier Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC2 VPM OSC Carrier Level Mod.", "label": "Level EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC2 VPM OSC Carrier Table Shap", "label": "Tbl Shape", "widget": "knob"},
+    {"param": "OSC2 VPM OSC Carrier Table Shap", "nth": 2, "label": "Shp LFO", "widget": "switch"},
+    {"param": "OSC2 VPM OSC Carrier Table Shap", "nth": 3, "label": "Shp LFOI", "widget": "knob"},
+    {"param": "OSC2 VPM OSC Carrier Feedback G", "label": "Fdbk Gain", "widget": "knob"},
+    "empty",
+    {"param": "OSC2 VPM OSC Modulator Frequenc", "label": "Semi", "widget": "knob"},
+    {"param": "OSC2 VPM OSC Modulator Frequenc", "nth": 2, "label": "Fine", "widget": "knob"},
+    {"param": "OSC2 VPM OSC Modulator Pitch Ke", "label": "Pitch Kbd", "widget": "knob"},
+    {"param": "OSC2 VPM OSC Modulator Wave", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC2 VPM OSC Modulator Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC2 VPM OSC Modulator Level Mo", "label": "Level EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC2 VPM OSC Modulator Level Mo", "nth": 3, "label": "EG Kbd", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "OSC MOD",
+   "key": 1,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "MOD", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC2 Mod.OSC Modulation Type", "label": "Mod Type", "widget": "switch"},
+    {"param": "OSC2 Mod.OSC Input Select", "label": "Input Sel", "widget": "switch"},
+    {"param": "OSC2 Mod.OSC Ring Carrier Selec", "label": "Ring Car", "widget": "switch"},
+    {"param": "OSC2 Mod.OSC Cross Carrier Sele", "label": "X Carrier", "widget": "switch"},
+    {"param": "OSC2 Mod.OSC Cross Modulation D", "label": "X Depth", "widget": "knob"},
+    {"param": "OSC2 Mod.OSC Cross Mod.Depth Mo", "label": "X EG", "widget": "knob", "overlay": "menu"},
+    {"param": "OSC2 Mod.OSC Cross Mod.Depth Mo", "nth": 2, "label": "X EG Int", "widget": "knob"},
+    {"param": "OSC2 Mod.OSC Cross Mod.Depth Mo", "nth": 3, "label": "X Src", "widget": "knob"},
+    {"param": "OSC2 Mod.OSC Cross Mod.Depth Mo", "nth": 4, "label": "X Int", "widget": "knob"},
+    {"param": "OSC2 Mod.OSC Sync Slave Wave Se", "label": "Slave Wv", "widget": "switch"},
+    {"param": "OSC2 Mod.OSC Sync Modulator Sha", "label": "Sync Shp", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "P.EG 1",
+   "key": 1,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "PITCH EG", "colour": "ffa3bcee", "width": 4}
+   ],
+   "controls": [
+    {"param": "Pitch EG Start Level", "label": "Start", "widget": "knob"},
+    {"param": "Pitch EG Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "Pitch EG Attack Level", "label": "Att Lvl", "widget": "fader"},
+    {"param": "Pitch EG Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "Pitch EG Break Point", "label": "Break", "widget": "fader"},
+    {"param": "Pitch EG Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "Pitch EG Release Time", "label": "Release", "widget": "fader"},
+    {"param": "Pitch EG Release Level", "label": "R.Level", "widget": "fader"},
+    {"param": "Pitch EG KBD TRK Level", "label": "Level", "widget": "fader"},
+    {"param": "Pitch EG KBD TRK Time", "label": "Time", "widget": "fader"},
+    {"param": "Pitch EG Velocity Control Level", "label": "Level", "widget": "fader"},
+    {"param": "Pitch EG Velocity Control Time", "label": "Time", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "P.EG 2",
+   "key": 1,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "BENDER", "colour": "ffddd5a3", "width": 4},
+    {"slot": 5, "text": "PORTAMENTO", "colour": "ffddd5a3", "width": 3},
+    {"slot": 8, "text": "SUB OSC / NOISE", "colour": "ff8ac0d0", "width": 4}
+   ],
+   "controls": [
+    {"param": "Pitch Bender Intensity (+X)", "label": "Int (+X)", "widget": "knob"},
+    {"param": "Pitch Bender Intensity (-X)", "label": "Int (-X)", "widget": "knob"},
+    {"param": "Pitch Bender Step (+X)", "label": "Step (+X)", "widget": "knob", "overlay": "menu"},
+    {"param": "Pitch Bender Step (-X)", "label": "Step (-X)", "widget": "knob", "overlay": "menu"},
+    {"param": "After Touch Bending", "label": "AT Bend", "widget": "knob"},
+    {"param": "Portamento Fingered Mode", "label": "Fingered", "widget": "switch"},
+    {"param": "Portamento Time", "label": "Time", "widget": "fader"},
+    {"param": "Portamento Time Velocity Contro", "label": "Vel Time", "widget": "knob"},
+    {"param": "Sub OSC Pitch Source", "label": "Pitch Src", "widget": "switch"},
+    {"param": "Sub OSC Relative Semi Tone", "label": "Semi", "widget": "knob"},
+    {"param": "Sub OSC Relative Fine Tune", "label": "Fine", "widget": "knob"},
+    {"param": "Sub OSC Wave Form", "label": "Wave", "widget": "switch"},
+    {"param": "Noise LPF Frequency", "label": "Nse LPF", "widget": "knob"},
+    {"param": "Noise LPF Frequency KBD TRK", "label": "LPF Kbd", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "MIXER",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OSC1 > 1", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 1, "text": "OSC1 > 2", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 2, "text": "OSC2 > 1", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 3, "text": "OSC2 > 2", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 4, "text": "SUB OSC > 1", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 5, "text": "SUB OSC > 2", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 6, "text": "NOISE > 1", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 7, "text": "NOISE > 2", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 8, "text": "FEEDBACK > 1", "colour": "ff8ac0d0", "width": 1},
+    {"slot": 9, "text": "FEEDBACK > 2", "colour": "ff8ac0d0", "width": 1}
+   ],
+   "controls": [
+    {"param": "OSC1 Mixer Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC1 Mixer Output2 Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC2 Mixer Output1 Level", "label": "Level", "widget": "fader"},
+    {"param": "OSC2 Mixer Output2 Level", "label": "Level", "widget": "fader"},
+    {"param": "Sub OSC Mixer Output1 Level", "label": "Level", "widget": "fader"},
+    {"param": "Sub OSC Mixer Output2 Level", "label": "Level", "widget": "fader"},
+    {"param": "Noise Mixer Output1 Level", "label": "Level", "widget": "fader"},
+    {"param": "Noise Mixer Output2 Level", "label": "Level", "widget": "fader"},
+    {"param": "Feedback Mixer Output1 Level", "label": "Level", "widget": "fader"},
+    {"param": "Feedback Mixer Output2 Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "SHAPE",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "OSC 1 WAVE SHAPE", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "OSC 2 WAVE SHAPE", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "OSC1 Wave Shape Input Gain", "label": "In Gain", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Input Offset", "label": "In Offset", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Feedback Level", "label": "Feedback", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Cross Loop Leve", "label": "X Loop", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Table Select", "label": "Table", "widget": "switch"},
+    {"param": "OSC1 Wave Shape", "label": "Shape", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Output Gain", "label": "Out Gain", "widget": "knob"},
+    {"param": "OSC1 Wave Shape Thru Gain", "label": "Thru", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Input Gain", "label": "In Gain", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Input Offset", "label": "In Offset", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Feedback Level", "label": "Feedback", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Cross Loop Leve", "label": "X Loop", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Table Select", "label": "Table", "widget": "switch"},
+    {"param": "OSC2 Wave Shape", "label": "Shape", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Output Gain", "label": "Out Gain", "widget": "knob"},
+    {"param": "OSC2 Wave Shape Thru Gain", "label": "Thru", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER 1",
+   "key": 2,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "ROUTING", "colour": "ffeeb47a", "width": 1}
+   ],
+   "controls": [
+    {"param": "Filter Routing", "label": "Routing", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "FILTER 2",
+   "key": 2,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "FILTER 1", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter 1 Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter 1 Input Trim", "label": "Trim", "widget": "knob"},
+    {"param": "Filter 1 Cutoff", "label": "Cutoff", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency KBD T", "label": "Lo Key", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency KBD T", "nth": 2, "label": "Hi Key", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency KBD T", "nth": 3, "label": "Lo Int", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency KBD T", "nth": 4, "label": "Hi Int", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency Mod.E", "label": "EG", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter 1 Cutoff Frequency Mod.E", "nth": 2, "label": "EG Int", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency Mod.L", "label": "LFO", "widget": "switch"},
+    {"param": "Filter 1 Cutoff Frequency Mod.L", "nth": 2, "label": "LFO Int", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency Mod.S", "label": "Mod Src", "widget": "knob"},
+    {"param": "Filter 1 Cutoff Frequency Mod.I", "label": "Mod Int", "widget": "knob"},
+    {"param": "Filter 1 Resonance", "label": "Reso", "widget": "knob"},
+    {"param": "Filter 1 Resonance Mod.Source", "label": "Reso Src", "widget": "knob"},
+    {"param": "Filter 1 Resonance Mod.Intensit", "label": "Reso Int", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER 3",
+   "key": 2,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "FILTER 2", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter 2 Filter Type", "label": "Flt Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter 2 Input Trim", "label": "In Trim", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency", "label": "Cutoff", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency KBD T", "label": "Lo Key", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency KBD T", "nth": 2, "label": "Hi Key", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency KBD T", "nth": 3, "label": "Lo Int", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency KBD T", "nth": 4, "label": "Hi Int", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency Mod.E", "label": "EG", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter 2 Cutoff Frequency Mod.E", "nth": 2, "label": "EG Int", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency Mod.L", "label": "LFO", "widget": "switch"},
+    {"param": "Filter 2 Cutoff Frequency Mod.L", "nth": 2, "label": "LFO Int", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency Mod.S", "label": "Mod Src", "widget": "knob"},
+    {"param": "Filter 2 Cutoff Frequency Mod.I", "label": "Mod Int", "widget": "knob"},
+    {"param": "Filter 2 Resonance", "label": "Resonance", "widget": "knob"},
+    {"param": "Filter 2 Resonance Mod.Source", "label": "Reso Src", "widget": "knob"},
+    {"param": "Filter 2 Resonance Mod.Intensit", "label": "Reso Int", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "AMP",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "AMP 1", "colour": "ffe6d582", "width": 4},
+    {"slot": 4, "text": "AMP 2", "colour": "ffe6d582", "width": 4},
+    {"slot": 8, "text": "AMP EG", "colour": "ffe6d582", "width": 4}
+   ],
+   "controls": [
+    {"param": "Amp 1 Amplitude", "label": "Amplitude", "widget": "fader"},
+    {"param": "Amp 1 Amplitude KBD TRK Low Key", "label": "Lo Key", "widget": "knob"},
+    {"param": "Amp 1 Amplitude KBD TRK High Ke", "label": "Hi Key", "widget": "knob"},
+    {"param": "Amp 1 Amplitude Mod.EG", "label": "Amp EG", "widget": "knob", "overlay": "menu"},
+    {"param": "Amp 2 Amplitude", "label": "Amplitude", "widget": "fader"},
+    {"param": "Amp 2 Amplitude KBD TRK Low Key", "label": "Lo Key", "widget": "knob"},
+    {"param": "Amp 2 Amplitude KBD TRK High Ke", "label": "Hi Key", "widget": "knob"},
+    {"param": "Amp 2 Amplitude Mod.EG", "label": "Amp EG", "widget": "knob", "overlay": "menu"},
+    {"param": "Amp EG Start Level", "label": "Start", "widget": "knob"},
+    {"param": "Amp EG Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "Amp EG Attack Level", "label": "A.Level", "widget": "fader"},
+    {"param": "Amp EG Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "Amp EG Break Point", "label": "Break", "widget": "fader"},
+    {"param": "Amp EG Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "Amp EG Sustain Level", "label": "Sustain", "widget": "fader"},
+    {"param": "Amp EG Release Time", "label": "Release", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "EG 1-2",
+   "key": 3,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "EG1", "colour": "ffcda3dd", "width": 4},
+    {"slot": 8, "text": "EG2", "colour": "ffcda3dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "EG1 Start Level", "label": "Start", "widget": "knob"},
+    {"param": "EG1 Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "EG1 Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "EG1 Break Point", "label": "Break", "widget": "fader"},
+    {"param": "EG1 Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "EG1 Sustain Level", "label": "Sustain", "widget": "fader"},
+    {"param": "EG1 Release Time", "label": "Release", "widget": "fader"},
+    {"param": "EG1 Release Level", "label": "R.Level", "widget": "fader"},
+    {"param": "EG2 Start Level", "label": "Start", "widget": "knob"},
+    {"param": "EG2 Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "EG2 Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "EG2 Break Point", "label": "Break", "widget": "fader"},
+    {"param": "EG2 Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "EG2 Sustain Level", "label": "Sustain", "widget": "fader"},
+    {"param": "EG2 Release Time", "label": "Release", "widget": "fader"},
+    {"param": "EG2 Release Level", "label": "R.Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "EG 3-4",
+   "key": 3,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "EG3", "colour": "ffcda3dd", "width": 4},
+    {"slot": 8, "text": "EG4", "colour": "ffcda3dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "EG3 Start Level", "label": "Start", "widget": "knob"},
+    {"param": "EG3 Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "EG3 Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "EG3 Break Point", "label": "Break", "widget": "fader"},
+    {"param": "EG3 Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "EG3 Sustain Level", "label": "Sustain", "widget": "fader"},
+    {"param": "EG3 Release Time", "label": "Release", "widget": "fader"},
+    {"param": "EG3 Release Level", "label": "R.Level", "widget": "fader"},
+    {"param": "EG4 Start Level", "label": "Start", "widget": "knob"},
+    {"param": "EG4 Attack Time", "label": "Attack", "widget": "fader"},
+    {"param": "EG4 Decay Time", "label": "Decay", "widget": "fader"},
+    {"param": "EG4 Break Point", "label": "Break", "widget": "fader"},
+    {"param": "EG4 Slope Time", "label": "Slope", "widget": "fader"},
+    {"param": "EG4 Sustain Level", "label": "Sustain", "widget": "fader"},
+    {"param": "EG4 Release Time", "label": "Release", "widget": "fader"},
+    {"param": "EG4 Release Level", "label": "R.Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "LFO 1",
+   "key": 3,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "LFO1", "colour": "ffddb4e6", "width": 4},
+    {"slot": 8, "text": "LFO2", "colour": "ffddb4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "LFO1 Wave Form", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO1 Key Sync SW", "label": "Key Sync", "widget": "switch"},
+    {"param": "LFO1 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "LFO1 Frequency", "label": "Freq", "widget": "knob"},
+    {"param": "LFO1 Offset", "label": "Offset", "widget": "knob"},
+    {"param": "LFO1 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO1 Fade In", "label": "Fade In", "widget": "knob"},
+    "empty",
+    {"param": "LFO2 Wave Form", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO2 Key Sync SW", "label": "Key Sync", "widget": "switch"},
+    {"param": "LFO2 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "LFO2 Frequency", "label": "Freq", "widget": "knob"},
+    {"param": "LFO2 Offset", "label": "Offset", "widget": "knob"},
+    {"param": "LFO2 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO2 Fade In", "label": "Fade In", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "LFO 2",
+   "key": 3,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "LFO3", "colour": "ffddb4e6", "width": 4},
+    {"slot": 8, "text": "LFO4", "colour": "ffddb4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "LFO3 Wave Form", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO3 Key Sync SW", "label": "Key Sync", "widget": "switch"},
+    {"param": "LFO3 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "LFO3 Frequency", "label": "Freq", "widget": "knob"},
+    {"param": "LFO3 Offset", "label": "Offset", "widget": "knob"},
+    {"param": "LFO3 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO3 Fade In", "label": "Fade In", "widget": "knob"},
+    "empty",
+    {"param": "LFO4 Wave Form", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO4 Key Sync SW", "label": "Key Sync", "widget": "switch"},
+    {"param": "LFO4 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "LFO4 Frequency", "label": "Freq", "widget": "knob"},
+    {"param": "LFO4 Offset", "label": "Offset", "widget": "knob"},
+    {"param": "LFO4 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "LFO4 Fade In", "label": "Fade In", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "EFFECT 1",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "DISTORTION", "colour": "ffc4b4e6", "width": 4},
+    {"slot": 4, "text": "WAH", "colour": "ffc4b4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "Distortion Gain", "label": "Gain", "widget": "knob"},
+    {"param": "Distortion Tone", "label": "Tone", "widget": "knob"},
+    {"param": "Distortion Level", "label": "Level", "widget": "fader"},
+    {"param": "Distortion Effect Balance", "label": "Balance", "widget": "knob"},
+    {"param": "Wah Resonance", "label": "Resonance", "widget": "knob"},
+    {"param": "Wah Low Frequency", "label": "Low Freq", "widget": "knob"},
+    {"param": "Wah High Frequency", "label": "High Freq", "widget": "knob"},
+    {"param": "Wah Sweep Direction", "label": "Sweep Dir", "widget": "switch"},
+    {"param": "Wah Level", "label": "Level", "widget": "fader"},
+    {"param": "Wah Effect Balance", "label": "Balance", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "EFFECT 2",
+   "key": 4,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "CHORUS / FLANGER", "colour": "ffc4b4e6", "width": 4},
+    {"slot": 5, "text": "SELECT", "colour": "ffc4b4e6", "width": 1},
+    {"slot": 8, "text": "DELAY", "colour": "ffc4b4e6", "width": 4},
+    {"slot": 12, "text": "REVERB", "colour": "ffc4b4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "Chorus/Flanger Delay Time", "label": "Delay Tm", "widget": "knob"},
+    {"param": "Chorus/Flanger Feedback", "label": "Feedback", "widget": "knob"},
+    {"param": "Chorus/Flanger LFO Select", "label": "LFO Sel", "widget": "switch"},
+    {"param": "Chorus/Flanger Depth", "label": "Depth", "widget": "knob"},
+    {"param": "Chorus/Flanger Effect Balance", "label": "Balance", "widget": "knob"},
+    {"param": "Delay/Reverb Select", "label": "Select", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Delay Time", "label": "Time", "widget": "fader"},
+    {"param": "Delay Feedback", "label": "Feedback", "widget": "knob"},
+    {"param": "Delay High Dump", "label": "High Dump", "widget": "knob"},
+    {"param": "Delay Effect Balance", "label": "Balance", "widget": "knob"},
+    {"param": "Reverb Pre Delay", "label": "Pre Delay", "widget": "knob"},
+    {"param": "Reverb Time", "label": "Time", "widget": "fader"},
+    {"param": "Reverb High Dump", "label": "High Dump", "widget": "knob"},
+    {"param": "Reverb Effect Balance", "label": "Balance", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "EFFECT 3",
+   "key": 4,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "EQ", "colour": "ffc4b4e6", "width": 4},
+    {"slot": 6, "text": "OUTPUT", "colour": "ffc4b4e6", "width": 2}
+   ],
+   "controls": [
+    {"param": "2 Band PEQ High Freq", "label": "High Freq", "widget": "knob"},
+    {"param": "2 Band PEQ High Q", "label": "High Q", "widget": "knob"},
+    {"param": "2 Band PEQ High Gain", "label": "High Gain", "widget": "knob"},
+    {"param": "2 Band PEQ Low Freq", "label": "Low Freq", "widget": "knob"},
+    {"param": "2 Band PEQ Low Q", "label": "Low Q", "widget": "knob"},
+    {"param": "2 Band PEQ Low Gain", "label": "Low Gain", "widget": "knob"},
+    {"param": "Output Panpot", "label": "Pan", "widget": "knob"},
+    {"param": "Prog Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PLAY",
+   "key": 5,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "WHEELS", "colour": "ffddd5a3", "width": 3},
+    {"slot": 4, "text": "RIBBON", "colour": "ffddd5a3", "width": 2},
+    {"slot": 6, "text": "PEDAL & TOUCH", "colour": "ffddd5a3", "width": 2}
+   ],
+   "controls": [
+    {"param": "Mod Wheel", "label": "Wheel 2", "widget": "knob"},
+    {"param": "Wheel 3 Up (CC#2)", "label": "W3 Up", "widget": "knob"},
+    {"param": "Wheel 3 Down (CC#3)", "label": "W3 Down", "widget": "knob"},
+    "empty",
+    {"param": "Ribbon X (CC#16)", "label": "X", "widget": "knob"},
+    {"param": "Ribbon Z (CC#17)", "label": "Z", "widget": "knob"},
+    {"param": "Foot Pedal (CC#18)", "label": "Pedal", "widget": "knob"},
+    {"param": "Aftertouch", "label": "Pressure", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KNOBS",
+   "key": 5,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "PERFORMANCE", "colour": "ffb4dde6", "width": 4}
+   ],
+   "controls": [
+    {"param": "PE1 SW", "label": "PE1 SW", "widget": "switch"},
+    {"param": "PE2 SW", "label": "PE2 SW", "widget": "switch"},
+    {"param": "PE3 SW", "label": "PE3 SW", "widget": "switch"},
+    {"param": "PE4 SW", "label": "PE4 SW", "widget": "switch"},
+    {"param": "PE Nob1 Value", "label": "Knob 1", "widget": "knob"},
+    {"param": "PE Nob2 Value", "label": "Knob 2", "widget": "knob"},
+    {"param": "PE Nob3 Value", "label": "Knob 3", "widget": "knob"},
+    {"param": "PE Nob4 Value", "label": "Knob 4", "widget": "knob"},
+    {"param": "PE Nob5 Value", "label": "Knob 5", "widget": "knob"},
+    {"param": "Portamento SW", "label": "Porta SW", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "ARP",
+   "key": 5,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "ARPEGGIATOR", "colour": "ffe6b4c4", "width": 4},
+    {"slot": 8, "text": "PATTERN", "colour": "ffe6b4c4", "width": 4},
+    {"slot": 14, "text": "SCAN ZONE", "colour": "ffddd5a3", "width": 2}
+   ],
+   "controls": [
+    {"param": "Arpeggiator", "label": "Arp", "widget": "switch"},
+    {"param": "Arp Pattern", "label": "Pattern", "widget": "knob", "overlay": "menu"},
+    {"param": "Arp Octave", "label": "Octave", "widget": "knob"},
+    {"param": "Arp Latch", "label": "Latch", "widget": "switch"},
+    {"param": "Arp Key Sync", "label": "Key Sync", "widget": "switch"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "Arp Resolution", "label": "Reso", "widget": "knob", "overlay": "menu"},
+    {"param": "Arp Sort", "label": "Sort", "widget": "switch"},
+    {"param": "Arp Velocity", "label": "Velocity", "widget": "knob"},
+    {"param": "Arp Gate", "label": "Gate", "widget": "knob"},
+    {"param": "Arp Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Arp Octave Motion", "label": "Oct Move", "widget": "knob", "overlay": "menu"},
+    {"param": "Arp Scan Bottom", "label": "Bottom", "widget": "knob"},
+    {"param": "Arp Scan Top", "label": "Top", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "COMMON",
+   "key": 5,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "COMMON", "colour": "ffe6b4c4", "width": 4}
+   ],
+   "controls": [
+    {"param": "Program Category", "label": "Category", "widget": "knob", "overlay": "menu"},
+    {"param": "User Category", "label": "User Cat", "widget": "knob", "overlay": "menu"},
+    {"param": "Oscillator Mode", "label": "Osc Mode", "widget": "knob"},
+    {"param": "Hold", "label": "Hold", "widget": "switch"},
+    {"param": "Key Priority", "label": "Priority", "widget": "switch"},
+    {"param": "Trigger Mode / Retrigger Veloci", "label": "Trigger", "widget": "knob", "overlay": "menu"},
+    {"param": "Threshold Velocity", "label": "Thr Vel", "widget": "knob"},
+    {"param": "Above/Below", "label": "Abv/Blw", "widget": "switch"},
+    {"param": "Scale Key", "label": "Key", "widget": "knob", "overlay": "menu"},
+    {"param": "Scale Type", "label": "Scale", "widget": "knob", "overlay": "menu"},
+    {"param": "Random Pitch Intensity", "label": "Random", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 5,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4},
+    {"slot": 9, "text": "PLAY", "colour": "ffe6b4c4", "width": 2},
+    {"slot": 12, "text": "EFFECTS", "colour": "ffc4b4e6", "width": 3}
+   ],
+   "controls": [
+    {"param": "Master Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "Voices", "label": "Voices", "widget": "knob"},
+    {"param": "Same Note", "label": "Same Note", "widget": "switch"},
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Arithmetic", "label": "Maths", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
+    {"param": "Tails", "label": "Tails", "widget": "switch"},
+    {"param": "Amp Start", "label": "Amp Start", "widget": "switch"},
+    {"param": "Poly Mode", "label": "Mode", "widget": "switch"},
+    {"param": "Env Trigger", "label": "Trigger", "widget": "switch"},
+    "empty",
+    {"param": "Effects Bypass", "label": "Effects", "widget": "switch"},
+    {"param": "Global Delay", "label": "Delay", "widget": "switch"},
+    {"param": "Global Reverb", "label": "Reverb", "widget": "switch"}
+   ]
+  }
+ ]
+}

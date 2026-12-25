@@ -569,7 +569,9 @@ static void * a101_create(const tSynthLibPluginDesc * desc) {
     if (s == NULL) {
         return NULL;
     }
+#ifndef SYNTHLIB_NO_EDITOR
     synthlib_panel_ui_prefs_init("101Alike");
+#endif
 
     for (int id = 0; id < kParamCount; id++) {
         atomic_store(&s->value[id], gOpening[id].defaultNormalized);
@@ -1243,6 +1245,7 @@ static void find_presets(t101 * s) {    // notes §7: the presets a restored sta
 static void a101_set_state(void * inst, const void * data, size_t len) {
     t101 * s = (t101 *)inst;
 
+    atomic_store(&s->recall, 0);   // a program change still waiting would land on this sound
     mseqp_set_state(&s->sp, A101_STATE_MAGIC, data, len);
     find_presets(s);
 }
@@ -1422,12 +1425,13 @@ static const tSynthLibPage    kPages[]           = {
 #define TAB_Y            (58.0)
 #define PAGE_Y           (90.0)
 
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC has its own screen
 #if defined (_WIN32)
-#define FONT_PATH        alike_font_path()
+#define FONT_PATH    alike_font_path()
 #elif defined (__linux__)
-#define FONT_PATH        alike_font_path()
+#define FONT_PATH    alike_font_path()
 #else
-#define FONT_PATH        "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
 
 static void a101_update_tick(void) {
@@ -1663,6 +1667,7 @@ static void * a101_create_view(const tSynthLibPluginDesc * desc, void * inst, do
     (void)desc;
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
+#endif // SYNTHLIB_NO_EDITOR
 
 // ---- The plug-in ------------------------------------------------------------------------------------------------
 
@@ -1715,7 +1720,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .paramText      = a101_param_text,
         .getState       = a101_get_state,
         .setState       = a101_set_state,
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC
         .createView     = a101_create_view,
+#endif
     }
 };
 

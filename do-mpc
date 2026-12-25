@@ -7,7 +7,7 @@
 #
 # tools/do-mpc builds one, from the product's do-plugin; the table below is the only place a product's MPC build
 # differs from its desktop one. A failed build does not stop the others; the summary names it and the script exits
-# non-zero. Not built for the MPC: ModAlike (G2AlikeMaths not yet built for ARM Linux) and UltraAlike. OneShot's
+# non-zero. The 808 and 909 play renders of their circuits only (ALIKE_SETS_ONLY; x8Engine notes §9). OneShot's
 # programs are the samples in "AllAlike Samples/OneShot" on the MPC's drive (./mpc-install <address> samples).
 
 cd ${0:a:h}
@@ -21,8 +21,16 @@ FLAGS=(
     ProphAlike  "-DALIKE_ANTIALIAS_DEFAULT=0.0 -DALIKE_HEADROOM_DEFAULT=1.0"
     OneShot     ""
     UltraAlike  "-DALIKE_HEADROOM_DEFAULT=1.0 -DSAMPLER_RESAMPLE_HALF=8"
+    ModAlike    "-DMA_ECONOMY_DEFAULT=1.0"
+    Z1Alike     "-DALIKE_ANTIALIAS_DEFAULT=0.0 -DALIKE_HEADROOM_DEFAULT=1.0"
+    VoyAlike    "-DVY_NO_EDITOR -DVY_DEFAULT_OVERSAMPLE=0 -DALIKE_HEADROOM_DEFAULT=(6.0/7.0)"
+    PpgAlike    "-DSYNTHLIB_HEADROOM_DEFAULT=7"
+    101Alike    "-DSYNTHLIB_HEADROOM_DEFAULT=7"
+    303Alike    "-DSYNTHLIB_HEADROOM_DEFAULT=7"
+    808Alike    "-DALIKE_SETS_ONLY=1 -DSYNTHLIB_HEADROOM_DEFAULT=6"
+    909Alike    "-DALIKE_SETS_ONLY=1 -DSYNTHLIB_HEADROOM_DEFAULT=6"
 )
-ALL=(TiAlike Pulse2Alike Sn2Alike Nl3Alike ProphAlike OneShot UltraAlike)
+ALL=(TiAlike Pulse2Alike Sn2Alike Nl3Alike ProphAlike OneShot UltraAlike ModAlike Z1Alike VoyAlike PpgAlike 101Alike 303Alike 808Alike 909Alike)
 PRODUCTS=(${@:-$ALL})
 FAILED=()
 

@@ -263,8 +263,10 @@ static void nl3_set_state(void * inst, const void * data, size_t len) {
     if ((data == NULL) || (len < STATE_LENGTH) || (memcmp(d, STATE_MAGIC, 4) != 0)) {
         return;
     }
-    atomic_store(&t->startPreset, false);   // a project's sound, not 1:1
-    atomic_store(&t->clearEffects, true);   // notes §15
+    atomic_store(&t->startPreset, false); // a project's sound, not 1:1
+    atomic_store(&t->wantPreset, 0);      // nor a program change still waiting for its fade, which would land on this sound
+    synthlib_swap_fade_end(&t->fade);
+    atomic_store(&t->clearEffects, true); // notes §15
     d                                   += 4;
     memcpy(t->soundName, d, NL3_SINGLE_NAME_LENGTH + 1);
     t->soundName[NL3_SINGLE_NAME_LENGTH] = '\0';

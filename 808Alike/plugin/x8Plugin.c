@@ -618,6 +618,7 @@ static void x8_set_state(void * inst, const void * data, size_t len) {
     tX8Synth * s = (tX8Synth *)inst;
     double     now[kParamCount];
 
+    atomic_store(&s->recall, 0);   // a program change still waiting would land on this sound
     dsq_set_state(&s->seq, data, len);
 
     for (int i = 0; i < kParamCount; i++) {    // in already: the wrapper puts them back first
@@ -840,7 +841,9 @@ static const tSynthLibPluginDesc gDescriptor             = {
         .paramText      = x8_param_text,
         .getState       = x8_get_state,
         .setState       = x8_set_state,
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC
         .createView     = x8_editor_create_view,
+#endif
     }
 };
 

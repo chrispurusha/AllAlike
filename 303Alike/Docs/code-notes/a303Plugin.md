@@ -24,6 +24,8 @@ One voice, last-note priority, as the TB-303 is played from a keyboard or a sequ
 - A key pressed while another is held SLIDES to it: the gate stays high and the CV goes through the slide's RC
   (tb303Circuit.md §1). This is how a slide is played from MIDI: overlap the notes.
 - Releasing the newest key while an older one is still held slides back to the older one.
+- Keys struck at the same sample (a chord) are one new note, the last of them: there is nothing sounding to slide from (`fresh`; until
+  2026-12-25 the second slid from a gate the circuit had never seen rise, and nothing sounded).
 - A key pressed right after the gate fell drops the gate for 0.5 ms first, so two notes that only touch still start
   the envelopes again.
 - Velocity 100 or more plays the note ACCENTED (`accentOn`); the Accent knob sets how much. 100 is this plug-in's

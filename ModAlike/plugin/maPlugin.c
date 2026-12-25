@@ -59,6 +59,10 @@
 static const uint8_t gProcessorUid[16]  = {0x28, 0x57, 0x73, 0x81, 0xCC, 0x0B, 0x44, 0x49, 0xB4, 0x87, 0xD2, 0xF3, 0x1A, 0x79, 0xCA, 0x9D};
 static const uint8_t gControllerUid[16] = {0x94, 0x64, 0x07, 0x81, 0x4B, 0x91, 0x4A, 0x50, 0xB8, 0x7D, 0x8C, 0xDC, 0xB0, 0x46, 0x59, 0x42};
 
+#ifndef MA_ECONOMY_DEFAULT      // the MPC build: the host's rate, a third of the work (AllAlike do-mpc)
+#define MA_ECONOMY_DEFAULT    (0.0)
+#endif
+
 // ---- Parameters - ids are saved in projects and never change -------------------------------------------------
 
 enum {
@@ -101,24 +105,24 @@ enum {
 
 // Defaults are the modules' own
 static const tSynthLibParam   gParams[kParamCount] = {
-    {kEffect,          "Effect",           "Effect",     eSynthLibUnitIndexed,    0.0,   2.0,         0.5,   2, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},   // the Chorus
-    {kPhaserType,      "Phaser Type",      "Type",       eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kPhaserRate,      "Phaser Rate",      "Rate",       eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),    127, SYNTHLIB_MIDI_NONE,                   0},
-    {kPhaserFeedback,  "Phaser Feedback",  "FB",         eSynthLibUnitGeneric,    0.0, 127.0, DIAL(0),     127, SYNTHLIB_MIDI_NONE,                   0},
-    {kChorusDetune,    "Chorus Detune",    "Detune",     eSynthLibUnitGeneric,    0.0, 127.0, DIAL(50),    127, SYNTHLIB_MIDI_NONE,                   0},
-    {kChorusAmount,    "Chorus Amount",    "Amount",     eSynthLibUnitGeneric,    0.0, 127.0, DIAL(127),   127, SYNTHLIB_MIDI_NONE,                   0},
-    {kFlangerRate,     "Flanger Rate",     "Rate",       eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),    127, SYNTHLIB_MIDI_NONE,                   0},
-    {kFlangerRange,    "Flanger Range",    "Range",      eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),    127, SYNTHLIB_MIDI_NONE,                   0},
-    {kFlangerFeedback, "Flanger Feedback", "Feedback",   eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),    127, SYNTHLIB_MIDI_NONE,                   0},
-    {kOutput,          "Output",           "Output",     eSynthLibUnitDecibels, -24.0,  12.0, 24.0 / 36.0,   0, SYNTHLIB_MIDI_NONE,                   0},
-    {kStereo,          "Stereo",           "Stereo",     eSynthLibUnitIndexed,    0.0,   2.0,         0.0,   2, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kOffset,          "LFO Offset",       "Offset",     eSynthLibUnitGeneric,    0.0, 180.0,         0.5, 180, SYNTHLIB_MIDI_NONE,                   0},
-    {kChorusInput,     "Chorus Input",     "Input",      eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kMix,             "Mix",              "Mix",        eSynthLibUnitPercent,    0.0, 100.0,         1.0, 100, SYNTHLIB_MIDI_NONE,                   0},
-    {kEconomy,         "Engine Rate",      "Rate",       eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kFixedPoint,      "Maths",            "Maths",      eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kOutputStage,     "Output Stage",     "Stage",      eSynthLibUnitIndexed,    0.0,   1.0,         0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
-    {kAntiAlias,       "Anti-alias",       "Anti-alias", eSynthLibUnitIndexed,    0.0,   1.0,         1.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kEffect,          "Effect",           "Effect",     eSynthLibUnitIndexed,    0.0,   2.0,                0.5,   2, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST}, // the Chorus
+    {kPhaserType,      "Phaser Type",      "Type",       eSynthLibUnitIndexed,    0.0,   1.0,                0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kPhaserRate,      "Phaser Rate",      "Rate",       eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),           127, SYNTHLIB_MIDI_NONE,                   0},
+    {kPhaserFeedback,  "Phaser Feedback",  "FB",         eSynthLibUnitGeneric,    0.0, 127.0, DIAL(0),            127, SYNTHLIB_MIDI_NONE,                   0},
+    {kChorusDetune,    "Chorus Detune",    "Detune",     eSynthLibUnitGeneric,    0.0, 127.0, DIAL(50),           127, SYNTHLIB_MIDI_NONE,                   0},
+    {kChorusAmount,    "Chorus Amount",    "Amount",     eSynthLibUnitGeneric,    0.0, 127.0, DIAL(127),          127, SYNTHLIB_MIDI_NONE,                   0},
+    {kFlangerRate,     "Flanger Rate",     "Rate",       eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),           127, SYNTHLIB_MIDI_NONE,                   0},
+    {kFlangerRange,    "Flanger Range",    "Range",      eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),           127, SYNTHLIB_MIDI_NONE,                   0},
+    {kFlangerFeedback, "Flanger Feedback", "Feedback",   eSynthLibUnitGeneric,    0.0, 127.0, DIAL(64),           127, SYNTHLIB_MIDI_NONE,                   0},
+    {kOutput,          "Output",           "Output",     eSynthLibUnitDecibels, -24.0,  12.0,        24.0 / 36.0,   0, SYNTHLIB_MIDI_NONE,                   0},
+    {kStereo,          "Stereo",           "Stereo",     eSynthLibUnitIndexed,    0.0,   2.0,                0.0,   2, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kOffset,          "LFO Offset",       "Offset",     eSynthLibUnitGeneric,    0.0, 180.0,                0.5, 180, SYNTHLIB_MIDI_NONE,                   0},
+    {kChorusInput,     "Chorus Input",     "Input",      eSynthLibUnitIndexed,    0.0,   1.0,                0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kMix,             "Mix",              "Mix",        eSynthLibUnitPercent,    0.0, 100.0,                1.0, 100, SYNTHLIB_MIDI_NONE,                   0},
+    {kEconomy,         "Engine Rate",      "Rate",       eSynthLibUnitIndexed,    0.0,   1.0, MA_ECONOMY_DEFAULT,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kFixedPoint,      "Maths",            "Maths",      eSynthLibUnitIndexed,    0.0,   1.0,                0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kOutputStage,     "Output Stage",     "Stage",      eSynthLibUnitIndexed,    0.0,   1.0,                0.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
+    {kAntiAlias,       "Anti-alias",       "Anti-alias", eSynthLibUnitIndexed,    0.0,   1.0,                1.0,   1, SYNTHLIB_MIDI_NONE, SYNTHLIB_PARAM_LIST},
 };
 
 static const char *           kEffectName[eEffectCount] = {"Phaser", "Chorus", "Flanger"};
@@ -451,7 +455,9 @@ static void apply_pending(tModAlike * m) {
 static void * apply_worker(void * arg) {
     tModAlike * m = (tModAlike *)arg;
 
+#if defined (__APPLE__) || !defined (SYNTHLIB_NO_EDITOR)   // the Linux desktop build has its own, tools/linux/alikeLinux.h
     pthread_setname_np("ModAlike apply");
+#endif
 
     while (!atomic_load(&m->applyStop)) {
         apply_pending(m);
@@ -471,7 +477,9 @@ static void * ma_create(const tSynthLibPluginDesc * desc) {
     if (m == NULL) {
         return NULL;
     }
+#ifndef SYNTHLIB_NO_EDITOR
     synthlib_panel_ui_prefs_init("ModAlike");   // the dial mode, before the panel opens
+#endif
 
     m->engine = g2am_create(&config);
 
@@ -486,6 +494,7 @@ static void * ma_create(const tSynthLibPluginDesc * desc) {
     }
 
     pthread_mutex_lock(&m->lock);
+    check(m, g2am_set_economy(m->engine, list_of(m, kEconomy, 2)), "economy");   // the MPC build starts with it on
     build(m, effect_of(m));
     g2am_commit(m->engine);
     apply_output_stage(m);   // the library's default is on; ModAlike's is off
@@ -723,12 +732,13 @@ static void ma_set_state(void * inst, const void * data, size_t len) {
 #define MA_CANVAS_W    (780.0)
 #define MA_CANVAS_H    (320.0)   // the title and two rows of controls
 
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC has its own screen
 #if defined (_WIN32)
-#define FONT_PATH      alike_font_path()     // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#define FONT_PATH    alike_font_path()       // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #elif defined (__linux__)
-#define FONT_PATH      alike_font_path()     // tools/linux/alikeLinux.c: Arial, or Liberation Sans
+#define FONT_PATH    alike_font_path()       // tools/linux/alikeLinux.c: Arial, or Liberation Sans
 #else
-#define FONT_PATH      "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
 
 static void ma_update_tick(void) {
@@ -775,6 +785,7 @@ static void * ma_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
     (void)desc;
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
+#endif // SYNTHLIB_NO_EDITOR
 
 // ---- The plug-in ------------------------------------------------------------------------------------------------
 
@@ -824,7 +835,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .paramText      = ma_param_text,
         .getState       = ma_get_state,
         .setState       = ma_set_state,
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC
         .createView     = ma_create_view,
+#endif
     }
 };
 

@@ -52,6 +52,10 @@ put back. If the settings match none of your presets, the name is blank.
 From 1.2.4, a MIDI program change picks a sound in Cubase too, which did not pass them on to a VST3 before. A sound loaded
 by a program change also stays loaded there: Cubase could put some of the old sound's settings back.
 
+From 1.2.5, opening a project or putting a sound back cannot be undone by a program change still waiting its turn: until then the
+program's preset could land on top of the restored sound, and TiAlike could stay silent. 303Alike plays keys struck at exactly
+the same moment, which were silent.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with

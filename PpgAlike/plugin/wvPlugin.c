@@ -27,6 +27,7 @@
 #include "synthlibHeadroom.h"
 #include "synthlibKeyRing.h"
 #include "synthlibPlugin.h"
+#include "synthlibPluginFiles.h"
 #include "synthlibSwapFade.h"
 #include "wvPlugin.h"
 #include "wvFactory.h"
@@ -164,7 +165,17 @@ static void open_saved_rom(void) {   // the first instance looks for the one cho
         const char * path = getenv("PPGALIKE_ROM");   // the tools', which leave the preferences alone
 
         gRomTried = true;
+#ifndef SYNTHLIB_NO_EDITOR
         path      = (path != NULL) ? path : prefs_get_string_from(PRODUCT, "rom", "");
+#else // the MPC: put on its drive, in the folder the other plug-ins' banks go in. notes §2
+        char         onDrive[1024];
+
+        if ((path == NULL) && (  synthlib_plugin_user_file((const void *)take_rom, 4, "AllAlike Presets", "PpgAlike.bin", onDrive, sizeof(onDrive))
+                              || synthlib_plugin_user_file((const void *)take_rom, 4, "AllAlike Presets", "PpgAlike.rom", onDrive, sizeof(onDrive)))) {
+            path = onDrive;
+        }
+        path      = (path != NULL) ? path : "";
+#endif
 
         if (path[0] != '\0') {
             (void)take_rom(path, &why);
@@ -179,9 +190,11 @@ bool wv_choose_rom(const char * path, const char ** why) {
 
     pthread_mutex_unlock(&gRomLock);
 
+#ifndef SYNTHLIB_NO_EDITOR
     if (ok) {
         prefs_set_string_in(PRODUCT, "rom", path);
     }
+#endif
     return ok;
 }
 
@@ -659,6 +672,16 @@ static double get_param(void * inst, uint32_t id) {
     return (id < kParamCount) ? atomic_load(&((tWv *)inst)->values[id]) : 0.0;
 }
 
+// The host putting a sound back: a program change still waiting for its fade would land on it
+static void set_state(void * inst, const void * data, size_t len) {
+    tWv * s = (tWv *)inst;
+
+    (void)data;
+    (void)len;
+    atomic_store(&s->recall, 0);
+    synthlib_swap_fade_end(&s->fade);
+}
+
 static void recall_param(void * inst, uint32_t id, double normalized) {
     tWv * s = (tWv *)inst;
 
@@ -809,7 +832,10 @@ static const tSynthLibPluginDesc gDescriptor        = {
         .setParam       = set_param,
         .getParam       = get_param,
         .paramText      = param_text,
+        .setState       = set_state,
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC
         .createView     = wv_editor_create_view,
+#endif
     }
 };
 

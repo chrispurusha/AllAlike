@@ -1,0 +1,265 @@
+{
+ "kit": {
+  "accent": "ffd8a060"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "OSC 1",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OSC 1", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 4, "text": "OSC 2", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "OSC 3", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 14, "text": "SYNC / FM", "colour": "ff8ab4e6", "width": 2}
+   ],
+   "controls": [
+    {"param": "Osc 1 Wave", "label": "Wave", "widget": "knob"},
+    {"param": "Osc 1 Semitone", "label": "Semi", "widget": "knob"},
+    {"param": "Osc 1 Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Osc 1 Level", "label": "Level", "widget": "fader"},
+    {"param": "Osc 2 Wave", "label": "Wave", "widget": "knob"},
+    {"param": "Osc 2 Semitone", "label": "Semi", "widget": "knob"},
+    {"param": "Osc 2 Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Osc 2 Level", "label": "Level", "widget": "fader"},
+    {"param": "Osc 3 Wave", "label": "Wave", "widget": "knob"},
+    {"param": "Osc 3 Semitone", "label": "Semi", "widget": "knob"},
+    {"param": "Osc 3 Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Osc 3 Keytrack", "label": "Keytrk", "widget": "switch"},
+    {"param": "Osc 3 Freq Range", "label": "Range", "widget": "switch"},
+    {"param": "Osc 3 Level", "label": "Level", "widget": "fader"},
+    {"param": "1-2 Sync", "label": "1-2 Sync", "widget": "switch"},
+    {"param": "3-1 FM", "label": "3-1 FM", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "OSC 2",
+   "key": 0,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "MIXER", "colour": "ffb4b4d5", "width": 2},
+    {"slot": 4, "text": "GLIDE", "colour": "ffb4b4d5", "width": 3}
+   ],
+   "controls": [
+    {"param": "External Level", "label": "Ext", "widget": "knob"},
+    {"param": "Noise Level", "label": "Noise", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "Glide", "label": "Glide", "widget": "switch"},
+    {"param": "Glide Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Glide Rate", "label": "Rate", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffeeb47a", "width": 4},
+    {"slot": 8, "text": "MODULATION", "colour": "ffeeb47a", "width": 2}
+   ],
+   "controls": [
+    {"param": "Filter Mode", "label": "Mode", "widget": "switch"},
+    {"param": "Cutoff", "label": "Cutoff", "widget": "knob"},
+    {"param": "Filter Spacing", "label": "Spacing", "widget": "knob"},
+    {"param": "Resonance", "label": "Reso", "widget": "knob"},
+    {"param": "Filter A Poles", "label": "Poles A", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter B Poles", "label": "Poles B", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter Output", "label": "Output", "widget": "switch"},
+    "empty",
+    {"param": "Filter Env Amount", "label": "Env", "widget": "knob"},
+    {"param": "Filter Keytrack", "label": "Keytrk", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "AMP",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "AMP", "colour": "ffe6d582", "width": 1},
+    {"slot": 1, "text": "MASTER", "colour": "ffb4d5ac", "width": 1}
+   ],
+   "controls": [
+    {"param": "Volume", "label": "Volume", "widget": "fader"},
+    {"param": "Master Volume", "label": "Master", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "ENV",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "FILTER ENV", "colour": "ffeeb47a", "width": 4},
+    {"slot": 8, "text": "AMP ENV", "colour": "ffe6d582", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Env Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Filter Env Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Filter Env Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Filter Env Release", "label": "Release", "widget": "fader"},
+    {"param": "Filter Env Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Filter Env Trigger", "label": "Trigger", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Amp Env Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Amp Env Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Amp Env Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Amp Env Release", "label": "Release", "widget": "fader"},
+    {"param": "Amp Env Trigger", "label": "Trigger", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "LFO",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "LFO 1", "colour": "ff9bd5a3", "width": 1}
+   ],
+   "controls": [
+    {"param": "LFO 1 Speed", "label": "Speed", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "BUSSES 1",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "MOD WHEEL", "colour": "ffcda3d5", "width": 4},
+    {"slot": 8, "text": "PEDAL", "colour": "ffcda3d5", "width": 4}
+   ],
+   "controls": [
+    {"param": "Mod Wheel Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod Wheel Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod Wheel Shaping", "label": "Shape", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod Wheel Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Mod Wheel PGM Source", "label": "PGM Src", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod Wheel PGM Destination", "label": "PGM Dst", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Pedal Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Pedal Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Pedal Shaping", "label": "Shape", "widget": "knob", "overlay": "menu"},
+    {"param": "Pedal Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Pedal PGM Source", "label": "PGM Src", "widget": "knob", "overlay": "menu"},
+    {"param": "Pedal PGM Destination", "label": "PGM Dst", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "BUSSES 2",
+   "key": 3,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "PGM SHAPING", "colour": "ffcda3d5", "width": 4},
+    {"slot": 4, "text": "KEYS", "colour": "ffb4b4d5", "width": 3}
+   ],
+   "controls": [
+    {"param": "PGM Shaping 1 Source", "label": "Src 1", "widget": "knob", "overlay": "menu"},
+    {"param": "PGM Shaping 1 Value", "label": "Value 1", "widget": "knob"},
+    {"param": "PGM Shaping 2 Source", "label": "Src 2", "widget": "knob", "overlay": "menu"},
+    {"param": "PGM Shaping 2 Value", "label": "Value 2", "widget": "knob"},
+    {"param": "Keyboard Mode", "label": "KB Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Release", "label": "Release", "widget": "switch"},
+    {"param": "LFO Sync", "label": "LFO Sync", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "MAPS",
+   "key": 3,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "POT MAP 1", "colour": "ffb4b4d5", "width": 4},
+    {"slot": 4, "text": "POT MAP 2", "colour": "ffb4b4d5", "width": 4},
+    {"slot": 8, "text": "POT MAP 3", "colour": "ffb4b4d5", "width": 4},
+    {"slot": 12, "text": "POT MAP 4", "colour": "ffb4b4d5", "width": 4}
+   ],
+   "controls": [
+    {"param": "Pot Map 1 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 1 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 1 Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Pot Map 1 Amount", "label": "Amount", "widget": "switch"},
+    {"param": "Pot Map 2 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 2 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 2 Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Pot Map 2 Amount", "label": "Amount", "widget": "switch"},
+    {"param": "Pot Map 3 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 3 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 3 Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Pot Map 3 Amount", "label": "Amount", "widget": "switch"},
+    {"param": "Pot Map 4 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 4 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Pot Map 4 Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Pot Map 4 Amount", "label": "Amount", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TOUCH 1",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "TOUCH X", "colour": "ffa3c4d5", "width": 4},
+    {"slot": 4, "text": "TOUCH Y", "colour": "ffa3c4d5", "width": 4},
+    {"slot": 8, "text": "TOUCH A", "colour": "ffa3c4d5", "width": 4}
+   ],
+   "controls": [
+    {"param": "Touch X Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Touch X Controller", "label": "Ctrl", "widget": "knob"},
+    {"param": "Touch X Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Touch X Amount", "label": "Amount", "widget": "switch"},
+    {"param": "Touch Y Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Touch Y Controller", "label": "Ctrl", "widget": "knob"},
+    {"param": "Touch Y Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Touch Y Amount", "label": "Amount", "widget": "switch"},
+    {"param": "Touch A Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Touch A Controller", "label": "Ctrl", "widget": "knob"},
+    {"param": "Touch A Direction", "label": "Dir", "widget": "switch"},
+    {"param": "Touch A Amount", "label": "Amount", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TOUCH 2",
+   "key": 4,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "TOUCH GATE", "colour": "ffa3c4d5", "width": 4},
+    {"slot": 8, "text": "TOUCH PAD", "colour": "ffa3c4d5", "width": 3}
+   ],
+   "controls": [
+    {"param": "Touch Gate Switch", "label": "Switch", "widget": "knob", "overlay": "menu"},
+    {"param": "Touch Gate Controller", "label": "Ctrl", "widget": "knob"},
+    {"param": "Touch Gate Polarity", "label": "Pol", "widget": "switch"},
+    {"param": "Touch Gate LFO Restart", "label": "LFO Rst", "widget": "switch"},
+    {"param": "Touch Memory", "label": "Memory", "widget": "switch"},
+    {"param": "Touch Memory Mod Bus", "label": "Mod Bus", "widget": "switch"},
+    "empty",
+    "empty",
+    {"param": "Touch X", "label": "X", "widget": "knob"},
+    {"param": "Touch Y", "label": "Y", "widget": "knob"},
+    {"param": "Touch A", "label": "A", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 5,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4},
+    {"slot": 8, "text": "PERFORMANCE", "colour": "ffddd5a3", "width": 4}
+   ],
+   "controls": [
+    {"param": "Voices", "label": "Voices", "widget": "knob"},
+    {"param": "Same Note", "label": "Same Note", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Aftertouch", "label": "Aftertouch", "widget": "switch"},
+    {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
+    {"param": "Oversampling", "label": "OvrSmp", "widget": "switch"},
+    {"param": "Anomalies", "label": "Anomalies", "widget": "switch"},
+    {"param": "Thump", "label": "Thump", "widget": "switch"},
+    {"param": "Bend Up", "label": "Bend +", "widget": "knob", "overlay": "menu"},
+    {"param": "Bend Down", "label": "Bend -", "widget": "knob", "overlay": "menu"},
+    {"param": "Master Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "Transpose", "label": "Transp", "widget": "knob"}
+   ]
+  }
+ ]
+}

@@ -1260,7 +1260,9 @@ static void p2_set_state(void * inst, const void * data, size_t len) {
     if (!v2 && ((data == NULL) || (len < STATE_LENGTH_V1) || (memcmp(d, STATE_MAGIC_V1, 4) != 0))) {
         return;
     }
-    atomic_store(&p->startPreset, false);   // a project's sound, not P001
+    atomic_store(&p->startPreset, false); // a project's sound, not P001
+    atomic_store(&p->wantPreset, 0);      // nor a program change still waiting for its fade, which would land on this sound
+    synthlib_swap_fade_end(&p->fade);
     p->preset                          = v2 ? ((d[STATE_LENGTH_V1] << 8) | d[STATE_LENGTH_V1 + 1]) : 0;
     p->preset                          = ((p->preset >= 1) && (p->preset <= P2_PATCH_SLOTS)) ? p->preset : 0;
     atomic_store(&p->programShown, p->preset);

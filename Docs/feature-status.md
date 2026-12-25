@@ -52,8 +52,9 @@ Built 2026-12-14:
   rest is the host's). Each product's `code-notes/<product>Plugin.md` has the details.
 - **Cheaper held notes, sound unchanged**: Sn2Alike keeps each oscillator's stretch while its inputs hold (-16%),
   Pulse2Alike its filter coefficients (-16%); both bit-identical.
-- **MPC builds** of all seven instruments (`./do-mpc`, `./mpc-install`; `Docs/mpc.md`), with MPC-only defaults:
-  Anti-alias Off (Sn2Alike, Nl3Alike, ProphAlike), Headroom 0 dB, Same Note Piano, a shorter resampler. OneShot and
+- **MPC builds** of all fifteen plug-ins (`./do-mpc`, `./mpc-install`; `Docs/mpc.md`; seven until 2026-12-25), with MPC-only defaults:
+  Anti-alias Off (Sn2Alike, Nl3Alike, ProphAlike, Z1Alike), Headroom 0 or -3 dB, Same Note Piano, a shorter resampler, VoyAlike at 1x,
+  ModAlike at the host's rate, 808Alike and 909Alike from renders only. OneShot and
   UltraAlike choose their sample or bank there from a program list read from the drive.
 
 Missing everywhere, or built in one and wanted in the others:
@@ -125,8 +126,8 @@ Missing everywhere, or built in one and wanted in the others:
   wheel left up in a saved project cannot carry into the next session (it did in Nl3Alike, 1:4).
 - **Performance controllers at their own frame** (2026-11-16, SynthLib `synthlibCtlPoints.h`): a fast wheel, bend or pressure is played point by point, not once a host block (3-10 ms in Live). Built in Nl3Alike, Sn2Alike, TiAlike and UltraAlike; Pulse2Alike to follow. Nl3Alike also steps to each new wheel value as its instrument does.
 - **Windows releases** (2026-11-14): `./do-release` builds the Windows half too, one `.zip` with an `x64` and an `arm64` folder of every plug-in in `do-plugins` (Nl3Alike, OneShot and ModAlike added then, ProphAlike, Z1Alike and VoyAlike since; ModAlike's engine library builds for Windows). Untested on Windows.
-- **Linux releases** (2026-12-22): `./do-release` builds the Linux half last, one `.tar.gz` of every plug-in the Windows zip has, x86_64 and aarch64 in each bundle. The aarch64 builds draw in REAPER in a VM; x86_64 has not been run. Presets are in `~/.config/<plug-in>` there; no hardware MIDI link and no update check yet.
-- **MPC releases** (2026-12-22): `./do-release` ends with one `.zip` of the seven plug-ins the Akai MPC runs (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, OneShot, UltraAlike), 32-bit and 64-bit ARM, no sounds in it. Played on an MPC Live; the 64-bit builds have not been run.
+- **Linux releases** (2026-12-22): `./do-release` builds the Linux half last, one `.tar.gz` of every plug-in the Windows zip has, x86_64 and aarch64 in each bundle. The aarch64 builds draw in REAPER in a VM; x86_64 has not been run. Presets are in `~/.config/<plug-in>` there; no hardware MIDI link yet. Check for Updates works from the next release (2026-12-25).
+- **MPC releases** (2026-12-22): `./do-release` ends with one `.zip` of the plug-ins the Akai MPC runs (all fifteen since 2026-12-25), 32-bit and 64-bit ARM, no sounds in it. The first seven have been played on an MPC Live; the other eight and the 64-bit builds have not been run.
 - **Panel pages, in common** (CT 2026-11-06): OSC, FILTER, AMP, ENV, LFO, MOD, then the instrument's own pages (ARP, TABLES beside OSC, the effects), GLOBAL always last, and before it PANEL, the instrument's own front panel (every instrument but UltraAlike, 2026-12-22). Short names as on the instruments' panels; a new Alike follows the same.
 - **The panel code** (`p2Draw.c`, copied as `tiDraw.c` and `sn2Draw.c`) is three near-copies: a fix in one probably belongs in all three until it moves into SynthLib.
 

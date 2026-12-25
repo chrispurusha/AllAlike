@@ -1,0 +1,471 @@
+{
+ "kit": {
+  "accent": "ffe04848"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "OSC 1",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OSC 1", "colour": "ff8ab4e6", "width": 4},
+    {"slot": 8, "text": "MOD / MIX", "colour": "ff8ac0d0", "width": 4}
+   ],
+   "controls": [
+    {"param": "Osc 1 Waveform", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "Osc 1 Shape", "label": "Shape", "widget": "knob"},
+    {"param": "Osc 1 Sync", "label": "Sync", "widget": "switch"},
+    {"param": "Osc 1 Sync Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Osc 1 Sync Noise Timbre", "label": "Timbre", "widget": "knob"},
+    {"param": "Osc 1 FM Amount", "label": "FM", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Osc Mod Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Osc Mod Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Osc Mix", "label": "Mix", "widget": "fader"},
+    {"param": "Osc Mix Noise 3", "label": "Noise3", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "OSC 2",
+   "key": 0,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "OSC 2", "colour": "ff8acdbc", "width": 4},
+    {"slot": 8, "text": "OSC 2 SYNC / FM / NOISE", "colour": "ff8acdbc", "width": 4}
+   ],
+   "controls": [
+    {"param": "Osc 2 Waveform", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "Osc 2 Shape", "label": "Shape", "widget": "knob"},
+    {"param": "Osc 2 Sync", "label": "Sync", "widget": "switch"},
+    {"param": "Osc 2 Coarse Tune", "label": "Coarse", "widget": "knob"},
+    {"param": "Osc 2 Fine Tune", "label": "Fine", "widget": "knob"},
+    {"param": "Osc 2 Keyboard Track Off", "label": "KBT Off", "widget": "switch"},
+    {"param": "Osc 2 Partial", "label": "Partial", "widget": "switch"},
+    "empty",
+    {"param": "Osc 2 Sync Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Osc 2 Sync Noise Timbre", "label": "Timbre", "widget": "knob"},
+    {"param": "Osc 2 FM Amount", "label": "FM", "widget": "knob"},
+    {"param": "Osc 2 Dual Sine Carrier", "label": "Carrier", "widget": "knob"},
+    {"param": "Osc 2 Dual Sine Modulator", "label": "Mod", "widget": "knob"},
+    {"param": "Osc 2 Noise Type", "label": "N Type", "widget": "knob"},
+    {"param": "Osc 2 Noise Frequency", "label": "N Freq", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "FILTER 1",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffeeb47a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Mode", "label": "Mode", "widget": "switch"},
+    {"param": "Filter Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter Slope", "label": "Slope", "widget": "switch"},
+    {"param": "Multi Filter Type", "label": "Multi", "widget": "knob", "overlay": "menu"},
+    {"param": "Filter Frequency 1", "label": "Freq 1", "widget": "knob"},
+    {"param": "Filter Frequency 2", "label": "Freq 2", "widget": "knob"},
+    {"param": "Filter Resonance", "label": "Res", "widget": "knob"},
+    {"param": "Filter Distortion", "label": "Dist", "widget": "knob"},
+    {"param": "Filter Keyboard Track", "label": "KB Track", "widget": "switch"},
+    {"param": "Filter Osc 2 Bypass", "label": "Osc2 Byp", "widget": "switch"},
+    {"param": "Filter 2 Envelope", "label": "F2 Env", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "FILTER 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "FILTER ENV", "colour": "ffeecd8a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Filter Env Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Filter Env Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Filter Env Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Filter Env Release", "label": "Release", "widget": "fader"},
+    {"param": "Filter Env Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Filter Env Velocity", "label": "Vel", "widget": "switch"},
+    {"param": "Filter Env Invert", "label": "Invert", "widget": "switch"},
+    {"param": "Filter Env Exp Attack", "label": "Exp Att", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "AMP",
+   "key": 1,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "AMP ENV", "colour": "ffe6d582", "width": 4},
+    {"slot": 5, "text": "OUTPUT", "colour": "ffb4d5ac", "width": 2}
+   ],
+   "controls": [
+    {"param": "Amp Env Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Amp Env Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Amp Env Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Amp Env Release", "label": "Release", "widget": "fader"},
+    {"param": "Amp Env Exp Attack", "label": "Exp Att", "widget": "switch"},
+    {"param": "Output Level", "label": "Level", "widget": "fader"},
+    {"param": "Master Volume", "label": "Master", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "LFO 1",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "LFO 1", "colour": "ffddb4e6", "width": 4}
+   ],
+   "controls": [
+    {"param": "LFO 1 Rate", "label": "Rate", "widget": "knob"},
+    {"param": "LFO 1 Amount", "label": "Amount", "widget": "knob"},
+    {"param": "LFO 1 Waveform", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 1 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 1 Env/KB Sync", "label": "Env/KBS", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 1 Mono", "label": "Mono", "widget": "switch"},
+    {"param": "LFO 1 Invert", "label": "Invert", "widget": "switch"},
+    {"param": "LFO 1 Clock Sync", "label": "Clock", "widget": "switch"},
+    {"param": "LFO 1 Clock Divisor", "label": "Divisor", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "LFO 2",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "LFO 2", "colour": "ffb4dde6", "width": 4}
+   ],
+   "controls": [
+    {"param": "LFO 2 Rate", "label": "Rate", "widget": "knob"},
+    {"param": "LFO 2 Amount", "label": "Amount", "widget": "knob"},
+    {"param": "LFO 2 Waveform", "label": "Wave", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 2 Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 2 Env/KB Sync", "label": "Env/KBS", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO 2 Mono", "label": "Mono", "widget": "switch"},
+    {"param": "LFO 2 Invert", "label": "Invert", "widget": "switch"},
+    {"param": "LFO 2 Clock Sync", "label": "Clock", "widget": "switch"},
+    {"param": "LFO 2 Clock Divisor", "label": "Divisor", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "MOD",
+   "key": 2,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "MOD ENV", "colour": "ffcda3dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "Mod Env Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Mod Env Decay/Release", "label": "Dec/Rel", "widget": "fader"},
+    {"param": "Mod Env Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Mod Env Destination", "label": "Dest", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod Env Invert", "label": "Invert", "widget": "switch"},
+    {"param": "Mod Env Decay or Release", "label": "Mode", "widget": "switch"},
+    {"param": "Mod Env Repeat", "label": "Repeat", "widget": "switch"},
+    {"param": "Mod Env Exp Attack", "label": "Exp Att", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "PLAY",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "GLIDE", "colour": "ffe6b4c4", "width": 2},
+    {"slot": 4, "text": "VIBRATO", "colour": "ffe6b4c4", "width": 3},
+    {"slot": 8, "text": "VOICE", "colour": "ffe6b4c4", "width": 4}
+   ],
+   "controls": [
+    {"param": "Glide Rate", "label": "Rate", "widget": "knob"},
+    {"param": "Glide Mode", "label": "Glide", "widget": "switch"},
+    "empty",
+    "empty",
+    {"param": "Vibrato Rate", "label": "Rate", "widget": "knob"},
+    {"param": "Vibrato Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Vibrato Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    "empty",
+    {"param": "Mono", "label": "Mono", "widget": "switch"},
+    {"param": "Legato", "label": "Legato", "widget": "switch"},
+    {"param": "Mono Note Priority", "label": "Priority", "widget": "switch"},
+    {"param": "Unison", "label": "Unison", "widget": "switch"},
+    {"param": "Unison Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Octave Shift", "label": "Octave", "widget": "knob"},
+    {"param": "Transpose", "label": "Transp", "widget": "knob"},
+    {"param": "Chord Memory", "label": "Chord", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "ARP 1",
+   "key": 3,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ARPEGGIO", "colour": "ffe6b4c4", "width": 4},
+    {"slot": 8, "text": "SUB / MASK", "colour": "ffe6b4c4", "width": 4}
+   ],
+   "controls": [
+    {"param": "Arpeggio Run", "label": "Run", "widget": "switch"},
+    {"param": "Arpeggio Rate", "label": "Rate", "widget": "knob"},
+    {"param": "Arpeggio Direction", "label": "Dir", "widget": "knob", "overlay": "menu"},
+    {"param": "Arpeggio Range", "label": "Octaves", "widget": "knob"},
+    {"param": "Arpeggio Clock Sync", "label": "Clock", "widget": "switch"},
+    {"param": "Arpeggio Clock Divisor", "label": "Divisor", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Arpeggio Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Arpeggio Sub Direction", "label": "Sub Dir", "widget": "knob", "overlay": "menu"},
+    {"param": "Arpeggio Sub Range", "label": "Sub Rng", "widget": "knob"},
+    {"param": "Arpeggio Mask Length", "label": "Length", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ARP 2",
+   "key": 3,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "MASK 1-8", "colour": "ffe6b4c4", "width": 4},
+    {"slot": 8, "text": "MASK 9-16", "colour": "ffe6b4c4", "width": 4}
+   ],
+   "controls": [
+    {"param": "Arpeggio Mask Step 1", "label": "1", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 2", "label": "2", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 3", "label": "3", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 4", "label": "4", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 5", "label": "5", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 6", "label": "6", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 7", "label": "7", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 8", "label": "8", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 9", "label": "9", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 10", "label": "10", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 11", "label": "11", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 12", "label": "12", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 13", "label": "13", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 14", "label": "14", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 15", "label": "15", "widget": "switch"},
+    {"param": "Arpeggio Mask Step 16", "label": "16", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "WHEEL 1",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "WHEEL: LFO / MOD ENV", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "WHEEL: AMP", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Wheel Morph Lfo1 Rate", "label": "L1 Rate", "widget": "knob"},
+    {"param": "Wheel Morph Lfo1 Amount", "label": "L1 Amt", "widget": "knob"},
+    {"param": "Wheel Morph Lfo2 Rate", "label": "L2 Rate", "widget": "knob"},
+    {"param": "Wheel Morph Lfo2 Amount", "label": "L2 Amt", "widget": "knob"},
+    {"param": "Wheel Morph Mod Env Attack", "label": "ME Att", "widget": "knob"},
+    {"param": "Wheel Morph Mod Env Decay Relea", "label": "ME Dec", "widget": "knob"},
+    {"param": "Wheel Morph Mod Env Amount", "label": "ME Amt", "widget": "knob"},
+    "empty",
+    {"param": "Wheel Morph Amp Env Attack", "label": "A Att", "widget": "knob"},
+    {"param": "Wheel Morph Amp Env Decay", "label": "A Dec", "widget": "knob"},
+    {"param": "Wheel Morph Amp Env Sustain", "label": "A Sus", "widget": "knob"},
+    {"param": "Wheel Morph Amp Env Release", "label": "A Rel", "widget": "knob"},
+    {"param": "Wheel Morph Output Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "WHEEL 2",
+   "key": 4,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "WHEEL: OSC", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "WHEEL: FILTER", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Wheel Morph Osc2 Fine Pitch", "label": "O2 Fine", "widget": "knob"},
+    {"param": "Wheel Morph Osc2 Coarse Pitch", "label": "O2 Crs", "widget": "knob"},
+    {"param": "Wheel Morph Oscmod", "label": "OscMod", "widget": "knob"},
+    {"param": "Wheel Morph Oscmix", "label": "OscMix", "widget": "knob"},
+    {"param": "Wheel Morph Osc1 Shape", "label": "O1 Shp", "widget": "knob"},
+    {"param": "Wheel Morph Osc2 Shape", "label": "O2 Shp", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Wheel Morph Filt Env Attack", "label": "F Att", "widget": "knob"},
+    {"param": "Wheel Morph Filt Env Decay", "label": "F Dec", "widget": "knob"},
+    {"param": "Wheel Morph Filt Env Sustain", "label": "F Sus", "widget": "knob"},
+    {"param": "Wheel Morph Filt Env Release", "label": "F Rel", "widget": "knob"},
+    {"param": "Wheel Morph Filt Env Amount", "label": "F Amt", "widget": "knob"},
+    {"param": "Wheel Morph Filt Frequency1", "label": "Freq 1", "widget": "knob"},
+    {"param": "Wheel Morph Filt Frequency2", "label": "Freq 2", "widget": "knob"},
+    {"param": "Wheel Morph Filt Resonance", "label": "Res", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TOUCH 1",
+   "key": 4,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "AFTERTOUCH: LFO / MOD ENV", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "AFTERTOUCH: AMP", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Aftertouch Morph Lfo1 Rate", "label": "L1 Rate", "widget": "knob"},
+    {"param": "Aftertouch Morph Lfo1 Amount", "label": "L1 Amt", "widget": "knob"},
+    {"param": "Aftertouch Morph Lfo2 Rate", "label": "L2 Rate", "widget": "knob"},
+    {"param": "Aftertouch Morph Lfo2 Amount", "label": "L2 Amt", "widget": "knob"},
+    {"param": "Aftertouch Morph Mod Env Attack", "label": "ME Att", "widget": "knob"},
+    {"param": "Aftertouch Morph Mod Env Decay ", "label": "ME Dec", "widget": "knob"},
+    {"param": "Aftertouch Morph Mod Env Amount", "label": "ME Amt", "widget": "knob"},
+    "empty",
+    {"param": "Aftertouch Morph Amp Env Attack", "label": "A Att", "widget": "knob"},
+    {"param": "Aftertouch Morph Amp Env Decay", "label": "A Dec", "widget": "knob"},
+    {"param": "Aftertouch Morph Amp Env Sustai", "label": "A Sus", "widget": "knob"},
+    {"param": "Aftertouch Morph Amp Env Releas", "label": "A Rel", "widget": "knob"},
+    {"param": "Aftertouch Morph Output Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "TOUCH 2",
+   "key": 4,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "AFTERTOUCH: OSC", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "AFTERTOUCH: FILTER", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Aftertouch Morph Osc2 Fine Pitc", "label": "O2 Fine", "widget": "knob"},
+    {"param": "Aftertouch Morph Osc2 Coarse Pi", "label": "O2 Crs", "widget": "knob"},
+    {"param": "Aftertouch Morph Oscmod", "label": "OscMod", "widget": "knob"},
+    {"param": "Aftertouch Morph Oscmix", "label": "OscMix", "widget": "knob"},
+    {"param": "Aftertouch Morph Osc1 Shape", "label": "O1 Shp", "widget": "knob"},
+    {"param": "Aftertouch Morph Osc2 Shape", "label": "O2 Shp", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Aftertouch Morph Filt Env Attac", "label": "F Att", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Env Decay", "label": "F Dec", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Env Susta", "label": "F Sus", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Env Relea", "label": "F Rel", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Env Amoun", "label": "F Amt", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Frequency", "label": "Freq 1", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Frequency", "nth": 2, "label": "Freq 2", "widget": "knob"},
+    {"param": "Aftertouch Morph Filt Resonance", "label": "Res", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "VEL 1",
+   "key": 4,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "VELOCITY: LFO / MOD ENV", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "VELOCITY: AMP", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Velocity Morph Lfo1 Rate", "label": "L1 Rate", "widget": "knob"},
+    {"param": "Velocity Morph Lfo1 Amount", "label": "L1 Amt", "widget": "knob"},
+    {"param": "Velocity Morph Lfo2 Rate", "label": "L2 Rate", "widget": "knob"},
+    {"param": "Velocity Morph Lfo2 Amount", "label": "L2 Amt", "widget": "knob"},
+    {"param": "Velocity Morph Mod Env Attack", "label": "ME Att", "widget": "knob"},
+    {"param": "Velocity Morph Mod Env Decay Re", "label": "ME Dec", "widget": "knob"},
+    {"param": "Velocity Morph Mod Env Amount", "label": "ME Amt", "widget": "knob"},
+    "empty",
+    {"param": "Velocity Morph Amp Env Attack", "label": "A Att", "widget": "knob"},
+    {"param": "Velocity Morph Amp Env Decay", "label": "A Dec", "widget": "knob"},
+    {"param": "Velocity Morph Amp Env Sustain", "label": "A Sus", "widget": "knob"},
+    {"param": "Velocity Morph Amp Env Release", "label": "A Rel", "widget": "knob"},
+    {"param": "Velocity Morph Output Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "VEL 2",
+   "key": 4,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "VELOCITY: OSC", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "VELOCITY: FILTER", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Velocity Morph Osc2 Fine Pitch", "label": "O2 Fine", "widget": "knob"},
+    {"param": "Velocity Morph Osc2 Coarse Pitc", "label": "O2 Crs", "widget": "knob"},
+    {"param": "Velocity Morph Oscmod", "label": "OscMod", "widget": "knob"},
+    {"param": "Velocity Morph Oscmix", "label": "OscMix", "widget": "knob"},
+    {"param": "Velocity Morph Osc1 Shape", "label": "O1 Shp", "widget": "knob"},
+    {"param": "Velocity Morph Osc2 Shape", "label": "O2 Shp", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Velocity Morph Filt Env Attack", "label": "F Att", "widget": "knob"},
+    {"param": "Velocity Morph Filt Env Decay", "label": "F Dec", "widget": "knob"},
+    {"param": "Velocity Morph Filt Env Sustain", "label": "F Sus", "widget": "knob"},
+    {"param": "Velocity Morph Filt Env Release", "label": "F Rel", "widget": "knob"},
+    {"param": "Velocity Morph Filt Env Amount", "label": "F Amt", "widget": "knob"},
+    {"param": "Velocity Morph Filt Frequency1", "label": "Freq 1", "widget": "knob"},
+    {"param": "Velocity Morph Filt Frequency2", "label": "Freq 2", "widget": "knob"},
+    {"param": "Velocity Morph Filt Resonance", "label": "Res", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KBD 1",
+   "key": 4,
+   "sub": 6,
+   "headings": [
+    {"slot": 0, "text": "KEYBOARD: LFO / MOD ENV", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "KEYBOARD: AMP", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Keyboard Morph Lfo1 Rate", "label": "L1 Rate", "widget": "knob"},
+    {"param": "Keyboard Morph Lfo1 Amount", "label": "L1 Amt", "widget": "knob"},
+    {"param": "Keyboard Morph Lfo2 Rate", "label": "L2 Rate", "widget": "knob"},
+    {"param": "Keyboard Morph Lfo2 Amount", "label": "L2 Amt", "widget": "knob"},
+    {"param": "Keyboard Morph Mod Env Attack", "label": "ME Att", "widget": "knob"},
+    {"param": "Keyboard Morph Mod Env Decay Re", "label": "ME Dec", "widget": "knob"},
+    {"param": "Keyboard Morph Mod Env Amount", "label": "ME Amt", "widget": "knob"},
+    "empty",
+    {"param": "Keyboard Morph Amp Env Attack", "label": "A Att", "widget": "knob"},
+    {"param": "Keyboard Morph Amp Env Decay", "label": "A Dec", "widget": "knob"},
+    {"param": "Keyboard Morph Amp Env Sustain", "label": "A Sus", "widget": "knob"},
+    {"param": "Keyboard Morph Amp Env Release", "label": "A Rel", "widget": "knob"},
+    {"param": "Keyboard Morph Output Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "KBD 2",
+   "key": 4,
+   "sub": 7,
+   "headings": [
+    {"slot": 0, "text": "KEYBOARD: OSC", "colour": "ffe6b48a", "width": 4},
+    {"slot": 8, "text": "KEYBOARD: FILTER", "colour": "ffe6b48a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Keyboard Morph Osc2 Fine Pitch", "label": "O2 Fine", "widget": "knob"},
+    {"param": "Keyboard Morph Osc2 Coarse Pitc", "label": "O2 Crs", "widget": "knob"},
+    {"param": "Keyboard Morph Oscmod", "label": "OscMod", "widget": "knob"},
+    {"param": "Keyboard Morph Oscmix", "label": "OscMix", "widget": "knob"},
+    {"param": "Keyboard Morph Osc1 Shape", "label": "O1 Shp", "widget": "knob"},
+    {"param": "Keyboard Morph Osc2 Shape", "label": "O2 Shp", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Keyboard Morph Filt Env Attack", "label": "F Att", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Env Decay", "label": "F Dec", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Env Sustain", "label": "F Sus", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Env Release", "label": "F Rel", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Env Amount", "label": "F Amt", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Frequency1", "label": "Freq 1", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Frequency2", "label": "Freq 2", "widget": "knob"},
+    {"param": "Keyboard Morph Filt Resonance", "label": "Res", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 5,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "Master Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "Voices", "label": "Voices", "widget": "knob"},
+    {"param": "Same Note", "label": "Same Note", "widget": "switch"},
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Arithmetic", "label": "Maths", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Aftertouch", "label": "Aftertouch", "widget": "switch"},
+    {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
+    {"param": "Tails", "label": "Tails", "widget": "switch"}
+   ]
+  }
+ ]
+}

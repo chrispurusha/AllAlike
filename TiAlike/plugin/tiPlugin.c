@@ -359,6 +359,7 @@ static void ti_set_state(void * inst, const void * data, size_t len) {
     atomic_store(&t->startPreset, false);   // a project's sound, not A001
     atomic_store(&t->clearEffects, true);   // notes §12
     atomic_store(&t->wantPreset, 0);        // notes §10: nor a program change still waiting for its fade
+    synthlib_swap_fade_end(&t->fade);       // nothing else would open it again
     d                                  += 4;
     memcpy(t->soundName, d, TI_SINGLE_NAME_LENGTH + 1);
     t->soundName[TI_SINGLE_NAME_LENGTH] = '\0';

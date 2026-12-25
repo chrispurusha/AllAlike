@@ -2266,6 +2266,8 @@ static void vy_set_state(void * inst, const void * data, size_t len) {
         int number = (d[STATE_LENGTH_V3 - 2] << 8) | d[STATE_LENGTH_V3 - 1];
 
         atomic_store(&p->startPreset, false);
+        atomic_store(&p->wantPreset, 0);
+        synthlib_swap_fade_end(&p->fade);
         p->preset                          = ((number >= 1) && (number <= VY_PRESETS_MAX)) ? number : 0;
         atomic_store(&p->programShown, p->preset);
         memcpy(p->soundName, d + 4, VY_SOUND_NAME_LENGTH + 1);
@@ -2278,7 +2280,9 @@ static void vy_set_state(void * inst, const void * data, size_t len) {
     if (!v2 && ((data == NULL) || (len < STATE_LENGTH_V1) || (memcmp(d, STATE_MAGIC_V1, 4) != 0))) {
         return;
     }
-    atomic_store(&p->startPreset, false);   // a project's sound, not P001
+    atomic_store(&p->startPreset, false); // a project's sound, not P001
+    atomic_store(&p->wantPreset, 0);      // nor a program change still waiting for its fade, which would land on this sound
+    synthlib_swap_fade_end(&p->fade);
     p->preset                          = v2 ? ((d[STATE_LENGTH_V1] << 8) | d[STATE_LENGTH_V1 + 1]) : 0;
     p->preset                          = ((p->preset >= 1) && (p->preset <= VY_PRESETS_MAX)) ? p->preset : 0;
     atomic_store(&p->programShown, p->preset);
@@ -4467,8 +4471,22 @@ static void vy_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, fl
     vy_poly_pressure(inst, channel, note, pressure, sampleOffset);
 }
 
-static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
-static const tSynthLibBus        gInputs[1]  = {{"Side-chain (EXT IN)", 2, true, false}};   // notes §65
+static const tSynthLibBus gOutputs[1] = {{"Out", 2, false, true}};
+static const tSynthLibBus gInputs[1]  = {{"Side-chain (EXT IN)", 2, true, false}}; // notes §65
+
+#ifdef VY_NO_EDITOR                                                                // the MPC lists every parameter that is not hidden, so what does nothing is hidden from it
+static tSynthLibParam     gOffered[kVyParamCount];
+#define OFFERED    gOffered
+
+__attribute__((constructor)) static void hide_retired(void) {
+    for (uint32_t id = 0; id < kVyParamCount; id++) {
+        gOffered[id]        = gVyParams[id];
+        gOffered[id].flags |= vy_param_retired(id) ? SYNTHLIB_PARAM_HIDDEN : 0u;
+    }
+}
+#else
+#define OFFERED    gVyParams
+#endif
 
 static const tSynthLibPluginDesc gDescriptor = {
     .name               = "VoyAlike",
@@ -4495,7 +4513,7 @@ static const tSynthLibPluginDesc gDescriptor = {
     .auVersion          = VYA_AU_VERSION,
     .auBundleId         = VYA_AU_BUNDLE_ID,
 
-    .params             = gVyParams,
+    .params             = OFFERED,
     .numParams          = kVyParamCount,
 #ifndef VY_NO_EDITOR
     .editorDefaultWidth = VY_CANVAS_W,

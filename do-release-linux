@@ -53,7 +53,7 @@ otherwise in Liberation Sans.
 The ARM builds have been tried in REAPER, in a virtual machine; the Intel and AMD ones have been built but not yet run.
 
 Sending sounds to and reading them from the instruments themselves is not in the Linux builds yet: those menu
-items report that there is no MIDI. Nor is Check for Updates.
+items report that there is no MIDI.
 
 SOUNDS
 

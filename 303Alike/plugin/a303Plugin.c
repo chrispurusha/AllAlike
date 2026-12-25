@@ -156,6 +156,7 @@ typedef struct {   // notes §17: a voice with what follows it, one playing and 
     tTbcIn        in;
     tHalfband     hb;
     int           lowLeft; // internal samples the gate is held low before rising again
+    bool          fresh;   // notes §2: struck and not yet sounded
     float         gainNow;
     tFxDrive      drive;   // notes §15
     tFxDelay      delay;
@@ -372,16 +373,18 @@ static void tail_release(t303 * s);
 
 static void play_note(t303 * s, uint8_t note, bool accent, bool slide) { // notes §2
     tail_release(s);                                                     // notes §17: one note at a time, as ever
+    slide             = slide && !s->v->fresh;                           // nothing to slide from: a chord's keys arrive together
     s->noteNow        = note;
     s->v->unheard     = false;
     s->v->in.cv       = (float)(4.75 + (note - 69) / 12.0);
     s->v->in.accentOn = accent ? 1.0f : 0.0f;
     s->v->in.slide    = slide ? 1.0f : 0.0f;
 
-    if (!slide && (s->v->in.gate > 0.5f)) {
+    if (!slide && (s->v->in.gate > 0.5f) && !s->v->fresh) {
         s->v->lowLeft = (int)ceil(RETRIGGER_S * s->hostRate * s->oversample);
     }
     s->v->in.gate     = 1.0f;
+    s->v->fresh       = !slide;
     sllv_note(&s->levels, note, true);
 }
 
@@ -442,6 +445,8 @@ static void seq_event(t303 * s, const tMseqEvent * e) {   // notes §6: a step, 
 
 static float internal_sample(tLine * v) {
     tTbcIn in = v->in;
+
+    v->fresh = false;
 
     if (v->lowLeft > 0) {
         in.gate = 0.0f;
@@ -506,7 +511,9 @@ static void * a303_create(const tSynthLibPluginDesc * desc) {
     if (s == NULL) {
         return NULL;
     }
+#ifndef SYNTHLIB_NO_EDITOR
     synthlib_panel_ui_prefs_init("303Alike");
+#endif
 
     for (int id = 0; id < kParamCount; id++) {
         atomic_store(&s->value[id], gOpening[id].defaultNormalized);
@@ -1131,6 +1138,7 @@ static void a303_set_state(void * inst, const void * data, size_t len) {
         b   += UNIT_BYTES;
         len -= UNIT_BYTES;
     }
+    atomic_store(&s->recall, 0);   // a program change still waiting would land on this sound
     mseqp_set_state(&s->sp, A303_STATE_MAGIC, b, len);
     find_presets(s);
 }
@@ -1275,12 +1283,13 @@ static const tSynthLibPage    kPages[]          = {
 #define TAB_Y            (58.0)
 #define PAGE_Y           (90.0)
 
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC has its own screen
 #if defined (_WIN32)
-#define FONT_PATH        alike_font_path()
+#define FONT_PATH    alike_font_path()
 #elif defined (__linux__)
-#define FONT_PATH        alike_font_path()
+#define FONT_PATH    alike_font_path()
 #else
-#define FONT_PATH        "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
 
 static void a303_update_tick(void) {
@@ -1481,6 +1490,7 @@ static void * a303_create_view(const tSynthLibPluginDesc * desc, void * inst, do
     (void)desc;
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
+#endif // SYNTHLIB_NO_EDITOR
 
 // ---- The plug-in ------------------------------------------------------------------------------------------------
 
@@ -1533,7 +1543,9 @@ static const tSynthLibPluginDesc gDescriptor = {
         .paramText      = a303_param_text,
         .getState       = a303_get_state,
         .setState       = a303_set_state,
+#ifndef SYNTHLIB_NO_EDITOR   // the MPC
         .createView     = a303_create_view,
+#endif
     }
 };
 

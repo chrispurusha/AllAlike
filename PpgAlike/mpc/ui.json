@@ -1,0 +1,149 @@
+{
+ "kit": {
+  "accent": "ff4f8fe0"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "WAVE",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "WAVES", "colour": "ff9bc4f6", "width": 4},
+    {"slot": 5, "text": "SUB OSC", "colour": "ff9bc4f6", "width": 3},
+    {"slot": 8, "text": "LFO", "colour": "ffddd5a3", "width": 4},
+    {"slot": 12, "text": "FILTER", "colour": "ffeebc8a", "width": 4}
+   ],
+   "controls": [
+    {"param": "Wavetable", "label": "Table", "widget": "knob", "overlay": "menu"},
+    {"param": "Upper Waves", "label": "Upper", "widget": "switch"},
+    {"param": "Waves Osc", "label": "Osc", "widget": "knob"},
+    {"param": "Env 1 to Waves", "label": "Env 1", "widget": "knob"},
+    {"param": "Key to Waves", "label": "Key", "widget": "knob"},
+    {"param": "Sub Waves Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Waves Sub", "label": "Waves", "widget": "knob"},
+    {"param": "Detune", "label": "Detune", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO Rate", "label": "Rate", "widget": "knob"},
+    {"param": "LFO Shape", "label": "Shape", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO Delay", "label": "Delay", "widget": "knob", "overlay": "menu"},
+    {"param": "Mod", "label": "Mod", "widget": "knob"},
+    {"param": "Cutoff", "label": "Cutoff", "widget": "knob"},
+    {"param": "Emphasis", "label": "Emphasis", "widget": "knob"},
+    {"param": "Env 1 to Filter", "label": "Env 1", "widget": "knob"},
+    {"param": "Key to Filter", "label": "Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ENV 1",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "ENVELOPE 1", "colour": "ffeebc8a", "width": 4},
+    {"slot": 4, "text": "ENVELOPE 3", "colour": "ffd5b4ee", "width": 3},
+    {"slot": 8, "text": "LOUDNESS", "colour": "fff6ac9b", "width": 2},
+    {"slot": 12, "text": "ENVELOPE 2", "colour": "fff6ac9b", "width": 4}
+   ],
+   "controls": [
+    {"param": "Env 1 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Env 1 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Env 1 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Env 1 Release", "label": "Release", "widget": "fader"},
+    {"param": "Env 3 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Env 3 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Env 3 Amount", "label": "Amount", "widget": "knob"},
+    "empty",
+    {"param": "Env 2 to Loudness", "label": "Env 2", "widget": "knob"},
+    {"param": "Key to Loudness", "label": "Key", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Env 2 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "Env 2 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Env 2 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "Env 2 Release", "label": "Release", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "ENV 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "OUTPUT", "colour": "ffb4d5ac", "width": 1}
+   ],
+   "controls": [
+    {"param": "Volume", "label": "Volume", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "MOD",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "LFO TO", "colour": "ffddd5a3", "width": 4},
+    {"slot": 5, "text": "ENVELOPE 3 TO", "colour": "ffd5b4ee", "width": 2},
+    {"slot": 8, "text": "TOUCH TO", "colour": "ffddd5a3", "width": 4},
+    {"slot": 12, "text": "VELOCITY TO", "colour": "ffddd5a3", "width": 2},
+    {"slot": 14, "text": "BENDER", "colour": "ffddd5a3", "width": 2}
+   ],
+   "controls": [
+    {"param": "LFO to Pitch", "label": "Pitch", "widget": "switch"},
+    {"param": "LFO to Sub Pitch", "label": "Sub Pitch", "widget": "switch"},
+    {"param": "LFO to Waves", "label": "Waves", "widget": "switch"},
+    {"param": "LFO to Filter", "label": "Filter", "widget": "switch"},
+    {"param": "LFO to Loudness", "label": "Loudness", "widget": "switch"},
+    {"param": "Env 3 to Pitch", "label": "Pitch", "widget": "switch"},
+    {"param": "Env 3 to Sub Pitch", "label": "Sub Pitch", "widget": "switch"},
+    "empty",
+    {"param": "Touch to Mod", "label": "Mod", "widget": "switch"},
+    {"param": "Touch to Waves", "label": "Waves", "widget": "switch"},
+    {"param": "Touch to Filter", "label": "Filter", "widget": "switch"},
+    {"param": "Touch to Loudness", "label": "Loudness", "widget": "switch"},
+    {"param": "Velocity to Filter", "label": "Filter", "widget": "switch"},
+    {"param": "Velocity to Loudness", "label": "Loudness", "widget": "switch"},
+    {"param": "Bender To", "label": "To", "widget": "knob", "overlay": "menu"},
+    {"param": "Bend Interval", "label": "Interval", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "VOICES",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "KEYBOARD", "colour": "ffe6b4c4", "width": 1},
+    {"slot": 4, "text": "SEMITONES", "colour": "ffe6b4c4", "width": 4}
+   ],
+   "controls": [
+    {"param": "Keyboard", "label": "Voices", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "Voice 1 Semitones", "label": "Voice 1", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 2 Semitones", "label": "Voice 2", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 3 Semitones", "label": "Voice 3", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 4 Semitones", "label": "Voice 4", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 5 Semitones", "label": "Voice 5", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 6 Semitones", "label": "Voice 6", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 7 Semitones", "label": "Voice 7", "widget": "knob", "overlay": "menu"},
+    {"param": "Voice 8 Semitones", "label": "Voice 8", "widget": "knob", "overlay": "menu"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4},
+    {"slot": 4, "text": "TUNING", "colour": "ff9bc4f6", "width": 1},
+    {"slot": 5, "text": "CALIBRATION", "colour": "ffeebc8a", "width": 2}
+   ],
+   "controls": [
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Tails", "label": "Tails", "widget": "switch"},
+    {"param": "Smooth Scan", "label": "Smooth Scan", "widget": "switch"},
+    {"param": "Master Tune", "label": "Master", "widget": "fader"},
+    {"param": "Filter Open", "label": "Filter Open", "widget": "knob", "overlay": "menu"},
+    {"param": "Resonance Trim", "label": "Res Trim", "widget": "knob"}
+   ]
+  }
+ ]
+}

@@ -7,7 +7,7 @@
 #   ./do-release-mpc beta ~/tmp                     into a different directory (default: the Desktop)
 #
 # Writes ONE .zip, AllAlike-<version>-mpc.zip: "VST2 Plugins" with a folder per plug-in (32-bit and 64-bit ARM in each),
-# "Read Me First.txt", LICENSE.txt and Licences/. No sounds: every program is Init. ./do-release runs this last. Never
+# "Read Me First.txt", LICENSE.txt and Licences/. No instrument's sounds. ./do-release runs this last. Never
 # creates or pushes the tag. Needs the MPC plug-in SDK beside this repo, or $MPC_SDK (Docs/mpc.md).
 
 set -e
@@ -53,7 +53,9 @@ A standalone MPC or a Force on MPC OS 3.10.1 or later, with External Plugin Supp
 says so when they are switched on.
 
 They have been played on a first-generation MPC Live. The 64-bit builds, for the MPC Live III and MPC XL, have been built
-and checked with Akai's tools but not yet run on a machine. The MPC Sample loads effects only, and these are instruments.
+and checked with Akai's tools but not yet run on a machine. New in this version and not yet run on any machine: ModAlike,
+Z1Alike, VoyAlike, PpgAlike, 101Alike, 303Alike, 808Alike and 909Alike. The MPC Sample loads effects only: ModAlike is
+the one effect here.
 
 INSTALLING
 
@@ -67,10 +69,12 @@ INSTALLING
 
 YOUR OWN SOUNDS
 
-No sounds come with these: every program is Init. To play a bank of the instrument's own sounds, put it in the folder
+101Alike, 303Alike, 808Alike, 909Alike and PpgAlike have presets of their own. The others come with no sounds: every
+program is Init. To play a bank of the instrument's own sounds, put it in the folder
 "AllAlike Presets" at the top of the same drive (a plug-in makes it the first time it loads), named after the plug-in:
 
     TiAlike.syx   Pulse2Alike.syx   Sn2Alike.syx   Nl3Alike.syx   ProphAlike.syx
+    Z1Alike.syx   VoyAlike.syx
 
 A bank is a SysEx file of the instrument's sound dumps, or the presets file of the same plug-in on a computer, renamed.
 Reload the plug-in on its track to see it. Remove the file to go back to Init. Updating never touches this folder.
@@ -78,12 +82,18 @@ Reload the plug-in on its track to see it. Remove the file to go back to Init. U
 OneShot plays the WAV and AIFF files in "AllAlike Samples/OneShot", and UltraAlike the SFZ, E4B and EXB banks and the
 WAV and AIFF files in "AllAlike Samples/UltraAlike", both at the top of the drive: the first 128, in name order.
 
+PpgAlike is silent without your own Wave 2.3 V6 ROM, in "AllAlike Presets" as PpgAlike.bin. 909Alike's hats and cymbals
+play your own samples, from "AllAlike Samples/909Alike".
+
 IF THE MPC STRUGGLES
 
-Fewer Voices is less work, and so is Anti-alias Off, which is how Sn2Alike, Nl3Alike and ProphAlike start here. If a
+Fewer Voices is less work, and so is Anti-alias Off, which is how Sn2Alike, Nl3Alike, ProphAlike
+and Z1Alike start here. 303Alike is the heaviest for one note. 808Alike and 909Alike play recordings they make of their own
+circuits, so a drum may be silent for the first few seconds after loading. If a
 sound jumps when a pad is touched, set Aftertouch to Off (TiAlike, Pulse2Alike, Nl3Alike).
 
-The machines have no panel for these: their parameters are on the MPC's own plug-in screens and Q-Links.
+Each plug-in has its own pages on the MPC's screen, with the Q-Links laid out to match: press a function key again
+for the pages behind it. ProphAlike and Z1Alike show their main settings only; presets keep the rest.
 
 TRADEMARKS
 

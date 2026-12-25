@@ -278,8 +278,10 @@ static void z1_set_state(void * inst, const void * data, size_t len) {
     if ((data == NULL) || (len < STATE_LENGTH) || (memcmp(d, STATE_MAGIC, 4) != 0)) {
         return;
     }
-    atomic_store(&t->startPreset, false);   // a project's sound, not A001
-    atomic_store(&t->clearEffects, true);   // notes §15
+    atomic_store(&t->startPreset, false); // a project's sound, not A001
+    atomic_store(&t->wantPreset, 0);      // nor a program change still waiting for its fade, which would land on this sound
+    synthlib_swap_fade_end(&t->fade);
+    atomic_store(&t->clearEffects, true); // notes §15
     d                                  += 4;
     memcpy(t->soundName, d, Z1_SINGLE_NAME_LENGTH + 1);
     t->soundName[Z1_SINGLE_NAME_LENGTH] = '\0';
@@ -300,6 +302,9 @@ static void z1_set_state(void * inst, const void * data, size_t len) {
     } else {
         memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
     }
+#ifdef SYNTHLIB_NO_EDITOR
+    t->values[kZ1ParamArpStep]          = 0.0; // the step being edited is not saved, and the MPC restores over a playing copy
+#endif
     arp_refresh(t, true);
 
     if (len < STATE_SAVED) {   // notes §32: a project from 1.1.1 or before, whose Scale list had sixteen places; it has eleven now

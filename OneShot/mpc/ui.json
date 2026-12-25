@@ -1,0 +1,708 @@
+{
+ "kit": {
+  "accent": "ffe0a040"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "PART 1",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLAY", "colour": "ffd5d5da", "width": 4},
+    {"slot": 4, "text": "OUTPUT", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "TRIM", "colour": "ffd5d5da", "width": 4},
+    {"slot": 12, "text": "TUNE", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "1 Voices", "label": "Voices", "widget": "switch"},
+    {"param": "1 Reverse", "label": "Reverse", "widget": "switch"},
+    {"param": "1 Mute", "label": "Mute", "widget": "switch"},
+    {"param": "1 Volume", "label": "Volume", "widget": "fader"},
+    {"param": "1 Pan", "label": "Pan", "widget": "knob"},
+    {"param": "1 Velocity", "label": "Velocity", "widget": "knob"},
+    {"param": "1 Normalise", "label": "Normalise", "widget": "knob"},
+    {"param": "1 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "1 Start", "label": "Start", "widget": "knob"},
+    {"param": "1 End", "label": "End", "widget": "knob"},
+    {"param": "1 Snap to Zero", "label": "Snap to Zero", "widget": "switch"},
+    {"param": "1 Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Fine Tune", "label": "Fine Tune", "widget": "knob"},
+    {"param": "1 Key Track", "label": "Key Track", "widget": "switch"},
+    {"param": "1 Root Key", "label": "Root Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ENV 1",
+   "key": 0,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ENVELOPE", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "CURVE", "colour": "ffd5d5da", "width": 3},
+    {"slot": 12, "text": "KEYS", "colour": "ffd5d5da", "width": 2}
+   ],
+   "controls": [
+    {"param": "1 Envelope", "label": "Envelope", "widget": "switch"},
+    {"param": "1 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "1 Hold", "label": "Hold", "widget": "fader"},
+    {"param": "1 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "1 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "1 Release", "label": "Release", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "1 Attack Curve", "label": "Attack", "widget": "fader"},
+    {"param": "1 Decay Curve", "label": "Decay", "widget": "fader"},
+    {"param": "1 Release Curve", "label": "Release", "widget": "fader"},
+    "empty",
+    {"param": "1 Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "1 High Key", "label": "High Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TIME 1",
+   "key": 0,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "STRETCH", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "1 Tempo Sync", "label": "Tempo Sync", "widget": "switch"},
+    {"param": "1 Base Tempo", "label": "Base Tempo", "widget": "knob"},
+    {"param": "1 Protect", "label": "Protect", "widget": "knob"},
+    {"param": "1 Protect Snap", "label": "Protect Snap", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TONE 1",
+   "key": 0,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "SATURATION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Filter", "label": "Filter", "widget": "switch"},
+    {"param": "1 Low Cut", "label": "Low Cut", "widget": "knob"},
+    {"param": "1 High Cut", "label": "High Cut", "widget": "knob"},
+    {"param": "1 Filter Slope", "label": "Filter Slope", "widget": "switch"},
+    {"param": "1 Low Cut Velocity", "label": "Low Cut Velocity", "widget": "knob"},
+    {"param": "1 High Cut Velocity", "label": "High Cut Velocity", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "1 Saturation", "label": "Saturation", "widget": "switch"},
+    {"param": "1 Sat Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Sat Gain", "label": "Gain", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Sat Output", "label": "Output", "widget": "knob"},
+    {"param": "1 Sat Warmth", "label": "Warmth", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Sat HF", "label": "HF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KICK 1",
+   "key": 0,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "KICK", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Body Level", "label": "Level", "widget": "fader"},
+    {"param": "1 Body Start", "label": "Start", "widget": "knob"},
+    {"param": "1 Body End", "label": "End", "widget": "knob"},
+    {"param": "1 Body Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "1 Body Curve", "label": "Curve", "widget": "knob"},
+    {"param": "1 Body Attack", "label": "Attack", "widget": "fader"},
+    {"param": "1 Body Hold", "label": "Hold", "widget": "fader"},
+    {"param": "1 Body Decay", "label": "Decay", "widget": "fader"},
+    {"param": "1 Body Shape", "label": "Shape", "widget": "switch"},
+    {"param": "1 Body Chirp", "label": "Chirp", "widget": "knob"},
+    {"param": "1 Body Deep", "label": "Deep", "widget": "knob"},
+    {"param": "1 Body Drive", "label": "Drive", "widget": "knob"},
+    {"param": "1 Body Drive Mode", "label": "Drive Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Body Low Cut", "label": "Low Cut", "widget": "knob", "overlay": "menu"},
+    {"param": "1 Body Phase", "label": "Phase", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "DRUM 1",
+   "key": 0,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "DRUM", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Drum Model", "label": "Model", "widget": "switch"},
+    {"param": "1 Drum Tune", "label": "Tune", "widget": "knob"},
+    {"param": "1 Drum Tone", "label": "Tone", "widget": "knob"},
+    {"param": "1 Drum Decay", "label": "Decay", "widget": "fader"},
+    {"param": "1 Drum Accent", "label": "Accent", "widget": "knob"},
+    {"param": "1 Drum Attack", "label": "Attack", "widget": "fader"},
+    {"param": "1 Drum Gain", "label": "Gain", "widget": "knob"},
+    {"param": "1 Drum Level", "label": "Level", "widget": "fader"},
+    {"param": "1 Drum Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "1 Drum Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "1 Drum 909 Tune", "label": "909 Tune", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PERC 1",
+   "key": 0,
+   "sub": 6,
+   "headings": [
+    {"slot": 0, "text": "PERCUSSION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "1 Perc Mix", "label": "Mix", "widget": "fader"},
+    {"param": "1 Perc Freq", "label": "Freq", "widget": "knob"},
+    {"param": "1 Perc Partials", "label": "Partials", "widget": "knob"},
+    {"param": "1 Perc Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "1 Perc Bright", "label": "Bright", "widget": "knob"},
+    {"param": "1 Perc Tone Decay", "label": "Tone Decay", "widget": "knob"},
+    {"param": "1 Perc Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "1 Perc Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "1 Perc Low", "label": "Low", "widget": "knob"},
+    {"param": "1 Perc High", "label": "High", "widget": "knob"},
+    {"param": "1 Perc Attack", "label": "Attack", "widget": "fader"},
+    {"param": "1 Perc Decay", "label": "Decay", "widget": "fader"},
+    {"param": "1 Perc Tail", "label": "Tail", "widget": "knob"},
+    {"param": "1 Perc Bursts", "label": "Bursts", "widget": "knob"},
+    {"param": "1 Perc Burst Time", "label": "Burst Time", "widget": "knob"},
+    {"param": "1 Perc Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PART 2",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLAY", "colour": "ffd5d5da", "width": 4},
+    {"slot": 4, "text": "OUTPUT", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "TRIM", "colour": "ffd5d5da", "width": 4},
+    {"slot": 12, "text": "TUNE", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "2 Voices", "label": "Voices", "widget": "switch"},
+    {"param": "2 Reverse", "label": "Reverse", "widget": "switch"},
+    {"param": "2 Mute", "label": "Mute", "widget": "switch"},
+    {"param": "2 Volume", "label": "Volume", "widget": "fader"},
+    {"param": "2 Pan", "label": "Pan", "widget": "knob"},
+    {"param": "2 Velocity", "label": "Velocity", "widget": "knob"},
+    {"param": "2 Normalise", "label": "Normalise", "widget": "knob"},
+    {"param": "2 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "2 Start", "label": "Start", "widget": "knob"},
+    {"param": "2 End", "label": "End", "widget": "knob"},
+    {"param": "2 Snap to Zero", "label": "Snap to Zero", "widget": "switch"},
+    {"param": "2 Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Fine Tune", "label": "Fine Tune", "widget": "knob"},
+    {"param": "2 Key Track", "label": "Key Track", "widget": "switch"},
+    {"param": "2 Root Key", "label": "Root Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ENV 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ENVELOPE", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "CURVE", "colour": "ffd5d5da", "width": 3},
+    {"slot": 12, "text": "KEYS", "colour": "ffd5d5da", "width": 2}
+   ],
+   "controls": [
+    {"param": "2 Envelope", "label": "Envelope", "widget": "switch"},
+    {"param": "2 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "2 Hold", "label": "Hold", "widget": "fader"},
+    {"param": "2 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "2 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "2 Release", "label": "Release", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "2 Attack Curve", "label": "Attack", "widget": "fader"},
+    {"param": "2 Decay Curve", "label": "Decay", "widget": "fader"},
+    {"param": "2 Release Curve", "label": "Release", "widget": "fader"},
+    "empty",
+    {"param": "2 Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "2 High Key", "label": "High Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TIME 2",
+   "key": 1,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "STRETCH", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "2 Tempo Sync", "label": "Tempo Sync", "widget": "switch"},
+    {"param": "2 Base Tempo", "label": "Base Tempo", "widget": "knob"},
+    {"param": "2 Protect", "label": "Protect", "widget": "knob"},
+    {"param": "2 Protect Snap", "label": "Protect Snap", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TONE 2",
+   "key": 1,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "SATURATION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Filter", "label": "Filter", "widget": "switch"},
+    {"param": "2 Low Cut", "label": "Low Cut", "widget": "knob"},
+    {"param": "2 High Cut", "label": "High Cut", "widget": "knob"},
+    {"param": "2 Filter Slope", "label": "Filter Slope", "widget": "switch"},
+    {"param": "2 Low Cut Velocity", "label": "Low Cut Velocity", "widget": "knob"},
+    {"param": "2 High Cut Velocity", "label": "High Cut Velocity", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "2 Saturation", "label": "Saturation", "widget": "switch"},
+    {"param": "2 Sat Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Sat Gain", "label": "Gain", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Sat Output", "label": "Output", "widget": "knob"},
+    {"param": "2 Sat Warmth", "label": "Warmth", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Sat HF", "label": "HF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KICK 2",
+   "key": 1,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "KICK", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Body Level", "label": "Level", "widget": "fader"},
+    {"param": "2 Body Start", "label": "Start", "widget": "knob"},
+    {"param": "2 Body End", "label": "End", "widget": "knob"},
+    {"param": "2 Body Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "2 Body Curve", "label": "Curve", "widget": "knob"},
+    {"param": "2 Body Attack", "label": "Attack", "widget": "fader"},
+    {"param": "2 Body Hold", "label": "Hold", "widget": "fader"},
+    {"param": "2 Body Decay", "label": "Decay", "widget": "fader"},
+    {"param": "2 Body Shape", "label": "Shape", "widget": "switch"},
+    {"param": "2 Body Chirp", "label": "Chirp", "widget": "knob"},
+    {"param": "2 Body Deep", "label": "Deep", "widget": "knob"},
+    {"param": "2 Body Drive", "label": "Drive", "widget": "knob"},
+    {"param": "2 Body Drive Mode", "label": "Drive Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Body Low Cut", "label": "Low Cut", "widget": "knob", "overlay": "menu"},
+    {"param": "2 Body Phase", "label": "Phase", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "DRUM 2",
+   "key": 1,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "DRUM", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Drum Model", "label": "Model", "widget": "switch"},
+    {"param": "2 Drum Tune", "label": "Tune", "widget": "knob"},
+    {"param": "2 Drum Tone", "label": "Tone", "widget": "knob"},
+    {"param": "2 Drum Decay", "label": "Decay", "widget": "fader"},
+    {"param": "2 Drum Accent", "label": "Accent", "widget": "knob"},
+    {"param": "2 Drum Attack", "label": "Attack", "widget": "fader"},
+    {"param": "2 Drum Gain", "label": "Gain", "widget": "knob"},
+    {"param": "2 Drum Level", "label": "Level", "widget": "fader"},
+    {"param": "2 Drum Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "2 Drum Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "2 Drum 909 Tune", "label": "909 Tune", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PERC 2",
+   "key": 1,
+   "sub": 6,
+   "headings": [
+    {"slot": 0, "text": "PERCUSSION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "2 Perc Mix", "label": "Mix", "widget": "fader"},
+    {"param": "2 Perc Freq", "label": "Freq", "widget": "knob"},
+    {"param": "2 Perc Partials", "label": "Partials", "widget": "knob"},
+    {"param": "2 Perc Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "2 Perc Bright", "label": "Bright", "widget": "knob"},
+    {"param": "2 Perc Tone Decay", "label": "Tone Decay", "widget": "knob"},
+    {"param": "2 Perc Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "2 Perc Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "2 Perc Low", "label": "Low", "widget": "knob"},
+    {"param": "2 Perc High", "label": "High", "widget": "knob"},
+    {"param": "2 Perc Attack", "label": "Attack", "widget": "fader"},
+    {"param": "2 Perc Decay", "label": "Decay", "widget": "fader"},
+    {"param": "2 Perc Tail", "label": "Tail", "widget": "knob"},
+    {"param": "2 Perc Bursts", "label": "Bursts", "widget": "knob"},
+    {"param": "2 Perc Burst Time", "label": "Burst Time", "widget": "knob"},
+    {"param": "2 Perc Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PART 3",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLAY", "colour": "ffd5d5da", "width": 4},
+    {"slot": 4, "text": "OUTPUT", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "TRIM", "colour": "ffd5d5da", "width": 4},
+    {"slot": 12, "text": "TUNE", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "3 Voices", "label": "Voices", "widget": "switch"},
+    {"param": "3 Reverse", "label": "Reverse", "widget": "switch"},
+    {"param": "3 Mute", "label": "Mute", "widget": "switch"},
+    {"param": "3 Volume", "label": "Volume", "widget": "fader"},
+    {"param": "3 Pan", "label": "Pan", "widget": "knob"},
+    {"param": "3 Velocity", "label": "Velocity", "widget": "knob"},
+    {"param": "3 Normalise", "label": "Normalise", "widget": "knob"},
+    {"param": "3 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "3 Start", "label": "Start", "widget": "knob"},
+    {"param": "3 End", "label": "End", "widget": "knob"},
+    {"param": "3 Snap to Zero", "label": "Snap to Zero", "widget": "switch"},
+    {"param": "3 Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Fine Tune", "label": "Fine Tune", "widget": "knob"},
+    {"param": "3 Key Track", "label": "Key Track", "widget": "switch"},
+    {"param": "3 Root Key", "label": "Root Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ENV 3",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ENVELOPE", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "CURVE", "colour": "ffd5d5da", "width": 3},
+    {"slot": 12, "text": "KEYS", "colour": "ffd5d5da", "width": 2}
+   ],
+   "controls": [
+    {"param": "3 Envelope", "label": "Envelope", "widget": "switch"},
+    {"param": "3 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "3 Hold", "label": "Hold", "widget": "fader"},
+    {"param": "3 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "3 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "3 Release", "label": "Release", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "3 Attack Curve", "label": "Attack", "widget": "fader"},
+    {"param": "3 Decay Curve", "label": "Decay", "widget": "fader"},
+    {"param": "3 Release Curve", "label": "Release", "widget": "fader"},
+    "empty",
+    {"param": "3 Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "3 High Key", "label": "High Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TIME 3",
+   "key": 2,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "STRETCH", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "3 Tempo Sync", "label": "Tempo Sync", "widget": "switch"},
+    {"param": "3 Base Tempo", "label": "Base Tempo", "widget": "knob"},
+    {"param": "3 Protect", "label": "Protect", "widget": "knob"},
+    {"param": "3 Protect Snap", "label": "Protect Snap", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TONE 3",
+   "key": 2,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "SATURATION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Filter", "label": "Filter", "widget": "switch"},
+    {"param": "3 Low Cut", "label": "Low Cut", "widget": "knob"},
+    {"param": "3 High Cut", "label": "High Cut", "widget": "knob"},
+    {"param": "3 Filter Slope", "label": "Filter Slope", "widget": "switch"},
+    {"param": "3 Low Cut Velocity", "label": "Low Cut Velocity", "widget": "knob"},
+    {"param": "3 High Cut Velocity", "label": "High Cut Velocity", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "3 Saturation", "label": "Saturation", "widget": "switch"},
+    {"param": "3 Sat Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Sat Gain", "label": "Gain", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Sat Output", "label": "Output", "widget": "knob"},
+    {"param": "3 Sat Warmth", "label": "Warmth", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Sat HF", "label": "HF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KICK 3",
+   "key": 2,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "KICK", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Body Level", "label": "Level", "widget": "fader"},
+    {"param": "3 Body Start", "label": "Start", "widget": "knob"},
+    {"param": "3 Body End", "label": "End", "widget": "knob"},
+    {"param": "3 Body Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "3 Body Curve", "label": "Curve", "widget": "knob"},
+    {"param": "3 Body Attack", "label": "Attack", "widget": "fader"},
+    {"param": "3 Body Hold", "label": "Hold", "widget": "fader"},
+    {"param": "3 Body Decay", "label": "Decay", "widget": "fader"},
+    {"param": "3 Body Shape", "label": "Shape", "widget": "switch"},
+    {"param": "3 Body Chirp", "label": "Chirp", "widget": "knob"},
+    {"param": "3 Body Deep", "label": "Deep", "widget": "knob"},
+    {"param": "3 Body Drive", "label": "Drive", "widget": "knob"},
+    {"param": "3 Body Drive Mode", "label": "Drive Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Body Low Cut", "label": "Low Cut", "widget": "knob", "overlay": "menu"},
+    {"param": "3 Body Phase", "label": "Phase", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "DRUM 3",
+   "key": 2,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "DRUM", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Drum Model", "label": "Model", "widget": "switch"},
+    {"param": "3 Drum Tune", "label": "Tune", "widget": "knob"},
+    {"param": "3 Drum Tone", "label": "Tone", "widget": "knob"},
+    {"param": "3 Drum Decay", "label": "Decay", "widget": "fader"},
+    {"param": "3 Drum Accent", "label": "Accent", "widget": "knob"},
+    {"param": "3 Drum Attack", "label": "Attack", "widget": "fader"},
+    {"param": "3 Drum Gain", "label": "Gain", "widget": "knob"},
+    {"param": "3 Drum Level", "label": "Level", "widget": "fader"},
+    {"param": "3 Drum Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "3 Drum Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "3 Drum 909 Tune", "label": "909 Tune", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PERC 3",
+   "key": 2,
+   "sub": 6,
+   "headings": [
+    {"slot": 0, "text": "PERCUSSION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "3 Perc Mix", "label": "Mix", "widget": "fader"},
+    {"param": "3 Perc Freq", "label": "Freq", "widget": "knob"},
+    {"param": "3 Perc Partials", "label": "Partials", "widget": "knob"},
+    {"param": "3 Perc Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "3 Perc Bright", "label": "Bright", "widget": "knob"},
+    {"param": "3 Perc Tone Decay", "label": "Tone Decay", "widget": "knob"},
+    {"param": "3 Perc Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "3 Perc Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "3 Perc Low", "label": "Low", "widget": "knob"},
+    {"param": "3 Perc High", "label": "High", "widget": "knob"},
+    {"param": "3 Perc Attack", "label": "Attack", "widget": "fader"},
+    {"param": "3 Perc Decay", "label": "Decay", "widget": "fader"},
+    {"param": "3 Perc Tail", "label": "Tail", "widget": "knob"},
+    {"param": "3 Perc Bursts", "label": "Bursts", "widget": "knob"},
+    {"param": "3 Perc Burst Time", "label": "Burst Time", "widget": "knob"},
+    {"param": "3 Perc Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "PART 4",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLAY", "colour": "ffd5d5da", "width": 4},
+    {"slot": 4, "text": "OUTPUT", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "TRIM", "colour": "ffd5d5da", "width": 4},
+    {"slot": 12, "text": "TUNE", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Mode", "label": "Mode", "widget": "switch"},
+    {"param": "4 Voices", "label": "Voices", "widget": "switch"},
+    {"param": "4 Reverse", "label": "Reverse", "widget": "switch"},
+    {"param": "4 Mute", "label": "Mute", "widget": "switch"},
+    {"param": "4 Volume", "label": "Volume", "widget": "fader"},
+    {"param": "4 Pan", "label": "Pan", "widget": "knob"},
+    {"param": "4 Velocity", "label": "Velocity", "widget": "knob"},
+    {"param": "4 Normalise", "label": "Normalise", "widget": "knob"},
+    {"param": "4 Delay", "label": "Delay", "widget": "knob"},
+    {"param": "4 Start", "label": "Start", "widget": "knob"},
+    {"param": "4 End", "label": "End", "widget": "knob"},
+    {"param": "4 Snap to Zero", "label": "Snap to Zero", "widget": "switch"},
+    {"param": "4 Tune", "label": "Tune", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Fine Tune", "label": "Fine Tune", "widget": "knob"},
+    {"param": "4 Key Track", "label": "Key Track", "widget": "switch"},
+    {"param": "4 Root Key", "label": "Root Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "ENV 4",
+   "key": 3,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ENVELOPE", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "CURVE", "colour": "ffd5d5da", "width": 3},
+    {"slot": 12, "text": "KEYS", "colour": "ffd5d5da", "width": 2}
+   ],
+   "controls": [
+    {"param": "4 Envelope", "label": "Envelope", "widget": "switch"},
+    {"param": "4 Attack", "label": "Attack", "widget": "fader"},
+    {"param": "4 Hold", "label": "Hold", "widget": "fader"},
+    {"param": "4 Decay", "label": "Decay", "widget": "fader"},
+    {"param": "4 Sustain", "label": "Sustain", "widget": "fader"},
+    {"param": "4 Release", "label": "Release", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "4 Attack Curve", "label": "Attack", "widget": "fader"},
+    {"param": "4 Decay Curve", "label": "Decay", "widget": "fader"},
+    {"param": "4 Release Curve", "label": "Release", "widget": "fader"},
+    "empty",
+    {"param": "4 Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "4 High Key", "label": "High Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TIME 4",
+   "key": 3,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "STRETCH", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "4 Tempo Sync", "label": "Tempo Sync", "widget": "switch"},
+    {"param": "4 Base Tempo", "label": "Base Tempo", "widget": "knob"},
+    {"param": "4 Protect", "label": "Protect", "widget": "knob"},
+    {"param": "4 Protect Snap", "label": "Protect Snap", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "TONE 4",
+   "key": 3,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "FILTER", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "SATURATION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Filter", "label": "Filter", "widget": "switch"},
+    {"param": "4 Low Cut", "label": "Low Cut", "widget": "knob"},
+    {"param": "4 High Cut", "label": "High Cut", "widget": "knob"},
+    {"param": "4 Filter Slope", "label": "Filter Slope", "widget": "switch"},
+    {"param": "4 Low Cut Velocity", "label": "Low Cut Velocity", "widget": "knob"},
+    {"param": "4 High Cut Velocity", "label": "High Cut Velocity", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "4 Saturation", "label": "Saturation", "widget": "switch"},
+    {"param": "4 Sat Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Sat Gain", "label": "Gain", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Sat Output", "label": "Output", "widget": "knob"},
+    {"param": "4 Sat Warmth", "label": "Warmth", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Sat HF", "label": "HF", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "KICK 4",
+   "key": 3,
+   "sub": 4,
+   "headings": [
+    {"slot": 0, "text": "KICK", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Source", "label": "Source", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Body Level", "label": "Level", "widget": "fader"},
+    {"param": "4 Body Start", "label": "Start", "widget": "knob"},
+    {"param": "4 Body End", "label": "End", "widget": "knob"},
+    {"param": "4 Body Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "4 Body Curve", "label": "Curve", "widget": "knob"},
+    {"param": "4 Body Attack", "label": "Attack", "widget": "fader"},
+    {"param": "4 Body Hold", "label": "Hold", "widget": "fader"},
+    {"param": "4 Body Decay", "label": "Decay", "widget": "fader"},
+    {"param": "4 Body Shape", "label": "Shape", "widget": "switch"},
+    {"param": "4 Body Chirp", "label": "Chirp", "widget": "knob"},
+    {"param": "4 Body Deep", "label": "Deep", "widget": "knob"},
+    {"param": "4 Body Drive", "label": "Drive", "widget": "knob"},
+    {"param": "4 Body Drive Mode", "label": "Drive Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Body Low Cut", "label": "Low Cut", "widget": "knob", "overlay": "menu"},
+    {"param": "4 Body Phase", "label": "Phase", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "DRUM 4",
+   "key": 3,
+   "sub": 5,
+   "headings": [
+    {"slot": 0, "text": "DRUM", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Drum Model", "label": "Model", "widget": "switch"},
+    {"param": "4 Drum Tune", "label": "Tune", "widget": "knob"},
+    {"param": "4 Drum Tone", "label": "Tone", "widget": "knob"},
+    {"param": "4 Drum Decay", "label": "Decay", "widget": "fader"},
+    {"param": "4 Drum Accent", "label": "Accent", "widget": "knob"},
+    {"param": "4 Drum Attack", "label": "Attack", "widget": "fader"},
+    {"param": "4 Drum Gain", "label": "Gain", "widget": "knob"},
+    {"param": "4 Drum Level", "label": "Level", "widget": "fader"},
+    {"param": "4 Drum Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "4 Drum Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "4 Drum 909 Tune", "label": "909 Tune", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PERC 4",
+   "key": 3,
+   "sub": 6,
+   "headings": [
+    {"slot": 0, "text": "PERCUSSION", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "4 Perc Mix", "label": "Mix", "widget": "fader"},
+    {"param": "4 Perc Freq", "label": "Freq", "widget": "knob"},
+    {"param": "4 Perc Partials", "label": "Partials", "widget": "knob"},
+    {"param": "4 Perc Stretch", "label": "Stretch", "widget": "knob"},
+    {"param": "4 Perc Bright", "label": "Bright", "widget": "knob"},
+    {"param": "4 Perc Tone Decay", "label": "Tone Decay", "widget": "knob"},
+    {"param": "4 Perc Sweep", "label": "Sweep", "widget": "knob"},
+    {"param": "4 Perc Sweep Time", "label": "Sweep Time", "widget": "knob"},
+    {"param": "4 Perc Low", "label": "Low", "widget": "knob"},
+    {"param": "4 Perc High", "label": "High", "widget": "knob"},
+    {"param": "4 Perc Attack", "label": "Attack", "widget": "fader"},
+    {"param": "4 Perc Decay", "label": "Decay", "widget": "fader"},
+    {"param": "4 Perc Tail", "label": "Tail", "widget": "knob"},
+    {"param": "4 Perc Bursts", "label": "Bursts", "widget": "knob"},
+    {"param": "4 Perc Burst Time", "label": "Burst Time", "widget": "knob"},
+    {"param": "4 Perc Level", "label": "Level", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "MASTER",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "MASTER", "colour": "ffd5d5da", "width": 4},
+    {"slot": 8, "text": "SATURATION", "colour": "ffd5d5da", "width": 4},
+    {"slot": 14, "text": "PLUG-IN", "colour": "ffd5d5da", "width": 2}
+   ],
+   "controls": [
+    {"param": "Punch", "label": "Punch", "widget": "knob"},
+    {"param": "Clip", "label": "Clip", "widget": "knob"},
+    {"param": "High Shelf", "label": "High Shelf", "widget": "knob"},
+    {"param": "EQ Gain", "label": "EQ Gain", "widget": "knob"},
+    {"param": "EQ Freq", "label": "EQ Freq", "widget": "knob"},
+    {"param": "Level", "label": "Level", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "Global Saturation", "label": "Saturation", "widget": "switch"},
+    {"param": "Global Sat Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Global Sat Gain", "label": "Gain", "widget": "knob", "overlay": "menu"},
+    {"param": "Global Sat Output", "label": "Output", "widget": "knob"},
+    {"param": "Global Sat Warmth", "label": "Warmth", "widget": "knob", "overlay": "menu"},
+    {"param": "Global Sat HF", "label": "HF", "widget": "knob"},
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Precision", "label": "Precision", "widget": "switch"}
+   ]
+  }
+ ]
+}

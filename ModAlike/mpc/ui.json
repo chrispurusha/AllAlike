@@ -1,0 +1,81 @@
+{
+ "kit": {
+  "accent": "ff4fb0d8"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "MOD",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "EFFECT", "colour": "fff6dd93", "width": 1},
+    {"slot": 1, "text": "PHASER", "colour": "ffeebc8a", "width": 3},
+    {"slot": 4, "text": "CHORUS", "colour": "ff9bcdee", "width": 3},
+    {"slot": 8, "text": "FLANGER", "colour": "ffbce69b", "width": 3},
+    {"slot": 12, "text": "STEREO", "colour": "ffd5b4ee", "width": 2},
+    {"slot": 14, "text": "OUTPUT", "colour": "ffb4d5ac", "width": 2}
+   ],
+   "controls": [
+    {"param": "Effect", "label": "Effect", "widget": "knob", "overlay": "menu"},
+    {"param": "Phaser Type", "label": "Type", "widget": "switch"},
+    {"param": "Phaser Rate", "label": "Rate", "widget": "knob"},
+    {"param": "Phaser Feedback", "label": "Feedback", "widget": "knob"},
+    {"param": "Chorus Detune", "label": "Detune", "widget": "knob"},
+    {"param": "Chorus Amount", "label": "Amount", "widget": "knob"},
+    {"param": "Chorus Input", "label": "Input", "widget": "switch"},
+    "empty",
+    {"param": "Flanger Rate", "label": "Rate", "widget": "knob"},
+    {"param": "Flanger Range", "label": "Range", "widget": "knob"},
+    {"param": "Flanger Feedback", "label": "Feedback", "widget": "knob"},
+    "empty",
+    {"param": "Stereo", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "LFO Offset", "label": "LFO Offset", "widget": "knob"},
+    {"param": "Mix", "label": "Mix", "widget": "fader"},
+    {"param": "Output", "label": "Output", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "SETUP",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Maths", "label": "Maths", "widget": "knob", "overlay": "menu"},
+    {"param": "Engine Rate", "label": "Rate", "widget": "knob", "overlay": "menu"},
+    {"param": "Output Stage", "label": "Stage", "widget": "switch"}
+   ]
+  }
+ ],
+ "knobs": [
+  [
+   "Effect",
+   "Effect"
+  ],
+  [
+   "Mix",
+   "Mix"
+  ],
+  [
+   "Output",
+   "Output"
+  ]
+ ],
+ "shiftKnobs": [
+  [
+   "Phaser Rate",
+   "Ph Rate"
+  ],
+  [
+   "Chorus Amount",
+   "Ch Amt"
+  ],
+  [
+   "Flanger Rate",
+   "Fl Rate"
+  ]
+ ]
+}

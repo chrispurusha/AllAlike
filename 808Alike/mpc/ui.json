@@ -1,0 +1,318 @@
+{
+ "kit": {
+  "accent": "ffe87830"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "BD SD",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "BASS DRUM", "colour": "fff1b482", "width": 4},
+    {"slot": 8, "text": "SNARE DRUM", "colour": "fff1b482", "width": 4}
+   ],
+   "controls": [
+    {"param": "BD Tune", "label": "Tune", "widget": "knob"},
+    {"param": "BD Decay", "label": "Decay", "widget": "fader"},
+    {"param": "BD Tone", "label": "Tone", "widget": "knob"},
+    {"param": "BD Gain", "label": "Gain", "widget": "knob"},
+    {"param": "BD Level", "label": "Level", "widget": "fader"},
+    {"param": "BD Pan", "label": "Pan", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "SD Board", "label": "Board", "widget": "switch"},
+    {"param": "SD Tune", "label": "Tune", "widget": "knob"},
+    {"param": "SD Tone", "label": "Tone", "widget": "knob"},
+    {"param": "SD Snappy", "label": "Snappy", "widget": "knob"},
+    {"param": "SD Gain", "label": "Gain", "widget": "knob"},
+    {"param": "SD Level", "label": "Level", "widget": "fader"},
+    {"param": "SD Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TOMS 1",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "LOW TOM/CONGA", "colour": "ffeed593", "width": 4},
+    {"slot": 8, "text": "MID TOM/CONGA", "colour": "ffeed593", "width": 4}
+   ],
+   "controls": [
+    {"param": "LT/Conga", "label": "Sound", "widget": "switch"},
+    {"param": "LT Tuning", "label": "Tuning", "widget": "knob"},
+    {"param": "LT Decay", "label": "Decay", "widget": "fader"},
+    {"param": "LT Gain", "label": "Gain", "widget": "knob"},
+    {"param": "LT Level", "label": "Level", "widget": "fader"},
+    {"param": "LT Pan", "label": "Pan", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "MT/Conga", "label": "Sound", "widget": "switch"},
+    {"param": "MT Tuning", "label": "Tuning", "widget": "knob"},
+    {"param": "MT Decay", "label": "Decay", "widget": "fader"},
+    {"param": "MT Gain", "label": "Gain", "widget": "knob"},
+    {"param": "MT Level", "label": "Level", "widget": "fader"},
+    {"param": "MT Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "TOMS 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "HI TOM/CONGA", "colour": "ffeed593", "width": 4}
+   ],
+   "controls": [
+    {"param": "HT/Conga", "label": "Sound", "widget": "switch"},
+    {"param": "HT Tuning", "label": "Tuning", "widget": "knob"},
+    {"param": "HT Decay", "label": "Decay", "widget": "fader"},
+    {"param": "HT Gain", "label": "Gain", "widget": "knob"},
+    {"param": "HT Level", "label": "Level", "widget": "fader"},
+    {"param": "HT Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CLAP 1",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "RIM/CLAVES", "colour": "fff1b482", "width": 4},
+    {"slot": 8, "text": "CLAP/MARACAS", "colour": "fff1b482", "width": 4}
+   ],
+   "controls": [
+    {"param": "Rim/Claves", "label": "Sound", "widget": "switch"},
+    {"param": "RS Tune", "label": "Tune", "widget": "knob"},
+    {"param": "RS Gain", "label": "Gain", "widget": "knob"},
+    {"param": "RS Level", "label": "Level", "widget": "fader"},
+    {"param": "RS Pan", "label": "Pan", "widget": "knob"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "Clap/Maracas", "label": "Sound", "widget": "switch"},
+    {"param": "CP Tune", "label": "Tune", "widget": "knob"},
+    {"param": "CP Gain", "label": "Gain", "widget": "knob"},
+    {"param": "CP Level", "label": "Level", "widget": "fader"},
+    {"param": "CP Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "CLAP 2",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "COWBELL", "colour": "ffb4d5ee", "width": 4},
+    {"slot": 4, "text": "MASTER", "colour": "ffdddddd", "width": 2}
+   ],
+   "controls": [
+    {"param": "CB Tune", "label": "Tune", "widget": "knob"},
+    {"param": "CB Gain", "label": "Gain", "widget": "knob"},
+    {"param": "CB Level", "label": "Level", "widget": "fader"},
+    {"param": "CB Pan", "label": "Pan", "widget": "knob"},
+    {"param": "Accent", "label": "Accent", "widget": "knob"},
+    {"param": "Volume", "label": "Volume", "widget": "fader"}
+   ]
+  },
+  {
+   "name": "HATS 1",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "CLOSED HAT", "colour": "ffb4d5ee", "width": 4},
+    {"slot": 8, "text": "OPEN HAT", "colour": "ffb4d5ee", "width": 4}
+   ],
+   "controls": [
+    {"param": "CH Tune", "label": "Tune", "widget": "knob"},
+    {"param": "CH Decay", "label": "Decay", "widget": "fader"},
+    {"param": "CH Gain", "label": "Gain", "widget": "knob"},
+    {"param": "CH Level", "label": "Level", "widget": "fader"},
+    {"param": "CH Pan", "label": "Pan", "widget": "knob"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "OH Tune", "label": "Tune", "widget": "knob"},
+    {"param": "OH Decay", "label": "Decay", "widget": "fader"},
+    {"param": "OH Gain", "label": "Gain", "widget": "knob"},
+    {"param": "OH Level", "label": "Level", "widget": "fader"},
+    {"param": "OH Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "HATS 2",
+   "key": 3,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "CYMBAL", "colour": "ffb4d5ee", "width": 4}
+   ],
+   "controls": [
+    {"param": "CY Tone", "label": "Tone", "widget": "knob"},
+    {"param": "CY Decay", "label": "Decay", "widget": "fader"},
+    {"param": "CY Gain", "label": "Gain", "widget": "knob"},
+    {"param": "CY Level", "label": "Level", "widget": "fader"},
+    {"param": "CY Pan", "label": "Pan", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "SEQ",
+   "key": 4,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "SEQUENCER", "colour": "ffdddddd", "width": 4},
+    {"slot": 8, "text": "RANDOMIZE", "colour": "ffeea393", "width": 4}
+   ],
+   "controls": [
+    {"param": "Seq Sync", "label": "Sync", "widget": "switch"},
+    {"param": "Seq Scale", "label": "Scale", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Shuffle", "label": "Shuffle", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Flam", "label": "Flam", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Accent", "label": "Accent", "widget": "knob"},
+    "empty",
+    "empty",
+    "empty",
+    {"param": "Random Density", "label": "Density", "widget": "knob"},
+    {"param": "Random Variation", "label": "Variation", "widget": "knob"},
+    {"param": "Random Accents", "label": "Accents", "widget": "knob"},
+    {"param": "Random Soft", "label": "Soft", "widget": "knob"},
+    {"param": "Random Rolls", "label": "Rolls", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "MUTES",
+   "key": 4,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "MUTE", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "Mute Bass Drum", "label": "Bass Drum", "widget": "switch"},
+    {"param": "Mute Snare Drum", "label": "Snare Drum", "widget": "switch"},
+    {"param": "Mute Low Tom", "label": "Low Tom", "widget": "switch"},
+    {"param": "Mute Mid Tom", "label": "Mid Tom", "widget": "switch"},
+    {"param": "Mute Hi Tom", "label": "Hi Tom", "widget": "switch"},
+    {"param": "Mute Rim Shot", "label": "Rim Shot", "widget": "switch"},
+    {"param": "Mute Hand Clap", "label": "Hand Clap", "widget": "switch"},
+    {"param": "Mute Closed Hat", "label": "Closed Hat", "widget": "switch"},
+    {"param": "Mute Open Hat", "label": "Open Hat", "widget": "switch"},
+    {"param": "Mute Cymbal", "label": "Cymbal", "widget": "switch"},
+    {"param": "Mute Cowbell", "label": "Cowbell", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "SOLOS",
+   "key": 4,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "SOLO", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "Solo Bass Drum", "label": "Bass Drum", "widget": "switch"},
+    {"param": "Solo Snare Drum", "label": "Snare Drum", "widget": "switch"},
+    {"param": "Solo Low Tom", "label": "Low Tom", "widget": "switch"},
+    {"param": "Solo Mid Tom", "label": "Mid Tom", "widget": "switch"},
+    {"param": "Solo Hi Tom", "label": "Hi Tom", "widget": "switch"},
+    {"param": "Solo Rim Shot", "label": "Rim Shot", "widget": "switch"},
+    {"param": "Solo Hand Clap", "label": "Hand Clap", "widget": "switch"},
+    {"param": "Solo Closed Hat", "label": "Closed Hat", "widget": "switch"},
+    {"param": "Solo Open Hat", "label": "Open Hat", "widget": "switch"},
+    {"param": "Solo Cymbal", "label": "Cymbal", "widget": "switch"},
+    {"param": "Solo Cowbell", "label": "Cowbell", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 5,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "OUTPUTS", "colour": "ffdddddd", "width": 4},
+    {"slot": 12, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4}
+   ],
+   "controls": [
+    {"param": "BD Out", "label": "BD", "widget": "switch"},
+    {"param": "SD Out", "label": "SD", "widget": "switch"},
+    {"param": "LT Out", "label": "LT/LC", "widget": "switch"},
+    {"param": "MT Out", "label": "MT/MC", "widget": "switch"},
+    {"param": "HT Out", "label": "HT/HC", "widget": "switch"},
+    {"param": "RS Out", "label": "RS/CL", "widget": "switch"},
+    {"param": "CP Out", "label": "CP/MA", "widget": "switch"},
+    {"param": "CH Out", "label": "CH", "widget": "switch"},
+    {"param": "OH Out", "label": "OH", "widget": "switch"},
+    {"param": "CY Out", "label": "CY", "widget": "switch"},
+    {"param": "CB Out", "label": "CB", "widget": "switch"},
+    "empty",
+    {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Tails", "label": "Tails", "widget": "switch"},
+    {"param": "Sample Sets", "label": "Sample Sets", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "PARTS 1",
+   "key": 5,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "SNARE: LOWER RESONATOR", "colour": "fff1b482", "width": 4},
+    {"slot": 4, "text": "SNARE: UPPER RESONATOR", "colour": "fff1b482", "width": 4},
+    {"slot": 8, "text": "SNARE: TRIGGER AND TONE", "colour": "fff1b482", "width": 3},
+    {"slot": 12, "text": "BASS DRUM: BRIDGED-T", "colour": "fff1b482", "width": 4}
+   ],
+   "controls": [
+    {"param": "SD C58", "label": "C58", "widget": "knob"},
+    {"param": "SD C59", "label": "C59", "widget": "knob"},
+    {"param": "SD R197", "label": "R197", "widget": "knob"},
+    {"param": "SD R196", "label": "R196", "widget": "knob"},
+    {"param": "SD C60", "label": "C60", "widget": "knob"},
+    {"param": "SD C61", "label": "C61", "widget": "knob"},
+    {"param": "SD R198", "label": "R198", "widget": "knob"},
+    {"param": "SD R195", "label": "R195", "widget": "knob"},
+    {"param": "SD R191", "label": "R191", "widget": "knob"},
+    {"param": "SD R200", "label": "R200", "widget": "knob"},
+    {"param": "SD Tone", "label": "Tone", "widget": "knob"},
+    "empty",
+    {"param": "BD C41", "label": "C41", "widget": "knob"},
+    {"param": "BD C42", "label": "C42", "widget": "knob"},
+    {"param": "BD R167", "label": "R167", "widget": "knob"},
+    {"param": "BD R166", "label": "R166", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PARTS 2",
+   "key": 5,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "RIM SHOT: BRIDGED-T", "colour": "fff1b482", "width": 4},
+    {"slot": 4, "text": "COWBELL: OSCILLATORS", "colour": "ffb4d5ee", "width": 4},
+    {"slot": 8, "text": "LOW TOM: BRIDGED-T", "colour": "ffeed593", "width": 3},
+    {"slot": 12, "text": "MID TOM: BRIDGED-T", "colour": "ffeed593", "width": 3}
+   ],
+   "controls": [
+    {"param": "RS C116", "label": "C116", "widget": "knob"},
+    {"param": "RS C115", "label": "C115", "widget": "knob"},
+    {"param": "RS R316", "label": "R316", "widget": "knob"},
+    {"param": "RS R315", "label": "R315", "widget": "knob"},
+    {"param": "CB C6", "label": "C6", "widget": "knob"},
+    {"param": "CB R44", "label": "R44", "widget": "knob"},
+    {"param": "CB C5", "label": "C5", "widget": "knob"},
+    {"param": "CB R45", "label": "R45", "widget": "knob"},
+    {"param": "LT C76", "label": "C76", "widget": "knob"},
+    {"param": "LT C78", "label": "C78", "widget": "knob"},
+    {"param": "LT R228", "label": "R228", "widget": "knob"},
+    "empty",
+    {"param": "MT C90", "label": "C90", "widget": "knob"},
+    {"param": "MT C92", "label": "C92", "widget": "knob"},
+    {"param": "MT R257", "label": "R257", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PARTS 3",
+   "key": 5,
+   "sub": 3,
+   "headings": [
+    {"slot": 0, "text": "HIGH TOM: BRIDGED-T", "colour": "ffeed593", "width": 3}
+   ],
+   "controls": [
+    {"param": "HT C103", "label": "C103", "widget": "knob"},
+    {"param": "HT C105", "label": "C105", "widget": "knob"},
+    {"param": "HT R284", "label": "R284", "widget": "knob"}
+   ]
+  }
+ ]
+}

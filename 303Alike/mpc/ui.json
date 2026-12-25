@@ -1,0 +1,181 @@
+{
+ "kit": {
+  "accent": "ffc8c8d0"
+ },
+ "qlinkGroups": "rows",
+ "pages": [
+  {
+   "name": "303A",
+   "key": 0,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "VCO", "colour": "fff6dd93", "width": 2},
+    {"slot": 4, "text": "VCF", "colour": "ffeebc8a", "width": 4},
+    {"slot": 9, "text": "VCA", "colour": "ffe6cda3", "width": 1},
+    {"slot": 12, "text": "CONDITION", "colour": "ffd5b4ee", "width": 3}
+   ],
+   "controls": [
+    {"param": "Waveform", "label": "Wave", "widget": "switch"},
+    {"param": "Tuning", "label": "Tuning", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Cutoff", "label": "Cutoff", "widget": "knob"},
+    {"param": "Resonance", "label": "Reso", "widget": "knob"},
+    {"param": "Env Mod", "label": "Env Mod", "widget": "knob"},
+    {"param": "Decay", "label": "Decay", "widget": "fader"},
+    {"param": "Accent", "label": "Accent", "widget": "knob"},
+    {"param": "Volume", "label": "Volume", "widget": "fader"},
+    "empty",
+    "empty",
+    {"param": "Condition", "label": "Condition", "widget": "knob"},
+    {"param": "VCF Trim", "label": "VCF Trim", "widget": "knob"},
+    {"param": "Soft Attack", "label": "Soft Atk", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "303B",
+   "key": 0,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "DRIVE", "colour": "ffeea393", "width": 3},
+    {"slot": 4, "text": "DELAY", "colour": "ffa3cdf6", "width": 4}
+   ],
+   "controls": [
+    {"param": "Drive Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Drive Tone", "label": "Tone", "widget": "knob"},
+    {"param": "Drive Depth", "label": "Depth", "widget": "knob"},
+    "empty",
+    {"param": "Delay Type", "label": "Type", "widget": "knob", "overlay": "menu"},
+    {"param": "Delay Time", "label": "Time", "widget": "knob", "overlay": "menu"},
+    {"param": "Delay Level", "label": "Level", "widget": "fader"},
+    {"param": "Delay Sync", "label": "Sync", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "SEQ 1",
+   "key": 1,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "SEQUENCER", "colour": "ffb4e6b4", "width": 4},
+    {"slot": 8, "text": "RANDOMIZE", "colour": "ffeea393", "width": 4}
+   ],
+   "controls": [
+    {"param": "Seq Sync", "label": "Sync", "widget": "switch"},
+    {"param": "Seq Step", "label": "Scale", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Swing", "label": "Shuffle", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Mode", "label": "Mode", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Keys", "label": "Keys", "widget": "switch"},
+    {"param": "Seq Transpose", "label": "Transpose", "widget": "knob", "overlay": "menu"},
+    "empty",
+    "empty",
+    {"param": "Rand Density", "label": "Density", "widget": "knob"},
+    {"param": "Rand Accent", "label": "Accent", "widget": "knob"},
+    {"param": "Rand Slide", "label": "Slide", "widget": "knob"},
+    {"param": "Rand Ties", "label": "Ties", "widget": "knob"},
+    {"param": "Rand Octave Jumps", "label": "Octave", "widget": "knob"},
+    {"param": "Rand Pitch Spread", "label": "Spread", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "SEQ 2",
+   "key": 1,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "RANDOMIZES", "colour": "ffeea393", "width": 4},
+    {"slot": 4, "text": "SCALE", "colour": "fff6dd93", "width": 3}
+   ],
+   "controls": [
+    {"param": "Rand Pitch On", "label": "Pitch", "widget": "switch"},
+    {"param": "Rand Gate On", "label": "Gate", "widget": "switch"},
+    {"param": "Rand Accent On", "label": "Accent", "widget": "switch"},
+    {"param": "Rand Slide On", "label": "Slide", "widget": "switch"},
+    {"param": "Rand Root", "label": "Root", "widget": "knob"},
+    {"param": "Rand Low Key", "label": "Low Key", "widget": "knob"},
+    {"param": "Rand High Key", "label": "High Key", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "NOTES",
+   "key": 1,
+   "sub": 2,
+   "headings": [
+    {"slot": 0, "text": "SCALE NOTES", "colour": "ffd5d5da", "width": 4}
+   ],
+   "controls": [
+    {"param": "Rand Scale C", "label": "C", "widget": "switch"},
+    {"param": "Rand Scale C#", "label": "C#", "widget": "switch"},
+    {"param": "Rand Scale D", "label": "D", "widget": "switch"},
+    {"param": "Rand Scale D#", "label": "D#", "widget": "switch"},
+    {"param": "Rand Scale E", "label": "E", "widget": "switch"},
+    {"param": "Rand Scale F", "label": "F", "widget": "switch"},
+    {"param": "Rand Scale F#", "label": "F#", "widget": "switch"},
+    {"param": "Rand Scale G", "label": "G", "widget": "switch"},
+    {"param": "Rand Scale G#", "label": "G#", "widget": "switch"},
+    {"param": "Rand Scale A", "label": "A", "widget": "switch"},
+    {"param": "Rand Scale A#", "label": "A#", "widget": "switch"},
+    {"param": "Rand Scale B", "label": "B", "widget": "switch"}
+   ]
+  },
+  {
+   "name": "PARTS 1",
+   "key": 2,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "SLIDE", "colour": "ffb7a87c", "width": 2},
+    {"slot": 4, "text": "VCF: LADDER", "colour": "ffb29477", "width": 4},
+    {"slot": 12, "text": "VCF: ENVELOPE (MEG)", "colour": "ffb29477", "width": 3}
+   ],
+   "controls": [
+    {"param": "Part C35", "label": "C35", "widget": "knob"},
+    {"param": "Part R93", "label": "R93", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Part C18", "label": "C18", "widget": "knob"},
+    {"param": "Part C19", "label": "C19", "widget": "knob"},
+    {"param": "Part C24", "label": "C24", "widget": "knob"},
+    {"param": "Part C26", "label": "C26", "widget": "knob"},
+    {"param": "Part C25", "label": "C25", "widget": "knob"},
+    {"param": "Part VR4", "label": "VR4", "widget": "knob"},
+    "empty",
+    "empty",
+    {"param": "Part C62", "label": "C62", "widget": "knob"},
+    {"param": "Part R138", "label": "R138", "widget": "knob"},
+    {"param": "Part VR6", "label": "VR6", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "PARTS 2",
+   "key": 2,
+   "sub": 1,
+   "headings": [
+    {"slot": 0, "text": "ACCENT SWEEP", "colour": "ffb29477", "width": 2},
+    {"slot": 2, "text": "VCA: ENVELOPE", "colour": "ffad9e86", "width": 2}
+   ],
+   "controls": [
+    {"param": "Part C13", "label": "C13", "widget": "knob"},
+    {"param": "Part R46", "label": "R46", "widget": "knob"},
+    {"param": "Part C42", "label": "C42", "widget": "knob"},
+    {"param": "Part R123", "label": "R123", "widget": "knob"}
+   ]
+  },
+  {
+   "name": "GLOBAL",
+   "key": 3,
+   "sub": 0,
+   "headings": [
+    {"slot": 0, "text": "PLUG-IN", "colour": "ffacb9dd", "width": 4},
+    {"slot": 4, "text": "PLAY", "colour": "ffb4e6b4", "width": 2},
+    {"slot": 6, "text": "TUNING", "colour": "fff6dd93", "width": 1}
+   ],
+   "controls": [
+    {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
+    {"param": "Tails", "label": "Tails", "widget": "switch"},
+    {"param": "Smooth Cutoff", "label": "Smooth", "widget": "switch"},
+    {"param": "Effects", "label": "Effects", "widget": "switch"},
+    {"param": "Bend Range", "label": "Bend", "widget": "knob", "overlay": "menu"},
+    {"param": "Seq Control Keys", "label": "Ctrl Keys", "widget": "switch"},
+    {"param": "Master Tune", "label": "Master", "widget": "fader"}
+   ]
+  }
+ ]
+}

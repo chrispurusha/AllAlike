@@ -21,22 +21,26 @@
 
 #include "x8Engine.h"
 
-#define CIN_KNOBS       (1u)
-#define CIN_ACCENT      (2u)
-#define CIN_TUNE        (4u)                // notes §6
-#define CIN_DECAY       (8u)
-#define CIN_PARTS       (16u)
-#define ROW_TUNE        (4)
-#define ROW_DECAY       (5)
-#define ROW_PARTS       (6)
-#define SET_SECONDS     (10)                // the longest hit a set holds
-#define SET_BUDGET      ((size_t)256 << 20) // bytes of sets held at most
-#define SET_VARIANTS    (8)
-#define NORMAL_V        (4.0)               // notes §2: a normal step's trigger
-#define ACCENT_V        (10.0)              // what full Accent adds at velocity 127
-#define OPEN_HAT        (8)
-#define CLOSED_HAT      (7)
-#define CEILING         (2.0)               // notes §7: voice units; full scale at the main output by default
+#define CIN_KNOBS          (1u)
+#define CIN_ACCENT         (2u)
+#define CIN_TUNE           (4u)             // notes §6
+#define CIN_DECAY          (8u)
+#define CIN_PARTS          (16u)
+#define ROW_TUNE           (4)
+#define ROW_DECAY          (5)
+#define ROW_PARTS          (6)
+#define SET_SECONDS        (10)             // the longest hit a set holds
+#ifndef ALIKE_SETS_ONLY                         // the MPC build: too slow for the circuits, so every hit is a render. notes §9
+#define ALIKE_SETS_ONLY    (0)
+#endif
+#define SET_BUDGET         ((size_t)(ALIKE_SETS_ONLY ? 64 : 256) << 20) // bytes of sets held at most
+#define SET_VARIANTS       (ALIKE_SETS_ONLY ? 4 : 8)
+#define ASK_FIRST          (100)                                        // the velocity made ready at the start, for the MPC
+#define NORMAL_V           (4.0)                                        // notes §2: a normal step's trigger
+#define ACCENT_V           (10.0)                                       // what full Accent adds at velocity 127
+#define OPEN_HAT           (8)
+#define CLOSED_HAT         (7)
+#define CEILING            (2.0)            // notes §7: voice units; full scale at the main output by default
 
 typedef struct tX8Shadow {                  // notes §3: the worker's circuit, given what the live one was
     tTr808Circuit c;
@@ -161,6 +165,15 @@ static bool sets_make(tX8Engine * e) {
     }
     tr808c_init(&e->shadow->c, e->rate);
     e->sets   = sset_create(X8_VOICES, SET_VARIANTS, SET_SECONDS * (int)e->rate, SET_BUDGET, worker_sig, worker_render, e);
+
+    if (ALIKE_SETS_ONLY && (e->sets != NULL)) {
+        sset_nearest(e->sets, true);
+        sset_enable(e->sets, true);
+
+        for (int v = 0; v < X8_VOICES; v++) {
+            sset_ask(e->sets, v, 0, ASK_FIRST);
+        }
+    }
     return e->sets != NULL;
 }
 
@@ -173,7 +186,7 @@ static bool sampled_hit(tX8Engine * e, int voice, bool alternate, uint8_t veloci
         return false;
     }
 
-    if ((voice == CLOSED_HAT) && tr808c_awake(e->circuit, OPEN_HAT, false)) {
+    if (!ALIKE_SETS_ONLY && (voice == CLOSED_HAT) && tr808c_awake(e->circuit, OPEN_HAT, false)) {
         return false;   // the circuit's open hat rings: its own closed hat chokes it
     }
 
@@ -350,7 +363,7 @@ void x8_antialias(tX8Engine * e, bool on) {   // notes §7
 }
 
 void x8_sample_sets(tX8Engine * e, bool on) {
-    sset_enable(e->sets, on);
+    sset_enable(e->sets, on || ALIKE_SETS_ONLY);
 }
 
 void x8_tune(tX8Engine * e, int voice, double ratio) {   // notes §6
@@ -396,7 +409,7 @@ void x8_note(tX8Engine * e, uint8_t key, uint8_t velocity, uint32_t offset) {   
 }
 
 static bool rings(tX8Engine * e, int v) {
-    return (e->playing & (1u << v)) || tr808c_sounding(e->circuit, v);
+    return (e->playing & (1u << v)) || (!ALIKE_SETS_ONLY && tr808c_sounding(e->circuit, v));
 }
 
 // ---- Rendering --------------------------------------------------------------------------------------------------
@@ -413,20 +426,22 @@ static void play(tX8Engine * e, uint8_t key, uint8_t velocity) {
         sset_sound_fade(&e->sound[OPEN_HAT][0], e->chokeFade);
     }
 
-    if (!sampled_hit(e, voice, alternate, velocity)) {
+    if (!sampled_hit(e, voice, alternate, velocity) && !ALIKE_SETS_ONLY) {
         tr808c_hit(e->circuit, voice, gate_volts(velocity, e->accent), alternate);
     }
 }
 
 static void one_sample(tX8Engine * e, float out[X8_VOICES]) {
-    tr808c_frame(e->circuit);
+    if (!ALIKE_SETS_ONLY) {
+        tr808c_frame(e->circuit);
+    }
 
     for (int v = 0; v < X8_VOICES; v++) {
         if (e->done & (1u << v)) {
             out[v] = 0.0f;
             continue;
         }
-        out[v] = vari_sample(e->circuit, &e->vari[v], v) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
+        out[v] = (ALIKE_SETS_ONLY ? 0.0f : vari_sample(e->circuit, &e->vari[v], v)) + ((e->playing & (1u << v)) ? plays(e, v) : 0.0f);
         fx_voice_drive_process(&e->drive[v], &out[v], 1);   // notes §7: live and set alike, at the circuits' rate
     }
 }

@@ -117,3 +117,10 @@ finishes, and with nothing sounding there is no tail at all. "Sounding" is the c
 `awake`: a circuit stays awake for up to half a second of silence, and wakes to settle when a value moves. For the same reason `rest` is
 marked settled: when all of them woke at once the 808 cost 800 us more a block of 128 for half a second; now nothing measurable (the
 909 about 190 us, its snare settling).
+
+## 10. Renders only, on the MPC (2026-12-25)
+
+`ALIKE_SETS_ONLY=1` (AllAlike's `do-mpc`) builds an engine whose live circuits are never stepped: every hit comes from the sample sets, with
+SynthLib's `sset_nearest()` filling in while an exact one is made, and nothing sounding until a drum's first render is ready (each drum is asked
+for at velocity 100 at the start, so in the first seconds after loading). On this Mac's M4 the kit went from 60 % of a core at the start to
+under 2 %. Four renders a set and 64 MB of them, against 8 and 256 MB on the desktop. The Sample Sets switch does nothing there.

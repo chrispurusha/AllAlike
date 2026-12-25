@@ -21,11 +21,22 @@ A plug-in comes with Init in every program. To play your own bank instead:
    | Sn2Alike | `Sn2Alike.syx` | `~/Library/Application Support/Sn2Alike/Presets.syx` |
    | Nl3Alike | `Nl3Alike.syx` | `~/Library/Application Support/Nl3Alike/Presets.syx` |
    | ProphAlike | `ProphAlike.syx` | `~/Library/Application Support/ProphAlike/Presets.syx` |
+   | Z1Alike | `Z1Alike.syx` | `~/Library/Application Support/Z1Alike/Presets.syx` |
+   | VoyAlike | `VoyAlike.syx` | `~/Library/Application Support/VoyAlike/Presets.syx` |
 
    A bank is a SysEx file of the instrument's sound dumps: the desktop plug-in's presets file (copy and rename it), a bank dumped from the instrument, or one from the web. Upper or lower case does not matter.
 4. Put the drive back, and reload the plug-in on its track (or restart the MPC). Its preset list now shows the first bank of the file.
 
 Remove the file to go back to Init. Updating a plug-in never touches `AllAlike Presets`. Sounds you edit and save on the MPC itself are the MPC's own presets, saved from the plug-in's screen as usual; they do not change the bank file.
+
+101Alike, 303Alike, 808Alike, 909Alike and PpgAlike come with their own presets. Copy the desktop plug-in's files from
+`~/Library/Application Support/<Plug-in>/` into `AllAlike Presets/<Plug-in>/` to have yours as well.
+
+## PpgAlike's ROM and 909Alike's hats
+
+PpgAlike is silent without a Wave 2.3 V6 ROM of your own: put it in `AllAlike Presets` as `PpgAlike.bin`, then reload the
+plug-in. 909Alike's hats and cymbals play your own samples: put them in `AllAlike Samples/909Alike` (make the folder), named as
+the desktop plug-in's Help says.
 
 ## OneShot's samples: AllAlike Samples
 
@@ -47,13 +58,22 @@ it at its first preset, which takes a few seconds for a large bank. Copy them wi
 
 - **Aftertouch** (TiAlike, Pulse2Alike, Nl3Alike; on the plug-in's parameter list): Off stops the pads' pressure moving a sound. The MPC's pads send pressure as soon as they are touched, so a sound with pressure in it can jump straight there.
 - **Voices**: fewer voices is less work for the MPC's processor. A sound with unison uses several voices for each note.
-- **Headroom** (TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike): 0 dB by default on the MPC (2026-12-14), where
+- **Headroom** (every instrument but 808Alike, 909Alike and VoyAlike, which are at -3 dB): 0 dB by default on the MPC (2026-12-14), where
   the desktop default is -6 dB. A project saved before keeps the setting it was saved with.
 - **Same Note** (Nl3Alike, TiAlike): Piano by default on the MPC (2026-12-14), where the desktop default is Stack: a key struck
   again takes its own sounding voice back rather than another, so repeated pads and note repeat do not use up the
   voices. A project saved before keeps the setting it was saved with.
-- **Anti-alias** (Sn2Alike, Nl3Alike, ProphAlike): Off by default on the MPC, about half the work for each note. The
+- **Anti-alias** (Sn2Alike, Nl3Alike, ProphAlike, Z1Alike): Off by default on the MPC, about half the work for each note. The
   oscillators then alias as the instruments' own do. Turn it on for a sound that needs it. TiAlike keeps it On, where
   Off is the more work.
+- **VoyAlike** runs at 1x Oversampling on the MPC, where the desktop default is 4x: a quarter of the work. Headroom is -3 dB.
+- **ModAlike** runs at the MPC's own rate, where the desktop default is 96 kHz: a third of the work, and no latency. It is an
+  effect, so the MPC Sample may load it too (not tried).
+- **808Alike and 909Alike** play recordings the plug-in makes of its own circuits, since the circuits are too much work to run live there.
+  They are made as you play: for the first few seconds after loading a drum may be silent, and after a dial or kit change it plays
+  its nearest recording until the new one is ready. The Sample Sets switch does nothing.
+- **303Alike** is the heaviest for one note, about as much work as four held notes of TiAlike on top of TiAlike's own four.
 - The MPC builds also convert to the MPC's rate with a shorter filter than the desktop's (flat to 17 kHz, -2 dB at
   18 kHz), and Nl3Alike, which runs at the MPC's own 44.1 kHz, skips the conversion altogether.
+
+The pages on the machine's screen: `mpc-screens.md`.
