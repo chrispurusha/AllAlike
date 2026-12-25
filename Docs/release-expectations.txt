@@ -43,6 +43,9 @@ sound unchanged.
 
 Sn2Alike, Nl3Alike, ProphAlike and Z1Alike no longer drop a note sent at the same moment as a program change.
 
+From 1.2.2, putting a saved sound into a plug-in that is already playing (undo, a preset from the host, a host that changes
+programs) gives exactly that sound: echoes and settings of the last one no longer stay behind.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
