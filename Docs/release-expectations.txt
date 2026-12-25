@@ -49,6 +49,9 @@ programs) gives exactly that sound: echoes and settings of the last one no longe
 From 1.2.3, 101Alike, 303Alike, 808Alike and 909Alike keep showing the preset's name when a project is opened or a sound is
 put back. If the settings match none of your presets, the name is blank.
 
+From 1.2.4, a MIDI program change picks a sound in Cubase too, which did not pass them on to a VST3 before. A sound loaded
+by a program change also stays loaded there: Cubase could put some of the old sound's settings back.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
