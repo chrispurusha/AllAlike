@@ -66,6 +66,9 @@ to two channels (2026-11-07). The effects code stays until the outputs are rebui
 The clearing is done at the top of the block, before its notes are played (2026-12-22). It was done as the first stretch
 was rendered, after them, so a note in the same block as a program change, or in a new instance's first, was silenced.
 
+A state the host restores is a new sound too, and clears them the same way (2026-12-25). It did not, so a sound whose chorus stands still
+(speed 0) kept the place where the last sound's sweep had left it: in Sn2Alike up to 12 dB from its own sound.
+
 ## 16. Output headroom
 The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 2026-11-08, as Pulse2Alike's and
 Sn2Alike's), so the loudest sounds stay under a host's full scale. It is applied after the output ceiling, so the instrument's clipping is unchanged; `tools/nl3render` renders the engine itself

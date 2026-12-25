@@ -263,7 +263,8 @@ static void nl3_set_state(void * inst, const void * data, size_t len) {
     if ((data == NULL) || (len < STATE_LENGTH) || (memcmp(d, STATE_MAGIC, 4) != 0)) {
         return;
     }
-    atomic_store(&t->startPreset, false);                                                                                                         // a project's sound, not 1:1
+    atomic_store(&t->startPreset, false);   // a project's sound, not 1:1
+    atomic_store(&t->clearEffects, true);   // notes §15
     d                                   += 4;
     memcpy(t->soundName, d, NL3_SINGLE_NAME_LENGTH + 1);
     t->soundName[NL3_SINGLE_NAME_LENGTH] = '\0';

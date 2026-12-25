@@ -310,6 +310,7 @@ static void proph_set_state(void * inst, const void * data, size_t len) {
         return;
     }
     atomic_store(&t->startPreset, false);   // a project's sound, not A001
+    atomic_store(&t->clearEffects, true);   // notes §15
     d                                     += 4;
     memcpy(t->soundName, d, PROPH_SINGLE_NAME_LENGTH + 1);
     t->soundName[PROPH_SINGLE_NAME_LENGTH] = '\0';

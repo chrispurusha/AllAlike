@@ -51,6 +51,9 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 A change of sound clears the effects and the old notes at the top of the block, before its own notes are played
 (2026-12-22): done while rendering, it silenced a note arriving in the same block as the program change.
 
+A state the host restores is a new sound too, and clears them the same way (2026-12-25). It did not, so a sound whose chorus stands still
+(speed 0) kept the place where the last sound's sweep had left it: in Sn2Alike up to 12 dB from its own sound.
+
 ## §16
 
 Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
