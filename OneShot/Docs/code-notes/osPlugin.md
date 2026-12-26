@@ -33,6 +33,9 @@ multiplied by the same amount (owner, 2026-11-11), so the envelope keeps its pla
 (§4) asks for a new copy when the sample, pitch, direction, rate, Protect or the Stretch, Sync or Base settings
 change - not when only the host's tempo does (samplerCache §8).
 
+Material (2026-12-26) is what the sample is stretched as: Auto, Drums, Solo, Tonal or Pad (synthlibStretch notes §4). It is part of a copy's key, so a change
+builds a new one. Projects from before it open on Auto.
+
 ## 6. Layers
 Four layers, each all a one-sample instance was: its own sample (with its own retire list, §1), its own settings and
 eight voices of its own, so Mono, stealing and Gate act within a layer. They share the one cache and its thread - a

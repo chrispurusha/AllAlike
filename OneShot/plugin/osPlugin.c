@@ -1069,6 +1069,7 @@ static tSamplerPlay make_play(const tOsLayer * l) {
         .reverse     = step(l, kOsParamReverse) > 0,
         .protect     = os_protect_time(value(l, kOsParamProtect)),
         .protectSnap = step(l, kOsParamProtectSnap) > 0,
+        .material    = (int)step(l, kOsParamMaterial),
         .end         = os_end_fraction(value(l, kOsParamEnd)),
         .delay       = os_delay_time(value(l, kOsParamDelay)),
     };
@@ -1109,7 +1110,7 @@ static void prefetch(tOsPlugin * t, tOsLayer * l, const tSamplerSample * sample,
     double               setting[3] = {value(l, kOsParamStretch), value(l, kOsParamSync), value(l, kOsParamBaseTempo)};
     bool                 changed    = (want.key.serial != was.serial) || (want.key.reverse != was.reverse)
                                       || (want.key.step != was.step) || (want.key.hostRate != was.hostRate)
-                                      || (want.key.protect != was.protect) || (want.only != l->prefetched.only)
+                                      || (want.key.protect != was.protect) || (want.key.material != was.material) || (want.only != l->prefetched.only)
                                       || (memcmp(setting, l->prefetchedSetting, sizeof(setting)) != 0)
                                       || ((want.key.stretch == 1.0) != (was.stretch == 1.0));
 

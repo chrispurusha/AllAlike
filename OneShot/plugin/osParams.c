@@ -129,6 +129,7 @@ const tSynthLibParam gOsParams[kOsParamCount] = {
     {kOsParamDrumC8,          "Drum C8",           "C8",      IDX,                         -1.0,     1.0,            0.5, FINE, NONE,    0},
     {kOsParamLowCutVelocity,  "Low Cut Velocity",  "LC Vel",  GEN,                         -8.0,     8.0,            0.5,  320, NONE,    0}, // notes §20
     {kOsParamHighCutVelocity, "High Cut Velocity", "HC Vel",  GEN,                         -8.0,     8.0,            0.5,  320, NONE,    0},
+    {kOsParamMaterial,        "Stretch Material",  "Matrl",   IDX,                          0.0,     4.0,            0.0,    4, NONE, LIST}, // notes §5
 };
 
 // notes §13: the Global tab's
@@ -153,6 +154,7 @@ static const char *const kOffOn[]                   = {"Off", "On"};
 static const char *const kModes[]                   = {"One Shot", "Gate"};
 static const char *const kVoices[]                  = {"Poly", "Mono"};
 static const char *const kEnvModes[]                = {"AHR", "AHDSR"};
+static const char *const kMaterials[]               = {"Auto", "Drums", "Solo", "Tonal", "Pad"};
 static const char *const kSlopes[]                  = {"Soft", "12 dB", "24 dB"};
 static const char *const kSatModes[]                = {"Classic", "Drums", "Tape"};
 const char *const        gOsSources[OS_SOURCES]     = {"Sample", "Perc", "Drum", "Body"};   // notes §19: the order keeps saves right
@@ -559,6 +561,7 @@ bool os_param_active(uint32_t id, const double values[kOsParamCount]) {
 
         case kOsParamProtect:
         case kOsParamProtectSnap:
+        case kOsParamMaterial:
             return (step_of(kOsParamStretch, values[kOsParamStretch]) != 200) || (step_of(kOsParamSync, values[kOsParamSync]) > 0);
 
         default:
@@ -779,6 +782,10 @@ void os_param_text(uint32_t id, double normalized, char * out, size_t len) {
             snprintf(out, len, "%s", kSlopes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
             break;
 
+        case kOsParamMaterial:
+            snprintf(out, len, "%s", kMaterials[list_step(&gOsParams[id], normalized)]);
+            break;
+
         case kOsParamSatMode:
             snprintf(out, len, "%s", kSatModes[(step < 0) ? 0 : ((step > 2) ? 2 : step)]);
             break;
@@ -941,8 +948,8 @@ static const tSynthLibControl kCurves[]              = {
     DIAL(kOsParamAttackCurve, "Attack"), DIAL(kOsParamDecayCurve, "Decay"), DIAL(kOsParamReleaseCurve, "Release"),
 };
 static const tSynthLibControl kStretch[]             = {
-    DIAL(kOsParamStretch, "Stretch"), TOGGLE(kOsParamSync,        "Sync"), DIAL(kOsParamBaseTempo, "BPM"),
-    DIAL(kOsParamProtect, "Protect"), TOGGLE(kOsParamProtectSnap, "Snap"),
+    DIAL(kOsParamStretch, "Stretch"), TOGGLE(kOsParamSync,        "Sync"), DIAL(kOsParamBaseTempo,  "BPM"),
+    DIAL(kOsParamProtect, "Protect"), TOGGLE(kOsParamProtectSnap, "Snap"), CHOICE(kOsParamMaterial, "Material",kMaterials),
 };
 
 static const tSynthLibControl kFilter[]              = {

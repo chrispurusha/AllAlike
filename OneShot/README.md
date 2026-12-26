@@ -48,7 +48,8 @@ It is also an application for the Mac, to play without a DAW: see [The applicati
 - Stretch: the length x0.25..x4 with the pitch kept; Sync stretches it from the sample's own tempo (BPM) to the host's
   as well; Protect (default 5 ms) keeps the start untouched while the rest takes up the change, and its Snap (default On)
   moves Protect's end to the nearest zero crossing. While stretching, Tune
-  and Keys change the pitch but not the length, and the envelope's times stretch with the sample. Time-stretching is
+  and Keys change the pitch but not the length, and the envelope's times stretch with the sample.
+  Material says what is stretched: Auto (judges the sample), Drums, Solo, Tonal or Pad. Time-stretching is
   SynthLib's own.
 - Layers: four, on the tabs under the sample bar, each its own sample with every control below and a key range (Low,
   High; default the whole keyboard). A note plays every layer whose range takes it, all in step. Under each tab, Mute silences its layer and Clear empties it (its settings stay). Play sounds the stack

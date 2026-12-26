@@ -2,6 +2,7 @@
 
 Built but not yet checked in a host. Confirmed: delete the line. Failed: move it to `todo.md`.
 
+- Stretch's Material (2026-12-26): a loop, a bass, a lead and a pad at x0.5 and x2, each on Auto and on its own kind. By ear; measured offline only
 - In Live: load OneShot, Load... a sample, play it from a MIDI clip; Prev/Next and the arrow keys; Play on Load
 - Drum Rack: one instance per pad, choke group on two hats (Mono within an instance)
 - Reopen a project: each instance reloads its sample; a moved file shows Missing

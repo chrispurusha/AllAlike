@@ -120,6 +120,7 @@ enum {
     kOsParamDrumC8,
     kOsParamLowCutVelocity,  // notes §20: how far velocity moves each cutoff
     kOsParamHighCutVelocity,
+    kOsParamMaterial,        // notes §5: what kind of sound is stretched
     kOsParamCount
 };
 
