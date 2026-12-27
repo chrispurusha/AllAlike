@@ -52,10 +52,11 @@ A standalone MPC or a Force on MPC OS 3.10.1 or later, with External Plugin Supp
 (Beta) > Enable Enhancements, then External Plugin Support. Akai does not support third-party plug-ins, and the MPC
 says so when they are switched on.
 
-They have been played on a first-generation MPC Live. The 64-bit builds, for the MPC Live III and MPC XL, have been built
-and checked with Akai's tools but not yet run on a machine. New in this version and not yet run on any machine: ModAlike,
-Z1Alike, VoyAlike, PpgAlike, 101Alike, 303Alike, 808Alike and 909Alike. The MPC Sample loads effects only: ModAlike is
-the one effect here.
+Seven of them have been played on a first-generation MPC Live, and Z1Alike, VoyAlike, 101Alike and 303Alike load and take
+notes on a Force, where nobody has listened to them yet. Not yet run on any machine: ModAlike, PpgAlike, 808Alike and
+909Alike, and the 64-bit builds, for the MPC Live III and MPC XL, which are checked with Akai's tools only. 303Alike takes
+about 80% of one of a Force's four cores, playing or not, and 101Alike about 36%. The MPC Sample loads effects only:
+ModAlike is the one effect here.
 
 INSTALLING
 
