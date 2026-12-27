@@ -109,6 +109,7 @@ if grep -q '^G2AM=' $DIR/do-plugin; then
     [[ -f $G2AM/Makefile ]] || { echo "error: G2AlikeMaths not found at $G2AM (set G2AM_DIR)" >&2; exit 1; }
     FLAGS+=(-I$G2AM/include)
     G2AM_SOURCES=($G2AM/engine/*.c $G2AM/g2alike/*.c $G2AM/src/*.c)
+    SOURCES+=($SL/audio/synthlib{Stretch,Between,Fft}.c)   # its sampler's stretch is SynthLib's own
 fi
 LLVM=${LLVM_MINGW:-$HOME/Developer/llvm-mingw}/bin
 g2am_objects() {
