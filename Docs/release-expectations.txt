@@ -56,6 +56,11 @@ From 1.2.5, opening a project or putting a sound back cannot be undone by a prog
 program's preset could land on top of the restored sound, and TiAlike could stay silent. 303Alike plays keys struck at exactly
 the same moment, which were silent.
 
+From 1.3.0, TiAlike's high saws, pulses, HyperSaws and Sync sounds are cleaner with Anti-alias on: false tones under and between the
+harmonics are far lower, the rest of the sound is unchanged, and Anti-alias off sounds as before. It takes about 5% more time for
+each note. OneShot has a Material button that says what is being stretched, and its time-stretch, and UltraAlike's, follow the
+original more closely, so stretched samples sound a little different.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with

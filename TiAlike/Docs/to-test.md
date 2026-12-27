@@ -2,6 +2,7 @@
 
 Built but not yet checked by ear or in a host. Confirmed: delete the line. Failed: move it to `todo.md`.
 
+- Anti-alias on is cleaner at the top (2026-12-27, tiOsc notes §2b, §2c): high saws, pulses, HyperSaws and Sync sounds by ear, nothing else changed; Anti-alias off as before
 - On the MPC: parameter 0 is the spare "-", Voices shows its own value after loading and stays there, and chords no longer cut each other short (2026-12-08)
 - The effects sleep (voices notes §41): a sound with a long delay or reverb, a note, then silence - the echoes and the tail play out whole, nothing clicks when the next note wakes them; on the MPC, the idle CPU should drop on such sounds (2026-12-08)
 - Presets > Load Preset / Store Preset to...: the browser reads Bank A-W, Loc 001-128 (as A001-W128), names without the slot prefix; A-Z sorts by name (2026-11-06)

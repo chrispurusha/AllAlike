@@ -4,8 +4,8 @@
 Shape crossfades the wave to a saw and the saw to a pulse, each a straight line: the wave's share below the middle is (127 - 2 Shape) / 127, the pulse's above it (2 Shape - 127) / 127, the rest saw - so Shape 64 is 126/127 saw and 1/127 pulse, and no setting is a pure saw (the instrument's law, 2026-11-12; it was Shape / 64 and (Shape - 64) / 63). The saw falls, in phase with the sine and the pulse, so the crossfades add. Pulse width: the part right after the restart lasts 1/2 - width / 254 of the cycle, silent at the far end - high here, low on the instrument, whose oscillators run the other way up (tiVoices notes §7f), so ours is exactly its pulse turned over. Until 2026-12-06 the duty was 1/2 + width / 254, a pulse shifted rather than turned over: a lone free pulse cannot tell, but a synced one restarts in the wrong half, and the ring then adds the wrong way (tiVoices notes §7f). Osc 2 synced at Pulse Width 64, 5 semitones under Osc 1, was 31 dB louder than the instrument and is now 5 dB louder.
 
 ## 2. PolyBLEP
-Band-limits the saw's and the pulse's steps.
-
+Band-limits the saw's and the pulse's steps, over the sample either side of each. Since 2026-12-27 it is used only where
+the pitch does not keep still, and in the MPC build; everywhere else it is §2b.
 
 ## 2a. A sync restart, corrected
 With Sync on, Osc 1 wrapping restarts Osc 2 part-way through a sample: Osc 2 steps from where it had got to back to the
@@ -13,7 +13,34 @@ start of its cycle. The step is corrected as PolyBLEP corrects a wrap - with the
 sample, half the correction on the sample before it and the rest on the sample after (tiVoices). On the sample just after
 a restart Osc 2's phase is small without a wrap having happened, so its own wrap correction is left out there, or it
 would correct a step that is not there. Against the instrument with Osc 2 a fifth up, the energy between the harmonics
-is 9 dB below the instrument's at C6 and C7 (it was 9 dB above).
+is 9 dB below the instrument's at C6 and C7 (it was 9 dB above). At steady pitches §2c does this instead.
+
+## 2b. The long correction
+PolyBLEP folds the partials above half the rate back at up to about -30 dB in the top octave (2026-12-27: a saw at C7 at
+48 kHz, -34 dB below 20 kHz). `edge()` spreads each step over 12 samples either side (`EDGE_HALF`), from a table: the
+integral of an impulse under a Kaiser window. Its response is PolyBLEP's own, sinc squared, up to half the rate and
+nothing above, so every partial keeps its level (within 0.03 dB) and `ti_osc_tone()` (§11) still fits. It keeps no
+state: a sample reads its phase and its increment, and adds up every step within reach, before and after.
+
+That holds only while the pitch keeps still from sample to sample, so `steady` is false under FM; there it is §2 as
+before. It is false with Anti-alias off too, whose HyperSaw and sub use the short one: that setting's sound is unchanged.
+
+| Saw or pulse at 48 kHz, energy between the partials below 20 kHz | §2 | §2b |
+|---|---|---|
+| Saw C4 / C6 / C7 / G7 | -44 / -36 / -34 / -28 | -95 / -93 / -94 / -87 |
+| Pulse C4 / C6 / C7 / G7 | -46 / -37 / -36 / -31 | -96 / -93 / -94 / -92 |
+| HyperSaw C6 | -30 | -91 |
+
+At 44.1 kHz the saw at C7 goes from -31 to -68 dB. It costs about 5% more of the whole voice. The MPC build has
+`TI_LONG_EDGES=0` and sounds as it did, sample for sample.
+
+## 2c. Sync at steady pitches
+`ti_osc_classic_synced()` does the same for a restarted Osc 2. The restarts come at Osc 1's wraps, so all of them within
+12 samples are known from the two phases: each cycle's own wraps and pulse edges, and the restart's step, are added as
+§2b adds a wrap. A step's size is read 1e-9 of a cycle to one side of it (`BESIDE`): a restart at phase 0, read exactly
+there, counted the wrap twice. Checked against the same oscillator computed at 64 times the rate: within 0.1 dB up to
+18 kHz at six ratios, shapes and restart phases. A fifth up at C7, the energy between the partials goes from -33 to
+-94 dB. With FM on it is §2a as before.
 
 ## 3. The waves
 Sine, triangle and 62 spectral waves, the last held as up to 340 partials each and a level offset (`tiWaves.c`, generated; 64 until 2026-12-23, which left the bright waves dull under FM and as LFO shapes), their phases measured against the saw so that a wave blends with it correctly. Tables are built once, each with half the harmonics of the last, and the highest whose top partial stays under Nyquist is read.

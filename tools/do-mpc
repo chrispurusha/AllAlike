@@ -148,9 +148,10 @@ OUTPUTS=$(read_field numOutputs)
 
 echo "==> arm32"
 ARM32=(-target arm-linux-gnueabihf.2.31 -mcpu=cortex_a17)
+MATH=(-include $SL/plugin/synthlibMpcMath.h)                # that processor has no instructions for these; C only
 ARM32_CXX=($(cxx_objects arm32 $ZIG c++ $ARM32))
 g2am_objects arm32 $ZIG cc $ARM32
-$ZIG cc $ARM32 -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $G2AM_OBJS $ARM32_CXX $CXX_LINK $LINUX
+$ZIG cc $ARM32 $MATH -std=gnu11 $FLAGS -o $BUILD/VST/$SLUG-arm32.so $SOURCES $G2AM_OBJS $ARM32_CXX $CXX_LINK $LINUX
 echo "==> arm64"
 ARM64=(-target aarch64-linux-gnu.2.31 -mcpu=cortex_a55)
 ARM64_CXX=($(cxx_objects arm64 $ZIG c++ $ARM64))

@@ -39,7 +39,19 @@
 #define HYPER_TUNE        (-0.27)                                                    // notes §4: cents, the stack against the classic oscillator
 #define HYPER_PER_STEP    (HYPER_AT_64 / (HYPER_PER_16 * HYPER_PER_16 * HYPER_KNEE)) // below it a straight line from 0
 
-static float *        gMips[TI_WAVE_COUNT];   // TI_WAVE_MIPS tables of TI_WAVE_SIZE, each with half the harmonics
+#ifndef TI_LONG_EDGES     // notes §2b: the MPC build keeps the short correction
+#define TI_LONG_EDGES     (1)
+#endif
+#define EDGE_HALF         (12)                                                       // notes §2b: samples either side of a step
+#define EDGE_POINTS       (256)                                                      // table points a sample
+#define EDGE_BETA         (6.8)                                                      // of its Kaiser window
+#define BESIDE            (1e-9)                                                     // notes §2c: cycles off a step, to read one side of it
+#define EDGE_BANDS        (400)                                                      // of the sum that makes its response
+
+#if TI_LONG_EDGES
+static float          gEdge[(EDGE_HALF * EDGE_POINTS) + 2]; // notes §2b: what is left of a step up of 2, after it; turned over before it
+#endif
+static float *        gMips[TI_WAVE_COUNT];                 // TI_WAVE_MIPS tables of TI_WAVE_SIZE, each with half the harmonics
 static pthread_once_t gOnce = PTHREAD_ONCE_INIT;
 
 // notes §3: from the table with the fewest partials up, each the one below and the partials it adds
@@ -100,7 +112,54 @@ static void build_wave(int wave, float * table) {
     }
 }
 
+#if TI_LONG_EDGES
+
+static double bessel_i0(double x) {
+    double sum = 1.0, term = 1.0;
+
+    for (int k = 1; k < 40; k++) {
+        term *= (x / (2.0 * k)) * (x / (2.0 * k));
+        sum  += term;
+    }
+
+    return sum;
+}
+
+// notes §2b: the response is the short correction's, sinc squared, and stops at half the rate
+static void build_edge(void) {
+    const int     count = EDGE_HALF * EDGE_POINTS;
+    static double area[(EDGE_HALF * EDGE_POINTS) + 1];
+    double        last = 0.0, sum = 0.0;
+
+    for (int i = 0; i <= count; i++) {
+        double x = (double)i / EDGE_POINTS, r = x / EDGE_HALF, h = 0.0;
+
+        for (int b = 0; b < EDGE_BANDS; b++) {
+            double f    = 0.5 * (b + 0.5) / EDGE_BANDS;
+            double sinc = sin(M_PI * f) / (M_PI * f);
+
+            h += sinc * sinc * cos(2.0 * M_PI * f * x);
+        }
+
+        h      *= bessel_i0(EDGE_BETA * sqrt(fmax(1.0 - (r * r), 0.0)));
+        sum    += (i > 0) ? (0.5 * (last + h)) : 0.0;
+        area[i] = sum;
+        last    = h;
+    }
+
+    for (int i = 0; i <= count; i++) {
+        gEdge[i] = (float)((area[i] / sum) - 1.0);
+    }
+
+    gEdge[count + 1] = 0.0f;
+}
+#endif
+
 static void build_all(void) {
+#if TI_LONG_EDGES
+    build_edge();
+#endif
+
     for (int w = 0; w < TI_WAVE_COUNT; w++) {
         gMips[w] = (float *)malloc(sizeof(float) * TI_WAVE_SIZE * TI_WAVE_MIPS);
         build_wave(w, gMips[w]);
@@ -159,19 +218,49 @@ static double poly_blep(double t, double dt) {
     return 0.0;
 }
 
-double ti_osc_saw(double phase, double increment) {
-    return SAW_LEVEL * (1.0 - (2.0 * phase) + poly_blep(phase, increment));   // notes §1: falling, in phase with the sine
+// notes §2b: the same over more samples, for a pitch that keeps still: every step near enough to be heard here
+static double edge(double t, double dt, bool steady) {
+#if TI_LONG_EDGES
+    double reach = EDGE_HALF * dt;
+
+    if (steady && (dt < 0.5)) {
+        double sum = 0.0;
+
+        for (double after = t; after < reach; after += 1.0) {
+            double x = after * EDGE_POINTS / dt;
+            int    i = (int)x;
+
+            sum += gEdge[i] + ((x - i) * (gEdge[i + 1] - gEdge[i]));
+        }
+
+        for (double before = 1.0 - t; before < reach; before += 1.0) {
+            double x = before * EDGE_POINTS / dt;
+            int    i = (int)x;
+
+            sum -= gEdge[i] + ((x - i) * (gEdge[i + 1] - gEdge[i]));
+        }
+
+        return sum;
+    }
+#else
+    (void)steady;
+#endif
+    return poly_blep(t, dt);
 }
 
-double ti_osc_pulse(double phase, double increment, double duty) {
+double ti_osc_saw(double phase, double increment, bool steady) {
+    return SAW_LEVEL * (1.0 - (2.0 * phase) + edge(phase, increment, steady));   // notes §1: falling, in phase with the sine
+}
+
+double ti_osc_pulse(double phase, double increment, double duty, bool steady) {
     double shifted = phase + 1.0 - duty;
 
     shifted -= floor(shifted);
-    return PULSE_LEVEL * (((phase < duty) ? 1.0 : -1.0) + poly_blep(phase, increment) - poly_blep(shifted, increment) + 1.0 - (2.0 * duty));
+    return PULSE_LEVEL * (((phase < duty) ? 1.0 : -1.0) + edge(phase, increment, steady) - edge(shifted, increment, steady) + 1.0 - (2.0 * duty));
 }
 
-double ti_osc_square(double phase, double increment) {
-    return ti_osc_pulse(phase, increment, 0.5);
+double ti_osc_square(double phase, double increment, bool steady) {
+    return ti_osc_pulse(phase, increment, 0.5, steady);
 }
 
 // notes §1: the share of the wave (below 64) or the pulse (above), the rest saw
@@ -183,15 +272,93 @@ static double classic_duty(double width) {
     return 0.5 - (0.5 * fmin(fmax(width, -127.0), 127.0) / 127.0);   // notes §1: low first, as the instrument has it
 }
 
-double ti_osc_classic(int wave, double shape, double width, double phase, double increment) {
+double ti_osc_classic(int wave, double shape, double width, double phase, double increment, bool steady) {
     double f = classic_mix(shape);
 
     if (shape < 63.5) {
         double w = (f > 0.0) ? ti_osc_wave(wave, phase, increment) : 0.0;
 
-        return (f * w) + ((1.0 - f) * ti_osc_saw(phase, increment));
+        return (f * w) + ((1.0 - f) * ti_osc_saw(phase, increment, steady));
     }
-    return ((1.0 - f) * ti_osc_saw(phase, increment)) + (f * ti_osc_pulse(phase, increment, classic_duty(width)));
+    return ((1.0 - f) * ti_osc_saw(phase, increment, steady)) + (f * ti_osc_pulse(phase, increment, classic_duty(width), steady));
+}
+
+#if TI_LONG_EDGES
+
+// notes §2c: a step of so much, so many samples ago (or ahead, below 0)
+static double step_left(double ago, double size) {
+    double x = fabs(ago) * EDGE_POINTS;
+
+    if (x >= (double)(EDGE_HALF * EDGE_POINTS)) {
+        return 0.0;
+    }
+    int    i = (int)x;
+    double y = gEdge[i] + ((x - i) * (gEdge[i + 1] - gEdge[i]));
+
+    return 0.5 * size * ((ago >= 0.0) ? y : -y);
+}
+
+// notes §2c: the steps an oscillator takes wherever its phase passes a whole number and place, between two restarts
+static double steps_between(double start, double phase, double increment, double length, double place, double size) {
+    double from = fmax(-start - EDGE_HALF, 0.0), to = fmin(-start + EDGE_HALF, length), sum = 0.0;
+
+    if ((to <= from) || (size == 0.0)) {
+        return 0.0;
+    }
+
+    for (double n = floor(phase + (from * increment) - place) + 1.0; ; n += 1.0) {
+        double at = (n + place - phase) / increment;
+
+        if (at >= to) {
+            return sum;
+        }
+
+        if (at > 0.0) {
+            sum += step_left(-(start + at), size);
+        }
+    }
+}
+#endif
+
+double ti_osc_classic_synced(int wave, double shape, double width, double phase, double increment, double masterPhase, double masterIncrement, double restart) {
+#if TI_LONG_EDGES
+    double f      = classic_mix(shape);
+    bool   waved  = shape < 63.5;
+    double duty   = classic_duty(width);
+    double sawUp  = 2.0 * SAW_LEVEL * (1.0 - f);
+    double up     = 2.0 * PULSE_LEVEL * (waved ? 0.0 : f);
+    double length = 1.0 / masterIncrement;                      // samples from one restart to the next
+    double now    = masterPhase / masterIncrement;              // and since the last
+    double first  = phase - (now * increment);                  // where this cycle began, by where it is
+    double ended  = restart + (length * increment);             // where any other ends
+    double here   = ((1.0 - f) * SAW_LEVEL * (1.0 - (2.0 * phase))) + (0.5 * up * (((phase < duty) ? 1.0 : -1.0) + 1.0 - (2.0 * duty)));
+    double sum    = here + ((waved && (f > 0.0)) ? (f * ti_osc_wave(wave, phase, increment)) : 0.0);
+
+    int    before = (int)fmax(floor((EDGE_HALF - now) / length) + 1.0, 0.0);
+    int    after  = (int)fmax(floor((EDGE_HALF + now) / length), 0.0);
+
+    for (int k = -before; k <= after; k++) {
+        double start = (k * length) - now;
+        double began = ((k == 0) ? first : restart) + BESIDE;
+        double last  = ((k == 1) ? (first + (length * increment)) : ended) - BESIDE;
+
+        if (fabs(start) < EDGE_HALF) {
+            sum += step_left(-start, ti_osc_classic(wave, shape, width, began - floor(began), 1e-12, false) - ti_osc_classic(wave, shape, width, last - floor(last), 1e-12, false));
+        }
+        sum += steps_between(start, began, increment, length, 0.0, sawUp + up) + steps_between(start, began, increment, length, duty, -up);
+    }
+
+    return sum;
+#else
+    (void)masterPhase;
+    (void)masterIncrement;
+    (void)restart;
+    return ti_osc_classic(wave, shape, width, phase, increment, false);
+#endif
+}
+
+bool ti_osc_long_edges(void) {
+    return TI_LONG_EDGES != 0;
 }
 
 double ti_osc_points_sub(const tTiOscPoints * g) {
@@ -562,16 +729,16 @@ double ti_osc_tone_run(const tTiTone * t, tTiTonePast * p, double x) {
     return (t->h[0] * two) + (t->h[1] * (one + thr)) + (t->h[2] * (x + four));
 }
 
-double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume) {
+double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume, bool steady) {
     double sum = 0.0, sawShare, subShare;
 
     hyper_shares(subVolume, &sawShare, &subShare);
 
     for (int i = 0; i < h->count; i++) {
         double inc = increment * h->ratio[i];
-        double sub = (subShare > 0.0) ? (ti_osc_square(0.5 * (phases[i] + (odd[i] ? 1.0 : 0.0)), 0.5 * inc) / PULSE_LEVEL) : 0.0;
+        double sub = (subShare > 0.0) ? (ti_osc_square(0.5 * (phases[i] + (odd[i] ? 1.0 : 0.0)), 0.5 * inc, steady) / PULSE_LEVEL) : 0.0;
 
-        sum       += h->gain[i] * ((sawShare * ti_osc_saw(phases[i], inc)) + (subShare * SAW_LEVEL * sub));
+        sum       += h->gain[i] * ((sawShare * ti_osc_saw(phases[i], inc, steady)) + (subShare * SAW_LEVEL * sub));
         phases[i] += inc;
 
         if (floor(phases[i]) != 0.0) {

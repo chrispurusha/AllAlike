@@ -33,7 +33,11 @@ void ti_osc_init(void);
 double ti_osc_wave(int wave, double phase, double increment);
 
 // notes §1: the classic oscillator. shape 0..127 runs wave > saw > pulse, width 0..127
-double ti_osc_classic(int wave, double shape, double width, double phase, double increment);
+double ti_osc_classic(int wave, double shape, double width, double phase, double increment, bool steady);   // steady: notes §2b
+
+// notes §2c: restarted by another oscillator whenever that one wraps, both at steady pitches; only where the long corrections are built in
+double ti_osc_classic_synced(int wave, double shape, double width, double phase, double increment, double masterPhase, double masterIncrement, double restart);
+bool ti_osc_long_edges(void);
 
 typedef enum {
     eTiFmRaised,
@@ -120,7 +124,7 @@ typedef struct {
 
 void ti_osc_hyper(double density, double spread, tTiHyper * h);
 // notes §4a: subVolume (0..127) crossfades each saw into a square an octave below it; odd tracks each saw's half of that square
-double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume);
+double ti_osc_hyper_sample(const tTiHyper * h, double * phases, bool * odd, double increment, double subVolume, bool steady);
 
 // notes §11: what the band-limited shapes miss of the instrument's top, put right over five samples
 typedef enum {
@@ -165,8 +169,8 @@ double ti_osc_grain_pair(int table, double index, double smooth, const double k[
 
 double ti_osc_sine(double phase);
 double ti_osc_triangle(double phase);
-double ti_osc_saw(double phase, double increment);
-double ti_osc_square(double phase, double increment);
-double ti_osc_pulse(double phase, double increment, double duty);
+double ti_osc_saw(double phase, double increment, bool steady);
+double ti_osc_square(double phase, double increment, bool steady);
+double ti_osc_pulse(double phase, double increment, double duty, bool steady);
 
 #endif // __TI_OSC_H__

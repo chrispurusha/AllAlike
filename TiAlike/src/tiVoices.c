@@ -2173,6 +2173,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
     bool            split       = (set->routing == eTiRoutingSplit);
     bool            useFm       = (fm != 0.0) && !onInput;
     bool            useO2       = ((g2 != 0.0) || (ring > 0.0)) && !onInput;
+    bool            steady2     = !useFm && !sync;                                                                                                                               // tiOsc notes §2b
+    bool            steadySync  = sync && !useFm && ti_osc_long_edges() && (inc1 > 0.0) && (inc1 < 0.5) && (inc2 > 0.0) && (inc2 < 0.5);                                         // §2c
     bool            pm2         = !onInput && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode != 0);                                                                // notes §14a: an Osc 2 other than Classic or HyperSaw is phase modulated by Osc 1's own wave
     bool            fmWave      = !onInput && !sync && (fmAmt > 0.0) && (table2 || pwm2 || (grain2 != 0)) && (fmode == 0);                                                       // notes §14f: Mode 0 there moves its frequency by Osc 1's own wave
     double          pmDepth     = (((s->c[30] == 0) || (s->c[30] >= 4)) ? -PM_PER_STEP : PM_PER_STEP) * 128.0 * fmAmt * osc_working_share(s->c[30]);
@@ -2208,7 +2210,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         if (!useO1) {
             // silent
         } else if (hyper1) {
-            o1 = ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[2], ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol));
+            o1 = ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[2], ti_osc_hyper_sample(&stack1, vc->hyper[0], vc->hyperOdd[0], inc1, subVol, !aliased));
         } else if (grain1 & 1) {
             o1 = ti_osc_grain_pair(wt1, index1, smooth1, gk1, vc->grain[0], inc1);
         } else if (grain1) {
@@ -2220,7 +2222,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         } else if (aliased) {
             o1 = ti_osc_classic_points(&vc->points[0], points1, wave1, shape1, vc->pulseHeld[0], vc->phase[0], inc1);
         } else {
-            o1 = ti_osc_classic(wave1, shape1, vc->pulseHeld[0], vc->phase[0], inc1);
+            o1 = ti_osc_classic(wave1, shape1, vc->pulseHeld[0], vc->phase[0], inc1, true);
         }
 
         if (vc->syncPlace) {   // notes §7g: with Sync on a note starts Osc 2 at its restart phase, whatever Init Phase says
@@ -2261,7 +2263,7 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
         if (!useO2) {
             // silent
         } else if (hyper2) {
-            o2 = syncLevel * ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[3], ti_osc_hyper_sample(&stack2, vc->hyper[1], vc->hyperOdd[1], (syncUp > 0.0) ? (i2 * syncUp) : i2, subVol));
+            o2 = syncLevel * ti_osc_tone_run(&v->tone[eTiToneHyper], &vc->tonePast[3], ti_osc_hyper_sample(&stack2, vc->hyper[1], vc->hyperOdd[1], (syncUp > 0.0) ? (i2 * syncUp) : i2, subVol, steady2 && !aliased));
         } else if (pm2 && pwm2) {
             double pm      = pmDepth * o1;
             double twin[2] = {wrap1(vc->twin[1][0] + pm), wrap1(vc->twin[1][1] + pm)};
@@ -2290,16 +2292,20 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
             o2 = ti_osc_classic_points_synced(&vc->points[1], points1, wave2, shape2, vc->pulseHeld[1], vc->phase[0], inc1, vc->phase[1], i2, syncStart); // tiOsc notes §9
         } else if (aliased) {
             o2 = ti_osc_classic_points_second(&vc->points[1], points1, wave2, shape2, vc->pulseHeld[1], vc->phase[0], inc1, &second);                     // tiOsc notes §9c
+        } else if (steadySync) {
+            o2            = ti_osc_classic_synced(wave2, shape2, vc->pulseHeld[1], vc->phase[1], i2, vc->phase[0], inc1, syncStart);
+            vc->syncCarry = 0.0;
+            vc->syncJust  = false;
         } else {
             // tiOsc notes §2a: just after a restart the phase is small but no wrap happened - no wrap correction there
-            o2            = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], vc->phase[1], vc->syncJust ? 1e-12 : i2) + vc->syncCarry;
+            o2            = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], vc->phase[1], vc->syncJust ? 1e-12 : i2, steady2) + vc->syncCarry;
             vc->syncCarry = 0.0;
             vc->syncJust  = false;
 
             if (sync && ((vc->phase[0] + inc1) >= 1.0) && (inc1 > 0.0)) {   // tiOsc notes §2a: Osc 1 wraps within this sample
                 double at     = (1.0 - vc->phase[0]) / inc1;                // where, 0..1 of the sample
                 double before = vc->phase[1] + (at * i2);
-                double step   = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], syncStart + 1e-9, 1e-12) - ti_osc_classic(wave2, shape2, vc->pulseHeld[1], before - floor(before), 1e-12);
+                double step   = ti_osc_classic(wave2, shape2, vc->pulseHeld[1], syncStart + 1e-9, 1e-12, false) - ti_osc_classic(wave2, shape2, vc->pulseHeld[1], before - floor(before), 1e-12, false);
 
                 o2           += step * (1.0 - at) * (1.0 - at) * 0.5;
                 vc->syncCarry = -step * at * at * 0.5;
@@ -2309,17 +2315,17 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
         if (useO3) {
             if (mode3 == 1) {
-                o3 = aliased ? ti_osc_classic_box(wave2, shape2, width2, vc->phase[2], inc3) : ti_osc_classic(wave2, shape2, width2, vc->phase[2], inc3); // tiOsc notes §10
-            } else if ((mode3 < 4) && (shape3 < 63.5)) {                                                                                                  // notes §7m: Saw and Pulse have no wave below the saw, only less of it
-                o3 = (shape3 / 63.5) * (aliased ? ti_osc_box_saw(vc->phase[2], inc3) : ti_osc_saw(vc->phase[2], inc3));
+                o3 = aliased ? ti_osc_classic_box(wave2, shape2, width2, vc->phase[2], inc3) : ti_osc_classic(wave2, shape2, width2, vc->phase[2], inc3, true); // tiOsc notes §10
+            } else if ((mode3 < 4) && (shape3 < 63.5)) {                                                                                                        // notes §7m: Saw and Pulse have no wave below the saw, only less of it
+                o3 = (shape3 / 63.5) * (aliased ? ti_osc_box_saw(vc->phase[2], inc3) : ti_osc_saw(vc->phase[2], inc3, true));
             } else {
-                o3 = aliased ? ti_osc_classic_box(mode3 - 4, shape3, width3, vc->phase[2], inc3) : ti_osc_classic(mode3 - 4, shape3, width3, vc->phase[2], inc3);
+                o3 = aliased ? ti_osc_classic_box(mode3 - 4, shape3, width3, vc->phase[2], inc3) : ti_osc_classic(mode3 - 4, shape3, width3, vc->phase[2], inc3, true);
             }
         }
         double sub    = 0.0;
 
         if (subLvl > 0.0) {
-            sub = sqSub ? (SUB_SQUARE * ((aliased && vc->points[0].started) ? ti_osc_points_sub(&vc->points[0]) : (2.0 * ti_osc_square(vc->subPhase, 0.5 * inc1)))) : (SUB_TRIANGLE * ti_osc_triangle(vc->subPhase + 0.25));   // tiOsc notes §9: on Osc 1's points
+            sub = sqSub ? (SUB_SQUARE * ((aliased && vc->points[0].started) ? ti_osc_points_sub(&vc->points[0]) : (2.0 * ti_osc_square(vc->subPhase, 0.5 * inc1, !aliased)))) : (SUB_TRIANGLE * ti_osc_triangle(vc->subPhase + 0.25));   // tiOsc notes §9: on Osc 1's points
         }
         o1  = synthlib_declick_run(&vc->click[0], o1);   // notes §47
         o2  = synthlib_declick_run(&vc->click[1], o2);
@@ -2343,8 +2349,8 @@ static void render_voice(tTiVoices * v, const tTiSound * s, tTiVoice * vc, const
 
             // notes §15: the sign of the first sample, without the correction at a wave's edge
             if (age < 1.0) {
-                double n1 = (hyper1 || table1 || pwm1 || grain1) ? w1 : ti_osc_classic(wave1, shape1, width1, vc->phase[0] + 1e-7, 1e-9);
-                double n2 = (hyper2 || table2 || pwm2 || grain2) ? w2 : ti_osc_classic(wave2, shape2, width2, vc->phase[1] + 1e-7, 1e-9);
+                double n1 = (hyper1 || table1 || pwm1 || grain1) ? w1 : ti_osc_classic(wave1, shape1, width1, vc->phase[0] + 1e-7, 1e-9, false);
+                double n2 = (hyper2 || table2 || pwm2 || grain2) ? w2 : ti_osc_classic(wave2, shape2, width2, vc->phase[1] + 1e-7, 1e-9, false);
 
                 vc->punchSign = (((g1 * n1) + (g2 * n2)) > -1e-5) ? 1.0 : -1.0;
             }

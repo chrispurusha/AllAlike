@@ -99,7 +99,8 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Leave: `*Params.c`, `*Arp.c` and envelopes are each product's own
 
 ## Akai MPC and Force (parked 11-21: TiAlike and Pulse2Alike load and play on the owner's MPC Live)
-- On the Live's SSD (MpcLive, `MPC_DRIVE=4`) since 2026-12-14: TiAlike, Pulse2Alike, ProphAlike, Sn2Alike, Nl3Alike, OneShot, UltraAlike (all at their 12-14 builds). The other eight build since 2026-12-25 and have not been on a machine: play each on the Live, 303Alike and 808Alike/909Alike first (the load)
+- On the Live's SSD (MpcLive, `MPC_DRIVE=4`) since 2026-12-14: TiAlike, Pulse2Alike, ProphAlike, Sn2Alike, Nl3Alike, OneShot, UltraAlike (all at their 12-14 builds). On a Force (OS 3.11, 2026-12-27) TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, Z1Alike, VoyAlike, 101Alike and 303Alike load, play four notes and take turns on a track; measured, not listened to. Not yet on a machine: ModAlike, PpgAlike, 808Alike, 909Alike
+- MPC: 303Alike takes about 80% of a Force's core and 101Alike 36%, playing or not (2026-12-27): make them sleep when silent
 - MPC: 303Alike costs 4.8% of an M4 core for its one voice (TiAlike's four notes 1.1%), the circuit at twice the rate - find a cheaper step, or renders as 808Alike has
 - MPC: Pulse2Alike - profiled 2026-12-14: its filter's G and k are now kept while cutoff and resonance hold (p2Filter notes §14: bit-identical, -16% of a held note); left: the drive's tanh on the signal, and the gains under a moving cutoff
 - MPC: ProphAlike - profiled 2026-12-14: ~25% is pow/log, almost all the distortion curve (`Shared/pzEffects.c`, two pow() a sample on the signal itself, and the distortion is always in the path), so a kept value cannot help; only a cheaper curve would, which changes the sound slightly - measure the difference before deciding. The resampler (48 kHz to 44.1) is its largest single cost

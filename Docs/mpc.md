@@ -57,6 +57,7 @@ it at its first preset, which takes a few seconds for a large bank. Copy them wi
 ## Settings worth knowing
 
 - **Aftertouch** (TiAlike, Pulse2Alike, Nl3Alike; on the plug-in's parameter list): Off stops the pads' pressure moving a sound. The MPC's pads send pressure as soon as they are touched, so a sound with pressure in it can jump straight there.
+- **Program changes**: a program change inside a clip picks the plug-in's sound, before the clip's first note (tried on a Force, OS 3.11). One sent to the machine's MIDI input does not reach the plug-in.
 - **Voices**: fewer voices is less work for the MPC's processor. A sound with unison uses several voices for each note.
 - **Headroom** (every instrument but 808Alike, 909Alike and VoyAlike, which are at -3 dB): 0 dB by default on the MPC (2026-12-14), where
   the desktop default is -6 dB. A project saved before keeps the setting it was saved with.
