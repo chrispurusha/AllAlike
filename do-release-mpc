@@ -52,11 +52,11 @@ A standalone MPC or a Force on MPC OS 3.10.1 or later, with External Plugin Supp
 (Beta) > Enable Enhancements, then External Plugin Support. Akai does not support third-party plug-ins, and the MPC
 says so when they are switched on.
 
-Seven of them have been played on a first-generation MPC Live, and Z1Alike, VoyAlike, 101Alike and 303Alike load and take
-notes on a Force, where nobody has listened to them yet. Not yet run on any machine: ModAlike, PpgAlike, 808Alike and
-909Alike, and the 64-bit builds, for the MPC Live III and MPC XL, which are checked with Akai's tools only. 303Alike takes
-about 80% of one of a Force's four cores, playing or not, and 101Alike about 36%. The MPC Sample loads effects only:
-ModAlike is the one effect here.
+The instruments have been loaded on a first-generation MPC Live, and all but OneShot, PpgAlike and UltraAlike played on a
+Force and compared with the same plug-in on a computer. PpgAlike and UltraAlike loaded, but have not been heard there with a
+ROM or a bank. Not yet run on any machine: ModAlike, and the 64-bit builds, for the MPC Live III and MPC XL, which are checked
+with Akai's tools only. 303Alike takes most of one of the four cores, playing or not, and 101Alike about half of one. The MPC
+Sample loads effects only: ModAlike is the one effect here.
 
 INSTALLING
 
@@ -83,8 +83,24 @@ Reload the plug-in on its track to see it. Remove the file to go back to Init. U
 OneShot plays the WAV and AIFF files in "AllAlike Samples/OneShot", and UltraAlike the SFZ, E4B and EXB banks and the
 WAV and AIFF files in "AllAlike Samples/UltraAlike", both at the top of the drive: the first 128, in name order.
 
-PpgAlike is silent without your own Wave 2.3 V6 ROM, in "AllAlike Presets" as PpgAlike.bin. 909Alike's hats and cymbals
-play your own samples, from "AllAlike Samples/909Alike".
+PpgAlike is silent without your own Wave 2.3 V6 ROM, in "AllAlike Presets" as PpgAlike.bin.
+
+909ALIKE'S HATS AND CYMBALS
+
+These four drums play samples of your own, and are silent until you add them. The other drums need nothing.
+
+1. Load 909Alike once. It makes the folder "AllAlike Samples/909Alike" at the top of the drive it is on.
+2. Connect the drive to a computer, as for installing, and copy into that folder either a WAV or AIFF for each drum,
+
+       Closed Hat.wav   Open Hat.wav   Crash.wav   Ride.wav
+
+   or dumps of the TR-909's three sample ROMs, 32 KB each:
+
+       hn61256p__c43.ic69 (both hats)   hn61256p__c42.ic62 (crash)   hn61256p__c44.ic54 (ride)
+
+   If 909Alike's hats already play on your computer, copy the files from there: ~/Library/Application Support/909Alike/
+   Samples on a Mac, %APPDATA%\\909Alike\\Samples on Windows.
+3. Give the drive back and switch the MPC or Force off and on.
 
 IF THE MPC STRUGGLES
 

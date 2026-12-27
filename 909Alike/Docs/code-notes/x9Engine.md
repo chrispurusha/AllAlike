@@ -62,6 +62,12 @@ cuts the other. Checked with sines of 800 to 1500 Hz at 22.05, 44.1, 48 and 96 k
 
 A drum with neither is silent, and the panel says so (x9Plugin.md §5).
 
+### 5a. On the Akais
+
+The folder is `AllAlike Samples/909Alike` at the top of the drive the plug-in is on. There is no panel to say so, so the
+first instance makes it, with a read-me naming the files (2026-12-27; as OneShot does). `./mpc-install <address> samples`
+copies this Mac's own there. The files are read once a process: the machine has to be switched off and on.
+
 ## 6. Tune, Decay and the CIRCUIT parts (2026-12-21)
 
 The extras and the CIRCUIT tab reach the circuits through three calls, each passing on only a change:

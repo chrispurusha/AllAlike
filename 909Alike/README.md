@@ -17,7 +17,8 @@ are not ours to give. Put your own in
 
     ~/Library/Application Support/909Alike/Samples/
 
-(on Windows, `%APPDATA%\909Alike\Samples`), as either or both of:
+(on Windows, `%APPDATA%\909Alike\Samples`; on an Akai MPC or Force, `AllAlike Samples/909Alike` at the top of the
+drive - step by step in [mpc.md](../Docs/mpc.md)), as either or both of:
 
 - **Audio files**, a WAV or AIFF for each drum, named for it: `Closed Hat.wav`, `Open Hat.wav`, `Crash.wav`, `Ride.wav`,
   or `CH`, `OH`, `CR`, `RD`. Any sample rate, 8 to 32 bits, mono or stereo. Each becomes the 909's own 6-bit samples, so

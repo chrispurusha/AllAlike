@@ -32,11 +32,35 @@ Remove the file to go back to Init. Updating a plug-in never touches `AllAlike P
 101Alike, 303Alike, 808Alike, 909Alike and PpgAlike come with their own presets. Copy the desktop plug-in's files from
 `~/Library/Application Support/<Plug-in>/` into `AllAlike Presets/<Plug-in>/` to have yours as well.
 
-## PpgAlike's ROM and 909Alike's hats
+## PpgAlike's ROM
 
 PpgAlike is silent without a Wave 2.3 V6 ROM of your own: put it in `AllAlike Presets` as `PpgAlike.bin`, then reload the
-plug-in. 909Alike's hats and cymbals play your own samples: put them in `AllAlike Samples/909Alike` (make the folder), named as
-the desktop plug-in's Help says.
+plug-in.
+
+## 909Alike's hats and cymbals: AllAlike Samples/909Alike
+
+The closed and open hats, the crash and the ride play samples of your own; until they are there those four are silent
+and the other drums play. If they already work in 909Alike on your computer, you have the files: they are in
+`~/Library/Application Support/909Alike/Samples` on a Mac, `%APPDATA%\909Alike\Samples` on Windows.
+
+1. Load 909Alike once on the machine. It makes the folder `AllAlike Samples/909Alike` at the top of the drive it is
+   installed on, with a read-me in it. (Or make the folder yourself.)
+2. Get the drive onto a computer: Computer mode over USB, or take out its SSD, SD card or USB stick.
+3. Copy into that folder either
+
+   | Drum | A WAV or AIFF of your own | or a dump of the TR-909's ROM (32 KB) |
+   |---|---|---|
+   | Closed hat | `Closed Hat.wav` | `hn61256p__c43.ic69`, which holds both hats |
+   | Open hat | `Open Hat.wav` | |
+   | Crash | `Crash.wav` | `hn61256p__c42.ic62` |
+   | Ride | `Ride.wav` | `hn61256p__c44.ic54` |
+
+   Any sample rate, 8 to 32 bits, mono or stereo. A drum's audio file is used before a dump. There is room for 0.25 s of
+   the closed hat, 0.74 s of the open hat and 0.95 s of the crash and ride.
+4. Give the drive back and **switch the machine off and on**: the files are read once, when 909Alike first loads.
+
+From a Mac on the same network, `./mpc-install <address> samples 909Alike` copies the ones on that Mac, and
+`./mpc-install /Volumes/STICK samples 909Alike` puts them on a drive. Updating 909Alike never touches the folder.
 
 ## OneShot's samples: AllAlike Samples
 

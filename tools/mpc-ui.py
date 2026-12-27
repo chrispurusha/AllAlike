@@ -145,6 +145,10 @@ with tempfile.TemporaryDirectory() as tmp:
     plain = os.path.join(tmp, "ui.json")
     json.dump(spec, open(plain, "w", encoding="utf-8"))
     g.generate(args.params, plain, args.out, quiet=True, kit_cache=os.path.join(tmp, "kit"))
+for name in ("TUI.json", "Q-Links.json"):   # without the indents: a third of the size. By line, not through json: keys may repeat
+    path = os.path.join(args.out, name)
+    lines = [line.strip() for line in open(path, encoding="utf-8")]
+    open(path, "w", encoding="utf-8").write("".join(lines))
 if knobs:
     listed = json.load(open(args.params, encoding="utf-8"))
     index = {p["name"]: p["index"] for p in listed.get("parameters") or listed["params"]}

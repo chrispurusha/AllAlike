@@ -22,6 +22,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef SYNTHLIB_NO_EDITOR
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "audioFile.h"
 #include "synthlibPluginFiles.h"
@@ -130,6 +134,30 @@ bool x9_sample_folder(char * out, size_t size) {
 
     return (base != NULL) && (snprintf(out, size, format, base) < (int)size);
 }
+
+#ifdef SYNTHLIB_NO_EDITOR
+
+static void folder_make(const char * dir) {   // notes §5a: there is no panel there to say where the samples go
+    char   path[1400];
+    FILE * f;
+
+    snprintf(path, sizeof(path), "%.*s", (int)(strrchr(dir, '/') - dir), dir);
+    (void)mkdir(path, 0755);
+    (void)mkdir(dir, 0755);
+    snprintf(path, sizeof(path), "%s/Read Me.txt", dir);
+
+    if ((access(path, F_OK) != 0) && ((f = fopen(path, "w")) != NULL)) {
+        fputs("909Alike's hats and cymbals play samples of your own, put here. Its other drums need none.\r\n\r\n"
+              "Either a WAV or AIFF for each drum, named for it:\r\n\r\n"
+              "    Closed Hat.wav   Open Hat.wav   Crash.wav   Ride.wav\r\n\r\n"
+              "or dumps of the TR-909's three sample ROMs, 32 KB each:\r\n\r\n"
+              "    hn61256p__c43.ic69 (hats)   hn61256p__c42.ic62 (crash)   hn61256p__c44.ic54 (ride)\r\n\r\n"
+              "Then switch the MPC or Force off and on: they are read once, when 909Alike first loads.\r\n"
+              "A drum with no sample is silent.\r\n", f);
+        fclose(f);
+    }
+}
+#endif
 
 static bool rom_read(const char * path, uint8_t * codes) {
     FILE *  f = fopen(path, "rb");
@@ -241,6 +269,9 @@ static void rom_load_once(void) {
     if (!x9_sample_folder(dir, sizeof(dir))) {
         return;
     }
+#ifdef SYNTHLIB_NO_EDITOR
+    folder_make(dir);
+#endif
     bool  rom[3];
 
     for (int r = 0; r < 3; r++) {   // the dump's own name first

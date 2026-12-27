@@ -15,6 +15,9 @@
 #                                                 AllAlike Samples/OneShot on OneShot's drive: OneShot's programs, in
 #                                                 name order, the first 128; with UltraAlike, its SFZ, E4B and EXB banks
 #                                                 and their samples into AllAlike Samples/UltraAlike, its Bank list
+#   ./mpc-install 192.168.1.50 samples 909Alike [folder]   909Alike's hat and cymbal samples (default: this Mac's own)
+#                                                 into AllAlike Samples/909Alike
+#   ./mpc-install /Volumes/STICK samples ...      either of those onto a drive mounted on this Mac
 #
 # $MPC_DRIVE (a number, name or mount point, as 'list' shows them) picks the drive to install to on a machine with
 # several, rather than being asked.
@@ -25,6 +28,7 @@
 # asks you to pick, and "AllAlike Presets" at the drive's top for a bank. $MPC_ADDRESS can stand in for the address;
 # $MPC_SDK points at the SDK.
 set -e
+setopt extended_glob
 ROOT=${0:A:h}
 SDK=${MPC_SDK:-$ROOT/../mpc-plugin-builder-sdk}
 SDK=${SDK:A}
@@ -32,7 +36,7 @@ VENDOR="Chris Purusha"
 
 TARGET=${1:-$MPC_ADDRESS}
 (( $# > 0 )) && shift
-[[ -n $TARGET ]] || { sed -n '3,19p' $0 | sed 's/^# \{0,1\}//'; exit 2; }
+[[ -n $TARGET ]] || { sed -n '3,27p' $0 | sed 's/^# \{0,1\}//'; exit 2; }
 
 # the build folder of a product, or nothing
 folder() { local f=("$ROOT/$1/build/mpc/$VENDOR - VST - $1"); [[ -f $f/plugin.json ]] && print -r -- $f }
@@ -52,6 +56,33 @@ products() {
     (( ${#list} > 0 )) || { echo "error: nothing built - run ./do-mpc first" >&2; return 1; }
     print -l $list
 }
+
+# samples <folder> [OneShot|UltraAlike], or samples 909Alike [folder]: sets SRC and FOR
+samples_of() {
+    if [[ ${1:-} == 909Alike ]]; then
+        FOR=909Alike SRC=${2:-$HOME/Library/Application Support/909Alike/Samples}
+    else
+        SRC=${1:-} FOR=${2:-OneShot}
+    fi
+    [[ -d $SRC ]] || { echo "error: samples from which folder? (./mpc-install $TARGET samples ~/Samples/Kit [UltraAlike], or samples 909Alike [folder])" >&2; return 2; }
+    [[ $FOR == (OneShot|UltraAlike|909Alike) ]] || { echo "error: samples are for OneShot, UltraAlike or 909Alike, not $FOR" >&2; return 2; }
+    if [[ $FOR == 909Alike ]]; then
+        local n=("$SRC"/*(#i)(*.wav|*.aif|*.aiff|*c4[234]*)(N))
+        (( ${#n} > 0 )) || { echo "error: no hat or cymbal samples in $SRC (909Alike/README.md says which)" >&2; return 1; }
+    fi
+    LOADS="its list looks again within a few seconds"
+    [[ $FOR == 909Alike ]] && LOADS="switch the machine off and on (or ./mpc-install <address> restart): 909Alike reads them once"
+    return 0
+}
+
+if [[ $TARGET == /* && ${1:-} == samples ]]; then
+    [[ -d $TARGET ]] || { echo "error: $TARGET is not mounted" >&2; exit 1; }
+    samples_of "${@:2}"
+    mkdir -p "$TARGET/AllAlike Samples/$FOR"
+    rsync -a --exclude .DS_Store --exclude 'Read Me.txt' "$SRC/" "$TARGET/AllAlike Samples/$FOR/"
+    echo "==> copied into $TARGET/AllAlike Samples/$FOR - eject the drive; $LOADS"
+    exit 0
+fi
 
 # A drive mounted on this Mac: list what is there, then copy beside it
 if [[ $TARGET == /* ]]; then
@@ -103,18 +134,15 @@ case ${1:-} in
         ;;
     samples)   # OneShot's programs (OneShot's osPlugin notes §13), or UltraAlike's banks (uaPlugin notes §25),
                # outside the plug-in's folder so an update keeps them
-        SRC=${2:-}
-        FOR=${3:-OneShot}
-        [[ -d $SRC ]] || { echo "error: samples from which folder? (./mpc-install $TARGET samples ~/Samples/Kit [UltraAlike])" >&2; exit 2; }
-        [[ $FOR == OneShot || $FOR == UltraAlike ]] || { echo "error: samples are for OneShot or UltraAlike, not $FOR" >&2; exit 2; }
+        samples_of "${@:2}"
         SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 root@$TARGET)
         DRIVE=$($SSH "for d in /media/*; do [ -d \"\$d/VST2 Plugins/$VENDOR - VST - $FOR\" ] && echo \"\$d\" && break; done")
         [[ -n $DRIVE ]] || { echo "error: $FOR is not installed on $TARGET - install it first" >&2; exit 1; }
         DIR="$DRIVE/AllAlike Samples/$FOR"
         $SSH "mkdir -p \"$DIR\""
         # COPYFILE_DISABLE: no ._ files beside each one; ustar: what BusyBox's tar reads
-        COPYFILE_DISABLE=1 tar -C "$SRC" --format ustar --exclude .DS_Store -cf - . | $SSH "tar -C \"$DIR\" -xf - && sync"
-        echo "==> ${SRC:t} copied into $DIR - $FOR's list looks again within a few seconds"
+        COPYFILE_DISABLE=1 tar -C "$SRC" --format ustar --exclude .DS_Store --exclude 'Read Me.txt' -cf - . | $SSH "tar -C \"$DIR\" -xf - && sync"
+        echo "==> ${SRC:t} copied into $DIR - $LOADS"
         ;;
     *)
         LIST=($(products "$@")) || exit 1
