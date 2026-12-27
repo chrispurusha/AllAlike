@@ -44,11 +44,16 @@ DIR=$ROOT/$PRODUCT
 (
 DO_PLUGIN_READ=1
 source $DIR/do-plugin
+(( ${#PLUGINS} )) && select_plugin ${PLUGINS[1]}   # of several, the first
+OWN_FLAGS=()                                         # what it compiles its sources with, less the silenced warnings
+(( $+functions[source_flags] )) && for s in $SOURCES; do OWN_FLAGS+=($(source_flags $s)); done
+OWN_FLAGS=(${(u)OWN_FLAGS:#-w})
 SOURCES=(${SOURCES:#*Draw.c})
 SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
 SOURCES=(${SOURCES:#*Editor.c})
 SOURCES=(${SOURCES:#*Prefs.c})
+OWN=($DIR/plugin ${${${(M)SOURCES:#*/src/*}:h}:A}); OWN=(${(u)OWN:#$SL/*})   # its own folders, and a sibling's whose sources it uses
 SOURCES+=($SL/plugin/synthlibPluginVst2.c $SL/plugin/synthlibPluginState.c $SL/plugin/synthlibPluginRegistry.c
           $SL/plugin/synthlibLog.c $SL/plugin/synthlibSwapFade.c $SL/plugin/synthlibPluginFiles.c $SL/plugin/synthlibUndo.c $SL/plugin/synthlibCcIn.c $SL/plugin/synthlibIdle.c
           $SL/plugin/synthlibHardwareNotes.c $SL/plugin/synthlibThrough.c
@@ -60,7 +65,7 @@ grep -qs '"sampler[A-Z][A-Za-z]*.h"' $DIR/plugin/*.[ch] $DIR/src/*.[ch] && SOURC
 # nothing reaches it once the plug-in's .createView is left out (SYNTHLIB_NO_EDITOR)
 for part in plugin/{synthlibLevels,synthlibPresets,synthlibTails,monoSeq,monoRand,drumSeq,drumRand} \
             src/{halfband,audioFile,fxTone,fxCrusher,fxDelay,fxReverb,fxDrive,fxVoiceDrive,sampleSets,circuitSolver}; do
-    [[ -z ${(M)SOURCES:#*/${part:t}.c} ]] && grep -qs "\"${part:t}.h\"" $DIR/plugin/*.[ch] $DIR/src/*.[ch] && SOURCES+=($SL/$part.c)
+    [[ -z ${(M)SOURCES:#*/${part:t}.c} ]] && grep -qs "\"${part:t}.h\"" ${^OWN}/*.[ch](N) && SOURCES+=($SL/$part.c)
 done
 [[ -n ${(M)SOURCES:#*/fxDelay.c} && -z ${(M)SOURCES:#*/fxTone.c} ]] && SOURCES+=($SL/src/fxTone.c)
 [[ -n ${(M)SOURCES:#*/(monoSeq|drumSeq).c} ]] && SOURCES+=($SL/src/midiFileWrite.c)
@@ -75,7 +80,7 @@ SLUG=${(L)PLUGIN_NAME}
 VERSION=$VERSION_STRING
 
 FLAGS=(-O2 -fPIC -shared -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wno-unused-function -Wno-unused-const-variable -Wno-date-time -D_GNU_SOURCE
-       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_DRIVE_PRESETS='"AllAlike Presets"' -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $DEFS $EXTRA
+       -DSYNTHLIB_NO_EDITOR=1 -DSYNTHLIB_DRIVE_PRESETS='"AllAlike Presets"' -DSYNTHLIB_PLUGIN_BUILD=1 -DSYNTHLIB_VST2_SPARE_PARAM0=1 $MPC_CHEAPER $OWN_FLAGS $DEFS $EXTRA
        ${${(u)SOURCES:h}/#/-I} -I$DIR/src -I$DIR/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include
        -I$SDK/framework)
 LINUX=(-Wl,--gc-sections -Wl,-s -Wl,--version-script=$SDK/tools/exports.map -Wl,-z,defs -lm -lpthread)
