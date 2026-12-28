@@ -61,6 +61,10 @@ harmonics are far lower, the rest of the sound is unchanged, and Anti-alias off 
 each note. OneShot has a Material button that says what is being stretched, and its time-stretch, and UltraAlike's, follow the
 original more closely, so stretched samples sound a little different.
 
+From 1.4.0, Anomalies in Pulse2Alike and VoyAlike is a dial instead of a switch. A project saved with it Off opens with the dial at 0,
+one saved with it On opens at 50. VoyAlike's sounds that use oscillator 3, FM or
+wide pitch modulation have changed, to be closer to a Voyager. Held notes are let go when the host pauses or resets a plug-in.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
