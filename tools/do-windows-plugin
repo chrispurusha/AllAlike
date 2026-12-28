@@ -76,7 +76,7 @@ use_arch() {
 SL_SOURCES=()
 for src in $SL/src/*.c $SL/audio/*.c $SL/plugin/*.c; do
     case ${src:t} in
-        synthlibPluginAu.c|device.c) ;;    # the Audio Unit, CoreAudio
+        synthlibPluginAu.c|device.c|captureBridge.c) ;;    # the Audio Unit, CoreAudio
         *) SL_SOURCES+=($src) ;;
     esac
 done

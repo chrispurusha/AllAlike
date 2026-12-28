@@ -28,7 +28,7 @@ $G2AMDir = if ($env:G2AM_DIR) { $env:G2AM_DIR } else { Join-Path (Split-Path -Pa
 
 # SynthLib from source, as the Mac library takes it but without the Mac's files
 $slSources = @(Get-ChildItem "$SynthLib\src\*.c", "$SynthLib\audio\*.c", "$SynthLib\plugin\*.c" |
-               Where-Object { $_.Name -notin 'synthlibPluginAu.c', 'device.c' } |
+               Where-Object { $_.Name -notin 'synthlibPluginAu.c', 'device.c', 'captureBridge.c' } |
                ForEach-Object FullName)
 $slCxx = @(Get-ChildItem "$SynthLib\src\*.cpp" | ForEach-Object FullName) +
          @("$SynthLib\plugin\synthlibPluginVst3.cpp", "$SynthLib\plugin\synthlibPluginVst3ViewWin.cpp") +
