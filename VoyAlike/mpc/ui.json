@@ -253,7 +253,7 @@
     {"param": "Aftertouch", "label": "Aftertouch", "widget": "switch"},
     {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
     {"param": "Oversampling", "label": "OvrSmp", "widget": "switch"},
-    {"param": "Anomalies", "label": "Anomalies", "widget": "switch"},
+    {"param": "Anomalies", "label": "Anomalies", "widget": "knob"},
     {"param": "Thump", "label": "Thump", "widget": "switch"},
     {"param": "Bend Up", "label": "Bend +", "widget": "knob", "overlay": "menu"},
     {"param": "Bend Down", "label": "Bend -", "widget": "knob", "overlay": "menu"},

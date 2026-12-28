@@ -223,7 +223,7 @@
     {"param": "Aftertouch", "label": "Aftertouch", "widget": "switch"},
     {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
     {"param": "Oversampling", "label": "OvrSmp", "widget": "switch"},
-    {"param": "Anomalies", "label": "Anomalies", "widget": "switch"},
+    {"param": "Anomalies", "label": "Anomalies", "widget": "knob"},
     {"param": "Hiss", "label": "Hiss", "widget": "switch"},
     {"param": "Thump", "label": "Thump", "widget": "switch"},
     {"param": "Drive Fade", "label": "Drive Fade", "widget": "switch"}
