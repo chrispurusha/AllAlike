@@ -1401,6 +1401,16 @@ static void p2_set_active(void * inst, bool active) {
     synthlib_hardware_notes_stop(&((tP2Plugin *)inst)->hwNotes);
 }
 
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void p2_let_go(void * inst) {
+    p2_set_active(inst, false);
+}
+
+static void p2_set_processing(void * inst, bool running) {
+    (void)running;
+    p2_let_go(inst);
+}
+
 static void remove_note(tP2Plugin * p, uint8_t note) {
     for (int i = 0; i < p->noteCount; i++) {
         if (p->notes[i] == note) {
@@ -3491,23 +3501,24 @@ static const tSynthLibPluginDesc gDescriptor = {
 #endif
 
     .cb                 = {
-        .create       = p2_create,
-        .destroy      = p2_destroy,
-        .prepare      = p2_prepare,
-        .setActive    = p2_set_active,
-        .reset        = p2_reset,
-        .process      = p2_process_or_mute,
-        .noteOn       = p2_host_note_on,
-        .noteOff      = p2_host_note_off,
-        .polyPressure = p2_host_poly_pressure,
-        .setParam     = p2_host_set_param,
-        .getParam     = p2_get_param,
-        .midiMapping  = p2_midi_mapping,
-        .getState     = p2_get_state,
-        .setState     = p2_set_state,
-        .paramText    = p2_param_text,
+        .create        = p2_create,
+        .destroy       = p2_destroy,
+        .prepare       = p2_prepare,
+        .setActive     = p2_set_active,
+        .setProcessing = p2_set_processing,
+        .reset         = p2_let_go,
+        .process       = p2_process_or_mute,
+        .noteOn        = p2_host_note_on,
+        .noteOff       = p2_host_note_off,
+        .polyPressure  = p2_host_poly_pressure,
+        .setParam      = p2_host_set_param,
+        .getParam      = p2_get_param,
+        .midiMapping   = p2_midi_mapping,
+        .getState      = p2_get_state,
+        .setState      = p2_set_state,
+        .paramText     = p2_param_text,
 #ifndef P2_NO_EDITOR
-        .createView   = p2_create_view,
+        .createView    = p2_create_view,
 #endif
     }
 };

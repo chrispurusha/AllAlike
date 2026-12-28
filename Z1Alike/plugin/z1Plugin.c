@@ -77,8 +77,9 @@ static const uint8_t gFxControllerUid[16] = {0x88, 0xC5, 0xD4, 0xE2, 0x03, 0x0C,
 
 // notes §2: a block's notes, played at their own sample when the block renders
 #define MAX_EVENTS            (256)
+#define KEYS_LET_GO           (64)    // places of the arpeggiator's only a key let go may use
 
-#define DEFAULT_TEMPO         (120.0)    // notes §13: until the host gives one
+#define DEFAULT_TEMPO         (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S           (1.5)
 #define HOST_CEILING          (0.97675f)
 #define TAIL_DROP_FRAMES      (240u)       // notes §18: 5 ms at the engine's rate
@@ -528,6 +529,16 @@ static void z1_set_active(void * inst, bool active) {
     keys_reset((tZ1Plugin *)inst);
     z1_voices_all_off(((tZ1Plugin *)inst)->voices);
     synthlib_hardware_notes_stop(&((tZ1Plugin *)inst)->hwNotes);
+}
+
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void z1_let_go(void * inst) {
+    z1_set_active(inst, false);
+}
+
+static void z1_set_processing(void * inst, bool running) {
+    (void)running;
+    z1_let_go(inst);
 }
 
 static void z1_set_param(void * inst, uint32_t id, double normalized);
@@ -1514,7 +1525,7 @@ static void arp_emit(void * user, double tick, int note, int velocity) {
     double      at     = floor((tick - t->arpBlockTick) * t->arpSamplesPerTick);
     uint32_t    offset = (at <= 0.0) ? 0u : ((at >= t->arpFrames) ? (t->arpFrames - 1u) : (uint32_t)at);
 
-    if (t->arpEventCount < MAX_EVENTS) {
+    if (t->arpEventCount < ((velocity > 0) ? (MAX_EVENTS - KEYS_LET_GO) : MAX_EVENTS)) {
         t->arpEvents[t->arpEventCount++] = (tZ1Event){
             offset, (uint8_t)note, velocity > 0, (float)velocity / 127.0f
         };
@@ -1522,7 +1533,7 @@ static void arp_emit(void * user, double tick, int note, int velocity) {
 }
 
 static void arp_pass(tZ1Plugin * t, tZ1Event e) {
-    if (t->arpEventCount < MAX_EVENTS) {
+    if (t->arpEventCount < (e.on ? (MAX_EVENTS - KEYS_LET_GO) : MAX_EVENTS)) {
         t->arpEvents[t->arpEventCount++] = e;
     }
 }
@@ -2409,6 +2420,8 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = z1_prepare,
         .latencySamples = z1_latency_samples,
         .setActive      = z1_set_active,
+        .setProcessing  = z1_set_processing,
+        .reset          = z1_let_go,
         .process        = z1_process_or_mute,
         .noteOn         = z1_host_note_on,
         .noteOff        = z1_host_note_off,

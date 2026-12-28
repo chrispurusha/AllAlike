@@ -2392,6 +2392,16 @@ static void vy_set_active(void * inst, bool active) {
     synthlib_hardware_notes_stop(&((tVyPlugin *)inst)->hwNotes);
 }
 
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void vy_let_go(void * inst) {
+    vy_set_active(inst, false);
+}
+
+static void vy_set_processing(void * inst, bool running) {
+    (void)running;
+    vy_let_go(inst);
+}
+
 static void remove_note(tVyPlugin * p, uint8_t note) {
     for (int i = 0; i < p->noteCount; i++) {
         if (p->notes[i] == note) {
@@ -4544,23 +4554,24 @@ static const tSynthLibPluginDesc gDescriptor = {
 #endif
 
     .cb                 = {
-        .create       = vy_create,
-        .destroy      = vy_destroy,
-        .prepare      = vy_prepare,
-        .setActive    = vy_set_active,
-        .reset        = vy_reset,
-        .process      = vy_process_or_mute,
-        .noteOn       = vy_host_note_on,
-        .noteOff      = vy_host_note_off,
-        .polyPressure = vy_host_poly_pressure,
-        .setParam     = vy_host_set_param,
-        .getParam     = vy_get_param,
-        .midiMapping  = vy_midi_mapping,
-        .getState     = vy_get_state,
-        .setState     = vy_set_state,
-        .paramText    = vy_param_text,
+        .create        = vy_create,
+        .destroy       = vy_destroy,
+        .prepare       = vy_prepare,
+        .setActive     = vy_set_active,
+        .setProcessing = vy_set_processing,
+        .reset         = vy_let_go,
+        .process       = vy_process_or_mute,
+        .noteOn        = vy_host_note_on,
+        .noteOff       = vy_host_note_off,
+        .polyPressure  = vy_host_poly_pressure,
+        .setParam      = vy_host_set_param,
+        .getParam      = vy_get_param,
+        .midiMapping   = vy_midi_mapping,
+        .getState      = vy_get_state,
+        .setState      = vy_set_state,
+        .paramText     = vy_param_text,
 #ifndef VY_NO_EDITOR
-        .createView   = vy_create_view,
+        .createView    = vy_create_view,
 #endif
     }
 };

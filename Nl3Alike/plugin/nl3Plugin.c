@@ -486,6 +486,16 @@ static void nl3_set_active(void * inst, bool active) {
     synthlib_hardware_notes_stop(&((tNl3Plugin *)inst)->hwNotes);
 }
 
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void nl3_let_go(void * inst) {
+    nl3_set_active(inst, false);
+}
+
+static void nl3_set_processing(void * inst, bool running) {
+    (void)running;
+    nl3_let_go(inst);
+}
+
 static void nl3_set_param(void * inst, uint32_t id, double normalized);
 static const tSynthLibCcIn gCcIn;   // notes §26
 
@@ -1493,6 +1503,8 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = nl3_prepare,
         .latencySamples = nl3_latency_samples,
         .setActive      = nl3_set_active,
+        .setProcessing  = nl3_set_processing,
+        .reset          = nl3_let_go,
         .process        = nl3_process_or_mute,
         .noteOn         = nl3_host_note_on,
         .noteOff        = nl3_host_note_off,

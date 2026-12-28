@@ -489,6 +489,16 @@ static void sn2_set_active(void * inst, bool active) {
     synthlib_hardware_notes_stop(&((tSn2Plugin *)inst)->hwNotes);
 }
 
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void sn2_let_go(void * inst) {
+    sn2_set_active(inst, false);
+}
+
+static void sn2_set_processing(void * inst, bool running) {
+    (void)running;
+    sn2_let_go(inst);
+}
+
 static void sn2_set_param(void * inst, uint32_t id, double normalized);
 
 // notes §24: the instrument's controller table (its manual), each onto the parameter it sets
@@ -1602,6 +1612,8 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = sn2_prepare,
         .latencySamples = sn2_latency_samples,
         .setActive      = sn2_set_active,
+        .setProcessing  = sn2_set_processing,
+        .reset          = sn2_let_go,
         .process        = sn2_process_or_mute,
         .noteOn         = sn2_host_note_on,
         .noteOff        = sn2_host_note_off,

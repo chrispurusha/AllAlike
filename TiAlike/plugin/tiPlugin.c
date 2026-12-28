@@ -426,6 +426,16 @@ static void ti_set_active(void * inst, bool active) {
     synthlib_hardware_notes_stop(&((tTiPlugin *)inst)->hwNotes);
 }
 
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void ti_let_go(void * inst) {
+    ti_set_active(inst, false);
+}
+
+static void ti_set_processing(void * inst, bool running) {
+    (void)running;
+    ti_let_go(inst);
+}
+
 static void play(tTiPlugin * t, const tTiEvent * e) {
     if (e->pressure) {
         ti_voices_key_pressure(&t->voices, e->note, e->velocity);
@@ -1464,23 +1474,25 @@ static const tSynthLibPluginDesc gDescriptor = {
     .editorAspect       = TI_CANVAS_W / TI_CANVAS_H,
 
     .cb                 = {
-        .create       = ti_create,
-        .destroy      = ti_destroy,
-        .prepare      = ti_prepare,
-        .setActive    = ti_set_active,
-        .process      = ti_process_or_mute,
-        .noteOn       = ti_host_note_on,
-        .noteOff      = ti_host_note_off,
-        .polyPressure = ti_host_poly_pressure,
-        .midiMapping  = ti_midi_mapping,
-        .setParam     = ti_host_set_param,
-        .paramPoints  = ti_host_param_points,
-        .getParam     = ti_get_param,
-        .paramText    = ti_param_text,
-        .getState     = ti_get_state,
-        .setState     = ti_set_state,
+        .create        = ti_create,
+        .destroy       = ti_destroy,
+        .prepare       = ti_prepare,
+        .setActive     = ti_set_active,
+        .setProcessing = ti_set_processing,
+        .reset         = ti_let_go,
+        .process       = ti_process_or_mute,
+        .noteOn        = ti_host_note_on,
+        .noteOff       = ti_host_note_off,
+        .polyPressure  = ti_host_poly_pressure,
+        .midiMapping   = ti_midi_mapping,
+        .setParam      = ti_host_set_param,
+        .paramPoints   = ti_host_param_points,
+        .getParam      = ti_get_param,
+        .paramText     = ti_param_text,
+        .getState      = ti_get_state,
+        .setState      = ti_set_state,
 #ifndef SYNTHLIB_NO_EDITOR
-        .createView   = ti_create_view,
+        .createView    = ti_create_view,
 #endif
     }
 };

@@ -77,6 +77,7 @@ static const uint8_t gFxControllerUid[16] = {0x21, 0x84, 0x32, 0x55, 0x40, 0x50,
 
 // notes §2: a block's notes, played at their own sample when the block renders
 #define MAX_EVENTS               (256)
+#define KEYS_LET_GO              (64)    // places of the arpeggiator's only a key let go may use
 
 #define DEFAULT_TEMPO            (120.0) // notes §13: until the host gives one
 #define CLIP_HOLD_S              (1.5)
@@ -572,6 +573,16 @@ static void proph_set_active(void * inst, bool active) {
     ((tProphPlugin *)inst)->eventCount = 0;
     proph_voices_all_off(((tProphPlugin *)inst)->voices);
     synthlib_hardware_notes_stop(&((tProphPlugin *)inst)->hwNotes);
+}
+
+// a host may stop without switching off, or ask for silence: no key stays down here or on the linked instrument
+static void proph_let_go(void * inst) {
+    proph_set_active(inst, false);
+}
+
+static void proph_set_processing(void * inst, bool running) {
+    (void)running;
+    proph_let_go(inst);
 }
 
 static void proph_set_param(void * inst, uint32_t id, double normalized);
@@ -1304,7 +1315,7 @@ static void arp_emit(void * user, double tick, int note, int velocity) {
     double         at     = floor((tick - t->arpBlockTick) * t->arpSamplesPerTick);
     uint32_t       offset = (at <= 0.0) ? 0u : ((at >= t->arpFrames) ? (t->arpFrames - 1u) : (uint32_t)at);
 
-    if (t->arpEventCount < MAX_EVENTS) {
+    if (t->arpEventCount < ((velocity > 0) ? (MAX_EVENTS - KEYS_LET_GO) : MAX_EVENTS)) {
         t->arpEvents[t->arpEventCount++] = (tProphEvent){
             offset, (uint8_t)note, velocity > 0, (float)velocity / 127.0f
         };
@@ -1312,7 +1323,7 @@ static void arp_emit(void * user, double tick, int note, int velocity) {
 }
 
 static void arp_pass(tProphPlugin * t, tProphEvent e) {
-    if (t->arpEventCount < MAX_EVENTS) {
+    if (t->arpEventCount < (e.on ? (MAX_EVENTS - KEYS_LET_GO) : MAX_EVENTS)) {
         t->arpEvents[t->arpEventCount++] = e;
     }
 }
@@ -2191,6 +2202,8 @@ static const tSynthLibPluginDesc gDescriptor = {
         .prepare        = proph_prepare,
         .latencySamples = proph_latency_samples,
         .setActive      = proph_set_active,
+        .setProcessing  = proph_set_processing,
+        .reset          = proph_let_go,
         .process        = proph_process_or_mute,
         .noteOn         = proph_host_note_on,
         .noteOff        = proph_host_note_off,
