@@ -213,7 +213,7 @@ const tSynthLibParam     gVyParams[kVyParamCount] = {
     {kVyParamOsc1Fade,        "Osc 1 Env A Fade",          "Fade 1",     eSynthLibUnitGeneric,     0.0,    127.0, 0.000000,    127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamOsc2Fade,        "Osc 2 Env A Fade",          "Fade 2",     eSynthLibUnitGeneric,     0.0,    127.0, 0.000000,    127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamOversample,      "Oversampling",              "OvrSmp",     eSynthLibUnitIndexed,     0.0,      2.0, OVS_DEF,       2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kVyParamAnomalies,       "Anomalies",                 "Anomalies",  eSynthLibUnitIndexed,     0.0,      1.0, 1.000000,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamAnomalies,       "Anomalies Switch",          "Anomalies",  eSynthLibUnitIndexed,     0.0,      1.0, 1.000000,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamMaster,          "Master Volume",             "Master",     eSynthLibUnitGeneric,     0.0,    127.0, 1.000000,    127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamProgram,         "Program",                   "Program",    eSynthLibUnitGeneric,     0.0,    127.0, 0.000000,    127, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kVyParamBank,            "Bank Select",               "Bank",       eSynthLibUnitGeneric,     0.0,    127.0, 0.000000,    127,                       32, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
@@ -327,8 +327,9 @@ const tSynthLibParam     gVyParams[kVyParamCount] = {
     {kVyParamPgmShape2Source, "PGM Shaping 2 Source",      "Shp2 Src",   eSynthLibUnitIndexed,     0.0,     42.0,      0.0,     42, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kVyParamPgmShape2Value,  "PGM Shaping 2 Value",       "Shp2 Val",   eSynthLibUnitGeneric,     0.0, 131071.0,  0.50391, 131071, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kVyParamOscReset,        "Osc Reset",                 "Osc Reset",  eSynthLibUnitIndexed,     0.0,      1.0,      0.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kVyParamHwEngine,         "Plug-in Engine",           "Engine",     eSynthLibUnitIndexed,     0.0,      1.0, 1.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kVyParamHwNotes,          "Notes to Hardware",          "Notes",      eSynthLibUnitIndexed,     0.0,      1.0, 0.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamHwEngine,        "Plug-in Engine",            "Engine",     eSynthLibUnitIndexed,     0.0,      1.0,      1.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamHwNotes,         "Notes to Hardware",         "Notes",      eSynthLibUnitIndexed,     0.0,      1.0,      0.0,      1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kVyParamAnomalyAmount,   "Anomalies",                 "Anomalies",  eSynthLibUnitPercent,     0.0,    100.0,      0.5,    100, SYNTHLIB_MIDI_NONE,                                                                             0},
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -738,21 +739,21 @@ static const tVyControl  kSection24[]         = {
     {kVyParamTranspose,  "Transp", eSynthLibControlDial, 48, -24.0, 1.0, NULL, NULL, {0, 0, 0}},
 };
 static const tVyControl  kSection25[]         = { // ../Docs/panel-layout.md
-    {kVyParamVoices,     "Voices",     eSynthLibControlDial,   31, 1.0, 1.0, NULL, NULL,             {0, 0, 0}},
-    {kVyParamSameNote,   "Same Note",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesSameNote,   {0, 0, 0}},
-    {                 0, NULL,         eSynthLibControlGap,     0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},  // Anti-alias's place: Oversample does its job
-    {kVyParamHeadroom,   "Headroom",   eSynthLibControlDial,    7, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
-    {kVyParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
-    {kVyParamOscReset,   "Osc Reset",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
-    {kVyParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
-    {kVyParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
-    {kVyParamThump,      "Thump",      eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},
+    {kVyParamVoices,        "Voices",     eSynthLibControlDial,    31, 1.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kVyParamSameNote,      "Same Note",  eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesSameNote,   {0, 0, 0}},
+    {                    0, NULL,         eSynthLibControlGap,      0, 0.0, 1.0, NULL, NULL,             {0, 0, 0}}, // Anti-alias's place: Oversample does its job
+    {kVyParamHeadroom,      "Headroom",   eSynthLibControlDial,     7, 0.0, 1.0, NULL, kNamesHeadroom,   {0, 0, 0}},
+    {kVyParamAftertouch,    "Aftertouch", eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kVyParamOscReset,      "Osc Reset",  eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
+    {kVyParamOversample,    "OvrSmp",     eSynthLibControlChoice,   2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
+    {kVyParamAnomalyAmount, "Anomalies",  eSynthLibControlDial,   100, 0.0, 1.0, NULL, NULL,             {0, 0, 0}},
+    {kVyParamThump,         "Thump",      eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},
 };
 static const char *const kNamesChannel[]      = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tVyControl  kHardware[]          = {
     {kVyParamHwLink,    "Link",    eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
-    {kVyParamHwEngine,    "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
-    {kVyParamHwNotes,    "Notes",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
+    {kVyParamHwEngine,  "Engine",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
+    {kVyParamHwNotes,   "Notes",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHwLink,  {0, 0, 0}},
     {kVyParamHwChannel, "Channel", eSynthLibControlChoice, 15, 0.0, 1.0, NULL, kNamesChannel, {0, 0, 0}},
     {kVyParamReceiveCc, "CC In",   eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,    {0, 0, 0}},   // vyPlugin notes §83
 };

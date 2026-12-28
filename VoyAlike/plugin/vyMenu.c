@@ -136,9 +136,10 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/voyalike-log, reload "
     "the plug-in, read /tmp/voyalike.log.",
 
-    "Anomalies (on by default) keeps what the Voyager's digital control adds: envelopes and modulation move the "
-    "filter in softened 1 ms steps, as the instrument's do. Off moves everything smoothly.\n\n"
-    "Either way the analogue character stays: the oscillators' drift and tuning, the VCA's overshoot, the noise's "
+    "Anomalies (a dial, 50 by default) is how much of a real Voyager's unsteadiness is kept. At 0 the oscillators are exactly "
+    "in tune and everything moves smoothly. At 50 they wander and spread across the keys as a warm Voyager's do, and "
+    "envelopes and modulation move the filter in its softened 1 ms steps. Higher, they drift like one not yet warm.\n\n"
+    "At every setting the rest of the analogue character stays: the VCA's overshoot, the noise's "
     "colour and the filter's saturation. Thump, the low bump as the amplifier opens, has its own switch.",
 };
 

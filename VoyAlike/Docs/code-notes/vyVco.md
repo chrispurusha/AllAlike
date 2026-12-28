@@ -20,13 +20,16 @@ period and undoing the output's 10.5 Hz coupling. x = Wave / 16383.
 | Quantity | Law | Fit |
 |---|---|---|
 | Trough position | quadratic, 0.476 at x = 0 falling to 0 near x = 0.42 | exact to 0.001 |
-| Top's length | 1.405 x - 0.475, so it starts at x = 0.338 (Wave 5540) and reaches 0.926 | linear to 0.001 |
+| Top's length | 1.3891 x - 0.4638, so it starts at x = 0.334 (Wave 5470) and reaches 0.925 | linear to 0.002 (2026-12-27; was 1.405 x - 0.475) |
 | Fall | quartic, from 2.13 (a symmetric triangle) to 0 by Wave 5400 | 0.008 rms |
 | Rise | cubic below Wave 5376, quintic above 6144 | 0.005 rms |
 | Top | quartic above Wave 5376 | 0.014 rms |
 
 Between Wave 5376 and 6144 the triangle's laws hand over to the ramp's through a smooth step. That is where the fall
 shrinks to nothing and the top appears.
+
+Osc 2 is osc 1 with its Wave 140 steps further on once the top has opened, coming in from Wave 5200 to 6000 (`osc2_wave`); its
+triangle is the same. Measured 2026-12-27.
 
 ## 3. The rounding
 The triangle end is not straight-sided: its tips are rounded, and its third harmonic sits about 5 dB under an ideal
@@ -71,3 +74,13 @@ edge and the correction the next one needs, `vy_vco_after_sync()` that next one.
 
 Osc 2 alone, synced, at six Waves and three ratios (up to 5.8), sounds that are no harmonic of osc 1, under the
 harmonics: 26-45 dB at 4x before, 64-90 dB now; at 1x 13-31 dB before, 17-46 dB now.
+
+## 8. Osc 3's own shape (2026-12-27)
+Osc 3 is not osc 1 at another level. Its cycle was recovered at Mixer Out at 22 Waves and, closer, 33 around where the top opens,
+twice, two hours apart: the two sets agree to 0.3 dB at every harmonic. `kThird` holds, by Wave and straight between: the trough's
+place, where the flat top starts, the level the cycle starts from, and the ramp y = l (swing + (1 - l)(bow + lean l)) for l from 0 at
+the trough to 1 at the ramp's end; then the flat top and, last, the bus voltage at the trough.
+
+**The sound and the bus voltage are one signal**: the voltage is that last figure less the level over 0.8155 (VY_THIRD_PER_VOLT). Read
+straight, with osc 3 slow into osc 2's pitch, the two agree within 1 or 2 %. The busses add 0.015 of their own (THIRD_REST), found from
+preset 92, where 0.01 either way is heard (vyPlugin notes §130), and the voltage goes no lower than THIRD_FLOOR.

@@ -21,8 +21,11 @@
 
 #include <stdbool.h>
 
+#define VY_THIRD_PER_VOLT    (0.8155)    // notes §8: osc 3's sound for each volt it gives a bus
+
 // notes §1: one cycle, worked out again only when the Wave moves
 typedef struct {
+    bool   third;              // notes §8: osc 3's own cycle; set by the caller, before any Wave
     double wave;               // the 14-bit Wave it was worked out for
     double trough;             // where the fall ends, of the cycle
     double topStart;           // where the flat top begins
@@ -30,15 +33,19 @@ typedef struct {
     double round;              // notes §3
     double mean, span, gMean, gain;
     double over;               // the cycle's mean over its trough
+    double swing, bow, lean;   // notes §8
+    double high;
+    double low;                // and the voltage osc 3 gives a bus at its trough
 
     // notes §6: the Wave pushed below 0 - the fall it has there, the rest being Wave 0's cycle
     bool   below;
     double drop, steep, centre, gFrom, gOver;
 } tVyVcoShape;
 
-void vy_vco_shape(tVyVcoShape * s, double wave);      // wave 0-16383
-void vy_vco_table_init(void);                         // notes §5: once, before any audio
-void vy_vco_shape_fast(tVyVcoShape * s, double wave); // notes §5: the same from a table, for every sample
+void vy_vco_shape(tVyVcoShape * s, double wave);          // wave 0-16383
+void vy_vco_table_init(void);                             // notes §5: once, before any audio
+void vy_vco_shape_fast(tVyVcoShape * s, double wave);     // notes §5: the same from a table, for every sample
+double vy_vco_volts(const tVyVcoShape * s, double level); // notes §8: osc 3's voltage on a bus, level over its trough
 float vy_vco_sample(const tVyVcoShape * s, double phase, double increment);
 
 // notes §7: the samples either side of a restart, `since` samples (0-1) before the second; *tail is that one's correction

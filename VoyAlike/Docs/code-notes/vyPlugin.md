@@ -670,6 +670,10 @@ SAW at 40: 9.9 -> 4.3%). P001-P015: no patch worse by 0.5 in patch_regress (55.7
 Still open: the squeeze is a saturation, and its shape in the cycle (the error still grows a little with Level)
 is not modelled - only its level.
 
+**No longer used on a Voyager's oscillators (2026-12-27).** Measured at Mixer Out from note 24 to 108, twice, the second after
+two hours' warming: osc 1 and osc 3 hold their level within 0.3 dB (0.4 dB at one Wave) from note 36 up, at Waves 0, 6144 and
+11776. The rise above came from another instrument. `osc_gain()` is one figure for every pitch.
+
 ## 64. The noise's level law and its darkening (2026-11-06)
 Superseded by §97 (2026-12-16): this and §34's colour were the Pulse 2's.
 `192k/noise_law/`: noise alone, filter open, Volume 40, Levels 12/20/30/40/64/90/127 (`tools/noise_law_session.py`,
@@ -1012,6 +1016,8 @@ square 2.4 dB too quiet against its triangle and its triangle 2.4 dB over osc 1'
 osc 1's saw gain and a trim by Wave, dB against the oscillator's laws at those seven Waves: -4.9, -5.4, -6.0, -5.1,
 -3.2, -2.5, +0.3, straight between. The shapes match within 0.3 dB after it.
 
+**Replaced 2026-12-27.** Osc 3 has its own shape (vyVco notes §8) and one gain, OSC3_VOYAGER_GAIN; the trim by Wave is gone.
+
 ## 92. Self-oscillation against the oscillators (2026-12-16)
 On the Voyager, oscillators off and Resonance full, the self-oscillation sits 1.0-1.3 dB over osc 1's triangle at
 full Level (both on the same take set, so the rig's gain is out of it), from 84 Hz to 2.4 kHz, 0.6 at 5.4 kHz;
@@ -1150,11 +1156,14 @@ phase past the wrap times the ratio of their rates) - plain hard sync, not the P
 (§22, which stays for its own OSC3 SYNC). The restart is band-limited since 2026-12-22
 (vyVco notes §7), and both switches are on the OSC page (SYNC / FM). Space Whistle (P107) went from two
 unrelated tones to one at 984 Hz, against the Voyager's 1069. **3-1 FM** comes from
-the same voltage osc 3 gives the busses (§115), not from its centred signal: osc 1's rate, in its own, is 0.96 - 1.18 v
-+ 0.08 v^2, held at zero. Read from osc 1's period cycle by cycle with osc 3 slow (LO 16', Wave 0, 4332, 8192 and
-14336): each wave alone fits 0.75-0.92 at rest and 1.09-1.33 per unit, to 0.003-0.03 of a cycle, and 0.96 is where presets
-59 and 128, with osc 3 at audio rate, agree best (0.78 to 0.90 and 0.67 to 0.87 on the waveform score). Osc 1 does stop
-for part of the cycle, as the Voyager's does. Its level in the mixer does not matter.
+the same voltage osc 3 gives the busses (§115), not from its centred signal. Measured again 2026-12-27 with osc 3's own shape
+(vyVco notes §8), osc 1's rate, in its own, is 0.8112 - 1.0604 v - 0.1532 v^2 - 0.3305 v^3 (`fm_rate`), read with osc 3 in its
+low range. **In its normal range the FM is AC coupled**: osc 1 keeps its own rate on average, whatever osc 3's Wave, so the rate
+is 1 + f - mean(f), held at zero, f going no lower than -0.19 (FM_FLOOR; a rate of its own). The coupling settles in 0.16 s
+(FM_COUPLING_SECONDS), seen as osc 1's pitch sliding after each change of Wave: 0.48, 0.26, 0.12, 0.06 of its rate off at 0.2,
+0.3, 0.45 and 0.6 s. In the low range the voltage goes straight in. Fourteen takes (six Waves at 16 and 64 Hz, and osc 1 of
+presets 59 and 128) agree 0.94 to 0.996 on the waveform, 0.984 on average, with the one law; without the coupling 0.62, and with
+the law before it (0.96 - 1.18 v + 0.08 v^2) 0.49. A new voice starts with the mean of the cycle it finds (`fm_mean`).
 A one-pole low-pass on that voltage was tried (2026-12-21) at 50, 106, 200 and 400 Hz: presets 59 (osc 1 alone, as
 it is and with the filter open) and 128 each score worse the lower the corner (P059 osc 1 0.74 with none, 0.56 at 50 Hz;
 P128 0.91 against 0.82), so osc 1 follows osc 3's voltage unfiltered.
@@ -1320,6 +1329,8 @@ It was first taken from seven cutoff readings as a size and an offset for each W
 missed the bow and put the triangle's peak 0.2 low. In pitch that was 5 to 7 semitones in the middle of the sweep.
 Preset 1 now glides down and falls silent in each bubble as the Voyager does. It stops at 6.8 kHz against 9.8.
 
+**Replaced 2026-12-27**: the voltage and the sound are one shape, vyVco notes §8 (`vy_vco_volts`).
+
 ## 112. Preset 6's release (2026-12-17)
 The amp envelope's release was measured at the bottom of its dial with Release on (osc 1 saw into an open filter,
 dials 0 to 45): the first 20 dB fall in 4-5 ms on both at dials 0-14, and at 20, 30 and 45 within 1.3x; the
@@ -1413,6 +1424,8 @@ osc 1, and at two with it four over; the plug-in agrees within 0.2 semitone at e
 knob as if unsynced. Preset 95 goes from 0.47 to 0.92 alike, preset 35 from 0.50 to 0.87, preset 100 from 0.69 to 0.96.
 The Pot Maps' and touch's Freq swing is widened with it; not measured.
 
+2026-12-27: the middle is 19.7, from ten more readings that were all 0.1 to 0.3 semitone over the line.
+
 ## 120. A voice that wakes (2026-12-17)
 With more than one voice, a voice asleep since it was made started its first note with its coupling capacitors empty,
 and the first note on a key thumped: up to 16 dB over the same note later (preset 50). A voice that has been quiet takes
@@ -1435,13 +1448,14 @@ detuned oscillators beating, 7 dB deep on the Voyager too.
 made simple: the trough is higher than first thought, and the first two rows are smoothed by hand. Preset 92 goes from
 0.49 to 0.98 on the waveform score.
 
+**Replaced 2026-12-27** by vyVco notes §8, and `kOsc3Bus` is gone.
+
 ## 123. What Anomalies leaves (2026-12-17)
-Anomalies now covers only what the Voyager's digital control adds: the 1 ms steps the envelopes and modulation move
-the filter in (§10). Three quirks under it came with the Pulse 2 and are not the Voyager's, so they take the sensible
-behaviour in both settings: the DCO's toggle flip (vyDco notes §12) is never made, the drive's FX curve plays as NONE
-(§25), and a HOLD arpeggio no longer carries its chord into the next HOLD sound, nor does #ALT swing between its top
-two notes (vyArp notes §9). The analogue character stays in both: drift and tuning, the VCA's overshoot, the noise's
-colour, the filter's saturation, the level's dead zone and osc 3 moving its own Wave. Thump keeps its own switch.
+Three quirks under Anomalies came with the Pulse 2 and are not the Voyager's, so they take the sensible behaviour at every
+setting: the DCO's toggle flip (vyDco notes §12) is never made, the drive's FX curve plays as NONE (§25), and a HOLD arpeggio no
+longer carries its chord into the next HOLD sound, nor does #ALT swing between its top two notes (vyArp notes §9). The rest of the
+analogue character stays at every setting: the VCA's overshoot, the noise's colour, the filter's saturation, the level's dead zone
+and osc 3 moving its own Wave. Thump keeps its own switch. What the dial does is §131.
 
 Hiss is gone from the panel and makes nothing: its levels were the Pulse 2's. The parameter stays, so a project that
 saved it still loads.
@@ -1517,3 +1531,25 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 VoyAlike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## 130. How far a bus moves a pitch (2026-12-27)
+A bus moves an oscillator's pitch no further than 1.036 of a unit down and 1.0 up (BUS_PITCH_FLOOR, BUS_PITCH_TOP), about 51
+semitones and 48. Osc 3 alone on its own pitch takes 47.8 semitones a unit as all three do; osc 2 alone takes 1.03 times it.
+
+A preset with osc 3 bending osc 2 at audio rate is a very fine test: a shift of 0.01 in the voltage, a third of a semitone at
+preset 92's depth, takes the waveform score from 0.98 to 0.7. Its own osc 2, raw, now scores 0.98 (0.88 before). A lower score for
+such a preset against an old recording may be only the instrument's tuning that day: compare against a fresh raw take.
+
+## 131. The Anomalies dial (2026-12-27)
+Anomalies was a switch and is a dial, 0 to 100, 50 by default. 0: exactly in tune, steady, and every movement smooth. 50: a warm
+Voyager as measured. Above it, one that is not warm yet.
+
+- **The filter's 1 ms steps** (§10) are there whenever the dial is over 0.
+- **Wander**: each oscillator's rate drifts by itself (`drift_tick`), a random walk pulled back over DRIFT_SECONDS. 0.3 cent rms at
+  the middle, growing with the square of what is over it to 9 cents more at the top.
+- **Spread**: osc 1 runs sharper up the keyboard by 0.5 cent an octave and osc 2 flatter by 0.45; osc 3 is even. Measured from note
+  24 to 108. Up to six times that at the top.
+
+The instrument's overall offset is not copied. Osc 2's and 3's Freq middles (§113) stay at every setting: presets were tuned by
+ear against them. The dial is a new parameter; the switch stays as a hidden one, and a project saved with it Off opens with the dial
+at 0 (`link_tick`).
