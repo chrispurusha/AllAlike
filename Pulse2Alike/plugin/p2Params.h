@@ -146,19 +146,20 @@ enum {
     kP2ParamMasterTune,
     kP2ParamTranspose,
     kP2ParamVoices,
-    kP2ParamSameNote,   // p2Plugin notes §57: Stack or Piano, with Voices above 1
-    kP2ParamControlX,   // the instrument's global CONTROL X: which CC is the CONTROL-X mod source
-    kP2ParamControlXIn, //   that controller's value, as it arrives
-    kP2ParamThump,      // the VCA's control leaking into the output (p2Plugin notes §43); appended, so nothing renumbers
-    kP2ParamHeadroom,   // GLOBAL: the output 6 dB down or at the instrument's level (p2Plugin notes §19); appended
-    kP2ParamAftertouch, // GLOBAL: Off ignores pressure (p2Plugin notes §71); appended
-    kP2ParamReceiveCc,  // GLOBAL: the instrument's own controllers move the plug-in (p2Plugin notes §75); appended
-    kP2ParamCcIn,       //   controller 0's value as it arrives; one per controller, to 119
+    kP2ParamSameNote,      // p2Plugin notes §57: Stack or Piano, with Voices above 1
+    kP2ParamControlX,      // the instrument's global CONTROL X: which CC is the CONTROL-X mod source
+    kP2ParamControlXIn,    //   that controller's value, as it arrives
+    kP2ParamThump,         // the VCA's control leaking into the output (p2Plugin notes §43); appended, so nothing renumbers
+    kP2ParamHeadroom,      // GLOBAL: the output 6 dB down or at the instrument's level (p2Plugin notes §19); appended
+    kP2ParamAftertouch,    // GLOBAL: Off ignores pressure (p2Plugin notes §71); appended
+    kP2ParamReceiveCc,     // GLOBAL: the instrument's own controllers move the plug-in (p2Plugin notes §75); appended
+    kP2ParamCcIn,          //   controller 0's value as it arrives; one per controller, to 119
     kP2ParamCcInLast = kP2ParamCcIn + 119,
-    kP2ParamOscReset,   // GLOBAL: a new note starts the oscillators at one phase (p2Plugin notes §76); appended
-    kP2ParamDriveFade,  // GLOBAL: Off holds the drive's output gate open (p2Plugin notes §55); appended
-    kP2ParamHwEngine,   // GLOBAL: Off leaves the sound to the linked instrument; appended
-    kP2ParamHwNotes,    // GLOBAL: the host's notes to the linked instrument too; appended
+    kP2ParamOscReset,      // GLOBAL: a new note starts the oscillators at one phase (p2Plugin notes §76); appended
+    kP2ParamDriveFade,     // GLOBAL: Off holds the drive's output gate open (p2Plugin notes §55); appended
+    kP2ParamHwEngine,      // GLOBAL: Off leaves the sound to the linked instrument; appended
+    kP2ParamHwNotes,       // GLOBAL: the host's notes to the linked instrument too; appended
+    kP2ParamAnomalyAmount, // GLOBAL: the instrument's quirks, and drift (p2Plugin notes §80); appended
     kP2ParamCount
 };
 

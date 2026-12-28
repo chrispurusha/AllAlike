@@ -844,3 +844,11 @@ instance has the instrument. They are the host's own, before the plug-in's arpeg
 
 Pulse2Alike FX, a second variant in the same bundle: SynthLib's `synthlibThrough` passes the input unchanged. `engine_off()` is always
 true in it, so notes reach only the instrument.
+
+## 80. The Anomalies dial (2026-12-27)
+Anomalies was a switch and is a dial, 0 to 100, 50 by default. At 0 every quirk it covers is off (§45, p2Dco notes §12, the FX
+curve, the 1 ms steps); over 0 they are all on, as each is either there or not. The Pulse 2's oscillators are timed digitally
+and hold their pitch, so up to 50 nothing is added. Over 50 each of the three drifts by itself (`drift_tick`), a random walk pulled
+back over DRIFT_SECONDS, growing with the square of what is over 50 to 9 cents rms at 100; unison's eight take the three in turn.
+PARA's voices do not drift. The dial is a new parameter; the switch stays as a hidden one, and a project saved with it Off opens with
+the dial at 0 (`link_tick`).

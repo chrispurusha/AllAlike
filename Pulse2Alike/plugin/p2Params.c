@@ -178,7 +178,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamOsc1Fade,        "Osc 1 Env A Fade",     "Fade 1",     eSynthLibUnitGeneric,     0.0, 127.0, 0.000000, 127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kP2ParamOsc2Fade,        "Osc 2 Env A Fade",     "Fade 2",     eSynthLibUnitGeneric,     0.0, 127.0, 0.000000, 127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kP2ParamOversample,      "Oversampling",         "OvrSmp",     eSynthLibUnitIndexed,     0.0,   2.0, OVS_DEF,    2, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
-    {kP2ParamAnomalies,       "Anomalies",            "Anomalies",  eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamAnomalies,       "Anomalies Switch",     "Anomalies",  eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamMaster,          "Master Volume",        "Master",     eSynthLibUnitGeneric,     0.0, 127.0, 1.000000, 127, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kP2ParamProgram,         "Program",              "Program",    eSynthLibUnitGeneric,     0.0, 127.0, 0.000000, 127, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_PROGRAM | SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE},
     {kP2ParamBank,            "Bank Select",          "Bank",       eSynthLibUnitGeneric,     0.0, 127.0, 0.000000, 127,                       32, SYNTHLIB_PARAM_HIDDEN | SYNTHLIB_PARAM_NO_SAVE                         },
@@ -222,6 +222,7 @@ const tSynthLibParam     gP2Params[kP2ParamCount] = {
     {kP2ParamDriveFade,       "Drive Fade",           "Drive Fade", eSynthLibUnitIndexed,     0.0,   1.0, 1.000000,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamHwEngine,         "Plug-in Engine",      "Engine",     eSynthLibUnitIndexed,     0.0,   1.0, 1.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
     {kP2ParamHwNotes,          "Notes to Hardware",     "Notes",      eSynthLibUnitIndexed,     0.0,   1.0, 0.0,   1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_LIST                                                    },
+    {kP2ParamAnomalyAmount,   "Anomalies",            "Anomalies",  eSynthLibUnitPercent,     0.0, 100.0, 0.5, 100, SYNTHLIB_MIDI_NONE,       0                                                                           },
 };
 
 // The instrument's sound bytes, in order: which parameter each one is, and the raw value of its lowest step.
@@ -617,7 +618,7 @@ static const tP2Control  kSection25[]       = { // ../Docs/panel-layout.md
     {kP2ParamAftertouch, "Aftertouch", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamOscReset,   "Osc Reset",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamOversample, "OvrSmp",     eSynthLibControlChoice,  2, 0.0, 1.0, NULL, kNamesOversample, {0, 0, 0}},
-    {kP2ParamAnomalies,  "Anomalies",  eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesAnomalies,  {0, 0, 0}},
+    {kP2ParamAnomalyAmount, "Anomalies", eSynthLibControlDial, 100, 0.0, 1.0, NULL, NULL, {0, 0, 0}},
     {kP2ParamHiss,       "Hiss",       eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},
     {kP2ParamThump,      "Thump",      eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesThump,      {0, 0, 0}},
     {kP2ParamDriveFade,  "Drive Fade", eSynthLibControlChoice,  1, 0.0, 1.0, NULL, kNamesHiss,       {0, 0, 0}},

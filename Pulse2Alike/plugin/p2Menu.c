@@ -162,12 +162,12 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "None of these, nor Anomalies, is saved with a sound. Diagnostic log: touch /tmp/pulse2alike-log, reload "
     "the plug-in, read /tmp/pulse2alike.log.",
 
-    "Anomalies (on by default) keeps the quirks of the Pulse 2 this was measured on:\n\n"
+    "Anomalies (a dial, 50 by default) keeps the quirks of the Pulse 2 this was measured on:\n\n"
     "- envelopes and modulation move the filter in softened 1 ms steps, as the instrument's do\n"
     "- the drive's FX curve is silent\n"
     "- a chord kept by one HOLD arpeggio sound starts again in the next HOLD sound\n\n"
-    "Off gives the idealised instrument: everything moves smoothly, FX drives like NONE, and no chord carries "
-    "over.",
+    "At 0 it is the idealised instrument: everything moves smoothly, FX drives like NONE, and no chord carries "
+    "over. Over 50 the oscillators begin to drift, each by itself, which the Pulse 2's own do not.",
 };
 
 static void action_help(int index) {

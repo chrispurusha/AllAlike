@@ -220,6 +220,9 @@ enum {
 
 // notes §21: unison - 8 oscillators, detune × 1.25 / 256 semitone apart, symmetric about the note
 #define UNISON_OSCS             (8)
+#define ANOMALY_INSTRUMENT      (50.0)                // notes §80: the dial's middle, the instrument as measured
+#define DRIFT_SECONDS           (3.0)
+#define DRIFT_COLD_CENTS        (9.0)                 // rms, with the dial at its top
 #define UNISON_SPACING          (1.25)                // 1/256-semitone units per step of Unison Detune
 #define UNISON_VOICE_GAIN       (0.27)                // each oscillator, so the eight sum near the measured level (notes §21)
 #define UNISON_RESET_SPREAD     (0.6180339887498949)  // notes §76: the unison oscillators' starts, a golden-ratio step apart
@@ -354,14 +357,16 @@ typedef struct tP2Plugin_ {
     double                 decimator[DECIMATOR_TAPS];
     double                 history[DECIMATOR_TAPS];
     uint32_t               historyPos;
-    uint32_t               noise;          // xorshift state
-    double                 noiseLp[4];     // notes §34: the band limit, two biquad states
+    uint32_t               noise;               // xorshift state
+    double                 wander[3], drift[3]; // notes §80
+    uint32_t               driftSeed;
+    double                 noiseLp[4];          // notes §34: the band limit, two biquad states
     double                 noiseColour;
-    double                 noiseDark;      // notes §64
-    double                 extLast;        // notes §65: the side-chain's previous sample, for the oversampling
-    double                 extLp;          // notes §65: the EXT input's pole
-    double                 levelTarget[5]; // notes §43: osc 1-3, noise, the feedthrough - set per control tick
-    double                 levelNow[5];    //   and glided per sample
+    double                 noiseDark;           // notes §64
+    double                 extLast;             // notes §65: the side-chain's previous sample, for the oversampling
+    double                 extLp;               // notes §65: the EXT input's pole
+    double                 levelTarget[5];      // notes §43: osc 1-3, noise, the feedthrough - set per control tick
+    double                 levelNow[5];         //   and glided per sample
     bool                   levelsSet;
     double                 feedCoupled;
     double                 oscEvenDc[3];
@@ -460,6 +465,43 @@ static int32_t osc_pitch(const tP2Plugin * p, double note, uint32_t semiId, uint
 
 static void set_unison(tP2Plugin * p);
 
+// notes §80: 0 to 1 up to the instrument's own quirks, and what is over that, 0 to 1
+static double anomaly_amount(const tP2Plugin * p, double * beyond) {
+    double a = (plain_int(p, kP2ParamAnomalies) != 0) ? (plain(p, kP2ParamAnomalyAmount) / ANOMALY_INSTRUMENT) : 0.0;
+
+    *beyond = fmax(0.0, a - 1.0);
+    return fmin(1.0, a);
+}
+
+static bool anomalies_on(const tP2Plugin * p) {
+    double beyond;
+
+    return anomaly_amount(p, &beyond) > 0.0;
+}
+
+static double drift_noise(tP2Plugin * p) {   // about normal, of its own so nothing else's noise moves
+    double sum = 0.0;
+
+    for (int i = 0; i < 4; i++) {
+        p->driftSeed = (p->driftSeed * 1664525u) + 1013904223u;
+        sum         += ((double)(p->driftSeed >> 8) / 8388608.0) - 1.0;
+    }
+
+    return 0.866 * sum;
+}
+
+// notes §80: the instrument's oscillators are timed digitally and do not drift; over the middle these do
+static void drift_tick(tP2Plugin * p, double dt) {
+    double beyond, keep = exp(-dt / DRIFT_SECONDS), kick = sqrt(1.0 - (keep * keep));
+
+    (void)anomaly_amount(p, &beyond);
+
+    for (int k = 0; k < 3; k++) {
+        p->wander[k] = (keep * p->wander[k]) + (kick * drift_noise(p));
+        p->drift[k]  = (beyond > 0.0) ? (exp2(p->wander[k] * beyond * beyond * DRIFT_COLD_CENTS / 1200.0) - 1.0) : 0.0;
+    }
+}
+
 static void update_dcos(tP2Plugin * p) {
     // notes §42: pitch and its modulation go on through the release, and the oscillators run from the start
     double  note   = (double)p->glidePitch / 256.0;
@@ -469,7 +511,7 @@ static void update_dcos(tP2Plugin * p) {
 
     // p2Dco notes §12: the toggle flip is one of the instrument's quirks, so it follows Anomalies
     for (i = 0; i < 3; i++) {
-        p->dco[i].anomalies = plain_int(p, kP2ParamAnomalies) != 0;
+        p->dco[i].anomalies = anomalies_on(p);
         p->dco[i].flipSeed  = (p->dco[i].flipSeed != 0) ? p->dco[i].flipSeed : (0x51ED27u * (uint32_t)(i + 1));
     }
 
@@ -482,6 +524,11 @@ static void update_dcos(tP2Plugin * p) {
     // osc 3: SQR is an exact square (p2Dco notes §4); SAW and TRI as the others
     p2_dco_set(&p->dco[2], osc_pitch(p, note, kP2ParamOsc3Semitone, kP2ParamOsc3Detune), PV_WIDTH_SQUARE,
                (shape3 == 0) ? eP2ShapePulse : dco_shape(shape3), rate);
+
+    for (i = 0; i < 3; i++) {   // notes §80
+        p->dco[i].increment *= 1.0 + p->drift[i];
+    }
+
     set_unison(p);
 }
 
@@ -513,6 +560,7 @@ static void set_unison(tP2Plugin * p) {
         p2_dco_set(&p->unison[i], osc_pitch(p, note, kP2ParamOsc1Semitone, kP2ParamOsc1Detune) + (int32_t)lround(off),
                    width_from_dial(p, kP2ParamOsc1Width, eModPulseWidth1),
                    (mode >= 3) ? eP2ShapeApw : eP2ShapePulse, rate);
+        p->unison[i].increment *= 1.0 + p->drift[i % 3];
     }
 }
 
@@ -927,6 +975,7 @@ static void follow_performance(tP2Plugin * p, double dt) {
 }
 
 static void control_tick(tP2Plugin * p, double dt) {
+    drift_tick(p, dt);
     follow_performance(p, dt);
     double envF       = p2_env_step(&p->filterEnv, dt, rate_dial(p, kP2ParamEnvFAttack, eModEnvFRates), rate_dial(p, kP2ParamEnvFDecay, eModEnvFRates),
                                     plain(p, kP2ParamEnvFSustain), rate_dial(p, kP2ParamEnvFRelease, eModEnvFRates), (tP2EnvLoop)plain_int(p, kP2ParamEnvFLoop));
@@ -1083,10 +1132,6 @@ static double thump_through_filter(tP2FilterMode mode, double k) {
     }
 }
 
-static bool anomalies_on(const tP2Plugin * p) {
-    return plain_int(p, kP2ParamAnomalies) != 0;
-}
-
 // notes §7
 static void glide_controls(tP2Plugin * p, bool jump) {
     double coeff = jump ? 1.0 : (1.0 - exp(-1.0 / (CONTROL_GLIDE_SECONDS * p->sampleRate)));
@@ -1169,6 +1214,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     glide_controls(p, true);
     p->cutoffNow      = p->cutoffTarget = p->cutoff;
     p->lastNote       = KEYTRACK_REFERENCE_NOTE;
+    p->driftSeed      = 0x3A7F19u;
     p->glidePitch     = (int64_t)KEYTRACK_REFERENCE_NOTE * 256;        // notes §42: running before the first note
     update_filter(p);
 
@@ -1190,6 +1236,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
                     v->isVoice     = true;
                     v->startPreset = false;
                     v->noise      ^= 0x51EDu * (uint32_t)i;
+                    v->driftSeed  ^= 0x9E3779B9u * (uint32_t)i;
                     same_phases(v, p);   // notes §57
                 }
                 p->poly[i].engine = v;
@@ -3307,6 +3354,10 @@ static void program_follow(tP2Plugin * p) {
 static void link_tick(void * inst) {
     tP2Plugin * p = (tP2Plugin *)inst;
 
+    if (synthlib_plugin_param_value(inst, kP2ParamAnomalies) < 0.5) {   // notes §80: a project from when it was a switch, Off
+        synthlib_plugin_param_edited(p, kP2ParamAnomalyAmount, 0.0);
+        synthlib_plugin_param_edited(p, kP2ParamAnomalies, 1.0);
+    }
     p->hwTicks = (synthlib_plugin_param_value(inst, kP2ParamHwLink) >= 0.5) ? (p->hwTicks + 1) : 0;
 
     if ((p->hwTicks > 0) && (p->hwTicks < 5)) {
