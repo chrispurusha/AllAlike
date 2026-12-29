@@ -94,3 +94,9 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Consistency with the other Alikes (2026-12-21): the HARDWARE section has no CC In (Pulse2Alike, VoyAlike, Sn2Alike, Nl3Alike and TiAlike take the instrument's CCs into the panel with it); add one - the Z1's panel edits go out as parameter-change messages, not CCs: port ProphAlike's (its hardware notes §5)
 - Amp key tracking under the portamento: does it glide as the filters' does (z1Voices notes §23b)?
 - User Scale 2 has no editor; the scale tables are the Prophecy's, not measured on a Z1 (voices notes §39)
+- Mixer level glide (z1Voices notes §76): time it on the Z1 - the Sub on a square LFO, its level 0 to 99, key 60, 192 kHz
+- Frozen Planet (B116) against the Z1, takes of 6 s at keys 48, 60, 72, 84, effects dry: whole; Sub level modulation at 0; OSC 1 alone; OSC 2 alone. Look at OSC 1's band 3, which sweeps to 7.5 kHz and is 5 dB under the note at key 84
+- Frozen Planet's Sub on the Z1: its pitch on LFO 2 (RANDOM, Frequency 174) at intensity 55 - how far and how fast it moves
+- Violin programs reported as wrong: which ones (none in the factory bank by name). Two Bowed programs that die here: Cellone (silent after 0.1 s) and Zee Solo Violin (gone after 1.8 s at key 60). Ours stops sounding once the bow is too fast for its pressure - Cellone plays at Bow Speed 45 and not at 60; the Z1's silence was measured only at Pressure 50 (Speed 60, 99), so the limit at higher pressures is a guess
+- Bowed: Bow Speed 30, 45, 60, 75, 99 against Pressure 50, 70, 85, 99 on the Z1 (base program, keys 48, 60, 72), then Cellone and Zee Solo Violin whole, keys 48, 60, 72
+- Frozen Planet's 4-band EQ (bass +25) drives the output into the engine's ceiling when several keys are held (keys 36 and 72, 48-67): does the Z1 clip there too, or is our level into the effects too high?

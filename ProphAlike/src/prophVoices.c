@@ -44,6 +44,8 @@
 #define FILTER_MOD_STEP     (0.972)                     // notes §23: Cutoff steps a unit of intensity x source
 #define DC_POLE             (1.0 - (1.0 / 2048.0))      // notes §27: the highpass after the voices, at 48 kHz
 #define AMP_KEYS            (64.0)                      // notes §24: keys over which full key tracking takes an Amp to nothing
+#define MIX_ARRIVED         (1e-6)
+#define MIX_GLIDE           (128.0)                     // notes §53: a mixer level covers 1/128 of what is left each sample
 #define AMP_GLIDE           (128.0)                     // notes §24: samples to reach a new Amp gain
 #define FILTER_TICK         (195.0)                     // notes §23: samples between the instrument's cutoff updates
 #define SUB_BLOCK           (32u)                       // notes §4
@@ -661,6 +663,7 @@ static void models_from_silence(const tProphVoices * v, const tProphSound * soun
         vc->vpmOther = 0.0;
     }
     vc->lastFiltered          = 0.0;
+    vc->mixReached            = false;   // notes §53
 
     if (vc->modelsRan & MODEL_PLUCK) {   // pluckOsc notes §3: a sounding string is struck again, not cleared
         proph_pluck_osc_reset(&vc->pluck);
@@ -1136,6 +1139,24 @@ static double sync_master(const tProphVoice * vc, const tProphSound * sound, dou
     return fixed ? (vc->std.phase / 2147483648.0) : vc->std.fphase;
 }
 
+// notes §53: true while a level has somewhere to go; one that is nearly there arrives, and all do at once from silence
+static bool mix_levels_glide(tProphVoice * vc, const double to[2][kProphMixInputs]) {
+    bool glides = false;
+
+    for (int o = 0; o < 2; o++) {
+        for (int k = 0; k < kProphMixInputs; k++) {
+            if (!vc->mixReached || (fabs(to[o][k] - vc->mixLevel[o][k]) < MIX_ARRIVED)) {
+                vc->mixLevel[o][k] = to[o][k];
+            } else {
+                glides = true;
+            }
+        }
+    }
+
+    vc->mixReached = true;
+    return glides;
+}
+
 static void render_sub_block(tProphVoices * v, const tProphSound * sound, double cutoff, double res, const tPzEgShape * amp, const tPzEnvShape * mods,
                              float * out, uint32_t frames, double gain) {
     for (uint32_t i = 0; i < PROPH_MAX_VOICES; i++) {
@@ -1202,38 +1223,43 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             oscLevel[o] = slot[o];
         }
 
-        const tProphMixLevel(*mx)[2] = sound->mix;   // notes §31
+        const tProphMixLevel(*mx)[2] = sound->mix;    // notes §31
 
-        oscLevel[0]                  = mixer_level(mix_value(vc, sound, &mx[eProphMixOsc1][0]));
-        oscLevel[1]                  = mixer_level(mix_value(vc, sound, &mx[eProphMixOsc2][0]));
+        double             mixTo[2][kProphMixInputs]; // notes §53; [0] Output1, [1] Output2 (notes §24, Filter 2's input)
 
-        tShaperWords       shapers[2]   = {shaper_words(vc, sound, &sound->shaper[0]), shaper_words(vc, sound, &sound->shaper[1])};
-        double             fbLevel      = feedback_level(mix_value(vc, sound, &mx[eProphMixFeedback][0]));
-        double             fbLevel2     = feedback_level(mix_value(vc, sound, &mx[eProphMixFeedback][1]));
-        double             noiseOut     = mixer_level(mix_value(vc, sound, &mx[eProphMixNoise][0]));
-        double             noiseOut2    = mixer_level(mix_value(vc, sound, &mx[eProphMixNoise][1]));
-        double             corner       = noise_corner(sound, vc->note);
+        for (int out2 = 0; out2 < 2; out2++) {
+            mixTo[out2][eProphMixOsc1]     = mixer_level(mix_value(vc, sound, &mx[eProphMixOsc1][out2]));
+            mixTo[out2][eProphMixOsc2]     = mixer_level(mix_value(vc, sound, &mx[eProphMixOsc2][out2]));
+            mixTo[out2][eProphMixSub]      = sub_level(mix_value(vc, sound, &mx[eProphMixSub][out2]));
+            mixTo[out2][eProphMixNoise]    = mixer_level(mix_value(vc, sound, &mx[eProphMixNoise][out2]));
+            mixTo[out2][eProphMixFeedback] = feedback_level(mix_value(vc, sound, &mx[eProphMixFeedback][out2]));
+        }
 
-        tPzSubOscWords     subWords     = pz_sub_osc_words(&sound->sub, vc->increment[(sound->sub.source == 1) ? 1 : 0]);
-        double             subLevel     = sub_level(mix_value(vc, sound, &mx[eProphMixSub][0]));
-        double             subLevel2    = sub_level(mix_value(vc, sound, &mx[eProphMixSub][1]));  // notes §24: Output2, Filter 2's input
-        double             oscLevel2[2] = {mixer_level(mix_value(vc, sound, &mx[eProphMixOsc1][1])), mixer_level(mix_value(vc, sound, &mx[eProphMixOsc2][1]))};
+        const bool         mixGlides   = mix_levels_glide(vc, mixTo);
+        const double *     level       = vc->mixLevel[0];
+        const double *     level2      = vc->mixLevel[1];
+        const bool         subRuns     = (mixTo[0][eProphMixSub] > 0.0) || (mixTo[1][eProphMixSub] > 0.0) || (level[eProphMixSub] > 0.0) || (level2[eProphMixSub] > 0.0);    // notes §21
 
-        tProphStdOscSound  std          = sound->std;
+        tShaperWords       shapers[2]  = {shaper_words(vc, sound, &sound->shaper[0]), shaper_words(vc, sound, &sound->shaper[1])};
+        double             corner      = noise_corner(sound, vc->note);
 
-        std.waveForm                 = round(std.waveForm + vc->formShift);             // notes §25
-        tProphStdOscWords  stdWords     = proph_std_osc_words(&std, vc->increment[0]);  // stdOsc notes §2
-        tProphStdOscWords  stdQuarter   = stdWords;                                     // stdOsc notes §5: the same words at four times the rate
+        tPzSubOscWords     subWords    = pz_sub_osc_words(&sound->sub, vc->increment[(sound->sub.source == 1) ? 1 : 0]);
 
-        stdQuarter.inc              /= CLEAN_FACTOR;
+        tProphStdOscSound  std         = sound->std;
 
-        tProphStdOscSound  std2         = sound->std2;                                  // notes §33: OSC 2, the same block
+        std.waveForm     = round(std.waveForm + vc->formShift);                         // notes §25
+        tProphStdOscWords  stdWords    = proph_std_osc_words(&std, vc->increment[0]);   // stdOsc notes §2
+        tProphStdOscWords  stdQuarter  = stdWords;                                      // stdOsc notes §5: the same words at four times the rate
 
-        std2.waveForm                = round(std2.waveForm + vc->formShift2);
-        tProphStdOscWords  std2Words    = proph_std_osc_words(&std2, vc->increment[1]);
-        tProphStdOscWords  std2Quarter  = std2Words;
+        stdQuarter.inc  /= CLEAN_FACTOR;
 
-        std2Quarter.inc             /= CLEAN_FACTOR;
+        tProphStdOscSound  std2        = sound->std2;                                   // notes §33: OSC 2, the same block
+
+        std2.waveForm    = round(std2.waveForm + vc->formShift2);
+        tProphStdOscWords  std2Words   = proph_std_osc_words(&std2, vc->increment[1]);
+        tProphStdOscWords  std2Quarter = std2Words;
+
+        std2Quarter.inc /= CLEAN_FACTOR;
 
         tProphCombOscWords combWords[2];
 
@@ -1242,7 +1268,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                                                 mod_source(vc, sound, sound->comb[c].feedbackSource));
         }
 
-        vc->reedTicks               -= sound->reedOn ? (frames * 48000.0 / v->rate) : 0.0;
+        vc->reedTicks   -= sound->reedOn ? (frames * 48000.0 / v->rate) : 0.0;
 
         if (sound->reedOn && (vc->reedTicks <= 0.0)) {   // reedOsc notes §9, §5: the taps follow the note without its modulation
             vc->reedTicks += FILTER_TICK;
@@ -1256,7 +1282,7 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
 
             vc->reedWords  = proph_reed_osc_words(&vc->reed, rs, base, vc->increment[0], &rm, noise_word(sound, vc->note));
         }
-        vc->pluckTicks              -= sound->pluckOn ? (frames * 48000.0 / v->rate) : 0.0;
+        vc->pluckTicks  -= sound->pluckOn ? (frames * 48000.0 / v->rate) : 0.0;
 
         if (sound->pluckOn && (vc->pluckTicks <= 0.0)) {   // pluckOsc notes §2, §11: held a tick, the EGs read where the tick ends
             const tProphPluckOscSound * ps    = &sound->pluck;
@@ -1322,6 +1348,13 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             double mix      = 0.0;
             double mix2     = 0.0; // notes §24: the mixer's Output2
             double noiseNow = next_noise(vc, corner);
+
+            if (mixGlides) {   // notes §53
+                for (int k = 0; k < kProphMixInputs; k++) {
+                    vc->mixLevel[0][k] += (mixTo[0][k] - vc->mixLevel[0][k]) / MIX_GLIDE;
+                    vc->mixLevel[1][k] += (mixTo[1][k] - vc->mixLevel[1][k]) / MIX_GLIDE;
+                }
+            }
 
             for (int e = 0; e < PROPH_MOD_ENVS; e++) {
                 (void)pz_env_next(&vc->env[e], &mods[e]);
@@ -1451,12 +1484,12 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             double into[2];
 
             shaper_step(vc, shapers, wave, into);
-            mix             += (into[0] * oscLevel[0]) + (into[1] * oscLevel[1]);
-            mix2            += (into[0] * oscLevel2[0]) + (into[1] * oscLevel2[1]);
+            mix             += (into[0] * level[eProphMixOsc1]) + (into[1] * level[eProphMixOsc2]);
+            mix2            += (into[0] * level2[eProphMixOsc1]) + (into[1] * level2[eProphMixOsc2]);
 
             vc->vpmOther     = wave[1];
 
-            if ((subLevel > 0.0) || (subLevel2 > 0.0)) {   // notes §21
+            if (subRuns) {
                 double subNow = v->fixedPoint ? pz_sub_osc_fixed(&vc->sub, &subWords) : pz_sub_osc_float(&vc->sub, &subWords);
 
                 if (mark) {   // notes §49
@@ -1464,8 +1497,8 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 }
                 subNow = synthlib_declick_run(&vc->subDeclick, subNow);
 
-                mix   += subLevel * subNow;
-                mix2  += subLevel2 * subNow;
+                mix   += level[eProphMixSub] * subNow;
+                mix2  += level2[eProphMixSub] * subNow;
             }
             double around = 0.0;   // notes §20: Filter OSCs Bypass
 
@@ -1475,10 +1508,10 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
             }
             vc->cleanAt      = (vc->cleanAt + CLEAN_FACTOR) % PROPH_CLEAN_TAPS;
             mix             += RING_GAIN * wave[2] * ((sound->fm13 ? 0.0 : (wave[0] * ring13)) + (sound->fm23 ? 0.0 : (wave[1] * ring23)));
-            mix             += noiseNow * noiseOut;   // notes §32
-            mix2            += noiseNow * noiseOut2;
-            mix             += fbLevel * vc->lastOut; // notes §30
-            mix2            += fbLevel2 * vc->lastOut;
+            mix             += noiseNow * level[eProphMixNoise];       // notes §32
+            mix2            += noiseNow * level2[eProphMixNoise];
+            mix             += level[eProphMixFeedback] * vc->lastOut; // notes §30
+            mix2            += level2[eProphMixFeedback] * vc->lastOut;
 
             double out1   = clamp_word(mix * FILTER_IN);    // notes §30: each mixer output is stored saturated
             double out2   = clamp_word(mix2 * FILTER_IN);

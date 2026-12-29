@@ -77,6 +77,15 @@ enum {
     Z1_SOURCE_FOOT_SW
 };
 
+typedef enum {
+    eZ1MixOsc1,
+    eZ1MixOsc2,
+    eZ1MixSub,
+    eZ1MixNoise,
+    eZ1MixFeedback,
+    kZ1MixInputs
+} tZ1MixInput;
+
 typedef struct {
     bool             active;
 
@@ -160,6 +169,8 @@ typedef struct {
     tSynthLibDeclick subDeclick;
     bool             oscRestart;                           // notes §70: the next sample marks the declicks
     uint8_t          modelsRan;                            // notes §75: eZ1Model bits, the models to clear at the next start from silence
+    double           mixLevel[2][kZ1MixInputs];            // notes §76: the mixer's levels as heard, gliding to their settings
+    bool             mixReached;                           // false from silence: the first block takes its levels at once
 } tZ1Voice;
 
 // notes §24: Amp 1 or Amp 2
@@ -259,15 +270,6 @@ typedef struct {
     double pickPos, pickIntensity;     // its pickup's Position (0..99) and that position's mod (-99..99)
     int    pickSource;                 // by this source
 } tZ1ModelStage;
-
-typedef enum {
-    eZ1MixOsc1,
-    eZ1MixOsc2,
-    eZ1MixSub,
-    eZ1MixNoise,
-    eZ1MixFeedback,
-    kZ1MixInputs
-} tZ1MixInput;
 
 // notes §31: one mixer level and its modulation
 typedef struct {

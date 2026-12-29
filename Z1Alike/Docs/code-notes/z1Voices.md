@@ -124,7 +124,7 @@ Placeholder implementation note: this code path is inherited scaffolding, not a 
 The mixer's Output1 (Filter 1's input), as in filter notes §9: OSC 1 and OSC 2 at their levels times a half, the sub
 oscillator at its own level - an eighth of full scale at 99 where the others are a quarter.
 OSC 2's program level adds to the skeleton's Osc 2 Level, which a program leaves at zero. Noise, the feedback bus,
-the level modulations, the levels' glide and Output2 (Filter 2) are not here yet.
+the level modulations and Output2 (Filter 2) were not here yet; see §24, §31 and, for the levels' glide, §76.
 
 ## §22
 EG 1-4 and LFO 1-4 (modulators notes) start with each note and release with it, and move every 32-sample sub-block.
@@ -963,3 +963,18 @@ What a physical model holds - delay lines, up to 260 kB an oscillator - is clear
 the model has run since it was last cleared (`modelsRan`, a bit each), and `z1_voices_init()` is handed zeroed memory and
 no longer writes over it. Before, every note cleared every model, so a voice's whole 0.94 MB was written, and
 stayed in memory, whatever the program used. The sound is the same to the sample.
+
+## §76 The mixer's levels glide (2026-12-29)
+Each of the mixer's ten levels (five inputs into each of its two outputs) covers 1/128 of what is left to its setting
+every sample, about 2.7 ms at 48 kHz, as the filter's damping does (z1Filter §7). A modulated level is worked out once
+a sub-block, and until this it was used as it came: a level on a square or random LFO went from one value to the next
+in a single sample, and the jump was a click. Frozen Planet (A000, B116) has its Sub on LFO 4, RANDOM: about 115 clicks in
+a note of 4 s, now none. Zoop 8, Dream Bell and TREXvsHELICOPTER clicked for the same reason.
+
+A voice starting from silence takes its levels at once, so an attack is as it was; `mix_levels_glide()` leaves the loop
+alone while nothing moves. The mixer's switches glide too.
+
+Over the factory bank (a note and a chord, 512 renders in both arithmetics), 406 are the same to better than -100 dB.
+The level over 100 ms moves by more than 1.5 dB in three programs: Wave Seq-OrgXY (044, -1.6) and Rhythmic Seq1 (208,
+-3.4), whose levels are stepped by LFOs, and Ana+VPM (127, -4.5 for the first 200 ms of the chord, in FIXED only).
+The glide is the one ProphAlike's reference shows (its prophVoices notes §53), not yet timed on a Z1.

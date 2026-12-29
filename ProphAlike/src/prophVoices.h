@@ -50,6 +50,15 @@
 // notes §6: how the two filters are put together
 #define PROPH_SOURCE_CCS      (96) // notes §28: CC#0-95, as the program names them
 
+typedef enum {
+    eProphMixOsc1,
+    eProphMixOsc2,
+    eProphMixSub,
+    eProphMixNoise,
+    eProphMixFeedback,
+    kProphMixInputs
+} tProphMixInput;
+
 typedef struct {
     bool                active;
 
@@ -110,6 +119,8 @@ typedef struct {
     tSynthLibDeclick    subDeclick;
     bool                oscRestart;                           // notes §49: the next sample marks the declicks
     uint8_t             modelsRan;                            // notes §52: eProphModel bits, the models to clear at the next start from silence
+    double              mixLevel[2][kProphMixInputs];         // notes §53: the mixer's levels as heard, gliding to their settings
+    bool                mixReached;                           // false from silence: the first block takes its levels at once
 } tProphVoice;
 
 // notes §24: Amp 1 or Amp 2
@@ -177,15 +188,6 @@ typedef struct {
     int    gainSource, shapeSource;                                             // mod source numbers
     int    table;                                                               // 0 CLIP, 1 RESO
 } tProphShaperSound;
-
-typedef enum {
-    eProphMixOsc1,
-    eProphMixOsc2,
-    eProphMixSub,
-    eProphMixNoise,
-    eProphMixFeedback,
-    kProphMixInputs
-} tProphMixInput;
 
 // notes §31: one mixer level and its modulation
 typedef struct {

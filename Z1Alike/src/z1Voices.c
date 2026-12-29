@@ -50,6 +50,8 @@
 #define AMP_KEYS            (10.7)                    // notes §24: keys over which full key tracking takes an Amp to nothing
 #define AMP_FOOT            (1.1335)                  // notes §24: a negative tracking's (1 - u / foot)^bend
 #define AMP_BEND            (1.0604)
+#define MIX_ARRIVED         (1e-6)
+#define MIX_GLIDE           (128.0)                   // notes §76: a mixer level covers 1/128 of what is left each sample
 #define AMP_GLIDE           (128.0)                   // notes §24: samples to reach a new Amp gain
 #define FILTER_TICK         (195.0)                   // notes §23: samples between the instrument's cutoff updates
 #define SUB_BLOCK           (32u)                     // notes §4
@@ -1194,6 +1196,7 @@ static void models_from_silence(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice 
     vc->lastFiltered = 0.0;
     vc->lastF1       = 0.0;
     vc->lastF2       = 0.0;
+    vc->mixReached   = false;   // notes §76
 
     for (int o = 0; o < 2; o++) {   // vpmOsc notes §9
         v->vpmSeed = (v->vpmSeed * 1664525u) + 1013904223u;
@@ -1777,6 +1780,24 @@ static double filter_both(tZ1Voice * vc, const tZ1Sound * sound, int k, double x
     return level * (y + z1_filter_process(&vc->bandFilter[k], &vc->bandSet[k], x, fixedPoint));
 }
 
+// notes §76: true while a level has somewhere to go; one that is nearly there arrives, and all do at once from silence
+static bool mix_levels_glide(tZ1Voice * vc, const double to[2][kZ1MixInputs]) {
+    bool glides = false;
+
+    for (int o = 0; o < 2; o++) {
+        for (int k = 0; k < kZ1MixInputs; k++) {
+            if (!vc->mixReached || (fabs(to[o][k] - vc->mixLevel[o][k]) < MIX_ARRIVED)) {
+                vc->mixLevel[o][k] = to[o][k];
+            } else {
+                glides = true;
+            }
+        }
+    }
+
+    vc->mixReached = true;
+    return glides;
+}
+
 static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutoff, double res, const tPzEgShape * amp, const tPzEnvShape * mods,
                              float * out, uint32_t frames, double gain) {
     for (uint32_t i = 0; i < Z1_MAX_VOICES; i++) {
@@ -1861,45 +1882,49 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
 
         const tZ1MixLevel(*mx)[2] = sound->mix;   // notes §31
 
-        double          on[4]        = {0.0};     // notes §53
+        double          on[4]       = {0.0};      // notes §53
 
         for (int k = 0; k < 4; k++) {
             on[k] = sound->mixOn[k] ? 1.0 : 0.0;
         }
 
-        oscLevel[0]               = on[0] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc1][0]));
-        oscLevel[1]               = on[1] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc2][0]));
+        double          mixTo[2][kZ1MixInputs];   // notes §76; [0] Output1, [1] Output2 (notes §24, Filter 2's input)
 
-        tShaperWords    shapers[2]   = {shaper_words(vc, sound, &sound->shaper[0]), shaper_words(vc, sound, &sound->shaper[1])};
-        tStageWords     stage        = stage_words(vc, sound, v->rate);
-        double          fbLevel      = feedback_level(mix_value(vc, sound, &mx[eZ1MixFeedback][0]));
-        double          fbLevel2     = feedback_level(mix_value(vc, sound, &mx[eZ1MixFeedback][1]));
-        double          noiseOut     = on[3] * mixer_level(mix_value(vc, sound, &mx[eZ1MixNoise][0]));
-        double          noiseOut2    = on[3] * mixer_level(mix_value(vc, sound, &mx[eZ1MixNoise][1]));
+        for (int out2 = 0; out2 < 2; out2++) {
+            mixTo[out2][eZ1MixOsc1]     = on[0] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc1][out2]));
+            mixTo[out2][eZ1MixOsc2]     = on[1] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc2][out2]));
+            mixTo[out2][eZ1MixSub]      = on[2] * sub_level(mix_value(vc, sound, &mx[eZ1MixSub][out2]));
+            mixTo[out2][eZ1MixNoise]    = on[3] * mixer_level(mix_value(vc, sound, &mx[eZ1MixNoise][out2]));
+            mixTo[out2][eZ1MixFeedback] = feedback_level(mix_value(vc, sound, &mx[eZ1MixFeedback][out2]));
+        }
 
-        tPzSubOscWords  subWords     = pz_sub_osc_words(&sound->sub, vc->subIncrement);            // notes §57
-        double          subLevel     = on[2] * sub_level(mix_value(vc, sound, &mx[eZ1MixSub][0]));
-        double          subLevel2    = on[2] * sub_level(mix_value(vc, sound, &mx[eZ1MixSub][1])); // notes §24: Output2, Filter 2's input
-        bool            subRuns      = (subLevel > 0.0) || (subLevel2 > 0.0) || (sound->modOn[0] && (sound->mod[0].input == 3)) || (sound->modOn[1] && (sound->mod[1].input == 3))
-                                       || (sound->resonOn[0] && (sound->reson[0].input == 1)) || (sound->resonOn[1] && (sound->reson[1].input == 1))
-                                       || (sound->combOn[0] && (sound->comb[0].input == 1)) || (sound->combOn[1] && (sound->comb[1].input == 1));
-        double          oscLevel2[2] = {on[0] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc1][1])), on[1] * mixer_level(mix_value(vc, sound, &mx[eZ1MixOsc2][1]))};
+        const bool      mixGlides   = mix_levels_glide(vc, mixTo);
+        const double *  level       = vc->mixLevel[0];
+        const double *  level2      = vc->mixLevel[1];
 
-        tZ1StdOscSound  std          = sound->std;
+        tShaperWords    shapers[2]  = {shaper_words(vc, sound, &sound->shaper[0]), shaper_words(vc, sound, &sound->shaper[1])};
+        tStageWords     stage       = stage_words(vc, sound, v->rate);
 
-        std.waveForm              = round(std.waveForm + vc->formShift);          // notes §25
-        tZ1StdOscWords  stdWords     = z1_std_osc_words(&std, vc->increment[0]);  // stdOsc notes §2
-        tZ1StdOscWords  stdQuarter   = stdWords;                                  // stdOsc notes §5: the same words at four times the rate
+        tPzSubOscWords  subWords    = pz_sub_osc_words(&sound->sub, vc->subIncrement);             // notes §57
+        bool            subRuns     = (mixTo[0][eZ1MixSub] > 0.0) || (mixTo[1][eZ1MixSub] > 0.0) || (level[eZ1MixSub] > 0.0) || (level2[eZ1MixSub] > 0.0) || (sound->modOn[0] && (sound->mod[0].input == 3)) || (sound->modOn[1] && (sound->mod[1].input == 3))
+                                      || (sound->resonOn[0] && (sound->reson[0].input == 1)) || (sound->resonOn[1] && (sound->reson[1].input == 1))
+                                      || (sound->combOn[0] && (sound->comb[0].input == 1)) || (sound->combOn[1] && (sound->comb[1].input == 1));
 
-        stdQuarter.inc           /= CLEAN_FACTOR;
+        tZ1StdOscSound  std         = sound->std;
 
-        tZ1StdOscSound  std2         = sound->std2;                                  // notes §33: OSC 2, the same block
+        std.waveForm     = round(std.waveForm + vc->formShift);                   // notes §25
+        tZ1StdOscWords  stdWords    = z1_std_osc_words(&std, vc->increment[0]);   // stdOsc notes §2
+        tZ1StdOscWords  stdQuarter  = stdWords;                                   // stdOsc notes §5: the same words at four times the rate
 
-        std2.waveForm             = round(std2.waveForm + vc->formShift2);
-        tZ1StdOscWords  std2Words    = z1_std_osc_words(&std2, vc->increment[1]);
-        tZ1StdOscWords  std2Quarter  = std2Words;
+        stdQuarter.inc  /= CLEAN_FACTOR;
 
-        std2Quarter.inc          /= CLEAN_FACTOR;
+        tZ1StdOscSound  std2        = sound->std2;                                   // notes §33: OSC 2, the same block
+
+        std2.waveForm    = round(std2.waveForm + vc->formShift2);
+        tZ1StdOscWords  std2Words   = z1_std_osc_words(&std2, vc->increment[1]);
+        tZ1StdOscWords  std2Quarter = std2Words;
+
+        std2Quarter.inc /= CLEAN_FACTOR;
 
         tZ1CombOscWords combWords[2];
 
@@ -1916,7 +1941,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             }
         }
 
-        vc->reedTicks            -= sound->reedOn ? (frames * 48000.0 / v->rate) : 0.0;
+        vc->reedTicks   -= sound->reedOn ? (frames * 48000.0 / v->rate) : 0.0;
 
         if (sound->reedOn && (vc->reedTicks <= 0.0)) {   // reedOsc notes §9, §5: the taps follow the note without its modulation
             vc->reedTicks += FILTER_TICK;
@@ -1931,7 +1956,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
 
             vc->reedWords  = z1_reed_osc_words(&vc->reed, rs, base, vc->increment[0], &rm, noise_word(vc));
         }
-        vc->pluckTicks           -= sound->pluckOn ? (frames * 48000.0 / v->rate) : 0.0;
+        vc->pluckTicks  -= sound->pluckOn ? (frames * 48000.0 / v->rate) : 0.0;
 
         if (sound->pluckOn && (vc->pluckTicks <= 0.0)) {   // pluckOsc notes §2, §11: held a tick, the EGs read where the tick ends
             const tZ1PluckOscSound * ps    = &sound->pluck;
@@ -2059,6 +2084,13 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             double mix      = 0.0;
             double mix2     = 0.0; // notes §24: the mixer's Output2
             double noiseNow = next_noise(vc, v->fixedPoint);
+
+            if (mixGlides) {   // notes §76
+                for (int k = 0; k < kZ1MixInputs; k++) {
+                    vc->mixLevel[0][k] += (mixTo[0][k] - vc->mixLevel[0][k]) / MIX_GLIDE;
+                    vc->mixLevel[1][k] += (mixTo[1][k] - vc->mixLevel[1][k]) / MIX_GLIDE;
+                }
+            }
 
             for (int e = 0; e < Z1_MOD_ENVS; e++) {
                 (void)pz_env_next(&vc->env[e], &mods[e]);
@@ -2214,14 +2246,14 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                 into[c] *= osc_headroom(sound, c);   // notes §56
             }
 
-            mix             += (into[0] * oscLevel[0]) + (into[1] * oscLevel[1]);
-            mix2            += (into[0] * oscLevel2[0]) + (into[1] * oscLevel2[1]);
+            mix             += (into[0] * level[eZ1MixOsc1]) + (into[1] * level[eZ1MixOsc2]);
+            mix2            += (into[0] * level2[eZ1MixOsc1]) + (into[1] * level2[eZ1MixOsc2]);
 
             vc->vpmOther     = wave[1];
             vc->crossOther   = wave[0];
 
-            mix             += subLevel * subNow;
-            mix2            += subLevel2 * subNow;
+            mix             += level[eZ1MixSub] * subNow;
+            mix2            += level2[eZ1MixSub] * subNow;
             double around = 0.0;   // notes §20: Filter OSCs Bypass
 
             if (sound->oscsAround) {
@@ -2230,10 +2262,10 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             }
             vc->cleanAt      = (vc->cleanAt + CLEAN_FACTOR) % Z1_CLEAN_TAPS;
             mix             += RING_GAIN * wave[2] * ((sound->fm13 ? 0.0 : (wave[0] * ring13)) + (sound->fm23 ? 0.0 : (wave[1] * ring23)));
-            mix             += noiseNow * noiseOut;   // notes §32
-            mix2            += noiseNow * noiseOut2;
-            mix             += fbLevel * vc->lastOut; // notes §30
-            mix2            += fbLevel2 * vc->lastOut;
+            mix             += noiseNow * level[eZ1MixNoise];       // notes §32
+            mix2            += noiseNow * level2[eZ1MixNoise];
+            mix             += level[eZ1MixFeedback] * vc->lastOut; // notes §30
+            mix2            += level2[eZ1MixFeedback] * vc->lastOut;
 
             double f1     = (FILTER_OUT * filter_both(vc, sound, 0, mix * FILTER_IN, v->fixedPoint)) + (around * BYPASS_GAIN);
             double f2     = FILTER_OUT * filter_both(vc, sound, 1, ((sound->routing == 2) ? mix2 * FILTER_IN : f1 / FILTER_OUT), v->fixedPoint);

@@ -124,7 +124,7 @@ still down, a mono voice's held notes - so the old sound plays out and starts no
 The mixer's Output1 (Filter 1's input), as in filter notes §9: OSC 1 and OSC 2 at their levels times a half, the sub
 oscillator at its own level - an eighth of full scale at 99 where the others are a quarter.
 OSC 2's program level adds to the skeleton's Osc 2 Level, which a program leaves at zero. Noise, the feedback bus,
-the level modulations, the levels' glide and Output2 (Filter 2) are not here yet.
+the level modulations and Output2 (Filter 2) were not here yet; see §24, §31 and, for the levels' glide, §53.
 
 ## §22
 EG 1-4 and LFO 1-4 (modulators notes) start with each note and release with it, and move every 32-sample sub-block.
@@ -448,3 +448,15 @@ What a physical model holds - delay lines, up to 260 kB an oscillator - is clear
 the model has run since it was last cleared (`modelsRan`, a bit each), and `proph_voices_init()` is handed zeroed memory and
 no longer writes over it. Before, every note cleared every model, so a voice's whole 0.6 MB was written, and
 stayed in memory, whatever the program used. The sound is the same to the sample.
+
+## §53 The mixer's levels glide (2026-12-29)
+Each of the mixer's ten levels (five inputs into each of its two outputs) covers 1/128 of what is left to its setting
+every sample, about 2.7 ms at 48 kHz, as the filter's damping does. Until this a modulated level went to its new value
+in one sample each sub-block, so a level on a square or random LFO clicked. Z1Alike has the same (its z1Voices notes §76).
+
+Timed on the reference with OSC 1's level switched between 0 and 99 under a held note: from 80% to 20% of the way takes 165
+to 196 samples over twelve switches, median 174, both up and down; the law gives 177.
+
+A voice starting from silence takes its levels at once, so an attack is as it was. Over the 128 factory programs in both
+arithmetics, 200 of 256 renders are the same to better than -100 dB, and the mean distance from the reference stays where it
+was (FLOAT: level 1.08 to 1.09 dB, spectrum 2.28 both, envelope 2.04 to 2.03).
