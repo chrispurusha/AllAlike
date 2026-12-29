@@ -95,7 +95,7 @@ modulator times its, 0 to 1. The slope falls from `SLOPE_HIGH` at no pressure to
 to the power `SLOPE_POWER`, times a scale from `ROSIN_LOW` at no rosin to `ROSIN_HIGH` at full.
 
 **When the bow slips (2026-12-29).** The string follows the bow (`follow`, `FOLLOW_MS`). If the bow gets ahead of it by more than
-`bow_limit()` it slips, the slope `LOOSE` times as steep, until its speed is back under the limit; else the
+`bow_limit()` it slips, the slope `LOOSE`, until its speed is back under the limit; else the
 string catches (`CATCH`) and holds at any speed. A string started gently holds on the Z1 to Speed 99 at all nine settings of
 Pressure and Rosin tried; the same speed reached at once does not catch. Speed raised from 0 to 99 in about 45 ms holds, in under
 20 ms it slips at Pressure 50 Rosin 50 and holds at 64/28; a jump from 40 to 99 slips. One rule gives all of these. The limit is
@@ -124,28 +124,14 @@ grip changes, and a key can flip between them.
 
 ## §5 String Position and pitch
 
-(2026-12-29: refitted with §6 and §7, see §12. `POS_LOW` is 0.24 and `POS_HIGH` 0.43; the reasons below still hold.)
+The bow sits at 1/(1 + `POS_STEP` x Position/99) of the string, never nearer the middle than 1/`POS_LEAST`: a fifth of the way at
+Position 40, a seventh at 60, 1/8.5 at 75 and 1/10.9 at 99. A string bowed at one n-th of its length has no n-th harmonic, and the Z1's clean
+takes show it: at Position 60 the 7th and 14th are 30 dB down, at 40 every fifth. (Until 2026-12-29 the place ran the other way, 0.30 to
+0.48, fitted to takes whose bow started at full speed and half slipped, and it wandered by 0.03 to 0.05 of the string at 3.1 Hz to fill the
+harmonics that lost. The wander put a pair of tones 10 Hz either side of every harmonic, 25 to 35 dB down, where the Z1 has none above -50.)
 
-String Position puts the bow a share of the way along the string, `POS_LOW` (0.30) at 0 to `POS_HIGH` (0.48) at
-99, plus its modulator; the bridge half is that share of the period and the nut half the rest.
-
-The range is narrow on purpose. With the bow nearer an end than about a quarter of the string, this waveguide
-settles into a motion with two slips a period - the octave, its 1st harmonic 20-30 dB under the 2nd - at every
-pressure, speed, rosin and damping tried, and a plain textbook bowed waveguide does the same. The Z1 at Position 20
-mostly plays the fundamental (its 1st harmonic the strongest, over the sweep takes), so the full 0.01-0.95 range
-left our harmonics 2-3 about 10 dB too strong and the 1st 10-20 dB too weak. Over 0.30-0.48 the string keeps to
-the fundamental; the fit error fell from 4.9 to 3.5 dB. What this gives up: the Z1 at Position 50 plays the
-octave-like motion and ours does not.
-
-**The bow's place wanders.** A bow at a point excites no mode with a node there, so a bow a third of the way leaves
-harmonics 3, 6 and 9 some 60 dB down, where the Z1 shows no hole anywhere. The place therefore wanders by `WANDER`
-(0.03 of the string) as the sum of two sines at `WANDER_HZ` (3.1 Hz) and 1.618 times that, so no partial stays on a
-node: the holes come up to 33-44 dB under the total. Nothing simpler fills them without a cost: a smaller wander
-(0.015) leaves them at 40-58 dB, a faster one (15-40 Hz) as deep, a bow of finite width (half the push a few
-samples toward the bridge) dulls the whole sound (fit error 3.8-6.0), and a place off the simple fractions cannot
-miss them all between 0.30 and 0.48. The wander costs 0.1 dB of fit error (3.46 to 3.59).
-
-The low-pass's and the allpasses' own delays at the note's frequency come off the bridge half, so the note stays in
+The low-pass's and the allpasses' own delays at the note's frequency come off the bridge half - 85% and 97% of them, where the note
+settles (`LOW_PASS_HELD`, `ALL_PASS_HELD`), and off the nut half what the bridge half has no room for - so the note stays in
 tune whatever the Damping and Dispersion; one sample comes off each half for the sample read before the line moves.
 
 ## §6 Damping, Reflection, Dispersion, and the held deflection
@@ -175,7 +161,7 @@ are left out.
 
 ## §7 The output
 
-What is heard is the string's speed under the bow (`OUT_MODE` 1; 0 is the wave arriving at the bridge), through a
+What is heard is mostly the wave arriving at the bridge, with `HEARD_BOW` of the string's speed under the bow (all of it until 2026-12-29), through a
 high-pass that follows the note - `HP_ORDER` (2) one-poles, each with its corner `HP_RATIO` (3) times the note's
 frequency, never under `DC_HZ` - then `OUT_GAIN` (16) to the Z1's level at the mixer: set through the whole plug-in
 against the bow2 sweep takes, whose median gap (ours - Z1, 0.05-0.35 s and 1.0-1.6 s, keys 48/60/72) it brings to
@@ -297,12 +283,12 @@ Left:
 ## §12 The refit on clean notes (2026-12-29)
 
 The first fit used takes whose bow started at full speed, many of them half slipping on the Z1. With a bow that rises in 0.3 s
-the Z1 plays clean, and against such takes ours had almost no 2nd harmonic (17-35 dB short). So the bow's place, the string's losses,
-the dispersion, the wander, the slope and the output's high-pass were fitted together to 21 takes: sweeps of Position, Damping,
-Dispersion and Reflection, Cellone at keys 48 and 60, and Zee Solo Violin. Each program's own filters were allowed for; a plain saw through
-Cellone's and Zee's filters is within 1 dB of the Z1's on every harmonic. The flat loss `DAMP_LOSS` came out
-at 0, so `DAMP_STOP` brings back the silence at Damping 99.
+the Z1 plays clean. With the bow's place from the harmonics' gaps (§5), the losses, the dispersion, the bow's speed, the slope, the output's high-pass and
+the share heard at the bridge (`HEARD_BOW`, §7: 0.07 under the bow, the rest at the bridge) were fitted together to 27 takes: sweeps of Position,
+Damping, Dispersion and Reflection, Cellone at keys 48 and 60, and Zee Solo Violin. Each program's own filters were allowed for; a plain saw
+through Cellone's and Zee's filters is within 1 dB of the Z1's on every harmonic. The flat loss `DAMP_LOSS` came out at 0, so `DAMP_STOP`
+brings back the silence at Damping 99.
 
-The harmonics' mean gap over 28 takes went from 9.2 to 6.9 dB; Cellone's from 7.5 to 3.3, Zee's from 9.5 to 4.7. Levels: Cellone about +2 dB
-at key 60 and +7 at 48, Zee -3. Left: Position 40-60, where the Z1 goes into other motions; Reflection 20, where the Z1's note is much purer;
-Zee's fundamental, 12 dB short.
+Harmonics' mean gap over 28 takes: 9.2 dB before, 7.4 now; Cellone's 7.5, now 2.9, Zee's 9.5, now 5.2. No tone off the harmonics stands above
+the Z1's own on Cellone. Tuning within 2 cents on most takes, 9 at worst. Levels: Cellone about 3 dB loud, Zee about 4 quiet. Left: Position 50, where the Z1 goes
+into another motion; Reflection 20, where its note is much purer; Dispersion 99, 12 cents sharp on the Z1.

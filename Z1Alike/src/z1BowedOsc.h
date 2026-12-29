@@ -87,7 +87,6 @@ typedef struct {
     int32_t  px[2], py[2];                                                                                    // notes §10
     double   fpx[2], fpy[2];
     double   fbow, fgrip, flow, fapX[Z1_BOWED_ALLPASSES], fapY[Z1_BOWED_ALLPASSES], fdcX, fdcY, fdc2X, fdc2Y, fheld[2];
-    double   wander;    // notes §5: seconds into the bow's wander
     double   rateOfSum; // notes §3: its change a second, smoothed
     double   follow;    // notes §4: the string's speed, following the bow's
     bool     slipping;  // and whether the bow has run away from it
