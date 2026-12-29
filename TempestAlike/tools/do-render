@@ -1,0 +1,6 @@
+#!/bin/zsh
+# Builds build/tpRender, the voices alone.
+HERE="${${(%):-%x}:A:h}"
+S="${SYNTHLIB_DIR:-$HERE/../../../SynthLib}"
+mkdir -p "$HERE/../build"
+cc -O2 -Wall -Wextra -Werror ${=FLAGS} -o "${OUT:-$HERE/../build/tpRender}" "$HERE/tpRender.c" "$HERE"/../src/tp{Bus,Voice,Control,Samples,StandIn,StandInLoops,Voices}.c "$HERE"/../../{808Alike/src/tr808Circuit,909Alike/src/tr909{Circuit,Metal,RimClap,Snare,Tom}}.c "$S/src/circuitSolver.c" "$S/audio/samplerSample.c" "$S/src/halfband.c" "$S/audio/synthlibFft.c" -I"$HERE/../src" -I"$S/audio" -I"$S/src" -lm

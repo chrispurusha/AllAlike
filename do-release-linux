@@ -59,7 +59,7 @@ SOUNDS
 
 Each synthesizer keeps its presets and settings in ~/.config/<plug-in>, and the presets start empty. To fill them, use Import Presets in its Presets or File menu, with .syx or .mid files of the instrument's
 own sounds. No instrument's sounds ship with these plug-ins;
-PpgAlike has eight starter presets of our own.
+PpgAlike and TempestAlike have eight starter sounds each, of our own.
 UltraAlike and OneShot open files instead: Load... takes a bank or a sample.
 
 TRADEMARKS

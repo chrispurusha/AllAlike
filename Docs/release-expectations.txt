@@ -28,6 +28,10 @@ to a Z1, and it loads Z1 programs and EXB-MOSS programs from a Triton or Karma .
 oscillators, filter, envelopes and glide fitted to a Voyager, and it loads the Voyager's presets.
 PpgAlike is new and early. It contains nothing of the instrument's: it needs your own Wave 2.3 V6 ROM (File > Load ROM)
 and is silent without it. It is not yet compared with an instrument.
+TempestAlike is new and needs testing. It contains none of the Tempest's samples: the two sample oscillators play stand-ins of our
+own, marked (stand-in), which are near the originals, some nearer than others. You can load your own files in their place, one at a
+time or all together: Samples > About the Samples says how. It has not been played in a DAW yet, and never
+run on Windows or Linux.
 101Alike, 303Alike, 808Alike and 909Alike are alphas, their voices simulated from the service notes. They come without
 factory sounds, and 909Alike's hats and cymbals need your own samples (see its Help).
 

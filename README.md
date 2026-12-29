@@ -105,6 +105,17 @@ preset banks. **It needs your own Wave 2.3 V6 ROM**, and is silent without it.
 **Not yet:** compared with an instrument; two of its 32 wavetables; the arpeggiator and sequencer
 ([PpgAlike/Docs/todo.md](PpgAlike/Docs/todo.md)).
 
+### [TempestAlike](TempestAlike/) - inspired by the Dave Smith Instruments Tempest
+
+**In the code:** one drum or synthesizer sound an instance: two analogue-style oscillators with sync and a sub, two that play samples, the
+lowpass and highpass, feedback and Audio Mod, five envelopes, two LFOs, eight modulation slots; a sequencer of sixteen beats with play lists;
+note delay, note and beat effects, distortion and a compressor. **It has none of the instrument's samples**: two of its oscillators play
+files of your own, or marked stand-ins of ours.
+
+**It needs testing:** it is new, has not been played in a DAW yet, and has never been run on Windows or Linux. **Not yet:** on the MPC; high feedback
+is close, not exact
+([TempestAlike/Docs/design.md](TempestAlike/Docs/design.md)).
+
 ### [UltraAlike](UltraAlike/) - inspired by the E-mu Ultra samplers
 
 **In the code:** EOS `.E4B` and Emulator X `.exb` banks, SFZ instruments, WAV and AIFF; zones by key and velocity with

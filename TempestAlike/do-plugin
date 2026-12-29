@@ -1,0 +1,37 @@
+#!/bin/zsh
+# TempestAlike's own settings for SynthLib's tools/doPlugin.zsh, which builds the plug-ins and says how it is run.
+
+HERE="${${(%):-%x}:A:h}"
+PREFIX=TPA
+PLUGIN_NAME="TempestAlike"
+DESCRIPTION="a drum and synthesizer voice inspired by the DSI Tempest"
+AU_SUBTYPE="TpAl"
+BUNDLE_ID="com.chrispurusha.tempestalike"
+AU_VIEW_CLASS="TempestAlikeAUView"
+AU_NAME="Chris Purusha: TempestAlike"
+LOG_NAME="tempestalike"
+
+SOURCES=(
+    "$HERE/src/tpBus.c"
+    "$HERE/src/tpControl.c"
+    "$HERE/src/tpSamples.c"
+    "$HERE/src/tpSeq.c"
+    "$HERE/src/tpStandIn.c"
+    "$HERE/src/tpStandInLoops.c"
+    "$HERE/../808Alike/src/tr808Circuit.c"    # tpStandIn notes §1: 808Alike and 909Alike own them
+    "$HERE/../909Alike/src/tr909Circuit.c" "$HERE/../909Alike/src/tr909Metal.c" "$HERE/../909Alike/src/tr909RimClap.c"
+    "$HERE/../909Alike/src/tr909Snare.c" "$HERE/../909Alike/src/tr909Tom.c"
+    "$HERE/src/tpVoice.c"
+    "$HERE/src/tpVoices.c"
+    "$HERE/src/tpWide.c"
+    "$HERE/plugin/tpSynth.c"
+    "$HERE/plugin/tpEditor.c"
+    "$HERE/plugin/tpFrontPanel.c"
+    "$HERE/plugin/tpSeqPage.c"
+    "$HERE/plugin/tpListPage.c"
+    "$HERE/plugin/tpDraw.c"
+)
+
+APP=1
+
+source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

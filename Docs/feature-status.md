@@ -21,6 +21,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
 | PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument | One program per instance |
+| TempestAlike | Early (2026-12-29): the whole voice, sequencer and output effects play, compared with a Tempest; stand-in samples of our own, or the user's files; needs testing in hosts, and on Windows and Linux | One sound per instance |
 | 101Alike, 303Alike, 808Alike, 909Alike | Alpha plug-ins since 2026-12-21: circuit voices simulated from the service notes; step sequencers and randomizers of our own, presets, meters | - |
 
 ## Across all of them

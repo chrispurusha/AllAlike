@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Offline checks: the laws, random use under the address sanitizer, and every thread at once under the thread one.
+#   tools/do-test            all of them
+#   tools/do-test laws       one: laws, abuse, threads
+set -e
+HERE=${0:A:h:h}
+SL=${SYNTHLIB_DIR:-$HERE/../../SynthLib}
+OUT=$HERE/build/test
+WHAT=${1:-all}
+mkdir -p $OUT $OUT/none
+export TEMPESTALIKE_SAMPLES=$OUT/none   # no files: the stand-ins
+
+build() {   # name, flags
+    local name=$1; shift
+    nice clang -Wall -Wextra "$@" $HERE/tools/tpTest.c $HERE/src/*.c $HERE/plugin/*.c $HERE/../808Alike/src/*.c $HERE/../909Alike/src/*.c -DTPA_VERSION_STRING='"0"' -DTPA_AU_VERSION=1 \
+        -I$HERE/src -I$HERE/plugin -I$SL/src -I$SL/plugin -I$SL/audio $SL/build/libSynthLib.a $(ls $SL/build/*.a | grep -v libSynthLib) \
+        -framework Cocoa -framework Metal -framework QuartzCore -framework CoreAudio -framework AudioToolbox -framework CoreMIDI \
+        -framework CoreText -framework Accelerate -framework IOKit -framework CoreVideo -lc++ -o $OUT/$name 2>&1 | grep -vE "^ld: warning" || true
+}
+
+if [[ $WHAT == all || $WHAT == laws ]]; then
+    build laws -O2 -g
+    $OUT/laws laws
+fi
+
+if [[ $WHAT == all || $WHAT == abuse ]]; then
+    build abuse -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined
+    for seed in 1 2 3 4; do nice $OUT/abuse abuse $seed & done
+    for job in ${${(v)jobstates##*:*:}%=*}; do wait $job; done
+fi
+
+if [[ $WHAT == all || $WHAT == threads ]]; then
+    build threads -O1 -g -fsanitize=thread
+    TSAN_OPTIONS=halt_on_error=0 nice $OUT/threads threads ${2:-15}
+fi

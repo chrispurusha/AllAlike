@@ -11,6 +11,7 @@ app|ProphAlike|Applications|ProphAlike without a DAW, and a librarian for the Pr
 app|Z1Alike|Applications|Z1Alike without a DAW, and a librarian for the Z1's own memory.
 app|VoyAlike|Applications|VoyAlike without a DAW, and a librarian for the Voyager's own memory.
 app|PpgAlike|Applications|PpgAlike without a DAW.
+app|TempestAlike|Applications|TempestAlike without a DAW.
 app|808Alike|Applications|808Alike without a DAW.
 app|909Alike|Applications|909Alike without a DAW.
 app|303Alike|Applications|303Alike without a DAW.
