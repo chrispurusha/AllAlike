@@ -19,3 +19,7 @@ together. High Damp is a one-pole in each loop, scaled by the length for the sam
 
 ## §5 The sides
 One more all-pass on each side, then the Balance, the pan and the level.
+
+## §6 Upside down
+The instruments' reverb turns the whole sound over, the direct part with it. Alone it cannot be heard; it is kept so that a
+recording lines up with an instrument's.

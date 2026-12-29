@@ -92,24 +92,21 @@ static inline double pz_share_up(double dial) {   // the same of a dial with no 
 // notes §5: noise that leans a little to the lows
 typedef struct {
     uint32_t seed;
-    double   value;
 } tPzNoise;
 
-static inline void pz_noise_start(tPzNoise * n, uint32_t seed) {
-    n->seed  = (seed * 2654435761u) ^ 0x5bd1e995u;
-    n->seed  = n->seed ? n->seed : 1u;
-    n->value = 0.0;
+static inline void pz_noise_start(tPzNoise * n, uint32_t samples) {   // as it stands after so many
+    uint32_t multiply = 5u, add = 1u;
+
+    for (n->seed = 1u; samples != 0u; samples >>= 1) {
+        n->seed   = (samples & 1u) ? ((n->seed * multiply) + add) : n->seed;
+        add      *= multiply + 1u;
+        multiply *= multiply;
+    }
 }
 
 static inline double pz_noise_next(tPzNoise * n) {
-    uint32_t x = n->seed ? n->seed : 1u;
-
-    x       ^= x << 13;
-    x       ^= x >> 17;
-    x       ^= x << 5;
-    n->seed  = x;
-    n->value = (0.2 * n->value) + (0.4 * ((double)(((uint64_t)x * 5u) >> 32) - 2.0));
-    return n->value;
+    n->seed = (n->seed * 5u) + 1u;
+    return (int32_t)n->seed / 2147483648.0;
 }
 
 // notes §6: a two-pole filter, every node stopping at full scale; returns the high-pass

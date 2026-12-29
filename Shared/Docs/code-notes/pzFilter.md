@@ -18,4 +18,5 @@ damping ease towards theirs, over about 5 ms and 2.7 ms. The first setting a fil
 
 ## §3 The Cutoff dial
 A semitone a step, 243.5 Hz at 50, except for the lowest steps, which would be too close together: there a nearly flat line
-takes over. 0 is closed.
+takes over. 0 is closed. The cutoff is held in 32768ths, rounded down, before the Resonance lifts it: 40 cents a step at the
+bottom, and heard as level where a sharp resonance sits beside a partial.

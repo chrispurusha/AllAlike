@@ -21,8 +21,9 @@ A control does not jump: each sample it goes a share of the way that is left. `P
 instruments have it.
 
 ## §5 Noise
-A xorshift generator through a one-pole that leans it slightly to the lows, the colour both instruments' oscillator
-noise has. `pz_noise_start()` scrambles the seed, so that voices given neighbouring seeds do not start alike.
+Each sample is five times the last plus one, in 32 bits, which leans it slightly to the lows, the colour both instruments'
+oscillator noise has. `pz_noise_start()` sets it as it stands after a number of samples, so voices given neighbouring
+numbers play the same noise a few samples apart: give them numbers far from each other.
 
 ## §6 The two-pole filter
 A state-variable filter with a low-pass, a band-pass and a high-pass, each held to full scale as it is stored; that limit is

@@ -59,7 +59,7 @@ static double at_resonance(const double * points, double resonance, bool byRatio
 
 static void set_by(const tResonanceLaw * law, tPzFilter * f, tPzFilterSet * s, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim) {
     double r    = pz_limit(resonance, 0.0, 99.0);
-    double base = fmin(law->most, pz_filter_dial(cutoff + steps)) * exp2(keys / 12.0);   // notes §11
+    double base = pz_filter_stepped(fmin(law->most, pz_filter_dial(cutoff + steps)) * exp2(keys / 12.0));   // notes §11
 
     if (law->floor > 0.0) {
         base = pow(pow(base, 4.0) + pow(law->floor, 4.0), 0.25);

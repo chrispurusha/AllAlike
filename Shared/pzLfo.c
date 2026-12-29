@@ -28,6 +28,7 @@
 #define PICK_TOP          (0.68)
 #define PICK_END          (0.93)
 #define RATE_REACH        (8.0)
+#define PHASE_STEPS       (65536.0)  // notes §3: a cycle
 
 #define COUNT(a)    ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -49,8 +50,9 @@ double pz_pitch_intensity(double intensity) {   // notes §4: finer for vibrato,
 }
 
 double pz_lfo_moved(double step, double least, double most, double by) {
-    by = pz_clip(by);
-    return (by < 0.0) ? (step * (1.0 + by)) : (step + (by * (fmin(most, RATE_REACH * fmax(step, least)) - step)));
+    by    = pz_clip(by);
+    step += by * ((by < 0.0) ? step : (fmin(most, RATE_REACH * fmax(step, least)) - step));
+    return floor(step * PHASE_STEPS) / PHASE_STEPS;
 }
 
 static double turned(double phase, double by) {   // phase and by in cycles, back into 0..1

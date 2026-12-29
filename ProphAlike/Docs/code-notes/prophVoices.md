@@ -61,7 +61,7 @@ Template law: at 64 velocity does nothing; above it a cubic curve comes in, belo
 Every OSC Set's program opens with the same generator, x = 5 x + 1 in 32 bits, once a sample; the Noise LPF (§32)
 follows it. It is not white: neighbouring samples agree by a fifth, so it has 1.8 dB more at the bottom and 1.8 dB less at
 the top. The mixer, the Comb, the Reed and the Pluck read the one sequence. It runs on through silence: a voice from
-silence takes the place the count of samples since the start gives it (`noise_at()`, 32 steps for any count), unison
+silence takes the place the count of samples since the start gives it (`pz_noise_start()`, 32 steps for any count), unison
 voices far apart. Until then each oscillator started it afresh, so every plucked note was the same burst; now the level
 varies from strike to strike as much as the instrument's (+-2.0 dB against +-2.2 on a muted bass).
 

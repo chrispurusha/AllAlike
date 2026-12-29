@@ -8,7 +8,7 @@ The voices run at 48 kHz, as the instrument's do.
 ## §2 Resonance
 Resonance does three things at once, each a curve of r = Resonance / 99:
 - the damping is `(1 - r)^2`, down to a floor that keeps 99 just short of ringing for ever;
-- the input is turned down from about 80, to 0.06 at 99, which holds the level;
+- the input is turned down from about 78 along a quarter sine, to 0.06 at 99, which holds the level;
 - the cutoff rises, to 2.41 times at 99, slowly at first.
 
 ## §3 Types

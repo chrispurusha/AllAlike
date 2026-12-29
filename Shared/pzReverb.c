@@ -25,7 +25,7 @@
 #define RATE          (48000.0)
 #define BLOCK_KEEP    (0.9995)      // notes §1
 #define IN_GAIN       (0.375)
-#define OUT_GAIN      (4.0)
+#define OUT_GAIN      (-4.0)        // notes §6: turned over, the direct sound with it
 #define LONGEST       (5441.0)      // the first comb's
 
 typedef struct {

@@ -21,6 +21,7 @@ starts a second, slower scale at about 0.6 s and 99 is about 5 s, so 51 really i
 `wave (1 - |offset|) + offset`.
 
 ## §3 Moving the rate
+A rate is a whole number of 65536ths of a cycle a tick, rounded down, so that a wave with jumps makes them on the right tick.
 A modulation of 0..1 takes the rate towards eight times itself, or the fastest setting if that is nearer; 0..-1 slows it to a stop.
 
 ## §4 Pitch intensity

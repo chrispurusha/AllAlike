@@ -19,17 +19,21 @@
 #include "pzFilter.h"
 #include "pzParts.h"
 
-#define DIAL_50       (0.01594)         // notes §3: 243.5 Hz at 48 kHz
-#define DIAL_FLOOR    (0.00109)         // the lowest steps lie on a line instead
-#define DIAL_STEP     (0.0000488)
+#define DIAL_50       (522.1)           // notes §3: in steps
+#define DIAL_FLOOR    (36.1)            // the lowest dials lie on a line instead
+#define DIAL_STEP     (1.7)
 #define SWEEP         (128.0)           // notes §2: samples from one cutoff to the next
 #define GAIN_GLIDE    (1.0 / 227.0)
+
+double pz_filter_stepped(double cutoff) {
+    return floor(cutoff * PZ_FILTER_STEPS) / PZ_FILTER_STEPS;
+}
 
 double pz_filter_dial(double dial) {
     if (dial <= 0.0) {
         return 0.0;
     }
-    return fmax(DIAL_50 * exp2((dial - 50.0) / 12.0), fmin(dial, 1.0) * (DIAL_FLOOR + (DIAL_STEP * dial)));
+    return pz_filter_stepped(fmax(DIAL_50 * exp2((dial - 50.0) / 12.0), fmin(dial, 1.0) * (DIAL_FLOOR + (DIAL_STEP * dial))) / PZ_FILTER_STEPS);
 }
 
 void pz_filter_aim(tPzFilter * f, const tPzFilterSet * s) {

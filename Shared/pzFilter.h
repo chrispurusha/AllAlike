@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define PZ_FILTER_STEPS    (32768.0)   // notes §3: of the cutoff
+
 typedef enum {
     ePzFilterThru,
     ePzFilterLow,
@@ -47,6 +49,8 @@ typedef struct {
     bool   primed;            // false until it has been set once
 } tPzFilter;
 
+// notes §3: down to a whole step
+double pz_filter_stepped(double cutoff);
 // notes §3: a Cutoff dial, 0..99 and beyond, as `cutoff` above
 double pz_filter_dial(double dial);
 void pz_filter_aim(tPzFilter * f, const tPzFilterSet * s);
