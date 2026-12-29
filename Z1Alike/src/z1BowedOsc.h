@@ -65,7 +65,7 @@ typedef struct {
 // notes §2: the per-block words
 typedef struct {
     double  target;                                                                                             // notes §3: the bow's speed
-    double  slope, offset;                                                                                      // notes §4: the friction curve
+    double  slope, offset, knee;                                                                                // notes §4: the friction curve
     int32_t whole[2], fraction[2];                                                                              // notes §5: bridge and nut halves, samples and Q30
     double  lossGain, lossPole, nutGain;                                                                        // notes §6: the ends' reflections, the bridge's low-pass
     double  allpass;                                                                                            // notes §6: the dispersion's coefficient
@@ -73,10 +73,10 @@ typedef struct {
     int32_t pb0Q, pb1Q, pb2Q, pa1Q, pa2Q;                                                                       // Q28
     bool    peqOn;
     bool    dispersed;
-    double  glide;                                                                                              // notes §3: the bow's approach to its speed a sample
-    double  dcPole;                                                                                             // notes §7: the output's DC blocker
-    double  still, keep;                                                                                        // notes §6: the held deflection's share a sample, its reflection
-    int32_t targetQ, slopeQ, offsetQ, lossGainQ, lossPoleQ, nutGainQ, allpassQ, glideQ, dcPoleQ, stillQ, keepQ; // the same as Q-words (notes §8)
+    double  glide;                                                                                                     // notes §3: the bow's approach to its speed a sample
+    double  dcPole;                                                                                                    // notes §7: the output's DC blocker
+    double  still, keep;                                                                                               // notes §6: the held deflection's share a sample, its reflection
+    int32_t targetQ, slopeQ, offsetQ, kneeQ, lossGainQ, lossPoleQ, nutGainQ, allpassQ, glideQ, dcPoleQ, stillQ, keepQ; // the same as Q-words (notes §8)
 } tZ1BowedOscWords;
 
 typedef struct {

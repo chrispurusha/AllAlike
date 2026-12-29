@@ -22,13 +22,21 @@
 
 #include "z1BowedOsc.h"
 
-#define LINE_MASK          (Z1_BOWED_LINE - 1)
-#define Q23                (8388608.0)
-#define Q24                (16777216.0)
-#define Q28                (268435456.0)
-#define Q30                (1073741824.0)
-#define TOP23              (8388607)
-#define KNEE               (0.75)                       // notes §4: the friction curve's knee
+#define LINE_MASK     (Z1_BOWED_LINE - 1)
+#define Q23           (8388608.0)
+#define Q24           (16777216.0)
+#define Q28           (268435456.0)
+#define Q30           (1073741824.0)
+#define TOP23         (8388607)
+#ifndef KNEE_SOFT
+#define KNEE_SOFT     (0.75)                            // notes §4: the friction curve's knee with no rosin,
+#endif
+#ifndef KNEE
+#define KNEE          (0.60)                            // and from Rosin KNEE_ROSIN / 99 up
+#endif
+#ifndef KNEE_ROSIN
+#define KNEE_ROSIN    (0.5)
+#endif
 
 #ifndef SPEED_TOP
 #define SPEED_TOP          (0.3)                        // notes §3: the bow's speed at full sum
@@ -41,6 +49,9 @@
 #endif
 #ifndef PEQ_GAIN_POWER
 #define PEQ_GAIN_POWER     (1.422)
+#endif
+#ifndef PEQ_GAIN_LOW
+#define PEQ_GAIN_LOW       (0.837)                       // notes §10: the power below Gain 4
 #endif
 #ifndef PEQ_FREQ_POWER
 #define PEQ_FREQ_POWER     (0.839)
@@ -82,7 +93,7 @@
 #define DIFF_LIMIT         (0.6)                        // up to this
 #endif
 #ifndef SLOPE_LOW
-#define SLOPE_LOW          (1.083)                          // notes §4: the curve's slope at full pressure,
+#define SLOPE_LOW          (0.80)                          // notes §4: the curve's slope at full pressure,
 #endif
 #ifndef SLOPE_HIGH
 #define SLOPE_HIGH         (6.231)                         // and at none
@@ -159,14 +170,11 @@
 #ifndef HP_ORDER
 #define HP_ORDER           (2)                            // notes §7: one or two poles
 #endif
-#ifndef HP_RATIO
-#define HP_RATIO           (0.3755)                          // notes §7: the output high-pass's corner over the note
-#endif
 #ifndef OUT_GAIN
 #define OUT_GAIN           (3.4)                        // notes §7: to the Z1's level at the mixer
 #endif
 #ifndef DC_HZ
-#define DC_HZ              (10.0)                       // notes §7
+#define DC_HZ              (70.0)                       // notes §7: the output high-pass, two poles
 #endif
 
 // ---- the words - notes §2 ---------------------------------------------------------------------------------------
@@ -241,6 +249,7 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
     o->follow  += (sum - o->follow) * (1.0 - exp(-(double)frames * 1000.0 / (FOLLOW_MS * rate)));
     w.slope     = o->slipping ? LOOSE : w.slope;
     w.offset    = ROSIN_OFFSET * rosin;
+    w.knee      = KNEE_SOFT + ((KNEE - KNEE_SOFT) * fmin(1.0, rosin / KNEE_ROSIN));
 
     double           beta     = 1.0 / fmax(POS_LEAST, 1.0 + (POS_STEP * dial(s->position, s->positionAmount, m->position))); // notes §5
 
@@ -265,7 +274,7 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
         double r     = exp(-th / (2.0 * pq));
         double a1    = -2.0 * r * cos(th);
         double a2    = r * r;
-        double peak  = PEQ_PEAK * pow(fabs(s->peqGain) / 8.0, PEQ_GAIN_POWER) * pow(283.0 / f0, PEQ_FREQ_POWER) * (up ? 1.0 : -PEQ_CUT);
+        double peak  = PEQ_PEAK * pow(fmax(4.0, fabs(s->peqGain)) / 8.0, PEQ_GAIN_POWER) * pow(fmin(4.0, fabs(s->peqGain)) / 4.0, PEQ_GAIN_LOW) * pow(283.0 / f0, PEQ_FREQ_POWER) * (up ? 1.0 : -PEQ_CUT);
         double turn  = (PEQ_TURN + (PEQ_TURN_OCTAVE * log2(f0 / 283.0))) * M_PI / 180.0;
         double ar    = 1.0 + (a1 * cos(th)) + (a2 * cos(2.0 * th));   // A(z) at the centre
         double ai    = -(a1 * sin(th)) - (a2 * sin(2.0 * th));
@@ -305,11 +314,12 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
     w.glide     = 1.0 - exp(-1000.0 / (GLIDE_MS * rate));
     w.still     = 1.0 - exp(-2.0 * M_PI * STILL_HZ / rate);
     w.keep      = STILL_KEEP;
-    w.dcPole    = exp(-2.0 * M_PI * fmax(DC_HZ, HP_RATIO * inc * rate / 2.0) / rate);
+    w.dcPole    = exp(-2.0 * M_PI * DC_HZ / rate);
 
     w.targetQ   = q(clampd(w.target, -0.99, 0.99), Q23);   // notes §8
     w.slopeQ    = q(w.slope, Q24);
     w.offsetQ   = q(w.offset, Q23);
+    w.kneeQ     = q(w.knee, Q23);
     w.lossGainQ = q(w.lossGain, Q30);
     w.lossPoleQ = q(w.lossPole, Q30);
     w.nutGainQ  = q(w.nutGain, Q30);
@@ -340,7 +350,7 @@ static int32_t read_line(const int32_t * line, uint32_t at, int32_t whole, int32
 
 static int32_t friction(int32_t dv, int32_t slope, const tZ1BowedOscWords * w) {   // notes §4: the bow's reflection, Q30
     int64_t x  = (((int64_t)dv * slope) >> 24) + w->offsetQ;
-    int64_t y  = ((x < 0) ? -x : x) + (int64_t)(KNEE * Q23);
+    int64_t y  = ((x < 0) ? -x : x) + w->kneeQ;
 
     if (y <= (int64_t)Q23) {
         return (int32_t)Q30;
@@ -373,7 +383,7 @@ double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
     int32_t bridgeBack = -sat((int64_t)mul30(back - o->held[0], w->lossGainQ) + mul30(o->held[0], w->keepQ));
     int32_t nutBack    = -sat((int64_t)mul30(fromNut - o->held[1], w->nutGainQ) + mul30(o->held[1], w->keepQ));
 
-    o->bow                    = sat(o->bow + (((int64_t)(w->targetQ - o->bow) * w->glideQ) >> 30));                                     // notes §3
+    o->bow                    = (o->grip == 0) ? w->targetQ : sat(o->bow + (((int64_t)(w->targetQ - o->bow) * w->glideQ) >> 30));       // notes §3
 
     o->grip                   = (o->grip == 0) ? w->slopeQ : (int32_t)(o->grip + (((int64_t)(w->slopeQ - o->grip) * w->glideQ) >> 30)); // notes §4
 
@@ -419,7 +429,7 @@ static double read_fline(const float * line, uint32_t at, int32_t whole, int32_t
 }
 
 static double ffriction(double dv, double slope, const tZ1BowedOscWords * w) {
-    double y = fabs((dv * slope) + w->offset) + KNEE;
+    double y = fabs((dv * slope) + w->offset) + w->knee;
 
     return (y <= 1.0) ? 1.0 : pow(y, -4.0);
 }
@@ -446,7 +456,7 @@ double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
     double bridgeBack = -((w->lossGain * (back - o->fheld[0])) + (w->keep * o->fheld[0]));
     double nutBack    = -((w->nutGain * (fromNut - o->fheld[1])) + (w->keep * o->fheld[1]));
 
-    o->fbow          += (w->target - o->fbow) * w->glide;
+    o->fbow           = (o->fgrip == 0.0) ? w->target : (o->fbow + ((w->target - o->fbow) * w->glide));   // notes §3: a note starts at the bow's speed
 
     o->fgrip          = (o->fgrip == 0.0) ? w->slope : (o->fgrip + ((w->slope - o->fgrip) * w->glide));
 

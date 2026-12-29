@@ -89,7 +89,7 @@ pressure cannot catch the string at all and slides; too slow a bow still starts 
 
 ## §4 Friction: Pressure and Rosin
 
-The bow passes the slip times `min(1, (|slip x slope + offset| + 0.75)^-4)`: all of it while the slip is small (the
+The bow passes the slip times `min(1, (|slip x slope + offset| + knee)^-4)`: all of it while the slip is small (the
 bow sticks), less and less beyond (it slides). Pressure is the Pressure EG times its intensity plus the Pressure
 modulator times its, 0 to 1. The slope falls from `SLOPE_HIGH` at no pressure to `SLOPE_LOW` at full, as (1 - pressure)
 to the power `SLOPE_POWER`, times a scale from `ROSIN_LOW` at no rosin to `ROSIN_HIGH` at full.
@@ -113,6 +113,10 @@ So more rosin lowers the limit, the opposite of the law before, and pressure mat
 At Speed 72, Pressure 64, Rosin 28 the Z1 is silent whatever the Damping (10, 40, 72), Position (40, 76, 90), Dispersion or
 Reflection. All 42 are on the right side (12 were not in 1.4.3). Cellone's bow starts slowly and then swings past the limit
 with its LFO: it holds for the whole note at velocities 40, 100 and 127, as the Z1's does.
+
+The knee falls from `KNEE_SOFT` (0.75) at Rosin 0 to `KNEE` (0.60) at Rosin 50 (`KNEE_ROSIN`) and stays there. On the Z1 the bow without rosin plays much
+darker: at Speed 45, Pressure 85, key 60 the band above 8 kHz is 57 dB under the lowest at Rosin 0 and 37 at 50, and stays there to 99. With one
+knee of 0.60 ours was 34 under at Rosin 0, and Zee Solo Violin (Rosin 5) 4 to 13 dB too bright above 2 kHz (2026-12-29).
 
 The slope glides to a new value as the speed does (`GLIDE_MS`): Zee Solo Violin puts a stepped random LFO on the pressure, and each step
 clicked.
@@ -162,18 +166,10 @@ are left out.
 ## §7 The output
 
 What is heard is mostly the wave arriving at the bridge, with `HEARD_BOW` of the string's speed under the bow (all of it until 2026-12-29), through a
-high-pass that follows the note - `HP_ORDER` (2) one-poles, each with its corner `HP_RATIO` (3) times the note's
-frequency, never under `DC_HZ` - then `OUT_GAIN` (16) to the Z1's level at the mixer: set through the whole plug-in
-against the bow2 sweep takes, whose median gap (ours - Z1, 0.05-0.35 s and 1.0-1.6 s, keys 48/60/72) it brings to
-about 0 dB; the base program is then +0.9/-2.9, +1.2/-1.5 and -0.7/-4.3 dB.
+fixed high-pass - `HP_ORDER` (2) one-poles at `DC_HZ` (70 Hz) - then `OUT_GAIN` to the Z1's level at the mixer.
 
-One pole (corner 3.4 times the note, `OUT_GAIN` 11.3) left the base program's 1st and 2nd harmonics 5-11 dB above
-the Z1's share of the whole (keys 48/60/72: the 1st -6/-5/-4 dB of the total against the Z1's -15/-10/-13), a crest
-of 11-12.5 dB against its 5.5-6.7, and a peaking band low down (§10) then lifted the strong bottom and came out 3-7
-dB loud. The second pole brings the 1st harmonic to -12/-11/-10 and the held fit from 3.59 to 3.35 dB; the 2nd stays
-strong (-6 against -15 to -17). Under the bow the speed is the bow's own while it sticks and a short
-swing the other way while it slips - a pulse as wide as the bow's place, rounded by the damping - which is the shape
-the Z1's clean takes show (Damping 60, Pressure 10).
+Where the Z1's string and ours move alike (one slip a period) every harmonic but the lowest was within 2 dB; the lowest was about 7 dB strong at 65 Hz,
+3 to 4 at 131 and 1 at 262, whichever key played it, so the cut is fixed. Until 2026-12-29 it followed the note.
 
 ## §8 Fixed point
 
@@ -222,6 +218,9 @@ bow's nulls 20-60 dB and missed the Z1's change by 6-9 dB at Freq 15. So the Bow
 `Z1_BOWED_HEADROOM` (16) and is multiplied back after them, as the Resonance oscillator is; the Z1 stays clean at
 Gain 8 (z1Voices notes §56). Our bow was spikier than the Z1's
 (crest factor 11-12.5 dB against 5.5-6.7) at the same level, its lowest partials strong: see §7.
+
+Below Gain 4 the peak falls by `PEQ_GAIN_LOW` (0.837) instead: Zee Solo Violin's Gain 2 (Freq 17, Q 7) lowers 262 Hz by 7 dB on the Z1 and the law
+above gave 12. One program, one key; keys 48 and 72 agree (2026-12-29).
 
 Not followed: Gain 16 - the Z1 lifts 262 Hz less there than at Gain 8 and its partials scatter by 5-7 dB from key
 to key, a limit inside the Z1's band that a clip at any headroom does not reproduce (8 dB rms over the partials;
@@ -289,6 +288,10 @@ Damping, Dispersion and Reflection, Cellone at keys 48 and 60, and Zee Solo Viol
 through Cellone's and Zee's filters is within 1 dB of the Z1's on every harmonic. The flat loss `DAMP_LOSS` came out at 0, so `DAMP_STOP`
 brings back the silence at Damping 99.
 
-Harmonics' mean gap over 28 takes: 9.2 dB before, 7.4 now; Cellone's 7.5, now 2.9, Zee's 9.5, now 5.2. No tone off the harmonics stands above
-the Z1's own on Cellone. Tuning within 2 cents on most takes, 9 at worst. Levels: Cellone about 3 dB loud, Zee about 4 quiet. Left: Position 50, where the Z1 goes
-into another motion; Reflection 20, where its note is much purer; Dispersion 99, 12 cents sharp on the Z1.
+**The start of a note.** The bow starts at its speed, not from rest (from rest the lowest harmonics came 7 to 9 dB late at 30 to 60 ms, 5 to 6 now). `KNEE` 0.6, `SLOPE_LOW` 0.80: with 0.75 and 1.083 a Cellone note first shook at its 4th to 6th harmonics and jumped 6 to 8 dB
+to the full motion 0.4 s in. Now key 60 follows the Z1's harmonics from about 0.1 s and key 48 from about 0.2 s.
+
+Harmonics' mean gap over 28 takes: 9.2 dB before the refit, 6.8 now; Cellone's 7.5, now 3.3, Zee's 9.5, now 3.1. All 42 settings of §4 are on the right side.
+The energy off Cellone's harmonics is level with the Z1's or below. Levels: Cellone about 3 dB loud, Zee 2 to 3 quiet (7 at key 72). Left: the Z1 often drops into a motion of
+several slips a period on low keys (at key 60 sometimes only every third harmonic), where ours holds one; no setting of these constants gives it.
+Also Position 50, Reflection 20, and Dispersion 99, 12 cents sharp on the Z1.
