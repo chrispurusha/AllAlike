@@ -65,6 +65,10 @@ From 1.4.0, Anomalies in Pulse2Alike and VoyAlike is a dial instead of a switch.
 one saved with it On opens at 50. VoyAlike's sounds that use oscillator 3, FM or
 wide pitch modulation have changed, to be closer to a Voyager. Held notes are let go when the host pauses or resets a plug-in.
 
+From 1.5.0, Z1Alike's bowed sounds, such as Cellone and Zee Solo Violin, are much closer to a Z1 and no longer die away, and loud
+chords no longer clip as early. Projects that use them will sound different. "Whole Panel" on its PANEL tab shows the whole front
+panel in a wide window, which you can resize by dragging.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
