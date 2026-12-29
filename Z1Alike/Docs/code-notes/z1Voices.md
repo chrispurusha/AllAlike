@@ -977,4 +977,4 @@ alone while nothing moves. The mixer's switches glide too.
 Over the factory bank (a note and a chord, 512 renders in both arithmetics), 406 are the same to better than -100 dB.
 The level over 100 ms moves by more than 1.5 dB in three programs: Wave Seq-OrgXY (044, -1.6) and Rhythmic Seq1 (208,
 -3.4), whose levels are stepped by LFOs, and Ana+VPM (127, -4.5 for the first 200 ms of the chord, in FIXED only).
-The glide is the one ProphAlike's reference shows (its prophVoices notes §53), not yet timed on a Z1.
+The glide is the one ProphAlike's reference shows (its prophVoices notes §53). Timed on a Z1 (2026-12-29, a Sub switched by a square LFO): 20 to 80% of the way in 187 samples up and 181 down, against the law's 177.

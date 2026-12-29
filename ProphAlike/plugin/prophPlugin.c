@@ -372,7 +372,7 @@ static void tail_voice(tProphPlugin * t, uint32_t need) {
         t->tailR[k] *= t->tailChord;
     }
 
-    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need, HOST_CEILING);
 }
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
@@ -508,7 +508,7 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             t->engineR[i] *= chord;
         }
 
-        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need);
+        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need, HOST_CEILING);
 
         t->lastChord     = chord;
 

@@ -70,7 +70,7 @@ typedef struct {
 
 void pz_effects_reset(tPzEffects * e);
 // The voices with every effect out; only the output ceiling is left
-void pz_effects_clamp(tPzEffects * e, float * left, float * right, uint32_t frames);
+void pz_effects_clamp(tPzEffects * e, float * left, float * right, uint32_t frames, double ceiling);
 void pz_effects_bypass(tPzEffects * e, const float * in, float * left, float * right, uint32_t frames);
 // A block of the voices' mono mix to stereo, all at the engine's rate
 void pz_effects_process(tPzEffects * e, const tPzEffectsSound * s, const float * in, float * left, float * right, uint32_t frames);

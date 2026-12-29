@@ -65,12 +65,12 @@ void pz_effects_bypass(tPzEffects * e, const float * in, float * left, float * r
     }
 }
 
-// the program's effects ran instead: only the ceiling
-void pz_effects_clamp(tPzEffects * e, float * left, float * right, uint32_t frames) {
+// the program's effects ran instead: only the instrument's ceiling
+void pz_effects_clamp(tPzEffects * e, float * left, float * right, uint32_t frames, double ceiling) {
     for (uint32_t f = 0; f < frames; f++) {
-        e->clipped = e->clipped || (fabs((double)left[f]) > OUTPUT_CEILING) || (fabs((double)right[f]) > OUTPUT_CEILING);
-        left[f]    = (float)fmin(OUTPUT_CEILING, fmax(-OUTPUT_CEILING, (double)left[f]));
-        right[f]   = (float)fmin(OUTPUT_CEILING, fmax(-OUTPUT_CEILING, (double)right[f]));
+        e->clipped = e->clipped || (fabs((double)left[f]) > ceiling) || (fabs((double)right[f]) > ceiling);
+        left[f]    = (float)fmin(ceiling, fmax(-ceiling, (double)left[f]));
+        right[f]   = (float)fmin(ceiling, fmax(-ceiling, (double)right[f]));
     }
 }
 

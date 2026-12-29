@@ -77,19 +77,19 @@ static const uint8_t gFxControllerUid[16] = {0x88, 0xC5, 0xD4, 0xE2, 0x03, 0x0C,
 
 // notes §2: a block's notes, played at their own sample when the block renders
 #define MAX_EVENTS            (256)
-#define KEYS_LET_GO           (64)    // places of the arpeggiator's only a key let go may use
+#define KEYS_LET_GO           (64)      // places of the arpeggiator's only a key let go may use
 
-#define DEFAULT_TEMPO         (120.0) // notes §13: until the host gives one
+#define DEFAULT_TEMPO         (120.0)   // notes §13: until the host gives one
 #define CLIP_HOLD_S           (1.5)
-#define HOST_CEILING          (0.97675f)
-#define TAIL_DROP_FRAMES      (240u)       // notes §18: 5 ms at the engine's rate
+#define HOST_CEILING          (1.9535f) // notes §33
+#define TAIL_DROP_FRAMES      (240u)    // notes §18: 5 ms at the engine's rate
 #define HOST_CHUNK            (256u)
-#define TAIL_FLOOR            (1.0e-5f)    // notes §18: -100 dB
-#define TAIL_HOLD_SECONDS     (3.0)        // notes §18: that quiet for this long, delay gaps included
-#define SLEEP_SECONDS         (3.0)        // notes §21: silent this long with no voice sounding, the engine is not run
-#define TAIL_WAIT_MS          (100)        // notes §18: a load gives the audio thread this long to take the tail
-#define PEDAL_SMOOTH          (0.004)      // z1Params notes §35: a one-pole step a sample, 5 ms at 48 kHz
-#define ENGINE_FRAMES         (4096u)      // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
+#define TAIL_FLOOR            (1.0e-5f) // notes §18: -100 dB
+#define TAIL_HOLD_SECONDS     (3.0)     // notes §18: that quiet for this long, delay gaps included
+#define SLEEP_SECONDS         (3.0)     // notes §21: silent this long with no voice sounding, the engine is not run
+#define TAIL_WAIT_MS          (100)     // notes §18: a load gives the audio thread this long to take the tail
+#define PEDAL_SMOOTH          (0.004)   // z1Params notes §35: a one-pole step a sample, 5 ms at 48 kHz
+#define ENGINE_FRAMES         (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 typedef struct {
     uint32_t offset;
@@ -328,7 +328,7 @@ static void tail_voice(tZ1Plugin * t, uint32_t need) {
 
     fx_modulate(&fx, t->tailVoices, &t->tailSound);
     z1_effect_process(t->tailFxState, &fx, t->tailEngine, t->tailL, t->tailR, need);
-    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need);
+    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need, HOST_CEILING);
 }
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
@@ -465,7 +465,7 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
         t->lastFxSound = fx;                                      // notes §18: what a tail taken at the next change plays through
         z1_effect_process(t->fx, &fx, t->engine, t->engineL, t->engineR, need);
 
-        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need);
+        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need, HOST_CEILING);
 
         if (t->tailOn) {
             tail_render(t, need);

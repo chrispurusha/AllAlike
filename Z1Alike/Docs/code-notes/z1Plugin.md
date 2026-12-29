@@ -174,3 +174,9 @@ true in it, so notes reach only the instrument.
 ## §32 Projects saved before a list changed
 The host's part of a project holds each choice as a fraction of its list. Scale Type had sixteen places up to 1.1.1 and has
 eleven now. The plug-in's own bytes end in a 1 since then; without it, Scale Type is put back on the scale it was saved on.
+
+## §33 The output's ceiling (2026-12-29)
+Twice full scale at 0 dB Headroom, so full scale at the default -6 dB. It was 0.97675, ProphAlike's, and cut the peaks of loud
+chords the Z1 plays clean: Frozen Planet (B116, its EQ's bass at +25) with keys 36 and 72 held has a crest factor of 12.6 dB on
+the Z1 and had 8.3 here, a click at each peak. The Z1's own limit is not known: six keys at velocity 127 reach the
+converter's full scale, 5.8 dB above the old ceiling, before the Z1 gives in.

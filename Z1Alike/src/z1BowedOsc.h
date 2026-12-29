@@ -83,10 +83,10 @@ typedef struct {
     int32_t  bridge[Z1_BOWED_LINE], nut[Z1_BOWED_LINE];          // notes §1: the two halves, velocity waves
     float    fbridge[Z1_BOWED_LINE], fnut[Z1_BOWED_LINE];
     uint32_t at;
-    int32_t  bow, low, apX[Z1_BOWED_ALLPASSES], apY[Z1_BOWED_ALLPASSES], dcX, dcY, dc2X, dc2Y, held[2]; // held: notes §6
-    int32_t  px[2], py[2];                                                                              // notes §10
+    int32_t  bow, grip, low, apX[Z1_BOWED_ALLPASSES], apY[Z1_BOWED_ALLPASSES], dcX, dcY, dc2X, dc2Y, held[2]; // held: notes §6; grip: §4, 0 before the first sample
+    int32_t  px[2], py[2];                                                                                    // notes §10
     double   fpx[2], fpy[2];
-    double   fbow, flow, fapX[Z1_BOWED_ALLPASSES], fapY[Z1_BOWED_ALLPASSES], fdcX, fdcY, fdc2X, fdc2Y, fheld[2];
+    double   fbow, fgrip, flow, fapX[Z1_BOWED_ALLPASSES], fapY[Z1_BOWED_ALLPASSES], fdcX, fdcY, fdc2X, fdc2Y, fheld[2];
     double   wander;                                                                        // notes §5: seconds into the bow's wander
     double   rateOfSum;                                                                     // notes §3: its change a second, smoothed
     double   lastSum;                                                                       // notes §3: the speed's sum a block ago

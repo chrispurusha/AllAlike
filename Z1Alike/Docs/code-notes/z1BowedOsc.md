@@ -90,13 +90,31 @@ pressure cannot catch the string at all and slides; too slow a bow still starts 
 ## §4 Friction: Pressure and Rosin
 
 The bow passes the slip times `min(1, (|slip x slope + offset| + 0.75)^-4)`: all of it while the slip is small (the
-bow sticks), less and less beyond (it slides). The slope is `SLOPE_HIGH` at no pressure, falling to `SLOPE_LOW` at full
-pressure, so more pressure holds the string to a faster slip. Pressure is the Pressure EG times its intensity plus
-the Pressure modulator times its, 0 to 1. Rosin scales the slope by 2 to the power `ROSIN_SPAN` (0.23 octave) x (0.5 -
-Rosin/99): more rosin grips harder. A whole octave was tried (2026-12-18): it fitted the held takes a little better
-(3.35 to 3.25 dB) and brought A010 (Rosin 21) 4 dB nearer early at key 60, and left the Rosin and Pressure sweep
-takes and the stepped program where they were (3.7 dB rms either way) - but it put A010 with its speed held where
-FIXED and FLOAT take different motions (3.7 dB apart, against 0.1), so A010's gain was a flip of motion, not a fit.
+bow sticks), less and less beyond (it slides). Pressure is the Pressure EG times its intensity plus the Pressure
+modulator times its, 0 to 1. The slope falls from `SLOPE_HIGH` at no pressure to `SLOPE_LOW` at full, as (1 - pressure)
+to the power `SLOPE_POWER`, times a scale from `ROSIN_LOW` at no rosin to `ROSIN_HIGH` at full.
+
+**The bow's fastest speed (2026-12-29).** Whether the bow catches the string at all is a law of its own, `bow_limit()`: past
+that speed the slope is `LOOSE` times as steep and the bow only slides, and within it the slope is held so that the string
+always catches (`CATCH`). Measured on the Z1 at 42 settings of Speed, Pressure and Rosin, keys 48, 60 and 72 (plain
+Bowed program, the bow on a steady EG). It holds at the first Speed and is silent at the second:
+
+| Pressure | Rosin 0 | 20 | 35 | 50 | 99 |
+|---|---|---|---|---|---|
+| 50 | 75, - | 60, - | | 45, 52 | 45, - |
+| 70 | | | | 45, 60 | |
+| 85 | 75, 99 | -, 75 | -, 67 | 60, 67 | 52, 60 |
+| 99 | | | | 60, 67 | |
+
+So more rosin lowers the limit, the opposite of the law before, and pressure matters only with rosin on and below about 75.
+At Speed 72, Pressure 64, Rosin 28 the Z1 is silent whatever the Damping (10, 40, 72), Position (40, 76, 90), Dispersion or
+Reflection, where a friction slope alone holds a lightly damped string much faster; hence the separate law. Of the 42
+settings 12 were on the wrong side before and 1 is now (Speed 10, 55 dB down on both); the mean gap went from 8.3 to
+2.4 dB. Cellone was silent after 0.1 s and Zee Solo Violin fell apart; both now sound, 4 to 8 dB under the Z1. Cellone's bow
+runs within 2% of the limit and still dips after 2 s at key 60, where the Z1's does not.
+
+The slope glides to a new value as the speed does (`GLIDE_MS`): Zee Solo Violin puts a stepped random LFO on the pressure, and each step
+clicked.
 
 The Z1's level against Pressure (speed 30): 10 -33/-35/-35 dB, 30 -30/-26/-35, 50 -25/-27/-24, 80 -25/-26/-29, 99
 -25/-26/-24. Against Rosin it is not monotonic (0 -30/-27/-35, 20 -25/-29/-27, 80 -26/-23/-25, 99 -29/-35/-25): the
@@ -225,7 +243,7 @@ carried on.
 
 Fitted 2026-12-18 in the model alone (no mixer, filter or amp) against the bow2 sweep takes (Bow Speed 30 base) and
 the silent Speed 60 and 99 takes, by level plus a third of the octave-band gaps: mean error 3.6 dB with the wander
-(§5), 3.35 with the output's two poles (§7). Every silent case is silent (Speed 60/99, Reflection 0, Damping
+(§5), 3.35 with the output's two poles (§7). (The slope and Rosin laws were refitted 2026-12-29, §4.) Every silent case is silent (Speed 60/99, Reflection 0, Damping
 99, Differential on a held EG) and Speed 5-50 follow the Z1 within 1-5 dB at most keys. FIXED and FLOAT agree
 through the plug-in to 0.3 dB on the sweep takes, 0.9 on A010 and B124.
 

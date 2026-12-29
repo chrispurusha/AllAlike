@@ -88,17 +88,37 @@
 #define DIFF_LIMIT         (0.6)                        // up to this
 #endif
 #ifndef SLOPE_LOW
-#define SLOPE_LOW          (2.603)                        // notes §4: the curve's slope at full pressure,
+#define SLOPE_LOW          (5.07)                          // notes §4: the curve's slope at full pressure,
 #endif
 #ifndef SLOPE_HIGH
-#define SLOPE_HIGH         (18.15)                        // and at none
+#define SLOPE_HIGH         (20.8)                         // and at none
 #endif
-#ifndef ROSIN_SPAN
-#define ROSIN_SPAN         (0.2253)                        // notes §4: the rosin's reach over the slope, octaves
+#ifndef SLOPE_POWER
+#define SLOPE_POWER        (4.0)                          // the way between them
+#endif
+#ifndef ROSIN_LOW
+#define ROSIN_LOW          (0.50)                          // notes §4: the slope's scale with no rosin,
+#endif
+#ifndef ROSIN_HIGH
+#define ROSIN_HIGH         (1.33)                          // and with all of it
+#endif
+#ifndef ROSIN_POWER
+#define ROSIN_POWER        (0.53)
 #endif
 #ifndef ROSIN_OFFSET
 #define ROSIN_OFFSET       (0.0)
 #endif
+#define LIMIT_LOW          (0.585)                        // notes §4: the bow's fastest speed at full rosin,
+#define LIMIT_ROSIN        (0.185)                        // what no rosin adds, half of it at LIMIT_HALF,
+#define LIMIT_HALF         (0.345)
+#define LIMIT_BARE         (0.2)                          // and under this much rosin, up to this more
+#define LIMIT_MORE         (0.12)
+#define LIMIT_PRESS        (0.52)                         // what a pressure under LIMIT_FULL takes off, up to LIMIT_MOST
+#define LIMIT_FULL         (0.75)
+#define LIMIT_MOST         (0.3)
+#define LIMIT_EDGE         (0.03)
+#define CATCH              (0.6)                          // speed times slope never more than this within the limit
+#define LOOSE              (9.0)                          // the slope past the limit, against the slope within
 #ifndef POS_LOW
 #define POS_LOW            (0.2957)                       // notes §5: the bow's place at Position 0 and 99
 #endif
@@ -179,6 +199,15 @@ static double allpass_delay(double c, double w) {
     return -phase / w;
 }
 
+// notes §4: the fastest speed, 0 to 1, at which the bow still catches the string
+static double bow_limit(double pressure, double rosin) {
+    double grip = LIMIT_LOW + (LIMIT_ROSIN / (1.0 + pow(rosin / LIMIT_HALF, 4.0)));
+    double bare = fmax(0.0, 1.0 - (rosin / LIMIT_BARE));
+    double lack = clampd(LIMIT_PRESS * (LIMIT_FULL - pressure), 0.0, LIMIT_MOST);
+
+    return grip + (LIMIT_MORE * bare * bare) - (lack * pow(fmin(1.0, 2.0 * rosin), 6.0));
+}
+
 tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s, double increment, double rate, int note, const tZ1BowedOscMods * m,
                                     uint32_t frames) {
     tZ1BowedOscWords w;
@@ -204,7 +233,9 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
     double           pressure = clampd((s->pressureEgAmount / 99.0 * unit(m->pressureEg)) + (s->pressureAmount / 99.0 * unit(m->pressure)), 0.0, 1.0);
     double           rosin    = clampd(s->rosin / 99.0, 0.0, 1.0);
 
-    w.slope     = (SLOPE_HIGH - ((SLOPE_HIGH - SLOPE_LOW) * pressure)) * pow(2.0, ROSIN_SPAN * (0.5 - rosin)); // notes §4
+    w.slope     = (SLOPE_LOW + ((SLOPE_HIGH - SLOPE_LOW) * pow(1.0 - pressure, SLOPE_POWER))) * (ROSIN_LOW + ((ROSIN_HIGH - ROSIN_LOW) * pow(rosin, ROSIN_POWER))); // notes §4
+    w.slope     = fmin(w.slope, CATCH / fmax(1e-3, fabs(w.target)));                                                                                                // within the limit the string always catches
+    w.slope    *= 1.0 + ((LOOSE - 1.0) * clampd(((fabs(sum) / bow_limit(pressure, rosin)) - 1.0) / LIMIT_EDGE, 0.0, 1.0));
     w.offset    = ROSIN_OFFSET * rosin;
 
     double           beta     = POS_LOW + ((POS_HIGH - POS_LOW) * dial(s->position, s->positionAmount, m->position)); // notes §5
@@ -304,8 +335,8 @@ static int32_t read_line(const int32_t * line, uint32_t at, int32_t whole, int32
     return sat(a + (((int64_t)(b - a) * fraction) >> 30));
 }
 
-static int32_t friction(int32_t dv, const tZ1BowedOscWords * w) {   // notes §4: the bow's reflection, Q30
-    int64_t x  = (((int64_t)dv * w->slopeQ) >> 24) + w->offsetQ;
+static int32_t friction(int32_t dv, int32_t slope, const tZ1BowedOscWords * w) {   // notes §4: the bow's reflection, Q30
+    int64_t x  = (((int64_t)dv * slope) >> 24) + w->offsetQ;
     int64_t y  = ((x < 0) ? -x : x) + (int64_t)(KNEE * Q23);
 
     if (y <= (int64_t)Q23) {
@@ -339,10 +370,12 @@ double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
     int32_t bridgeBack = -sat((int64_t)mul30(back - o->held[0], w->lossGainQ) + mul30(o->held[0], w->keepQ));
     int32_t nutBack    = -sat((int64_t)mul30(fromNut - o->held[1], w->nutGainQ) + mul30(o->held[1], w->keepQ));
 
-    o->bow                    = sat(o->bow + (((int64_t)(w->targetQ - o->bow) * w->glideQ) >> 30)); // notes §3
+    o->bow                    = sat(o->bow + (((int64_t)(w->targetQ - o->bow) * w->glideQ) >> 30));                                     // notes §3
+
+    o->grip                   = (o->grip == 0) ? w->slopeQ : (int32_t)(o->grip + (((int64_t)(w->slopeQ - o->grip) * w->glideQ) >> 30)); // notes §4
 
     int32_t dv         = sat((int64_t)o->bow - bridgeBack - nutBack);
-    int32_t pushed     = sat(((int64_t)dv * friction(dv, w)) >> 30);
+    int32_t pushed     = sat(((int64_t)dv * friction(dv, o->grip, w)) >> 30);
 
     o->at                     = (o->at - 1u) & LINE_MASK;
     o->nut[o->at & LINE_MASK] = sat((int64_t)bridgeBack + pushed);
@@ -382,8 +415,8 @@ static double read_fline(const float * line, uint32_t at, int32_t whole, int32_t
     return a + ((fraction / Q30) * (line[(at + (uint32_t)whole + 1u) & LINE_MASK] - a));
 }
 
-static double ffriction(double dv, const tZ1BowedOscWords * w) {
-    double y = fabs((dv * w->slope) + w->offset) + KNEE;
+static double ffriction(double dv, double slope, const tZ1BowedOscWords * w) {
+    double y = fabs((dv * slope) + w->offset) + KNEE;
 
     return (y <= 1.0) ? 1.0 : pow(y, -4.0);
 }
@@ -412,8 +445,10 @@ double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
 
     o->fbow          += (w->target - o->fbow) * w->glide;
 
+    o->fgrip          = (o->fgrip == 0.0) ? w->slope : (o->fgrip + ((w->slope - o->fgrip) * w->glide));
+
     double dv         = o->fbow - bridgeBack - nutBack;
-    double pushed     = dv * ffriction(dv, w);
+    double pushed     = dv * ffriction(dv, o->fgrip, w);
 
     o->at             = (o->at - 1u) & LINE_MASK;
     o->fnut[o->at]    = (float)(bridgeBack + pushed);
