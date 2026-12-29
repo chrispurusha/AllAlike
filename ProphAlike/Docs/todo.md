@@ -50,3 +50,5 @@ takes against two of the reference's, so that chance phase drops out.
 - User Scale 2, a value for each key, has no editor; whether the Scale Key turns User Scale 1 is taken, not checked (voices notes §39)
 - MPC: the SDK's checker says Arp Step, Step Velocity and Step Gate do not come back from a saved chunk (2026-12-22). Expected: Arp Step only chooses the step shown and is not saved, the patterns are; save the step too if a clean report is wanted
 - Pattern dumps: load a Prophecy's own arpeggiator patterns from SysEx, as programs are, so that PAT 1-5 can play what a program was made with (arp notes §11)
+- Programs still off by more than the instrument varies from one take to the next (2026-12-29), worst first: A41 Prophecy Organ, B01 Reedfife, A01 Airworks, B51 Tablann, A21 The Sine, B20 SQ Bass, B35 Groove Kit, A19 FrenchHorn (its first 0.3 s too loud), A53 Mini KORG 700s, B37 SunriseSyncLead, A63 Not UnLucky!, B14 Grungy, B57 Clock Me!. Smaller: B32 L'ef Oh,WaveSeq!, B06 Anafuzz, A44 I Remember Donna, A38 Morph 303
+- Programs where the Reverb's own echoes make the difference: A17 Shakulute, A35 CupMuteTrumpet, A40 Oboe, B17 Air Flute, B40 HighStevie

@@ -73,6 +73,12 @@ From 1.5.0, Z1Alike's bowed sounds, such as Cellone and Zee Solo Violin, are muc
 chords no longer clip as early. Projects that use them will sound different. "Whole Panel" on its PANEL tab shows the whole front
 panel in a wide window, which you can resize by dragging.
 
+From 1.7.0, ProphAlike and Z1Alike have an improved engine, with less noise beneath plucked and filtered notes. Sounds may differ
+slightly from before, mostly in the reverb. Their arpeggiators have new built-in step patterns (PAT 1-5 in ProphAlike, U1-1 to U3-5
+in Z1Alike); a project you saved keeps the patterns it had. The Maths setting is gone.
+
+TempestAlike from 1.7.0 can play a folder of samples you already have, from where it is: Samples > Use a Folder I Have.
+
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long
 reverb or delay tail still plays out first. Sn2Alike and Pulse2Alike also take less time for each held note, with
