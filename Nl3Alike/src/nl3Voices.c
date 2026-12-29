@@ -1377,6 +1377,22 @@ static void render_sub_block(tNl3Voices * v, const tNl3Sound * sound, double cut
     }
 }
 
+static void free_advance(tNl3Voices * v, const tNl3Sound * sound, double seconds) {
+    for (int l = 0; l < NL3_LFOS; l++) {
+        v->lfoFree[l] += sound->lfo[l].hz * seconds;
+        v->lfoFree[l] -= floor(v->lfoFree[l]);
+    }
+
+    v->vibratoPhase += sound->vibratoHz * seconds;
+    v->vibratoPhase -= floor(v->vibratoPhase);
+    v->now          += seconds;
+}
+
+void nl3_voices_idle(tNl3Voices * v, const tNl3Sound * sound, double seconds) {   // notes §57
+    shared_advance(v, sound, seconds);
+    free_advance(v, sound, seconds);
+}
+
 void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, float * outRight, uint32_t frames, double gain) {
     if (v->pedal && !sound->pedal) {
         for (uint32_t n = 0; n < 128; n++) {
@@ -1411,14 +1427,7 @@ void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, flo
         shared_advance(v, sound, (double)n / v->rate);
         render_sub_block(v, sound, cutoff, res, &amp, mods, out + done, (outRight != NULL) ? (outRight + done) : NULL, n, gain);
 
-        for (int l = 0; l < NL3_LFOS; l++) {
-            v->lfoFree[l] += sound->lfo[l].hz * ((double)n / v->rate);
-            v->lfoFree[l] -= floor(v->lfoFree[l]);
-        }
-
-        v->vibratoPhase += sound->vibratoHz * ((double)n / v->rate);
-        v->vibratoPhase -= floor(v->vibratoPhase);
-        v->now          += (double)n / v->rate;
+        free_advance(v, sound, (double)n / v->rate);
 
         if (v->windowOpen && (v->now >= v->windowEnd)) {   // voices notes §55
             legato_close(v);

@@ -32,6 +32,7 @@
 #include "synthlibPanelView.h"
 #include "synthlibPanelUi.h"
 #include "synthlibUpdate.h"
+#include "synthlibSynthParts.h"
 #include "maMenu.h"
 #include "g2alikemaths.h"
 
@@ -50,6 +51,8 @@
 #define MA_APPLY_POLL_US      (5000)         // notes §2
 #define MA_START_RATE         (44100.0)
 #define MA_START_FRAMES       (1024)
+#define MA_SILENT_IN          (1e-6f)        // notes §19
+#define MA_SILENT_OUT         (1e-5f)
 #define MA_CHUNK              (256)          // frames processed at a time, on the stack
 #define MA_DELAY_MAX          (64)           // notes §11 - the dry paths' delay line, past the engine's 63
 #define MA_LINK_REPEATS       (40)           // notes §14 - polls (200 ms) the link is asked for after a change...
@@ -249,6 +252,9 @@ typedef struct {
     tDelay           dryL, dryR, side; // audio thread only
     double           aa[5];            // notes §18 - the anti-alias low-pass, b0 b1 b2 a1 a2; set in prepare
     double           aaState[2][2];    // audio thread only, a side each
+    atomic_bool      stirred;          // notes §19 - a control moved
+    uint32_t         quiet;            // frames of silence out; audio thread only
+    uint32_t         quietNeeded;
     int              built;            // the effect the patch holds; apply thread only
     int              builtMonoChorus;
     int              linkPending;      // links still to make; apply thread only
@@ -527,7 +533,9 @@ static void ma_prepare(void * inst, const tSynthLibSetup * setup) {
     set_anti_alias(m, setup->sampleRate);
     uint32_t    latency = (uint32_t)g2am_latency(m->engine);
 
-    m->linkPending = MA_LINK_REPEATS;   // a restarted engine starts its LFOs again
+    m->linkPending = MA_LINK_REPEATS;             // a restarted engine starts its LFOs again
+    m->quiet       = 0u;
+    m->quietNeeded = (uint32_t)setup->sampleRate; // notes §19
     pthread_mutex_unlock(&m->lock);
 
     if (atomic_exchange(&m->latency, latency) != latency) {
@@ -599,6 +607,22 @@ static void process_chunk(tModAlike * m, const float * inL, const float * inR, f
     }
 }
 
+// notes §19 - nothing in, nothing left to come out, and no control moved for a second: only the LFOs go on
+static bool asleep(tModAlike * m, const float * inL, const float * inR, uint32_t frames) {
+    if (atomic_exchange(&m->stirred, false)) {
+        m->quiet = 0u;
+    }
+
+    for (uint32_t i = 0; (inL != NULL) && (i < frames); i++) {
+        if ((fabsf(inL[i]) > MA_SILENT_IN) || ((inR != NULL) && (fabsf(inR[i]) > MA_SILENT_IN))) {
+            m->quiet = 0u;
+            return false;
+        }
+    }
+
+    return (m->quiet >= m->quietNeeded) && (g2am_idle(m->engine, (int)frames) == 1);
+}
+
 static void ma_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                        uint32_t frames, const tSynthLibTransport * transport) {
     tModAlike *   m   = (tModAlike *)inst;
@@ -619,8 +643,17 @@ static void ma_process(void * inst, const float *const * in, uint32_t numIn, flo
     for (uint32_t done = 0; done < frames; done += MA_CHUNK) {
         uint32_t n = ((frames - done) < MA_CHUNK) ? (frames - done) : MA_CHUNK;
 
+        if (asleep(m, (inL != NULL) ? (inL + done) : NULL, (inR != NULL) ? (inR + done) : NULL, n)) {
+            memset(out[0] + done, 0, n * sizeof(float));
+
+            if (numOut > 1u) {
+                memset(out[1] + done, 0, n * sizeof(float));
+            }
+            continue;
+        }
         process_chunk(m, (inL != NULL) ? (inL + done) : NULL, (inR != NULL) ? (inR + done) : NULL,
                       out[0] + done, (numOut > 1u) ? (out[1] + done) : NULL, n);
+        m->quiet = synthlib_count_quiet(m->quiet, MA_SILENT_OUT, out[0] + done, (numOut > 1u) ? (out[1] + done) : NULL, n);
     }
 }
 
@@ -636,6 +669,7 @@ static void ma_set_param(void * inst, uint32_t id, double normalized) {
 
     if (atomic_exchange(&m->value[id], normalized) != normalized) {
         atomic_fetch_or(&m->dirty, 1u << id);
+        atomic_store(&m->stirred, true);
     }
 }
 

@@ -996,9 +996,9 @@ static bool last_voice_sounds(const tSn2Voices * v) {
     return false;
 }
 
-static void advance_free_lfos(tSn2Voices * v, const tSn2Sound * sound, uint32_t frames) {
+static void advance_free_lfos(tSn2Voices * v, const tSn2Sound * sound, double seconds) {
     for (int l = 0; l < SN2_LFOS; l++) {
-        v->lfoFree[l] += sound->lfo[l].hz * ((double)frames / v->rate);
+        v->lfoFree[l] += sound->lfo[l].hz * seconds;
 
         if (v->lfoFree[l] >= 1.0) {
             v->lfoFree[l] -= floor(v->lfoFree[l]);
@@ -1023,6 +1023,10 @@ static uint32_t lfo_step(const tSn2Sound * sound) {
     }
 
     return SUB_BLOCK;
+}
+
+void sn2_voices_idle(tSn2Voices * v, const tSn2Sound * sound, double seconds) {   // notes §38
+    advance_free_lfos(v, sound, seconds);
 }
 
 void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uint32_t frames, double gain) {
@@ -1054,7 +1058,7 @@ void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uin
             uint32_t m = ((n - part) < step) ? (n - part) : step;
 
             render_sub_block(v, sound, cutoff, res, &amp, mods, out + done + part, done + part, m, gain);
-            advance_free_lfos(v, sound, m);
+            advance_free_lfos(v, sound, (double)m / v->rate);
         }
 
         if ((sound->voicesLevel != 1.0) || ((v->level != 1.0) && (v->level >= 0.0))) {   // notes §28

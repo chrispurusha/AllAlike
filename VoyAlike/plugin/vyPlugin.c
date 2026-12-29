@@ -1922,6 +1922,28 @@ static void touch_gate(tVyPlugin * p, double dt) {
     p->gateFlipId = id;
 }
 
+static double lfo1_step(tVyPlugin * p, const tVyPlugin * dials, double dt) {
+    double rate   = plain(dials, kVyParamLfo1Speed) + p->mod[eModLfo1Speed];
+    double bussed = fmin(rate + p->busLfo, fmax(rate, BUS_LFO_TOP));   // notes §104: the bus takes it no further
+
+    return vy_lfo_step(&p->lfo1, dt, fmin(127.0, fmax(0.0, bussed)), plain_int(dials, kVyParamLfo1Shape));
+}
+
+// notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
+static double lfo2_step(tVyPlugin * p, const tVyPlugin * dials, double dt) {
+    if (p->lfo2Wait > 0.0) {
+        p->lfo2Wait  -= dt;
+        p->lfo2.phase = LFO2_START_PHASE;
+        return 0.0;
+    }
+    return vy_lfo_step(&p->lfo2, dt, plain(dials, kVyParamLfo2Speed), 1);
+}
+
+static void lfos_idle(tVyPlugin * p, const tVyPlugin * dials, double seconds) {   // notes §70: a sleeping voice's LFOs go on
+    lfo1_step(p, dials, seconds);
+    lfo2_step(p, dials, seconds);
+}
+
 static void control_tick(tVyPlugin * p, double dt) {
     drift_tick(p, dt);
     touch_gate(p, dt);
@@ -1932,18 +1954,8 @@ static void control_tick(tVyPlugin * p, double dt) {
     double note       = p->lastNote;   // notes §79: the note KB Mode plays
 
     glide_step(p, dt);
-    double lfoRate    = plain(p, kVyParamLfo1Speed) + p->mod[eModLfo1Speed];
-    double lfoBussed  = fmin(lfoRate + p->busLfo, fmax(lfoRate, BUS_LFO_TOP));   // notes §104: the bus takes it no further
-    double lfo1       = vy_lfo_step(&p->lfo1, dt, fmin(127.0, fmax(0.0, lfoBussed)), plain_int(p, kVyParamLfo1Shape));
-    double lfo2       = 0.0;
-
-    // notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
-    if (p->lfo2Wait > 0.0) {
-        p->lfo2Wait  -= dt;
-        p->lfo2.phase = LFO2_START_PHASE;
-    } else {
-        lfo2 = vy_lfo_step(&p->lfo2, dt, plain(p, kVyParamLfo2Speed), 1);
-    }
+    double lfo1       = lfo1_step(p, p, dt);
+    double lfo2       = lfo2_step(p, p, dt);
     // notes §13: the eight slots, summed per target
     double source[25] = {0};
 
@@ -3603,6 +3615,8 @@ static void process_own_drives(tVyPlugin * p, const float *const * in, uint32_t 
     bool idle = main_idle(p, in, numIn, frames);
 
     if (idle && (p->mainQuiet >= POLY_QUIET_BLOCKS)) {   // notes §70
+        lfos_idle(p, p, frames / p->sampleRate);
+
         for (uint32_t ch = 0; (ch < numOut) && (out != NULL); ch++) {
             if (out[ch] != NULL) {
                 memset(out[ch], 0, frames * sizeof(float));
@@ -3628,6 +3642,10 @@ static void process_own_drives(tVyPlugin * p, const float *const * in, uint32_t 
 
         if (i >= voices) {
             poly_stop(p, i);
+        }
+
+        if ((v != NULL) && (pv->quiet >= POLY_QUIET_BLOCKS)) {
+            lfos_idle(v, p, frames / p->sampleRate);
         }
 
         if ((v == NULL) || (pv->quiet >= POLY_QUIET_BLOCKS)) {

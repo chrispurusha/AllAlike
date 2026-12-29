@@ -833,3 +833,8 @@ from the centre to the edge), so they do not begin as one loud voice. A voice st
 Init Phase alone clears them - and each oscillator's jump is declicked before the mix. Off renders byte for byte as
 before: 244 factory sounds in each Maths, with a key struck again while sounding. On, the median correlation between one
 note's start and the next goes from 0.95 to 1.00.
+
+## 48. Asleep, the LFOs go on (2026-12-29)
+
+`ti_voices_idle()` moves the clock the free LFOs are counted from, and the Mono LFOs, through the time the plug-in sleeps
+(tiPlugin notes §22). They stood still before, so a slow sweep came back from a pause where it had stopped.

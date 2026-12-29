@@ -858,6 +858,15 @@ static double vco_step(tSh101Voice * v, double octaves) {   // notes §12: the C
     return v->now.gSaw * (10.0 * p - BUS_V) + v->now.iPulse[v->pulseHigh] + sub_current(v);
 }
 
+void sh101v_idle(tSh101Voice * v, uint32_t samples) {   // notes §27: only the LFO goes on
+    v->now  = v->target;
+    v->bend = v->bendTarget;
+
+    for (uint32_t i = 0; i < samples; i++) {
+        lfo_step(v, v->noiseGain * noise_shape(v, noise_white(v)));
+    }
+}
+
 float sh101v_sample(tSh101Voice * v) {   // notes §10
     double * now    = (double *)&v->now;
     double * target = (double *)&v->target;

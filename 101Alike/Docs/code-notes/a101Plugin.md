@@ -207,3 +207,8 @@ held note through a change is identical to the same note with no change, eight p
 The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
 start of its next block, on the plug-in's own voices. The canvas is 970 wide
 so that seven tabs clear the preset rows.
+
+## 21. Asleep while nothing sounds (2026-12-29)
+
+As 303Alike: the gate down, no note in the block and the output under -100 dB for 4.1 s, and the voice is not run: 1.8 % of a core
+before, 0.05 % now. The MODULATOR goes on (`sh101v_idle()`, sh101Circuit notes §27). HOLD holds the gate, so a held note never sleeps.

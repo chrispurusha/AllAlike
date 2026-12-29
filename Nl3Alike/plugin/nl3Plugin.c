@@ -366,6 +366,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         }
 
         if (asleep(t)) {                                          // notes §24
+            nl3_voices_idle(&t->voices, sound, chunk / t->hostRate);
             memset(outL, 0, chunk * sizeof(float));
             synthlib_tap_write(&t->tapVoices, outL, NULL, chunk); // notes §24: the scope empties rather than holding its last trace
             synthlib_tap_write(&t->tapOutput, outL, NULL, chunk);

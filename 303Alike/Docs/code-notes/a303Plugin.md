@@ -212,3 +212,9 @@ held note through a change is identical to the same note with no change, eight p
 The drawn panel's keys are pressed on the editor's thread: a `tSynthLibKeyRing` takes them, and the audio thread plays them at the
 start of its next block, on the plug-in's own voices. RUN and the patterns go the same
 way as the SEQ tab's.
+
+## 19. Asleep while nothing sounds (2026-12-29)
+
+With the gate down, no note in the block and the output under -100 dB for 4.1 s (longer than the longest echo), the voice is not run and
+the block is zeros: 9.8 % of a core before at 48 kHz, 0.02 % now. The circuit keeps the state it settled in, so the first note plays from it, in
+its own block and at its own sample. The sequencer, the panel's keys, a preset change and the knobs' glides are outside this and go on.

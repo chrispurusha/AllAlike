@@ -31,6 +31,7 @@
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
 #include "synthlibTails.h"
+#include "synthlibSynthParts.h"
 #include "synthlibPresets.h"
 #include "synthlibPresetBar.h"
 #include "synthlibPanelView.h"
@@ -178,8 +179,9 @@ static const char *const    kFEnvNames[2]      = {"Shared", "Own"};
 static const char *const    kArpTypeNames[6]   = {"Up", "U&D", "Down", "Up 2 Oct", "U&D 2 Oct", "Down 2 Oct"};   // notes §10
 static const char *const    kR196Names[2]      = {"Drawn", "Board"};
 
-#define FX_CHUNK        (256) // notes §17: the effects run on blocks of this many samples at most
-#define TAIL_SILENCE    (4.1) // notes §19: seconds, longer than the longest echo
+#define FX_CHUNK        (256)   // notes §17: the effects run on blocks of this many samples at most
+#define QUIET_FLOOR     (1e-5f) // notes §21
+#define TAIL_SILENCE    (4.1)   // notes §19: seconds, longer than the longest echo
 
 // ---- The voice - notes §1, §2 ----------------------------------------------------------------------------------
 
@@ -202,6 +204,7 @@ typedef struct {   // notes §19: a voice with what follows it, one playing and 
     float       target;            // the gain it glides to
     bool        fx;                // its Effects
     bool        unheard;           // no note since it took over: its values jump, not glide
+    uint32_t    quiet;             // notes §21: samples under the floor
 } tLine;
 
 typedef struct {
@@ -913,6 +916,11 @@ static void panel_keys(t101 * s) {
     }
 }
 
+static bool asleep(const t101 * s, const tLine * v) {   // notes §21: nothing left to hear, and no note in this block
+    return (v->quiet >= (uint32_t)(TAIL_SILENCE * s->hostRate)) && !v->voice.gate
+           && (s->eventCount == 0) && (s->sp.seq.evCount == 0) && (s->arp.evCount == 0);
+}
+
 static void a101_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
     t101 *   s      = (t101 *)inst;
@@ -954,6 +962,19 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
         }
     }
 
+    if (asleep(s, s->v)) {
+        sh101v_idle(&s->v->voice, frames * (uint32_t)s->oversample);
+        s->v->gainNow = target;
+
+        for (uint32_t c = 0; c < numOut; c++) {
+            memset(out[c], 0, frames * sizeof(float));
+        }
+
+        tail_render(s, out, numOut, frames);
+        sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);
+        return;
+    }
+
     for (uint32_t i = 0; i < frames; i++) {
         bool noted = false;
 
@@ -990,8 +1011,9 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
         key_event(s, &s->event[ev++]);
     }
     s->eventCount = 0;
+    s->v->quiet   = synthlib_count_quiet(s->v->quiet, QUIET_FLOOR, out[0], (numOut > 1u) ? out[1] : NULL, frames); // notes §21
     tail_render(s, out, numOut, frames);
-    sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);   // notes §11: the main output
+    sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);                                       // notes §11: the main output
 }
 
 // ---- Parameters ------------------------------------------------------------------------------------------------

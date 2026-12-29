@@ -31,6 +31,7 @@
 #include "synthlibHeadroom.h"
 #include "synthlibLevels.h"
 #include "synthlibTails.h"
+#include "synthlibSynthParts.h"
 #include "synthlibPresets.h"
 #include "synthlibPresetBar.h"
 #include "synthlibPanelView.h"
@@ -139,6 +140,7 @@ enum {   // notes §14: the unit's deviations past its parts'
 };
 
 #define FX_CHUNK          (256)   // notes §15: the effects run on blocks of this many samples at most
+#define QUIET_FLOOR       (1e-5f) // notes §19
 #define TAIL_SILENCE      (4.1)   // notes §17: seconds, longer than the longest echo
 #define FULL_PEAK         (0.627) // notes §15: our note-36 saw, filter open, at full Volume
 #define DRIVE_IN_SCALE    (FX_DRIVE_INPUT_SCALE * 0.49 / FULL_PEAK)
@@ -165,6 +167,7 @@ typedef struct {   // notes §17: a voice with what follows it, one playing and 
     float         target;  // the gain it glides to
     bool          fx;      // its Effects
     bool          unheard; // no note since it took over: its values jump, not glide
+    uint32_t      quiet;   // notes §19: samples under the floor
 } tLine;
 
 typedef struct {
@@ -832,6 +835,11 @@ static void panel_keys(t303 * s) {
     }
 }
 
+static bool asleep(const t303 * s, const tLine * v) {   // notes §19: nothing left to hear, and no note in this block
+    return (v->quiet >= (uint32_t)(TAIL_SILENCE * s->hostRate)) && (v->in.gate < 0.5f) && (v->lowLeft == 0) && !v->fresh
+           && (s->eventCount == 0) && (s->sp.seq.evCount == 0);
+}
+
 static void a303_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
     t303 *             s      = (t303 *)inst;
@@ -878,6 +886,18 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
         }
     }
 
+    if (asleep(s, s->v)) {
+        s->v->gainNow = target;
+
+        for (uint32_t c = 0; c < numOut; c++) {
+            memset(out[c], 0, frames * sizeof(float));
+        }
+
+        tail_render(s, out, numOut, frames);
+        sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);
+        return;
+    }
+
     for (uint32_t i = 0; i < frames; i++) {
         while ((sv < s->sp.seq.evCount) && (seq[sv].offset <= i)) {
             seq_event(s, &seq[sv++]);
@@ -897,8 +917,9 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
         key_event(s, &s->event[ev++]);
     }
     s->eventCount = 0;
+    s->v->quiet   = synthlib_count_quiet(s->v->quiet, QUIET_FLOOR, out[0], (numOut > 1u) ? out[1] : NULL, frames); // notes §19
     tail_render(s, out, numOut, frames);
-    sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);   // notes §10: the main output
+    sllv_write(&s->levels, out[0], (numOut > 1u) ? out[1] : out[0], frames);                                       // notes §10: the main output
 }
 
 // ---- Parameters ------------------------------------------------------------------------------------------------

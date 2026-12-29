@@ -164,7 +164,7 @@ As Sn2Alike's sn2Plugin notes §22: with no voice sounding, the arpeggiator off 
 output below TAIL_FLOOR for SLEEP_SECONDS (3 s), `render_host()` writes silence and runs nothing else. The
 arpeggiator is the difference: here it runs inside the voices' render, so while it is switched on the plug-in never
 sleeps, or a latched pattern would stop. A plug-in that has played nothing starts asleep; a note wakes it in the same
-block, since notes reach the voices before `render_host()`. Free-running phases stand still while asleep. A sound changed while asleep takes no tail: the old one has nothing left
+block, since notes reach the voices before `render_host()`. The LFOs go on (tiVoices notes §48, since 2026-12-29); other free-running phases stand still. A sound changed while asleep takes no tail: the old one has nothing left
 to play out, and the program the plug-in loads as it starts would otherwise have kept it awake for the tail's 3 s.
 
 Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).

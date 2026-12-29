@@ -442,3 +442,8 @@ takes its own places (osc notes §19), as on any note. A legato note does not re
 each oscillator's jump declicked, Dual Sine's too. Off renders byte for byte as before (300 renders, FLOAT, FIXED and
 Anti-alias on). On, the share of 84 programs whose second note repeats the first goes from 25 to 76 in a hundred; the
 rest have noise, free LFOs or Unison's running delays.
+
+## 57. Asleep, the LFOs go on (2026-12-29)
+
+`nl3_voices_idle()` moves the free, Mono and clocked LFOs, the vibrato and the voices' clock through the time the plug-in
+sleeps (nl3Plugin notes §24), in one step a block. They stood still before. The effects' own phases still do.

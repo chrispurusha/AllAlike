@@ -126,7 +126,7 @@ the effects, the resamplers or the taps. Before this the plug-in cost about as m
 which on the MPC was 25% of the machine with no note held. A plug-in that has played nothing starts asleep. Notes and
 the arpeggiator are handled outside `render_host()`, so the first note wakes it in the same block.
 
-While asleep the free-running LFOs, the chorus LFO and the resampler's sub-sample phase stand still, so a note after a
+While asleep the free LFOs go on (sn2Voices notes §38, since 2026-12-29); the chorus LFO and the resampler's sub-sample phase stand still, so a note after a
 pause meets them at a different phase than it would have. That phase was never something a player could choose - it
 depended on how long they waited - and a build that never sleeps renders bit-identically to the one before.
 

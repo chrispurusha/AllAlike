@@ -311,6 +311,7 @@ void nl3_voices_all_off(tNl3Voices * v);
 void nl3_voices_release_all(tNl3Voices * v);   // notes §48: Tails - every note let go, pedal or not
 // Adds frames of every voice into out (mono); gain applied
 // out is the left channel, outRight the right (NULL: a mono sum into out)
+void nl3_voices_idle(tNl3Voices * v, const tNl3Sound * sound, double seconds);   // notes §57: asleep, the LFOs and the clock go on
 void nl3_voices_render(tNl3Voices * v, const tNl3Sound * sound, float * out, float * outRight, uint32_t frames, double gain);
 
 #endif // __TI_VOICES_H__

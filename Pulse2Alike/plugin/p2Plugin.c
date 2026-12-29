@@ -974,6 +974,29 @@ static void follow_performance(tP2Plugin * p, double dt) {
     }
 }
 
+static double lfo1_step(tP2Plugin * p, const tP2Plugin * dials, double dt) {
+    return p2_lfo_step(&p->lfo1, dt, plain(dials, kP2ParamLfo1Speed) + p->mod[eModLfo1Speed], plain_int(dials, kP2ParamLfo1Shape),
+                       p->arpTicks / P2_ARP_TICKS_PER_QUARTER);
+}
+
+// notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
+static double lfo2_step(tP2Plugin * p, const tP2Plugin * dials, double dt) {
+    if (p->lfo2Wait > 0.0) {
+        p->lfo2Wait  -= dt;
+        p->lfo2.phase = LFO2_START_PHASE;
+        return 0.0;
+    }
+    return p2_lfo2_step(&p->lfo2, dt, plain(dials, kP2ParamLfo2Speed));
+}
+
+// notes §70: a sleeping voice's LFOs go on; a synced one stands with the clock it follows
+static void lfos_idle(tP2Plugin * p, const tP2Plugin * dials, double seconds) {
+    if (plain_int(dials, kP2ParamLfo1Shape) < P2_LFO_SYNCED_FROM) {
+        lfo1_step(p, dials, seconds);
+    }
+    lfo2_step(p, dials, seconds);
+}
+
 static void control_tick(tP2Plugin * p, double dt) {
     drift_tick(p, dt);
     follow_performance(p, dt);
@@ -984,17 +1007,8 @@ static void control_tick(tP2Plugin * p, double dt) {
     double note       = (p->noteCount > 0) ? (double)p->notes[p->noteCount - 1] : p->lastNote;
 
     glide_step(p, dt);
-    double lfo1       = p2_lfo_step(&p->lfo1, dt, plain(p, kP2ParamLfo1Speed) + p->mod[eModLfo1Speed], plain_int(p, kP2ParamLfo1Shape),
-                                    p->arpTicks / P2_ARP_TICKS_PER_QUARTER);
-    double lfo2       = 0.0;
-
-    // notes §14: LFO 2 holds at zero through its delay, then starts from the middle going up
-    if (p->lfo2Wait > 0.0) {
-        p->lfo2Wait  -= dt;
-        p->lfo2.phase = LFO2_START_PHASE;
-    } else {
-        lfo2 = p2_lfo2_step(&p->lfo2, dt, plain(p, kP2ParamLfo2Speed));
-    }
+    double lfo1       = lfo1_step(p, p, dt);
+    double lfo2       = lfo2_step(p, p, dt);
     // notes §13: the eight slots, summed per target
     double source[25] = {0};
 
@@ -2495,6 +2509,8 @@ static void process_own_drives(tP2Plugin * p, const float *const * in, uint32_t 
     bool idle = main_idle(p, in, numIn, frames);
 
     if (idle && (p->mainQuiet >= POLY_QUIET_BLOCKS)) {   // notes §70
+        lfos_idle(p, p, frames / p->sampleRate);
+
         for (uint32_t ch = 0; (ch < numOut) && (out != NULL); ch++) {
             if (out[ch] != NULL) {
                 memset(out[ch], 0, frames * sizeof(float));
@@ -2520,6 +2536,10 @@ static void process_own_drives(tP2Plugin * p, const float *const * in, uint32_t 
 
         if (i >= voices) {
             poly_stop(p, i);
+        }
+
+        if ((v != NULL) && (pv->quiet >= POLY_QUIET_BLOCKS)) {
+            lfos_idle(v, p, frames / p->sampleRate);
         }
 
         if ((v == NULL) || (pv->quiet >= POLY_QUIET_BLOCKS)) {

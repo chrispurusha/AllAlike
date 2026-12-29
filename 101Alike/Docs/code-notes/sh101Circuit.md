@@ -370,3 +370,8 @@ sweep, roughly), which adds up to `amount x 1.5` octaves to the VCF's control, a
 `sh101v_rest()` silences a voice at once for a plug-in that has handed its note to another: the filter, the VCA and both
 envelopes go to their states at power-on. What runs whether or not a note sounds keeps running: the VCO and its dividers, the
 LFO, the noise, the pitch CV and the panel.
+
+## 27. A voice asleep (2026-12-29)
+
+`sh101v_idle()` steps the MODULATOR and its noise alone, and puts the panel's smoothed controls at their targets. The oscillator, filter and
+envelopes stay as they settled.

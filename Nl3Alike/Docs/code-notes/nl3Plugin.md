@@ -139,8 +139,8 @@ right meters from the second (SynthLib synthlibTap.c and meterView.c notes). Eve
 
 As Sn2Alike's sn2Plugin notes §22: no voice sounding, no tail, and the output below TAIL_FLOOR for SLEEP_SECONDS (3 s),
 and `render_host()` writes silence and runs nothing else. The mod wheel's stepping still counts the time down. Idle
-cost on the MPC was 14% with no note held. A note after a pause finds free-running phases where they stopped rather
-than where they would have run to; a build that never sleeps renders bit-identically to the one before.
+cost on the MPC was 14% with no note held. The voices' LFOs go on (nl3Voices notes §57, since
+2026-12-29); other free-running phases stand where they stopped; a build that never sleeps renders bit-identically to the one before.
 
 Asleep, it still writes its silence to the panel's taps, or the oscilloscope would hold the last trace it was given (2026-12-15).
 

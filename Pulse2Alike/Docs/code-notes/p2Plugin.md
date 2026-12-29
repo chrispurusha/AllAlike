@@ -737,7 +737,8 @@ engine never did, so a silent instance cost as much as a playing one (about 1.1%
 MPC Live's core). It now sleeps the same way, on the path where each voice has its own drive, once it has been
 silent for that many host blocks with nothing that could wake it: no key held or sustained, the arpeggiator off and
 stopped, no preset change waiting, and no signal at the input. Any parameter change wakes it too. While it sleeps its
-free-running parts (oscillator phases, LFOs) stand still, as the extra engines' already did; the next note starts
+LFOs go on, the extra engines' too (2026-12-29; a synced one waits with its clock), and the oscillators' phases stand
+still; the next note starts
 them from where they stopped, which is as arbitrary as the instrument's own phases at a key.
 
 

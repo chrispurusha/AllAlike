@@ -48,3 +48,8 @@
 18. **Anti-alias** is ModAlike's own: an RBJ Butterworth low-pass at min(18 kHz, 0.4 x rate), set in prepare, run on
     the engine's input in `process_chunk()` only at the host rate. On Mid/Side the one mid feeds both sides and is
     filtered once.
+19. **Asleep on silence (2026-12-29).** With under -120 dB coming in, the output under -100 dB for a second and no
+    control moved in that second, a block is `g2am_idle()` and zeros: 4 % of a core before, next to nothing now. The LFOs go
+    on through exactly the steps they would have taken, so what follows a rest is what it would have been
+    (the library's `test_idle`: no difference at all). The first block with sound in it is rendered whole, so waking takes no time.
+    `g2am_idle()` refuses while a change is on its way, and the block is then rendered.

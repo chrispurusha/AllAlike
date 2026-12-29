@@ -258,3 +258,8 @@ the reference on eight types.
 A build may define `SN2_TWIN` and bring `sn2Twin.h` and `sn2Twin.inc`: another implementation of a voice, run beside each
 voice here and heard in its place while `tSn2Sound.twin` is set, for comparing two. Nothing here defines it, and the
 `twin_` calls are then empty. FIXED in these notes means such a set, in fixed point.
+
+## 38. Asleep, the free LFOs go on (2026-12-29)
+
+`sn2_voices_idle()` moves them through the time the plug-in sleeps (sn2Plugin notes §22), in one step a block. They stood
+still before, so a slow sweep came back from a pause where it had stopped. The chorus's LFO still does.

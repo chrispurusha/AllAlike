@@ -272,6 +272,7 @@ void sn2_voices_set_input(tSn2Voices * v, const float * in1, const float * in2);
 // sn2Osc notes §3: whether a sound plays an input at all
 bool sn2_sound_uses_input(const tSn2Sound * sound);
 // Adds frames of every voice into out (mono); gain applied
+void sn2_voices_idle(tSn2Voices * v, const tSn2Sound * sound, double seconds);   // notes §38: asleep, the free LFOs go on
 void sn2_voices_render(tSn2Voices * v, const tSn2Sound * sound, float * out, uint32_t frames, double gain);
 
 #endif // __TI_VOICES_H__

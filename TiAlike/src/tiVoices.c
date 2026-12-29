@@ -28,6 +28,7 @@
 #define WIDTH_BEND            (18.0 * 130.8128)                 // semitones x Hz, notes §7l
 #define PITCH_HOLD_LOWEST     (30.65)                           // Hz, notes §7j
 #define SECOND_NOTE           (1.3348398541700344)              // five semitones, tiOsc notes §9c
+#define IDLE_BLOCK            (256u)                            // notes §48
 #define FREE_LFO_LAG          (-0.0028)                         // notes §20: seconds
 #define FREE_LFO3_PHASE       (0.134)                           // notes §20
 #define MONO2_GLIDE_LEVEL     (0.4727)                          // notes §10
@@ -2773,6 +2774,36 @@ static void vocode(tTiVoices * v, const tTiSound * s, float * left, float * righ
     }
 }
 
+static void mono_lfos(tTiVoices * v, const tTiSound * s, const double * none, double seconds, double mono[3]) {
+    for (int l = 0; l < 3; l++) {
+        tTiLfoShape shape;
+
+        lfo_shape(v, s, l, -1, none, &shape);
+        shape.envMode  = false;
+
+        if (v->monoSync[l]) {   // notes §20: clocked or not, as a voice's own
+            v->monoLfo[l].phase = free_phase(v, s, l, shape.rateHz);
+        }
+        v->monoSync[l] = v->monoSync[l] && (v->seconds < v->loaded);
+        lfo_follow_clock(v, s, l, &shape, &v->monoLfo[l], &v->monoClock[l]);
+        mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, seconds);
+    }
+}
+
+void ti_voices_idle(tTiVoices * v, uint32_t frames) {   // notes §48
+    double none[kDstCount];
+    double mono[3];
+
+    memset(none, 0, sizeof(none));
+
+    for (uint32_t done = 0; done < frames; done += IDLE_BLOCK) {
+        double seconds = (((frames - done) < IDLE_BLOCK) ? (frames - done) : IDLE_BLOCK) / v->rate;
+
+        v->seconds += seconds;
+        mono_lfos(v, &v->sound, none, seconds, mono);
+    }
+}
+
 static void render_block(tTiVoices * v, const tTiSound * given, float * left, float * right, uint32_t frames) {
     // notes §5: no Smooth Mode glides; the Quantise values hold a change to the next division of the tempo, then step
     const tTiSound * s         = &v->sound;
@@ -2826,19 +2857,7 @@ static void render_block(tTiVoices * v, const tTiSound * given, float * left, fl
 
         memset(none, 0, sizeof(none));
 
-        for (int l = 0; l < 3; l++) {
-            tTiLfoShape shape;
-
-            lfo_shape(v, s, l, -1, none, &shape);
-            shape.envMode  = false;
-
-            if (v->monoSync[l]) {   // notes §20: clocked or not, as a voice's own
-                v->monoLfo[l].phase = free_phase(v, s, l, shape.rateHz);
-            }
-            v->monoSync[l] = v->monoSync[l] && (v->seconds < v->loaded);
-            lfo_follow_clock(v, s, l, &shape, &v->monoLfo[l], &v->monoClock[l]);
-            mono[l]        = ti_lfo_tick(&v->monoLfo[l], &shape, blockTime);
-        }
+        mono_lfos(v, s, none, blockTime, mono);
 
         uint64_t      newest    = 0u;
 

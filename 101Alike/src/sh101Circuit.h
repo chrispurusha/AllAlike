@@ -223,5 +223,6 @@ void sh101v_slide(tSh101Voice * v, int key, double seconds);            // notes
 void sh101v_accent(tSh101Voice * v, double amount, bool on);            // notes §25: ours, the next note's accent
 void sh101v_rest(tSh101Voice * v, const tSh101Voice * start);           // notes §26: silent, the VCO, LFO and pitch running on
 float sh101v_sample(tSh101Voice * v);                                   // notes §19: 1.0 is 3 V at IC15's pin 8
+void sh101v_idle(tSh101Voice * v, uint32_t samples);                    // notes §27: asleep, the LFO alone goes on
 
 #endif // SH101_CIRCUIT_H

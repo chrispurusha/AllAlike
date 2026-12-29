@@ -119,9 +119,12 @@ typedef struct {
     // z1Params notes §35: what each key played, for the octave switches and the sostenuto
     uint8_t                sounding[128];
     bool                   keyDown[128], sostHeld[128], sostDeferred[128], sostOn;
-    bool                   momentary[3];          // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
-    double                 pedalGain;             // z1Params notes §35: the pedal's volume, smoothed a sample at a time
-    double                 values[kZ1ParamCount]; // normalized
+    bool                   momentary[3];             // SW1, SW2 or Foot SW held down by the pointer in Unlatch mode
+    double                 pedalGain;                // z1Params notes §35: the pedal's volume, smoothed a sample at a time
+    double                 values[kZ1ParamCount];    // normalized
+    double                 soundFrom[kZ1ParamCount]; // notes §34: the values soundKept was built from
+    tZ1Sound               soundKept;
+    bool                   soundKnown;
     // notes §5: the sound, beyond its parameters - main thread, and the host's state calls
     char                   soundName[Z1_SINGLE_NAME_LENGTH + 1];
     bool                   haveBase;
@@ -1009,7 +1012,7 @@ static tZ1PluckOscSound pluck_sound(const tZ1Plugin * t) {
 
 static const uint32_t kUnisonVoices[4] = {1, 2, 3, 6};   // voices notes §54
 
-static tZ1Sound make_sound(const tZ1Plugin * t) {
+static tZ1Sound build_sound(const tZ1Plugin * t) {
     tZ1Model m1    = z1_slot_model(t->values, 1);
     tZ1Model m2    = z1_slot_model(t->values, 2);
     bool     brass = m1 == kZ1ModelBrass;
@@ -1254,6 +1257,15 @@ static tZ1Sound make_sound(const tZ1Plugin * t) {
     return sound;
 }
 
+static const tZ1Sound * kept_sound(tZ1Plugin * t) {   // notes §34: audio thread
+    if (!t->soundKnown || (memcmp(t->soundFrom, t->values, sizeof(t->values)) != 0)) {
+        memcpy(t->soundFrom, t->values, sizeof(t->values));
+        t->soundKept  = build_sound(t);
+        t->soundKnown = true;
+    }
+    return &t->soundKept;
+}
+
 // z1Params notes §35: a key plays the note an octave switch moved it to, and lets go of that same one
 static void keys_reset(tZ1Plugin * t) {
     memset(t->keyDown, 0, sizeof(t->keyDown));
@@ -1315,7 +1327,7 @@ static void queue(tZ1Plugin * t, tZ1Event e) {
     if (t->eventCount < MAX_EVENTS) {
         t->events[t->eventCount++] = e;
     } else {
-        tZ1Sound sound = make_sound(t);
+        tZ1Sound sound = build_sound(t);
 
         play(t, &sound, &e);
     }
@@ -1675,7 +1687,7 @@ static void z1_process(void * inst, const float *const * in, uint32_t numIn, flo
     take_program_change(t);
     double      gain   = z1_volume_gain(t->values[kZ1ParamVolume]);
     double      master = t->values[kZ1ParamMaster];
-    tZ1Sound    sound  = make_sound(t);
+    tZ1Sound    sound  = *kept_sound(t);
 
     (void)in;
     (void)numIn;
@@ -1720,7 +1732,7 @@ static void z1_process(void * inst, const float *const * in, uint32_t numIn, flo
                 done = w;
             }
             z1_set_param(t, c.id, c.value);
-            sound = make_sound(t);
+            sound = *kept_sound(t);
             gain  = z1_volume_gain(t->values[kZ1ParamVolume]);
             sostenuto_update(t, &sound);
         }

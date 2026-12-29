@@ -675,6 +675,7 @@ static void take_side_chain(tTiPlugin * t, const float *const * in, uint32_t num
 
 static void render_host(tTiPlugin * t, float * left, float * right, uint32_t frames) {
     if (asleep(t)) {   // notes §22
+        ti_voices_idle(&t->voices, (uint32_t)lround(frames * t->voices.rate / t->hostRate));
         memset(left, 0, (size_t)frames * sizeof(float));
         memset(right, 0, (size_t)frames * sizeof(float));
         synthlib_tap_write(&t->tapVoices, left, NULL, frames);   // notes §22: the scope empties rather than holding its last trace

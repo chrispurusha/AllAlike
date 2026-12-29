@@ -252,6 +252,7 @@ void ti_voices_tap_mix(const float * l0, const float * r0, const float * l1, con
 // notes §44: the side-chain at the voices' own rate, for the next render alone; NULL is silence
 void ti_voices_set_input(tTiVoices * v, const float * left, const float * right);
 bool ti_sound_uses_input(const tTiSound * s);
+void ti_voices_idle(tTiVoices * v, uint32_t frames);   // notes §48: asleep, the LFOs' clock goes on; frames at the voices' rate
 void ti_voices_render(tTiVoices * v, const tTiSound * sound, float * left, float * right, uint32_t frames);
 
 #endif // __TI_VOICES_H__

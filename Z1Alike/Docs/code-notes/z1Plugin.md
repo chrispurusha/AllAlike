@@ -180,3 +180,8 @@ Twice full scale at 0 dB Headroom, so full scale at the default -6 dB. It was 0.
 chords the Z1 plays clean: Frozen Planet (B116, its EQ's bass at +25) with keys 36 and 72 held has a crest factor of 12.6 dB on
 the Z1 and had 8.3 here, a click at each peak. The Z1's own limit is not known: six keys at velocity 127 reach the
 converter's full scale, 5.8 dB above the old ceiling, before the Z1 gives in.
+
+## §34 The sound is built when a value moves (2026-12-29)
+`build_sound()` reads every parameter and works out each model's settings: 17 us, and it ran for every block, 0.6 % of a core at
+128 frames whether or not anything played. `kept_sound()` builds it again only when a value has moved since the last block; the sound is
+the same to the last bit. It depends on `values` alone: anything else it should follow must go into the comparison.
