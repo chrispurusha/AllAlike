@@ -1,5 +1,5 @@
 /*
- * Shared by ProphAlike and Z1Alike - the plucked string: its noise, edge, two lines and output, in fixed and floating point.
+ * AllAlike - a plucked string, the part ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -21,89 +21,58 @@
 #define __PZ_PLUCK_H__
 
 #include <stdbool.h>
-#include <stdint.h>
 
-#include "pzFixed.h"
+#include "pzParts.h"
 
-#define PZ_PLUCK_LINE      (8192)  // notes §2: each of the string's two lines, a power of two
-#define PZ_PLUCK_SPREAD    (4)     // notes §4: the inharmonicity's allpasses
+#define PZ_PLUCK_LINE     (8192)   // notes §1: each side of the string, a power of two
+#define PZ_PLUCK_STIFF    (4)      // notes §3: the all-passes that make it stiff
 
-// notes §3: which of the attack noise filter's outputs is heard
 typedef enum {
     ePzPluckLowPass,
     ePzPluckHighPass,
     ePzPluckBandPass
 } tPzPluckNoiseType;
 
-// notes §2: what the controls and the pitch set; 1.0 is 2^31, the lengths in samples x 65536
 typedef struct {
-    int32_t           lengthA, lengthB;
-    int32_t           gain;               // the loop's, negative; Decay while held, Release after
-    int32_t           dispersion;         // the inharmonicity allpasses' coefficient
-    int32_t           loss;               // the loss low-pass
-    int32_t           noiseLevel, level;  // the attack's noise and its plain push
+    double            near, far;                  // notes §1: the two sides, in samples
+    double            loop;                       // what is left after once round, 0..1
+    double            stiffness;                  // notes §3
+    double            brightness;                 // the string's low-pass: 1 loses nothing
+    double            noiseLevel, level;          // notes §2: the attack's noise and its plain push
     tPzPluckNoiseType noiseType;
-    int32_t           noiseFc, noiseDamping;
-    int32_t           up, down, edge;     // the attack push
-    int32_t           gate;               // a rise starts the push
-    int32_t           noiseFilter;        // the mixer noise's one-pole, which the attack noise is taken from
-} tPzPluckWords;
+    double            noiseTuning, noiseDamping;
+    double            edge;                       // the share the push is rounded by
+    double            noiseShare;                 // the noise's own low-pass, before the attack's
+} tPzPluckSet;
 
 typedef struct {
-    int32_t lengthA, lengthB;             // samples x 65536, following the words'
-    int32_t gain, dispersion;             // 24 bits, following the words'
-    int32_t gainFine, dispersionFine;     // the same at 32
-    int32_t noiseLow, noiseBand;
-    int32_t gate, ramp, push;             // the attack push; edge, 24 bits, is it rounded off
-    int32_t edge;
-    int32_t intoA, intoSpread;            // notes §2: the two places the string is struck
-    int32_t spreadWas, spread[PZ_PLUCK_SPREAD];
-    int32_t tuned, dulled;                // line A as read, and past the loss
-    int32_t looped, returned;             // what goes on to the dispersion, and what line B gives back
-    int32_t struck, blocked, shelved;     // notes §5: the output's filters
-} tPzPluckState;
-
-typedef struct {
-    double lengthA, lengthB;              // samples
-    double gain, dispersion;
-    double noiseLow, noiseBand;
-    double gate, ramp, push;
-    double edge;
-    double intoA, intoSpread;
-    double spreadWas, spread[PZ_PLUCK_SPREAD];
-    double tuned, dulled;
-    double looped, returned;
-    double struck, blocked, shelved;
-} tPzPluckFloat;
-
-typedef struct {
-    tPzNoise      noise;
-    tPzPluckState fixed;
-    tPzPluckFloat floating;
-    int32_t       line[2][PZ_PLUCK_LINE];
-    float         lineFloat[2][PZ_PLUCK_LINE];
-    uint32_t      at;                     // where this sample goes in both lines
-    bool          started;
+    tPzNoise   noise;
+    double     hiss;
+    tPzTwoPole attack;
+    double     edge;
+    double     near, far, loop, stiffness;        // following the settings
+    double     fromNear, fromFar;                 // notes §1: what each side has brought back
+    double     read, dulled;
+    double     stiff[PZ_PLUCK_STIFF + 1];
+    double     struck, blocked, body;             // notes §4
+    float      line[2][PZ_PLUCK_LINE];
+    uint32_t   at;
+    bool       started;
 } tPzPluck;
 
-void pz_pluck_init(tPzPluck * p);                             // of zeroed memory
-void pz_pluck_reset(tPzPluck * p);
-void pz_pluck_strike(tPzPluck * p);                           // the next gate is a rise
-void pz_pluck_start(tPzPluck * p, const tPzPluckWords * w);   // notes §2: a voice's first note starts on its lengths
+void pz_pluck_reset(tPzPluck * p, uint32_t seed);
 
-// A sample is these in order, the product's own push between the noise and the edge
-void pz_pluck_follow(tPzPluck * p, const tPzPluckWords * w);
-int32_t pz_pluck_attack_noise(tPzPluck * p, const tPzPluckWords * w, int32_t noise);
-int32_t pz_pluck_round_edge(tPzPluck * p, const tPzPluckWords * w);
-void pz_pluck_excite(tPzPluck * p, int32_t excitation);
-void pz_pluck_read_a(tPzPluck * p, int32_t length);           // leaves the wave in tuned
-int32_t pz_pluck_loop(tPzPluck * p, const tPzPluckWords * w, int32_t length);
+// A sample is these in order, with the product's own push between the noise and the string
+void pz_pluck_follow(tPzPluck * p, const tPzPluckSet * s);
+double pz_pluck_white(tPzPluck * p, const tPzPluckSet * s);
+double pz_pluck_attack(tPzPluck * p, const tPzPluckSet * s, double noise);              // notes §2: the noise through its filter
+double pz_pluck_rounded(tPzPluck * p, const tPzPluckSet * s, double push);              // notes §2: the push with its edge taken off
+void pz_pluck_strike(tPzPluck * p, double push);
+double pz_pluck_read(tPzPluck * p, double length);                                      // notes §3: the near side, between two samples
+double pz_pluck_round(tPzPluck * p, const tPzPluckSet * s, double near, double length); // notes §3, §4: the rest of the way round
 
-void pz_pluck_follow_float(tPzPluck * p, const tPzPluckWords * w);
-double pz_pluck_attack_noise_float(tPzPluck * p, const tPzPluckWords * w, double noise);
-double pz_pluck_round_edge_float(tPzPluck * p, const tPzPluckWords * w);
-void pz_pluck_excite_float(tPzPluck * p, double excitation);
-void pz_pluck_read_a_float(tPzPluck * p, double length);
-double pz_pluck_loop_float(tPzPluck * p, const tPzPluckWords * w, double length);
+// notes §5: what the string's own filters add to its length, in samples
+double pz_pluck_dull_delay(double brightness);
+double pz_pluck_stiff_delay(double stiffness);   // one all-pass
 
 #endif // __PZ_PLUCK_H__

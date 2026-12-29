@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the MOD oscillator (Ring, Cross, Sync), in fixed point and in floating point.
+ * ProphAlike - the MOD oscillator (ring, cross and sync modulation).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -14,14 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
-
 // Notes: Docs/code-notes/prophModOsc.md - "// notes §k" refers there.
 
 #ifndef __PROPH_MOD_OSC_H__
 #define __PROPH_MOD_OSC_H__
 
 #include <stdbool.h>
-#include <stdint.h>
 
 // The MOD oscillator's controls, in the panel's units (0..99 unless said)
 typedef struct {
@@ -38,14 +36,13 @@ typedef struct {
     double syncShape;       // Sync Modulator Shape
 } tProphModOscSound;
 
-// notes §2: the words; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t inc;            // the oscillator's step, a cycle being 2^32
-    int32_t depth;
-    int32_t edge;           // Sync: how the reset softens, from the master's last sample
-    int32_t fade;           // Sync: and from the slave's phase
-    int     type, input, ringCarrier, crossCarrier, slaveWave;
-} tProphModOscWords;
+    double step;            // of the phase, a cycle being 2
+    double depth;           // Cross
+    double onset, ending;   // Sync: how sharply the slave's cycle starts and ends
+    int    type, input, ringCarrier, crossCarrier, slaveWave;
+} tProphModOscSet;
 
 // The other signals MOD reads, -1..1 (notes §4)
 typedef struct {
@@ -56,22 +53,22 @@ typedef struct {
 } tProphModOscInputs;
 
 typedef struct {
-    int32_t last, syncPhase, depth, crossPhase, ringPhase;
-    double  flast, fsyncPhase, fdepth, fcrossPhase, fringPhase;
-    bool    started;
+    double phase;           // the carrier's, or the slave's
+    double depth;           // as it glides
+    double master;          // Sync: the last sample it followed
+    bool   started;
 } tProphModOsc;
 
-// notes §2: increment is the step a sample with a cycle running -1..1, note its pitch as a MIDI note; egValue and
-// sourceValue are the depth's modulators, 15-bit signed
-tProphModOscWords proph_mod_osc_words(const tProphModOscSound * sound, double increment, double note, int32_t egValue, int32_t sourceValue);
+// increment: the step a sample, a cycle running -1..1; note: its pitch as a MIDI note; eg and source: the depth's
+// modulators, -1..1
+tProphModOscSet proph_mod_osc_set(const tProphModOscSound * sound, double increment, double note, double eg, double source);
 
 // notes §1: one sample, -1..1
-double proph_mod_osc_fixed(tProphModOsc * o, const tProphModOscWords * w, const tProphModOscInputs * in);
-double proph_mod_osc_float(tProphModOsc * o, const tProphModOscWords * w, const tProphModOscInputs * in);
+double proph_mod_osc_next(tProphModOsc * o, const tProphModOscSet * s, const tProphModOscInputs * in);
 
 void proph_mod_osc_reset(tProphModOsc * o);
 
-// voices notes §49: Osc Reset - the phases and Sync's last master sample back to a note's start; the depth glides on
+// voices notes §49: Osc Reset - the phase and what Sync followed back to a note's start; the depth glides on
 void proph_mod_osc_restart(tProphModOsc * o);
 
 #endif // __PROPH_MOD_OSC_H__

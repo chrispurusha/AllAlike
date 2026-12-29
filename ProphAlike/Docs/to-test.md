@@ -1,12 +1,10 @@
 # ProphAlike to test
 
-The current implementation is temporary scaffolding and has not been validated against the instrument.
+Built, not yet checked by ear or in a host.
 
 - Banks of 64 (2026-12-18): the preset browser lists A000-A063, B000-B063, then C onward with no repeat of B in A; Bank Select 0/1 + program change 0-63 loads A/B, 64-127 does nothing
 - Open the VST3 and Audio Unit in a host; confirm each editor, audio render, note handling and saved state.
-- Confirm the hardware link and preset import/export are clearly understood as inherited placeholder code before enabling either in a real session.
-- Replace this list with checks against measured Prophecy behaviour as the engine is implemented.
-- First playable version (2026-11-21): Filter 1 (THRU/LPF/HPF/BPF/BRF, Cutoff, Resonance) by ear against the Prophecy, in Maths FIXED and FLOAT; the Amp EG's eight controls
+- First playable version (2026-11-21): Filter 1 (THRU/LPF/HPF/BPF/BRF, Cutoff, Resonance) by ear against the Prophecy; the Amp EG's eight controls
 - Tails (GLOBAL > PLUG-IN > Tails): with it On, change sound mid-note with a long release and delay/reverb - the old sound should play out under the new one with no click, and stop a few seconds after it falls silent
 - Mod wheel saved and picked up (2026-12-07, SynthLib state notes §7): a project saved with the wheel up reopens with the wheel's effect still on; moving the real wheel changes nothing until it reaches or passes that position, from above or below
 - Panel now SynthLib's synthlibPanelUi (2026-12-13): page tabs, dials in each drag mode, double-click reset, Shift fine, lists and Off/On buttons, envelope points dragged (two-parameter points too), the patch bar (Prev/Next/Load, name edit), Link's NO PORT/BUSY amber, Controls menu; editor otherwise pixel-identical; the delay Sync menu now offers all 35 values in narrow cells (was cut at 32)
@@ -20,7 +18,7 @@ The current implementation is temporary scaffolding and has not been validated a
 - Pitch section (2026-12-16, voices notes §34-§40): in a host, the bender on a program with a Step (19 presets use 1 semitone) moves in steps and an OFF one smoothly, each side to its own range; After Touch bends where a program sets it; a program with Portamento SW on glides in the same time whatever the interval, and with Fingered only between held keys
 - EG times (2026-12-16, modulators notes §8, §8a): a program with velocity-controlled times is snappier at the soft end it names; KBD TRK makes high keys shorter or longer as set
 - Effect balance and Chorus Depth modulation, resonance modulation (2026-12-16): a program using the mod wheel on a balance or resonance follows the wheel
-- LFOs ported tick for tick (2026-12-16, modulators notes §3-§6): RANDOM 1-6 now move, Delay is linear (0.92 s at 3, 30 s at 99) and holds the note-on value, Fade 51 is faster than 50, Mode OFF freezes - check by ear on a preset with a long LFO Delay and on C099 New Power Arp
+- LFOs (2026-12-16, pzLfo notes): RANDOM 1-6 now move, Delay is linear (0.92 s at 3, 30 s at 99) and holds the note-on value, Fade 51 is faster than 50, Mode OFF freezes - check by ear on a preset with a long LFO Delay and on C099 New Power Arp
 - Keys and glides (2026-12-16, voices notes §12a, §40a-§42): in a host, in Mono: Key Priority High/Low, Single and Velocity triggers on legato playing, Hold; a glide (Glide section or the program's portamento) between any two notes - none glided once a voice had played; Random Pitch on a program that sets it (76 do)
 - Brass and Reed Smooth Bending, the Reed's refitted types (taps following the pitch, filter tuning, pressure scale, the mixer's noise filter word) and the Brass's pitch trim (2026-12-16): play Reed and Brass presets with the bender and the Smooth Bending controller
 - Init Patch and a fresh instance play the instrument's Init Program: keys track at 16', pan centred (prophParams notes §22)
@@ -45,3 +43,4 @@ The current implementation is temporary scaffolding and has not been validated a
 - Scales (2026-12-22): COMMON > Scale by name; User 1 follows GLOBAL's twelve USER SCALE dials on a held note's next strike
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the ribbon and wheels, typed program numbers, WRITE; COMPARE after a rename
 - EG steps, reeds and slurred strings (2026-12-23): by ear, TenorSax1, Oboe, Air Flute and BaritoneSax from the first note after a program change and played fast; Finger Bass slurred (the second note dies away as the first); Trumpet! soft; short EG times with velocity and KBD TRK
+- Sound pass (2026-12-29): play every OSC Set, the filters at high Resonance, the Reverb and the arpeggiator's PAT 1-5 in a host; older projects reopen with their sounds

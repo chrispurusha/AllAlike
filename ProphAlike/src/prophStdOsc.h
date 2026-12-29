@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Standard oscillator (saw and pulse), in fixed point and in floating point.
+ * ProphAlike - the Standard oscillator (saw and pulse).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -20,7 +20,6 @@
 #define __PROPH_STD_OSC_H__
 
 #include <stdbool.h>
-#include <stdint.h>
 
 // The Standard oscillator's controls, in the panel's units
 typedef struct {
@@ -31,37 +30,31 @@ typedef struct {
     double waveForm;    // -99..99
 } tProphStdOscSound;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask of the wave
 typedef struct {
-    int32_t inc;        // a sample's step of the phase, a cycle being 2^32
-    int32_t edge;
-    int32_t half;       // +1/2 for SAW, -1/2 for PULSE
-    int32_t sine;       // the weights of the sine, the ramp and the two saws
-    int32_t ramp;
-    int32_t wave;
-    int32_t form;       // Wave Form, which the second saw's phase glides to
-} tProphStdOscWords;
+    double step;               // of the phase, a cycle being 2
+    double slope;              // of the saws' corners
+    double second;             // the second saw: 1/2 added, or -1/2 for a pulse
+    double saws, ramp, sine;   // levels
+    double form;               // the second saw's phase against the first
+} tProphStdOscSet;
 
-// One oscillator's running state, for both arithmetics
 typedef struct {
-    int32_t phase, form;
-    double  fphase, fform;
+    double phase, form;
 } tProphStdOsc;
 
-// notes §2: increment is the phase's step a sample with a cycle running -1..1
-tProphStdOscWords proph_std_osc_words(const tProphStdOscSound * sound, double increment);
+// increment: the phase's step a sample, a cycle running -1..1
+tProphStdOscSet proph_std_osc_set(const tProphStdOscSound * sound, double increment);
 
-// notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
-void proph_std_osc_glide(tProphStdOsc * o, const tProphStdOscWords * w);
+// notes §3: Wave Form's glide, once a sample of the engine's rate
+void proph_std_osc_glide(tProphStdOsc * o, const tProphStdOscSet * s);
 
-// notes §1: one sample, -1..1, in fixed or in floating point
-double proph_std_osc_fixed(tProphStdOsc * o, const tProphStdOscWords * w);
-double proph_std_osc_float(tProphStdOsc * o, const tProphStdOscWords * w);
+// one sample, -1..1
+double proph_std_osc_next(tProphStdOsc * o, const tProphStdOscSet * s);
 
-// the phase both arithmetics start a note from
 void proph_std_osc_reset(tProphStdOsc * o);
 
-// voices notes §49: Osc Reset - the phase alone back to a note's start; Wave Form's glide runs on
+// voices notes §49: Osc Reset - the phase alone; Wave Form's glide runs on
 void proph_std_osc_restart(tProphStdOsc * o);
 
 #endif // __PROPH_STD_OSC_H__

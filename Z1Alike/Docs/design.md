@@ -8,7 +8,7 @@ Prophecy ("the instrument" there); a section headed "The Z1's ..." is where the 
 
 ## Product shape
 
-- One instrument per plug-in instance, as for the other Alikes; the same panel, Global settings (Anti-alias, Maths,
+- One instrument per plug-in instance, as for the other Alikes; the same panel, Global settings (Anti-alias,
   Voices, Headroom, Tails) and state handling.
 - The Z1 is the reference: captures off the Z1 at 192 kHz, against renders of Z1Alike through its Audio Unit.
 - Programs are the Z1's own SysEx (patch notes). No Korg programs ship with the plug-in: a user's own dump goes in
@@ -35,7 +35,7 @@ The Comb, Cross and Sync oscillators, Brass, Reed and Pluck, the sub oscillator 
 the EGs and LFOs, the pitch section, the amp and the effects. They play with the Prophecy's laws.
 
 ### The arpeggiator (arp notes)
-The Z1's own since 2026-12-20: its 20 patterns in its 256-byte records, polyphonic, the grid, gate, swing and velocity
+The Z1's own since 2026-12-20: 20 patterns in 256-byte records laid out as its own, polyphonic (the 15 user patterns are ours, arp notes §13), the grid, gate, swing and velocity
 measured off the Z1 under MIDI clock, the rest from its manual. A program brings its arpeggiator settings.
 
 ### Not built

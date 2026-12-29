@@ -28,7 +28,6 @@
 #define WAH_DAMP        (0.977094)    // notes §5: the resonator's radius squared, at rest
 #define WAH_RES         (0.125)       // notes §5: what Resonance 0 takes from it at the sweep's top
 #define WAH_G_TOP       (0.96875)     // notes §5: the lowpass word at the sweep's top
-#define WORD_FULL       (8388608.0)   // a 24-bit word's full scale
 #define INPUT_SCALE     (1.1794)      // notes §11: the voices, their level taken out, as the distortion's and reverb's input
 
 // notes §1: a 0..99 setting as the instrument's fraction - 50 is exactly a half
@@ -38,7 +37,7 @@ static double fraction(double v) {
     return copysign((fabs(a - 50.0) < 1e-9) ? 0.5 : (a / 99.0), v);
 }
 
-// notes §1: the instrument's level law for its word tables - 32767 a step over 99, 50 exactly a half
+// notes §1: a 0..99 dial as a share, 50 exactly a half
 static double level_word(double v) {
     double a = fmin(99.0, fmax(0.0, v));
 
@@ -103,8 +102,8 @@ void proph_fx_reset(tProphFx * fx) {
     pz_reverb_reset(&fx->reverb);
 }
 
-static int32_t to_sample(double x) {
-    return (int32_t)fmin(WORD_FULL - 1.0, fmax(-WORD_FULL, round(x * WORD_FULL)));
+static double full(double x) {
+    return fmin(1.0, fmax(-1.0, x));
 }
 
 static double chorus_tap(const tProphFx * fx, double delay) {
@@ -136,7 +135,7 @@ void proph_fx_process(tProphFx * fx, const tProphFxSound * s, const float * in, 
     bool     reverb    = !s->delayOn;
     bool     distort   = (s->distBalance > 0.0) || pz_distortion_sounding(&fx->dist); // notes §9
     double   toDsp     = (s->voiceGain > 1e-9) ? (INPUT_SCALE / s->voiceGain) : 0.0;  // notes §11
-    double   fromDsp   = s->voiceGain / (INPUT_SCALE * WORD_FULL);
+    double   fromDsp   = s->voiceGain / INPUT_SCALE;
 
     pz_distortion_set(&fx->dist, &(tPzDistortionSound){.gain = s->distGain, .tone = s->distTone, .level = s->distLevel, .balance = s->distBalance});
 
@@ -154,7 +153,7 @@ void proph_fx_process(tProphFx * fx, const tProphFxSound * s, const float * in, 
         double x = in[i];
 
         if (distort) {
-            x = pz_distortion_frame(&fx->dist, to_sample(x * toDsp)) * fromDsp;   // notes §9
+            x = pz_distortion_next(&fx->dist, full(x * toDsp)) * fromDsp;   // notes §9
         }
         // notes §5
         fx->wahS                                                    += ((s->wahDown ? (1.0 - sweep) : sweep) - fx->wahS) * LFO_SMOOTH;
@@ -170,11 +169,11 @@ void proph_fx_process(tProphFx * fx, const tProphFxSound * s, const float * in, 
         x                                                            = band(fx, 1, &low, band(fx, 0, &high, x));   // notes §6
 
         if (reverb) {   // notes §10: its own dry path and pan included
-            int32_t left, right;
+            double left, right;
 
-            pz_reverb_frame(&fx->reverb, to_sample(x * toDsp), &left, &right);
-            outL[i] = (float)(left / WORD_FULL);
-            outR[i] = (float)(right / WORD_FULL);
+            pz_reverb_next(&fx->reverb, full(x * toDsp), &left, &right);
+            outL[i] = (float)left;
+            outR[i] = (float)right;
             continue;
         }
         // notes §3: two taps swung in opposite directions about the base delay

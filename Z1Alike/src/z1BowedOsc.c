@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Bowed String oscillator, in fixed point and in floating point.
+ * Z1Alike - the Bowed String oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -23,10 +23,6 @@
 #include "z1BowedOsc.h"
 
 #define LINE_MASK     (Z1_BOWED_LINE - 1)
-#define Q23           (8388608.0)
-#define Q24           (16777216.0)
-#define Q28           (268435456.0)
-#define Q30           (1073741824.0)
 #define TOP23         (8388607)
 #ifndef KNEE_SOFT
 #define KNEE_SOFT     (0.7549)                            // notes §4: the friction curve's knee with no rosin,
@@ -199,10 +195,6 @@ static double unit(int32_t m) {
     return m / 32767.0;
 }
 
-static int32_t q(double x, double scale) {
-    return (int32_t)clampd(round(x * scale), -2147483647.0, 2147483647.0);
-}
-
 static double dial(double base, double amount, int32_t mod) {   // a 0..99 dial and its modulator, as 0..1
     return clampd((base + (amount * unit(mod))) / 99.0, 0.0, 1.0);
 }
@@ -300,13 +292,8 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
         w.pb2   = a2 - band;
         w.pa1   = a1;
         w.pa2   = a2;
-        w.pb0Q  = q(clampd(w.pb0, -7.99, 7.99), Q28);
-        w.pb1Q  = q(clampd(w.pb1, -7.99, 7.99), Q28);
-        w.pb2Q  = q(clampd(w.pb2, -7.99, 7.99), Q28);
-        w.pa1Q  = q(clampd(w.pa1, -7.99, 7.99), Q28);
-        w.pa2Q  = q(clampd(w.pa2, -7.99, 7.99), Q28);
     }
-    w.allpass   = -DISP_TOP * pow(disp, DISP_POWER);
+    w.allpass = -DISP_TOP * pow(disp, DISP_POWER);
 
     // notes §5: the loop is the period; the filters' delays come off both halves
     double a       = w.lossPole;
@@ -320,187 +307,86 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
         double whole = floor(l);
 
         w.whole[h]    = (int32_t)whole;
-        w.fraction[h] = q(l - whole, Q30);
+        w.fraction[h] = l - whole;
     }
 
-    w.glide     = 1.0 - exp(-1000.0 / (GLIDE_MS * rate));
-    w.still     = 1.0 - exp(-2.0 * M_PI * STILL_HZ / rate);
-    w.keep      = STILL_KEEP;
-    w.dcPole    = exp(-2.0 * M_PI * DC_HZ / rate);
+    w.glide   = 1.0 - exp(-1000.0 / (GLIDE_MS * rate));
+    w.still   = 1.0 - exp(-2.0 * M_PI * STILL_HZ / rate);
+    w.keep    = STILL_KEEP;
+    w.dcPole  = exp(-2.0 * M_PI * DC_HZ / rate);
 
-    w.targetQ   = q(clampd(w.target, -0.99, 0.99), Q23);   // notes §8
-    w.slopeQ    = q(w.slope, Q24);
-    w.offsetQ   = q(w.offset, Q23);
-    w.kneeQ     = q(w.knee, Q23);
-    w.lossGainQ = q(w.lossGain, Q30);
-    w.lossPoleQ = q(w.lossPole, Q30);
-    w.nutGainQ  = q(w.nutGain, Q30);
-    w.allpassQ  = q(w.allpass, Q30);
-    w.glideQ    = q(w.glide, Q30);
-    w.dcPoleQ   = q(w.dcPole, Q30);
-    w.stillQ    = q(w.still, Q30);
-    w.keepQ     = q(w.keep, Q30);
     return w;
 }
 
-// ---- fixed point - notes §8 ---------------------------------------------------------------------------------------
+// ---- a sample - notes §9 ------------------------------------------------------------------------------------------
 
-static int32_t sat(int64_t x) {
-    return (x > TOP23) ? TOP23 : ((x < -TOP23) ? -TOP23 : (int32_t)x);
+static double read_line(const float * line, uint32_t at, int32_t whole, double fraction) {
+    double a = line[(at + (uint32_t)whole) & LINE_MASK];
+
+    return a + (fraction * (line[(at + (uint32_t)whole + 1u) & LINE_MASK] - a));
 }
 
-static int32_t mul30(int32_t x, int32_t c) {   // a Q23 sample times a Q30 coefficient
-    return sat(((int64_t)x * c) >> 30);
+static double friction(double dv, double slope, const tZ1BowedOscWords * w) {   // notes §4: the bow's reflection
+    double y = fabs((dv * slope) + w->offset) + w->knee;
+
+    return (y <= 1.0) ? 1.0 : pow(y, -4.0);
 }
 
-static int32_t read_line(const int32_t * line, uint32_t at, int32_t whole, int32_t fraction) {
-    int32_t a = line[(at + (uint32_t)whole) & LINE_MASK];
-    int32_t b = line[(at + (uint32_t)whole + 1u) & LINE_MASK];
+double z1_bowed_osc_next(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
+    double fromBridge = read_line(o->bridge, o->at, w->whole[0], w->fraction[0]);
+    double fromNut    = read_line(o->nut, o->at, w->whole[1], w->fraction[1]);
 
-    return sat(a + (((int64_t)(b - a) * fraction) >> 30));
-}
-
-static int32_t friction(int32_t dv, int32_t slope, const tZ1BowedOscWords * w) {   // notes §4: the bow's reflection, Q30
-    int64_t x  = (((int64_t)dv * slope) >> 24) + w->offsetQ;
-    int64_t y  = ((x < 0) ? -x : x) + w->kneeQ;
-
-    if (y <= (int64_t)Q23) {
-        return (int32_t)Q30;
-    }
-    int64_t u  = ((int64_t)1 << 53) / y;  // 1/y, Q30
-    int64_t u2 = (u * u) >> 30;
-
-    return (int32_t)((u2 * u2) >> 30);
-}
-
-double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
-    int32_t fromBridge = read_line(o->bridge, o->at, w->whole[0], w->fraction[0]);
-    int32_t fromNut    = read_line(o->nut, o->at, w->whole[1], w->fraction[1]);
-
-    o->low                    = sat(o->low + (((int64_t)(fromBridge - o->low) * ((int32_t)Q30 - w->lossPoleQ)) >> 30)); // notes §6
-    int32_t back       = o->low;
+    o->low          += (1.0 - w->lossPole) * (fromBridge - o->low);
+    double back       = o->low;
 
     if (w->dispersed) {
         for (int k = 0; k < Z1_BOWED_ALLPASSES; k++) {
-            int32_t y = sat((int64_t)mul30(fromNut, w->allpassQ) + o->apX[k] - mul30(o->apY[k], w->allpassQ));
+            double y = (w->allpass * fromNut) + o->apX[k] - (w->allpass * o->apY[k]);
 
             o->apX[k] = fromNut;
             o->apY[k] = y;
             fromNut   = y;
         }
     }
-    o->held[0]                = sat(o->held[0] + (((int64_t)(back - o->held[0]) * w->stillQ) >> 30)); // notes §6
-    o->held[1]                = sat(o->held[1] + (((int64_t)(fromNut - o->held[1]) * w->stillQ) >> 30));
+    o->held[0]      += w->still * (back - o->held[0]);
+    o->held[1]      += w->still * (fromNut - o->held[1]);
 
-    int32_t bridgeBack = -sat((int64_t)mul30(back - o->held[0], w->lossGainQ) + mul30(o->held[0], w->keepQ));
-    int32_t nutBack    = -sat((int64_t)mul30(fromNut - o->held[1], w->nutGainQ) + mul30(o->held[1], w->keepQ));
+    double bridgeBack = -((w->lossGain * (back - o->held[0])) + (w->keep * o->held[0]));
+    double nutBack    = -((w->nutGain * (fromNut - o->held[1])) + (w->keep * o->held[1]));
 
-    o->bow                    = (o->grip == 0) ? w->targetQ : sat(o->bow + (((int64_t)(w->targetQ - o->bow) * w->glideQ) >> 30));       // notes §3
+    o->bow           = (o->grip == 0.0) ? w->target : (o->bow + ((w->target - o->bow) * w->glide));   // notes §3: a note starts at the bow's speed
 
-    o->grip                   = (o->grip == 0) ? w->slopeQ : (int32_t)(o->grip + (((int64_t)(w->slopeQ - o->grip) * w->glideQ) >> 30)); // notes §4
+    o->grip          = (o->grip == 0.0) ? w->slope : (o->grip + ((w->slope - o->grip) * w->glide));
 
-    int32_t dv         = sat((int64_t)o->bow - bridgeBack - nutBack);
-    int32_t pushed     = sat(((int64_t)dv * friction(dv, o->grip, w)) >> 30);
+    double dv         = o->bow - bridgeBack - nutBack;
+    double pushed     = dv * friction(dv, o->grip, w);
 
-    o->at                     = (o->at - 1u) & LINE_MASK;
-    o->nut[o->at & LINE_MASK] = sat((int64_t)bridgeBack + pushed);
-    o->bridge[o->at]          = sat((int64_t)nutBack + pushed);
+    o->at            = (o->at - 1u) & LINE_MASK;
+    o->nut[o->at]    = (float)(bridgeBack + pushed);
+    o->bridge[o->at] = (float)(nutBack + pushed);
 
-    int32_t heard      = sat((int64_t)mul30(sat((int64_t)bridgeBack + nutBack + pushed), (int32_t)(HEARD_BOW * Q30)) + mul30(fromBridge, (int32_t)((1.0 - HEARD_BOW) * (1.0 - HEARD_LOW) * Q30)) + mul30(o->low, (int32_t)((1.0 - HEARD_BOW) * HEARD_LOW * Q30)));
-    int32_t out        = sat((int64_t)heard - o->dcX + mul30(o->dcY, w->dcPoleQ));   // notes §7
+    double heard      = (HEARD_BOW * (bridgeBack + nutBack + pushed)) + ((1.0 - HEARD_BOW) * (fromBridge + (HEARD_LOW * (o->low - fromBridge))));
+    double out        = heard - o->dcX + (w->dcPole * o->dcY);
 
-    o->dcX                    = heard;
-    o->dcY                    = out;
+    o->dcX           = heard;
+    o->dcY           = out;
 
     if (HP_ORDER > 1) {
-        int32_t y = sat((int64_t)out - o->dc2X + mul30(o->dc2Y, w->dcPoleQ));
+        double y = out - o->dc2X + (w->dcPole * o->dc2Y);
 
         o->dc2X = out;
         o->dc2Y = y;
         out     = y;
     }
 
-    if (w->peqOn) {   // notes §10
-        int32_t y = sat(((int64_t)w->pb0Q * out + (int64_t)w->pb1Q * o->px[0] + (int64_t)w->pb2Q * o->px[1] - (int64_t)w->pa1Q * o->py[0] - (int64_t)w->pa2Q * o->py[1]) >> 28);
+    if (w->peqOn) {
+        double y = (w->pb0 * out) + (w->pb1 * o->px[0]) + (w->pb2 * o->px[1]) - (w->pa1 * o->py[0]) - (w->pa2 * o->py[1]);
 
         o->px[1] = o->px[0];
         o->px[0] = out;
         o->py[1] = o->py[0];
         o->py[0] = y;
         out      = y;
-    }
-    return OUT_GAIN * out / Q23;
-}
-
-// ---- floating point - notes §9 ------------------------------------------------------------------------------------
-
-static double read_fline(const float * line, uint32_t at, int32_t whole, int32_t fraction) {
-    double a = line[(at + (uint32_t)whole) & LINE_MASK];
-
-    return a + ((fraction / Q30) * (line[(at + (uint32_t)whole + 1u) & LINE_MASK] - a));
-}
-
-static double ffriction(double dv, double slope, const tZ1BowedOscWords * w) {
-    double y = fabs((dv * slope) + w->offset) + w->knee;
-
-    return (y <= 1.0) ? 1.0 : pow(y, -4.0);
-}
-
-double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
-    double fromBridge = read_fline(o->fbridge, o->at, w->whole[0], w->fraction[0]);
-    double fromNut    = read_fline(o->fnut, o->at, w->whole[1], w->fraction[1]);
-
-    o->flow          += (1.0 - w->lossPole) * (fromBridge - o->flow);
-    double back       = o->flow;
-
-    if (w->dispersed) {
-        for (int k = 0; k < Z1_BOWED_ALLPASSES; k++) {
-            double y = (w->allpass * fromNut) + o->fapX[k] - (w->allpass * o->fapY[k]);
-
-            o->fapX[k] = fromNut;
-            o->fapY[k] = y;
-            fromNut    = y;
-        }
-    }
-    o->fheld[0]      += w->still * (back - o->fheld[0]);
-    o->fheld[1]      += w->still * (fromNut - o->fheld[1]);
-
-    double bridgeBack = -((w->lossGain * (back - o->fheld[0])) + (w->keep * o->fheld[0]));
-    double nutBack    = -((w->nutGain * (fromNut - o->fheld[1])) + (w->keep * o->fheld[1]));
-
-    o->fbow           = (o->fgrip == 0.0) ? w->target : (o->fbow + ((w->target - o->fbow) * w->glide));   // notes §3: a note starts at the bow's speed
-
-    o->fgrip          = (o->fgrip == 0.0) ? w->slope : (o->fgrip + ((w->slope - o->fgrip) * w->glide));
-
-    double dv         = o->fbow - bridgeBack - nutBack;
-    double pushed     = dv * ffriction(dv, o->fgrip, w);
-
-    o->at             = (o->at - 1u) & LINE_MASK;
-    o->fnut[o->at]    = (float)(bridgeBack + pushed);
-    o->fbridge[o->at] = (float)(nutBack + pushed);
-
-    double heard      = (HEARD_BOW * (bridgeBack + nutBack + pushed)) + ((1.0 - HEARD_BOW) * (fromBridge + (HEARD_LOW * (o->flow - fromBridge))));
-    double out        = heard - o->fdcX + (w->dcPole * o->fdcY);
-
-    o->fdcX           = heard;
-    o->fdcY           = out;
-
-    if (HP_ORDER > 1) {
-        double y = out - o->fdc2X + (w->dcPole * o->fdc2Y);
-
-        o->fdc2X = out;
-        o->fdc2Y = y;
-        out      = y;
-    }
-
-    if (w->peqOn) {
-        double y = (w->pb0 * out) + (w->pb1 * o->fpx[0]) + (w->pb2 * o->fpx[1]) - (w->pa1 * o->fpy[0]) - (w->pa2 * o->fpy[1]);
-
-        o->fpx[1] = o->fpx[0];
-        o->fpx[0] = out;
-        o->fpy[1] = o->fpy[0];
-        o->fpy[0] = y;
-        out       = y;
     }
     return OUT_GAIN * out;
 }

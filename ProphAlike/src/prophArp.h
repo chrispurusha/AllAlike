@@ -51,7 +51,7 @@ enum {
 #define PROPH_ARP_GATE_STEP        (101)
 #define PROPH_ARP_TONE_LOOP        (13)
 
-extern const uint8_t gProphArpFactory[PROPH_ARP_PATTERNS][PROPH_ARP_RECORD];
+void proph_arp_factory(uint8_t records[PROPH_ARP_PATTERNS][PROPH_ARP_RECORD]);   // notes §11: the patterns a new instance has
 
 // What the arpeggiator plays from, this block
 typedef struct {
@@ -84,6 +84,7 @@ typedef struct {
     int      step;       // user patterns: the step, and how many passes made (notes §5)
     uint32_t pass;
     uint16_t random;     // notes §6
+    uint32_t randomSeed;
     int      pendingNote[PROPH_ARP_PENDING];
     double   pendingOff[PROPH_ARP_PENDING];
     int      pendingCount;

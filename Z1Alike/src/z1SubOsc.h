@@ -14,23 +14,21 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
-
 // Notes: Docs/code-notes/z1SubOsc.md - "// notes §k" refers there.
 
 #ifndef __Z1_SUB_OSC_H__
 #define __Z1_SUB_OSC_H__
 
-#include <stdbool.h>
-
-#include "pzSubOsc.h"
+#include "../../Shared/pzSubOsc.h"
 
 typedef struct {
-    double stretch;     // notes §1: the saw's edge
-    double width;       // notes §2: the square's, in cycles
-} tZ1SubOscWords;
+    tPzSubOscSet plain;
+    double       stretch;     // notes §1: the saw's edge
+    double       width;       // notes §2: the square's, in cycles
+} tZ1SubOscSet;
 
-tZ1SubOscWords z1_sub_osc_words(const tPzSubOscWords * w, double rate);
+tZ1SubOscSet z1_sub_osc_set(const tPzSubOscSound * sound, double increment, double rate);
 // one sample, half scale at most; edge is the oscillators' edge table
-double z1_sub_osc(tPzSubOsc * o, const tPzSubOscWords * w, const tZ1SubOscWords * z, const double * edge, bool fixedPoint);
+double z1_sub_osc_next(tPzSubOsc * o, const tZ1SubOscSet * s, const double * edge);
 
 #endif // __Z1_SUB_OSC_H__

@@ -70,7 +70,7 @@ typedef struct {
 // (32767 full): inputMods[2] the input level's, harmonicsMods[band], resonanceMod
 tZ1ResonOscWords z1_reson_osc_words(const tZ1ResonOscSound * sound, double increment, double rate, const int32_t inputMods[2], const int32_t harmonicsMods[Z1_RESON_BANDS], int32_t resonanceMod);
 
-// notes §1: one sample, -1..1, in floating point in both arithmetics (notes §4)
+// notes §1: one sample, -1..1
 double z1_reson_osc_next(tZ1ResonOsc * o, const tZ1ResonOscWords * w, const tZ1ResonOscInputs * in);
 
 double z1_reson_osc_phase(const tZ1ResonOsc * o);   // the tone's phase, -1..1

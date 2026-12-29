@@ -5,11 +5,10 @@ the pitch.
 
 ## §1 The model
 `Shared/pzBrass.c` plays it (pzBrass notes): air and its noise at a lip, three sections, a bore of two delay lines that
-cross over when the length jumps, a low-pass at its far end, and a bell. There is one path, in fixed point, for FIXED
-and FLOAT alike.
+cross over when the length jumps, a low-pass at its far end, and a bell.
 
-## §2 The words
-`z1_brass_osc_words()` computes, once a sub-block, the model's `tPzBrassWords`, and the type's level (§8b). Fractions are of 2^31; a 0..99 dial is
+## §2 The settings
+`z1_brass_osc_set()` works out, once a sub-block, the model's `tPzBrassSet` and the type's level (§8b). A 0..99 dial is
 v/99, with 50 exactly a half. The model glides the length and smooths the pressure, the breath and the lip itself, so a
 step between sub-blocks is not heard.
 
@@ -20,7 +19,7 @@ type (`fraction`, a fifth-order polynomial in (key - 60) / 36, held beyond keys 
 2026-12-22 so that each type, on its own values (§8), sounds in tune at every key from 24 to 96: within 2 cents, and
 8 at worst. N itself hardly shows: any near number of periods with the same f gives the same note.
 
-The lip and bore filters are each a number of cycles a period, so 2 sin(pi M / period) is the word (§8a). The key is
+The lip and bore filters are each a number of cycles a period (§8a). The key is
 the sounding pitch, from the note's increment, so transposition moves along the curves.
 
 The length is chosen when a note starts and held while it plays. When it jumps by more than 8 % from the last note's,
@@ -50,16 +49,16 @@ The bell type picks the bell filter's output: the high-pass for the open bell, t
 type and plays the open bell.
 
 The open bell is the Z1's, measured 2026-12-18 (Tone at 0, 10, 25, 50, 75 and 99 and Resonance at 0, 25, 50, 75 and
-99 on Brass1, keys 36-84): a resonant two-pole high-pass whose frequency word is `1.07 x (Tone/99)^3` - about
+99 on Brass1, keys 36-84): a resonant two-pole high-pass whose tuning is `1.07 x (Tone/99)^3` - about
 130 Hz at Tone 25, 1.05 kHz at 50 and 3.6 kHz at 75, with 0 and 10 alike - and whose damping is
 `-0.885 x (1 - 0.96875 x Resonance/99)`, so Q runs from 1.1 at 0 to about 38 at 99, linear in 1/Q. Fitted as a
 high-pass to the takes' harmonics within 2.5 dB RMS. The law before it, 0.1 x the dial (764 Hz at the top) and a
 damping of -1 at Resonance 0, put the Z1's Brass 8-12 dB hot with its fundamental 20-30 dB too strong; with it the
 harmonic shape is within 3-4 dB RMS at every key and the level within +3 to +7 dB. Checked again 2026-12-22 on the types' own
-values, each Tone take against the Tone 50 one: the law's word is the best fit at every setting.
-The word never goes below 0.001, about where the dial has it at 10: at 0 it let the bore's offset through, and a
+values, each Tone take against the Tone 50 one: the law is the best fit at every setting.
+The tuning never goes below 0.001, about where the dial has it at 10: at 0 it let the bore's offset through, and a
 program with its Strength up then clipped one side, 5.6 dB quiet against the Z1, which plays Tone 0 and 9 alike.
-The mute keeps the earlier line from 0x02800000 to 0x0CCC0000.
+The mute keeps the earlier line from 0.02 to 0.1.
 
 ## §6 Between notes
 The bore starts empty: no breath is left standing in it while nothing plays. Notes from rest at keys 36-72 on
@@ -71,9 +70,7 @@ onto the wrong partial. So a voice that becomes a Brass is reset, and after that
 
 The bender moves only the filters' tuning; the bore's length stays on the note (it is chosen as the note starts,
 §3, and follows the unbent pitch). Smooth Bending moves the length and the filters together by `s` semitones
-(voices notes §43) while the tables stay on the unbent key: on Trumpet the filter words moved exactly by 2^(s/12).
-Against the reference under the bender and CC#16, in all three directions, the three words agree within 0.03
-semitones.
+(voices notes §43) while the curves stay on the unbent key.
 
 ## §4a The type's pressure and its key
 A type has a pressure of its own and a slope up the keyboard: `full = (pressure + slope x max(0, key - 28 - from) /
@@ -101,7 +98,7 @@ value / 99 - 1. Two further values in the template made no difference that could
 Horn2 and Reed Brass are three times as loud as the rest whatever their values: it goes with the type's number.
 
 ### Where it stands
-FIXED and FLOAT play the same path. At keys 36, 48, 60, 72 and 84 every type is within 2-6 cents of the Z1 (they were
+At keys 36, 48, 60, 72 and 84 every type is within 2-6 cents of the Z1 (they were
 up to 54 out), within 5 dB of level, 2 dB in the median, and its first sixteen harmonics are mostly within 5 dB; the lowest keys'
 fundamental, then 6-9 dB strong, is the voice's low cut (z1Voices notes §60), and above 9 kHz the top keys fall 8-18 dB short. A Reed or Brass note soon
 after another is quieter on the Z1 (reedOsc notes §11), which is not modelled. Brass2 is

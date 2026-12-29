@@ -1,6 +1,6 @@
 # prophPatch.c notes
 
-This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
+The numbered notes for the source of the same name. A section with nothing particular to this plug-in says so.
 
 ## §1 The format (2026-12-12)
 A Single is the instrument's current-program dump, exactly as it sends it:
@@ -32,19 +32,19 @@ Saving writes over the program the sound came from, and a byte changes only if i
 
 ## §5
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §6
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §7
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §8
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §9 Every program field (2026-12-15)
 

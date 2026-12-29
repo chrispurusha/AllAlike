@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the VPM oscillator, in fixed point and in floating point.
+ * ProphAlike - the VPM oscillator (variable phase modulation).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -14,14 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
-
 // Notes: Docs/code-notes/prophVpmOsc.md - "// notes §k" refers there.
 
 #ifndef __PROPH_VPM_OSC_H__
 #define __PROPH_VPM_OSC_H__
 
 #include <stdbool.h>
-#include <stdint.h>
 
 // The VPM oscillator's controls, in the panel's units (0..99 unless said)
 typedef struct {
@@ -51,34 +49,35 @@ typedef struct {
     double modulatorAmount;
 } tProphVpmOscSound;
 
-// The modulators' values this block, 15-bit signed (32767 is full) - notes §4
+// The modulators' values this block, -1..1 - notes §4
 typedef struct {
-    int32_t carrierEg, carrierSource, shapeLfo, shapeSource, pitchSource, modulatorEg, modulatorSource;
+    double carrierEg, carrierSource, shapeLfo, shapeSource, pitchSource, modulatorEg, modulatorSource;
 } tProphVpmOscMods;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask of the pair
 typedef struct {
-    int32_t carrierInc, modulatorInc;   // a cycle being 2^32
-    int32_t carrierLevel, modulatorLevel, shape, feedback;
-    int     carrierWave, modulatorWave;
-} tProphVpmOscWords;
+    double carrierStep, modulatorStep;   // a cycle being 2
+    double carrierLevel, modulatorLevel, feedback;
+    double folds;                        // how many times the carrier's phase runs through its wave
+    int    carrierWave, modulatorWave;
+} tProphVpmOscSet;
 
 typedef struct {
-    int32_t carrierPhase, modulatorPhase, carrierLevel, modulatorLevel, shape, out;
-    double  fcarrierPhase, fmodulatorPhase, fcarrierLevel, fmodulatorLevel, fshape, fout;
-    bool    started;
+    double carrier, modulator;                    // phases
+    double carrierLevel, modulatorLevel, folds;   // as they glide
+    double out;
+    bool   started;
 } tProphVpmOsc;
 
-// notes §2: increment is the carrier's step a sample with a cycle running -1..1, note its pitch as a MIDI note
-tProphVpmOscWords proph_vpm_osc_words(const tProphVpmOscSound * sound, double increment, double note, const tProphVpmOscMods * mods);
+// increment: the carrier's step a sample, a cycle running -1..1; note: its pitch as a MIDI note
+tProphVpmOscSet proph_vpm_osc_set(const tProphVpmOscSound * sound, double increment, double note, const tProphVpmOscMods * mods);
 
 // notes §1: one sample, -1..1; other is the other oscillator's latest sample, for modulator wave 4
-double proph_vpm_osc_fixed(tProphVpmOsc * o, const tProphVpmOscWords * w, double other);
-double proph_vpm_osc_float(tProphVpmOsc * o, const tProphVpmOscWords * w, double other);
+double proph_vpm_osc_next(tProphVpmOsc * o, const tProphVpmOscSet * s, double other);
 
 void proph_vpm_osc_reset(tProphVpmOsc * o);
 
-// voices notes §49: Osc Reset - both phases and the feedback's last sample back to a note's start; the levels glide on
+// voices notes §49: Osc Reset - both phases and the feedback back to a note's start; the levels glide on
 void proph_vpm_osc_restart(tProphVpmOsc * o);
 
 #endif // __PROPH_VPM_OSC_H__

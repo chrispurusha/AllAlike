@@ -18,7 +18,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
-| Z1Alike | Work in progress, incomplete and approximate (may never be exact without the instrument's own design): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
+| Z1Alike | Work in progress, incomplete and approximate (may never be exact): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
 | PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument | One program per instance |
 | TempestAlike | Early (2026-12-29): the whole voice, sequencer and output effects play, compared with a Tempest; stand-in samples of our own, or the user's files; needs testing in hosts, and on Windows and Linux | One sound per instance |
@@ -323,14 +323,13 @@ switch. Tried in Ableton Live (owner, 2026-11-22); the checks still to do are in
 
 ## ProphAlike
 
-An instrument inspired by the Korg Prophecy, its programs read and played. **Built** (2026-12-15 to 21): Filter 1 in all
-its types, exact against the instrument in fixed point and to -95 dB in floating point; Filter 2, the filter routing and both
-amps; every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer with its
+An instrument inspired by the Korg Prophecy, its programs read and played. **Built** (2026-12-15 to 21): both filters, their
+routing and both amps; every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer with its
 wave shapers, noise and feedback; EG 1-4, LFO 1-4, the Amp and Pitch EGs; the pitch section (bender, After Touch bend,
 offsets, scales, portamento); the effects; the arpeggiator; controllers read from the host; Add Banks.
 
-**2026-12-22**: over 450 programs the level is 1.1 dB, the spectrum 2.3 dB and the envelope 2.1 dB from the reference on
-average. Brass on the instrument's own laws, plucked strings at their exact lengths, its noise, wah level, LFOs that
+**2026-12-22**: over 450 programs the level is 1.1 dB, the spectrum 2.3 dB and the envelope 2.1 dB from the instrument on
+average. Brass and plucked strings, the noise, wah level, LFOs that
 start with a program's first note; bender and portamento move the filters; the five performance knobs (CC#19-23) with
 their four pages; chords and program changes without drop-outs or ticks.
 

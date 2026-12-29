@@ -1,130 +1,59 @@
-# prophReedOsc - notes
+# prophReedOsc.c / .h notes
 
-The Reed oscillator (OSC Set 11, OSC 1), in fixed point and in floating point. Built 2026-12-15 for A001
-"Airworks" and checked against the instrument. The reed and the bell are `Shared/pzReed.c` (pzReed notes); the bore, the
-controls and the types are here.
+The Reed oscillator (OSC Set 11, OSC 1): the shared reed (pzReed notes) on this instrument's bore, with its types and controls,
+fitted to a Prophecy.
 
 ## §1 The structure
+The reed blows into one delay line, read at two places: at the hole, part of whose difference crosses back to the
+reed, and at the bell, which sends its share back through a low-pass. It runs at the host's rate with Anti-alias on or off.
 
-A waveguide reed:
-
-- the breath: the pressure word, smoothed toward its target by 1/128 a sample, plus noise from the oscillator's
-  own generator scaled by the smoothed pressure (§2 Noise);
-- the pressure difference: the wave returning from the bore plus the breath;
-- a state-variable filter on that difference, tuned to the note (§2 Filter); its high-pass output, times the
-  smoothed reed word and offset, sets the reed's opening `x`;
-- the reed's two regions: below a threshold the opening is `x + curve (1/2 + x/2)`; above it `1 + 16 (top + slope (x - knee))`,
-  saturated;
-- the output: the opening times the pressure difference, a 24-bit sample, written into ONE delay line;
-- two fractional taps of that line (linear interpolation): the first returns to a scattering junction
-  (coefficient `junction`), the second passes a one-pole low-pass and the bell's reflection back into the junction.
-  One line is right for this instrument (checked 2026-12-22).
-
-## §2 The words
-
-`v` is a dial 0..99 and `t(v) = v x 32767 / 99`, 50 being exactly 0x4000.
-
-| Word | Law |
-|---|---|
-| Noise | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
-| Filter | `2 sin(pi f x tune / 48000)`, `f` the pitch with its modulation, `tune` per instrument type (§4) |
-| Noise low-pass | the mixer's Noise filter word (voices notes §32), the same coefficient |
-| Taps | `k x (samples a period) + b`, whole and fraction, k and b per instrument type (§4) |
-
-The taps were fitted per type against the instrument at keys 48, 60 and 72 with every pitch modulation
-off: exact for ten types, within 0.03 samples for types 1, 8 and 9. An earlier fit taken from programs that
-moved their pitch was 1-2 % out. The noise low-pass was a straight line in the key fitted on one program; it
-is the mixer's own word.
+## §2 The settings
+`proph_reed_osc_set()` works out what the reed is asked for. The noise is up to 2 % of the pressure. The reed's own resonance is
+tuned to the note's pitch, moved by all its modulation, times a ratio by type, and stands a little lower as it rises on types 0 and 1.
 
 ## §3 Pressure and reed modulation
-
-Pressure `= P(type) x clamp(EG x A / 99 + LFO x Li / 99 + Source x Si / 99, 0, 1)`, where `A` is the EG
-Intensity moved by its own modulator, `clamp(EG Int + EG Mod Int x mod, 0, 99)`, and `P(type)` the type's full
-pressure (§4): 0x7ADCF5B8 for type 10, from 0.36 (type 4) to 1.04 (type 11) of that for the others. Checked at EG
-intensities 25, 51, 75 and 99 (exact), with the modulations at their ends, with the EG Intensity's modulator at
-both ends (additive), at velocities 127, 100 and 64 (no effect of its own), and with the sum over 1 (clamped
-before the scale).
-
-Reed `= the type's word + R(type) x f(Reed Mod Int) x source` (§3a). Each modulator is one of
-the Prophecy's mod sources; the Pressure EG selector is a source number (0 Off, 1-4 EG1-EG4, 5 P.EG), checked one
-value at a time against the instrument.
+The pressure is the EG, the LFO and the source, each times its intensity, held to 0..1 and then scaled by the type's full
+pressure. The EG's intensity is itself moved by a source. The Pressure EG selector is a source number (0 Off, 1-4
+EG1-EG4, 5 Pitch EG).
 
 ### §3a The reed modulation's scale
+How far the reed moves at full intensity and a full source is the type's own (`reedMod`).
 
-`R(type)`, the reed word's move at full intensity and a full source, is the type's own: 0.39394, 0.35352, 0.35854,
-0.20198, 0.49996, 0.49996, 0.25252, 0.63632, 0.13130, 0.20198, 0.19190, 0.14136 and 0.79794 for types 0 to 12 (very
-nearly n/99 for whole or half n: 39, 35, 35.5, 20, 49.5...). One constant, 0.1715, stood in for all of them before
-2026-12-16, so types far from type 10 had a fraction or a multiple of their reed movement. `f(i)` is `i / 99`, both
-signs, for every intensity checked (1, 2, 5, 10 ... 98, 99) except 50, which gives exactly one half where 49 and 51 sit
-on `i / 99`.
-
-### §3b The full pressure follows the key (2026-12-17)
-
-The key is the whole one OSC 1 is set to sound: the key played through the Pitch Slope, with Octave, Semi Tone and Fine
-Tune added and rounded. A glide does not count, and the new key's value is there at once (2026-12-23; the key played alone
-put type 4 an octave down 5.5 % low, enough to change how it speaks).
-
-On types 1, 3, 4, 5, 10 and 12 the full pressure is scaled by that key. An octave below and above middle C:
-1.028 / 0.972 (type 1), 0.974 / 1.026 (3), 1.054 / 0.945 (4), 0.936 / 1.064 (5), 1.042 / 0.944 (10) and 1.018 / 0.976
-(12); exactly 1 on the others. Read at keys 48, 60 and 72 over the whole range of pressure, which it scales as a plain
-multiplier. The line (types 10 and 12: a parabola) through the three is taken out to three octaves either way.
+### §3b The full pressure follows the key
+On types 1, 3, 4, 5, 10 and 12 the full pressure leans with the key: a few per cent an octave either way, along a line or a slight
+curve, up to three octaves from middle C. The key is the whole one OSC 1 is set to sound: the key played
+through the Pitch Slope, with Octave, Semi Tone and Fine Tune added and rounded. A glide does not count.
 
 ## §4 The instrument types
+`kTypes`: what the reed is made of, its full pressure, its tuning, and where the hole and the bell are, in periods of the
+note and samples. Its settings are the instrument's, to about a hundredth, as a type is a choice on the panel and nothing else would
+sound like it.
 
-Each of the 13 types has its own words (junction, filter damping, reed offset and gain, the two regions, the
-low-pass and the reflection), its own two tap laws, the filter's tuning and the full pressure. They were taken with the
-pressure modulation off. The filter's `tune` is the ratio of its word to `2 sin(pi f / 48000)` at the nominal pitch, constant
-across keys: 0.84 (type 11) to 1.03 (type 2), so on types 6, 7, 9 and 11 the filter sits 2.5-3 semitones below the note. The
-full pressure is with a Pressure EG at 99 and Intensity 50, against type 10's.
-
-## §5 The taps follow the note
-
-The instrument moves the taps every few milliseconds with the note's own pitch: its key, transposition and
-glide. Neither the bender, the pitch LFO nor the pitch modulation source moves them; on Airworks a Pitch EG swinging
-the filter word by 19 semitones left the taps where they were. They move only the filter word. On AltoSax's onset
-the taps and the filter moved together by half a semitone and settled together, which a glide fits; that case is
-not settled.
-
-Airworks's taps and filter both sit 0.05 semitones above the law of §4. Copying AltoSax's settings into it a block at a
-time moves that by about 0.01 per block (its LFO and EG block, its Reed block) and no single setting does it; not
-followed further.
+## §5 The hole and the bell follow the note
+They move with the note's own pitch: its key, transposition and glide. Neither the bender, the pitch LFO, the Pitch EG
+nor the pitch modulation moves them; those move only the reed's resonance.
 
 ## §6 The noise
-
-The breath's own noise: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
-oscillator's.
-
-## §7 Floating point
-
-The same structure in doubles, each stage clipped to -1..1 where the fixed point saturates. Over a second of A001's
-reed it stays within 0.00024 RMS of the fixed point.
+The voice's Noise low-pass serves the breath too.
 
 ## §8 Smooth Bending
+Moves the hole and the bell as well as the reed, by `s` semitones (voices notes §43). The bender alone reaches only
+the reed (§5), so Smooth Bending is what lets a Reed bend without the breath breaking.
 
-Smooth Bending moves the taps as well as the filter, by `s` semitones: the bender reaches only the filter (§5), so
-Smooth Bending is what lets a Reed bend without the breath breaking. `s` is in voices notes §43. Against the
-instrument on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
-1, 2, 6 and 12, the sounding pitch agrees within 0.02 semitones (0.08 at the bender's extremes).
+## §9 The settings land every 195 samples
+The instrument moves the Reed's controls about every 4 ms and holds them between. The voice does the same: it works them out as the
+note starts and then every 195 samples.
 
-## §9 The words land every 195 samples
+This decides how the reed plays, not just when. A fast attack of the pressure lands in one step, which kicks a strongly blown type such
+as 10 into its full, bright oscillation. The same attack followed every 32 samples settles the same reed into a weak, nearly
+sine oscillation, 15 dB short in its upper harmonics.
 
-The instrument moves the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
-samples, as it does the filter cutoff (voices notes §23), and holds each until the next. The voice does the same:
-it works the words out as the note starts and then every 195 samples, and holds them between.
+## §10 The breath and the reed bend the bore
 
-This decides the reed's regime, not just its timing. A fast pressure attack lands in one step, which the
-smoothing rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
-The same attack followed every 32 samples is a ramp over 2 ms, which settles the same reed into a weak, nearly sine
-oscillation 15 dB short in its upper harmonics - the "dark Airworks" that the words themselves never explained. Shown by
-driving the FIXED reed with the instrument's own steps (exact, 0.1 dB) and then with only the pressure replaced by the
-ramp (the dark result).
-
-## §10 The breath and the reed bend the bore (2026-12-17)
-
-A blown reed's pitch moves with the breath, and the instrument adds that by hand: each type has a rule giving an offset
-in whole 256ths of a semitone from the pressure (`p`, 0..1 before the type's scale), the reed's modulation (`r`,
-intensity times source) and, on four types, the key (`k`, semitones above middle C). It moves both taps and the filter
-word together. Without it the factory Reeds sat up to 32 cents off.
+A blown reed's pitch moves with the breath, and each type has a rule for it, an offset
+in 256ths of a semitone from the pressure (`p`, 0..1 before the type's scale), the reed's modulation (`r`,
+intensity times source) and, on four types, the key (`k`, semitones above middle C). It moves the hole, the
+bell and the reed together.
 
 | Type | Offset, 1/256 semitone |
 |---|---|
@@ -141,14 +70,11 @@ word together. Without it the factory Reeds sat up to 32 cents off.
 | 10 | `-26 + 26.7 p + 10.4 p^2 + 25.8 r` |
 | 11, 12 | 0 |
 
-Read by holding a note with the pressure and the reed on two controllers and stepping each through its range, for every
-type at keys 48, 60 and 72. Every point is within the rounding of one step except type 1 (1.3 steps) and type 4 (3.5
-steps, 1.4 cents). Negative reed modulation wraps in the instrument on some types (below about -0.4 type 0 reads as if
-2 were added); no factory program uses it and it is not reproduced.
+No factory program uses a negative reed modulation, and what the instrument does with one is not reproduced.
 
 ## §11 Between notes (2026-12-23)
 The bore never stops. A program load leaves its pressure at one half and the reed plays on it, so the reed is already sounding, behind
-a closed amp, when the first key comes; the key's pressure takes that vibration over. After a note the bore keeps the last words it had:
+a closed amp, when the first key comes; the key's pressure takes that vibration over. After a note the bore keeps the last settings it had:
 most programs let the pressure fall away, but one whose pressure no EG closes (Airworks) blows on.
 
 The rest is the same for every voice, so there is one (`tProphReedRest`), run for 8192 frames at key 69 ahead of the first note as the

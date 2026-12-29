@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Standard oscillator (saw and pulse), in fixed point and in floating point.
+ * Z1Alike - the Standard oscillator (saw and pulse).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -33,38 +33,25 @@ typedef struct {
     double waveForm;    // -99..99
 } tZ1StdOscSound;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t inc;        // a sample's step of the phase, a cycle being 2^32
-    int32_t edge;
-    int32_t half;       // +1/2 for SAW, -1/2 for PULSE
-    int32_t sine;       // the weights of the sine, the ramp and the two saws
-    int32_t ramp;
-    int32_t wave;
-    int32_t doubled;   // a pulse: the wave products doubled, notes §8
-    int32_t form;      // Wave Form, which the second saw's phase glides to
-    int32_t sineLevel; // notes §6: the Sine Level, at four times the ramp's sine
-    int32_t shift;     // notes §7: the sine's phase against the saw's, a cycle being 2^32
-} tZ1StdOscWords;
+    double step;       // of the phase a sample, a cycle being 2
+    double slope;      // notes §13: how steeply a saw's corner falls
+    double second;     // the second saw's weight: 1/2 for SAW, -1/2 for PULSE
+    double saws, ramp, sine;
+    double form;       // Wave Form, which the second saw's phase glides to
+    double shift;      // notes §7: the triangle's and the sine's phase against the saws'
+} tZ1StdOscSet;
 
-// One oscillator's running state, for both arithmetics
 typedef struct {
-    int32_t phase, form;
-    double  fphase, fform;
+    double phase, form;
 } tZ1StdOsc;
 
 // notes §2: increment is the phase's step a sample with a cycle running -1..1
-tZ1StdOscWords z1_std_osc_words(const tZ1StdOscSound * sound, double increment);
-
-// notes §1: Wave Form's glide, once an instrument sample, for both arithmetics
-void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscWords * w);
-
-// notes §1: one sample, -1..1, in fixed or in floating point
-double z1_std_osc_fixed(tZ1StdOsc * o, const tZ1StdOscWords * w);
-double z1_std_osc_float(tZ1StdOsc * o, const tZ1StdOscWords * w);
-
-// the phase both arithmetics start a note from
+tZ1StdOscSet z1_std_osc_set(const tZ1StdOscSound * sound, double increment);
+void z1_std_osc_glide(tZ1StdOsc * o, const tZ1StdOscSet * s);   // Wave Form's, once an engine sample
+double z1_std_osc_next(tZ1StdOsc * o, const tZ1StdOscSet * s);  // notes §1: one sample, -1..1
 void z1_std_osc_reset(tZ1StdOsc * o);
-void z1_std_osc_restart(tZ1StdOsc * o);   // voices notes §70: Osc Reset - the phase alone; the form glides on
+void z1_std_osc_restart(tZ1StdOsc * o);                         // voices notes §70: Osc Reset - the phase alone
 
 #endif // __Z1_STD_OSC_H__

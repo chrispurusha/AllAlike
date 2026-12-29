@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the program's Reverb.
+ * AllAlike - the reverb ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -14,16 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
+
 // Notes: Docs/code-notes/pzReverb.md - "// notes §k" refers there.
 
 #ifndef __PZ_REVERB_H__
 #define __PZ_REVERB_H__
 
 #include <stdint.h>
-#include "pzFixed.h"
 
 #define PZ_REVERB_COMBS            (4)
-#define PZ_REVERB_PRE_DELAY_MAX    (9600u)   // samples: 200 ms
+#define PZ_REVERB_PRE_DELAY_MAX    (9600)     // samples: 200 ms
 
 // Line sizes, powers of two past the longest delay each holds
 #define PZ_REVERB_PRE_LINE         (16384u)
@@ -40,33 +40,29 @@ typedef struct {
 } tPzReverbSound;
 
 typedef struct {
-    int32_t line[PZ_REVERB_ALLPASS_LINE];
+    float line[PZ_REVERB_ALLPASS_LINE];
 } tPzReverbAllpass;
 
 typedef struct {
-    int32_t line[PZ_REVERB_COMB_LINE];
-    int32_t feedback;
-    int32_t dampIn, dampKeep;   // notes §6: the damping lowpass, 1 - d and d
-    int32_t damped;             // its last output
-    int32_t residue;            // notes §2: what the line's 16 bits left over
+    float  line[PZ_REVERB_COMB_LINE];
+    double feedback, damp;                   // notes §4
+    double damped;
 } tPzReverbComb;
 
 typedef struct {
-    uint32_t         now;       // the frame count every line is written at
+    uint32_t         now;                    // the frame count every line is written at
     uint32_t         preDelay;
-    int32_t          inputLast, blocked;
-    int32_t          preResidue;
-    int32_t          preLine[PZ_REVERB_PRE_LINE];
-    tPzReverbAllpass input[2];
+    double           lastIn, blocked;
+    float            preLine[PZ_REVERB_PRE_LINE];
+    tPzReverbAllpass spread[2];              // before the combs
     tPzReverbComb    comb[PZ_REVERB_COMBS];
-    tPzReverbAllpass output[2]; // left, right
-    tPzGlide         balance;
-    tPzGlide         pan[2];
+    tPzReverbAllpass side[2];                // after them: left, right
+    double           toBalance, balance;     // where a control is going, and where it has got to
+    double           toGain[2], gain[2];
 } tPzReverb;
 
 void pz_reverb_reset(tPzReverb * r);
 void pz_reverb_set(tPzReverb * r, const tPzReverbSound * s);
-// One 24-bit sample at 48 kHz, to left and right
-void pz_reverb_frame(tPzReverb * r, int32_t in, int32_t * left, int32_t * right);
+void pz_reverb_next(tPzReverb * r, double x, double * left, double * right);   // one sample at 48 kHz, -1..1
 
 #endif // __PZ_REVERB_H__

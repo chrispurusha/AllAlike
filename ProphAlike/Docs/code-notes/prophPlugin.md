@@ -1,22 +1,22 @@
 # prophPlugin.c notes
 
-This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
+The numbered notes for the source of the same name. A section with nothing particular to this plug-in says so.
 
 ## §2
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §3
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §4
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §5
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §6
 
@@ -27,15 +27,15 @@ made Next visibly slow (2026-12-21, as Z1Alike, Nl3Alike, Sn2Alike and TiAlike s
 
 ## §7
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §12
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §13
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §14
 
@@ -43,7 +43,7 @@ The link to the instrument: the changed sound goes whole, at most every 0.5 s. R
 
 ## §15
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 A change of sound clears the effects and the old notes at the top of the block, before its own notes are played
 (2026-12-22): done while rendering, it silenced a note arriving in the same block as the program change.
@@ -53,7 +53,7 @@ A state the host restores is a new sound too, and clears them the same way (2026
 
 ## §16
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
 in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib
@@ -63,7 +63,7 @@ a host's full scale.
 
 ## §17
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §18 Tails (2026-12-03)
 Global, On by default; Off is the instrument's behaviour (§15: a new sound starts with empty effects and the old
@@ -159,7 +159,7 @@ start of its next block, on the plug-in's own voices.
 ## §28 Settings turned while it plays (2026-12-23)
 
 A host may set a parameter from a thread of its own while the audio thread renders; an Audio Unit's window does. Most
-only store a value the next block reads. The Voice Limit, Arithmetic and Anti-alias rearrange the voices themselves, and
+only store a value the next block reads. The Voice Limit and Anti-alias rearrange the voices themselves, and
 doing that under a block being rendered could crash it. `proph_set_param()` leaves a mark in `edits`, and `take_edits()` does
 the work at the start of the next block.
 
@@ -176,3 +176,7 @@ true in it, so notes reach only the instrument.
 ## §31 Projects saved before a list changed
 The host's part of a project holds each choice as a fraction of its list. Scale Type had sixteen places up to 1.1.1 and has
 eleven now, so a state with no knob positions (§26, from the same time) has it put back on the scale it was saved on.
+
+## §32 The Maths parameter
+Once chose between two versions of the engine. It stays, unused and off the panel, so that parameter numbers, saved projects and
+states read as before.

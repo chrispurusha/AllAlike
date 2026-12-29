@@ -1,48 +1,22 @@
-# prophModOsc.c / .h
+# prophModOsc.c / .h notes
 
-The MOD oscillator: OSC 2 whenever the OSC Set puts MOD in slot 2 (Sets 4, 7 and 9: Std+MOD, Comb+MOD, VPM+MOD) -
-it is never in slot 1. The fixed-point path matches the instrument; the floating-point path is
-the same algebra in doubles.
+The MOD oscillator, OSC 2 whenever the OSC Set puts it there: Ring, Cross or Sync against another signal. Its laws are fitted to a
+Prophecy.
 
 ## §1 The three types
+- **Ring:** the input times a carrier, the product then rounded as a round sine is (pzParts notes §1), which adds a few
+  harmonics of its own.
+- **Cross:** the input times the depth is added to the carrier's step: linear frequency modulation. The depth glides.
+- **Sync:** the slave's phase starts again whenever the master rises through zero. Its start is eased in by how far the master had
+  been below zero, and its end by how far the phase is from the jump, so a restart does not click. The Saw takes both;
+  the Triangle only the start.
+A carrier is a round sine, a saw or a square.
 
-All three types run every sample; Modulation Type picks which is heard.
-
-- **Ring:** a carrier phase steps at the oscillator's pitch; the carrier is that phase (Saw), `4p(1 - |p|)` (Sin) or
-  that times 16, saturated (Squ). It is multiplied by the input, and the product `r` is shaped `4r(1 - |r|)`.
-- **Cross:** linear FM. The carrier's phase steps by the pitch plus the input times the depth; the depth glides
-  1/128 of the way to its word a sample. Carriers as for Ring.
-- **Sync:** the slave's phase steps at the pitch and restarts at zero when the master crosses zero upward. Two
-  softeners keep the restart from clicking: an edge factor `1 - (1 - min(1, 256 e |m|))^4` from the master's last
-  sample `m`, which scales the phase, and a fade `1 - (1 - min(1, 256 f (1 - |p|)))^4` near the ends of the phase.
-  Saw is the scaled phase times the fade, halved; Tri is a half less the scaled phase's size.
-
-Checked against the instrument on three traces of 594 samples (one per type), every word of state exact; the C
-fixed point equals that, sample for sample, over 216,000 samples covering every type, input, carrier and wave.
-
-## §2 The words
-
-- Step: the oscillator's own pitch, as every other model's.
-- Cross Modulation Depth: the 15-bit dial word, its EG and source added before the law as everywhere (vpmOsc §4).
-- Sync's edge word is `7724 t` and its fade word `k t`, `t` Sync Modulator Shape's 15-bit value (0 acts as 1) and
-  `k = floor(((128.125 - pitch) / 8)^4)`, the pitch as a MIDI note: the fade narrows as the pitch rises and is gone
-  above note 128. The instrument computes `k` from its own pitch value; from the step this law is within 0.5%, and
-  off by one or two at the very top.
-
-## §3 The glide
-
-Only the Cross depth glides, 1/128 of the way a sample. The fixed point floors at every step, so it settles a few
-parts in a million below its word; the floating point settles on it.
+## §2 The controls
+Modulator Shape scales both easings. The end's also narrows with the pitch, to the fourth power of the octaves below about key 128. Shape 0
+plays as 1. Cross Modulation Depth takes an EG and a source, each times its intensity.
 
 ## §4 Inputs
-
-Input Select: OSC 1's sample of the same frame, the feedback bus, or the noise. Sync with a
-Standard OSC 1 follows its phase rather than its sample, so the slave restarts once per OSC 1 cycle whatever the wave;
-with a VPM or Comb OSC 1 it follows the sample itself (checked for both, 2026-12-17), so a deeply
-modulated VPM restarts the slave many times a cycle. With F.B. or Noise it follows that signal's upward zero crossings. The instrument's feedback bus comes from its mixer, which ProphAlike
-does not have yet: F.B. is the voice's last filtered sample, the nearest it has.
-
-## §5 Floating point
-
-Within -40 dB of the fixed point everywhere but Cross into a Saw carrier (-24 to -29 dB): the depth's settling
-difference (§3) moves the phase by a few thousandths, and the Saw's edges land a fraction of a sample apart.
+OSC 1's sample of the same frame, the feedback or the noise. Against a Standard OSC 1 the Sync follows its phase, so
+the slave restarts once a cycle whatever the wave; against any other model, the feedback or the noise it follows the signal
+itself, so a deeply modulated VPM restarts it many times a cycle. The feedback is the voice's last filtered sample.

@@ -360,21 +360,19 @@ static const tProphControl kAmp[]         = {
 };
 static const char *const   kPolyModes[]   = {"Poly", "Mono"};
 static const char *const   kEnvTriggers[] = {"Retrigger", "Legato"};
-static const char *const   kArithmetic[]  = {"FLOAT", "FIXED"};
 static const char *const   kAntiAlias[]   = {"OFF", "ON"};
 static const char *const   kHeadroom[]    = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"}; // SynthLib synthlibHeadroom.h notes §1
 static const char *const   kSameNote[]    = {"STACK", "PIANO"};
 static const char *const   kAmpStart[]    = {"ZERO", "CURRENT"};                                                         // voices notes §47
 static const tProphControl kVoices[]      = {
-    {kProphParamMasterTune,   "Tune",       eSynthLibControlDial,                     40, 420.0, 1.0, NULL, NULL,        {0, 0, 0}},
-    {kProphParamVoiceLimit,   "Voices",     eSynthLibControlDial,   PROPH_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,        {0, 0, 0}}, // ../Docs/panel-layout.md
-    {kProphParamSameNote,     "Same Note",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kSameNote,   {0, 0, 0}},
-    {kProphParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
-    {kProphParamArithmetic,   "Maths",      eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
-    {kProphParamHeadroom,     "Headroom",   eSynthLibControlDial,                      7,   0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
-    {kProphParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}}, // voices notes §49
-    {kProphParamTails,        "Tails",      eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
-    {kProphParamAmpStartFrom, "Amp Start",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAmpStart,   {0, 0, 0}},
+    {kProphParamMasterTune,   "Tune",       eSynthLibControlDial,                     40, 420.0, 1.0, NULL, NULL,       {0, 0, 0}},
+    {kProphParamVoiceLimit,   "Voices",     eSynthLibControlDial,   PROPH_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,       {0, 0, 0}},  // ../Docs/panel-layout.md
+    {kProphParamSameNote,     "Same Note",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kSameNote,  {0, 0, 0}},
+    {kProphParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},
+    {kProphParamHeadroom,     "Headroom",   eSynthLibControlDial,                      7,   0.0, 1.0, NULL, kHeadroom,  {0, 0, 0}},
+    {kProphParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},  // voices notes §49
+    {kProphParamTails,        "Tails",      eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},
+    {kProphParamAmpStartFrom, "Amp Start",  eSynthLibControlChoice,                    1,   0.0, 1.0, NULL, kAmpStart,  {0, 0, 0}},
 };
 static const tProphControl kUserScale[]   = { // voices notes §39
     {kProphParamUserScale0 + 0,  "C",  eSynthLibControlDial, 200, -100.0, 1.0, NULL, NULL, {0, 0, 0}},

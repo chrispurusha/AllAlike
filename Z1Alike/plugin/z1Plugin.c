@@ -211,7 +211,6 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     t->tailVoices  = &t->voiceSets[1];
     z1_voices_init(t->voices);
     z1_voices_set_clean(t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
-    z1_voices_set_fixed(t->voices, t->values[kZ1ParamArithmetic] >= 0.5);
     pz_effects_reset(&t->effects);
     t->fx          = &t->fxSets[0];
     t->tailFxState = &t->fxSets[1];
@@ -225,7 +224,7 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
     synthlib_tap_init(&t->tapVoices, Z1_ENGINE_HZ);
     synthlib_tap_init(&t->tapOutput, t->hostRate);
     z1_voices_set_limit(t->voices, voice_limit(t));
-    memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
+    z1_arp_factory(t->arpPatterns);
     z1_arp_reset(&t->arp, 0.0);
     arp_refresh(t, false);
 #ifndef SYNTHLIB_NO_EDITOR
@@ -309,7 +308,7 @@ static void z1_set_state(void * inst, const void * data, size_t len) {
     if (len >= STATE_WITH_ARP) {
         memcpy(t->arpPatterns, d, sizeof(t->arpPatterns));
     } else {
-        memcpy(t->arpPatterns, gZ1ArpFactory, sizeof(t->arpPatterns));
+        z1_arp_factory(t->arpPatterns);
     }
 #ifdef SYNTHLIB_NO_EDITOR
     t->values[kZ1ParamArpStep]          = 0.0; // the step being edited is not saved, and the MPC restores over a playing copy
@@ -1657,9 +1656,8 @@ static void take_new_sound(tZ1Plugin * t, const tZ1Sound * sound) {
 }
 
 // notes §29
-#define EDIT_LIMIT         (1u)
-#define EDIT_ARITHMETIC    (2u)
-#define EDIT_CLEAN         (4u)
+#define EDIT_LIMIT    (1u)
+#define EDIT_CLEAN    (4u)
 
 static void take_edits(tZ1Plugin * t) {
     uint32_t edits = atomic_exchange(&t->edits, 0u);
@@ -1670,10 +1668,6 @@ static void take_edits(tZ1Plugin * t) {
 
     if ((edits & EDIT_CLEAN) != 0u) {
         z1_voices_set_clean(t->voices, t->values[kZ1ParamAntiAlias] >= 0.5);   // voices notes §17
-    }
-
-    if ((edits & EDIT_ARITHMETIC) != 0u) {
-        z1_voices_set_fixed(t->voices, t->values[kZ1ParamArithmetic] >= 0.5);   // filter notes §8
     }
 }
 
@@ -1803,8 +1797,6 @@ static void z1_set_param(void * inst, uint32_t id, double normalized) {
         }
     } else if (id == kZ1ParamAntiAlias) {
         atomic_fetch_or(&t->edits, EDIT_CLEAN);
-    } else if (id == kZ1ParamArithmetic) {
-        atomic_fetch_or(&t->edits, EDIT_ARITHMETIC);
     } else if (id == kZ1ParamVoiceLimit) {
         atomic_fetch_or(&t->edits, EDIT_LIMIT);
     } else if ((id == kZ1ParamArpPattern) || (id == kZ1ParamArpStep)) {

@@ -2,68 +2,26 @@
 
 The Comb Filter oscillator: OSC 1 whenever the OSC Set puts a Comb in slot 1 (Sets 5-7: Comb+Comb, Comb+VPM,
 Comb+MOD), OSC 2 whenever it puts one in slot 2 (Sets 2 and 5: Std+Comb, Comb+Comb). Written 2026-12-15 on the
-Prophecy's Comb; since 2026-12-17 it is the Z1's, which has its own controls (z1Params §26). The delay structure
-(§1, §3) is the Prophecy's; the Z1's laws on top of it (§11-§15) were measured on a Z1, its outputs
-against settings swept one at a time, so they are fits. The floating-point half is
-the same structure in doubles.
+Prophecy's Comb; since 2026-12-17 it is the Z1's, which has its own controls (z1Params §26). Its laws (§11-§15) were
+measured on a Z1, its outputs against settings swept one at a time, so they are fits.
 
 ## §1 The structure
 
 An input and a noise are mixed into the first of **two comb filters in series** (one, for a Pulse Noise or an
-Impulse - §13). Each comb is a delay line of
-8192 24-bit words with:
+Impulse - §13). Each comb is a delay line a period long, read between two samples by an all-pass, whose output passes a
+three-tap low-pass (High Damp, §14) and is fed back beside the input. The second comb is fed what goes into the first's
+line, through the same Input Gain, and its output is the oscillator's. Both lines are read before either is written.
 
-- a read at the delay's whole samples and one sample further;
-- a first-order allpass between those two reads for the fraction of a sample, its coefficient
-  `k = (1 - f/2)(1 - f)` for a fraction `f` (an approximation of the textbook `(1 - f)/(1 + f)`);
-- a symmetric three-tap low-pass on the allpass's last three outputs (the Loop LPF);
-- feedback of that low-pass into the line, with the excitation scaled by the Input Gain.
-
-The second comb is excited by the first's line input, through the same Input Gain, and its output is the
-oscillator's. A read `d` samples back returns the word written `d` samples earlier; both lines are read before this
-sample's words are written. The arithmetic helpers (`times`, `times24`, `high`, `sample24`) are the Standard
-oscillator's (z1StdOsc §3), with sums wrapped at 52 bits.
-
-## §2 The words
-
-`v` is a dial 0..99, and `t(v) = v x 32767 / 99`, except that 50 is exactly a half (0x4000).
-
-| Word | Law |
-|---|---|
-| Feedback | §11 (OSC, Sub, Filter inputs), §13 (Pulse Noise, Impulse) |
-| Input Gain | §11 |
-| Wave Level, Noise Level | §11 |
-| Loop LPF | High Damp, §14 |
-| Delay length | one period less one sample, in samples x 2^16: `floor(2^48 / inc) - 2^16` |
-
-A 15-bit fraction `h` is the word `h x 0x10002`, and a whole `0x7FFF` is `0x7FFFFFFF`. The length's last bit can
-differ by one from the instrument's: 1/65536 of a sample.
-The length is held between 1 and 8190 samples so both reads stay in the line.
-
-The Prophecy's Comb had a wave of its own (Saw, Square, Triangle); the Z1's takes another oscillator instead (§11).
+## §2 The controls
+The Feedback, Input Gain, Wave Level and Noise Level are in §11, the Pulse Noise's and Impulse's own Feedback in §13 and High Damp in
+§14. The length is one period, less the sample the loop itself takes.
 
 ## §3 The glides
-
-Feedback and delay length are not taken at once: each moves toward its new word by a fixed share a sample,
-0x880000 / 2^31 for the feedback and 0x500000 / 2^31 for the length (about 5 ms and 9 ms at 48 kHz). A note's
-pitch change therefore slides the comb a little, as on the instrument.
-
-## §4 The noise
-
-The Prophecy's note-following one-pole noise; the Z1's is §12.
-
-## §5 Keeping the level with the feedback
-
-The Prophecy's level terms; the Z1 holds its level with the Input Gain instead (§11).
-
-## §6 Floating point
-
-The same structure in doubles, the allpass coefficient from the same polynomial, the line words as floats clipped to
--1..1 where the fixed point saturates. Checked against the fixed point: within 0.7 dB in every band in five settings.
+The feedback and the length ease to a new value over about 5 and 9 ms, so a change of note slides the comb a little.
 
 ## §7 Starting
 
-A voice taken from silence starts with empty lines and its glides at the note's words. The Prophecy's Comb, whose
+A voice taken from silence starts with empty lines and its glides at the note's settings. The Prophecy's Comb, whose
 Input Gain closes at the top of its Feedback, was run for a tenth of a second before such a note so its lines held
 what the instrument's would; the Z1's never closes its input (§11), and a Z1 Comb builds up from empty lines in a few
 tens of milliseconds as the instrument's does (§11), so it is not. Every note, whether or not it takes a silent
@@ -77,29 +35,14 @@ does. The glides and the noise's low-pass are per sample, as at 48 kHz; at other
 slower.
 
 ## §9 Feedback modulation (2026-12-15)
-
-The Z1's two Feedback Mods, and its High Damp Mod, move their dial's 15-bit value before its law (§11, §13, §14), as
-the Prophecy's Feedback Mod EG and Mod Source did; checked on the Z1 with an EG held at 50 and 99 against intensities
--50 to 99 (2026-12-17), each within a dB of the same Feedback or High Damp set on its dial:
-
-`t' = t(Feedback) + floor(t(EG Intensity) x e / 32768) + floor(t(Intensity) x s / 32768)`, held to 0..32767,
-
-where an intensity is `t` of its size with its sign, and `e` and `s` are the EG's and the source's values as 15-bit
-signed numbers. The Input Gain's cap follows the moved feedback. Checked against the instrument at 33 points.
-
-The sources' values: Velocity `velocity x 258` (127 is 32766), taken as the note begins; Note No.
-`(note - 63) x 516`, so 63 is the centre; an EG at level `L` gives `t(L)`; the wheel (CC#1) `value x 258`; the
-others full scale at 32767. The engine has two envelopes and two LFOs so far: EG1 and EG2 are those envelopes, A.EG
-the amp envelope, LFO1 and LFO2 those LFOs; EG3, EG4, P.EG, LFO3, LFO4, Portamento, After Touch and the other
-controllers give nothing until the engine has them. The words are made once a sub-block, as the instrument's are
-made at its control rate.
-
+The two Feedback Mods and the High Damp Mod, each a source times an intensity, move their dial before its law (§11,
+§13, §14); checked on the Z1 with an EG held at 50 and 99 against intensities -50 to 99 (2026-12-17), each within a dB of the
+same Feedback or High Damp set on its dial. The Input Gain's cap follows the moved feedback. They are worked out once a sub-block.
 A Mod.EG selector is stored 1-6, not 0-5 (z1Patch §9).
 
 ## §10 Two at once
 
-Both slots run the same program, each with its own lines and glides; in the instrument they share one noise
-generator (and its note-following low-pass). Here each Comb has its own, started alike.
+Each slot has its own lines and glides; both hear the voice's one noise (§12).
 
 ## §11 The Z1's inputs, Feedback and level (2026-12-17)
 
@@ -121,9 +64,8 @@ For inputs 0-3, with `t` the Feedback dial (and its mods, §9) as a fraction:
   An EG at full with a positive intensity leaves the level as set; -50 took 4.3 dB off on the Z1 (6 here), -99
   silence. A positive intensity therefore lets the level follow the EG down from the dial.
 
-The input wave is the other oscillator's own word; the Z1 sounds only its even harmonics when OSC 2 plays a saw an
-octave up, and a square's odd ones with the fundamental 6 dB up, as here. Checked against the Z1 in fixed and floating
-point at Feedback 0-99, High Damp 0-99, keys 36-108, each input, and the levels and their mod: within 1.4 dB in level
+The input wave is the other oscillator's own output; the Z1 sounds only its even harmonics when OSC 2 plays a saw an
+octave up, and a square's odd ones with the fundamental 6 dB up, as here. Checked against the Z1 at Feedback 0-99, High Damp 0-99, keys 36-108, each input, and the levels and their mod: within 1.4 dB in level
 and 0.2 dB in shape. `OUTPUT_GAIN` sets its level against the engine's other oscillators (the same note's Standard
 saw), not against the Z1's absolute level.
 
@@ -170,7 +112,7 @@ and the ring from 30 to 90 ms land within 2 dB once the rig's own 2.4 dB is coun
 With Feedback the ring after an Impulse matches the Z1's period by period: at High Damp 0 its decay is the same at
 every harmonic (0.12 dB a period at Feedback 60), and at High Damp 50 and 99 the decay at each harmonic up to 12 kHz is
 within about 0.3 dB a period of the Z1's (§14). The kicks' levels against the Z1's, from their onset to where each
-falls into the noise: within 2-4 dB at every Width and Feedback taken, in both arithmetics.
+falls into the noise: within 2-4 dB at every Width and Feedback taken.
 
 Not reproduced:
 - A long burst leaves a little low-frequency residue - the sum of its random values - that the output's coupling lets
@@ -193,9 +135,5 @@ Impulse does exactly that. It also loses least near a quarter of the rate and mo
 the Z1 does (decay a period, harmonic by harmonic, within 0.3 dB to 12 kHz at 50 and 99).
 
 ## §15 Level inside the Comb
-
-The lines run `COMB_SCALE` (4) under the words they are held in: the Z1's output does not saturate where a hot Pulse
-Noise drives a high Feedback here, and at 4 the lines do not either. The Comb enters the voice's shapers divided by
-`COMB_HEADROOM` (z1Voices §56). The fixed-point filter's 24-bit input still clips a Pulse Noise at Width 99 with
-Feedback 60 about 3 dB under where the Z1 does, so the ring after it lasts longer; where the Z1's Comb meets its
-filter is not known yet.
+The lines run `COMB_SCALE` (4) under full scale: the Z1's output does not saturate where a hot Pulse Noise drives a high Feedback,
+and at 4 the lines do not either. The Comb enters the voice's shapers divided by `COMB_HEADROOM` (z1Voices §56).

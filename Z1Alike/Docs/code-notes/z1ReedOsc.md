@@ -1,42 +1,16 @@
 # z1ReedOsc - notes
 
-The Reed oscillator (OSC Set 11, OSC 1), in fixed point and in floating point. Built 2026-12-15 for A001
-"Airworks" and checked against the instrument. The reed and the bell are `Shared/pzReed.c` (pzReed notes); the bore, the
-controls and the types are here.
+The Reed oscillator (OSC Set 11, OSC 1): the shared reed (pzReed notes) on a bore of its own, with the Z1's types, measured on a Z1.
 
 ## §1 The structure
+The bore is two delay lines joined at a hole. The reed blows into the first; at the hole a share of the difference between the waves
+crosses over, one part going back to the reed and the other on into the second line, to the bell, whose return comes back to the
+hole. Each line is read between two samples along a straight line.
 
-A waveguide reed on a pipe of two sections, joined at a hole:
-
-- the breath: the pressure word, smoothed toward its target by 1/128 a sample, plus noise from the oscillator's
-  own generator scaled by the smoothed pressure (§2 Noise);
-- the pressure difference: the wave returning from the bore plus the breath;
-- a state-variable filter on that difference, tuned to the note (§2 Filter); its high-pass output, times the
-  smoothed reed word and offset, sets the reed's opening `x`;
-- the reed's two regions: below a threshold the opening is `x + curve (1/2 + x/2)`; above it `1 + 16 (top + slope (x - knee))`,
-  saturated;
-- the output: the opening times the pressure difference, a 24-bit sample, written into the FIRST delay line, the
-  bore from the reed to the hole;
-- the hole, a scattering junction of coefficient `junction = j`: with `a` the wave back from the bell and `b` the wave
-  arriving down the first section, `k = j (a - b)`; `b + k` returns to the reed and `a + k` goes on into the SECOND
-  delay line, the bore from the hole to the bell;
-- the bell: the second line's end through a one-pole low-pass and its reflection, back to the hole.
-
-Each line is read with linear interpolation. Until 2026-12-22 one line fed both sections and the junction's second
-output was left out; with two, the types' own values (§4) play as they stand.
-
-## §2 The words
-
-`v` is a dial 0..99 and `t(v) = v x 32767 / 99`, 50 being exactly 0x4000.
-
-| Word | Law |
-|---|---|
-| Noise | `t(Noise Level) x 1312` - exact at 0, 25, 50, 75, 99 |
-| Filter | `2 sin(pi f / 48000)`, `f` the pitch with its modulation, the type's transposition and tune and the breath's bend (§5, §13) |
-| Noise low-pass | the mixer's Noise filter word (voices notes §32), the same coefficient |
-| Lengths | the two sections in samples, whole and fraction (§5) |
-
-The noise low-pass is the mixer's own word.
+## §2 The settings
+`z1_reed_osc_set()` works out what the reed is asked for: the noise up to 2 % of the pressure, the reed's resonance tuned to the pitch with
+its modulation, the type's transposition and tune and the breath's bend (§13), and the two lengths (§5). The breath's noise passes the
+mixer's Noise low-pass (voices notes §32).
 
 ## §3 Pressure and reed modulation
 
@@ -50,8 +24,8 @@ Each modulator is one of the Z1's mod sources; the Pressure EG selector is 1-4 f
 
 ### §3a The reed modulation
 
-The reed word `= (reed + m (ceiling - reed)) / 99`, `m = f(Reed Mod Int) x source`, the same line for both signs: a
-full negative source takes it as far below the type's word as a full positive one takes it above. `f(i)` is `i / 99`
+The reed's strength is `(reed + m (ceiling - reed)) / 99`, `m = f(Reed Mod Int) x source`, the same line for both signs: a
+full negative source takes it as far below the type's own as a full positive one takes it above. `f(i)` is `i / 99`
 except at 50, exactly one half.
 
 Checked against the Z1's sweeps of 2026-12-18 (Reed Mod Intensity -99 to 99 on HardSax1, HardSax2, SoftSax1, Clarinet,
@@ -66,13 +40,13 @@ into the edit buffer, HardSax1 with the Pan Flute's values plays the Pan Flute. 
 a dump; an earlier reading that no value could be moved apart from its type was wrong.) So each was moved alone on
 the Z1 (2026-12-22) and its law taken from the sound.
 
-| Dial | Word or use |
+| Dial | Use |
 |---|---|
 | resonance | filter damping `= b/99 - 1`; at 99 the filter rings by itself |
 | open | the reed's offset `= b/99` |
-| ceiling | the reed word's end under Reed Mod (§3a) |
-| reed | the reed word `= b/99` |
-| knee | curve `= 0.1 + 0.9 b/99`; knee `= (2 - curve)/(2 + curve)`; slope `= -1/(16 (1 - knee))`; top 0 |
+| ceiling | the strength's end under Reed Mod (§3a) |
+| reed | the reed's strength `= b/99` |
+| knee | where the reed is widest, `(1.9 - 0.9 b/99) / (2.1 + 0.9 b/99)` |
 | pressure, pressureKey, pressureCentre | full pressure by key (§3) |
 | reflection | the bell's reflection `= b/99` |
 | junction | the hole's junction `= b/99` |
@@ -80,7 +54,7 @@ the Z1 (2026-12-22) and its law taken from the sound.
 | lowPass | the bell's low-pass `= b/99`, what it keeps `= 1 - b/99` |
 | transpose, tune | semitones and 99ths of one, on the bore and the filter |
 
-The lengths were read with the reed word at 0 and noise as the breath, which leaves a linear pipe whose echoes give
+The lengths were read with the reed's strength at 0 and noise as the breath, which leaves a linear pipe whose echoes give
 each section's length directly; the filter's damping with the pipe closed off, and checked on the sounding types: an
 exponent of 1 on `1 - b/99` matches best of 0.7 to 1.3.
 
@@ -92,18 +66,10 @@ With `T` the note's period in samples, moved by the transposition, tune, breath 
 - the first section, to the hole, `L split/99`; the second, to the bell, the rest.
 
 `T` follows the note's own pitch: its key, transposition and glide. Neither the bender, the pitch LFO nor the pitch
-modulation source moves the lengths; they move only the filter word. A voice from silence starts with empty lines
-and its words at zero.
+modulation source moves the lengths; they move only the reed's resonance. A voice from silence starts with empty lines.
 
 ## §6 The noise
-
-The breath's own noise: a linear congruence (x5 + 1) through a one-pole low-pass, the same as the Comb
-oscillator's.
-
-## §7 Floating point
-
-The same structure in doubles, each stage clipped to -1..1 where the fixed point saturates. Over a second of A001's
-reed it stays within 0.00024 RMS of the fixed point.
+The reed's own generator (pzParts notes §5), through the mixer's Noise low-pass.
 
 ## §8 Smooth Bending
 
@@ -112,25 +78,22 @@ Smooth Bending is what lets a Reed bend without the breath breaking. `s` is in v
 Prophecy on AltoSax with the bender, CC#16 and aftertouch as sources, in all three directions and at Intensity 0,
 1, 2, 6 and 12, the sounding pitch agrees within 0.02 semitones (0.08 at the bender's extremes).
 
-## §9 The words land every 195 samples
+## §9 The settings land every 195 samples
 
-The instrument moves the Reed's words (pressure, filter, taps, reed, noise) on its control tick, about every 194
+The instrument moves the Reed's settings on its control tick, about every 194
 samples, as it does the filter cutoff (voices notes §23), and holds each until the next. The voice does the same:
-it works the words out as the note starts and then every 195 samples, and holds them between.
+it works them out as the note starts and then every 195 samples, and holds them between.
 
 This decides the reed's regime, not just its timing. A fast pressure attack lands in one step, which the
 smoothing rounds only a little, and a strongly blown type such as 10 is kicked into its full, bright oscillation.
 The same attack followed every 32 samples is a ramp over 2 ms, which settles the same reed into a weak, nearly sine
-oscillation 15 dB short in its upper harmonics - the "dark Airworks" that the words themselves never explained. Shown by
-driving the FIXED reed with the instrument's own steps (exact, 0.1 dB) and then with only the pressure replaced by the
-ramp (the dark result).
+oscillation 15 dB short in its upper harmonics.
 
 ## §10 Where it stands
 
 Through the whole voice against the Z1's takes of every type (2026-12-18; keys 36, 60 and 84 at Pressure EG 99, key 60
 at 70 and 45), nothing fitted but the breath bend (§13), one gain (`LEVEL`) and three types' levels: over the 71 notes the
-Z1 speaks on, the median harmonic shape is 1.5 dB RMS from the Z1's (7.5 before) and the level spreads 0.8 dB. FIXED
-and FLOAT agree within 0.1 dB.
+Z1 speaks on, the median harmonic shape is 1.5 dB RMS from the Z1's (7.5 before) and the level spreads 0.8 dB.
 
 - Double Reed2 and the two Harmonicas came out 2.8 and 4.2 dB over the rest at every key and pressure
   (`type_level()`); why is not known.
@@ -184,5 +147,5 @@ over the same reed is (+184 cents at its top against the Z1's +144, where the ol
 ## §14 The reed's speaking threshold
 
 Below a breath of about 0.3 the Z1's reed does not speak, and up to about 0.45 it speaks late or quietly (HardSax2 and
-SoftSax1, 2026-12-20). The fitted types spoke from 0.1 and needed a fade of the pressure word over that range; with the
+SoftSax1, 2026-12-20). The fitted types spoke from 0.1 and needed a fade of the pressure over that range; with the
 types' own values (§4) the loop has the threshold itself and the fade is gone.

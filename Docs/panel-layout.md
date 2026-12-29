@@ -80,7 +80,7 @@ The last tab. Its sections, in this order:
 
    A plug-in without Anti-alias leaves its place empty, so Maths and the rest stay where they are elsewhere
    (Pulse2Alike: its Oversample does that job). Headroom follows Maths, or Anti-alias's place where there is no Maths
-   (Pulse2Alike, ProphAlike, whose Maths sits on its own page), and then the plug-in's own.
+   (Pulse2Alike, ProphAlike, Z1Alike), and then the plug-in's own.
 
 2. **HARDWARE** - only in a plug-in that can follow its instrument: Link, Channel, CC In (Receive CCs in a host), and SysEx ID, a list (not the MIDI port, which is the MIDI menu's; the instrument's SysEx
    device id) where it is a setting of its own (Nl3Alike; on the Supernova II it is the Global MIDI channel). Link is here and nowhere else - no Link HW button in the patch bar (CT 2026-11-17). When Link is on
@@ -112,7 +112,7 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 | Nl3Alike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Aftertouch, Osc Reset, Tails | Link, Channel, SysEx ID, CC In |
 | Sn2Alike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Osc Reset, Tails | Link, Channel, CC In |
 | TiAlike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Pressure, Aftertouch, Osc Reset, Tails, Delay, Reverb | Link, CC In |
-| ProphAlike | Tune, Voices, Same Note, Anti-alias, Maths, Headroom, Osc Reset, Tails, Amp Start | Link, Channel, CC In |
+| ProphAlike | Tune, Voices, Same Note, Anti-alias, Headroom, Osc Reset, Tails, Amp Start | Link, Channel, CC In |
 | Z1Alike | the same | Link, Channel |
 | Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Hiss, Thump, Drive Fade | Link, Channel, CC In |
 | VoyAlike | Voices, Same Note, Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Thump | Link, Channel, CC In |

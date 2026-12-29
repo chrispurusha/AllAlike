@@ -46,33 +46,32 @@ typedef struct {
     double bellTone, bellResonance, noiseLevel; // 0..99
 } tZ1BrassOscSound;
 
-// notes §4: the modulators, each a 15-bit signed value (32767 is full)
+// notes §4: the modulators, -1..1
 typedef struct {
-    int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, lipSource;
-    double  smooth;   // notes §7: Smooth Bending, semitones
-    int32_t pressureSource2;
+    double pressureEg, pressureEgMod, pressureLfo, pressureSource, lipSource;
+    double smooth;   // notes §7: Smooth Bending, semitones
+    double pressureSource2;
 } tZ1BrassOscMods;
 
-// notes §2: the words the controls and the pitch set
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    tPzBrassWords model;
-    double        gain;     // notes §8: the type's level
-} tZ1BrassOscWords;
+    tPzBrassSet model;
+    double      gain;     // notes §8: the type's level
+} tZ1BrassOscSet;
 
 typedef struct {
     tPzBrass model;
-    double   ratio;     // notes §3: the length's fraction of the period, chosen as the note starts
+    double   periods;   // notes §3: how many of the note's periods the bore holds, chosen as the note starts
     bool     primed;    // notes §6: its bore emptied since it became a Brass
 } tZ1BrassOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
 // held is the same without the bender, which reaches only the filters (notes §7)
-tZ1BrassOscWords z1_brass_osc_words(const tZ1BrassOsc * o, const tZ1BrassOscSound * sound, double increment, double held, const tZ1BrassOscMods * mods, int32_t noiseLpf);
-
-double z1_brass_osc_fixed(tZ1BrassOsc * o, const tZ1BrassOscWords * w);
+tZ1BrassOscSet z1_brass_osc_set(const tZ1BrassOsc * o, const tZ1BrassOscSound * sound, double increment, double held, const tZ1BrassOscMods * mods, double noiseShare);
+double z1_brass_osc_next(tZ1BrassOsc * o, const tZ1BrassOscSet * s);
 
 // notes §3: a note starts; the bore's lines cross over when its length jumps to another partial
 void z1_brass_osc_start(tZ1BrassOsc * o, const tZ1BrassOscSound * sound, double increment);
-void z1_brass_osc_reset(tZ1BrassOsc * o);   // notes §6: an empty bore
+void z1_brass_osc_reset(tZ1BrassOsc * o, uint32_t seed);   // notes §6: an empty bore
 
 #endif // __Z1_BRASS_OSC_H__

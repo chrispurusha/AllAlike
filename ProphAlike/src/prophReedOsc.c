@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Reed oscillator, in fixed point and in floating point.
+ * ProphAlike - the Reed oscillator: the wind instruments.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,77 +17,42 @@
 
 // Notes: Docs/code-notes/prophReedOsc.md - "// notes §k" refers there.
 
-#include <math.h>
 #include <string.h>
 
 #include "prophReedOsc.h"
 
-#define Q31              (2147483648.0)
-#define LINE_MASK        (PROPH_REED_LINE - 1)
-#define NOISE_STEP       (1312)                         // notes §2: the breath noise, a 15-bit dial times this
-#define MIDDLE_C_HZ      (261.663)
-#define RATE             (48000.0)
-#define REST_KEY         (69.0)                         // notes §11
-#define REST_PRESSURE    (0x40000000)
+#define NOISE_MOST       (0.02)     // notes §2: the breath noise at 99, against the pressure
+#define KEYS_EITHER      (36.0)     // notes §3b: of middle C
+#define REST_KEY         (69.0)     // notes §11
+#define REST_PRESSURE    (0.5)
 #define REST_FRAMES      (8192)
 
-// notes §4: each instrument type's settings, and its two taps as k x (samples a period) + b
+// notes §4: what makes each instrument type; the two taps are at periods x [0] + [1] samples
 static const struct {
-    tPzReedTone tone;
-    double      k1, b1, k2, b2;
-    double      tune;       // notes §4: the filter's pitch against the note's
-    int32_t     pressure;   // notes §3: the pressure at full pressure
-}                   kTypes[PROPH_REED_TYPES] = {
-    {{.junction =          0x2D40A57E, .damping = (int32_t)0xEC9B26CA, .reed = 0x4D929B24, .open = 0x40A57EB4, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x5A80B500, .keep = 0x257F4AFE, .reflection = (int32_t)0x852BF5AA, .filterBend = (int32_t)0xFE0F83E1},
-     0.071529, -0.0164, 0.636782, -0.1457, 0.99108, 0x364D4EE4}, // 0
-    {{.junction =          0x33B79890, .damping = (int32_t)0xE62433B8, .reed = 0x471B8E36, .open = 0x2D40A57E, .curve = 0x1173A6CC, .slope = (int32_t)0xC152F070, .top = 0x00000000, .knee = 0x6FA979A1, .lowPass = 0x676ECEDC, .keep = 0x18913122, .reflection = (int32_t)0x9890CEE0, .filterBend = (int32_t)0xEE38E38E},
-     0.052831, -0.0973, 0.694634, -1.2787, 0.99283, 0x563813BA}, // 1
-    {{.junction =          0x471C71C6, .damping = (int32_t)0xF31219DC, .reed = 0x40008000, .open = 0x40A57EB4, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x5A80B500, .keep = 0x257F4AFE, .reflection = (int32_t)0xB26C9B28, .filterBend =          0x00000000},
-     0.167107, -0.2081, 1.671571, -2.0818, 1.03027, 0x33B73EF1}, // 2
-    {{.junction = (int32_t)0xB8E38E3A, .damping = (int32_t)0xE62433B8, .reed = 0x4D929B24, .open = 0x2FD6A052, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x26C94D92, .keep = 0x5936B26C, .reflection = (int32_t)0xB26C9B28, .filterBend =          0x00000000},
-     1.709935, -3.0493, 0.547223, -0.9759, 0.97354, 0x5C3E38E1}, // 3
-    {{.junction =          0x3A2E8BA2, .damping = (int32_t)0xFAD40A58, .reed = 0x40008000, .open = 0x364D9364, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x26C94D92, .keep = 0x5936B26C, .reflection = (int32_t)0xABF5A816, .filterBend =          0x00000000},
-     0.170968, -0.4065, 1.522024, -3.6187, 0.98165, 0x2CCB1440}, // 4
-    {{.junction =          0x471C71C6, .damping = (int32_t)0xFAD40A58, .reed = 0x40008000, .open = 0x33B79890, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x38E371C6, .keep = 0x471C8E38, .reflection = (int32_t)0xABF5A816, .filterBend =          0x00000000},
-     0.185815, -0.5412, 1.654194, -4.8181, 0.99897, 0x38EB5F08}, // 5
-    {{.junction = (int32_t)0xFD6A052C, .damping = (int32_t)0xBF5A814C, .reed = 0x4D929B24, .open = 0x0676F312, .curve = 0x0CCD0000, .slope = (int32_t)0xAC014026, .top = 0x00000000, .knee = 0x73CF0E87, .lowPass = 0x40008000, .keep = 0x3FFF7FFE, .reflection = (int32_t)0x814AFD6C, .filterBend =          0x00000000},
-     0.419730, -0.3945, 1.658121, -1.5586, 0.85816, 0x64D86DEF}, // 6
-    {{.junction =          0x19DBCC48, .damping = (int32_t)0xF31219DC, .reed = 0x2E8B5D16, .open = 0x00000000, .curve = 0x529C7908, .slope = (int32_t)0xEF9AC668, .top = 0x00000000, .knee = 0x418B229A, .lowPass = 0x676ECEDC, .keep = 0x18913122, .reflection = (int32_t)0x9890CEE0, .filterBend =          0x00000000},
-     2.038956, -2.3928, 0.582605, -0.6837, 0.86519, 0x4D91DE63}, // 7
-    {{.junction =          0x0CEDE624, .damping = (int32_t)0xC5D1745E, .reed = 0x638DC71A, .open = 0x00000000, .curve = 0x3B579D7C, .slope = (int32_t)0xEABE819E, .top = 0x00000000, .knee = 0x4FD332B1, .lowPass = 0x40008000, .keep = 0x3FFF7FFE, .reflection = (int32_t)0x8295FAD6, .filterBend =          0x00000000},
-     0.079301, -0.1896, 0.705967, -1.6876, 0.97880, 0x6DE4A5BB}, // 8
-    {{.junction =          0x00000000, .damping = (int32_t)0xC5D1745E, .reed = 0x4D929B24, .open = 0x00000000, .curve = 0x1F6A4E5C, .slope = (int32_t)0xDB678517, .top = 0x00000000, .knee = 0x6404BD4F, .lowPass = 0x40008000, .keep = 0x3FFF7FFE, .reflection = (int32_t)0x8295FAD6, .filterBend =          0x10295FAD},
-     0.164464, -0.3701, 0.649705, -1.4620, 0.84976, 0x6DE4A5BB}, // 9
-    {{.junction = (int32_t)0xD9364D94, .damping = (int32_t)0xCEDE6244, .reed = 0x676ECEDC, .open = 0x0676F312, .curve = 0x1BECA478, .slope = (int32_t)0xD7545CCC, .top = 0x00000000, .knee = 0x66D26FE8, .lowPass = 0x676ECEDC, .keep = 0x18913122, .reflection = (int32_t)0xCC486770, .filterBend =          0x00000000},
-     2.624386, -0.5414, 0.749883, -0.1547, 1.01192, 0x7ADCF5B8}, // 10
-    {{.junction = (int32_t)0xD9364D94, .damping = (int32_t)0xCEDE6244, .reed = 0x6DE5DBCA, .open = 0x33B79890, .curve = 0x1BECA478, .slope = (int32_t)0xD7545CCC, .top = 0x00000000, .knee = 0x66D26FE8, .lowPass = 0x5A80B500, .keep = 0x257F4AFE, .reflection = (int32_t)0xCC486770, .filterBend =          0x00000000},
-     2.400356, -0.5843, 0.685870, -0.1669, 0.84097, 0x7FFF1560}, // 11
-    {{.junction =          0x19DBCC48, .damping = (int32_t)0xF9890CEE, .reed = 0x19DB33B6, .open = 0x40A57EB4, .curve = 0x3B579D7C, .slope = (int32_t)0xEABE819E, .top = 0x00000000, .knee = 0x4FD332B1, .lowPass = 0x40008000, .keep = 0x3FFF7FFE, .reflection = (int32_t)0x9890CEE0, .filterBend =          0x00000000},
-     0.150109, 0.0000, 0.400319, 0.0000, 0.99985, 0x6598728F},   // 12
+    tPzReedBody body;
+    double      pressure;      // notes §3: at full pressure
+    double      reedMod;       // notes §3a: the Reed modulation at full intensity
+    double      tune;          // the reed's pitch against the note's
+    double      hole[2], bell[2];
+    double      sharpen;       // and how the reed's pitch bends as it rises
+} kTypes[PROPH_REED_TYPES] = {
+    // damping, open, widest, strength, hole, bell share, bell return
+    {{0.152, 0.505, 0.905, 0.606,  0.354, 0.707, -0.960}, 0.424, 0.394, 0.991, {0.0715, -0.02}, {0.6368, -0.15}, -0.015},           // 0
+    {{0.202, 0.354, 0.872, 0.556,  0.404, 0.808, -0.808}, 0.674, 0.354, 0.993, {0.0528, -0.10}, {0.6946, -1.28}, -0.139},           // 1
+    {{0.101, 0.505, 0.905, 0.500,  0.556, 0.707, -0.606}, 0.404, 0.359, 1.030, {0.1671, -0.21}, {1.6716, -2.08},  0.000},           // 2
+    {{0.202, 0.374, 0.905, 0.606, -0.556, 0.303, -0.606}, 0.721, 0.202, 0.974, {1.7099, -3.05}, {0.5472, -0.98},  0.000},           // 3
+    {{0.040, 0.424, 0.905, 0.500,  0.455, 0.303, -0.657}, 0.350, 0.500, 0.982, {0.1710, -0.41}, {1.5220, -3.62},  0.000},           // 4
+    {{0.040, 0.404, 0.905, 0.500,  0.556, 0.444, -0.657}, 0.445, 0.500, 0.999, {0.1858, -0.54}, {1.6542, -4.82},  0.000},           // 5
+    {{0.505, 0.051, 0.905, 0.606, -0.020, 0.500, -0.990}, 0.788, 0.253, 0.858, {0.4197, -0.39}, {1.6581, -1.56},  0.000},           // 6
+    {{0.101, 0.000, 0.512, 0.364,  0.202, 0.808, -0.808}, 0.606, 0.636, 0.865, {2.0390, -2.39}, {0.5826, -0.68},  0.000},           // 7
+    {{0.455, 0.000, 0.624, 0.778,  0.101, 0.500, -0.980}, 0.859, 0.131, 0.979, {0.0793, -0.19}, {0.7060, -1.69},  0.000},           // 8
+    {{0.455, 0.000, 0.781, 0.606,  0.000, 0.500, -0.980}, 0.859, 0.202, 0.850, {0.1645, -0.37}, {0.6497, -1.46},  0.126},           // 9
+    {{0.384, 0.051, 0.803, 0.808, -0.303, 0.808, -0.404}, 0.960, 0.192, 1.012, {2.6244, -0.54}, {0.7499, -0.15},  0.000},           // 10
+    {{0.384, 0.404, 0.803, 0.859, -0.303, 0.707, -0.404}, 1.000, 0.141, 0.841, {2.4004, -0.58}, {0.6859, -0.17},  0.000},           // 11
+    {{0.051, 0.505, 0.624, 0.202,  0.202, 0.500, -0.808}, 0.794, 0.798, 1.000, {0.1501,  0.00}, {0.4003,  0.00},  0.000},           // 12
 };
 
-// ---- the words - notes §2, §3 -------------------------------------------------------------------------------------
-
-static double clampd(double x, double lo, double hi) {
-    return (x < lo) ? lo : ((x > hi) ? hi : x);
-}
-
-static int32_t fraction15(double v) {   // a dial as a 15-bit fraction, its centre exactly a half
-    long d = lround(clampd(v, 0.0, 99.0));
-
-    return (d == 50) ? 0x4000 : (int32_t)((d * 32767) / 99);
-}
-
-// notes §3a: the reed modulation at full intensity, per instrument type
-static const double kReedMod[PROPH_REED_TYPES] = {0.39394, 0.35352, 0.35854, 0.20198, 0.49996, 0.49996, 0.25252, 0.63632, 0.13130, 0.20198, 0.19190, 0.14136, 0.79794};
-
-static double reed_intensity(double amount) {   // notes §3a
-    return (fabs(amount) == 50.0) ? copysign(0.5, amount) : (amount / 99.0);
-}
-
-static double unit(int32_t m) {
-    return m / 32767.0;
-}
+// ---- the settings - notes §2, §3 ----------------------------------------------------------------------------------
 
 // notes §3b: the full pressure follows the key on six of the types; k is semitones above middle C
 static double pressure_by_key(int type, double k) {
@@ -149,110 +114,74 @@ static double breath_bend(int type, double p, double r, double k) {
     }
 }
 
-tProphReedOscWords proph_reed_osc_words(tProphReedOsc * o, const tProphReedOscSound * s, double increment, double moving, const tProphReedOscMods * m, int32_t noiseLpf) {
-    tProphReedOscWords w;
-    int                type     = (s->instrumentType < 0) ? 0 : ((s->instrumentType >= PROPH_REED_TYPES) ? (PROPH_REED_TYPES - 1) : s->instrumentType);
-    double             inc      = fmax(increment, 1e-6);
+tProphReedOscSet proph_reed_osc_set(const tProphReedOscSound * s, double increment, double moving, const tProphReedOscMods * m, double noiseShare) {
+    tProphReedOscSet set;
+    int              type     = (int)pz_limit(s->instrumentType, 0, PROPH_REED_TYPES - 1);
+    double           step     = fmax(increment, 1e-6);
+    double           egAmount = pz_limit(s->pressureEgAmount + (s->pressureEgModAmount * m->pressureEgMod), 0.0, 99.0);
+    double           blown    = ((egAmount * m->pressureEg) + (s->pressureLfoAmount * m->pressureLfo) + (s->pressureAmount * m->pressureSource)) / 99.0;
+    double           pressure = pz_limit(blown, 0.0, 1.0);
+    double           reed     = pz_share(s->reedAmount) * m->reedSource;
+    double           above    = pz_limit(m->note - 60.0, -KEYS_EITHER, KEYS_EITHER);
+    double           bend     = exp2((m->smooth + (breath_bend(type, pressure, reed, above) / 256.0)) / 12.0);  // notes §8, §10
+    double           period   = 2.0 / (step * bend);                                                            // notes §5
+    double           tuning   = pz_two_pole_at(fmin(moving * kTypes[type].tune * bend, 0.5) / 2.0);
 
-    w.model.tone        = kTypes[type].tone;
-
-    double             egAmount = clampd(s->pressureEgAmount + (s->pressureEgModAmount * unit(m->pressureEgMod)), 0.0, 99.0);
-    double             pressure = clampd((unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource)), 0.0, 1.0);
-    double             reed     = reed_intensity(s->reedAmount) * unit(m->reedSource);
-    double             above    = clampd(m->note - 60.0, -36.0, 36.0);
-    double             ratio    = pow(2.0, (m->smooth + (round(breath_bend(type, pressure, reed, above)) / 256.0)) / 12.0); // notes §8, §10
-    double             bent     = inc * ratio;                                                                              // notes §5
-
-    o->length[0]        = (kTypes[type].k1 * 2.0 / bent) + kTypes[type].b1;
-    o->length[1]        = (kTypes[type].k2 * 2.0 / bent) + kTypes[type].b2;
-
-    for (int t = 0; t < 2; t++) {
-        double l     = clampd(o->length[t], 1.0, PROPH_REED_LINE - 2.0);
-        double whole = floor(l);
-
-        w.whole[t]    = (int32_t)whole;
-        w.fraction[t] = (int32_t)fmin(2147483647.0, round((l - whole) * Q31));
-    }
-
-    w.model.pressure    = (int32_t)fmin(2147483647.0, round(pressure * pressure_by_key(type, above) * kTypes[type].pressure));
-    w.model.reed        = (int32_t)clampd(kTypes[type].tone.reed + round(kReedMod[type] * Q31 * reed), -2147483647.0, 2147483647.0);
-    w.model.noise       = fraction15(s->noiseLevel) * NOISE_STEP;
-    w.model.filter      = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * kTypes[type].tune * ratio, 0.5) / 2.0) * Q31));
-    w.model.noiseFilter = noiseLpf;   // notes §6
-    return w;
+    set.model.body       = kTypes[type].body;
+    set.model.pressure   = pressure * pressure_by_key(type, above) * kTypes[type].pressure;
+    set.model.noise      = NOISE_MOST * pz_share_up(s->noiseLevel);
+    set.model.strength   = pz_limit(kTypes[type].body.strength + (kTypes[type].reedMod * reed), -1.0, 1.0);
+    set.model.tuning     = tuning * (1.0 + (kTypes[type].sharpen * tuning));
+    set.model.noiseShare = noiseShare;   // notes §6
+    set.hole             = pz_limit((kTypes[type].hole[0] * period) + kTypes[type].hole[1], 1.0, PROPH_REED_LINE - 2);
+    set.bell             = pz_limit((kTypes[type].bell[0] * period) + kTypes[type].bell[1], 1.0, PROPH_REED_LINE - 2);
+    return set;
 }
 
 // ---- a sample - notes §1 ------------------------------------------------------------------------------------------
 
-static int32_t tap(const tProphReedOsc * o, const tProphReedOscWords * w, int t) {
-    uint32_t near = o->at + (uint32_t)w->whole[t];
+double proph_reed_osc_next(tProphReedOsc * o, const tProphReedOscSet * s) {
+    double out = pz_reed_blow(&o->model, &s->model, pz_clip(o->fromBell + pz_reed_crossing(&s->model, o->fromHole, o->fromBell)));
 
-    return pz_reed_between(o->line[near & LINE_MASK], o->line[(near + 1) & LINE_MASK], w->fraction[t]);
-}
-
-static double tap_float(const tProphReedOsc * o, const tProphReedOscWords * w, int t) {
-    uint32_t near = o->at + (uint32_t)w->whole[t];
-    double   a    = o->lineFloat[near & LINE_MASK];
-
-    return a + (pz_unit(w->fraction[t]) * (o->lineFloat[(near + 1) & LINE_MASK] - a));
-}
-
-double proph_reed_osc_fixed(tProphReedOsc * o, const tProphReedOscWords * w) {
-    int32_t crossing = pz_reed_crossing(&w->model, o->hole, o->bell);
-    int32_t out      = pz_reed_blow(&o->model, &w->model, pz_fine(pz_from_fine(crossing) + pz_mul(o->bell, PZ_ALMOST_ONE >> 8)));
-
-    o->line[o->at] = out;
-    o->hole        = tap(o, w, 0);   // two taps of the one line
-    o->bell        = pz_reed_bell(&o->model, &w->model, tap(o, w, 1));
-    o->at          = (o->at - 1) & LINE_MASK;
-    return out / 8388608.0;
-}
-
-double proph_reed_osc_float(tProphReedOsc * o, const tProphReedOscWords * w) {   // notes §7
-    double arriving = pz_clip1(o->bellFloat + (pz_unit(w->model.tone.junction) * pz_clip1(o->holeFloat - o->bellFloat)));
-    double out      = pz_reed_blow_float(&o->model, &w->model, arriving);
-
-    o->lineFloat[o->at] = (float)out;
-    o->holeFloat        = tap_float(o, w, 0);
-    o->bellFloat        = pz_reed_bell_float(&o->model, &w->model, tap_float(o, w, 1));
-    o->at               = (o->at - 1) & LINE_MASK;
+    o->line[o->at] = (float)out;
+    o->fromHole    = pz_line_read(o->line, PROPH_REED_LINE - 1, o->at, s->hole);
+    o->fromBell    = pz_reed_bell(&o->model, &s->model, pz_line_read(o->line, PROPH_REED_LINE - 1, o->at, s->bell));
+    o->at          = (o->at - 1) & (PROPH_REED_LINE - 1);
     return out;
 }
 
-void proph_reed_osc_reset(tProphReedOsc * o) {
+void proph_reed_osc_reset(tProphReedOsc * o, uint32_t seed) {
     memset(o, 0, sizeof(*o));
-    pz_reed_reset(&o->model);
+    pz_reed_reset(&o->model, seed);
 }
 
 // ---- at rest - notes §11 -------------------------------------------------------------------------------------------
 
-void proph_reed_rest_set(tProphReedRest * r, const tProphReedOscSound * s, double increment, bool fixedPoint) {
-    tProphReedOscMods  none = {.note = REST_KEY};
-    tProphReedOscWords w    = proph_reed_osc_words(&r->osc, s, increment, increment, &none, PZ_ALMOST_ONE);
+void proph_reed_rest_set(tProphReedRest * r, const tProphReedOscSound * s, double increment) {
+    tProphReedOscMods none = {.note = REST_KEY};
+    tProphReedOscSet  set  = proph_reed_osc_set(s, increment, increment, &none, 1.0);
 
-    w.model.pressure = REST_PRESSURE;
+    set.model.pressure = REST_PRESSURE;
 
-    if (r->ready && (r->fixedPoint == fixedPoint) && (memcmp(&w, &r->words, sizeof(w)) == 0)) {
+    if (r->ready && (memcmp(&set, &r->set, sizeof(set)) == 0)) {
         return;
     }
-    proph_reed_osc_reset(&r->osc);
-    r->words         = w;
-    r->left          = REST_FRAMES;
-    r->ready         = true;
-    r->fixedPoint    = fixedPoint;
+    proph_reed_osc_reset(&r->osc, 1);
+    r->set             = set;
+    r->left            = REST_FRAMES;
+    r->ready           = true;
 }
 
 void proph_reed_rest_run(tProphReedRest * r, uint32_t frames) {
     for ( ; (frames > 0) && (r->left > 0); frames--, r->left--) {
-        if (r->fixedPoint) {
-            proph_reed_osc_fixed(&r->osc, &r->words);
-        } else {
-            proph_reed_osc_float(&r->osc, &r->words);
-        }
+        (void)proph_reed_osc_next(&r->osc, &r->set);
     }
 }
 
 void proph_reed_osc_prime(tProphReedOsc * o, const tProphReedRest * r) {
-    *o        = r->osc;
-    o->primed = true;
+    tPzNoise noise = o->model.noise;
+
+    *o             = r->osc;
+    o->model.noise = noise;   // every voice keeps its own
+    o->primed      = true;
 }

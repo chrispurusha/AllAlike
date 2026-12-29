@@ -19,7 +19,7 @@
 
 #include <math.h>
 
-#include "pzOsc.h"
+#include "../../Shared/pzOsc.h"
 #include "z1SubOsc.h"
 
 #define SOFTEST         (127.0)
@@ -27,13 +27,13 @@
 #define SQUARE_MOST     (0.16)
 #define SQUARE_ZERO     (0.29289)       // where the parabola crosses 0, in widths before its corner
 #define EDGE_FULL       (1007)          // notes §1: the table's last, the ramp's own height
-#define Q23             (8388608.0)
 
-tZ1SubOscWords z1_sub_osc_words(const tPzSubOscWords * w, double rate) {
-    double         step = w->inc / 2147483648.0;     // a cycle being 2
-    tZ1SubOscWords z    = {pz_osc_stretch(fmax(step, 1e-9), SOFTEST), fmin(SQUARE_MOST, SQUARE_WIDTH * sqrt(step * rate / 2.0))};
+tZ1SubOscSet z1_sub_osc_set(const tPzSubOscSound * sound, double increment, double rate) {
+    tPzSubOscSet plain = pz_sub_osc_set(sound, increment);
 
-    return z;
+    return (tZ1SubOscSet){
+        plain, pz_osc_stretch(fmax(plain.step, 1e-9), SOFTEST), fmin(SQUARE_MOST, SQUARE_WIDTH * sqrt(plain.step * rate / 2.0))
+    };
 }
 
 static double square(double phase, double width) {   // notes §2
@@ -56,16 +56,11 @@ static double square(double phase, double width) {   // notes §2
     return high;
 }
 
-double z1_sub_osc(tPzSubOsc * o, const tPzSubOscWords * w, const tZ1SubOscWords * z, const double * edge, bool fixedPoint) {
-    double out   = fixedPoint ? pz_sub_osc_fixed(o, w) : pz_sub_osc_float(o, w);
-    double phase = fixedPoint ? (o->phase / 2147483648.0) : o->fphase;
+double z1_sub_osc_next(tPzSubOsc * o, const tZ1SubOscSet * s, const double * edge) {
+    double plain = pz_sub_osc_next(o, &s->plain);
 
-    if (w->wave == 1) {
-        out = pz_osc_sample(edge, ePzOscSaw, phase, z->stretch, 0.0) / edge[EDGE_FULL];
-    } else if (w->wave == 2) {
-        out = 0.5 * square(phase, z->width);
-    } else {
-        return out;
+    if (s->plain.wave == 1) {
+        return pz_osc_sample(edge, ePzOscSaw, o->phase, s->stretch, 0.0) / edge[EDGE_FULL];
     }
-    return fixedPoint ? (floor(out * Q23) / Q23) : out;
+    return (s->plain.wave == 2) ? (0.5 * square(o->phase, s->width)) : plain;
 }

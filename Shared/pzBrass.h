@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the brass model: a lip, a bore of delay lines and a bell, in fixed point.
+ * AllAlike - lips on a brass bore, the part ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -20,47 +20,42 @@
 #ifndef __PZ_BRASS_H__
 #define __PZ_BRASS_H__
 
-#include <stdint.h>
+#include <stdbool.h>
 
-#define PZ_BRASS_MEMORY      (16384)               // notes §5: both delay lines, in samples; a power of two
-#define PZ_BRASS_LONGEST     (PZ_BRASS_MEMORY / 2 - 2)
-#define PZ_BRASS_SECTIONS    (3)
+#include "pzParts.h"
 
-// notes §1: what the controls and the pitch set; 1.0 is 2^31 but for the length
+#define PZ_BRASS_LINE       (8192)
+#define PZ_BRASS_LONGEST    (PZ_BRASS_LINE - 2)
+#define PZ_BRASS_JOINTS     (3)
+
+// Tunings are from pz_two_pole_at()
 typedef struct {
-    int32_t length;                     // samples x 65536
-    int32_t glide;                      // how fast the length follows
-    int32_t pressure, breath, noise;    // notes §2: the pressure weighs the noise, the breath is steady
-    int32_t noiseFilter;
-    int32_t lipDrive, lipFilter, lipDamping, lipGain;
-    int32_t lip;                        // the lip character
-    int32_t section[PZ_BRASS_SECTIONS]; // the reflections between the lip and the bore
-    int32_t boreFilter, boreDamping, feedback;
-    int32_t bellFilter, bellDamping;
-    int32_t mute;                       // 1 the bell's band-pass, 0 its high-pass
-} tPzBrassWords;
+    double length;                       // notes §4: of the bore, in samples
+    double lengthGlide;                  // the share of the way it goes each sample
+    double pressure, breath, noise;      // notes §1: the steady breath, and the noise the pressure weighs
+    double noiseShare;                   // the noise low-pass
+    double lipPush, lipTuning, lipDamping, lipGain;
+    double lip;                          // notes §2: the lip's character, 0..1
+    double joint[PZ_BRASS_JOINTS];       // notes §3: what each step in the bore reflects
+    double boreTuning, boreDamping, boreReturn;
+    double bellTuning, bellDamping;
+    bool   mute;                         // notes §5
+} tPzBrassSet;
 
-// notes §3: a two-pole filter's state
 typedef struct {
-    int32_t low, band;
-} tPzBrassFilter;
-
-// State: 32-bit where it says so, otherwise 24-bit samples
-typedef struct {
-    uint32_t       seed;                         // 32-bit
-    int32_t        noise;
-    int32_t        length;                       // samples x 65536, following the words'
-    int32_t        pressure, breath, lipGain, lip;
-    int32_t        first, fade;                  // notes §5: 1 when the first line is the one in use, and the crossfade following it
-    tPzBrassFilter lipFilter, boreFilter, bell;  // 32-bit
-    int32_t        returning[PZ_BRASS_SECTIONS]; // notes §4: the wave each section sends back to the lip
-    int32_t        reflected;                    // what the bore sent back
-    uint32_t       now;                          // notes §5: where this sample goes in the memory
-    int32_t        memory[PZ_BRASS_MEMORY];
+    tPzNoise   noise;
+    double     hiss;
+    double     pressure, breath, lipGain, lip, length;
+    tPzTwoPole lips, bore, bell;
+    double     back[PZ_BRASS_JOINTS + 1];   // notes §3: coming back at the lips, at each joint and from the bore
+    float      line[2][PZ_BRASS_LINE];
+    uint32_t   at;
+    int        playing;                     // notes §4: the line in use, and how far the change to it has got
+    double     change;
 } tPzBrass;
 
-void pz_brass_reset(tPzBrass * b);                            // an empty bore
-void pz_brass_swap_lines(tPzBrass * b);                       // notes §5: the next length plays from the other line
-int32_t pz_brass_step(tPzBrass * b, const tPzBrassWords * w); // one sample, 24 bits
+void pz_brass_reset(tPzBrass * b, uint32_t seed);
+void pz_brass_other_line(tPzBrass * b);     // notes §4: the next length is another partial's
+double pz_brass_next(tPzBrass * b, const tPzBrassSet * s);
 
 #endif // __PZ_BRASS_H__

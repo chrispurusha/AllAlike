@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the brass model: a lip, a bore of delay lines and a bell, in fixed point.
+ * AllAlike - lips on a brass bore, the part ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -21,154 +21,74 @@
 
 #include "pzBrass.h"
 
-#define ONE              ((int32_t)0x7FFFFFFF)
-#define MINUS_ONE        (-ONE)
-#define HALF             ((int32_t)0x3FFFFFFF)
-#define WIDE_TOP         ((int64_t)0x7FFFFFFFFFFF)
-#define LINE_APART       (PZ_BRASS_MEMORY / 2)     // notes §5
-#define FADE_RATE        ((int32_t)0x03000000)     // notes §2: how fast each control is followed
-#define CONTROL_RATE     ((int32_t)0x00880000)
-#define PRESSURE_RATE    ((int32_t)0x00100000)
-#define LIP_OPENING      ((int32_t)0x3D000000)     // notes §3
-#define OUTPUT_LEVEL     ((int32_t)0x2052BF5A)     // notes §6: a quarter, and a little
+#define PER_MS(ms)    (1.0 / ((ms) * 48.0))
+#define CONTROL_GLIDE     PER_MS(5.0)    // notes §1
+#define PRESSURE_GLIDE    PER_MS(43.0)
+#define LINE_GLIDE        PER_MS(0.9)    // notes §4
+#define LIP_REST          (0.5)          // notes §2: half open, and how far it moves either way
+#define LIP_SWING         (0.477)
+#define LIP_STEEP         (8.0)
+#define BELL_GAIN         (1.01)
 
-// notes §1: products and sums are kept wide, 1.0 being 2^47, and clipped only when they are stored
-static inline int64_t wide32(int32_t x) {
-    return (int64_t)x * 65536;
+void pz_brass_reset(tPzBrass * b, uint32_t seed) {
+    memset(b, 0, sizeof(*b));
+    pz_noise_start(&b->noise, seed);
 }
 
-static inline int64_t wide24(int32_t x) {
-    return (int64_t)x * 16777216;
+void pz_brass_other_line(tPzBrass * b) {
+    b->playing = 1 - b->playing;
 }
 
-static inline int64_t scaled(int32_t by, int32_t x) {   // x is a 24-bit sample
-    return ((int64_t)by * x) >> 7;
+static double blow(tPzBrass * b, const tPzBrassSet * s) {   // notes §1
+    pz_glide(&b->hiss, pz_noise_next(&b->noise), s->noiseShare);
+    pz_glide(&b->pressure, s->pressure, PRESSURE_GLIDE);
+    pz_glide(&b->breath, s->breath, CONTROL_GLIDE);
+    return pz_clip(b->breath + (s->noise * b->hiss * b->pressure));
 }
 
-static inline int64_t clip(int64_t x) {
-    return (x > WIDE_TOP) ? WIDE_TOP : ((x < -WIDE_TOP - 1) ? (-WIDE_TOP - 1) : x);
+static double lips(tPzBrass * b, const tPzBrassSet * s, double air) {   // notes §2: what gets past them
+    pz_glide(&b->lip, s->lip, CONTROL_GLIDE);
+    pz_glide(&b->lipGain, s->lipGain, CONTROL_GLIDE);
+
+    double moved = b->lipGain * pz_two_pole(&b->lips, s->lipPush * air, s->lipTuning, s->lipDamping);
+    double bent  = moved * (1.0 - (0.5 * fabs(moved)));
+
+    return air * (LIP_REST + (LIP_SWING * pz_clip(LIP_STEEP * b->lip * bent)));
 }
 
-static inline int32_t store32(int64_t x) {
-    return (int32_t)(clip(x) >> 16);
-}
+static double joints(tPzBrass * b, const tPzBrassSet * s, double flow) {   // notes §3
+    double on = flow, crossed = 0.0;
 
-static inline int32_t store24(int64_t x) {
-    return (int32_t)(clip(x) >> 24);
-}
-
-static inline int32_t to24(int32_t x) {
-    return x >> 8;
-}
-
-static inline int32_t add_scaled(int32_t base, int32_t by, int32_t x) {
-    return store24(wide24(base) + scaled(by, x));
-}
-
-static inline int32_t blend(int32_t by, int32_t x, int32_t y) {   // x at 1, y at 0
-    return store24(scaled(by, x) + scaled(ONE - by, y));
-}
-
-static inline int32_t follow(int32_t * value, int32_t target, int32_t rate) {   // notes §2: returns all 32 bits
-    int64_t next = scaled(rate, to24(target)) + scaled(ONE - rate, *value);
-
-    *value = store24(next);
-    return store32(next);
-}
-
-static inline int32_t filter(tPzBrassFilter * f, int64_t in, int32_t tune, int32_t damping) {   // notes §3: the high-pass
-    f->low  = store32(wide32(f->low) + scaled(tune, to24(f->band)));
-
-    int32_t high = store32(in + scaled(MINUS_ONE, to24(f->low)) + scaled(damping, to24(f->band)));
-
-    f->band = store32(wide32(f->band) + scaled(tune, to24(high)));
-    return high;
-}
-
-static inline int32_t breath_noise(tPzBrass * b, int32_t tune) {   // notes §2
-    b->seed  = (b->seed * 5u) + 1u;
-    b->noise = add_scaled(b->noise, tune, store24(wide32((int32_t)b->seed) + scaled(MINUS_ONE, b->noise)));
-    return b->noise;
-}
-
-static inline int32_t mouth(tPzBrass * b, const tPzBrassWords * w) {   // notes §2: the air blown at the lip
-    int32_t noise = store32(scaled(w->noise, breath_noise(b, w->noiseFilter)));
-
-    follow(&b->pressure, w->pressure, PRESSURE_RATE);
-    return store24(wide32(follow(&b->breath, w->breath, CONTROL_RATE)) + scaled(noise, b->pressure));
-}
-
-static inline int32_t lip_opening(tPzBrass * b, const tPzBrassWords * w, int32_t air) {   // notes §3
-    int32_t lip   = follow(&b->lip, w->lip, CONTROL_RATE);
-    int32_t moved = filter(&b->lipFilter, wide32(store32(scaled(w->lipDrive, air))), w->lipFilter, w->lipDamping);
-
-    follow(&b->lipGain, w->lipGain, CONTROL_RATE);
-
-    int32_t x     = store32(scaled(moved, b->lipGain));
-    int32_t size  = to24((x < 0) ? -x : x);   // a gain of 0 up to 1 keeps x off the one value with no negative
-    int32_t bent  = x - store32(scaled(x, size) >> 1);
-    int32_t shape = store24(scaled(lip, to24(bent)) * 8);
-
-    return HALF + store32(scaled(LIP_OPENING, shape));
-}
-
-static inline int32_t sections(tPzBrass * b, const tPzBrassWords * w, int32_t flow) {   // notes §4
-    int32_t ahead = flow;
-
-    for (int i = 0; i < PZ_BRASS_SECTIONS; i++) {
-        int     last    = (i == PZ_BRASS_SECTIONS - 1);
-        int32_t back    = last ? b->reflected : b->returning[i + 1];   // both still the last sample's
-        int32_t between = add_scaled(ahead, MINUS_ONE, back);
-
-        b->returning[i] = add_scaled(back, w->section[i], between);
-        ahead           = add_scaled(last ? flow : ahead, w->section[i], between);
+    for (int i = 0; i < PZ_BRASS_JOINTS; i++) {
+        crossed    = s->joint[i] * pz_clip(on - b->back[i + 1]);
+        b->back[i] = pz_clip(b->back[i + 1] + crossed);
+        on         = pz_clip(on + crossed);
     }
 
-    return ahead;
+    return pz_clip(flow + crossed);
 }
 
-static inline int32_t read_line(const tPzBrass * b, int line, int32_t length) {   // notes §5
-    uint32_t at       = b->now + (uint32_t)(line * LINE_APART) + (uint32_t)(length >> 16);
-    int32_t  fraction = (int32_t)((uint32_t)(length & 0xFFFF) << 15);
+static double bore(tPzBrass * b, const tPzBrassSet * s, double in) {   // notes §4
+    pz_glide(&b->length, s->length, s->lengthGlide);
+    pz_glide(&b->change, (double)b->playing, LINE_GLIDE);
 
-    return blend(fraction, b->memory[(at + 1) & (PZ_BRASS_MEMORY - 1)], b->memory[at & (PZ_BRASS_MEMORY - 1)]);
+    double first  = pz_line_read(b->line[0], PZ_BRASS_LINE - 1, b->at, b->length);
+    double second = pz_line_read(b->line[1], PZ_BRASS_LINE - 1, b->at, b->length);
+
+    b->line[0][b->at] = (float)((1.0 - b->change) * in);
+    b->line[1][b->at] = (float)(b->change * in);
+    b->at             = (b->at - 1) & (PZ_BRASS_LINE - 1);
+    return first + (b->change * (second - first));
 }
 
-static inline void write_line(tPzBrass * b, int line, int32_t x) {
-    b->memory[(b->now + (uint32_t)(line * LINE_APART)) & (PZ_BRASS_MEMORY - 1)] = x;
-}
+double pz_brass_next(tPzBrass * b, const tPzBrassSet * s) {
+    double air  = pz_clip(b->back[0] + blow(b, s));
+    double end  = bore(b, s, joints(b, s, lips(b, s, air)));
 
-static inline int32_t bore(tPzBrass * b, const tPzBrassWords * w, int32_t in) {   // notes §5
-    b->length = store32(scaled(w->length, to24(w->glide)) + scaled(b->length, to24(ONE - w->glide)));
+    pz_two_pole(&b->bore, end, s->boreTuning, s->boreDamping);
+    b->back[PZ_BRASS_JOINTS] = s->boreReturn * b->bore.low;
 
-    int32_t fade   = follow(&b->fade, b->first ? ONE : 0, FADE_RATE);
-    int32_t first  = read_line(b, 0, b->length);
-    int32_t second = read_line(b, 1, b->length);
+    double high = pz_two_pole(&b->bell, end, s->bellTuning, s->bellDamping);
 
-    write_line(b, 0, store24(scaled(fade, in)));
-    write_line(b, 1, store24(scaled(ONE - fade, in)));
-    b->now--;
-    return blend(fade, first, second);
-}
-
-void pz_brass_reset(tPzBrass * b) {
-    memset(b, 0, sizeof(*b));
-    b->seed = 1;
-}
-
-void pz_brass_swap_lines(tPzBrass * b) {
-    b->first = !b->first;
-}
-
-int32_t pz_brass_step(tPzBrass * b, const tPzBrassWords * w) {
-    int32_t air  = add_scaled(b->returning[0], ONE, mouth(b, w));
-    int32_t flow = store24(scaled(lip_opening(b, w, air), air));
-    int32_t end  = bore(b, w, sections(b, w, flow));   // the wave at the bore's far end
-
-    filter(&b->boreFilter, wide32(store32(scaled(ONE, end))), w->boreFilter, w->boreDamping);
-    b->reflected = store24(scaled(w->feedback, to24(b->boreFilter.low)));
-
-    int32_t high = filter(&b->bell, wide24(end), w->bellFilter, w->bellDamping);
-
-    return store24(scaled(OUTPUT_LEVEL, to24(w->mute ? b->bell.band : high)) * 4);   // notes §6
+    return pz_clip(BELL_GAIN * (s->mute ? b->bell.band : high));   // notes §5
 }

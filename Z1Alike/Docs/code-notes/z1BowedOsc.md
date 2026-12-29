@@ -16,12 +16,12 @@ waves meet the bow's own speed; the difference is the slip, and the friction cur
 passes into both lines. So the bow either drags the string with it (it sticks) or lets it slide back (it slips),
 and a held bow settles into the stick-slip cycle of a bowed string.
 
-Each half is a ring of 8192 words, so a period of up to 8192 samples fits (6 Hz at 48 kHz). The model runs at the
-host's rate in both modes, as the other physical models do; its words follow the host's block (§2).
+Each half is a ring of 8192 samples, so a period of up to 8192 samples fits (6 Hz at 48 kHz). The model runs at the
+host's rate, as the other physical models do; its settings follow the host's block (§2).
 
-## §2 The words
+## §2 The settings
 
-Once a block the settings and their modulators become the words the sample loop uses: the bow's speed, the friction
+Once a block the settings and their modulators become the values the sample loop uses: the bow's speed, the friction
 curve's slope, each half's length (a whole number of samples and a Q30 fraction, read between two samples), the ends'
 reflections, the low-pass and allpass coefficients and the output's high-pass. The modulators are each a 15-bit
 signed value, full at 32767, as for the other models; a Z1 source list is turned into the engine's numbering by
@@ -171,13 +171,6 @@ fixed high-pass - `HP_ORDER` (2) one-poles at `DC_HZ` (70 Hz) - then `OUT_GAIN` 
 Where the Z1's string and ours move alike (one slip a period) every harmonic but the lowest was within 2 dB; the lowest was about 7 dB strong at 65 Hz,
 3 to 4 at 131 and 1 at 262, whichever key played it, so the cut is fixed. Until 2026-12-29 it followed the note.
 
-## §8 Fixed point
-
-The FIXED words are the same laws as Q-words: samples Q23 (24-bit, saturating), coefficients Q30, the slope Q24.
-Products are 64-bit and shifted back down, each line read is a + (b - a) x fraction, and the friction curve's
-`y^-4` is an integer reciprocal (2^53 / y, Q30) squared twice. FIXED and FLOAT agree to within a few hundredths of a
-dB on every sweep take.
-
 ## §9 Floating point
 
 The same laws in double precision with the lines held as floats.
@@ -205,14 +198,14 @@ from band-pass to resonator is `PEQ_TURN` (85.3 degrees) plus `PEQ_TURN_OCTAVE` 
 the band is nearly all resonator and its zeros move off the poles: below them at positive Gain (the notch and the
 low cut), above at negative. Below 0 the peak is negative and `PEQ_CUT` (0.395) of the same law, its Q `PEQ_CUT_Q`
 (0.369) of it - one take only, Freq 15 Q 6 Gain -8. Together this is one biquad, its numerator the poles' own plus
-the band's two terms; Q28 coefficients in FIXED, doubles in FLOAT.
+the band's two terms.
 
 Fitted to the nine takes together (Freq 15 Q 6 Gain 4, 8 and -8; Freq 25 Q 0, 6, 12 and 24 at Gain 8, and Q 10
 Gain 12; Freq 35 Q 6 Gain 8): each within 0.4-1.1 dB rms over its partials, about as far as the same partial
 measured from two keys differs. A free two-pole, two-zero filter per take fits no better. Through the plug-in the
 rendered change matches the Z1's within 0.4-1.1 dB on all ten (§11).
 
-The PEQ can lift the Bowed's output 25 dB and more, past the voice's word, where the shapers clip every
+The PEQ can lift the Bowed's output 25 dB and more, past full scale, where the shapers clip every
 oscillator (z1Voices notes §56): our base program already peaks at that limit, and the clipped boost filled the
 bow's nulls 20-60 dB and missed the Z1's change by 6-9 dB at Freq 15. So the Bowed enters the shapers divided by
 `Z1_BOWED_HEADROOM` (16) and is multiplied back after them, as the Resonance oscillator is; the Z1 stays clean at
@@ -232,11 +225,9 @@ carried on.
 Fitted 2026-12-18 in the model alone (no mixer, filter or amp) against the bow2 sweep takes (Bow Speed 30 base) and
 the silent Speed 60 and 99 takes, by level plus a third of the octave-band gaps: mean error 3.6 dB with the wander
 (§5), 3.35 with the output's two poles (§7). (The slope and Rosin laws were refitted 2026-12-29, §4.) Every silent case is silent (Speed 60/99, Reflection 0, Damping
-99, Differential on a held EG) and Speed 5-50 follow the Z1 within 1-5 dB at most keys. FIXED and FLOAT agree
-through the plug-in to 0.3 dB on the sweep takes, 0.9 on A010 and B124.
+99, Differential on a held EG) and Speed 5-50 follow the Z1 within 1-5 dB at most keys.
 
-A010 and B124 (key 60, ours - Z1, early/late dB, through the plug-in, effects bypassed; the last column FIXED, FLOAT
-within 0.9 dB):
+A010 and B124 (key 60, ours - Z1, early/late dB, through the plug-in, effects bypassed):
 
 | take | first measured | peaking band (§10) | Differential law (§3) | two poles, knee (§7, §3) |
 |---|---|---|---|---|

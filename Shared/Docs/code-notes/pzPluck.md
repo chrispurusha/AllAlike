@@ -1,35 +1,25 @@
-# pzPluck.c / .h
+# pzPluck.c / .h notes
 
-The plucked string behind ProphAlike's and Z1Alike's Pluck oscillator: the attack noise's filter, the edge of the push, two
-delay lines with their filters, and the output. Each product works its controls out into a `tPzPluckWords` and shapes the
-push itself (prophPluckOsc and z1PluckOsc notes), then calls the functions here in the header's order, a sample at a time.
+The plucked string both products share. The push that plucks it, its lengths and its controls are each product's own.
 
-## §1 Numbers
-As pzFixed: a sample is 24 bits, a gain or a filter's state 32, a sum clipped only when it is stored. The string is a loop, so
-the order of storing and the rounding are part of the sound.
+## §1 The string
+Two delay lines, the string on either side of the place it is struck. Between them they hold the note's period, less
+what the string's own filters take (§5). They glide to a new length over 2.7 ms, but a voice's first note starts on its lengths.
 
-## §2 The string's words
-The lengths are samples x 65536. They, the loop's gain and the dispersion run after their words by a one-pole, 1/128 a
-sample for the lengths, a little slower for the others; `pz_pluck_start()` puts a voice's first note on its lengths.
-`at` steps down a sample at a time, so a read at `at + n` is what was written n samples ago. The string is struck in two
-places at once: before line A (`intoA`) and before the dispersion (`intoSpread`).
+## §2 The attack
+The oscillator's noise through a two-pole filter (low-, high- or band-pass) and the plain push, whose edge is rounded by
+a one-pole. `pz_pluck_strike()` adds the result at both sides of the striking place.
 
-## §3 The attack
-- **Noise:** through a state-variable filter - `low += fc x band`, `high = in - low + damping x band`,
-  `band += fc x high` - and the output `noiseType` names, times the noise level.
-- **Edge:** a one-pole on the push, `s = s (1 - edge) + 2 edge x push`: a gain of two.
+## §3 Round the string
+- The near side is read between two samples by an all-pass, which keeps the highs.
+- A one-pole takes the highs away as the string rings (`brightness`), and `loop` is what is left after once round.
+- Four all-passes in a row make the string stiff: high partials come round sooner than low ones and sound sharp.
+- The far side is read along a straight line.
+Every value going into the string is held to full scale.
 
-## §4 The loop
-1. Line A between two samples by a first-order allpass, coefficient (1 - f/2)(1 - f) for a fraction f.
-2. The loss, `y += loss x (x - y)`, and the loop's gain.
-3. Four first-order allpasses, `y = -a x + x' + a y'`, a the dispersion.
-4. A sign change into line B, read on a line between two samples, one sample further on than its length.
+## §4 The output
+Half the sum of the two sides at the striking place, through a high-pass at 180 Hz and a lift below 300 Hz.
 
-A loss word of -1 makes `keep` wrap to just under 0 in fixed point.
-
-## §5 The output
-Half the sum of the two struck places, through a DC block (y = x - x' + 0.977 y'), a first-order shelf,
-4 (0.199 x - 0.191 x' + 0.249 y'), and a gain of 1.8.
-
-## §6 Floating point
-The same in doubles, clipped to -1..1 where the fixed point stores a sample.
+## §5 What the filters add to the length
+Each filter's phase delay, taken at one low frequency, comes off the period so that the string sounds the note. What that
+leaves on a very stiff string, each product trims (their Pluck notes §10).

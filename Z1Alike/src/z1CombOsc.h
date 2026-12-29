@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Comb Filter oscillator, in fixed point and in floating point.
+ * Z1Alike - the Comb Filter oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -23,7 +23,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define Z1_COMB_LINE    (8192)   // notes §1: each delay line's words
+#define Z1_COMB_LINE    (8192)   // notes §1: each delay line's samples
 
 // The Comb oscillator's controls, in the Z1's units (0..99 unless said)
 typedef struct {
@@ -41,26 +41,22 @@ typedef struct {
     double highDampAmount;
 } tZ1CombOscSound;
 
-// notes §9: the modulators' values, each 15-bit signed (32767 full)
+// notes §9: the modulators' values, -1..1
 typedef struct {
-    int32_t level, feedback[2], highDamp;
+    double level, feedback[2], highDamp;
 } tZ1CombOscMods;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t inc;          // the note's step a sample, a cycle being 2^32 (the phase another oscillator may follow)
-    int32_t length;       // the delay, in samples x 2^16
-    int32_t feedback;
-    int32_t gain;
-    int32_t waveLevel;
-    int32_t noiseLevel;
-    int32_t lpfOuter;     // the loop low-pass's taps: outer pair, centre
-    int32_t lpfCentre;
-    int32_t kick;         // notes §13: the Pulse Noise's or the Impulse's height, its length in samples, and the span its shape is drawn over
-    int32_t kickLength;
-    double  kickSpan;
-    int     input;
-} tZ1CombOscWords;
+    double step;                  // of a cycle a sample, which another oscillator may follow
+    double length;                // each delay, in samples
+    double feedback, gain;
+    double waveLevel, noiseLevel;
+    double centre, sides;         // the loop low-pass's taps
+    double kick;                  // notes §13: the Pulse Noise's or the Impulse's height, and the samples its shape is drawn over
+    double kickSpan;
+    int    input;
+} tZ1CombOscSet;
 
 // notes §11: what the input can take, -1..1
 typedef struct {
@@ -68,29 +64,25 @@ typedef struct {
     double noise;   // notes §12: the voice's Noise Generator, after its filter
 } tZ1CombOscInputs;
 
-// One oscillator's running state, for both arithmetics (notes §1)
+// One comb: a line, and the last two samples read out of it
 typedef struct {
-    int32_t  feedback, length, phase, kickLeft;
-    int32_t  allpassA[2], allpassB[2];   // the last two outputs of each comb's interpolator
-    int32_t  lineA[Z1_COMB_LINE], lineB[Z1_COMB_LINE];
-    double   ffeedback, flength, fphase;
-    double   fallpassA[2], fallpassB[2];
-    float    flineA[Z1_COMB_LINE], flineB[Z1_COMB_LINE];
-    uint32_t at;                         // where this sample is written; a read d back is at + d
+    double last, before;
+    float  line[Z1_COMB_LINE];
+} tZ1Comb;
+
+typedef struct {
+    double   phase;
+    double   feedback, length;    // as they glide
+    int32_t  kickLeft;
+    tZ1Comb  first, second;
+    uint32_t at;                  // where this sample is written
     bool     started, armed;
 } tZ1CombOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1
-tZ1CombOscWords z1_comb_osc_words(const tZ1CombOscSound * sound, double increment, double rate, const tZ1CombOscMods * mods);
-
-// notes §1: one sample, -1..1, in fixed point or in floating point
-double z1_comb_osc_fixed(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1CombOscInputs * in);
-double z1_comb_osc_float(tZ1CombOsc * o, const tZ1CombOscWords * w, const tZ1CombOscInputs * in);
-
-// clears the delay lines; the next sample starts the glides at their targets and fires a Pulse Noise or an Impulse
-void z1_comb_osc_reset(tZ1CombOsc * o);
-
-// notes §13: a note starts - the next sample fires a Pulse Noise or an Impulse
-void z1_comb_osc_trigger(tZ1CombOsc * o);
+tZ1CombOscSet z1_comb_osc_set(const tZ1CombOscSound * sound, double increment, double rate, const tZ1CombOscMods * mods);
+double z1_comb_osc_next(tZ1CombOsc * o, const tZ1CombOscSet * s, const tZ1CombOscInputs * in); // notes §1: one sample
+void z1_comb_osc_reset(tZ1CombOsc * o);                                                        // an empty line; the glides start at their targets
+void z1_comb_osc_trigger(tZ1CombOsc * o);                                                      // notes §13: a note starts, and the next sample fires its kick
 
 #endif // __Z1_COMB_OSC_H__

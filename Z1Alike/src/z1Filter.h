@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the filter: one state-variable filter, as the instrument's, in its fixed point and in floating point.
+ * Z1Alike - the filter: Cutoff, Resonance and modulation into the shared filter.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -21,43 +21,20 @@
 #ifndef __Z1_FILTER_H__
 #define __Z1_FILTER_H__
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "../../Shared/pzFilter.h"
 
-#define Z1_ENGINE_HZ       (48000.0) // notes §1: the rate the instrument's voice runs at
+#define Z1_ENGINE_HZ       (48000.0) // notes §1: the rate the voices run at
 #define Z1_FILTER_TYPES    (5)       // notes §3: THRU, LPF, HPF, BPF, BRF
 #define Z1_FILTER_BPF      (3)
 #define Z1_FILTER_2BPF     (5)       // voices notes §50: two band passes side by side
+#define Z1_BAND_LEVEL      (1.2)     // notes §14: a 2 Band Pass's two bands' sum, times this
 
-// notes §2: what the panel asks for, as the instrument hands it over - cutoff target and step, gain and damping targets
-typedef struct {
-    uint32_t type;
-    int32_t  target;        // the cutoff word's target, in its top 16 bits
-    int32_t  gainTarget;    // the input gain's
-    int32_t  dampTarget;    // the damping's (negative)
-} tZ1FilterSet;
-
-typedef struct {
-    // fixed point: 32-bit words with 1.0 at 2^31, as the instrument holds them
-    int32_t f, notch, high, band, low, thru, gain, damp;
-    int32_t step, lastTarget;
-    // floating point
-    double  ff, fband, flow, fgain, fdamp;
-    bool    primed;
-} tZ1Filter;
-
-// cutoff and resonance in the panel's 0..99 (cutoff fractions allowed, for modulation)
-// steps: the modulation, in Cutoff steps on top of Cutoff (notes §11)
-void z1_filter_set(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim);
-// notes §13: the same for the noise generator's own filter, which has its own resonance law
-#define Z1_BAND_LEVEL    (1.2) // notes §14: a 2 Band Pass's two bands' sum, times this
-
-// notes §14: one band of a 2 Band Pass, which plays as a band-pass on its own law
-void z1_filter_set_band(tZ1Filter * f, tZ1FilterSet * s, double cutoff, double steps, double keys, double resonance, double trim);
-
-void z1_filter_set_noise(tZ1Filter * f, tZ1FilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
-void z1_filter_reset(tZ1Filter * f);
-// one sample; x and the result in -1..1 of the instrument's full scale
-double z1_filter_process(tZ1Filter * f, const tZ1FilterSet * s, double x, bool fixedPoint);
+// cutoff and resonance in the panel's 0..99; steps: the modulation, in Cutoff steps on top of it, and keys the key
+// tracking, in semitones (notes §11)
+void z1_filter_set(tPzFilter * f, tPzFilterSet * s, uint32_t type, double cutoff, double steps, double keys, double resonance, double trim);
+// notes §14: one band of a 2 Band Pass
+void z1_filter_set_band(tPzFilter * f, tPzFilterSet * s, double cutoff, double steps, double keys, double resonance, double trim);
+// notes §13: the noise generator's own filter
+void z1_filter_set_noise(tPzFilter * f, tPzFilterSet * s, uint32_t type, double cutoff, double steps, double resonance, double trim);
 
 #endif // __Z1_FILTER_H__

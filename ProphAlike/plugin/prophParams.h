@@ -204,7 +204,7 @@ enum {
     kProphParamRing13Lfo2Level,
     kProphParamRing23Lfo2Level,
     kProphParamNoiseLfo2Level,
-    kProphParamArithmetic,     // filter notes §8: fixed or floating point
+    kProphParamArithmetic,     // plugin notes §32: unused, kept for its number
     kProphParamAmpStart,       // envelope notes §10: the amp EG's levels and segments
     kProphParamAmpAttackLevel,
     kProphParamAmpBreak,

@@ -1,9 +1,7 @@
 # prophArp.c notes
 
-The arpeggiator as the instrument plays it: its ten patterns (UP, DOWN, ALT 1, ALT 2, RANDOM and the five step
-patterns PAT 1-5), kept in the instrument's own 128-byte pattern records, and the laws it plays them by - each one
-checked against the instrument note by note (onset, pitch, velocity, length) in 124 of 133 cases; the nine left are
-explained in §10. It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
+The arpeggiator: the fixed patterns UP, DOWN, ALT 1, ALT 2 and RANDOM and five step patterns, PAT 1-5, in 128-byte records laid
+out as the Prophecy's, played by its laws, which were checked note by note. The step patterns are our own (§11). It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
 the plug-in feeds it keys at their clock and takes notes back at theirs (prophPlugin notes §23).
 
 ## §1 What it is set by
@@ -18,7 +16,7 @@ Tone, Velocity, Gate and Offset dials show. The ten records are saved with the i
 pattern), 17 Resolution, 18 Sort, 19-20 the scan zone's bottom and top keys, 21 Velocity (1-127, 128 the key's own,
 129 each step's), 23 Velocity Intensity (signed), 24 Gate (0-100 %, 101 each step's), 26 Gate Intensity (signed),
 27 Type, 28 octave motion; from 32, four bytes a step for 24 steps: offset (signed %), tone (0 off, 1-12, 13 the loop
-marker), velocity, gate (%). The factory records are the instrument's own.
+marker), velocity, gate (%).
 
 ## §3 Resolution
 A step is 24, 16, 12, 8, 6 or 4 MIDI clocks: a quarter, a quarter triplet, an eighth, an eighth triplet, a
@@ -40,9 +38,9 @@ octave moves once per pass of the pattern: UP 1, 2, .. O, DOWN from O, UP&DOWN u
 A loop marker at step 1 plays nothing.
 
 ## §6 RANDOM
-A 16-bit shift register, x = (x << 1) | parity(x & 0x8805), seeded 0x55AA once when the arpeggiator is switched on;
-each step shifts first and plays key (x mod keys) of the list of §4. A restart after every key is up carries on from
-where it was.
+Each step plays one key of the list of §4, picked by a number that is a history of coin draws: it is doubled and a 0 or a
+1 is added, so that near neighbours are related, as on the instrument, but the order is ours. It starts
+from the same place whenever the arpeggiator is switched on. A restart after every key is up carries on from where it was.
 
 ## §7 Keys, Latch, starting
 A key down while none were takes the pattern from its start; keys added while it plays join it without a restart.
@@ -63,8 +61,7 @@ when the next step is a rest. A step's offset moves its onset by offset % of a s
 controlled down to nothing still plays a sliver (SHORTEST). At 100 % a note is legato: it ends just after the next
 note starts, and the next step at the same pitch extends it rather than playing it again.
 
-## §10 Where the traces differ
-Nine of the 133 cases do not match, and none is a law: two use out-of-range values the panel cannot set (step
-velocities above 127, offsets of +-100 %); five are the reference's latency (its first note with Key Sync 2 ms late,
-its octave wrap 2.6 ms late); one is the plug-in's (keys held before the arpeggiator is switched on); and the
-reference takes a controller move about a clock late, which the comparison allows.
+## §11 The patterns
+`proph_arp_factory()` writes the ten records. PAT 1-5 are ours, not the Prophecy's: Thumb & Fingers, Short Long Short, Accent on Three, Pedal Note and
+There and Back. A program made for one of the instrument's step patterns therefore plays another figure here. Every pattern can be
+edited on the ARP page, and the project keeps the edits; there is no way yet to load a pattern dump.

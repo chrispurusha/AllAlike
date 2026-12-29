@@ -10,6 +10,8 @@ MORE_AUDIO_UNITS=("aufx|Prpx|Chris Purusha: ProphAlike FX|ProphAlike FX - edits 
 
 SOURCES=(
     "$HERE/../Shared/pzOsc.c"
+    "$HERE/../Shared/pzFilter.c"
+    "$HERE/../Shared/pzLfo.c"
     "$HERE/../Shared/pzBrass.c"
     "$HERE/../Shared/pzReed.c"
     "$HERE/../Shared/pzPluck.c"

@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Pluck oscillator, in fixed point and in floating point.
+ * Z1Alike - the Pluck oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -49,35 +49,33 @@ typedef struct {
     double decay, decayTrack, release, releaseTrack;
 } tZ1PluckOscSound;
 
-// notes §2: what the controls and the pitch set
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    tPzPluckWords string;
-    double        touchMix, touchAge; // notes §15: the Harmonics' second read of line A, and how much of it
-    double        back;               // notes §17d: the near-end round trip, samples
-    double        reflect;            // notes §17b: the push less its near-end reflection, into the string
-    double        pole;               // notes §17e, §17k: the strike's high-pass, slower with line B's end the nearer
-} tZ1PluckOscWords;
+    tPzPluckSet string;
+    double      up, down;             // notes §17a: the push's slopes a sample; an up of 0 starts it at its top
+    bool        held;
+    double      touchMix, touchAge;   // notes §15: the Harmonics' second read of the near side, and how much of it
+    double      back;                 // notes §17d: the near-end round trip, samples
+    double      reflect;              // notes §17b: the push less its near-end reflection, into the string
+    double      pole;                 // notes §17e, §17k: the strike's high-pass
+} tZ1PluckOscSet;
 
 typedef struct {
     tPzPluck string;
-    uint32_t since, sinceFloat;            // samples since the strike
-    int32_t  strikeBase;                   // notes §17a: where the push stood at the strike
-    double   strikeBaseFloat;
-    int64_t  strikeIn, strikeOut;          // notes §17e: the strike's high-pass
-    double   strikeInFloat, strikeOutFloat;
-    int32_t  pushAgo[PZ_PLUCK_LINE];
-    float    pushAgoFloat[PZ_PLUCK_LINE];
+    bool     held;
+    double   climb, push;                  // notes §17a
+    uint32_t since;                        // samples since the strike
+    double   strikeBase;                   // where the push stood at the strike
+    double   strikeIn, strikeOut;          // notes §17e
+    float    pushAgo[PZ_PLUCK_LINE];
     double   generator;                    // notes §5a: the noise generator's output this sample, as the mixer hears it
     bool     generatorFiltered;            // and whether it is filtered at all (not Thru)
 } tZ1PluckOsc;
 
-tZ1PluckOscWords z1_pluck_osc_words(const tZ1PluckOscSound * sound, double increment, int note, double velocity, bool held, int32_t positionMod, int32_t lossMod, int32_t inharmonicityMod, int32_t harmonicsMod, int32_t noiseLpf);
-
-double z1_pluck_osc_fixed(tZ1PluckOsc * o, const tZ1PluckOscWords * w);
-double z1_pluck_osc_float(tZ1PluckOsc * o, const tZ1PluckOscWords * w);
-
-void z1_pluck_osc_init(tZ1PluckOsc * o);     // of zeroed memory
-void z1_pluck_osc_reset(tZ1PluckOsc * o);
-void z1_pluck_osc_strike(tZ1PluckOsc * o);   // notes §6: the next gate is a rise
+// the four modulators are -1..1
+tZ1PluckOscSet z1_pluck_osc_set(const tZ1PluckOscSound * sound, double increment, int note, double velocity, bool held, double positionMod, double lossMod, double inharmonicityMod, double harmonicsMod, double noiseShare);
+double z1_pluck_osc_next(tZ1PluckOsc * o, const tZ1PluckOscSet * s);
+void z1_pluck_osc_reset(tZ1PluckOsc * o, uint32_t seed);
+void z1_pluck_osc_strike(tZ1PluckOsc * o);   // notes §6: the next sample held is a strike
 
 #endif // __Z1_PLUCK_OSC_H__

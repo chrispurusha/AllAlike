@@ -1,5 +1,5 @@
 /*
- * Shared by ProphAlike and Z1Alike - the plucked string: its noise, edge, two lines and output, in fixed and floating point.
+ * AllAlike - a plucked string, the part ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -21,224 +21,103 @@
 
 #include "pzPluck.h"
 
-#define ONE                (PZ_ALMOST_ONE)
-#define MINUS_ONE          (-ONE)
-#define HALF               (ONE >> 1)
-#define ONE24              (ONE >> 8)
-#define LINE_MASK          (PZ_PLUCK_LINE - 1)
-#define LENGTH_NEW         ((int32_t)0x01000000)   // notes §2: how fast each word is followed
-#define LENGTH_KEEP        ((int32_t)0x7EFFFFFF)
-#define GAIN_NEW           ((int32_t)0x00CC0000)
-#define GAIN_KEEP          ((int32_t)0x7F33FFFF)
-#define DISPERSION_NEW     ((int32_t)0x00FF0000)
-#define DISPERSION_KEEP    ((int32_t)0x7F00FFFF)
-#define BLOCK_KEEP         ((int32_t)0x7D000000)   // notes §5: the output's DC block
-#define SHELF_NEW          ((int32_t)0x196C59BB)   // its shelf
-#define SHELF_OLD          (-(int32_t)0x1866541C)
-#define SHELF_KEEP         ((int32_t)0x1FEACE70)
-#define OUT_LEVEL          ((int32_t)0x39999999)   // and its gain, 1.8 a quarter down
-#define OUT_UP             (4)
+#define LINE_MASK      (PZ_PLUCK_LINE - 1)
+#define LOOP_GLIDE     (1.0 / 160.0)
+#define BLOCK_KEEP     (0.9766)      // notes §4: the high-pass, 180 Hz
+#define BODY_KEEP      (0.9974)      // and the body's lift below 300 Hz
+#define BODY_ZERO      (0.9597)
+#define BODY_GAIN      (0.7945)
+#define OUT_GAIN       (1.8)
+#define DULL_HEARD     (0.030)       // notes §5: where each filter's delay is taken, in radians a sample
+#define STIFF_HEARD    (0.022)
 
-void pz_pluck_init(tPzPluck * p) {
-    p->noise.seed = 1;
-}
-
-void pz_pluck_reset(tPzPluck * p) {
+void pz_pluck_reset(tPzPluck * p, uint32_t seed) {
     memset(p, 0, sizeof(*p));
-    pz_pluck_init(p);
+    pz_noise_start(&p->noise, seed);
 }
 
-void pz_pluck_strike(tPzPluck * p) {
-    p->fixed.gate    = 0;
-    p->floating.gate = 0.0;
+void pz_pluck_follow(tPzPluck * p, const tPzPluckSet * s) {
+    if (!p->started) {
+        p->started = true;
+        p->near    = s->near;
+        p->far     = s->far;
+    }
+    pz_glide(&p->near, s->near, PZ_GLIDE);
+    pz_glide(&p->far, s->far, PZ_GLIDE);
+    pz_glide(&p->loop, s->loop, LOOP_GLIDE);
+    pz_glide(&p->stiffness, s->stiffness, PZ_GLIDE);
 }
 
-void pz_pluck_start(tPzPluck * p, const tPzPluckWords * w) {
-    p->fixed.lengthA    = w->lengthA;
-    p->fixed.lengthB    = w->lengthB;
-    p->floating.lengthA = w->lengthA / 65536.0;
-    p->floating.lengthB = w->lengthB / 65536.0;
-    p->started          = true;
+double pz_pluck_white(tPzPluck * p, const tPzPluckSet * s) {
+    pz_glide(&p->hiss, pz_noise_next(&p->noise), s->noiseShare);
+    return p->hiss;
 }
 
-static inline int32_t follow_length(int32_t now, int32_t word) {
-    return pz_fine(pz_mul(word, LENGTH_NEW >> 8) + pz_mul(now, LENGTH_KEEP >> 8));
+double pz_pluck_attack(tPzPluck * p, const tPzPluckSet * s, double noise) {
+    double high = pz_two_pole(&p->attack, noise, s->noiseTuning, s->noiseDamping);
+
+    return s->noiseLevel * ((s->noiseType == ePzPluckHighPass) ? high : ((s->noiseType == ePzPluckBandPass) ? p->attack.band : p->attack.low));
 }
 
-void pz_pluck_follow(tPzPluck * p, const tPzPluckWords * w) {
-    tPzPluckState * s          = &p->fixed;
-    int64_t         gain       = pz_mul(GAIN_NEW, w->gain >> 8) + pz_mul(GAIN_KEEP, s->gain);
-    int64_t         dispersion = pz_mul(DISPERSION_NEW, w->dispersion >> 8) + pz_mul(DISPERSION_KEEP, s->dispersion);
-
-    s->lengthA        = follow_length(s->lengthA, w->lengthA);
-    s->lengthB        = follow_length(s->lengthB, w->lengthB);
-    s->gain           = pz_sample(gain);
-    s->gainFine       = pz_fine(gain);
-    s->dispersion     = pz_sample(dispersion);
-    s->dispersionFine = pz_fine(dispersion);
+double pz_pluck_rounded(tPzPluck * p, const tPzPluckSet * s, double push) {
+    p->edge = pz_clip(p->edge + (s->edge * ((2.0 * push) - p->edge)));
+    return p->edge;
 }
 
-int32_t pz_pluck_attack_noise(tPzPluck * p, const tPzPluckWords * w, int32_t noise) {   // notes §3
-    tPzPluckState * s    = &p->fixed;
-    int32_t         in   = pz_fine(pz_mul(ONE, noise));
-
-    s->noiseLow  = pz_fine(pz_from_fine(s->noiseLow) + pz_mul(w->noiseFc, s->noiseBand >> 8));
-    int32_t         high = pz_fine(pz_from_fine(in) + pz_mul(MINUS_ONE, s->noiseLow >> 8) + pz_mul(w->noiseDamping, s->noiseBand >> 8));
-
-    s->noiseBand = pz_fine(pz_from_fine(s->noiseBand) + pz_mul(w->noiseFc, high >> 8));
-    int32_t         out  = (w->noiseType == ePzPluckHighPass) ? high : ((w->noiseType == ePzPluckBandPass) ? s->noiseBand : s->noiseLow);
-
-    return pz_fine(pz_mul(w->noiseLevel, out >> 8));
+void pz_pluck_strike(tPzPluck * p, double push) {
+    p->fromFar  = pz_clip(p->fromFar + push);
+    p->fromNear = pz_clip(p->fromNear + push);
 }
 
-int32_t pz_pluck_round_edge(tPzPluck * p, const tPzPluckWords * w) {   // notes §3: a gain of two
-    tPzPluckState * s   = &p->fixed;
-    int64_t         sum = pz_from_sample(s->edge) + (((int64_t)w->edge * ((s->push >> 8) - ((s->edge + 1) >> 1))) >> 6);
+double pz_pluck_read(tPzPluck * p, double length) {
+    uint32_t whole = (uint32_t)length;
+    double   part  = length - whole;
+    double   share = (1.0 - part) / (1.0 + part);
+    double   newer = p->line[0][(p->at + whole) & LINE_MASK];
+    double   older = p->line[0][(p->at + whole + 1) & LINE_MASK];
 
-    s->edge = pz_sample(sum);
-    return pz_fine(sum);
+    p->read = pz_clip(older + (share * (newer - p->read)));
+    return p->read;
 }
 
-void pz_pluck_excite(tPzPluck * p, int32_t excitation) {
-    tPzPluckState * s    = &p->fixed;
-    int64_t         push = pz_mul(excitation, ONE24);
+static double output(tPzPluck * p, double struck) {   // notes §4
+    double blocked = pz_clip(struck - p->struck + (BLOCK_KEEP * p->blocked));
 
-    s->intoA      = pz_sample(pz_from_sample(s->returned) + push);
-    s->intoSpread = pz_sample(pz_from_sample(s->looped) + push);
+    p->body    = pz_clip((BODY_GAIN * (blocked - (BODY_ZERO * p->blocked))) + (BODY_KEEP * p->body));
+    p->struck  = struck;
+    p->blocked = blocked;
+    return pz_clip(OUT_GAIN * p->body);
 }
 
-void pz_pluck_read_a(tPzPluck * p, int32_t length) {   // notes §4: an allpass between two samples
-    tPzPluckState * s     = &p->fixed;
-    uint32_t        near  = p->at + (uint32_t)(length >> 16);
-    int32_t         f     = (int32_t)(((uint32_t)length & 0xFFFFu) << 15);
-    int32_t         k     = pz_fine(pz_from_fine(MINUS_ONE) + pz_mul(HALF, f >> 8));
-    int32_t         share = pz_fine(pz_mul(k, (f - ONE) >> 8));
-    int32_t         newer = p->line[0][near & LINE_MASK];
-    int32_t         older = p->line[0][(near + 1) & LINE_MASK];
+double pz_pluck_round(tPzPluck * p, const tPzPluckSet * s, double near, double length) {
+    double struck = 0.5 * (p->fromNear + p->fromFar);
+    double x      = p->fromNear;
 
-    s->tuned = pz_sample(pz_from_sample(older) + pz_mul(share, newer) + pz_mul(-share, s->tuned));
-}
+    pz_glide(&p->dulled, near, s->brightness);
 
-static inline int32_t output(tPzPluckState * s, int32_t struck) {   // notes §5
-    int32_t blocked = pz_sample(pz_mul(ONE, struck) + pz_mul(MINUS_ONE, s->struck) + pz_mul(BLOCK_KEEP, s->blocked));
-    int32_t shelved = pz_sample((pz_mul(SHELF_NEW, blocked) + pz_mul(SHELF_OLD, s->blocked) + pz_mul(SHELF_KEEP, s->shelved)) * OUT_UP);
+    for (int i = 0; i <= PZ_PLUCK_STIFF; i++) {   // each stage's last value is the next one's last input
+        double last = p->stiff[i];
+        double y    = (i == PZ_PLUCK_STIFF) ? x : pz_clip(last + (p->stiffness * (p->stiff[i + 1] - x)));
 
-    s->struck  = struck;
-    s->blocked = blocked;
-    s->shelved = shelved;
-    return pz_sample(pz_mul(OUT_LEVEL, shelved) * OUT_UP);
-}
-
-int32_t pz_pluck_loop(tPzPluck * p, const tPzPluckWords * w, int32_t length) {   // notes §4
-    tPzPluckState * s     = &p->fixed;
-    int32_t *       lineB = p->line[1];
-    uint32_t        near  = p->at + (uint32_t)(length >> 16) + 1;
-    int32_t         f     = (int32_t)(((uint32_t)length & 0xFFFFu) << 15);
-    int32_t         x     = s->intoSpread;
-    int32_t         was   = s->spreadWas;
-    int32_t         keep  = (int32_t)((uint32_t)ONE - (uint32_t)w->loss);   // a loss below 0 wraps
-
-    s->dulled         = pz_sample(pz_mul(w->loss, s->tuned) + pz_mul(keep, s->dulled));
-    p->line[0][p->at] = s->intoA;
-    s->looped         = pz_sample(pz_mul(s->gainFine, s->dulled));
-
-    for (int i = 0; i < PZ_PLUCK_SPREAD; i++) {
-        int32_t y = pz_sample(pz_mul(-s->dispersionFine, x) + pz_mul(ONE, was) + pz_mul(s->dispersionFine, s->spread[i]));
-
-        was          = s->spread[i];
-        s->spread[i] = y;
-        x            = y;
+        p->stiff[i] = x;
+        x           = y;
     }
 
-    s->spreadWas      = s->intoSpread;
-    s->returned       = pz_sample(pz_mul(f, lineB[(near + 1) & LINE_MASK]) + pz_mul(ONE - f, lineB[near & LINE_MASK]));
-    lineB[p->at]      = pz_sample(pz_mul(MINUS_ONE, x));
+    p->line[0][p->at] = (float)p->fromFar;
+    p->fromNear       = pz_clip(-p->loop * p->dulled);
+    p->fromFar        = pz_line_read(p->line[1], LINE_MASK, p->at, length + 1.0);
+    p->line[1][p->at] = (float)-x;
     p->at             = (p->at - 1) & LINE_MASK;
-    return output(s, pz_sample(pz_mul(HALF, s->intoSpread) + pz_mul(HALF, s->intoA)));
+    return output(p, struck);
 }
 
-// ---- floating point - notes §6 -------------------------------------------------------------------------------------
+// notes §5: a filter's phase delay at one frequency
+double pz_pluck_dull_delay(double brightness) {
+    double keep = 1.0 - pz_limit(brightness, 0.0, 1.0);
 
-void pz_pluck_follow_float(tPzPluck * p, const tPzPluckWords * w) {
-    tPzPluckFloat * s = &p->floating;
-
-    s->lengthA    = (w->lengthA / 65536.0 * (1.0 / 128.0)) + (s->lengthA * (127.0 / 128.0));
-    s->lengthB    = (w->lengthB / 65536.0 * (1.0 / 128.0)) + (s->lengthB * (127.0 / 128.0));
-    s->gain       = (pz_unit(w->gain) * pz_unit(GAIN_NEW)) + (s->gain * pz_unit(GAIN_KEEP));
-    s->dispersion = (pz_unit(w->dispersion) * pz_unit(DISPERSION_NEW)) + (s->dispersion * pz_unit(DISPERSION_KEEP));
+    return atan2(keep * sin(DULL_HEARD), 1.0 - (keep * cos(DULL_HEARD))) / DULL_HEARD;
 }
 
-double pz_pluck_attack_noise_float(tPzPluck * p, const tPzPluckWords * w, double noise) {
-    tPzPluckFloat * s    = &p->floating;
-    double          fc = pz_unit(w->noiseFc), damping = pz_unit(w->noiseDamping);
-
-    s->noiseLow  = pz_clip1(s->noiseLow + (fc * s->noiseBand));
-    double          high = pz_clip1((pz_unit(ONE) * noise) - s->noiseLow + (damping * s->noiseBand));
-
-    s->noiseBand = pz_clip1(s->noiseBand + (fc * high));
-    return pz_unit(w->noiseLevel) * ((w->noiseType == ePzPluckHighPass) ? high : ((w->noiseType == ePzPluckBandPass) ? s->noiseBand : s->noiseLow));
-}
-
-double pz_pluck_round_edge_float(tPzPluck * p, const tPzPluckWords * w) {
-    tPzPluckFloat * s = &p->floating;
-
-    s->edge = pz_clip1((s->edge * (1.0 - pz_unit(w->edge))) + (2.0 * pz_unit(w->edge) * s->push));
-    return s->edge;
-}
-
-void pz_pluck_excite_float(tPzPluck * p, double excitation) {
-    tPzPluckFloat * s = &p->floating;
-
-    s->intoA      = pz_clip1(s->returned + excitation);
-    s->intoSpread = pz_clip1(s->looped + excitation);
-}
-
-void pz_pluck_read_a_float(tPzPluck * p, double length) {
-    tPzPluckFloat * s     = &p->floating;
-    uint32_t        near  = p->at + (uint32_t)length;
-    double          f     = length - (int)length;
-    double          share = (1.0 - (f / 2.0)) * (1.0 - f);
-    double          newer = p->lineFloat[0][near & LINE_MASK];
-    double          older = p->lineFloat[0][(near + 1) & LINE_MASK];
-
-    s->tuned = pz_clip1(older + (share * (newer - s->tuned)));
-}
-
-static inline double output_float(tPzPluckFloat * s, double struck) {
-    double blocked = pz_clip1(struck - s->struck + (pz_unit(BLOCK_KEEP) * s->blocked));
-    double shelved = pz_clip1(4.0 * ((pz_unit(SHELF_NEW) * blocked) + (pz_unit(SHELF_OLD) * s->blocked) + (pz_unit(SHELF_KEEP) * s->shelved)));
-
-    s->struck  = struck;
-    s->blocked = blocked;
-    s->shelved = shelved;
-    return pz_clip1(4.0 * pz_unit(OUT_LEVEL) * shelved);
-}
-
-double pz_pluck_loop_float(tPzPluck * p, const tPzPluckWords * w, double length) {
-    tPzPluckFloat * s     = &p->floating;
-    float *         lineB = p->lineFloat[1];
-    uint32_t        near  = p->at + (uint32_t)length + 1;
-    double          f     = length - (int)length;
-    double          newer = lineB[near & LINE_MASK];
-    double          older = lineB[(near + 1) & LINE_MASK];
-    double          x     = s->intoSpread;
-    double          was   = s->spreadWas;
-
-    s->dulled              = (pz_unit(w->loss) * s->tuned) + ((1.0 - pz_unit(w->loss)) * s->dulled);
-    p->lineFloat[0][p->at] = (float)s->intoA;
-    s->looped              = pz_clip1(s->gain * s->dulled);
-
-    for (int i = 0; i < PZ_PLUCK_SPREAD; i++) {
-        double y = pz_clip1((-s->dispersion * x) + was + (s->dispersion * s->spread[i]));
-
-        was          = s->spread[i];
-        s->spread[i] = y;
-        x            = y;
-    }
-
-    s->spreadWas           = s->intoSpread;
-    s->returned            = (f * older) + ((1.0 - f) * newer);
-    lineB[p->at]           = (float)-x;
-    p->at                  = (p->at - 1) & LINE_MASK;
-    return output_float(s, 0.5 * (s->intoSpread + s->intoA));
+double pz_pluck_stiff_delay(double stiffness) {
+    return 1.0 + (2.0 * atan2(stiffness * sin(STIFF_HEARD), 1.0 - (stiffness * cos(STIFF_HEARD))) / STIFF_HEARD);
 }

@@ -1,10 +1,10 @@
 # z1Voices.h notes
 
-This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
+The numbered notes for the source of the same name. A section with nothing particular to this plug-in says so.
 
 ## §1
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §2 Lowering the voice limit
 The limit (1..`Z1_MAX_VOICES`) is the instance's, set from the host. Voices above a lowered limit are not cut: each
@@ -14,7 +14,7 @@ the modulators' amp envelope (z1Voices `modulators_advance`) even though no note
 
 ## §3
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §4 The sub-block
 The voices render in blocks of `SUB_BLOCK` (32) samples. The filters' coefficients, the smoothed cutoff and resonance,
@@ -24,11 +24,11 @@ also glide towards their targets (§24, and §2 of the filter notes), so a coeff
 
 ## §5
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §6
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §8 When the oscillators restart
 A note on a silent voice (§46) starts its oscillators afresh - except the Standard oscillators and the Sub, which
@@ -38,7 +38,7 @@ mid-cycle. Restarting a sounding voice's oscillators was the skeleton's rule and
 
 ## §9
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 The skeleton's own key tracking (Filter Tracking, default 127: a Cutoff step a key from C4) was removed 2026-12-15.
 It was added on top of the instrument's key tracking (§23), so every program tracked twice: A36 Club Bass, Lower
@@ -65,7 +65,7 @@ through a resonant Low Pass, was 6 dB quiet until then; one voice of the same no
 
 ## §12
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §12a Where a glide starts (fixed 2026-12-16)
 A glide starts from the pitch the voice had reached, mid-glide or not, so it must be read before the voice takes the
@@ -89,7 +89,7 @@ down, which left every program at 127 that much quiet.
 
 ## §15
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §16 The effects' pan
 The effects section pans the sound across the two outputs as `place` in 0..1: 0.5 plus the Pan setting's offset from its
@@ -100,7 +100,7 @@ is always panned; the effects' wet signal is panned only when Pan Effects is on,
 
 ## §17
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §17a The low-pass's sum (2026-12-13)
 The history is a ring of 48, summed from its oldest sample. Indexing every tap with `% 48` cost an integer divide a
@@ -110,15 +110,15 @@ Anti-alias On.
 
 ## §18
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §19
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §20
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §21
 The mixer's Output1 (Filter 1's input), as in filter notes §9: OSC 1 and OSC 2 at their levels times a half, the sub
@@ -130,7 +130,7 @@ the level modulations and Output2 (Filter 2) were not here yet; see §24, §31 a
 EG 1-4 and LFO 1-4 (modulators notes) start with each note and release with it, and move every 32-sample sub-block.
 Mod sources 1-4 and 7-10 read them, so every model's EG and source selectors now follow the instrument's own
 modulators. OSC 1 and OSC 2 pitch: the chosen LFO times the intensity of LFO Intensity plus CC#1 Control times the
-wheel, plus the Mod.Source times the intensity of Mod.Intensity (modulators notes §5). Checked on program A000: OSC
+wheel, plus the Mod.Source times the intensity of Mod.Intensity (pzLfo notes §4). Checked on program A000: OSC
 2's pitch follows the instrument's within 0.1 semitone over a three-second note and its release. Aftertouch is
 not passed to the voices yet, so LFO Int.AT Control does nothing.
 
@@ -150,12 +150,12 @@ measured: the LFO and Mod.Source take the same unit on trust. The cutoff is set 
 notes §2) runs the same way. Resonance modulation is not here yet.
 
 ## §23a Key tracking moves the cutoff in semitones (2026-12-20)
-§23's key tracking was measured at Cutoff 50, where the table (filter notes §5) climbs a semitone a step, so adding
+§23's key tracking was measured at Cutoff 50, where the dial (pzFilter notes §3) climbs a semitone a step, so adding
 it as Cutoff steps and adding it as semitones were the same there. Near the table's floor they are not. Touch
 FingerBass runs its filters in parallel, Filter 2 a low-pass at Cutoff 3 and Resonance 47 tracking from key 48 at
 Higher Intensity 51 (13.2 a key at key 60), placed so its peak carries the fundamental. On the Z1 (flat amp, Filter 1
 open) the program sounds as it does with the tracking off and Filter 2 at a fixed Cutoff 19, and not as at Cutoff 16:
-the fundamental -20 dB at 19 and with the tracking, -30 at 16, -28 at 3. Cutoff 3 through the table is 0x29;
+the fundamental -20 dB at 19 and with the tracking, -30 at 16, -28 at 3. Cutoff 3;
 2^(13.2/12) times that lands between steps 18 and 19, where 3 + 13.2 steps lands at 16.2. So the tracking scales the
 cutoff after the table (`filter_keys()`), while the EG, the LFO and the sources still add steps before it (filter
 notes §11, measured near the floor). The fundamental went from 10 dB under the Z1's to within 1 dB of the program with
@@ -220,16 +220,15 @@ between -30.4 and -36.5 dB, ours with it to 0.5 dB at every fifth of a second ov
 
 ## §26
 An LFO's Amplitude Mod (2026-12-15) scales the LFO by the source term the instrument uses for an Amp and for EG
-velocity level: with c the intensity's word (modulators notes §6) and s the source, `s c + 0x7FFF - max(c, 0)` in 16
-bits (so 1 - c(1 - s) for a positive intensity and 1 - |c| s for a negative one), then the LFO x that / 32768 - not
-clamped, and a sum past 16 bits wraps as the instrument's does (2026-12-16). Found on A36 Club Bass (LFO3 by CC#3 at
+velocity level: with c the intensity and s the source, 1 - c(1 - s) for a positive intensity and 1 - |c| s for a
+negative one, not clamped. Found on A36 Club Bass (LFO3 by CC#3 at
 +99): with the controllers at rest the reference's cutoff does not move with LFO3. Frequency Mod: modulators
 notes §3a.
 
 Confirmed on the Z1 (2026-12-19): a saw's vibrato depth by a 1 Hz triangle with its Amplitude Mod by Velocity[Soft]
 at -99, -50 and +99, velocities 1, 64 and 127, within 2 cents of this law on all nine (depth 1, 0.5, 0 at -99; 1,
 0.75, 0.5 at -50). The LFO's Frequency Mod by the same source at +99, +50 and -99 gave the Z1's vibrato rate on all
-nine: to 0.005 Hz, and at -99 with velocity 127 both stop dead (the step times 1 + m truncates to 0) and the pitch
+nine: to 0.005 Hz, and at -99 with velocity 127 both stop dead and the pitch
 holds where it stood.
 
 ## §27
@@ -258,53 +257,48 @@ word a fraction of full scale and `last` the shapers' outputs a sample before:
 
 - in = clip(Offset + Input Gain x OSC + Feedback x last(this) + Cross Loop x last(the other)), clipped to +-1;
 - x = 16 x Shape x in;
-- CLIP: out = clip(x). RESO: x wraps into -1..1 (the program turns saturation off for this step), then
+- CLIP: out = clip(x). RESO: x wraps into -1..1, then
   out = 4x(1 - |x|), the parabolic sine the sub oscillator uses: a sine of the scaled input;
 - what the mixer gets is clip(Thru x OSC + Output x last(this)), so the shaped copy lands a sample late.
 
-The words: Input Gain and Offset follow the level law (v/99, 50 exactly a half), Offset a quarter of full scale
-at +-99; Feedback, Cross Loop, Thru and Output are v/99 of a 31-bit fraction, Thru halved and Output quartered;
-Shape is F + L(v)(32767 - F) over 32768 with F = 4272 for CLIP and 1792 for RESO, so Shape 0 already drives CLIP
-at 2.09 and RESO at 0.875. Input Gain and Shape each add their Mod.Intensity (the level law, signed) times their
+The controls: Input Gain and Offset follow the level law (v/99, 50 exactly a half), Offset a quarter of full scale
+at +-99; Feedback, Cross Loop, Thru and Output are v/99, Thru halved and Output quartered;
+Shape 0 already drives CLIP at 2.09 and RESO at 0.875, and 99 both at 16. Input Gain and Shape each add their Mod.Intensity (the level law, signed) times their
 source; that sum is carried over from the instrument's other modulation and not measured here.
 
 Checked against the reference on A58 (OSC 1 alone, Thru 0, Output 99, key 48): CLIP and RESO at Shape 0, 15, 30,
 60 and 99 land within 0.7 dB of its level and a few dB of its first eight harmonics; the thru and the clipped peaks
 stand in the same ratio on both sides, so the oscillator reaches the shaper at the right scale. On A52 and B42,
-switching each shaper's Output or Feedback off moves both sides by the same amount to 0.4 dB. The Shape floor
-depends on the table, and the word is only recalculated when Shape or its modulation changes, which hid that for
-a while. The anti-alias setting does not oversample the shapers; FIXED and FLOAT share this code.
+switching each shaper's Output or Feedback off moves both sides by the same amount to 0.4 dB. The anti-alias setting does not oversample the shapers.
 
-The Z1's RESO table (2026-12-17). Its Shape runs a shade shorter than the Prophecy's: F = 600 and the top 30644
-rather than 32767, so Shape 0 drives at 0.29 and 99 at 15.0. A sweep of one sawtooth through RESO at Shape 0, 10,
+The Z1's RESO (2026-12-17). Its Shape runs a shade shorter than the Prophecy's: Shape 0 drives at 0.29 and 99 at 15.0. A sweep of one sawtooth through RESO at Shape 0, 10,
 25, 40, 60, 75 and 90 (keys 48/60/72) settled it: rendering ours at every Shape from 0 to 99 and asking which matched
-each take put the Z1's v at our 0.975 v - 4.3, and with the new words the waveforms agree at 0.999 on key 60 and
+each take put the Z1's v at our 0.975 v - 4.3, and with that the waveforms agree at 0.999 on key 60 and
 0.95-0.999 on the other two, the level with the plain sawtooth's to 0.3 dB. Before, from Shape 10 up the folds fell
 in the wrong places (0.66-0.85). Above Shape 40 the outer keys pull apart a little in opposite directions - the fit
 wants a slightly lower drive on key 48 and a higher one on key 72, as if the oscillator reached the shaper a few
 per cent louder up the keyboard; not modelled. CLIP is unchanged: its takes already matched.
 
-The Z1's CLIP table (2026-12-20). Its Shape 0 word is 2048, the same as the Reed's shaper (§60), not
-4272: Shape 0 drives CLIP at 1.0, so a sawtooth at Input 99 (half scale) passes unclipped. The takes that had matched
+The Z1's CLIP (2026-12-20), the same as the Reed's shaper (§60): Shape 0 drives CLIP at 1.0, so a sawtooth at Input 99 (half scale) passes unclipped. The takes that had matched
 were all at Shape 25 and above, where the drive saturates whichever floor it starts from. A plain sawtooth through
 the shaper at Input 99, Balance 99 in thirteen programs whose leftover Shape was 0, 13, 25, 34, 50 or 99 had ours
-loud by 6.2-7.0 dB at Shape 0, 1.2 at 13 and under 1 dB above; with 2048 every one is within 0.3 dB (one at 1.0),
+loud by 6.2-7.0 dB at Shape 0, 1.2 at 13 and under 1 dB above; with this every one is within 0.3 dB (one at 1.0),
 the fit over all six Shapes 0.24 dB rms. The top stays at full scale. A sawtooth through it at Shape 0, 5, 10, 20 and
-35 then lands within 0.2 dB at each (4272 had 6.2 dB loud at 0, 2.4 at 10).
+35 then lands within 0.2 dB at each (6.2 dB loud at 0 before, 2.4 at 10).
 
 ## §30 The mixer's Feedback (2026-12-15)
 The Feedback level feeds the voice's own last output sample (after the Amps, before the effects) back into the
-mixer, Output1 into Filter 1's input and Output2 into Filter 2's. Its word is the level SQUARED,
-x = (v/99)^2 x 32767 (50 exactly a quarter), where an oscillator's is x/4, so at 99 it is four times as loud as an
-oscillator at 99 and at 50 the same as one. Until 2026-12-17 it was linear, v x 32767/99, which matched at 0 and 99
+mixer, Output1 into Filter 1's input and Output2 into Filter 2's. It is the level SQUARED,
+(v/99)^2, so at 99 it is four times as loud as an
+oscillator at 99 and at 50 the same as one. Until 2026-12-17 it was linear, which matched at 0 and 99
 but put a sawtooth +3.4 dB too loud at 50 and +4.7 dB at 75. The sweep that settled it (one sawtooth, Filter 1 LPF
 and THRU, Feedback 0, 25, 50, 75, 99, keys 48/60/72, and 0/50/99 with the cutoff at 60) now agrees within 0.1 dB
 at every level up to 75 and with the filter closed, waveform correlation 0.999 or better; at 99 with the filter open
 ours is up to 1.8 dB short, where the loop is close to its limit. The same sweep through Output2 (Amp 2 on, the
 sawtooth sent to Output2 alone) gives the same law to 0.1 dB, and so do both Feedbacks together at 50. With both at
-99 (PARA) the loop runs into the rail and the Z1 goes silent: the word is pinned at full scale and the output's
+99 (PARA) the loop runs into the rail and the Z1 goes silent: it is pinned at full scale and the output's
 coupling takes the DC away. Ours only reached the rail with the sawtooth's troughs still leaking through, 12 dB loud,
-until the tap became each Amp's word saturated on its own and the two summed wide -
+until the tap became each Amp's output clipped on its own and the two summed wide -
 in PARA with both Amps the tap can reach 2. Below the rail the two are the same. It is the output of
 a sample earlier. Checked on A58 (OSC 1 alone, Filter 1 LPF and THRU, Feedback 0, 50, 99): every step
 moves both sides by the same amount, the harmonics within a few dB.The tap is both Amps' sum (2026-12-19): a sawtooth through Output1, Filter 1 LPF 50 and Amp 1 alone, PARA, with
@@ -324,8 +318,7 @@ are no longer applied to OSC 1, OSC 2 or Noise; the instrument has no such route
 ## §32 The Noise and its filter (2026-12-15)
 White noise through a one-pole low-pass, y += c (x - y):
 c = L(Frequency) + L(|Key Track|) x sign x (note - 63) x 2/127, a Key Track of 0 acting as +1. Measured
-key 36-84 at Frequency 5-99 and Key Track -99..+99, within 0.0005 of the word. Its level words are an
-oscillator's (x/4). Against the reference (A58, Noise alone, Filter 1 THRU): level within 0.2 dB at 99, 1 dB at
+key 36-84 at Frequency 5-99 and Key Track -99..+99. Its level is an oscillator's. Against the reference (A58, Noise alone, Filter 1 THRU): level within 0.2 dB at 99, 1 dB at
 50, 2.4 dB low at 3; the reference has 1-2 dB more below 2 kHz and 1 dB less above 8 kHz than white noise, so
 its generator is not quite white.
 
@@ -337,7 +330,7 @@ pitch. It used to borrow the simple saw; 123 of the presets set it.
 ## §34 The Pitch EG (2026-12-16)
 The Pitch EG is EG 1-4's model (z1Modulators §1, §2) with its sustain held at 0: checked on OSC 1's pitch to 0.005 of
 its range, and identical to EG 1 given the same settings. Full level at Mod Intensity
-99 is 24 semitones, through the pitch intensity table (z1Modulators §5). Velocity Level follows z1Modulators
+99 is 24 semitones, through the pitch intensity (pzLfo notes §4). Velocity Level follows z1Modulators
 §7; its one Velocity Time and one KBD TRK Time serve all four segments (§8, §8a). KBD TRK Level scales the whole EG
 by the key: `clamp(1 + (k/99)(key - 60)/12, 0, 1)`, so at 99 it is gone an octave down and held at full above C4.
 
@@ -419,12 +412,8 @@ Velocity Soft: -99 at velocity 127 glides at once, -50 at 127 in 0.51 s (Time 30
 The Prophecy's Velocity Control (§40) has no Z1 field and stays at its default.
 
 ## §41 Random Pitch (2026-12-16)
-Every change of note steps a 16-bit shift register (the LFOs' RANDOM register's law, modulators notes §4, but a
-register of its own) and offsets the note's pitch by its top byte scaled by the Intensity word:
-`((r x word(i) x 2) >> 16) >> 8` 256ths of a semitone, so +-0.50 semitone at 99 and +-0.25 at 50, held for the note.
-The register never leaves zero if it starts there, and on the instrument it does not start there; seeded, 16 notes at 99
-gave offsets up to +-0.42
-semitone in 1/256 steps, each byte the previous one shifted right with a new top bit.
+Every change of note draws an offset and holds it for the note: up to half a semitone either way at Intensity 99, a quarter at
+50. The draws wander (pzParts notes §8), so a note's offset is often near the last one's.
 
 ## §42 Key Priority, Trigger Mode and Hold (2026-12-16, mono)
 Key Priority picks the held key the one voice plays: 0 Last (the newest), 1 High, 2 Low - the stored values, checked,
@@ -493,7 +482,7 @@ sample and reset the filters: a click on every new note over a sounding one.
 
 ## §47 Carrying a set's state
 A voice set is its voices followed by what the set holds for all of them: smoothing, the voice limit, the clock, the
-held keys and pedal, the free LFOs' phases, the edge table, Anti-alias and Arithmetic and the amp shape (the DC
+held keys and pedal, the free LFOs' phases, the edge table, Anti-alias and the amp shape (the DC
 blocker moved to the effects, effect notes §22). `z1_voices_carry()` copies that second part, from `cutoff` to the end, so the voices array must stay the first
 member. The plug-in uses it when it swaps its live set for the tail's (plugin notes §18).
 
@@ -539,7 +528,7 @@ The generator and its filter run on between notes on the Z1. A voice starting fr
 empty, which a Comb's Pulse Noise, over in a few samples, was too short to survive under a low cutoff: 20 dB quiet at Low
 Pass 30. `noise_filter_fill()` passes 1024 samples through it first.
 
-A High Pass at a high cutoff with the Noise's mixer level at 99 drives Filter 1 past its words here (todo: Filter 1
+A High Pass at a high cutoff with the Noise's mixer level at 99 drives Filter 1 past full scale here (todo: Filter 1
 headroom), which the Z1 does not; the responses above were taken with the Noise at 50.
 ## §52 A route that moves an intensity
 A pitch modulation's depth can itself be moved by a source, its Int.Controller: the oscillators' Mod1 (`control`) and
@@ -834,8 +823,7 @@ LFO1 always started at full depth; 48 factory programs set it (6 to 73).
 ## §70 Osc Reset (GLOBAL, 2026-12-19)
 A plug-in setting, OFF by default; the same as ProphAlike's. OFF is §8 exactly: a voice from silence restarts its
 oscillators (unless Osc Trigger is set to run them free), and a sounding voice runs on, as the Z1 does. OFF renders
-byte-identical to a build without the declicks (52 renders: all 13 OSC1 types, with Anti-alias On and Off, FLOAT and
-FIXED, repeated notes into tails and a chord).
+byte-identical to a build without the declicks (52 renders: all 13 OSC1 types, with Anti-alias On and Off, repeated notes into tails and a chord).
 
 ON (the owner, for a bass that starts the same every time): every note that restarts a voice starts its oscillators'
 phases where a voice from silence would start them, sounding or not. That covers a poly note, a
@@ -915,9 +903,9 @@ twelve keys on one pitch. The floor is now 1 Hz (`PITCH_BOTTOM_HZ`), below anyth
 
 The models built on delay lines each end differently, read from takes of each model alone (OSC 2, the Sub and the
 Noise switched off) at keys 0, 6, 12, 18 and 24:
-- the Pluck folds up an octave below 8.1775 Hz (`MODEL_BOTTOM_HZ`, its `PERIOD_TOP` of 5869.757 words at 48 kHz,
+- the Pluck folds up an octave below 8.1775 Hz (`MODEL_BOTTOM_HZ`, its `PERIOD_TOP` of 5869.757 samples at 48 kHz,
   `model_fold()`): on the Z1 key 0 of Digital Dulcimer sounds the same partials as key 12, and key 6 as key 18;
-- the Comb holds its period at 4096 words, 11.72 Hz (`COMB_BOTTOM_HZ`): ACID Rain plays 11.72 Hz at keys 0-18 and
+- the Comb holds its period at 4096 samples, 11.72 Hz (`COMB_BOTTOM_HZ`): ACID Rain plays 11.72 Hz at keys 0-18 and
   16.35 Hz at key 24;
 - the Reed follows the key down to 11.56 Hz and is silent at 8.18 Hz (Wind Evolves); it is not folded or held here;
 - the Brass is folded like the Pluck, which comes closer than following the key (the Z1 near 12.5 Hz at keys 6 and
@@ -966,7 +954,7 @@ stayed in memory, whatever the program used. The sound is the same to the sample
 
 ## §76 The mixer's levels glide (2026-12-29)
 Each of the mixer's ten levels (five inputs into each of its two outputs) covers 1/128 of what is left to its setting
-every sample, about 2.7 ms at 48 kHz, as the filter's damping does (z1Filter §7). A modulated level is worked out once
+every sample, about 2.7 ms at 48 kHz, as the filter's damping does (pzFilter notes §2). A modulated level is worked out once
 a sub-block, and until this it was used as it came: a level on a square or random LFO went from one value to the next
 in a single sample, and the jump was a click. Frozen Planet (A000, B116) has its Sub on LFO 4, RANDOM: about 115 clicks in
 a note of 4 s, now none. Zoop 8, Dream Bell and TREXvsHELICOPTER clicked for the same reason.
@@ -974,7 +962,7 @@ a note of 4 s, now none. Zoop 8, Dream Bell and TREXvsHELICOPTER clicked for the
 A voice starting from silence takes its levels at once, so an attack is as it was; `mix_levels_glide()` leaves the loop
 alone while nothing moves. The mixer's switches glide too.
 
-Over the factory bank (a note and a chord, 512 renders in both arithmetics), 406 are the same to better than -100 dB.
+Over the factory bank (a note and a chord), most renders are the same to better than -100 dB.
 The level over 100 ms moves by more than 1.5 dB in three programs: Wave Seq-OrgXY (044, -1.6) and Rhythmic Seq1 (208,
--3.4), whose levels are stepped by LFOs, and Ana+VPM (127, -4.5 for the first 200 ms of the chord, in FIXED only).
+-3.4), whose levels are stepped by LFOs, and Ana+VPM (127, -4.5 for the first 200 ms of the chord).
 The glide is the one ProphAlike's reference shows (its prophVoices notes §53). Timed on a Z1 (2026-12-29, a Sub switched by a square LFO): 20 to 80% of the way in 187 samples up and 181 down, against the law's 177.

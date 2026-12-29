@@ -44,40 +44,40 @@ typedef struct {
     double bellTone, bellResonance, noiseLevel; // 0..99
 } tProphBrassOscSound;
 
-// notes §4: the modulators, each a 15-bit signed value (32767 is full)
+// notes §4: the modulators, each -1..1
 typedef struct {
-    int32_t pressureEg, pressureEgMod, pressureLfo, pressureSource, lipSource;
-    double  smooth;   // notes §7: Smooth Bending, semitones
+    double pressureEg, pressureEgMod, pressureLfo, pressureSource, lipSource;
+    double smooth;    // notes §7: Smooth Bending, semitones
 } tProphBrassOscMods;
 
-typedef tPzBrassWords tProphBrassOscWords;   // notes §2: the words the controls and the pitch set
+typedef tPzBrassSet tProphBrassOscSet;   // notes §2
 
 typedef struct {
     tPzBrass model;
-    double   ratio;    // notes §3: the length's fraction of the period, chosen as the note starts
-    bool     primed;   // notes §6: has run on the rest words since it became a Brass
+    double   periods;  // notes §3: of the note, that the bore holds; chosen as the note starts
+    bool     primed;   // notes §6: has the rest state, or a note's
 } tProphBrassOsc;
 
-// notes §2: increment is the note's step a sample with a cycle running -1..1, with its modulation
-// held is the same without the bender or any modulation, which reach only the filters (notes §7)
-// gate is the key: nothing in the model hears it (notes §6)
-tProphBrassOscWords proph_brass_osc_words(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, int32_t noiseLpf, bool gate);
+// notes §2: increment is the note's step a sample, a cycle running -1..1, with its modulation; held is the same without the
+// bender or any modulation, which reach only the filters (notes §7). noiseShare is the mixer's Noise low-pass
+tProphBrassOscSet proph_brass_osc_set(const tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment, double held, const tProphBrassOscMods * mods, double noiseShare);
 
-double proph_brass_osc_fixed(tProphBrassOsc * o, const tProphBrassOscWords * w);
+static inline double proph_brass_osc_next(tProphBrassOsc * o, const tProphBrassOscSet * s) {
+    return pz_brass_next(&o->model, s);
+}
 
-// notes §3: a note starts; the bore's lines cross over when its length jumps to another partial
-void proph_brass_osc_start(tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment);
-void proph_brass_osc_reset(tProphBrassOsc * o);
+void proph_brass_osc_start(tProphBrassOsc * o, const tProphBrassOscSound * sound, double increment);   // notes §3: a note starts
+void proph_brass_osc_reset(tProphBrassOsc * o, uint32_t seed);
 
 // notes §6: the bore as a program load leaves it, one for every voice, worked out a slice at a time
 typedef struct {
-    tProphBrassOsc      osc;
-    tProphBrassOscWords words;
-    uint32_t            left;    // frames still to run; 0 with ready set when it can be copied
-    bool                ready;
+    tProphBrassOsc    osc;
+    tProphBrassOscSet set;
+    uint32_t          left;    // frames still to run; 0 with ready set when it can be copied
+    bool              ready;
 } tProphBrassRest;
 
-// restEg is the Pressure EG where it rests, 0..1; starts again if the words have changed
+// restEg is the Pressure EG where it rests, 0..1; starts again if the settings have changed
 void proph_brass_rest_set(tProphBrassRest * r, const tProphBrassOscSound * sound, double increment, double restEg);
 void proph_brass_rest_run(tProphBrassRest * r, uint32_t frames);
 void proph_brass_osc_prime(tProphBrassOsc * o, const tProphBrassRest * r);

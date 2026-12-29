@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the MOD oscillator (Ring, Cross, Sync), in fixed point and in floating point.
+ * Z1Alike - the MOD oscillator (Ring, Cross, Sync).
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -39,19 +39,18 @@ typedef struct {
     int    slaveWave;       // 0 Saw, 1 Tri, 2 Squ, 3 Sin
     double syncShape;       // Sync Modulator Shape
     int    ringType;        // notes §7: 0 Type 1, 1 Type 2
-    double sawEdge;         // notes §7, §8: Wave Edge, the Ring's and Cross's Saw carrier's
+    double sawEdge;         // notes §13: Wave Edge, the Ring's and Cross's Saw carrier's
 } tZ1ModOscSound;
 
-// notes §2: the words; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t inc;            // the oscillator's step, a cycle being 2^32
-    int32_t depth;
-    int32_t edge;           // Sync, notes §12: how a cycle's start softens, from the master's last sample
-    int32_t fade;           // Sync: and from the slave's phase
-    int32_t sawEdge;        // notes §7, §13: the Saw carrier's Edge word
-    double  perHz;          // notes §8: the phase step (a cycle being 2) of one hertz
-    int     type, input, ringCarrier, crossCarrier, slaveWave, ringType;
-} tZ1ModOscWords;
+    double step;            // of the phase a sample, a cycle being 2
+    double depth;
+    double onset, ending;   // notes §12: how sharply a synced cycle starts and ends
+    double sawSlope;        // notes §13: the Saw carrier's corner
+    double push;            // notes §8: the step Cross adds at full depth
+    int    type, input, ringCarrier, crossCarrier, slaveWave, ringType;
+} tZ1ModOscSet;
 
 // The other signals MOD reads, -1..1 (notes §4)
 typedef struct {
@@ -63,20 +62,17 @@ typedef struct {
 } tZ1ModOscInputs;
 
 typedef struct {
-    int32_t last, syncPhase, depth, crossPhase, ringPhase;
-    double  flast, fsyncPhase, fdepth, fcrossPhase, fringPhase;
-    bool    started;
+    double master;              // its last sample
+    double sync, cross, ring;   // phases
+    double depth;
+    bool   started;
 } tZ1ModOsc;
 
-// notes §2: increment is the step a sample with a cycle running -1..1, note its pitch as a MIDI note, masterNote that of what a Sync follows (§12); egValue and
-// sourceValue are the depth's modulators, 15-bit signed
-tZ1ModOscWords z1_mod_osc_words(const tZ1ModOscSound * sound, double increment, double note, double masterNote, int32_t egValue, int32_t sourceValue);
-
-// notes §1: one sample, -1..1
-double z1_mod_osc_fixed(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOscInputs * in);
-double z1_mod_osc_float(tZ1ModOsc * o, const tZ1ModOscWords * w, const tZ1ModOscInputs * in);
-
+// notes §2: increment is the step a sample with a cycle running -1..1, note its pitch as a MIDI note, masterNote that of
+// what a Sync follows (notes §12); eg and source are the depth's modulators, -1..1
+tZ1ModOscSet z1_mod_osc_set(const tZ1ModOscSound * sound, double increment, double note, double masterNote, double eg, double source);
+double z1_mod_osc_next(tZ1ModOsc * o, const tZ1ModOscSet * s, const tZ1ModOscInputs * in); // notes §1: one sample, -1..1
 void z1_mod_osc_reset(tZ1ModOsc * o);
-void z1_mod_osc_restart(tZ1ModOsc * o);   // voices notes §70: Osc Reset - the phases as a start leaves them; the depth glides on
+void z1_mod_osc_restart(tZ1ModOsc * o);                                                    // voices notes §70: Osc Reset - the phases as a start leaves them; the depth glides on
 
 #endif // __Z1_MOD_OSC_H__

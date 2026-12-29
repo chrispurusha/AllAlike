@@ -60,67 +60,67 @@ typedef enum {
 } tProphMixInput;
 
 typedef struct {
-    bool                active;
+    bool              active;
 
-    double              cleanHist[PROPH_OSCS][PROPH_CLEAN_TAPS]; // notes §17: each oscillator at four times the rate
-    uint32_t            cleanAt;
-    bool                gate;
-    uint8_t             note;
-    uint8_t             struckNote;   // pluckOsc notes §10: the key that last started the envelopes; a slurred one does not
-    float               velocity;
-    double              phase[PROPH_OSCS];
-    tProphStdOsc        std;          // OSC 1
-    tProphStdOsc        std2;         // OSC 2 when the OSC Set makes it Standard (notes §33)
-    tProphCombOsc       comb[2];      // OSC 1 and OSC 2 when the OSC Set makes them Combs
-    tProphReedOsc       reed;         // OSC 1 when the OSC Set makes it a Reed (reedOsc notes)
-    tProphReedOscWords  reedWords;    // reedOsc notes §9: held from one control tick to the next
-    double              reedTicks;    // samples to the next
-    tProphPluckOscWords pluckWords;   // pluckOsc notes §11: the same for the Pluck
-    double              pluckTicks;
-    tProphBrassOsc      brass;        // OSC 1 when the OSC Set makes it a Brass (brassOsc notes)
-    tProphPluckOsc      pluck;        // OSC 1 when the OSC Set makes it a Pluck (pluckOsc notes)
-    tProphVpmOsc        vpm[2];       // OSC 1 and OSC 2 when the OSC Set makes them VPM
-    tProphModOsc        mod;          // OSC 2 when the OSC Set makes it MOD
-    tPzSubOsc           sub;          // subOsc notes
-    double              lastFiltered; // modOsc notes §4: the voice's last filtered sample, MOD's F.B.
-    double              vpmOther;     // vpmOsc notes §6: OSC 2's last sample, for OSC 1
-    double              shaped[2];    // notes §29: each wave shaper's last output
-    double              lastOut;      // notes §30: the voice's last output, the mixer's Feedback
-    double              increment[PROPH_OSCS];
-    tPzEg               amp;          // envelope notes §10: the amp EG
-    double              glide;        // notes §12: semitones from the note
-    double              glideRate;    // semitones a second, for a straight glide
-    double              glideSpan;    // notes §40a: the whole glide, from where it began; 0 when none
-    uint32_t            noiseSeed;
-    double              noiseLow, noiseLast;
-    uint32_t            lcg;                                  // notes §11: the noise generator
-    tPzEnv              env[PROPH_MOD_ENVS];
-    tProphModEg         eg[PROPH_MOD_EGS];                    // modulators notes: EG 1-4
-    tProphModLfo        modLfo[PROPH_MOD_LFOS];               // LFO 1-4
-    double              pitchSemis[2];                        // notes §22: OSC 1 and OSC 2 pitch modulation
-    double              randomSemis;                          // notes §41: this note's Random Pitch
-    double              formShift;                            // notes §25: OSC 1 Wave Form's modulation, in 99ths
-    double              formShift2;                           // notes §33: OSC 2's
-    double              filterTicks;                          // notes §23: samples to the next cutoff update
-    tProphFilter        filter, filter2;
-    tProphFilterSet     filter2Set;                           // notes §24
-    tProphModEg         ampEg;                                // notes §24: the A.EG
-    tProphModEg         pitchEg;                              // notes §34: the Pitch EG, mod source 5
-    double              ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 and their glide
-    tProphFilterSet     filterSet;                            // filter notes §2: what the panel asks of it
-    double              lfoPhase[PROPH_LFOS];                 // 0..1
-    double              lfoHeld[PROPH_LFOS];                  // sample and hold
-    double              lfoValue[PROPH_LFOS];                 // this sub-block's, for the level routes
-    double              lfoAge;                               // seconds since the note began
-    double              lfoSemis[PROPH_OSCS];
-    uint64_t            started;                              // for stealing the oldest
-    tSynthLibDeclick    declick[PROPH_OSCS];                  // notes §49: Osc Reset's jump, each oscillator at the engine's rate
-    tSynthLibDeclick    declickFast[PROPH_OSCS];              // and at four times it, before the low-pass
-    tSynthLibDeclick    subDeclick;
-    bool                oscRestart;                           // notes §49: the next sample marks the declicks
-    uint8_t             modelsRan;                            // notes §52: eProphModel bits, the models to clear at the next start from silence
-    double              mixLevel[2][kProphMixInputs];         // notes §53: the mixer's levels as heard, gliding to their settings
-    bool                mixReached;                           // false from silence: the first block takes its levels at once
+    double            cleanHist[PROPH_OSCS][PROPH_CLEAN_TAPS];   // notes §17: each oscillator at four times the rate
+    uint32_t          cleanAt;
+    bool              gate;
+    uint8_t           note;
+    uint8_t           struckNote;     // pluckOsc notes §10: the key that last started the envelopes; a slurred one does not
+    float             velocity;
+    double            phase[PROPH_OSCS];
+    tProphStdOsc      std;            // OSC 1
+    tProphStdOsc      std2;           // OSC 2 when the OSC Set makes it Standard (notes §33)
+    tProphCombOsc     comb[2];        // OSC 1 and OSC 2 when the OSC Set makes them Combs
+    tProphReedOsc     reed;           // OSC 1 when the OSC Set makes it a Reed (reedOsc notes)
+    tProphReedOscSet  reedWords;      // reedOsc notes §9: held from one control tick to the next
+    double            reedTicks;      // samples to the next
+    tProphPluckOscSet pluckWords;     // pluckOsc notes §11: the same for the Pluck
+    double            pluckTicks;
+    tProphBrassOsc    brass;          // OSC 1 when the OSC Set makes it a Brass (brassOsc notes)
+    tProphPluckOsc    pluck;          // OSC 1 when the OSC Set makes it a Pluck (pluckOsc notes)
+    tProphVpmOsc      vpm[2];         // OSC 1 and OSC 2 when the OSC Set makes them VPM
+    tProphModOsc      mod;            // OSC 2 when the OSC Set makes it MOD
+    tPzSubOsc         sub;            // subOsc notes
+    double            lastFiltered;   // modOsc notes §4: the voice's last filtered sample, MOD's F.B.
+    double            vpmOther;       // vpmOsc notes §6: OSC 2's last sample, for OSC 1
+    double            shaped[2];      // notes §29: each wave shaper's last output
+    double            lastOut;        // notes §30: the voice's last output, the mixer's Feedback
+    double            increment[PROPH_OSCS];
+    tPzEg             amp;            // envelope notes §10: the amp EG
+    double            glide;          // notes §12: semitones from the note
+    double            glideRate;      // semitones a second, for a straight glide
+    double            glideSpan;      // notes §40a: the whole glide, from where it began; 0 when none
+    uint32_t          noiseSeed;
+    double            noiseLow, noiseLast;
+    tPzNoise          white;                                // notes §11: the noise generator
+    tPzEnv            env[PROPH_MOD_ENVS];
+    tProphModEg       eg[PROPH_MOD_EGS];                    // modulators notes: EG 1-4
+    tProphModLfo      modLfo[PROPH_MOD_LFOS];               // LFO 1-4
+    double            pitchSemis[2];                        // notes §22: OSC 1 and OSC 2 pitch modulation
+    double            randomSemis;                          // notes §41: this note's Random Pitch
+    double            formShift;                            // notes §25: OSC 1 Wave Form's modulation, in 99ths
+    double            formShift2;                           // notes §33: OSC 2's
+    double            filterTicks;                          // notes §23: samples to the next cutoff update
+    tPzFilter         filter, filter2;
+    tPzFilterSet      filter2Set;                           // notes §24
+    tProphModEg       ampEg;                                // notes §24: the A.EG
+    tProphModEg       pitchEg;                              // notes §34: the Pitch EG, mod source 5
+    double            ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 and their glide
+    tPzFilterSet      filterSet;                            // filter notes §2: what the panel asks of it
+    double            lfoPhase[PROPH_LFOS];                 // 0..1
+    double            lfoHeld[PROPH_LFOS];                  // sample and hold
+    double            lfoValue[PROPH_LFOS];                 // this sub-block's, for the level routes
+    double            lfoAge;                               // seconds since the note began
+    double            lfoSemis[PROPH_OSCS];
+    uint64_t          started;                              // for stealing the oldest
+    tSynthLibDeclick  declick[PROPH_OSCS];                  // notes §49: Osc Reset's jump, each oscillator at the engine's rate
+    tSynthLibDeclick  declickFast[PROPH_OSCS];              // and at four times it, before the low-pass
+    tSynthLibDeclick  subDeclick;
+    bool              oscRestart;                           // notes §49: the next sample marks the declicks
+    uint8_t           modelsRan;                            // notes §52: eProphModel bits, the models to clear at the next start from silence
+    double            mixLevel[2][kProphMixInputs];         // notes §53: the mixer's levels as heard, gliding to their settings
+    bool              mixReached;                           // false from silence: the first block takes its levels at once
 } tProphVoice;
 
 // notes §24: Amp 1 or Amp 2
@@ -327,7 +327,8 @@ typedef struct {
     int             lastNote;            // notes §12: -1 before the first
     uint8_t         heldNote[128];       // mono: the keys down, oldest first
     float           monoVelocity;        // notes §42: the last note's, which a return to a held key takes
-    uint16_t        pitchRandom;         // notes §41: stepped at every note change
+    uint32_t        pitchRandom;         // notes §41: its generator
+    double          pitchChance;         // pzParts notes §8
     uint32_t        heldCount;
     bool            pedal;               // as the last block saw it
     double          lfoFree[PROPH_LFOS]; // the phase of a free running LFO
@@ -336,7 +337,6 @@ typedef struct {
     bool            pedalled[128];       // keys up while the pedal held them
     double          edge[EDGE_CURVE_POINTS];
     bool            clean;               // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    bool            fixedPoint;          // filter notes §8: fixed or floating point
     tPzEgShape      ampShape;            // envelope notes §10: this block's, for the keys
     double          dcIn, dcOut;         // notes §27: the DC-blocking highpass after the voices
 } tProphVoices;
@@ -353,7 +353,6 @@ double proph_voices_mod_source(const tProphVoices * v, const tProphSound * sound
 void proph_voices_init(tProphVoices * v);
 void proph_voices_set_limit(tProphVoices * v, uint32_t limit);
 void proph_voices_set_clean(tProphVoices * v, bool clean);   // notes §17: Anti-alias
-void proph_voices_set_fixed(tProphVoices * v, bool fixedPoint);
 void proph_voices_note_on(tProphVoices * v, const tProphSound * sound, uint8_t note, float velocity);
 void proph_voices_note_off(tProphVoices * v, const tProphSound * sound, uint8_t note);
 void proph_voices_all_off(tProphVoices * v);

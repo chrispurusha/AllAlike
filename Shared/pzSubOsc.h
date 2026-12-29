@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the sub oscillator, in fixed point and in floating point.
+ * AllAlike - the sub oscillator ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -20,8 +20,6 @@
 #ifndef __PZ_SUB_OSC_H__
 #define __PZ_SUB_OSC_H__
 
-#include <stdint.h>
-
 typedef struct {
     int    source;      // 0 OSC1, 1 OSC2
     double semitone;    // -24..24
@@ -30,22 +28,16 @@ typedef struct {
 } tPzSubOscSound;
 
 typedef struct {
-    int32_t inc;        // a cycle being 2^32
-    int     wave;
-} tPzSubOscWords;
+    double step;        // a cycle being 2
+    int    wave;
+} tPzSubOscSet;
 
 typedef struct {
-    int32_t phase;
-    double  fphase;
+    double phase;       // -1..1
 } tPzSubOsc;
 
 // notes §2: increment is the source oscillator's step a sample, a cycle running -1..1
-tPzSubOscWords pz_sub_osc_words(const tPzSubOscSound * sound, double increment);
-
-// notes §1: one sample, -1..1 of the mixer's input word (half scale at most)
-double pz_sub_osc_fixed(tPzSubOsc * o, const tPzSubOscWords * w);
-double pz_sub_osc_float(tPzSubOsc * o, const tPzSubOscWords * w);
-
-void pz_sub_osc_reset(tPzSubOsc * o);
+tPzSubOscSet pz_sub_osc_set(const tPzSubOscSound * sound, double increment);
+double pz_sub_osc_next(tPzSubOsc * o, const tPzSubOscSet * s);   // notes §1: -0.5..0.5
 
 #endif // __PZ_SUB_OSC_H__

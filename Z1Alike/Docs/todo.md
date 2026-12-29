@@ -99,3 +99,4 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Where the Z1's own output clips (z1Plugin notes §33): a take with its volume turned down
 - Bowed (z1BowedOsc notes §12): Zee 2 to 3 dB quiet, Cellone about 3 loud, the first 50 ms darker than the Z1 (§13), a 0.5 dB waver on the bare program at Position 90 (§13), the Z1's several-slip motion on low keys, Position 50, Reflection 20, the Z1's 12 cents sharp at Dispersion 99
 - The Sub's Saw is brighter than the Z1's above 8 kHz from key 72 up (z1SubOsc notes §1)
+- Pattern dumps: load a Z1's own arpeggiator patterns from SysEx, as programs are, so that U1-1 to U3-5 can play what a program was made with (z1Arp notes §13)

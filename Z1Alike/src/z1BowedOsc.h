@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Bowed String oscillator, in fixed point and in floating point.
+ * Z1Alike - the Bowed String oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -64,41 +64,38 @@ typedef struct {
 
 // notes §2: the per-block words
 typedef struct {
-    double  target;                                                                                             // notes §3: the bow's speed
-    double  slope, offset, knee;                                                                                // notes §4: the friction curve
-    int32_t whole[2], fraction[2];                                                                              // notes §5: bridge and nut halves, samples and Q30
-    double  lossGain, lossPole, nutGain;                                                                        // notes §6: the ends' reflections, the bridge's low-pass
-    double  allpass;                                                                                            // notes §6: the dispersion's coefficient
-    double  pb0, pb1, pb2, pa1, pa2;                                                                            // notes §10: the peaking band
-    int32_t pb0Q, pb1Q, pb2Q, pa1Q, pa2Q;                                                                       // Q28
+    double  target;                      // notes §3: the bow's speed
+    double  slope, offset, knee;         // notes §4: the friction curve
+    int32_t whole[2];                    // notes §5: the bridge and nut halves, in samples
+    double  fraction[2];
+    double  lossGain, lossPole, nutGain; // notes §6: the ends' reflections, the bridge's low-pass
+    double  allpass;                     // notes §6: the dispersion's coefficient
+    double  pb0, pb1, pb2, pa1, pa2;     // notes §10: the peaking band
     bool    peqOn;
     bool    dispersed;
     double  glide;                                                                                                     // notes §3: the bow's approach to its speed a sample
     double  dcPole;                                                                                                    // notes §7: the output's DC blocker
     double  still, keep;                                                                                               // notes §6: the held deflection's share a sample, its reflection
-    int32_t targetQ, slopeQ, offsetQ, kneeQ, lossGainQ, lossPoleQ, nutGainQ, allpassQ, glideQ, dcPoleQ, stillQ, keepQ; // the same as Q-words (notes §8)
 } tZ1BowedOscWords;
 
 typedef struct {
-    int32_t  bridge[Z1_BOWED_LINE], nut[Z1_BOWED_LINE];          // notes §1: the two halves, velocity waves
-    float    fbridge[Z1_BOWED_LINE], fnut[Z1_BOWED_LINE];
+    float    bridge[Z1_BOWED_LINE], nut[Z1_BOWED_LINE]; // notes §1: the two halves, velocity waves
     uint32_t at;
-    int32_t  bow, grip, low, apX[Z1_BOWED_ALLPASSES], apY[Z1_BOWED_ALLPASSES], dcX, dcY, dc2X, dc2Y, held[2]; // held: notes §6; grip: §4, 0 before the first sample
-    int32_t  px[2], py[2];                                                                                    // notes §10
-    double   fpx[2], fpy[2];
-    double   fbow, fgrip, flow, fapX[Z1_BOWED_ALLPASSES], fapY[Z1_BOWED_ALLPASSES], fdcX, fdcY, fdc2X, fdc2Y, fheld[2];
-    double   rateOfSum; // notes §3: its change a second, smoothed
-    double   follow;    // notes §4: the string's speed, following the bow's
-    bool     slipping;  // and whether the bow has run away from it
-    double   lastSum;   // notes §3: the speed's sum a block ago
+    double   bow, grip, low;                            // grip: notes §4, 0 before the first sample
+    double   apX[Z1_BOWED_ALLPASSES], apY[Z1_BOWED_ALLPASSES];
+    double   dcX, dcY, dc2X, dc2Y, held[2];             // held: notes §6
+    double   px[2], py[2];                              // notes §10
+    double   rateOfSum;                                 // notes §3: its change a second, smoothed
+    double   follow;                                    // notes §4: the string's speed, following the bow's
+    bool     slipping;                                  // and whether the bow has run away from it
+    double   lastSum;                                   // notes §3: the speed's sum a block ago
     bool     started;
 } tZ1BowedOsc;
 
 // notes §2: increment is the note's step a sample with a cycle running -1..1; note the key, for the damping's track
 tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * sound, double increment, double rate, int note, const tZ1BowedOscMods * mods, uint32_t frames);
 
-double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w);
-double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w);
+double z1_bowed_osc_next(tZ1BowedOsc * o, const tZ1BowedOscWords * w);
 
 void z1_bowed_osc_reset(tZ1BowedOsc * o);
 

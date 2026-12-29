@@ -99,9 +99,9 @@ typedef struct {
     tZ1StdOsc        std2;                                  // OSC 2 when the OSC Set makes it Standard (notes §33)
     tZ1CombOsc       comb[2];                               // OSC 1 and OSC 2 when the OSC Set makes them Combs
     tZ1ReedOsc       reed;                                  // OSC 1 when the OSC Set makes it a Reed (reedOsc notes)
-    tZ1ReedOscWords  reedWords;                             // reedOsc notes §9: held from one control tick to the next
+    tZ1ReedOscSet    reedSet;                               // reedOsc notes §9: held from one control tick to the next
     double           reedTicks;                             // samples to the next
-    tZ1PluckOscWords pluckWords;                            // pluckOsc notes §11: the same for the Pluck
+    tZ1PluckOscSet   pluckSet;                              // pluckOsc notes §11: the same for the Pluck
     double           pluckTicks;
     tZ1BrassOsc      brass;                                 // OSC 1 when the OSC Set makes it a Brass (brassOsc notes)
     tZ1PluckOsc      pluck;                                 // OSC 1 when the OSC Set makes it a Pluck (pluckOsc notes)
@@ -146,15 +146,15 @@ typedef struct {
     double           formShift;                            // notes §25: OSC 1 Wave Form's modulation, in 99ths
     double           formShift2;                           // notes §33: OSC 2's
     double           filterTicks;                          // notes §23: samples to the next cutoff update
-    tZ1Filter        filter, filter2;
-    tZ1Filter        bandFilter[2], noiseFilter;           // notes §50, §51
-    tZ1FilterSet     bandSet[2], noiseSet;
-    tZ1FilterSet     filter2Set;                           // notes §24
+    tPzFilter        filter, filter2;
+    tPzFilter        bandFilter[2], noiseFilter;           // notes §50, §51
+    tPzFilterSet     bandSet[2], noiseSet;
+    tPzFilterSet     filter2Set;                           // notes §24
     tZ1ModEg         ampEg;                                // notes §24: the A.EG
     tZ1ModEg         pitchEg;                              // notes §34: the Pitch EG, mod source 5
     double           ampGain[2], ampTarget[2], ampStep[2]; // notes §24: Amp 1, Amp 2 and their glide
     bool             ampOpen;                              // notes §24: a voice from silence takes its first gain at once
-    tZ1FilterSet     filterSet;                            // filter notes §2: what the panel asks of it
+    tPzFilterSet     filterSet;                            // filter notes §2: what the panel asks of it
     double           lfoPhase[Z1_LFOS];                    // 0..1
     double           lfoHeld[Z1_LFOS];                     // sample and hold
     double           lfoValue[Z1_LFOS];                    // this sub-block's, for the level routes
@@ -429,12 +429,13 @@ typedef struct {
     int             lastNote;         // notes §12: -1 before the first
     uint8_t         heldNote[128];    // mono: the keys down, oldest first
     float           monoVelocity;     // notes §42: the last note's, which a return to a held key takes
-    uint16_t        pitchRandom;      // notes §41: stepped at every note change
+    uint32_t        pitchRandom;      // notes §41: stepped at every note change
+    double          pitchChance;      // pzParts notes §8
     uint32_t        unisonSeed;       // notes §59: the unison voices' start phases
     uint32_t        organSeed;        // z1OrganOsc notes §1: the drawbars' start phases
     uint32_t        vpmSeed;          // vpmOsc notes §9: the VPM modulators' start phases
     uint32_t        subSeed;          // notes §67: stepped at each program's arrival
-    int32_t         subStart;         // notes §67: the Sub's start phase, OSC 1 and 2 starting at 0
+    double          subStart;         // notes §67: the Sub's start phase, OSC 1 and 2 starting at 0
     uint32_t        heldCount;
     bool            pedal;            // as the last block saw it
     double          lfoFree[Z1_LFOS]; // the phase of a free running LFO
@@ -443,7 +444,6 @@ typedef struct {
     bool            pedalled[128];    // keys up while the pedal held them
     double          edge[EDGE_CURVE_POINTS];
     bool            clean;            // notes §17: Anti-alias - the oscillators at four times the rate, filtered back
-    bool            fixedPoint;       // filter notes §8: fixed or floating point
     tPzEgShape      ampShape;         // envelope notes §10: this block's, for the keys
 } tZ1Voices;
 
@@ -459,7 +459,6 @@ double z1_voices_mod_source(const tZ1Voices * v, const tZ1Sound * sound, int sou
 void z1_voices_init(tZ1Voices * v);
 void z1_voices_set_limit(tZ1Voices * v, uint32_t limit);
 void z1_voices_set_clean(tZ1Voices * v, bool clean);   // notes §17: Anti-alias
-void z1_voices_set_fixed(tZ1Voices * v, bool fixedPoint);
 void z1_voices_note_on(tZ1Voices * v, const tZ1Sound * sound, uint8_t note, float velocity);
 void z1_voices_note_off(tZ1Voices * v, const tZ1Sound * sound, uint8_t note);
 void z1_voices_all_off(tZ1Voices * v);

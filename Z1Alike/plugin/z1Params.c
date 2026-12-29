@@ -444,22 +444,20 @@ static const tZ1Control  kAmp[]             = {
 };
 static const char *const kPolyModes[]       = {"Poly", "Mono"};
 static const char *const kEnvTriggers[]     = {"Retrigger", "Legato"};
-static const char *const kArithmetic[]      = {"FLOAT", "FIXED"};
 static const char *const kAntiAlias[]       = {"OFF", "ON"};
 static const char *const kHeadroom[]        = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"}; // SynthLib synthlibHeadroom.h notes §1
 static const char *const kSameNote[]        = {"STACK", "PIANO"};
 static const char *const kVpmShapeType[]    = {"TYPE1", "TYPE2"};                                                          // notes §31
 static const char *const kAmpStart[]        = {"ZERO", "CURRENT"};                                                         // voices notes §48
 static const tZ1Control  kVoices[]          = {
-    {kZ1ParamMasterTune,   "Tune",       eSynthLibControlDial,                  40, 420.0, 1.0, NULL, NULL,        {0, 0, 0}},
-    {kZ1ParamVoiceLimit,   "Voices",     eSynthLibControlDial,   Z1_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,        {0, 0, 0}}, // ../Docs/panel-layout.md
-    {kZ1ParamSameNote,     "Same Note",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kSameNote,   {0, 0, 0}},
-    {kZ1ParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
-    {kZ1ParamArithmetic,   "Maths",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kArithmetic, {0, 0, 0}},
-    {kZ1ParamHeadroom,     "Headroom",   eSynthLibControlDial,                   7,   0.0, 1.0, NULL, kHeadroom,   {0, 0, 0}},
-    {kZ1ParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}}, // voices notes §70
-    {kZ1ParamTails,        "Tails",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias,  {0, 0, 0}},
-    {kZ1ParamAmpStartFrom, "Amp Start",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAmpStart,   {0, 0, 0}},
+    {kZ1ParamMasterTune,   "Tune",       eSynthLibControlDial,                  40, 420.0, 1.0, NULL, NULL,       {0, 0, 0}},
+    {kZ1ParamVoiceLimit,   "Voices",     eSynthLibControlDial,   Z1_MAX_VOICES - 1,   1.0, 1.0, NULL, NULL,       {0, 0, 0}},  // ../Docs/panel-layout.md
+    {kZ1ParamSameNote,     "Same Note",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kSameNote,  {0, 0, 0}},
+    {kZ1ParamAntiAlias,    "Anti-alias", eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},
+    {kZ1ParamHeadroom,     "Headroom",   eSynthLibControlDial,                   7,   0.0, 1.0, NULL, kHeadroom,  {0, 0, 0}},
+    {kZ1ParamOscReset,     "Osc Reset",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},  // voices notes §70
+    {kZ1ParamTails,        "Tails",      eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAntiAlias, {0, 0, 0}},
+    {kZ1ParamAmpStartFrom, "Amp Start",  eSynthLibControlChoice,                 1,   0.0, 1.0, NULL, kAmpStart,  {0, 0, 0}},
 };
 static const tZ1Control  kUserScale[]       = { // voices notes §39
     {kZ1ParamUserScale0 + 0,  "C",  eSynthLibControlDial, 200, -100.0, 1.0, NULL, NULL, {0, 0, 0}},

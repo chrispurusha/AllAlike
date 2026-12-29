@@ -63,7 +63,7 @@ enum {
 #define Z1_ARP_GATE_STEP        (101)
 #define Z1_ARP_GATE_LEGATO      (101)
 
-extern const uint8_t gZ1ArpFactory[Z1_ARP_PATTERNS][Z1_ARP_RECORD];
+void z1_arp_factory(uint8_t records[Z1_ARP_PATTERNS][Z1_ARP_RECORD]);   // notes §13: the patterns a new instance has
 
 // What the arpeggiator plays from, this block - the program's settings and the selected pattern
 typedef struct {
@@ -105,6 +105,7 @@ typedef struct {
     bool            cleared; // notes §4: new keys cleared the latched ones, as after a pause
     uint32_t        place;   // fixed patterns: the position counter (notes §4)
     uint16_t        random;  // notes §6
+    uint32_t        randomSeed;
     uint32_t        noise;   // notes §12
     int             pendingNote[Z1_ARP_PENDING];
     double          pendingOff[Z1_ARP_PENDING];

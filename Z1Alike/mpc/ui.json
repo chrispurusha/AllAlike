@@ -790,7 +790,6 @@
     {"param": "Voices", "label": "Voices", "widget": "knob"},
     {"param": "Same Note", "label": "Same Note", "widget": "switch"},
     {"param": "Anti-alias", "label": "Anti-alias", "widget": "switch"},
-    {"param": "Arithmetic", "label": "Maths", "widget": "switch"},
     {"param": "Headroom", "label": "Headroom", "widget": "knob", "overlay": "menu"},
     {"param": "Osc Reset", "label": "Osc Reset", "widget": "switch"},
     {"param": "Tails", "label": "Tails", "widget": "switch"},

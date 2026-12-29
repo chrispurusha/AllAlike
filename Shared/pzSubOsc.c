@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the sub oscillator, in fixed point and in floating point.
+ * AllAlike - the sub oscillator ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,77 +17,34 @@
 
 // Notes: Docs/code-notes/pzSubOsc.md - "// notes §k" refers there.
 
-#include <math.h>
-#include <stdbool.h>
-#include <string.h>
-
+#include "pzParts.h"
 #include "pzSubOsc.h"
 
-#define ONE     ((int32_t)0x7FFFFFFF)
-#define HALF    ((int32_t)0x40000000)
-#define Q31     (2147483648.0)
-#define Q32     (4294967296.0)
-#define M52     ((int64_t)0xFFFFFFFFFFFFF)
-#define TOP     ((int64_t)0x7FFFFFFFFFFF)
+#define SQUARE_STEEP    (256.0)
 
-tPzSubOscWords pz_sub_osc_words(const tPzSubOscSound * s, double increment) {
-    tPzSubOscWords w;
-    double         semis = fmin(24.0, fmax(-24.0, round(s->semitone))) + (fmin(50.0, fmax(-50.0, round(s->fine))) / 100.0);
+tPzSubOscSet pz_sub_osc_set(const tPzSubOscSound * s, double increment) {
+    double       semitones = pz_limit(round(s->semitone), -24.0, 24.0) + (pz_limit(round(s->fine), -50.0, 50.0) / 100.0);
+    tPzSubOscSet set       = {pz_limit(increment * exp2(semitones / 12.0), 0.0, 1.0), s->wave};
 
-    w.inc  = (int32_t)lround(fmin(fmax(increment * Q31 * pow(2.0, semis / 12.0), 1.0), 2147483647.0));
-    w.wave = (s->wave < 0) ? 0 : ((s->wave > 3) ? 3 : s->wave);
-    return w;
+    return set;
 }
 
-static int32_t wrap(int64_t v) {
-    return (int32_t)(uint32_t)(uint64_t)v;
-}
+double pz_sub_osc_next(tPzSubOsc * o, const tPzSubOscSet * s) {
+    pz_step(&o->phase, s->step);
 
-static int64_t wrap52(int64_t m) {
-    return (int64_t)((uint64_t)m << 12) >> 12;
-}
+    double valley = (2.0 * fabs(o->phase)) - 1.0;   // down to the cycle's middle and up again
 
-static int32_t sine(int32_t p) {   // notes §1: 4 p (1 - |p|), shifted up twice and saturated
-    int32_t mag  = ((p < 0) && (p != INT32_MIN)) ? -p : p;
-    int64_t m    = wrap52(((int64_t)p * (int32_t)((uint32_t)wrap((int64_t)ONE - mag) & 0xFFFFFF00u)) >> 15);
-    int64_t u    = m & M52;
-    bool    over = ((u & 0xFE00000000000) != 0) && ((u & 0xFE00000000000) != 0xFE00000000000);
+    switch (s->wave) {
+        case 1:
+            return 0.5 * o->phase;
 
-    return over ? ((m < 0) ? INT32_MIN : ONE) : wrap((m * 4) >> 16);
-}
+        case 2:
+            return 0.5 * pz_square(valley, SQUARE_STEEP);
 
-static int32_t triangle(int32_t p) {
-    int32_t mag = ((p < 0) && (p != INT32_MIN)) ? -p : p;
+        case 3:
+            return 0.5 * valley;
 
-    return wrap(((int64_t)mag - HALF) * 2);
-}
-
-static int32_t square(int32_t tri) {   // notes §1: the triangle times 256, saturated
-    int64_t v = (int64_t)tri * 256;
-
-    return (v > ONE) ? ONE : ((v < INT32_MIN) ? INT32_MIN : (int32_t)v);
-}
-
-double pz_sub_osc_fixed(tPzSubOsc * o, const tPzSubOscWords * w) {
-    o->phase = wrap((int64_t)o->phase + w->inc);
-
-    int32_t tri = triangle(o->phase);
-    int32_t v   = (w->wave == 1) ? o->phase : ((w->wave == 2) ? square(tri) : ((w->wave == 3) ? tri : sine(o->phase)));
-
-    return (double)(v >> 9) / 8388608.0;   // notes §1: half scale into the 24-bit word
-}
-
-double pz_sub_osc_float(tPzSubOsc * o, const tPzSubOscWords * w) {
-    o->fphase += w->inc / Q31;
-    o->fphase -= (o->fphase >= 1.0) ? 2.0 : 0.0;
-
-    double p   = o->fphase;
-    double tri = 2.0 * (fabs(p) - 0.5);
-    double v   = (w->wave == 1) ? p : ((w->wave == 2) ? fmin(1.0, fmax(-1.0, 256.0 * tri)) : ((w->wave == 3) ? tri : fmin(1.0, fmax(-1.0, 4.0 * p * (1.0 - fabs(p))))));
-
-    return 0.5 * v;
-}
-
-void pz_sub_osc_reset(tPzSubOsc * o) {
-    memset(o, 0, sizeof(*o));
+        default:
+            return 0.5 * pz_round_sine(o->phase);
+    }
 }

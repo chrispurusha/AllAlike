@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the VPM oscillator, in fixed point and in floating point.
+ * Z1Alike - the VPM oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -54,37 +54,35 @@ typedef struct {
     double carrierAmount2, shapeAmount2, pitchAmount2, modulatorAmount2;
 } tZ1VpmOscSound;
 
-// The modulators' values this block, 15-bit signed (32767 is full) - notes §4
+// The modulators' values this block, -1..1 - notes §4
 typedef struct {
-    int32_t carrierEg, carrierSource, shapeLfo, shapeSource, pitchSource, modulatorEg, modulatorSource;
-    int32_t carrierSource2, shapeSource2, pitchSource2, modulatorSource2;   // notes §4b
+    double carrierEg, carrierSource, shapeLfo, shapeSource, pitchSource, modulatorEg, modulatorSource;
+    double carrierSource2, shapeSource2, pitchSource2, modulatorSource2;   // notes §4b
 } tZ1VpmOscMods;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t carrierInc, modulatorInc;   // a cycle being 2^32
-    int32_t carrierLevel, modulatorLevel, shape, feedback;
-    int     carrierWave, modulatorWave;
-    bool    windowed;                   // notes §8: Type2
-} tZ1VpmOscWords;
+    double carrierStep, modulatorStep;   // of a phase a sample, a cycle being 2
+    double carrierLevel, modulatorLevel, feedback;
+    double folds;                        // how many of the carrier's waves a cycle holds
+    int    carrierWave, modulatorWave;
+    bool   windowed;                     // notes §8: Type2
+} tZ1VpmOscSet;
 
 typedef struct {
-    int32_t carrierPhase, modulatorPhase, carrierLevel, modulatorLevel, shape, out;
-    double  fcarrierPhase, fmodulatorPhase, fcarrierLevel, fmodulatorLevel, fshape, fout;
-    bool    started;
+    double carrier, modulator;           // phases
+    double carrierLevel, modulatorLevel, folds, out;
+    bool   started;
 } tZ1VpmOsc;
 
 // notes §2: increment is the carrier's step a sample with a cycle running -1..1, note its pitch as a MIDI note
-tZ1VpmOscWords z1_vpm_osc_words(const tZ1VpmOscSound * sound, double increment, double note, const tZ1VpmOscMods * mods);
+tZ1VpmOscSet z1_vpm_osc_set(const tZ1VpmOscSound * sound, double increment, double note, const tZ1VpmOscMods * mods);
 
-// notes §1: one sample, -1..1; other is the other oscillator's latest sample, for modulator wave 4
-double z1_vpm_osc_fixed(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other);
-double z1_vpm_osc_float(tZ1VpmOsc * o, const tZ1VpmOscWords * w, double other);
+// notes §1: one sample, -1..1; other is the input for modulator waves 4-7
+double z1_vpm_osc_next(tZ1VpmOsc * o, const tZ1VpmOscSet * s, double other);
 
 void z1_vpm_osc_reset(tZ1VpmOsc * o);
-
-// notes §9: a note's modulator starts at phase (a cycle being 2^32), the carrier at zero
-void z1_vpm_osc_start(tZ1VpmOsc * o, uint32_t phase);
-void z1_vpm_osc_restart(tZ1VpmOsc * o, uint32_t phase);   // voices notes §70: Osc Reset - the phases as a start sets them; the levels glide on
+void z1_vpm_osc_start(tZ1VpmOsc * o, double phase);     // notes §9: a note's modulator starts at phase, the carrier at zero
+void z1_vpm_osc_restart(tZ1VpmOsc * o, double phase);   // voices notes §70: Osc Reset - the phases as a start sets them; the levels glide on
 
 #endif // __Z1_VPM_OSC_H__

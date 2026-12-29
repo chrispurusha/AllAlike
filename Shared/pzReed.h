@@ -1,5 +1,5 @@
 /*
- * Shared by ProphAlike and Z1Alike - the reed model: breath, a reed and the bell, in fixed and floating point.
+ * AllAlike - a reed on a bore, the part ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -20,59 +20,42 @@
 #ifndef __PZ_REED_H__
 #define __PZ_REED_H__
 
-#include <stdint.h>
+#include "pzParts.h"
 
-#include "pzFixed.h"
-
-// notes §2: what the instrument type sets; 1.0 is 2^31
+// notes §2: what an instrument type is made of
 typedef struct {
-    int32_t junction;          // notes §4: how much of the two waves' difference crosses over
-    int32_t damping;           // the reed's filter
-    int32_t reed;              // the reed's strength before any modulation
-    int32_t open;              // the opening at rest
-    int32_t curve;             // notes §3: the bend below the knee
-    int32_t slope, top, knee;  // and the line above it
-    int32_t lowPass, keep;     // the bell's one-pole: the new share and the old
-    int32_t reflection;        // what the bell sends back
-    int32_t filterBend;        // the filter's tuning, with its square
-} tPzReedTone;
+    double damping;       // of the reed itself
+    double open;          // how far it stands open at rest, -1..1
+    double widest;        // notes §3: where it is widest open
+    double strength;      // how much the pressure over it moves it
+    double hole;          // notes §4: how much of the two returning waves' difference crosses over
+    double bellShare;     // notes §5: the bell's low-pass
+    double bellReturn;    // and what it sends back
+} tPzReedBody;
 
 typedef struct {
-    tPzReedTone tone;
-    int32_t     pressure, noise, filter, reed, noiseFilter;
-} tPzReedWords;
+    tPzReedBody body;
+    double      pressure, noise, strength;   // noise as a share of the pressure
+    double      tuning;                      // the reed's own pitch, from pz_two_pole_at()
+    double      noiseShare;                  // the noise low-pass
+} tPzReedSet;
 
 typedef struct {
-    int32_t breath, strength;  // following the words' pressure and reed
-    int32_t low, band;         // the reed's filter
-    int32_t bell;
-} tPzReedState;
-
-typedef struct {
-    double breath, strength, low, band, bell;
-} tPzReedFloat;
-
-typedef struct {
-    tPzNoise     noise;
-    tPzReedState fixed;
-    tPzReedFloat floating;
+    tPzNoise   noise;
+    double     hiss;
+    double     breath, strength;
+    tPzTwoPole reed;
+    double     bell;
 } tPzReed;
 
-void pz_reed_init(tPzReed * r);    // of zeroed memory
-void pz_reed_reset(tPzReed * r);
+void pz_reed_reset(tPzReed * r, uint32_t seed);
 
-// notes §4: what crosses the junction, from the waves back from the near tap and the bell
-int32_t pz_reed_crossing(const tPzReedWords * w, int32_t hole, int32_t bell);
+// notes §4: what crosses at the hole, from the waves coming back from the near side and from the bell
+static inline double pz_reed_crossing(const tPzReedSet * s, double near, double bell) {
+    return s->body.hole * pz_clip(near - bell);
+}
 
-// notes §3: a sample of the reed on the wave arriving at it, 24 bits
-int32_t pz_reed_blow(tPzReed * r, const tPzReedWords * w, int32_t arriving);
-double pz_reed_blow_float(tPzReed * r, const tPzReedWords * w, double arriving);
-
-// notes §5: the bell's reflection of the wave at the bore's end
-int32_t pz_reed_bell(tPzReed * r, const tPzReedWords * w, int32_t end);
-double pz_reed_bell_float(tPzReed * r, const tPzReedWords * w, double end);
-
-// notes §6: between a sample and the next one older, by a fraction of 2^31
-int32_t pz_reed_between(int32_t newer, int32_t older, int32_t fraction);
+double pz_reed_blow(tPzReed * r, const tPzReedSet * s, double arriving);   // notes §3: one sample into the bore
+double pz_reed_bell(tPzReed * r, const tPzReedSet * s, double end);        // notes §5: what the far end sends back
 
 #endif // __PZ_REED_H__

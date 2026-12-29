@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Pluck oscillator, in fixed point and in floating point.
+ * ProphAlike - the Pluck oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -42,16 +42,23 @@ typedef struct {
     double decay, decayTrack, release, releaseTrack;
 } tProphPluckOscSound;
 
-// notes §2: what the controls and the pitch set, and the string they play
-typedef tPzPluckWords   tProphPluckOscWords;
-typedef tPzPluck        tProphPluckOsc;
+// notes §2: what the controls and the pitch ask of the string, and of the push that plucks it
+typedef struct {
+    tPzPluckSet string;
+    double      up, down;    // notes §4: a sample
+    bool        held;
+} tProphPluckOscSet;
 
-tProphPluckOscWords proph_pluck_osc_words(const tProphPluckOscSound * sound, double increment, int note, double velocity, bool held, int32_t positionMod, int32_t lossMod, int32_t noiseLpf);
+typedef struct {
+    tPzPluck string;
+    double   climb, push;
+    bool     held;
+} tProphPluckOsc;
 
-double proph_pluck_osc_fixed(tProphPluckOsc * o, const tProphPluckOscWords * w);
-double proph_pluck_osc_float(tProphPluckOsc * o, const tProphPluckOscWords * w);
+tProphPluckOscSet proph_pluck_osc_set(const tProphPluckOscSound * sound, double increment, int note, double velocity, bool held, double positionMod, double lossMod, double noiseShare);
+double proph_pluck_osc_next(tProphPluckOsc * o, const tProphPluckOscSet * s);
 
-void proph_pluck_osc_reset(tProphPluckOsc * o);
-void proph_pluck_osc_strike(tProphPluckOsc * o);   // notes §6: the next gate is a rise
+void proph_pluck_osc_reset(tProphPluckOsc * o, uint32_t seed);
+void proph_pluck_osc_strike(tProphPluckOsc * o);   // notes §4: a held key plucks it again
 
 #endif // __PROPH_PLUCK_OSC_H__

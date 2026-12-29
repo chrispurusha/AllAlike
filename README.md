@@ -72,7 +72,7 @@ anti-alias switch. Programs read and written byte for byte, eight banks and adde
 ### [ProphAlike](ProphAlike/) - inspired by the Korg Prophecy
 
 **In the code:** every oscillator model (Standard, Comb, VPM, MOD, Brass, Reed, Plucked String) and the sub; the mixer
-with its wave shapers, noise and feedback; both filters and their routing (Filter 1 exact in fixed point); the
+with its wave shapers, noise and feedback; both filters and their routing; the
 envelopes, LFOs and pitch section; the performance knobs; the effects; the arpeggiator. The Prophecy's programs load and play.
 
 **Not yet:** some programs still differ from a Prophecy ([ProphAlike/Docs/todo.md](ProphAlike/Docs/todo.md)).
@@ -84,7 +84,7 @@ Electric Piano, Brass, Reed, Plucked String, Bowed String) and the sub; the mixe
 Unison; every insert and master effect; the arpeggiator. Z1 programs (`.syx`, `.mid`) load and save, and EXB-MOSS
 programs load from a Triton or Karma `.PCG`; a hardware link.
 
-**Not yet:** fitted to measurements of a Z1, not built from Korg's design, so approximate and may never be exact; about
+**Not yet:** fitted to measurements of a Z1, so approximate; about
 seven in ten factory programs are within 3 dB of a Z1 ([Z1Alike/Docs/todo.md](Z1Alike/Docs/todo.md)).
 
 ### [VoyAlike](VoyAlike/) - inspired by the Moog Voyager

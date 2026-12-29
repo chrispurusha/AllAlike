@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../Shared/pzLfo.h"
+
 #define PROPH_MOD_EGS     (4)
 #define PROPH_MOD_LFOS    (4)
 
@@ -72,16 +74,7 @@ typedef struct {
     double   freqIntensity;
 } tProphModLfoSound;
 
-typedef struct {
-    uint16_t phase;
-    uint16_t previous;   // the phase a tick before: the random waves draw at its crossings
-    uint16_t random;     // notes §4: the random register
-    int16_t  raw;        // the wave this tick
-    int32_t  delayCount; // notes §6: ticks of Delay to go; negative, a Delay before fading out
-    int32_t  fadeLevel;  // 0..0x7FFF
-    double   ticks;      // fractions of a tick to come
-    double   value;
-} tProphModLfo;
+typedef tPzLfo tProphModLfo;
 
 // velocity 0..1, used only as the key goes down
 void proph_mod_eg_gate(tProphModEg * eg, const tProphModEgSound * sound, bool on, double velocity, double note);
@@ -89,13 +82,8 @@ void proph_mod_eg_start_at(tProphModEg * eg, const tProphModEgSound * sound, dou
 double proph_mod_eg_advance(tProphModEg * eg, const tProphModEgSound * sound, double ms);
 
 void proph_mod_lfo_start(tProphModLfo * lfo, const tProphModLfoSound * sound, uint32_t seed);
-// frequencyMod -0x7FFF..0x7FFF (notes §3a)
-double proph_mod_lfo_advance(tProphModLfo * lfo, const tProphModLfoSound * sound, double ms, int32_t frequencyMod);
-int32_t proph_mod_lfo_key_track(int32_t keyTrack, double note);
-int32_t proph_mod_word(double v);
-uint16_t proph_mod_random(uint16_t r);   // notes §4: the instrument's 16-bit random register, one step
-
-// notes §5: semitones at a pitch modulation intensity, -99..99
-double proph_pitch_intensity(double intensity);
+// frequencyMod -1..1 (notes §3a)
+double proph_mod_lfo_advance(tProphModLfo * lfo, const tProphModLfoSound * sound, double ms, double frequencyMod);
+double proph_mod_lfo_key_track(int32_t keyTrack, double note);
 
 #endif // __PROPH_MODULATORS_H__

@@ -1,19 +1,15 @@
 # z1PluckOsc.c
 
 The Pluck oscillator (OSC Set PLUCK, OSC 1): the shared string (pzPluck notes) with this instrument's controls and push,
-checked against the instrument.
+measured on a Z1.
 
 ## §1 The model
-`Shared/pzPluck.c` holds the string, its filters and its output, a sample at a time at the host's rate; this file works the
-controls out into its words and shapes the push (§6). Two lines of 8192 samples cover the lowest note with room to spare.
-Samples are 24 bits and gains 32, a sum clipped only when it is stored: the string is a loop, so the rounding is part of the
-sound.
+`Shared/pzPluck.c` holds the string, its filters and its output, a sample at a time at the host's rate; this file works out its settings
+and shapes the push (§6).
 
-## §2 The words
-What a program and a note change: the two line lengths (samples x 65536), the loop gain (negative, the Decay while the key is
-held and the Release after it), the dispersion coefficient, the loss low-pass, the attack's noise level and plain level, the
-noise filter (which output, frequency, damping), the push (up, down, edge) and the gate. Unlike the Reed's, they follow the
-panel live. Their laws: §10.
+## §2 The settings
+Two lengths, what is left after once round (the Decay while the key is held, the Release after it), the stiffness, the brightness, the
+attack's noise and plain level, the noise filter, the push (up, down, edge) and whether the key is down. They follow the panel live. Their laws: §10.
 
 ## §3 Notes and voices
 The delay memory is not cleared between notes: a voice struck again while it still sounds keeps its string, and
@@ -22,30 +18,17 @@ smoothers (§4) start a voice's first note on its lengths; after that they glide
 1/128 a sample (about 2.7 ms).
 
 ## §3a A voice from silence starts on its gain and dispersion (2026-12-20)
-The loop's gain and the dispersion are smoothed one-pole from their words, a time constant of about 160 samples.
-They started from 0 on a voice from silence, so the string's gain took some 20 ms to reach its word, and a push in a
+The loop's gain and the dispersion are smoothed, a time constant of about 160 samples.
+They started from 0 on a voice from silence, so the string's gain took some 20 ms to arrive, and a push in a
 note's first milliseconds mostly died in the string. The faster the edge, and the higher the key, the more of the push
 was lost: at key 72 (Position 25, Curve Down 30) an Up of 99 came out 9 dB under the Z1 and an Up of 20 8 dB over it,
 where the Z1's level rises 13 dB from one to the other. A synthetic pulse fed 6 or 20 ms into the note sounded 15-17 dB
 louder than the same pulse at the start. The instrument's voice keeps its smoothers running between notes, so a voice
-from silence already sits on its words; they now start there, as the lengths do (§3). The Up sweep then sits within
+from silence already sits on them; they now start there, as the lengths do (§3). The Up sweep then sits within
 2 dB of the Z1 from Up 20 to 99 at keys 48, 60 and 72, and the strike's and the noise's gains were fitted again (§17h).
 
-## §4 The string
-The loop: line A, read at its whole length and one more and joined by a first-order allpass (coefficient
-(1 - f/2)(1 - f) for a fraction f, an approximation of (1 - f)/(1 + f)); the loss low-pass,
-y += loss (x - y); the loop gain; the dispersion (§7); a sign change; line B, read at its whole length plus one and
-two and joined linearly; and back into line A. The excitation is added before line A and before the dispersion.
-Each length is smoothed one-pole from its word, and split into a whole number of samples and a 16-bit
-fraction. The two lengths together, with the filters' delays, make the period; how they split it is the string
-position.
-
-## §5 The attack noise
-The mixer's noise (after its own Noise LPF, z1Voices notes §32) through a Chamberlin state-variable filter: low-pass +=
-fc x band-pass; high-pass = in - low-pass + damping x band-pass (the word is minus the damping); band-pass += fc x
-high-pass. The Noise Filter Type picks which is heard. That output times the noise level is the noise; the plain level is
-the push's own.
-
+## §4 The string, and §5 the attack noise
+pzPluck notes §1 to §5. The noise passes the mixer's Noise low-pass first (z1Voices notes §32).
 
 ## §5a A filtered noise generator feeds the string as filtered (2026-12-19)
 The noise above is the Pluck's own (§5), and it matched the Z1 wherever the noise generator was at Thru or Low Pass.
@@ -64,60 +47,47 @@ noise was tried the same way and is better left as it is.
 
 Against the hybrid take the top bands then sit within 2 dB (they were 7-10 dB short). Over the 19 added Pluck takes
 the mean gap went from 2.99/4.16/10.62 to 2.79/4.12/9.47 (with §17g); the factory Plucks and the 98 takes did not
-move. FLOAT clips the noise's feed to a word as the fixed path does; on the hottest take (the hybrid) it still runs
-2.8 dB above FIXED. Wind Chimes itself stays 5-19 dB short above 4 kHz after its first 6 ms wherever Inharmonicity 94,
+move. Wind Chimes itself stays 5-19 dB short above 4 kHz after its first 6 ms wherever Inharmonicity 94,
 its higher octave and String Position 26 combine.
 
 ## §6 The attack pulse
-A ramp runs from 0 up by the Up word a sample to the top; the push climbs by the same with it and, once the ramp has
-topped out, falls by the Down word (negative) a sample to 0. It starts again whenever the gate rises, and the push holds
-where it is when the key is let go (§17a). The edge is a one-pole on the push, s = s (1 - edge) + 2 edge x: a gain of two. The excitation is the edged
+A ramp runs from 0 up by the Up slope to the top; the push climbs by the same with it and, once the ramp has
+topped out, falls by the Down slope to 0. It starts again whenever the gate rises, and the push holds
+where it is when the key is let go (§17a). The edge is a one-pole on the push. The excitation is the edged
 push times (its level + the noise level x the filtered noise).
 
 ## §7 The inharmonicity
-Four first-order allpasses in a row, y = -a x + x' + a y', a the smoothed dispersion. They delay low harmonics more than
-high ones, which spreads the partials; the lines are shortened to keep the pitch.
+The string's all-passes (pzPluck notes §3); the lines are shortened to keep the pitch.
 
-## §8 The output
-Half the sum of the two excitation points (the inputs of line A and of the dispersion), through a DC block
-(y = x - x' + 0.977 y'), a first-order shelf, x4 (0.199 x - 0.191 x' + 0.249 y'), and a gain of 1.8.
+## §10 The laws
 
-## §9 Floating point
-The same loop in doubles, saturating where the fixed point stores a sample. It differs from the fixed point by
-rounding only: 33-40 dB below the signal over a struck second.
-
-## §10 The words' laws
-
-Each control moves only its own words, from a sweep of every control at several keys and velocities. A dial's
+From a sweep of every control at several keys and velocities. A dial's
 value `v` reads as `L(v) = v/99`, with 50 exactly a half. A Velocity Control `c` scales its dial by
 `1 - L(c)(1 - h)` when positive and `1 - L(|c|)h` when negative, where `h` is the velocity (for Position, squared;
 it was cubed and to the sixth power until §17j).
 
-| Word | Law |
+| Setting | Law |
 |---|---|
 | Attack noise | `L(attack)^2 x vel x L(noise) x vel` |
 | Attack push | `L(attack)^2 x vel x (1 - L(noise)) / 2` |
 | Noise type | LPF, HPF, BPF take the low-pass, high-pass, band-pass (§5) |
 | Noise fc | `L(Fc)^2 x vel` |
 | Noise damping | `resonance/99 - 1` |
-| Up | `1/2048 + (1/4 - 1/2048) L(up) x vel` |
-| Down | `-(1/4096 + 0.125237 (L(down) x vel)^2)` |
+| Up, Down | §17a, §17c |
 | Edge | `1/128 + (3/4 - 1/128) L(edge)^3` |
 | Loss | `1 - loss`, where loss = `L(loss) + L(track)(pitch - 84)/128 + modulation`, clipped to 0..1 (§10a) |
 | Dispersion | `L(inharm) + L(track)(pitch - 84)/128`, clipped to 0..0.95 |
-| Gain | `-(1 - (1 - L(decay))^2)` held, `-L(release)^3` released, raised to the period's power times the track's rate (§10a, §12) |
-| Lengths | the period less 3 samples, the loss filter's delay and four allpass delays, split by Position (capped at 255/256) |
-| Gate | full scale while held, 0 after |
+| Gain | `1 - (1 - L(decay))^2` held, `L(release)^3` released, raised to the period's power times the track's rate (§10a, §12) |
+| Lengths | the period less 3 samples, the loss filter's delay and four allpass delays, split by Position (§14) |
 
 **Two notes, not one.** Loss and Inharmonicity track the sounding pitch: they move as the pitch does,
 an octave transposition included. Decay and Release track the key played, and are written once at note-on and once at
 note-off. A sweep that only moves the key cannot tell them apart; two programs with OSC1 an octave up and one with a
 pitch envelope did.
 
-**The filters' delays are tables.** What is taken off the period for the loss low-pass and for each dispersion
-allpass is not the filters' phase delay at the note, nor at any one frequency (the best single frequency still misses
-by 2 samples). `kLossDelay` and `kAllpassDelay` are its values at each dial step, from the sweep; the
-lengths then land within a sample, and within 2 at the top of Inharmonicity.
+**The filters' delays.** What is taken off the period for them is pzPluck notes §5, and for a very stiff string a little more
+(`stiff_delay()`), which grows with the stiffness and turns uneven near the top. The note is then in tune at keys 48 and 60, and up to
+about 25 cents out at key 72 with Inharmonicity 91-93.
 
 **The period stops at 5870 samples**, a little below 8 Hz; lower keys play that.
 
@@ -141,15 +111,15 @@ the factory Pluck programs and the excitation takes are unchanged. Still open: D
 key 60 (Damping 50 with +87 decays 12.5 dB/s at key 84 on the Z1, 5.6 here).
 
 ## §11 Held a tick
-The Pluck's words are worked out once per control tick and held until the next, as on the instrument. The envelopes that
-move Position and Loss are read where the tick ends. No program tried changed by more than 0.1 dB against words made every
+The Pluck's settings are worked out once per control tick and held until the next, as on the instrument. The envelopes that
+move Position and Loss are read where the tick ends. No program tried changed by more than 0.1 dB against settings made every
 block; it is the instrument's timing, kept for that.
 
 ## §12 The Z1's Decay and line B (2026-12-18)
 The Z1's Pluck decays at a rate set in time, not per trip round the string: at Decay 40, 60, 80 and 90 it falls
-about 102, 43, 10 and 2 dB a second at every key from 36 to 84, where the loop above loses the gain word's
-share on every pass and so falls faster the higher the note. The rate is the gain word's loss applied 28.5 times a
-second (`GAIN_RATE`, 27-29 from the four settings): the word is raised to the power 28.5 x period / 48000 before it
+about 102, 43, 10 and 2 dB a second at every key from 36 to 84, where the loop above loses the gain's
+share on every pass and so falls faster the higher the note. The rate is the gain's loss applied 28.5 times a
+second (`GAIN_RATE`, 27-29 from the four settings): the gain is raised to the power 28.5 x period / 48000 before it
 is written, Release's too. With it the decay at Decay 40-90 lands within 1-3 dB a second of the Z1's on keys 36-96.
 
 At Decay 99 with Damping 0 the Z1's note does not fall at all, at any key. Line B's read is a linear
@@ -170,15 +140,15 @@ Its start level and harmonics, 12-15 dB and 20-35 dB under the Z1's when this wa
 Damping is set in time too. The Z1's note at Decay 99 falls 0, 0.5, 2 and 5 dB a second at keys 36-72 with Damping
 70, and each harmonic's loss a second grows as its frequency to the power 1.1 (Damping 20), 1.5 (40) and about the
 same at 70, nearly whatever the key; the one-pole low-pass instead loses a share per pass that grows as
-the frequency squared, so the same Damping word killed a key 72 note in a second. `damping_by_time()` keeps the
-low-pass and sets its word per note: the low-pass's strength `L / (1 - L)^2` (its loss per pass at low frequencies)
+the frequency squared, so the same Damping killed a key 72 note in a second. `damping_by_time()` keeps the
+low-pass and sets it per note: the low-pass's strength `L / (1 - L)^2` (its loss per pass at low frequencies)
 is scaled by `kStrength` (from Damping 20, 40 and 70) and by the period, relative to middle C's, to the power
-1.6, and the word solved back from it. Keys 36-72 then land within 1-3 dB a second of the Z1 at Damping 20-70; at
+1.6, and the setting solved back from it. Keys 36-72 then land within 1-3 dB a second of the Z1 at Damping 20-70; at
 key 84 ours still falls 2-3 times faster (8 against 3 dB a second at Damping 40), as the low-pass's slope is steeper
 than the Z1's.
 
 
-## §12b The gain word's loss comes in steps (2026-12-19)
+## §12b The gain's loss comes in steps (2026-12-19)
 At Decay 90 the Z1's note falls 2.3 dB a second at keys 36, 48 and 60, and not at all at 72 and 84 - whatever its
 Keyboard Track, even +99, which elsewhere makes high notes fall several times faster; at Decay 80 with a track of -99
 it likewise holds at 72 and 84. Decay 90 at key 72 asks for a loss of 5.3e-4 a pass, at 60 1.06e-3, Decay 80 at 84
@@ -245,7 +215,7 @@ Still open in A005: the attack noise, about 8 dB over the Z1's at 2-4 kHz in the
 Three laws differ on the Z1, each taken from its own Pluck with one control moved at a time:
 
 - **No Attack Edge.** The Z1 has no such control, and the pulse reaches the string unsmoothed: with Noise 0 its
-  spectrum from 500 Hz to 16 kHz matches ours with the edge word at its top (`.edge` 99 in the plug-in, and
+  spectrum from 500 Hz to 16 kHz matches ours with the edge at its top (`.edge` 99 in the plug-in, and
   no Edge dial on the panel), where
   the bottom of the range, a one-pole near 60 Hz, left the note 12-22 dB quiet.
 - **Position** (superseded by §14). On the Z1, String Position 0 and 99 both strike at an end (all harmonics level) and 50 in the middle
@@ -261,7 +231,7 @@ With these, keys 36-72 start within 0-7 dB of the Z1 (they were 12-20 dB short),
 that play the Pluck the mean early level gap fell from 6.0 to 4.7 dB, the late from 5.7 to 5.3, the harmonic one from
 13.2 to 9.8. Still apart: from key 84 up, a pulse with no noise reaches the string 25-30 dB under the Z1 (whose level
 hardly falls with pitch at any Curve setting), and Curve Up or Down at 99 raise the Z1's mid band 10-16 dB where ours
-barely moves; a cubed Curve Down too made it worse. The output's low shelf (§8) is part of the tilt with pitch.
+barely moves; a cubed Curve Down too made it worse. The output's low shelf (pzPluck notes §4) is part of the tilt with pitch.
 
 ## §14 String Position, measured (2026-12-18)
 The Z1 strikes and listens at the same place, so a String Position that sits at a fraction p of the string weights
@@ -278,7 +248,7 @@ of fixed delay on line A's side - on the Z1 Position 99 is 3-5 dB louder than 0 
 The fit of the odd harmonics relative to Position 50 (keys 36-72) has an rms error of 3.7 dB against 11.1 for §13's law;
 what is left is at keys 60-72 and the ends, where the excitation (§13) differs.
 
-The 14 factory programs that play the Pluck, against the Z1 at key 60 (FIXED; FLOAT within 0.3 dB of it): the mean
+The 14 factory programs that play the Pluck, against the Z1 at key 60 : the mean
 early level gap went from 5.4 to 4.2 dB, the late from 5.8 to 4.5, the harmonic one from 9.6 to 7.2. Touch FingerBass
 (-11.8 to -8.1), Fat Fingers (-11.8 to -7.0), E.&Syn Bass (-11.9 to -7.3) and New Wood Bs (-2.0 to +0.6) moved most.
 
@@ -351,7 +321,7 @@ In the bank, Digital Dulcimer (Position 72) moved from -8.4 to +0.1 dB in its ha
 On a Pluck with no noise, the Z1's push lasts about 4.7 ms at Curve Up 30 (ours 2.3), starting softly and then
 straight; during it the string seems held - no echo of the string shows until it ends - and afterwards it rings at a
 level nearly independent of the key. Curve Down sets how fast the push lets go: at 0 it never lets go sharply. Ours has
-a fixed hole near 1050 Hz (harmonic 8-9 at key 48, 4 at 60, 2 at 72) that a Curve Down word 7-10 times larger removes
+a fixed hole near 1050 Hz (harmonic 8-9 at key 48, 4 at 60, 2 at 72) that a Curve Down slope 7-10 times larger removes
 (the level by key then within 2.4 dB, from 8.7) but that does not lift the bass programs. With Noise 99 ours is 13 dB
 too loud at key 48 and 5 dB at 72.
 
@@ -424,7 +394,7 @@ Tried and left: the slope alone at gains 40-240, without the plain feed (New Woo
 shrunk in proportion to their rate (made with the string clipping, §17b; without it the Curve sweep is closer
 unshrunk); curved (squared) edges.
 
-## §17b The string runs below a word, its feed scaled by the string (2026-12-19)
+## §17b The string runs low, its feed scaled by the string (2026-12-19)
 The first version of §17a fed the push less its reflection at ten times the pulse level, which reached five times
 full scale: the feed, the line's input and the output stage all clipped, at every key and Position, and the clipped
 string held its level where the Z1's falls. At key 48 with Decay 80 the note did not fall at all for its first
@@ -434,7 +404,7 @@ note 0.3 s in (the Z1 sounds that much before the time it was sent); the figures
 true onset.
 
 So the feed is divided by `STRING_DOWN` (16) and the output raised by `OUT_GAIN` (4.2); nothing in the string clips,
-and the output leaves the oscillator above a word, `Z1_PLUCK_HEADROOM` (4) under the voice's word as the Bowed's does
+and the output leaves the oscillator `Z1_PLUCK_HEADROOM` (4) under the voice's level as the Bowed's does
 (z1Voices notes §56). Unclipped, the string's level falls with pitch, 4 dB from key 48 to 60 and 10 more to 72
 (23 more to 84), where the Z1's holds; and its ends fall 7 dB under its middle against the Z1's 3-8. The push less
 its reflection is therefore scaled by `(183.4 / L)`, L the string's length in samples (middle C's is 183.4), and by
@@ -460,7 +430,7 @@ than one at 50, changes the tone and leaves an edge at 10 or below starting at i
 
 So velocity scales the edge's rate and not its Curve, by `1 - L(c)(1 - v^3)` for a positive control and
 `1 - L(|c|)(1 - (1 - v)^3)` for a negative one (`curve_velocity()`, v the velocity), and a rate velocity takes to
-nothing stays the smallest word rather than 0, which would start the push at its top. Against those takes the
+nothing stays a very small one rather than 0, which would start the push at its top. Against those takes the
 level lands within 0-5 dB; the note at velocity 40 is still 23 dB loud in its first 0.1 s, where the Z1 is silent.
 Over the 14 factory programs (velocity 100) the mean gap went from 4.2 to 3.8 dB early, 4.3 to 4.2 late and 5.4 to
 4.5 in the harmonics: New Wood Bs -11/-12 to +4/+1, Fat Fingers' harmonics from 19 to 10 dB under the Z1's; Wave

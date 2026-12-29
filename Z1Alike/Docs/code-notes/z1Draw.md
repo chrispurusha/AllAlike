@@ -9,43 +9,43 @@ oscilloscope, the patch bar with its name field and presets, the hardware read, 
 sections below that describe the dials, tabs and envelopes now describe SynthLib's code; their numbers are kept
 because the code still points at some of them.
 
-This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
+The numbered notes for the source of the same name. A section with nothing particular to this plug-in says so.
 
 ## §1
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §2
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §3
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §4
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §5
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §6
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §7
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §8
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §9
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §10
 
@@ -54,27 +54,27 @@ The patch bar, the name and the presets are SynthLib's presetPanel (its notes), 
 
 ## §11
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §12
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §13
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §14
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §15
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §16
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §17 Envelope drawings (2026-12-12)
 A section given an envelope (its `envelope` field in z1Params.c) gains `ENV_COLUMNS` columns at its start for

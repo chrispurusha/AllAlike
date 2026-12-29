@@ -1,7 +1,7 @@
 # z1Arp.c notes
 
 The Z1's arpeggiator (2026-12-20): its 20 patterns - UP, DOWN, ALT1, ALT2, RANDOM and the 15 user patterns U1-1 to
-U3-5 - kept in the Z1's own 256-byte pattern records, and the laws it plays them by. It is polyphonic: a user
+U3-5 - kept in 256-byte records laid out as the Z1's, and the laws it plays them by. It is polyphonic: a user
 pattern's step can play several keys at once. It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
 the plug-in feeds it keys at their clock and takes notes back at theirs (z1Plugin notes §23).
 
@@ -27,7 +27,7 @@ with the instance, not as parameters. Speed is not used: the tempo is always the
 %, 101 each step's); 27 Swing (signed, -50..+50 %); 29 Length (1-36); 30 Type; 31 Octave Motion. From byte 40, six
 bytes a step for 36 steps: the Tones it plays (a bit each, tones 8-9 in the first byte, 0-7 in the second), Pitch
 (signed semitones, -48..+48), Flam (signed, -99..+99), Velocity (1-127, 128 the key's own) and Gate (0 off, 1-100 %,
-101 legato). The factory records are the Z1's own.
+101 legato). The factory patterns are §13.
 
 ## §3 The grid
 A step is 4, 6, 8, 12, 16 or 24 MIDI clocks: 16T, 16, 8T, 8, 4T, 4. While the host plays, the steps fall on every
@@ -55,9 +55,9 @@ octave: Octave Motion UP moves up one octave each pass of the pattern, DOWN down
 octave at once. From the manual; the fixed patterns' octaves are measured only at one octave.
 
 ## §6 RANDOM
-A 16-bit shift register, x = (x << 1) | parity(x & 0x8805), seeded 0x55AA once and not again when the arpeggiator is
-switched on; each step shifts it and plays place x mod m of §4, repeats allowed. The Z1 plays a different order each
-time it is switched on (measured), so its own generator cannot be compared note for note.
+Each step plays one place of §4, picked by a number that is a history of coin draws: it is doubled and a 0 or a 1 is added, so
+near neighbours are related. Repeats are allowed. It starts from the same place when the arpeggiator is switched on. The Z1 plays a
+different order each time it is switched on (measured), so it cannot be compared note for note.
 
 ## §7 Keys, Latch, Key Sync, Keyboard
 Keys outside the pattern's scan zone are not taken (measured). With Latch, keys let go stay until a key goes down after
@@ -117,3 +117,9 @@ The plug-in plays every note exactly on its clock. The Z1 does not: off its MIDI
 after; each varies by about +-0.4 ms. UP and DOWN come a whole clock later than that, at 60 BPM as at 120 (§11).
 Timing (ARP page) adds that back: LATENCY the fixed part, UP and DOWN's clock included, JITTER the varying part, BOTH
 the two. EXACT is the default.
+
+## §13 The patterns
+The fixed patterns do what their names say. The 15 user patterns are ours, not the Z1's: Root and Octave, Off the Beat, Swung Bass, Rolling Sixteens,
+Falling Bells, Strummed Eights, Two Against 3, Octave Bass Line, Held and Struck, Climbing Fourths, Quick Answer, Pulsing Chord, Low and
+High, Latin Strum and Long Way Round. A program made for one of the Z1's therefore plays another figure here. Every pattern can be edited on
+the ARP page, and the project keeps the edits; there is no way yet to load a pattern dump.

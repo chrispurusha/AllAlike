@@ -22,6 +22,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../Shared/pzLfo.h"
+
 #define Z1_MOD_EGS     (4)
 #define Z1_MOD_LFOS    (4)
 
@@ -85,17 +87,7 @@ typedef struct {
     double   syncHz;        // notes §11: MIDI Sync's rate, 0 when it runs by Frequency
 } tZ1ModLfoSound;
 
-typedef struct {
-    uint16_t phase;
-    uint16_t previous;   // the phase a tick before: the random waves draw at its crossings
-    uint16_t random;     // notes §4: the random register
-    uint16_t startPhase; // notes §4a: TRI Random's, drawn at each sync
-    int16_t  raw;        // the wave this tick
-    int32_t  delayCount; // notes §6: ticks of Delay to go; negative, a Delay before fading out
-    int32_t  fadeLevel;  // 0..0x7FFF
-    double   ticks;      // fractions of a tick to come
-    double   value;
-} tZ1ModLfo;
+typedef tPzLfo tZ1ModLfo;
 
 // velocity 0..1, used only as the key goes down
 void z1_mod_eg_gate(tZ1ModEg * eg, const tZ1ModEgSound * sound, bool on, double velocity, double note);
@@ -105,14 +97,8 @@ void z1_mod_eg_start_at(tZ1ModEg * eg, const tZ1ModEgSound * sound, double value
 double z1_mod_eg_advance(tZ1ModEg * eg, const tZ1ModEgSound * sound, double ms);
 
 void z1_mod_lfo_start(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, uint32_t seed);
-void z1_mod_lfo_sync(tZ1ModLfo * lfo);   // notes §12: back to the start of its wave
-// frequencyMod -0x7FFF..0x7FFF (notes §3a)
-double z1_mod_lfo_advance(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, double ms, int32_t frequencyMod);
-int32_t z1_mod_lfo_key_track(int32_t keyTrack, double note);
-int32_t z1_mod_word(double v);
-uint16_t z1_mod_random(uint16_t r);   // notes §4: the instrument's 16-bit random register, one step
-
-// notes §5: semitones at a pitch modulation intensity, -99..99
-double z1_pitch_intensity(double intensity);
+// frequencyMod -1..1 (notes §3a)
+double z1_mod_lfo_advance(tZ1ModLfo * lfo, const tZ1ModLfoSound * sound, double ms, double frequencyMod);
+double z1_mod_lfo_key_track(int32_t keyTrack, double note);
 
 #endif // __Z1_MODULATORS_H__

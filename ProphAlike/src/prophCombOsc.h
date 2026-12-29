@@ -1,5 +1,5 @@
 /*
- * ProphAlike - the Comb Filter oscillator, in fixed point and in floating point.
+ * ProphAlike - the Comb Filter oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
-
 // Notes: Docs/code-notes/prophCombOsc.md - "// notes §k" refers there.
 
 #ifndef __PROPH_COMB_OSC_H__
@@ -23,7 +22,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define PROPH_COMB_LINE    (8192)   // notes §1: each delay line's words
+#include "../../Shared/pzParts.h"
+
+#define PROPH_COMB_LINE    (8192)   // samples, a power of two
 
 // The Comb oscillator's controls, in the panel's units (0..99 unless said)
 typedef struct {
@@ -39,45 +40,43 @@ typedef struct {
     double feedbackAmount;      // -99..99
 } tProphCombOscSound;
 
-// notes §2: the words the controls and the pitch set; 1.0 is 2^31
+// notes §2: what the controls and the pitch ask
 typedef struct {
-    int32_t inc;          // the input wave's step a sample, a cycle being 2^32
-    int32_t length;       // the delay, in samples x 2^16
-    int32_t feedback;
-    int32_t gain;
-    int32_t inputLevel;
-    int32_t noiseLevel;
-    int32_t lpfOuter;     // the loop low-pass's taps: outer pair, centre
-    int32_t lpfCentre;
-    int32_t noiseLpf;     // the noise's one-pole, following the note
-    int     inputForm;
-} tProphCombOscWords;
+    double step;                      // of the input wave's phase, a cycle being 2
+    double length;                    // each delay, in samples
+    double feedback, gain;
+    double waveLevel, noiseLevel;
+    double centre, sides;             // the loop low-pass's taps
+    double noiseCorner;
+    int    inputForm;
+} tProphCombOscSet;
 
-// One oscillator's running state, for both arithmetics (notes §1)
+// One comb: a line, the last two samples read out of it
 typedef struct {
-    int32_t  lcg, noise, feedback, length, phase;
-    int32_t  allpassA[2], allpassB[2];   // the last two outputs of each comb's interpolator
-    int32_t  lineA[PROPH_COMB_LINE], lineB[PROPH_COMB_LINE];
-    double   fnoise, ffeedback, flength, fphase;
-    double   fallpassA[2], fallpassB[2];
-    float    flineA[PROPH_COMB_LINE], flineB[PROPH_COMB_LINE];
-    uint32_t at;                         // where this sample is written; a read d back is at + d
-    bool     started;
+    double last, before;
+    float  line[PROPH_COMB_LINE];
+} tProphComb;
+
+typedef struct {
+    tPzNoise   noise;
+    double     noiseLow, phase;
+    double     feedback, length;      // as they glide
+    tProphComb first, second;
+    uint32_t   at;                    // where this sample is written
+    bool       started;
 } tProphCombOsc;
 
-// notes §2: increment is the input wave's step a sample with a cycle running -1..1; notes §9: the feedback's two
-// modulators, each a 15-bit signed value (32767 is full)
-tProphCombOscWords proph_comb_osc_words(const tProphCombOscSound * sound, double increment, int32_t egValue, int32_t sourceValue);
+// increment: the input wave's step a sample, a cycle running -1..1; notes §9: the feedback's two modulators, -1..1
+tProphCombOscSet proph_comb_osc_set(const tProphCombOscSound * sound, double increment, double eg, double source);
 
-// notes §1: one sample, -1..1, in fixed or in floating point
-double proph_comb_osc_fixed(tProphCombOsc * o, const tProphCombOscWords * w);
-double proph_comb_osc_float(tProphCombOsc * o, const tProphCombOscWords * w);
+// notes §1: one sample, -1..1
+double proph_comb_osc_next(tProphCombOsc * o, const tProphCombOscSet * s);
 
 // clears the delay lines; the next sample starts the glides at their targets
 void proph_comb_osc_reset(tProphCombOsc * o);
 
-// notes §7: run the comb on the program's rest settings, as the instrument's runs between notes
-void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, bool fixedPoint, uint32_t * budget);
+// notes §7: runs the comb on the program's rest settings, as if it had been running since the last note
+void proph_comb_osc_prime(tProphCombOsc * o, const tProphCombOscSound * sound, double increment, uint32_t * budget);
 
 // voices notes §49: Osc Reset - the input wave's phase to where a primed comb leaves it; the lines ring on
 void proph_comb_osc_restart(tProphCombOsc * o, const tProphCombOscSound * sound, double increment);

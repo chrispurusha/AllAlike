@@ -1,48 +1,25 @@
 # z1ModOsc.c / .h
 
 The MOD oscillator: OSC 2 whenever the OSC Set puts MOD in slot 2 (Sets 4, 7 and 9: Std+MOD, Comb+MOD, VPM+MOD) -
-it is never in slot 1. The fixed-point path matches the instrument; the floating-point path is
-the same algebra in doubles.
+it is never in slot 1. Its laws were measured on a Z1.
 
 ## §1 The three types
+- **Ring:** the carrier fades into its product with the input (§7).
+- **Cross:** the input moves the carrier's frequency (§8); the depth glides.
+- **Sync:** the slave's phase starts again whenever the master rises through zero, eased in and out so that it does not click (§12).
 
-All three types run every sample; Modulation Type picks which is heard.
-
-- **Ring:** a carrier phase steps at the oscillator's pitch; the carrier is that phase (Saw), `4p(1 - |p|)` (Sin) or
-  that times 16, saturated (Squ). It is multiplied by the input, and the product `r` is shaped `4r(1 - |r|)`.
-- **Cross:** linear FM. The carrier's phase steps by the pitch plus the input times the depth; the depth glides
-  1/128 of the way to its word a sample. Carriers as for Ring.
-- **Sync:** the slave's phase steps at the pitch and restarts at zero when the master crosses zero upward. Two
-  softeners keep the restart from clicking: an edge factor `1 - (1 - min(1, 256 e |m|))^4` from the master's last
-  sample `m`, which scales the phase, and a fade `1 - (1 - min(1, 256 f (1 - |p|)))^4` near the ends of the phase.
-  Saw is the scaled phase times the fade, halved; Tri is a half less the scaled phase's size.
-
-Checked against the instrument on three traces of 594 samples (one per type), every word of state exact; the C
-fixed point equals that, sample for sample, over 216,000 samples covering every type, input, carrier and wave.
-
-## §2 The words
-
-- Step: the oscillator's own pitch, as every other model's.
-- Cross Modulation Depth: the 15-bit dial word, its EG and source added before the law as everywhere (vpmOsc §4).
-- Sync's edge and fade words, and the Saw carrier's: §12 and §13 (the Prophecy's laws, used until 2026-12-22, do not
-  hold on the Z1).
+## §2 The controls
+The depth takes an EG and a source, each times its intensity. Sync's softeners and the Saw carrier's edge follow the pitch
+(§12, §13).
 
 ## §3 The glide
-
-Only the Cross depth glides, 1/128 of the way a sample. The fixed point floors at every step, so it settles a few
-parts in a million below its word; the floating point settles on it.
+Only the Cross depth glides (pzParts notes §3).
 
 ## §4 Inputs
 
 Input Select: OSC 1's sample of the same frame, the feedback bus, or the noise. Sync with OSC 1 follows OSC 1's
 phase rather than its sample, so the slave restarts once per OSC 1 cycle whatever OSC 1's wave; with F.B. or Noise
-it follows that signal's upward zero crossings. The instrument's feedback bus comes from its mixer, which Z1Alike
-does not have yet: F.B. is the voice's last filtered sample, the nearest it has.
-
-## §5 Floating point
-
-Within -40 dB of the fixed point everywhere but Cross into a Saw carrier (-24 to -29 dB): the depth's settling
-difference (§3) moves the phase by a few thousandths, and the Saw's edges land a fraction of a sample apart.
+it follows that signal's upward zero crossings. F.B. is the voice's last filtered sample.
 
 ## §6 The Z1's additions (2026-12-17, first forms)
 
@@ -61,8 +38,7 @@ Modulation Depth fades the carrier into its product with the input. With the car
 - Type 2: ((1 - d) c + d 4r(1 - |r|)) / 2
 
 times `RING_CARRIER`, which puts the carrier at no depth 6 dB above the Cross carrier, as on the Z1 (a Saw carrier:
--25.9 dB against -31.8). So Type 2 is the instrument's own shaped product (§1), the carrier unshaped beside it, and Type
-1 leaves the shaper out. `RING_PRODUCT` puts this engine's Standard oscillator on the Z1's word.
+-25.9 dB against -31.8). So Type 2 rounds the product, the carrier unshaped beside it, and Type 1 does not. `RING_PRODUCT` sets this engine's Standard oscillator to the Z1's level.
 
 Read from takes with OSC 2 a tritone up (Captures/Z1/ring-2026-12-22), so that the two phases drift past every pair of
 values: every m f1 + n f2 fitted at once (what is left is 35-50 dB down), the two phases taken from the sum and
@@ -77,15 +53,14 @@ hearing each other, 12-20 dB short in its upper harmonics.
 The carriers at no depth are the Z1's: Saw, a square, a triangle of odd harmonics at 1/n^2, and the parabolic sine
 (third harmonic -29 dB). Wave Edge shapes the Saw carrier by a law of its own, shared with the Cross (§13).
 
-The Ring can go 6 dB past a full-scale word, so it leaves the oscillator divided by `Z1_MOD_RING_HEADROOM` and the
-voice restores it after the shapers, as for the Resonance oscillator (z1Voices §56). Both arithmetics compute it in
-floating point; the fixed point takes its carrier from the fixed-point oscillator.
+The Ring can go 6 dB past full scale, so it leaves the oscillator divided by `Z1_MOD_RING_HEADROOM` and the
+voice restores it after the shapers, as for the Resonance oscillator (z1Voices §56).
 
 ## §8 The Z1's Cross and Sync (2026-12-17)
 
 **Cross** is linear frequency modulation: the input adds to the carrier's frequency, in hertz, by
 
-    deviation = 12390 Hz x depth^3 x input       (depth 0..1 in the dial's 16-bit steps, input a Standard sine)
+    deviation = 12390 Hz x depth^3 x input       (depth 0..1, input a Standard sine)
 
 whatever the note. Read again on 2026-12-22 (Captures/Z1/cross-2026-12-22) from a Triangle carrier under a sine at the
 same pitch, depths 5 to 65 on keys 36, 48 and 60. Free-running oscillators meet at an arbitrary phase, so each take is
@@ -98,15 +73,14 @@ Wave Edge shapes the Saw carrier as for the Ring (§13). What a Cross hands to t
 fed by each other: z1Voices §74.
 
 **Sync**'s slave plays at full scale, twice the Prophecy's half scale: the Z1's Sync takes sit where its Standard saw
-does, and this engine's were 20 dB quiet (the clamp holds it to a word). With that, every Sync take lands at -3.2 dB,
+does, and this engine's were 20 dB quiet. With that, every Sync take lands at -3.2 dB,
 the four slave waves at 0, 7 and 12 semitones, other octaves and inputs alike, and the Saw and Triangle slaves'
 harmonics match within 1 dB. Modulator Shape and all four slave waves follow §12 since 2026-12-22. A Noise master plays 17 dB quiet.
 
 ## §9 Level against the Standard oscillator (2026-12-17)
 
 On the Z1 the Standard oscillator's saw and the Cross carrier at no depth play within 0.7 dB of each other; here the
-Cross carrier played 5.2 dB above the Standard saw. `MOD_LEVEL` (0.55) brings Ring, Cross and Sync down by that, in
-both arithmetics. Four takes played back to back in one session (the Standard saw, the Cross saw at depth 0, an Organ
+Cross carrier played 5.2 dB above the Standard saw. `MOD_LEVEL` (0.55) brings Ring, Cross and Sync down by that. Four takes played back to back in one session (the Standard saw, the Cross saw at depth 0, an Organ
 and a Resonance take) now land within 0.7 dB of one another against the Z1. The levels in §7 and §8 were read against
 the Cross carrier and stand as levels relative to it.
 
@@ -136,7 +110,7 @@ Shape 0 and 1 therefore play alike, as do 2 and 3, and from about 18 up V is the
 - Square: `sign(p) start end S(s(master's note) |p|)` - its flip in mid-cycle is softened as its end is.
 - Sine: `start x 4p(1 - |p|)`: the start scales the sine, not its phase, and there is no end softener.
 
-The words hold `s / 256`; squaring the saturated `s |m|` is the same as saturating its square. The master's note is that
+The master's note is that
 of the other oscillator or the Sub; for the feedback and the noise, which have none, the slave's own is used, a guess.
 Before this the slave stayed up to 58 dB too loud at the top keys with a low Shape; now every harmonic down to -110 dB
 lands within 0.3 dB of a constant level, to key 108.
@@ -149,4 +123,4 @@ The edge's width does not follow the pitch, as the Standard oscillator's does: w
 
 at every key, in Ring and Cross alike, both Ring Types. At Edge 0 that is nearly the parabolic sine. Read at Edges 0, 1,
 5, 10, 20, 30, 40, 50, 70 and 99 over keys 36-120. The Standard oscillator's law then, used here before, was 12 dB loud at Edge 0 in the low
-keys and 46 dB quiet at the top; now every harmonic is within 0.3 dB. The word holds `w / 256`.
+keys and 46 dB quiet at the top; now every harmonic is within 0.3 dB.

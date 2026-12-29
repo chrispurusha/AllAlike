@@ -1,73 +1,31 @@
-# prophVpmOsc.c / .h
+# prophVpmOsc.c / .h notes
 
-The VPM oscillator: OSC 1 whenever the OSC Set puts VPM in slot 1 (Sets 8 and 9: VPM+VPM, VPM+MOD), OSC 2 whenever
-it puts one in slot 2 (Sets 3, 6 and 8: Std+VPM, Comb+VPM, VPM+VPM). The fixed-point path matches the instrument; the
-floating-point path is the same algebra in doubles.
+The VPM oscillator, on OSC 1 or OSC 2 as the OSC Set has it: a carrier whose phase a modulator pushes. Its laws are
+fitted to a Prophecy.
 
-## §1 The structure
+## §1 A sample
+- The modulator is a phase of its own, read as a sine, saw, triangle or square, or it is the other oscillator (§6).
+- The carrier's reading point is its phase, plus the modulator times its level, plus the oscillator's own last output times
+  Feedback, wrapped.
+- Table Shape folds the cycle: the reading point is multiplied by `folds` and wrapped, so that several cycles of the carrier's
+  wave fit into one of the note's.
+- A window, full over the middle of the cycle and nothing at its ends, joins one folded cycle to the next.
 
-A modulator and a carrier, each a running phase (a cycle is 2^32). A sample:
-
-- The three slow words - carrier level, modulator level and table shape - each move 1/128 of the way to their
-  targets (§3).
-- The modulator's phase `p` steps; its triangle is `fold(p)` = `2(|p + 1/2| - 1/2)`, wrapped. Its wave is the phase
-  (Saw), the triangle (Tri), the triangle's sign (Squ), the sine of the triangle (Sin), or the other oscillator (§6).
-- The carrier's phase steps, and the carrier's reading point is that phase plus the modulator's wave times the
-  modulator level plus the oscillator's own last output times Feedback, wrapped: phase modulation.
-- That point times the table shape times 16, wrapped and not saturated, is the table's input: Table Shape sets how
-  many table cycles fit in one carrier cycle, from 1.125 at 0 to 16 at 99.
-- The table: the input itself (Saw), its triangle (Tri), the sine of its triangle (Sin), or that sine times 256,
-  saturated (Squ).
-- The sine is `x + x (a + b x^2 + c x^4)` of the triangle `x`, with a, b, c three constants - a polynomial for sin(pi x / 2).
-- The table's output is windowed by `1/2 + 2u(1 - |u|)`, `u` the reading point plus a half: one at the reading
-  point's centre and zero at its ends, so the many table cycles end where they begin. Then times the carrier level.
-
-Checked against the instrument, sample for sample: 523 samples of Sin into Sin, and 92,000 covering the 16 pairs of
-waves, the other oscillator and the extremes of every word.
-
-## §2 The words
-
-- Carrier step: the oscillator's own pitch, as the Standard oscillator's.
-- Modulator step: the carrier's, moved by Semi Tone, Fine Tune, Keyboard Track and the pitch modulation (all in
-  semitones), and held at most 0x46DC06D3 - in pitch, 74.02 semitones above the instrument's note 60.
-- Fine Tune is in 128ths of a semitone, `trunc(fine x 128 / 100)`: 1 is 0.78 cents, 50 is 64/128.
-- Keyboard Track moves the modulator by `k/99 x (carrierNote - 67)` semitones, held to an octave either way. The
-  carrier's note is the key with the oscillator's own transposition; 67 is the pivot whatever Semi Tone is. 99 makes
-  the modulator move two semitones a key, -99 holds it still.
-- The levels are 15-bit dial words (as the Comb's, 50 exactly a half); Table Shape is `0x09000000 + 60926 t`, `t` its
-  15-bit dial value; Feedback is `v/99` of full scale.
-- Wave choices pick one of the waves of §1.
-
-## §3 The glides
-
-Carrier level, modulator level and table shape glide toward their words: `x += (target - x)/128` a sample. The
-steps and Feedback are taken as written.
+## §2 The controls
+- The modulator's pitch is the carrier's moved by Semi Tone, Fine Tune, Key Track and its modulation, up to a top note.
+- Key Track turns about key 67 and moves the modulator an octave at most either way: at 99 it goes two semitones a key, at
+  -99 it stands still.
+- Table Shape is 1.125 folds at 0 and 16 at 99.
+- The levels are plain levels. They and the folds glide (pzParts notes §3).
 
 ## §4 Modulation
-
-Carrier Level (EG and source), Table Shape (LFO and source) and Modulator Level (EG and source) move their dials'
-15-bit values before their laws, as the Comb's feedback does: `t' = t + floor(t(EG Int) e / 32768) + floor(t(Int) s
-/ 32768)`, held to 0..32767. The modulator's pitch source gives `128 x t(Int)/32768 x s/32768` semitones: full
-velocity at intensity 99 is 128 semitones (to the top, or down to near silence). Checked against the instrument at
-five velocities and three intensities for each target.
-
-The selectors hold mod source numbers: an EG selector 1..6 (EG1..EG4, P.EG, A.EG), an LFO selector 7..10
-(LFO1..LFO4). Modulator Level's EG Int. KTrk adds to the EG Int by the key: `EG Int + k (key - 67) / 12`, held to
-+-99, pivot G4 as for the modulator's pitch tracking (measured at five keys and three settings, 2026-12-16). The sources the engine does not have give nothing
-(prophCombOsc §9).
+The carrier's level, the folds and the modulator's level are each moved by an EG or LFO and by a source, times their
+intensities, before the dial becomes a level. The pitch source moves the modulator by 128 semitones at full. An EG selector
+is 1..6 for EG1..EG4, Pitch EG and Amp EG; an LFO selector is 7..10.
 
 ## §4a Int. KTrk
-`EG Int + KTrk x (key - 67) / 12`, held to +-99: the last paragraph of §4.
-
-## §5 Floating point
-
-Phases and words in doubles, wrapped where the fixed point wraps, saturated where it saturates. Without Feedback it
-agrees with the fixed point within -40 dB in every pair of waves. With Feedback the loop through a wrapping phase is
-chaotic: the two drift apart sample by sample, and their spectra differ by up to 8 dB in a band - less than the fixed
-point differs from itself started one step of phase apart (13 dB).
+The modulator's EG intensity follows the key: `EG Int + KTrk (key - 67) / 12`, held to -99..99.
 
 ## §6 The other oscillator, and the rate
-
-Modulator wave OSC is the other oscillator: OSC 1's modulator hears OSC 2's previous sample, OSC 2's hears OSC 1's
-sample of the same frame, as on the instrument. Like the Comb, VPM runs at the host's rate in both Anti-alias
-modes, with the instrument's aliasing.
+OSC 1's modulator hears OSC 2's last sample, OSC 2's hears OSC 1's of the same frame. VPM runs at the host's rate with
+Anti-alias on or off, and aliases as the instrument does.

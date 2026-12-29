@@ -1,22 +1,22 @@
 # z1Plugin.c notes
 
-This source is temporary scaffold inherited from an AllAlike instrument template. The sections below preserve its code-comment references only; its behaviour has not been measured against or validated on the Korg Prophecy. Replace each section with Prophecy-specific findings as the corresponding code is implemented.
+The numbered notes for the source of the same name. A section with nothing particular to this plug-in says so.
 
 ## §2
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §3
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §4
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §5
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §6
 
@@ -27,15 +27,15 @@ a sound does not use, and a host takes each edit on its own - with all of them, 
 
 ## §7
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §12
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §13
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §14 Link
 With Link on, the instrument follows the sound: about 30 times a second, window or not (`synthlibIdle`, 2026-12-24), the current sound is built as a Single, and when it
@@ -46,7 +46,7 @@ and notes reach the Z1 from the host with the notes, not from Link. Engine Off (
 
 ## §15
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 A change of sound clears the effects and the old notes at the top of the block, before its own notes are played
 (2026-12-22): done while rendering, it silenced a note arriving in the same block as the program change.
@@ -56,7 +56,7 @@ A state the host restores is a new sound too, and clears them the same way (2026
 
 ## §16
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 The GLOBAL page's Headroom dial (2026-12-13, owner, in every Alike; a -6 / 0 dB switch from 2026-12-02) sets that level
 in eight steps: 0, -3, -6 (the default), -9, -12, -18, -24, -30 dB under the instrument's level (SynthLib
@@ -66,7 +66,7 @@ a host's full scale.
 
 ## §17
 
-Placeholder implementation note: this code path is inherited scaffolding, not a measured Prophecy behaviour.
+From the skeleton the Alikes share: nothing particular to this plug-in.
 
 ## §18 Tails (2026-12-03)
 Global, On by default; Off is the instrument's behaviour (§15: a new sound starts with empty effects and the old
@@ -157,7 +157,7 @@ start of its next block, on the plug-in's own voices.
 ## §29 Settings turned while it plays (2026-12-23)
 
 A host may set a parameter from a thread of its own while the audio thread renders; an Audio Unit's window does. Most
-only store a value the next block reads. The Voice Limit, Arithmetic and Anti-alias rearrange the voices themselves, and
+only store a value the next block reads. The Voice Limit and Anti-alias rearrange the voices themselves, and
 doing that under a block being rendered could crash it. `z1_set_param()` leaves a mark in `edits`, and `take_edits()` does
 the work at the start of the next block.
 
@@ -185,3 +185,7 @@ converter's full scale, 5.8 dB above the old ceiling, before the Z1 gives in.
 `build_sound()` reads every parameter and works out each model's settings: 17 us, and it ran for every block, 0.6 % of a core at
 128 frames whether or not anything played. `kept_sound()` builds it again only when a value has moved since the last block; the sound is
 the same to the last bit. It depends on `values` alone: anything else it should follow must go into the comparison.
+
+## §35 The Maths parameter
+Once chose between two versions of the engine. It stays, unused and off the panel, so that parameter numbers, saved projects and
+states read as before.

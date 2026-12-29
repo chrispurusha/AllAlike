@@ -17,7 +17,7 @@
 - LFO rate (the Z1's table, 4.096 ms tick, Frequency read 0-199 from a Z1 program) and EG times (the Z1's four segments): matched to sweeps on the Z1 2026-12-16 - listen to vibrato and pad programs against the Z1
 - Undo and redo (2026-12-16, SynthLib synthlibUndo notes): Edit menu after File, and the circular-arrow buttons at the menu bar's right end (anticlockwise Undo, clockwise Redo, grey when there is nothing, drawn pushed in while held and acting on the release); a dial drag, a double-click to default, a list choice, a preset or patch loaded and a name typed are each one step, named ("Undo Cutoff", "Undo Load Preset", "Undo Rename"); undoing puts the values and the name back and the host's own undo and automation see each value as an edit; Cmd-Z / Shift-Cmd-Z where the host passes the keys (not in Live)
 - Held Prev / Next (2026-12-16, SynthLib buttonPress.h notes §4): holding either steps again after half a second, then about eight a second, faded as a click is; letting go after repeats does not step once more; a quick click still steps once
-- Controller functions (2026-12-18, z1Params notes §35): SW1/SW2/Foot SW functions and Unlatch, CC#65/66/75/92/94/95, host CC#7 and CC#11 - rendered offline (FIXED and FLOAT agree), not heard in a host; try Unlatch with the pointer, a Volume pedal, Sostenuto. The Z1 itself confirmed the CC#7/11/10 laws (§35)
+- Controller functions (2026-12-18, z1Params notes §35): SW1/SW2/Foot SW functions and Unlatch, CC#65/66/75/92/94/95, host CC#7 and CC#11 - rendered offline, not heard in a host; try Unlatch with the pointer, a Volume pedal, Sostenuto. The Z1 itself confirmed the CC#7/11/10 laws (§35)
 - Note Exp (z1Voices notes §66): built from the Z1's ten-key read; listen to a program using it on the Amp or filter
 - Reed rebuilt on the Z1's own type values (2026-12-22): play the 17 types and the factory Reed programs against the Z1 by ear, Deep Forest and Laughter first
 - Program changes while an old sound still rings (2026-12-22, plug-in notes §18): no tick
@@ -27,3 +27,4 @@
 - Scales (2026-12-22): COMMON > Scale by name; User 1 follows GLOBAL's twelve USER SCALE dials on a held note's next strike
 - Arpeggiator Flam (2026-12-22): Bossa Guitar, Slap & Strum and Cutting test by ear against the Z1
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the pad, wheels and slider, typed program numbers, WRITE and UTILITY, the arpeggiator's keys; COMPARE after a rename
+- Sound pass (2026-12-29): play every oscillator type, the filters at high Resonance, the Reverb and Hall and the arpeggiator's user patterns in a host; older projects reopen with their sounds

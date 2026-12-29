@@ -82,10 +82,9 @@ clipped in the voice (its 3rd harmonic 11 dB down). Clamping the band-pass state
 what the clamp adds: the four takes land within 1.6 dB of the Z1, the 3rd harmonic 35 dB down (42 on the Z1), and
 Resonance 50 never reaches the limit.
 
-## §4 Floating point in both arithmetics
+## §4 Where its laws come from
 
-The instrument's own laws for this oscillator are not known, so both arithmetics run the same floating-point
-model.
+This oscillator is a set of band-passes fitted to a Z1's sound.
 
 ## §5 Levels
 

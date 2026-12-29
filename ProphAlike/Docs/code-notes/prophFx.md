@@ -2,11 +2,11 @@
 
 The program's own effects: Distortion, Wah, then Delay, the 2-band EQ and Chorus, or, with Delay/Reverb Select on
 REVERB, Distortion, Wah, the EQ and the Reverb. They run at 48 kHz on the voices' sum and make the stereo pair. The
-Distortion and the Reverb are integer arithmetic in code ProphAlike and Z1Alike share (§8); the others are floating point.
+Distortion and the Reverb are code ProphAlike and Z1Alike share (§8).
 
 ## §1
-Settings become gains through the instrument's level law: a 0..99 setting is setting x 32767 / 99, truncated, over
-32768 - except 50, which is exactly a half. Balances are plain fractions of 100, and every Effect Balance is a straight
+Settings become gains through the instrument's level law: a 0..99 setting is a share of 99
+- except 50, which is exactly a half. Balances are plain fractions of 100, and every Effect Balance is a straight
 crossfade: (1 - b) dry + b wet, wet and dry at the same level. A balance moved by its source is no longer a whole
 number (prophPlugin §24a), so the gain is taken from the fraction itself.
 
@@ -55,9 +55,8 @@ tap described in §3 as left comes out on the right: both are followed here, so 
 reference's.
 
 ## §8 The shared Distortion and Reverb
-`Shared/pzDistortion.c` and `Shared/pzReverb.c`, with notes of their own. Both work on 24-bit samples with 32-bit gains,
-rounding and clipping where the instrument does, because the hard clip, the 16-bit delay lines and the tails can be heard.
-This file turns the settings into theirs and scales the sound in and out (§11).
+`Shared/pzDistortion.c` and `Shared/pzReverb.c`, with notes of their own. This file turns the settings into theirs and scales the
+sound in and out (§11).
 
 ## §9 Distortion
 pzDistortion notes. It comes first. While its balance is at rest at 0 it is left out and the sound passes untouched.
@@ -71,9 +70,6 @@ The Reverb's pan gains are g sin(angle) and g cos(angle), g = Output Level / 254
 applied after the effects, where the voices here apply it before them. Matching its dry path to §7's gives the input
 as 1.1794 times the voices with their level taken out (127 / (76.14 sqrt 2), voices notes §14); the distortion, the one
 effect that cares about level, runs on that and its output is scaled back.
-
-## §12
-The settings' own scales are in pzFixed notes §2.
 
 ## §13 Pre Delay
 Pre Delay n is 96 (n + 1) samples (2 to 200 ms). Time, High Damp and Balance go to the Reverb as they are.

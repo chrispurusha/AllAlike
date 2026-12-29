@@ -23,7 +23,7 @@ takes against two of the reference's, so that chance phase drops out.
 - Brass and Reed: Pressure EG selector was one off (fixed 2026-12-15: 0 Off, 1-4 EG1-EG4, 5 P.EG); check the Comb's feedback EG +1 the same way
 - Brass Noise Level sits at byte 193 in the page table: check it against a readback, as the Reed's 192 was wrong (190)
 - Then the ranked list from the Bank A 0-23 A/B (2026-12-15), re-rendered with the controllers parked at zero (below): the mixer's noise and feedback bus; EG/LFO/mod routings in general; Filter 2; the effects; Brass, Reed and Pluck; pan modulation and the output level
-- EG/LFO details not built (EG time key tracking, both resonance modulations, the Amp EG's key time and the Pitch EG built 2026-12-16): the instrument starts a voice ~38 ms after the note-on (not reproduced); LFO Mode BOTH's difference from ON (none found; LFOs otherwise built exact 2026-12-16, modulators notes §3-§6)
+- EG/LFO details not built (EG time key tracking, both resonance modulations, the Amp EG's key time and the Pitch EG built 2026-12-16): the instrument starts a voice ~38 ms after the note-on (not reproduced); LFO Mode BOTH's difference from ON (none found; LFOs otherwise built exact 2026-12-16, pzLfo notes)
 - Pitch section built 2026-12-16 (voices notes §34-§40): bender ranges and steps, After Touch bend, Frequency Offset, Pitch Slope, the pitch limits, scales, the program's portamento. Scale types named 2026-12-22 (voices notes §39); was: types 9-13 read as nothing or almost nothing; CC#5 moves the portamento Time on the instrument (centre = none), not read here
 - Std+Std basses (2026-12-15): Output Level, wave shapers and mixer Feedback built; ten of eleven within 3.6 dB in level and 6.7 in spectrum. Open: A58 reads -6 dB because its OSC 1 and Sub beat (a few cents apart on both sides, so the sum depends on when the note lands - compare it over several notes); B42 1.5 dB loud with its effects off; B04, B20, B36 lows +4-5 dB
 - Controllers (2026-12-15): every CC source and After Touch read from the host, unipolar, checked on B52 (CC#16) against the reference; every source from 13 up checked against its controller 2026-12-22; still to check: the foot switch and damper
@@ -32,15 +32,7 @@ takes against two of the reference's, so that chance phase drops out.
 - Work out the stages after Filter 1 (filter notes §9: FILTER_OUT stands for them); then compare loudness with the reference
 - Read a bank dump (4C) once one is to hand; confirm its header (patch notes §2)
 
-- Amp EG times and segment curves (approximate now: envelope notes §10)
-- Filter 2, filter routing and Input Trim (Filter 1 is done: filter notes)
-- Cutoff law at fine resolution for modulation (the instrument computes it; the 100-step table is interpolated now)
-- Cutoff key tracking, EG, LFO and modulation-source inputs to the filters
-- The mixer, the amp stage before it and the output stage
-- Fixed-point and anti-aliased floating-point paths for each new stage, as the filter has (Maths, Anti-alias)
 - Define a repeatable Prophecy capture set and document its calibration and signal path
-- Replace inherited program handling with a Prophecy-appropriate state and patch workflow
-- Rebuild the remaining panel pages around the Prophecy signal structure (OSC, FILTER, AMP EG and GLOBAL are up)
 - Compare the oscillators sample by sample before fitting: fix the start phase and fold each on the master's phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)
 - B037 Greasy Comb (Comb+Mod) silent here, -53 dB on the reference: its comb rests at Feedback 99, which lets nothing in (combOsc notes §7); find what the instrument's comb holds there
 - Comb priming (2026-12-16, combOsc notes §7) fixed Kentar (-30 -> -3 dB) and Feedback 99; B33 OUTBACK-HoldLowC got 2 dB louder in the bank render, though it matches within 1.5 dB at key 60: check it at its low key
@@ -52,9 +44,9 @@ takes against two of the reference's, so that chance phase drops out.
 - Wave shapers and the mixer's Feedback built 2026-12-15 (voices notes §29, §30). Still to do: the shapers' modulation checked against the reference (Input Gain and Shape Mod.Source) ; anti-alias does not oversample the shapers
 - Program parameter numbers for the reference: plain params are the dump index - 147; OSC-specific ones 1<<12 | id, and the Standard OSC's Wave Form LFO/mod are ids 393-396
 - OSC 2 Standard (voices notes §33) made a few presets brighter while improving the rest: A14 Slowaway / D010 Slow Away Poly (Square, Edge 99, Wave Form mod), D007 Silk Winds (Ramp 99 + Wave, Form mod by LFO) - compare OSC 2's words with OSC 1's for the same settings
-- Negative reed modulation on the Reed wraps in the instrument (reedOsc notes §10): not reproduced, no factory program uses it
 - Hardware link BUILT 2026-12-21 (hardware notes): sends the sound to the edit buffer, reads A00-B63, identifies the global channel; the messages were checked against the reference's replies only, never against an instrument
 - Found by Z1Alike, checked against the reference 2026-12-21 - all done or not applying: mixer levels (linear words, voices notes §31), DC blocker (before the effects as here), amp glide (as the reference's), Octave/Semi after the Pitch Slope (as here), the filter ceiling after key tracking (one clamp of the sum, as here), Pluck excitation and loss (as the reference's, pluckOsc notes §10), free LFOs run through silence and restart when a program arrives (BUILT, voices notes §50, checked on a render of ours), Standard, Sub, MOD and VPM oscillators run free (Osc Trigger ENSEMBLE by default, voices notes §8: the instrument never writes a phase at a note-on), Sync follows OSC 1's phase only when OSC 1 is a Standard (as here, read from OSC Sets 3, 6 and 8), the Feedback tap (one saturation of the summed Amps, as here; each mixer output now saturates too, voices notes §30)
 - Undo of a performance knob changed in one quick click (a double click to its default) may bring back the knob but not the dials it moved: they move a block later, after the undo step has closed
 - User Scale 2, a value for each key, has no editor; whether the Scale Key turns User Scale 1 is taken, not checked (voices notes §39)
 - MPC: the SDK's checker says Arp Step, Step Velocity and Step Gate do not come back from a saved chunk (2026-12-22). Expected: Arp Step only chooses the step shown and is not saved, the patterns are; save the step too if a clean report is wanted
+- Pattern dumps: load a Prophecy's own arpeggiator patterns from SysEx, as programs are, so that PAT 1-5 can play what a program was made with (arp notes §11)

@@ -1,5 +1,5 @@
 /*
- * ProphAlike and Z1Alike - the program's Distortion.
+ * AllAlike - the distortion ProphAlike and Z1Alike share.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -14,25 +14,27 @@
  * You should have received a copy of the GNU General Public License along with this program. If
  * not, see <https://www.gnu.org/licenses/>.
  */
+
 // Notes: Docs/code-notes/pzDistortion.md - "// notes §k" refers there.
 
-#include <math.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "pzDistortion.h"
+#include "pzParts.h"
 
-#define DISTORTION_HZ    (48000.0)
-#define HIGHPASS_KEEP    PZ_GAIN(0.984375)   // notes §1
-#define GAIN_LEAST       (0x800000)          // notes §2: 1/256
-#define GAIN_STEP        (3838)
-#define CLIP_STAGE       (16)
-#define SHAPER_DRIVE     PZ_GAIN(0.203125)   // notes §3
-#define QUARTER          (PZ_GAIN(0.25) - 1)
-
-// notes §5: the peaking band, a quarter of each gain
-static const int32_t kPeakIn[3]  = {PZ_GAIN(0.2918166597), PZ_GAIN(0.0208547064), PZ_GAIN(0.1801288216)};
-static const int32_t kPeakOut[2] = {-PZ_GAIN(0.0208547064), -PZ_GAIN(0.2219453696)};
+#define RATE           (48000.0)
+#define BLOCK_KEEP     (0.9844)       // notes §1: the high-pass, 120 Hz
+#define DRIVE_LEAST    (16.0)         // notes §2
+#define DRIVE_MOST     (256.0)
+#define FOLD           (0.203)        // notes §3: how far up the bow full scale reaches
+#define SHELF_HZ       (100.0)        // notes §4: at Tone 0, up an octave every 14 steps
+#define SHELF_STEPS    (14.0)
+#define SHELF_RATIO    (15.85)        // 24 dB between the two sides of it
+#define SHELF_GAIN     (0.25)
+#define PEAK_HZ        (12300.0)      // notes §5
+#define PEAK_Q         (4.2)
+#define PEAK_DB        (12.0)
+#define QUIET          (1.0e-5)
 
 void pz_distortion_reset(tPzDistortion * d) {
     memset(d, 0, sizeof(*d));
@@ -40,77 +42,57 @@ void pz_distortion_reset(tPzDistortion * d) {
 }
 
 void pz_distortion_set(tPzDistortion * d, const tPzDistortionSound * s) {
-    int    tone   = (int)fmin(99.0, fmax(0.0, floor(s->tone)));
-    double corner = tan((M_PI * 100.0 * pow(2.0, tone / 14.0)) / DISTORTION_HZ);   // notes §4
-    double pole   = (1.0 - corner) / (1.0 + corner);
-    double upper  = pow(10.0, 24.0 / 20.0) * corner;
-    double zero   = -(1.0 - upper) / (1.0 + upper);
+    double tone  = pz_limit(floor(s->tone), 0.0, 99.0);
+    double bend  = tan(M_PI * SHELF_HZ * exp2(tone / SHELF_STEPS) / RATE);
+    double upper = SHELF_RATIO * bend;
 
-    d->gain.target    = GAIN_LEAST + (GAIN_STEP * pz_step16(s->gain));
-    d->level          = (int32_t)(((int64_t)fmin(99.0, fmax(0.0, floor(s->level))) * INT32_MAX) / 198);
-    d->toneGain       = pz_spread((int)floor(0.25 * ((1.0 - pole) / (1.0 + zero)) * 32768.0));
-    d->toneZero       = (int32_t)floor(zero * 2147483648.0);
-    d->tonePole       = (int32_t)floor(pole * 2147483648.0);
-    d->balance.target = pz_balance_gain(s->balance);
+    double angle = 2.0 * M_PI * PEAK_HZ / RATE, lift = pow(10.0, PEAK_DB / 40.0), width = sin(angle) / (2.0 * PEAK_Q), whole = 1.0 + (width / lift);
+
+    d->peakNow   = (1.0 + (width * lift)) / whole;   // notes §5
+    d->peakMid   = -2.0 * cos(angle) / whole;
+    d->peakPast  = (1.0 - (width * lift)) / whole;
+    d->peakKeep  = (1.0 - (width / lift)) / whole;
+
+    // notes §4: (upper + s) / (bend + s), brought to the sample rate
+    d->toDrive   = DRIVE_LEAST + ((DRIVE_MOST - DRIVE_LEAST) * pz_share_up(s->gain));
+    d->toBalance = pz_limit(s->balance, 0.0, 100.0) / 100.0;
+    d->level     = 0.5 * pz_limit(floor(s->level), 0.0, 99.0) / 99.0;
+    d->shelfIn   = SHELF_GAIN * (1.0 + upper) / (SHELF_RATIO * (1.0 + bend));
+    d->shelfPast = SHELF_GAIN * (upper - 1.0) / (SHELF_RATIO * (1.0 + bend));
+    d->shelfKeep = (1.0 - bend) / (1.0 + bend);
 }
 
 bool pz_distortion_sounding(const tPzDistortion * d) {
-    return d->fresh || (d->balance.now != 0);
+    return d->fresh || (d->balance > QUIET);
 }
 
-// notes §1
-static int32_t highpass(tPzDistortion * d, int32_t in) {
-    d->highpassOut = pz_sample(pz_mul(PZ_ALMOST_ONE, in) + pz_mul(-PZ_ALMOST_ONE, d->highpassIn) + pz_mul(HIGHPASS_KEEP, d->highpassOut));
-    d->highpassIn  = in;
-    return d->highpassOut;
+static double bow(double x) {   // notes §3
+    double left = 1.0 - fabs(FOLD * x);
+
+    return 4.0 * FOLD * x * left * left * left;
 }
 
-// notes §2: three clipping stages
-static int32_t clip_hard(int64_t sum) {
-    for (int stage = 0; stage < 3; stage++) {
-        sum = pz_clip(sum * CLIP_STAGE) & ~0xFFFFLL;
-    }
-
-    return pz_sample(sum);
-}
-
-// notes §3: 4 x (1 - |x|)^3
-static int32_t shape(int32_t in) {
-    int32_t x    = pz_sample(pz_mul(SHAPER_DRIVE, in));
-    int32_t room = PZ_ALMOST_ONE - (abs(x) << 8);
-
-    x = pz_sample(pz_mul(room, x));
-    x = pz_sample(pz_mul(room, x));
-    return pz_sample(4 * pz_mul(room, x));
-}
-
-// notes §4: a first-order shelf, the treble 24 dB down
-static int32_t tone_shelf(tPzDistortion * d, int32_t in) {
-    int32_t zeroed = pz_sample(pz_mul(QUARTER, in) + pz_mul(d->toneZero, d->toneIn));
-
-    d->toneIn  = pz_sample(pz_mul(QUARTER, in));
-    d->toneOut = pz_sample((4 * pz_mul(d->toneGain, zeroed)) + pz_mul(d->tonePole, d->toneOut));
-    return d->toneOut;
-}
-
-// notes §5: 12 dB up at 12.3 kHz; the output keeps its extra bits for the balance
-static int32_t peak(tPzDistortion * d, int32_t in) {
-    int64_t sum = pz_mul(kPeakIn[0], in) + pz_mul(kPeakIn[1], d->peakIn[0]) + pz_mul(kPeakIn[2], d->peakIn[1])
-                  + pz_mul(kPeakOut[0], d->peakOut[0]) + pz_mul(kPeakOut[1], d->peakOut[1]);
+static double peak(tPzDistortion * d, double x) {   // notes §5
+    double y = (d->peakNow * x) + (d->peakMid * (d->peakIn[0] - d->peakOut[0])) + (d->peakPast * d->peakIn[1]) - (d->peakKeep * d->peakOut[1]);
 
     d->peakIn[1]  = d->peakIn[0];
-    d->peakIn[0]  = in;
+    d->peakIn[0]  = x;
     d->peakOut[1] = d->peakOut[0];
-    d->peakOut[0] = pz_sample(4 * sum);
-    return pz_fine(4 * sum);
+    d->peakOut[0] = pz_clip(y);
+    return y;
 }
 
-int32_t pz_distortion_frame(tPzDistortion * d, int32_t in) {
-    int32_t gain    = pz_glide(&d->gain);
-    int32_t balance = pz_glide(&d->balance);
-    int32_t driven  = shape(clip_hard(pz_mul(gain, highpass(d, in))));
-    int32_t wet     = peak(d, tone_shelf(d, pz_sample(pz_mul(d->level, driven))));
+double pz_distortion_next(tPzDistortion * d, double x) {
+    pz_glide(&d->drive, d->toDrive, PZ_GLIDE);
+    pz_glide(&d->balance, d->toBalance, PZ_GLIDE);
 
-    d->fresh = false;
-    return pz_sample(pz_mul(wet, balance >> 8) + pz_mul(PZ_ALMOST_ONE - balance, in));
+    d->blocked   = pz_clip(x - d->lastIn + (BLOCK_KEEP * d->blocked));
+    d->lastIn    = x;
+
+    double driven = d->level * bow(pz_clip(d->drive * d->blocked));
+
+    d->shelved   = pz_clip((d->shelfIn * driven) + (d->shelfPast * d->shelfLast) + (d->shelfKeep * d->shelved));
+    d->shelfLast = driven;
+    d->fresh     = false;
+    return pz_clip(x + (d->balance * (pz_clip(peak(d, d->shelved)) - x)));
 }

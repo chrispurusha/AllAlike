@@ -1,5 +1,5 @@
 /*
- * Z1Alike - the Reed oscillator, in fixed point and in floating point.
+ * Z1Alike - the Reed oscillator.
  *
  * Copyright (C) 2026 Chris Turner <chris_purusha@icloud.com>
  *
@@ -17,14 +17,12 @@
 
 // Notes: Docs/code-notes/z1ReedOsc.md - "// notes §k" refers there.
 
-#include <math.h>
 #include <string.h>
 
 #include "z1ReedOsc.h"
 
-#define Q31               (2147483648.0)
 #define LINE_MASK         (Z1_REED_LINE - 1)
-#define NOISE_STEP        (1312)                        // notes §2: the breath noise, a 15-bit dial times this
+#define NOISE_MOST        (0.02)                        // notes §2: the breath noise at 99, against the pressure
 #define MIDDLE_C_HZ       (261.663)
 #define RATE              (48000.0)
 #define LEVEL             (1.86)                        // notes §10: the reed at the voice's output
@@ -33,7 +31,7 @@
 #define BEND_KEYS         (5)
 #define BEND_REEDS        (13)
 
-// notes §4, §10: each of the Z1's instrument types as its seventeen dials
+// notes §4, §10: what makes each instrument type, as its seventeen dials
 static const struct {
     double resonance, open, ceiling, reed, knee;                                                                   // the reed and its filter
     double pressure, pressureKey, pressureCentre;                                                                  // notes §3: full pressure, moved by the key about a centre
@@ -88,38 +86,19 @@ static const struct {
     {{ 10.9,  -0.3, -10.7, -20.1, -27.4, -33.0}, {{ 8.3,  0.0, 0.0,   0.0,   4.8}, { 3.8,  0.0, 0.0,   0.0,  10.2}}, { 24.7,  39.0,   42.2,  42.0,  42.2,  42.0, 42.2, 0.0,   0.8,   0.0,   5.7,  13.7,  24.5}}, // 16 ReedSynth
 };
 
-// ---- the words - notes §2, §3 -------------------------------------------------------------------------------------
+// ---- the settings - notes §2, §3 ----------------------------------------------------------------------------------
 
-static double clampd(double x, double lo, double hi) {
-    return (x < lo) ? lo : ((x > hi) ? hi : x);
-}
+static tPzReedBody body_of(int type) {   // notes §4: the dials as fractions
+    double curve = 0.1 + (0.9 * kTypes[type].knee / 99.0);
 
-static int32_t fraction15(double v) {   // a dial as a 15-bit fraction, its centre exactly a half
-    long d = lround(clampd(v, 0.0, 99.0));
-
-    return (d == 50) ? 0x4000 : (int32_t)((d * 32767) / 99);
-}
-
-static int32_t word(double x) {
-    return (int32_t)clampd(round(x * Q31), -2147483647.0, 2147483647.0);
-}
-
-static tPzReedTone type_tone(int type) {   // notes §2, §4: the dials as fractions
-    double curve   = 0.1 + (0.9 * kTypes[type].knee / 99.0);
-    double knee    = (2.0 - curve) / (2.0 + curve);
-    double lowPass = kTypes[type].lowPass / 99.0;
-
-    return (tPzReedTone){
-        .junction   = word(kTypes[type].junction / 99.0),
-        .damping    = word((kTypes[type].resonance / 99.0) - 1.0),
-        .reed       = word(kTypes[type].reed / 99.0),
-        .open       = word(kTypes[type].open / 99.0),
-        .curve      = word(curve),
-        .slope      = word(-1.0 / (16.0 * (1.0 - knee))),
-        .knee       = word(knee),
-        .lowPass    = word(lowPass),
-        .keep       = word(1.0 - lowPass),
-        .reflection = word(kTypes[type].reflection / 99.0),
+    return (tPzReedBody){
+        .damping    = 1.0 - (kTypes[type].resonance / 99.0),
+        .open       = kTypes[type].open / 99.0,
+        .widest     = (2.0 - curve) / (2.0 + curve),
+        .strength   = kTypes[type].reed / 99.0,
+        .hole       = kTypes[type].junction / 99.0,
+        .bellShare  = kTypes[type].lowPass / 99.0,
+        .bellReturn = kTypes[type].reflection / 99.0,
     };
 }
 
@@ -129,7 +108,7 @@ static double between(const double * at, const double * y, int count, double x) 
     while ((i < (count - 2)) && (x > at[i + 1])) {
         i++;
     }
-    return y[i] + (clampd((x - at[i]) / (at[i + 1] - at[i]), 0.0, 1.0) * (y[i + 1] - y[i]));
+    return y[i] + (pz_limit((x - at[i]) / (at[i + 1] - at[i]), 0.0, 1.0) * (y[i + 1] - y[i]));
 }
 
 static double breath_bend(int type, double pressure, double key, double reedMod) {   // notes §13: semitones
@@ -148,103 +127,53 @@ static double breath_bend(int type, double pressure, double key, double reedMod)
 static double full_pressure(int type, double key) {   // notes §3: 0..1
     double centre = 28.0 + kTypes[type].pressureCentre;
 
-    return clampd((kTypes[type].pressure + (kTypes[type].pressureKey * (key - centre) / 127.0)) / 99.0, 0.0, 1.0);
-}
-
-static double reed_intensity(double amount) {   // notes §3a
-    return (fabs(amount) == 50.0) ? copysign(0.5, amount) : (amount / 99.0);
+    return pz_limit((kTypes[type].pressure + (kTypes[type].pressureKey * (key - centre) / 127.0)) / 99.0, 0.0, 1.0);
 }
 
 static double type_level(int type) {   // notes §10: the three types the Z1 plays quieter
     return (type == 6) ? 0.72 : (((type == 14) || (type == 15)) ? 0.62 : 1.0);
 }
 
-static double unit(int32_t m) {
-    return m / 32767.0;
-}
+tZ1ReedOscSet z1_reed_osc_set(const tZ1ReedOscSound * s, double increment, double moving, const tZ1ReedOscMods * m, double noiseShare) {
+    tZ1ReedOscSet set;
+    int           type     = (int)pz_limit(s->instrumentType, 0, Z1_REED_TYPES - 1);
+    double        step     = fmax(increment, 1e-6);
+    double        egAmount = pz_limit(s->pressureEgAmount + (s->pressureEgModAmount * m->pressureEgMod), 0.0, 99.0);
+    double        blown    = ((egAmount * m->pressureEg) + (s->pressureLfoAmount * m->pressureLfo) + (s->pressureAmount * m->pressureSource) + (s->pressureAmount2 * m->pressureSource2)) / 99.0;
+    double        pressure = pz_limit(blown, 0.0, 1.0);
+    double        reedMod  = pz_share(s->reedAmount) * m->reedSource;
+    double        key      = 60.0 + (12.0 * log2(step / (2.0 * MIDDLE_C_HZ / RATE)));
+    double        bend     = exp2((m->smooth + kTypes[type].transpose + (kTypes[type].tune / 99.0) + breath_bend(type, pressure, key, reedMod)) / 12.0);   // notes §5, §8, §13
+    double        bore     = ((1.0 + (((5.0 * kTypes[type].bore) + kTypes[type].boreFine) / 99.0)) / (step * bend)) + (OFFSET_SAMPLES * kTypes[type].boreOffset / 99.0);
+    double        toHole   = bore * kTypes[type].split / 99.0;
 
-tZ1ReedOscWords z1_reed_osc_words(tZ1ReedOsc * o, const tZ1ReedOscSound * s, double increment, double moving, const tZ1ReedOscMods * m, int32_t noiseLpf) {
-    tZ1ReedOscWords w;
-    int             type     = (s->instrumentType < 0) ? 0 : ((s->instrumentType >= Z1_REED_TYPES) ? (Z1_REED_TYPES - 1) : s->instrumentType);
-    double          inc      = fmax(increment, 1e-6);
-
-    w.model.tone        = type_tone(type);
-
-    double          egAmount = clampd(s->pressureEgAmount + (s->pressureEgModAmount * unit(m->pressureEgMod)), 0.0, 99.0);
-    double          pressure = clampd((unit(m->pressureEg) * egAmount / 99.0) + (s->pressureLfoAmount / 99.0 * unit(m->pressureLfo)) + (s->pressureAmount / 99.0 * unit(m->pressureSource)) + (s->pressureAmount2 / 99.0 * unit(m->pressureSource2)), 0.0, 1.0);
-    double          reedMod  = reed_intensity(s->reedAmount) * unit(m->reedSource);
-    double          key      = 60.0 + (12.0 * log2(inc / (2.0 * MIDDLE_C_HZ / RATE)));
-    double          shift    = m->smooth + kTypes[type].transpose + (kTypes[type].tune / 99.0) + breath_bend(type, pressure, key, reedMod);
-    double          ratio    = pow(2.0, shift / 12.0);                                                       // notes §5, §8, §13
-    double          bore     = ((1.0 + (((5.0 * kTypes[type].bore) + kTypes[type].boreFine) / 99.0)) / (inc * ratio)) + (OFFSET_SAMPLES * kTypes[type].boreOffset / 99.0);
-
-    o->length[0]        = bore * kTypes[type].split / 99.0; // notes §1: to the hole, and from there to the bell
-    o->length[1]        = bore - o->length[0];
-
-    for (int t = 0; t < 2; t++) {
-        double l     = clampd(o->length[t], 0.0, Z1_REED_LINE - 2.0);
-        double whole = floor(l);
-
-        w.whole[t]    = (int32_t)whole;
-        w.fraction[t] = (int32_t)fmin(2147483647.0, round((l - whole) * Q31));
-    }
-
-    double          reach    = reedMod * (kTypes[type].ceiling - kTypes[type].reed) / 99.0;   // notes §3a
-
-    w.model.pressure    = word(pressure * full_pressure(type, key));
-    w.model.reed        = word((kTypes[type].reed / 99.0) + reach);
-    w.model.noise       = fraction15(s->noiseLevel) * NOISE_STEP;
-    w.model.filter      = (int32_t)fmin(2147483647.0, round(2.0 * sin(M_PI * fmin(moving * ratio, 0.5) / 2.0) * Q31));
-    w.model.noiseFilter = noiseLpf;   // notes §6
-    w.gain              = LEVEL * type_level(type);
-    return w;
+    set.model.body       = body_of(type);
+    set.model.pressure   = pressure * full_pressure(type, key);
+    set.model.noise      = NOISE_MOST * pz_share_up(s->noiseLevel);
+    set.model.strength   = pz_limit(set.model.body.strength + (reedMod * (kTypes[type].ceiling - kTypes[type].reed) / 99.0), -1.0, 1.0);   // notes §3a
+    set.model.tuning     = pz_two_pole_at(fmin(moving * bend, 0.5) / 2.0);
+    set.model.noiseShare = noiseShare;
+    set.length[0]        = pz_limit(toHole, 0.0, Z1_REED_LINE - 2);          // notes §1: to the hole, and from there to the bell
+    set.length[1]        = pz_limit(bore - toHole, 0.0, Z1_REED_LINE - 2);
+    set.gain             = LEVEL * type_level(type);
+    return set;
 }
 
 // ---- a sample - notes §1 ------------------------------------------------------------------------------------------
 
-static int32_t section(const tZ1ReedOsc * o, const tZ1ReedOscWords * w, int t) {
-    uint32_t near = o->at + (uint32_t)w->whole[t];
+double z1_reed_osc_next(tZ1ReedOsc * o, const tZ1ReedOscSet * s) {
+    double across = pz_reed_crossing(&s->model, o->hole, o->bell);
+    double out    = pz_reed_blow(&o->model, &s->model, pz_clip(o->bell + across));
 
-    return pz_reed_between(o->line[t][near & LINE_MASK], o->line[t][(near + 1) & LINE_MASK], w->fraction[t]);
-}
-
-static double section_float(const tZ1ReedOsc * o, const tZ1ReedOscWords * w, int t) {
-    uint32_t near = o->at + (uint32_t)w->whole[t];
-    double   a    = o->lineFloat[t][near & LINE_MASK];
-
-    return a + (pz_unit(w->fraction[t]) * (o->lineFloat[t][(near + 1) & LINE_MASK] - a));
-}
-
-double z1_reed_osc_fixed(tZ1ReedOsc * o, const tZ1ReedOscWords * w) {
-    int32_t crossing = pz_reed_crossing(&w->model, o->hole, o->bell);
-    int32_t on       = pz_sample(pz_from_fine(crossing) + pz_mul(o->hole, PZ_ALMOST_ONE >> 8));   // past the hole, toward the bell
-    int32_t out      = pz_reed_blow(&o->model, &w->model, pz_fine(pz_from_fine(crossing) + pz_mul(o->bell, PZ_ALMOST_ONE >> 8)));
-
-    o->line[0][o->at] = out;
-    o->line[1][o->at] = on;
-    o->hole           = section(o, w, 0);
-    o->bell           = pz_reed_bell(&o->model, &w->model, section(o, w, 1));
+    o->line[0][o->at] = (float)out;
+    o->line[1][o->at] = (float)pz_clip(o->hole + across);   // past the hole, toward the bell
+    o->hole           = pz_line_read(o->line[0], LINE_MASK, o->at, s->length[0]);
+    o->bell           = pz_reed_bell(&o->model, &s->model, pz_line_read(o->line[1], LINE_MASK, o->at, s->length[1]));
     o->at             = (o->at - 1) & LINE_MASK;
-    return out / 8388608.0 * w->gain;
+    return out * s->gain;
 }
 
-double z1_reed_osc_float(tZ1ReedOsc * o, const tZ1ReedOscWords * w) {   // notes §7
-    double crossing = pz_unit(w->model.tone.junction) * pz_clip1(o->holeFloat - o->bellFloat);
-    double out      = pz_reed_blow_float(&o->model, &w->model, pz_clip1(o->bellFloat + crossing));
-
-    o->lineFloat[0][o->at] = (float)out;
-    o->lineFloat[1][o->at] = (float)pz_clip1(o->holeFloat + crossing);
-    o->holeFloat           = section_float(o, w, 0);
-    o->bellFloat           = pz_reed_bell_float(&o->model, &w->model, section_float(o, w, 1));
-    o->at                  = (o->at - 1) & LINE_MASK;
-    return out * w->gain;
-}
-
-void z1_reed_osc_init(tZ1ReedOsc * o) {
-    pz_reed_init(&o->model);
-}
-
-void z1_reed_osc_reset(tZ1ReedOsc * o) {
+void z1_reed_osc_reset(tZ1ReedOsc * o, uint32_t seed) {
     memset(o, 0, sizeof(*o));
-    pz_reed_reset(&o->model);
+    pz_reed_reset(&o->model, seed);
 }
