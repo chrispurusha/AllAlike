@@ -84,6 +84,8 @@ static void action_panel_tab_help(int index) {
     (void)index;
     show_alert("The PANEL Tab",
                "PANEL is the whole keyboard; drag the small picture under it to slide it along.\n\n"
+               "Whole Panel, beside that picture, opens a wide window that shows all of it at once; Back to Tabs "
+               "returns. Controls has the same choice from any tab.\n\n"
                "A section key opens its pages in the display: PAGE and TAB turn them, the five knobs "
                "under the display work what is shown, and PROG leaves. In PROG the number keys choose a "
                "program.\n\n"
@@ -110,14 +112,28 @@ static void open_help_menu(tCoord anchor) {
     hardware_link_help_menu(anchor, &help);
 }
 
+// z1FrontPanel notes §4
+static void action_whole_panel(int index) {
+    (void)index;
+    z1_draw_toggle_whole();
+}
+
+static void open_controls_menu(tCoord anchor) {
+    static const tMenuItem whole[] = {
+        {"Whole Panel / Tabs", ITEM, action_whole_panel, 0, NULL, 0, 0.0, NULL},
+    };
+
+    synthlib_panel_ui_open_controls_menu_with(anchor, whole, 1);
+}
+
 static const tMenuBarItem gMenuBar[] = {
-    {"File",     preset_panel_file_menu              },
-    {"Presets",  preset_panel_presets_menu           },
-    {"Sort",     preset_panel_sort_menu              },
-    {"Controls", synthlib_panel_ui_open_controls_menu},
-    {"MIDI",     hardware_link_port_menu             },
-    {"Help",     open_help_menu                      },
-    {NULL,       NULL                                },
+    {"File",     preset_panel_file_menu   },
+    {"Presets",  preset_panel_presets_menu},
+    {"Sort",     preset_panel_sort_menu   },
+    {"Controls", open_controls_menu       },
+    {"MIDI",     hardware_link_port_menu  },
+    {"Help",     open_help_menu           },
+    {NULL,       NULL                     },
 };
 
 const tMenuBarItem * z1_menu_bar(void) {

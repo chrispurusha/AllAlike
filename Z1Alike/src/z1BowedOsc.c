@@ -29,10 +29,10 @@
 #define Q30           (1073741824.0)
 #define TOP23         (8388607)
 #ifndef KNEE_SOFT
-#define KNEE_SOFT     (0.75)                            // notes §4: the friction curve's knee with no rosin,
+#define KNEE_SOFT     (0.7549)                            // notes §4: the friction curve's knee with no rosin,
 #endif
 #ifndef KNEE
-#define KNEE          (0.60)                            // and from Rosin KNEE_ROSIN / 99 up
+#define KNEE          (0.7197)                            // and from Rosin KNEE_ROSIN / 99 up
 #endif
 #ifndef KNEE_ROSIN
 #define KNEE_ROSIN    (0.5)
@@ -93,16 +93,16 @@
 #define DIFF_LIMIT         (0.6)                        // up to this
 #endif
 #ifndef SLOPE_LOW
-#define SLOPE_LOW          (0.80)                          // notes §4: the curve's slope at full pressure,
+#define SLOPE_LOW          (1.946)                          // notes §4: the curve's slope at full pressure,
 #endif
 #ifndef SLOPE_HIGH
-#define SLOPE_HIGH         (6.231)                         // and at none
+#define SLOPE_HIGH         (5.63)                         // and at none
 #endif
 #ifndef SLOPE_POWER
 #define SLOPE_POWER        (2.057)                          // the way between them
 #endif
 #ifndef ROSIN_LOW
-#define ROSIN_LOW          (0.50)                          // notes §4: the slope's scale with no rosin,
+#define ROSIN_LOW          (0.482)                          // notes §4: the slope's scale with no rosin,
 #endif
 #ifndef ROSIN_HIGH
 #define ROSIN_HIGH         (1.33)                          // and with all of it
@@ -127,12 +127,12 @@
 #define LOW_PASS_HELD      (0.85)                       // notes §5: the shares of the filters' delays the note settles at
 #define ALL_PASS_HELD      (0.97)
 #define POS_LEAST          (2.34)                       // notes §5: the string over the bow's share of it, at least this,
-#define POS_STEP           (9.9)                        // and 1 more than Position times this
+#define POS_STEP           (8.821)                      // and 1 more than Position times this
 #ifndef DAMP_TOP
-#define DAMP_TOP           (0.97)                       // notes §6: the low-pass pole at Damping 99
+#define DAMP_TOP           (0.9834)                     // notes §6: the low-pass pole at Damping 99
 #endif
 #ifndef DAMP_POWER
-#define DAMP_POWER         (0.3)
+#define DAMP_POWER         (0.4495)
 #endif
 #ifndef DAMP_LOSS
 #define DAMP_LOSS          (0)                        // notes §6: the reflection lost at Damping 99
@@ -141,7 +141,7 @@
 #define DAMP_STOP          (0.07)                       // notes §6: this near Damping 99 the string stops
 #endif
 #ifndef REFL_TOP
-#define REFL_TOP           (0.9903)
+#define REFL_TOP           (0.9941)
 #endif
 #ifndef DAMP_TRACK
 #define DAMP_TRACK         (0.5)                        // notes §6: Damping per key at full track
@@ -153,13 +153,25 @@
 #define REFL_POWER         (0.002)
 #endif
 #ifndef DISP_TOP
-#define DISP_TOP           (0.7168)                        // notes §6: the allpass coefficient at Dispersion 99
+#define DISP_TOP           (0.1156)                        // notes §6: the allpass coefficient at Dispersion 99
+#endif
+#ifndef DISP_POWER
+#define DISP_POWER         (1.404)                         // and its rise to there
+#endif
+#ifndef ALL_PASS_BRIDGE
+#define ALL_PASS_BRIDGE    (0.1058)                      // notes §5: the share of the allpasses' delay taken off the bridge half,
+#endif
+#ifndef LOW_PASS_BRIDGE
+#define LOW_PASS_BRIDGE    (0.5786)                      // and of the low-pass's
 #endif
 #ifndef GLIDE_MS
 #define GLIDE_MS           (10.0)                        // notes §3
 #endif
+#ifndef HEARD_LOW
+#define HEARD_LOW          (0.08182)                        // notes §7: how far what is heard at the bridge goes to the low-passed
+#endif
 #ifndef HEARD_BOW
-#define HEARD_BOW          (0.06991)                        // notes §7: the share heard under the bow, the rest at the bridge
+#define HEARD_BOW          (-0.06125)                        // notes §7: the share heard under the bow, the rest at the bridge
 #endif
 #ifndef STILL_HZ
 #define STILL_HZ           (4.0)                        // notes §6: below this the ends hold the string's deflection
@@ -294,14 +306,14 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
         w.pa1Q  = q(clampd(w.pa1, -7.99, 7.99), Q28);
         w.pa2Q  = q(clampd(w.pa2, -7.99, 7.99), Q28);
     }
-    w.allpass   = -DISP_TOP * disp;
+    w.allpass   = -DISP_TOP * pow(disp, DISP_POWER);
 
-    // notes §5: the loop is the period; the low-pass's and the allpasses' delays at the note come off the bridge half
+    // notes §5: the loop is the period; the filters' delays come off both halves
     double a       = w.lossPole;
-    double lpDelay = (a > 0.0) ? (atan2(a * sin(omega), 1.0 - (a * cos(omega))) / omega) : 0.0;
-    double apDelay = w.dispersed ? (Z1_BOWED_ALLPASSES * allpass_delay(w.allpass, omega)) : 0.0;
-    double bridge  = (beta * period) - (LOW_PASS_HELD * lpDelay) - (ALL_PASS_HELD * apDelay);
-    double len[2]  = {fmax(1.0, bridge), ((1.0 - beta) * period) + fmin(0.0, bridge - 1.0)};   // what the short half has no room for, the long one gives up
+    double lpDelay = LOW_PASS_HELD * ((a > 0.0) ? (atan2(a * sin(omega), 1.0 - (a * cos(omega))) / omega) : 0.0);
+    double apDelay = ALL_PASS_HELD * (w.dispersed ? (Z1_BOWED_ALLPASSES * allpass_delay(w.allpass, omega)) : 0.0);
+    double bridge  = (beta * period) - (LOW_PASS_BRIDGE * lpDelay) - (ALL_PASS_BRIDGE * apDelay);
+    double len[2]  = {fmax(1.0, bridge), ((1.0 - beta) * period) + fmin(0.0, bridge - 1.0) - ((1.0 - LOW_PASS_BRIDGE) * lpDelay) - ((1.0 - ALL_PASS_BRIDGE) * apDelay)};   // what the short half has no room for, the long one gives up
 
     for (int h = 0; h < 2; h++) {
         double l     = clampd(len[h] - 1.0, 0.0, Z1_BOWED_LINE - 2.0);   // a sample is read before the line moves
@@ -370,11 +382,11 @@ double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
 
     if (w->dispersed) {
         for (int k = 0; k < Z1_BOWED_ALLPASSES; k++) {
-            int32_t y = sat((int64_t)mul30(back, w->allpassQ) + o->apX[k] - mul30(o->apY[k], w->allpassQ));
+            int32_t y = sat((int64_t)mul30(fromNut, w->allpassQ) + o->apX[k] - mul30(o->apY[k], w->allpassQ));
 
-            o->apX[k] = back;
+            o->apX[k] = fromNut;
             o->apY[k] = y;
-            back      = y;
+            fromNut   = y;
         }
     }
     o->held[0]                = sat(o->held[0] + (((int64_t)(back - o->held[0]) * w->stillQ) >> 30)); // notes §6
@@ -394,7 +406,7 @@ double z1_bowed_osc_fixed(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
     o->nut[o->at & LINE_MASK] = sat((int64_t)bridgeBack + pushed);
     o->bridge[o->at]          = sat((int64_t)nutBack + pushed);
 
-    int32_t heard      = sat((int64_t)mul30(sat((int64_t)bridgeBack + nutBack + pushed), (int32_t)(HEARD_BOW * Q30)) + mul30(fromBridge, (int32_t)((1.0 - HEARD_BOW) * Q30)));
+    int32_t heard      = sat((int64_t)mul30(sat((int64_t)bridgeBack + nutBack + pushed), (int32_t)(HEARD_BOW * Q30)) + mul30(fromBridge, (int32_t)((1.0 - HEARD_BOW) * (1.0 - HEARD_LOW) * Q30)) + mul30(o->low, (int32_t)((1.0 - HEARD_BOW) * HEARD_LOW * Q30)));
     int32_t out        = sat((int64_t)heard - o->dcX + mul30(o->dcY, w->dcPoleQ));   // notes §7
 
     o->dcX                    = heard;
@@ -443,11 +455,11 @@ double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
 
     if (w->dispersed) {
         for (int k = 0; k < Z1_BOWED_ALLPASSES; k++) {
-            double y = (w->allpass * back) + o->fapX[k] - (w->allpass * o->fapY[k]);
+            double y = (w->allpass * fromNut) + o->fapX[k] - (w->allpass * o->fapY[k]);
 
-            o->fapX[k] = back;
+            o->fapX[k] = fromNut;
             o->fapY[k] = y;
-            back       = y;
+            fromNut    = y;
         }
     }
     o->fheld[0]      += w->still * (back - o->fheld[0]);
@@ -467,7 +479,7 @@ double z1_bowed_osc_float(tZ1BowedOsc * o, const tZ1BowedOscWords * w) {
     o->fnut[o->at]    = (float)(bridgeBack + pushed);
     o->fbridge[o->at] = (float)(nutBack + pushed);
 
-    double heard      = (HEARD_BOW * (bridgeBack + nutBack + pushed)) + ((1.0 - HEARD_BOW) * fromBridge);
+    double heard      = (HEARD_BOW * (bridgeBack + nutBack + pushed)) + ((1.0 - HEARD_BOW) * (fromBridge + (HEARD_LOW * (o->flow - fromBridge))));
     double out        = heard - o->fdcX + (w->dcPole * o->fdcY);
 
     o->fdcX           = heard;

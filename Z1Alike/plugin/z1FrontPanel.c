@@ -916,3 +916,21 @@ const tSynthLibFrontPanel gZ1FrontPanel = {
     .key            = key,
     .typing         = typing,
 };
+
+#define WHOLE_X    (19.2)   // notes §4: the plate in the middle of the wider canvas
+#define WHOLE_Y    (38.0)
+
+const tSynthLibFrontPanel * z1_front_panel_whole(void) {
+    static tSynthLibFrontPanel whole;
+
+    if (whole.parts == NULL) {
+        whole            = gZ1FrontPanel;
+        whole.x          = WHOLE_X;
+        whole.y          = WHOLE_Y;
+        whole.viewWidth  = 0.0;
+        whole.mapHeight  = 0.0;
+        whole.fillTop    = 0.0;
+        whole.fillBottom = 0.0;
+    }
+    return &whole;
+}

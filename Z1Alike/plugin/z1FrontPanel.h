@@ -25,4 +25,10 @@
 
 extern const tSynthLibFrontPanel gZ1FrontPanel;
 
+// notes §4: all of it at once, at the same size, on a canvas of its own
+#define Z1_WHOLE_W    (1400.0)
+#define Z1_WHOLE_H    (500.0)
+
+const tSynthLibFrontPanel * z1_front_panel_whole(void);
+
 #endif // __Z1_FRONT_PANEL_H__

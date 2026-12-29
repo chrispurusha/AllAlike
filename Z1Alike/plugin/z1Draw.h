@@ -54,11 +54,16 @@ void z1_draw_pad_move(void * user, double x, double y, bool letGo);
 void z1_draw_play_key(void * user, int note, double velocity);
 double z1_draw_tempo(void);
 
+// z1FrontPanel notes §4: the whole panel in a wide window, one instance's choice, given every sync
+void z1_draw_set_whole(bool whole);
+void z1_draw_toggle_whole(void);     // the Controls menu's
+
 // notes §9: Singles and presets, and what the menus do with them. The host does the work on the sound.
 typedef struct {
     tPresetPanelHost sound;                                    // SynthLib's presetPanel: files, presets and the name
     void (*playKey)(void * user, int note, double velocity);   // the front panel's keys; velocity 0 lets go
     double (*tempo)(void * user);
+    void (*showWhole)(void * user, bool whole);
 } tZ1PatchHost;
 
 void z1_draw_set_host(const tZ1PatchHost * host);     // static storage

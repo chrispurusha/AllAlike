@@ -38,6 +38,7 @@
 #include "synthlibTypes.h"
 #include "inputState.h"
 #include "z1Draw.h"
+#include "z1FrontPanel.h"
 #include "z1Params.h"
 #include "z1Patch.h"
 #include "z1Effect.h"
@@ -129,8 +130,12 @@ typedef struct {
     int                    patchIndex;             // its place in that file
     int                    preset;                 // from 1, 0 none
     double                 presetsChecked;
+    // z1FrontPanel notes §4: the window's two layouts, main thread
+    bool                   whole;     // the whole panel, not the tabs
+    bool                   resize;    // the layout has just changed: ask the host for its size
+    double                 widths[2]; // each layout's window as last seen, 0 before
     tSynthLibSwapFade      fade;
-    _Atomic bool           clipped; // the audio thread saw the ceiling; the panel holds the lamp
+    _Atomic bool           clipped;   // the audio thread saw the ceiling; the panel holds the lamp
     double                 clipUntil;
     // notes §14: the link to the instrument
     tHardwareSender        hw;           // the link to the instrument, hardwareLink notes §3
@@ -2151,13 +2156,22 @@ static void hardware_link(tZ1Plugin * t, void * user) {
     // notes §14: bend, wheel and pedal reach the instrument from the host with the notes, not from Link
 }
 
+// z1FrontPanel notes §4
+static void z1_show_whole(void * user, bool whole) {
+    tZ1Plugin * t = (tZ1Plugin *)user;
+
+    t->resize = t->resize || (t->whole != whole);
+    t->whole  = whole;
+}
+
 static const tZ1PatchHost gPatchHost = {
-    .sound   = {
+    .sound     = {
         .load = z1_load_faded, .save = z1_save_patch, .storePreset = z1_store_preset,
         .init = z1_init_patch, .name = z1_sound_name, .rename      = z1_rename,
     },
-    .playKey = z1_play_key,
-    .tempo   = z1_tempo,
+    .playKey   = z1_play_key,
+    .tempo     = z1_tempo,
+    .showWhole = z1_show_whole,
 };
 
 // In mono the voice limit means nothing: the dial says so
@@ -2253,6 +2267,7 @@ static void z1_panel_sync(void * user) {
     tZ1Plugin * t  = (tZ1Plugin *)user;
 
     preset_panel_set_user(user);
+    z1_draw_set_whole(t->whole);
 
     if (atomic_exchange(&t->clipped, false)) {
         t->clipUntil = synthlib_now_seconds() + CLIP_HOLD_S;
@@ -2302,6 +2317,44 @@ static bool panel_press(void * user, double x, double y) {
     return taken;
 }
 
+// z1FrontPanel notes §4
+static bool z1_editor_shape(void * inst, tSynthLibEditorShape * shape) {
+    const tZ1Plugin * t = (const tZ1Plugin *)inst;
+
+    if (!t->whole) {
+        return false;
+    }
+    shape->defaultWidth = (t->widths[1] > 0.0) ? t->widths[1] : Z1_WHOLE_W;
+    shape->minWidth     = Z1_WHOLE_W * 0.65;
+    shape->maxWidth     = Z1_WHOLE_W * 2.0;
+    shape->aspect       = Z1_WHOLE_W / Z1_WHOLE_H;
+    return true;
+}
+
+static void z1_view_resized(void * inst, void * view, double width, double height) {
+    tZ1Plugin * t = (tZ1Plugin *)inst;
+
+    (void)view;
+    (void)height;
+    t->widths[t->whole ? 1 : 0] = width;
+}
+
+// At the end of a release, with nothing of the panel's still running. A host that refuses leaves its window, and the
+// panel is drawn to its width
+static void resize_for_layout(tZ1Plugin * t) {
+    double width = t->widths[t->whole ? 1 : 0];
+
+    if (t->resize) {
+        t->resize = false;
+        width     = (width > 0.0) ? width : (t->whole ? Z1_WHOLE_W : Z1_CANVAS_W);
+        (void)synthlib_plugin_request_resize(t, width, t->whole ? (width * Z1_WHOLE_H / Z1_WHOLE_W) : (width * Z1_CANVAS_H / Z1_CANVAS_W));
+    }
+}
+
+static double panel_canvas_width(void * user) {
+    return ((const tZ1Plugin *)user)->whole ? Z1_WHOLE_W : Z1_CANVAS_W;
+}
+
 static bool panel_keeps_pointer(void * user) {
     return z1_draw_pad_held() || synthlib_panel_ui_keeps_pointer(user);
 }
@@ -2332,26 +2385,29 @@ static void panel_release(void * user, double x, double y) {
             }
         }
     }
+    resize_for_layout((tZ1Plugin *)user);
 }
 
 static const tSynthLibPanel gPanel = {
-    .canvasWidth  = Z1_CANVAS_W,
-    .init         = z1_panel_init,
-    .sync         = z1_panel_sync,
-    .frame        = synthlib_panel_ui_frame,
-    .press        = panel_press,
-    .dragBy       = synthlib_panel_ui_drag_by,
-    .keepsPointer = panel_keeps_pointer,
-    .dragTo       = panel_drag_to,
-    .release      = panel_release,
-    .scroll       = synthlib_panel_ui_scroll,
-    .key          = synthlib_panel_ui_key,
-    .pointer      = z1_draw_set_mouse,
-    .menuActive   = synthlib_panel_ui_menu_active,
+    .canvasWidth    = Z1_CANVAS_W,
+    .canvasWidthNow = panel_canvas_width,
+    .init           = z1_panel_init,
+    .sync           = z1_panel_sync,
+    .frame          = synthlib_panel_ui_frame,
+    .press          = panel_press,
+    .dragBy         = synthlib_panel_ui_drag_by,
+    .keepsPointer   = panel_keeps_pointer,
+    .dragTo         = panel_drag_to,
+    .release        = panel_release,
+    .scroll         = synthlib_panel_ui_scroll,
+    .key            = synthlib_panel_ui_key,
+    .pointer        = z1_draw_set_mouse,
+    .menuActive     = synthlib_panel_ui_menu_active,
 };
 
 static void * z1_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {
     (void)desc;
+    z1_view_resized(inst, NULL, width, height);
     return synthlib_panel_view_create(&gPanel, inst, width, height);
 }
 #endif // SYNTHLIB_NO_EDITOR
@@ -2433,6 +2489,8 @@ static const tSynthLibPluginDesc gDescriptor = {
         .setState       = z1_set_state,
 #ifndef SYNTHLIB_NO_EDITOR
         .createView     = z1_create_view,
+        .viewResized    = z1_view_resized,
+        .editorShape    = z1_editor_shape,
 #endif
     }
 };

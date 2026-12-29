@@ -24,7 +24,7 @@
 #include <stdint.h>
 
 #define Z1_BOWED_LINE         (8192) // notes §1: each half of the string, a power of two
-#define Z1_BOWED_ALLPASSES    (4)    // notes §6: the dispersion's sections
+#define Z1_BOWED_ALLPASSES    (2)    // notes §6: the dispersion's sections
 
 // The Bowed String's controls, in the panel's units
 #define Z1_BOWED_HEADROOM     (16.0)  // notes §10: the voice's word this far above the Bowed's output

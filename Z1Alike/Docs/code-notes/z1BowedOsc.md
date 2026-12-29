@@ -295,3 +295,20 @@ Harmonics' mean gap over 28 takes: 9.2 dB before the refit, 6.8 now; Cellone's 7
 The energy off Cellone's harmonics is level with the Z1's or below. Levels: Cellone about 3 dB loud, Zee 2 to 3 quiet (7 at key 72). Left: the Z1 often drops into a motion of
 several slips a period on low keys (at key 60 sometimes only every third harmonic), where ours holds one; no setting of these constants gives it.
 Also Position 50, Reflection 20, and Dispersion 99, 12 cents sharp on the Z1.
+
+## §13 Zee Solo Violin's tone (2026-12-29)
+
+With the dispersion on the bridge's return the 8th and 15th harmonics came 7 to 10 dB short, their vibrato sidebands with
+them. The allpasses are on the nut's return now, which brought those back but left Zee bright: 6 to 8 dB over at 3.2 and 5 kHz.
+So the fit was run again over 44 harmonics rather than 16, thirds of an octave with them, and with Cellone held to what it had been.
+
+The Z1's dips stand at multiples of 8.25 with Dispersion 0 and of about 8.8 at Zee's 78, evenly from 2.3 kHz up: one end of the string 1.2 samples
+shorter. Ours moved the other way. Two weak allpasses with `ALL_PASS_BRIDGE` of their delay off the bridge half come nearest. Four with a
+coefficient of 0 fitted a little better, but then the dial does nothing. `HEARD_LOW` takes what is heard at the bridge a little
+toward the low-passed. The constants in §4, §6, §7 and §12 are the earlier ones; the source has today's.
+
+Zee held at key 60 is now 5 dB under to 2 over the Z1 in every band; Cellone's bands are within about 1 dB of what they were. 42 of 42 settings are
+on the right side. A pickup at the nut and allpasses that delay the top more were tried and were worse.
+Left: Zee 2 to 3 dB quiet at every key, its harmonics 17 and 18 about 10 over, 14 and 15 under, and at key 48 up to 7 dB dull above 1 kHz;
+Cellone about 3 loud; the first 50 ms of a note darker than the Z1's; the bare program at Position 90 wavers by about 0.5 dB
+at 6 Hz where the Z1 is steady; Dispersion 99 plays in tune where the Z1 is 12 cents sharp.

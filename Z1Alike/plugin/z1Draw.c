@@ -105,7 +105,7 @@ static const tPresetPanelReader gReader      = {
     .silent   = "Nothing came back. Check the MIDI port, the Channel (the Z1's global MIDI channel), and that MIDI runs both ways.",
 };
 
-static const tPresetPanelDesc   gPresetPanel = {
+static tPresetPanelDesc         gPresetPanel = {
     .banks        = z1_presets,
     .sound        = "Single",
     .place        = ", from A000",
@@ -153,6 +153,7 @@ static const tRectangle kPad     = {{PAD_X, PAD_Y}, {PAD_W, PAD_SIZE}};
 static bool             gPadHeld = false;
 
 static bool on_pad_page(void);
+static tSynthLibPanelUi gPanelUi;
 
 static double pad_fraction(double at, double from, double size) {
     return fmin(1.0, fmax(0.0, (at - from) / size));
@@ -215,8 +216,47 @@ void z1_draw_pad_move(void * user, double x, double y, bool letGo) {
     }
 }
 
+// ---- the whole panel in a wide window - z1FrontPanel notes §4 ---------------------------------------------
+
+#define WHOLE_BUTTON_W    (88.0)
+#define WHOLE_BUTTON_H    (14.0)
+#define WHOLE_LEVELS_W    (130.0)   // the meters' room at the right of the title row
+
+static const tRectangle kWholeButton = {{(Z1_CANVAS_W - MARGIN_X) - WHOLE_BUTTON_W, 556.0}, {WHOLE_BUTTON_W, WHOLE_BUTTON_H}};
+static const tRectangle kTabsButton  = {{Z1_WHOLE_W - WHOLE_LEVELS_W - WHOLE_BUTTON_W, TITLE_Y + 2.0}, {WHOLE_BUTTON_W, WHOLE_BUTTON_H}};
+
+// the button that goes to the other layout, NULL where there is none
+static const tRectangle * whole_button(void) {
+    return gPanelUi.frontAlone ? &kTabsButton : ((synthlib_panel_ui_page() == Z1_FRONT_PAGE) ? &kWholeButton : NULL);
+}
+
+static void draw_whole_button(void) {
+    const tRectangle * r      = whole_button();
+    tRgb               colour = (tRgb)RGB_GREY_7;
+
+    if (r != NULL) {
+        synthlib_panel_ui_fitted_button(*r, gPanelUi.frontAlone ? "Back to Tabs" : "Whole Panel",
+                                        synthlib_button_held(r) ? synthlib_button_held_colour(colour) : colour, (tRgb)RGB_BLACK);
+    }
+}
+
+void z1_draw_set_whole(bool whole) {
+    gPanelUi.frontAlone       = whole;
+    gPanelUi.front            = whole ? z1_front_panel_whole() : &gZ1FrontPanel;
+    gPanelUi.canvasWidth      = whole ? Z1_WHOLE_W : Z1_CANVAS_W;
+    gPresetPanel.canvasWidth  = whole ? (kTabsButton.coord.x + MARGIN_X - 8.0) : Z1_CANVAS_W;   // its row ends at the button
+    gPresetPanel.canvasHeight = whole ? Z1_WHOLE_H : Z1_CANVAS_H;
+}
+
+void z1_draw_toggle_whole(void) {
+    if ((gHost != NULL) && (preset_panel_user() != NULL)) {
+        gHost->showWhole(preset_panel_user(), !gPanelUi.frontAlone);
+    }
+}
+
 static void draw_after(void * user) {
     (void)user;
+    draw_whole_button();
 
     if (on_pad_page()) {
         draw_pad();
@@ -225,17 +265,33 @@ static void draw_after(void * user) {
 
 static void draw_before(void * user) {
     (void)user;
-    (void)sllv_draw_taps(gTapVoices, gTapOutput, gClip, "Z1Alike", Z1_CANVAS_W);
+    (void)sllv_draw_taps(gTapVoices, gTapOutput, gClip, "Z1Alike", gPanelUi.canvasWidth);
     preset_panel_draw(PATCH_BAR_X);
 }
 
 static bool press(void * user, tCoord at) {
+    const tRectangle * whole = whole_button();
+
     (void)user;
+
+    if ((whole != NULL) && within_rectangle(at, draw_button_bounds(*whole))) {
+        synthlib_button_press(whole);
+        return true;
+    }
     return preset_panel_press(at);
 }
 
 static bool release(void * user, const void * held, tCoord at) {
+    const tRectangle * whole = whole_button();
+
     (void)user;
+
+    if ((whole != NULL) && (held == whole)) {
+        if (synthlib_button_clicked(held, whole, draw_button_bounds(*whole), at)) {
+            z1_draw_toggle_whole();
+        }
+        return true;
+    }
     return preset_panel_release(held, at);
 }
 
@@ -407,7 +463,7 @@ static tSynthLibPanelUi gPanelUi = {
 };
 
 static bool on_pad_page(void) {
-    return (gPanelUi.pages != NULL) && (strcmp(gPanelUi.pages[synthlib_panel_ui_page()].title, "CONTROL") == 0);
+    return !gPanelUi.frontAlone && (gPanelUi.pages != NULL) && (strcmp(gPanelUi.pages[synthlib_panel_ui_page()].title, "CONTROL") == 0);
 }
 
 // The pages, and the hooks that turn a dial's value into its text, before the panel starts
