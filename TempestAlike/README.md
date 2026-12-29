@@ -34,6 +34,8 @@ What you see:
   number, and it plays wherever that sample is used, in every sound and every project on this computer. *Take My File Out* goes back to the
   stand-in. Files taken out or replaced are kept in a folder named `Replaced`.
 - **Many**: put them in the folder yourself, named as below.
+- **A folder you have already**: *Samples > Use a Folder I Have...* plays its files, named as below, from where they are, and never changes them.
+  The setting is remembered. A file in the plug-in's own folder comes first.
 
 The folder is `~/Library/Application Support/TempestAlike/Samples` (`.config/TempestAlike/Samples` in your own folder on Windows and Linux), read when the plug-in loads and at Samples > Look Again.
 

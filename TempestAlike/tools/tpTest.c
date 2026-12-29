@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "synthlibPlugin.h"
@@ -990,6 +991,34 @@ static void test_own_file(void) {   // one put in, replaced by another, taken ou
     unlink(two);
 }
 
+static void test_other_folder(void) {   // its files play where the own folder has none, and are never touched
+    char folder[1024], other[1100], file[1200], name[32], why[512] = "";
+    int  ours = tps_ours();
+
+    tps_folder(folder, sizeof(folder));
+    snprintf(other, sizeof(other), "%s/../Other", folder);
+    mkdir(other, 0755);
+    snprintf(file, sizeof(file), "%s/035 theirs.wav", other);
+    write_tone(file, 900);
+    tps_set_other(other);
+    tps_open();
+    tps_wait();
+    tps_name(35, name, sizeof(name));
+    CHECK((strcmp(name, "theirs") == 0) && !tps_mine(35) && (tps_found() == 1) && (tps_ours() == ours - 1), "35 is %s, %d files", name, tps_found());
+    CHECK(!tps_take_out(35, why, sizeof(why)) && (access(file, F_OK) == 0), "the other folder was touched");
+    CHECK(tps_use(35, file, why, sizeof(why)) && tps_mine(35) && (tps_found() == 1), "its file was refused: %s", why);
+    CHECK(tps_take_out(35, why, sizeof(why)) && (tps_sample(35)->frames == 900) && !tps_mine(35) && (tps_found() == 1), "it did not come back: %s", why);
+    tps_set_other("");
+    tps_open();
+    tps_wait();
+    CHECK(tps_sample(35)->ours && (tps_found() == 0) && (tps_ours() == ours), "%d files are left", tps_found());
+    CHECK(access(file, F_OK) == 0, "its file is gone");
+    unlink(file);
+    rmdir(other);
+    snprintf(file, sizeof(file), "%s/Replaced/035 theirs.wav", folder);
+    unlink(file);
+}
+
 int main(int argc, char ** argv) {
     static const tSynthLibPluginFormat kFormat = {.paramEdited = on_edit, .paramValue = on_value, .latencyChanged = on_latency};
     const char *                       what    = (argc > 1) ? argv[1] : "laws";
@@ -1010,6 +1039,7 @@ int main(int argc, char ** argv) {
         test_grid();
         test_stand_ins();
         test_own_file();
+        test_other_folder();
         test_host();
         test_record();
         test_signature();

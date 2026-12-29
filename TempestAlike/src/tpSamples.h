@@ -36,17 +36,20 @@ typedef struct {              // notes §1
     double  rate;
     bool    looped;
     bool    ours;              // a stand-in, made here: not the instrument's - notes §3
+    bool    elsewhere;         // from the other folder - notes §5
     char    name[32];          // a file's, without its number
 } tTpSample;
 
 void tps_open(void);                                                 // reads the folder on a thread of its own; again for what is new in it
 void tps_data_folder(const char * name, char * out, size_t len);     // a folder in the plug-in's own, by name
 void tps_folder(char * out, size_t len);
+void tps_set_other(const char * path);                               // notes §5: a second folder, only ever read; "" for none. tps_open() next
+void tps_other(char * out, size_t len);
 const tTpSample * tps_sample(int number);                            // NULL: no file. Any thread
 int tps_found(void);                                                 // files, not stand-ins
 int tps_ours(void);                                                  // stand-ins in use
 void tps_name(int number, char * out, size_t len);
-bool tps_mine(int number);                                           // it plays a file of the user's
+bool tps_mine(int number);                                           // it plays a file in the plug-in's own folder
 bool tps_use(int number, const char * path, char * why, size_t len); // notes §4: a copy of this file from now on; false: why not
 bool tps_take_out(int number, char * why, size_t len);               // notes §4: back to the stand-in, or nothing
 void tps_wait(void);                                                 // for the tests

@@ -18,3 +18,8 @@ Sounds of our own for numbers without a file: `ours` in tTpSample, code-notes/tp
 `tps_use()` copies a file into the folder under a number: loaded first, to be sure it is a sound, then copied beside, then whatever had the number is moved to
 `Replaced`, then it takes the name. Waves and noises get " loop", as they always repeat. `tps_take_out()` moves it to `Replaced` too. Nothing of the
 user's is deleted. Both hold `gReading`, so that they and the thread that reads the folder, which also renders stand-ins, are never at work together.
+
+## 5. Another folder
+A folder the user has already (Samples > Use a Folder I Have; `samples=` in prefs.txt) plays wherever the plug-in's own folder has no file for a
+number. It is only ever read: `tps_use()` and `tps_take_out()` work on the own folder, and taking a file out brings back the other folder's before a
+stand-in. Look Again reads it afresh, so what has gone from it goes. `TEMPESTALIKE_SAMPLES` leaves the setting unread.

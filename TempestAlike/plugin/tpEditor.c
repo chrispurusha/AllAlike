@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "fileBrowser.h"
+#include "prefs.h"
 #include "samplerSample.h"
 #include "alertDialog.h"
 #include "contextMenu.h"
@@ -702,12 +703,17 @@ static void action_help(int index) {
 }
 
 static void action_samples(int index) {
-    char folder[1024], text[1600];
+    char folder[1024], other[1024], also[1200] = "", text[3000];
 
     (void)index;
     tps_folder(folder, sizeof(folder));
-    snprintf(text, sizeof(text), "%d of %d samples found in\n%s\n\n%d more are stand-ins of our own.\n\nA file is named by its number, as \"012 Name.wav\", with \" loop\" before the ending "
-             "if it repeats. Samples > Look Again reads what has been added since.", tps_found(), TP_SAMPLES - 1, folder, tps_ours());
+    tps_other(other, sizeof(other));
+
+    if (other[0] != '\0') {
+        snprintf(also, sizeof(also), "\nand, for what is not there,\n%s", other);
+    }
+    snprintf(text, sizeof(text), "%d of %d samples found in\n%s%s\n\n%d more are stand-ins of our own.\n\nA file is named by its number, as \"012 Name.wav\", with \" loop\" before the ending "
+             "if it repeats. Samples > Look Again reads what has been added since.", tps_found(), TP_SAMPLES - 1, folder, also, tps_ours());
     show_alert("The Samples", text);
 }
 
@@ -721,7 +727,7 @@ static void action_about_samples(int index) {
                "the list and wherever it is chosen, and its button is blue. An amber button has nothing to play.\n\n"
                "YOUR OWN, one at a time: choose the sample, click its button again and pick Use My Own File Here. A copy goes in the samples folder under its "
                "number and plays wherever that sample is used, in every sound. Take My File Out goes back to the stand-in; the file is kept in the folder Replaced. "
-               "For many at once, see Samples > Where They Are.\n\n"
+               "For many at once, see Samples > Where They Are; if you have a folder of them already, Samples > Use a Folder I Have plays them from there.\n\n"
                "FROM YOUR OWN TEMPEST, for your own use:\n"
                "1. Start from a sound with everything off but Osc 3: its Level full, Key Follow off, Freq and Fine in the middle, no modulation, "
                "delay, distortion or compressor.\n"
@@ -758,6 +764,30 @@ static void action_look(int index) {
     tps_open();
 }
 
+static void use_other(const char * path) {   // tpSamples notes §5
+    prefs_set_string_in("TempestAlike", "samples", path);
+    tps_set_other(path);
+    tps_open();
+}
+
+static void on_other(const char * path) {
+    if ((path != NULL) && (path[0] != '\0')) {
+        use_other(path);
+    }
+}
+
+static void action_other(int index) {
+    (void)index;
+    set_file_browser_start_directory_provider(NULL);
+    set_file_browser_directory_changed_callback(NULL);
+    open_file_browser_folder(on_other, "A Folder of Your Samples");
+}
+
+static void action_no_other(int index) {
+    (void)index;
+    use_other("");
+}
+
 static void action_about(int index) {
     (void)index;
     SYNTHLIB_APP_INIT();
@@ -786,7 +816,35 @@ static void open_items(tCoord anchor, const char * first, void (*one)(int), cons
 }
 
 static void open_samples_menu(tCoord anchor) {
-    open_items(anchor, "Look Again", action_look, "Where They Are...", action_samples, "About the Samples...", action_about_samples, "Ticking Loops...", action_ticking);
+    static tMenuItem items[7];
+
+    static const struct {
+        char * title;
+        void   (*action)(int);
+    }                kItem[6] = {
+        {"Look Again",             action_look         },
+        {"Where They Are...",      action_samples      },
+        {"Use a Folder I Have...", action_other        },
+        {"About the Samples...",   action_about_samples},
+        {"Ticking Loops...",       action_ticking      },
+        {"Stop Using That Folder", action_no_other     },
+    };
+    char             other[1024];
+    int              count;
+
+    tps_other(other, sizeof(other));
+    count        = (other[0] != '\0') ? 6 : 5;
+
+    for (int i = 0; i < count; i++) {
+        items[i] = (tMenuItem){
+            kItem[i].title, (tRgb)RGB_GREY_3, kItem[i].action, 0, NULL, 0, 0.0, NULL
+        };
+    }
+
+    items[count] = (tMenuItem){
+        NULL, (tRgb)RGB_BLACK, NULL, 0, NULL, 0, 0.0, NULL
+    };
+    open_context_menu(anchor, items, 0, 0.0);
 }
 
 static void open_help_menu(tCoord anchor) {

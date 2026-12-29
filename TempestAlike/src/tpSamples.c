@@ -36,10 +36,13 @@
 #define NAME_LENGTH    (32)
 
 static _Atomic(tTpSample *) gSample[TP_SAMPLES];
-static char        gName[TP_SAMPLES][NAME_LENGTH];            // written once, before gNamed
-static atomic_bool gNamed;
-static atomic_int  gFound;
-static atomic_bool gReading;
+static char            gName[TP_SAMPLES][NAME_LENGTH];        // written once, before gNamed
+static atomic_bool     gNamed;
+static atomic_int      gFound;
+static atomic_bool     gReading;
+static atomic_bool     gAgain;                                // asked for while it was reading
+static pthread_mutex_t gOtherLock = PTHREAD_MUTEX_INITIALIZER;
+static char            gOther[1024];                          // notes §5
 
 void tps_data_folder(const char * name, char * out, size_t len) {   // beside SynthLib's presets
     const char * home = getenv("HOME");
@@ -65,6 +68,18 @@ void tps_folder(char * out, size_t len) {
     } else {
         tps_data_folder("Samples", out, len);
     }
+}
+
+void tps_set_other(const char * path) {
+    pthread_mutex_lock(&gOtherLock);
+    snprintf(gOther, sizeof(gOther), "%s", (path != NULL) ? path : "");
+    pthread_mutex_unlock(&gOtherLock);
+}
+
+void tps_other(char * out, size_t len) {
+    pthread_mutex_lock(&gOtherLock);
+    snprintf(out, len, "%s", gOther);
+    pthread_mutex_unlock(&gOtherLock);
 }
 
 static void read_names(const char * folder) {   // "12 A Name" a line
@@ -114,7 +129,8 @@ static bool numbered(const char * file, int number) {
     return (file[0] >= '0') && (file[0] <= '9') && (atoi(file) == number) && sampler_sample_is_audio_file(file);
 }
 
-static void take(const char * folder, const char * file, bool again) {   // "012 A Name.wav", "012 A Name loop.wav"; again: in place of another file
+// "012 A Name.wav", "012 A Name loop.wav"; again: in place of another file
+static void take(const char * folder, const char * file, bool again, bool elsewhere) {
     char             path[2048], why[256];
     int              number = atoi(file);
 
@@ -131,10 +147,11 @@ static void take(const char * folder, const char * file, bool again) {   // "012
             data[i] = 0.5f * (from->data[0][i] + from->data[1][i]);
         }
 
-        s->data   = data;
-        s->frames = from->frames;
-        s->rate   = from->rate;
-        s->looped = strstr(file, " loop.") != NULL;
+        s->data      = data;
+        s->frames    = from->frames;
+        s->rate      = from->rate;
+        s->looped    = strstr(file, " loop.") != NULL;
+        s->elsewhere = elsewhere;
         plain_name(file, s->name, sizeof(s->name));
         atomic_fetch_add(&gFound, from_file(number) ? 0 : 1);
         atomic_store(&gSample[number], s);   // kept while the plug-in is loaded, and so is what it takes the place of
@@ -185,29 +202,72 @@ static void fill_in(int number) {   // notes §3
     atomic_store(&gSample[number], s);
 }
 
-static void * read_folder(void * unused) {
-    char  folder[1024];
-
-    (void)unused;
-    tps_folder(folder, sizeof(folder));
-    read_names(folder);
+static void read_files(const char * folder, int only, bool elsewhere) {   // only: one number, or 0 for them all
     DIR * d = opendir(folder);
 
     for (struct dirent * e; (d != NULL) && ((e = readdir(d)) != NULL);) {
-        take(folder, e->d_name, false);
+        if ((only == 0) || numbered(e->d_name, only)) {
+            take(folder, e->d_name, false, elsewhere);
+        }
     }
 
     if (d != NULL) {
         closedir(d);
     }
+}
+
+static void forget(int number) {
+    atomic_fetch_sub(&gFound, from_file(number) ? 1 : 0);
+    atomic_store(&gSample[number], NULL);
+}
+
+static void read_other(int only) {   // notes §5: what the plug-in's own folder has not got
+    char folder[1024];
+
+    tps_other(folder, sizeof(folder));
+
+    if (folder[0] != '\0') {
+        read_names(folder);
+        read_files(folder, only, true);
+    }
+}
+
+static void read_all(void) {
+    char folder[1024];
+
+    for (int i = 1; i < TP_SAMPLES; i++) {   // the other folder may not be the one it was
+        const tTpSample * s = atomic_load(&gSample[i]);
+
+        if ((s != NULL) && s->elsewhere) {
+            forget(i);
+        }
+    }
+
+    tps_folder(folder, sizeof(folder));
+    read_names(folder);
+    read_files(folder, 0, false);
+    read_other(0);
 
     for (int i = 1; i < TP_SAMPLES; i++) {   // after the files, which come first
         fill_in(i);
     }
 
     tpd_done();
+}
+
+static void * read_folder(void * unused) {
+    (void)unused;
+
+    do {
+        atomic_store(&gAgain, false);
+        read_all();
+    } while (atomic_load(&gAgain));
 
     atomic_store(&gReading, false);
+
+    if (atomic_load(&gAgain)) {   // asked for between the two lines above
+        tps_open();
+    }
     return NULL;
 }
 
@@ -215,6 +275,7 @@ void tps_open(void) {
     pthread_t thread;
 
     if (atomic_exchange(&gReading, true)) {
+        atomic_store(&gAgain, true);
         return;
     }
 
@@ -335,12 +396,12 @@ static bool use(const char * folder, int number, const char * path, char * why, 
         snprintf(why, len, "Could not write %s", to);
         return false;
     }
-    take(folder, made, true);
+    take(folder, made, true, false);
     return true;
 }
 
 bool tps_mine(int number) {
-    return (number > 0) && (number < TP_SAMPLES) && from_file(number);
+    return (number > 0) && (number < TP_SAMPLES) && from_file(number) && !atomic_load(&gSample[number])->elsewhere;
 }
 
 bool tps_use(int number, const char * path, char * why, size_t len) {
@@ -364,8 +425,8 @@ bool tps_take_out(int number, char * why, size_t len) {
     bool done = set_aside(folder, number, why, len);
 
     if (done) {
-        atomic_store(&gSample[number], NULL);
-        atomic_fetch_sub(&gFound, 1);
+        forget(number);
+        read_other(number);
         fill_in(number);
         tpd_done();
     }

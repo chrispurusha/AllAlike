@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "midiFileWrite.h"
+#include "prefs.h"
 #include "synthlibHeadroom.h"
 #include "synthlibPanelUi.h"
 #include "tpEditor.h"
@@ -887,6 +888,10 @@ static void * create(const tSynthLibPluginDesc * desc) {
     t->tempo = 120.0;
     atomic_store(&t->asked, t->rate);
     atomic_store(&t->shownTempo, t->tempo);
+
+    if (getenv("TEMPESTALIKE_SAMPLES") == NULL) {   // not in the tests
+        tps_set_other(prefs_get_string_from("TempestAlike", "samples", ""));
+    }
     tps_open();
     begin(t);
 
