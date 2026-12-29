@@ -14,7 +14,7 @@ SOURCES=(
     "$HERE/../Shared/pzReed.c"
     "$HERE/../Shared/pzPluck.c"
     "$HERE/src/z1StdOsc.c"
-    "$HERE/src/z1CombOsc.c" "$HERE/src/z1ReedOsc.c" "$HERE/src/z1PluckOsc.c" "$HERE/src/z1BrassOsc.c" "$HERE/src/z1VpmOsc.c" "$HERE/src/z1ModOsc.c" "$HERE/src/z1ResonOsc.c" "$HERE/src/z1OrganOsc.c" "$HERE/src/z1EPianoOsc.c" "$HERE/src/z1BowedOsc.c" "$HERE/../Shared/pzSubOsc.c" "$HERE/src/z1Modulators.c" "$HERE/src/z1Fx.c" "$HERE/src/z1Effect.c" "$HERE/src/z1Arp.c"
+    "$HERE/src/z1CombOsc.c" "$HERE/src/z1ReedOsc.c" "$HERE/src/z1PluckOsc.c" "$HERE/src/z1BrassOsc.c" "$HERE/src/z1VpmOsc.c" "$HERE/src/z1ModOsc.c" "$HERE/src/z1SubOsc.c" "$HERE/src/z1ResonOsc.c" "$HERE/src/z1OrganOsc.c" "$HERE/src/z1EPianoOsc.c" "$HERE/src/z1BowedOsc.c" "$HERE/../Shared/pzSubOsc.c" "$HERE/src/z1Modulators.c" "$HERE/src/z1Fx.c" "$HERE/src/z1Effect.c" "$HERE/src/z1Arp.c"
     "$HERE/../Shared/edgeCurve.c"
     "$HERE/../Shared/pzEffects.c"
     "$HERE/../Shared/pzEnvelope.c"

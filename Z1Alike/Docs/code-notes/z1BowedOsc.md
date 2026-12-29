@@ -94,10 +94,13 @@ bow sticks), less and less beyond (it slides). Pressure is the Pressure EG times
 modulator times its, 0 to 1. The slope falls from `SLOPE_HIGH` at no pressure to `SLOPE_LOW` at full, as (1 - pressure)
 to the power `SLOPE_POWER`, times a scale from `ROSIN_LOW` at no rosin to `ROSIN_HIGH` at full.
 
-**The bow's fastest speed (2026-12-29).** Whether the bow catches the string at all is a law of its own, `bow_limit()`: past
-that speed the slope is `LOOSE` times as steep and the bow only slides, and within it the slope is held so that the string
-always catches (`CATCH`). Measured on the Z1 at 42 settings of Speed, Pressure and Rosin, keys 48, 60 and 72 (plain
-Bowed program, the bow on a steady EG). It holds at the first Speed and is silent at the second:
+**When the bow slips (2026-12-29).** The string follows the bow (`follow`, `FOLLOW_MS`). If the bow gets ahead of it by more than
+`bow_limit()` it slips, the slope `LOOSE` times as steep, until its speed is back under the limit; else the
+string catches (`CATCH`) and holds at any speed. A string started gently holds on the Z1 to Speed 99 at all nine settings of
+Pressure and Rosin tried; the same speed reached at once does not catch. Speed raised from 0 to 99 in about 45 ms holds, in under
+20 ms it slips at Pressure 50 Rosin 50 and holds at 64/28; a jump from 40 to 99 slips. One rule gives all of these. The limit is
+the fastest speed that catches at once, measured at 42 settings of Speed, Pressure and Rosin, keys 48, 60 and 72 (the bow on
+a steady EG). It holds at the first Speed and is silent at the second:
 
 | Pressure | Rosin 0 | 20 | 35 | 50 | 99 |
 |---|---|---|---|---|---|
@@ -108,10 +111,8 @@ Bowed program, the bow on a steady EG). It holds at the first Speed and is silen
 
 So more rosin lowers the limit, the opposite of the law before, and pressure matters only with rosin on and below about 75.
 At Speed 72, Pressure 64, Rosin 28 the Z1 is silent whatever the Damping (10, 40, 72), Position (40, 76, 90), Dispersion or
-Reflection, where a friction slope alone holds a lightly damped string much faster; hence the separate law. Of the 42
-settings 12 were on the wrong side before and 1 is now (Speed 10, 55 dB down on both); the mean gap went from 8.3 to
-2.4 dB. Cellone was silent after 0.1 s and Zee Solo Violin fell apart; both now sound, 4 to 8 dB under the Z1. Cellone's bow
-runs within 2% of the limit and still dips after 2 s at key 60, where the Z1's does not.
+Reflection. All 42 are on the right side (12 were not in 1.4.3). Cellone's bow starts slowly and then swings past the limit
+with its LFO: it holds for the whole note at velocities 40, 100 and 127, as the Z1's does.
 
 The slope glides to a new value as the speed does (`GLIDE_MS`): Zee Solo Violin puts a stepped random LFO on the pressure, and each step
 clicked.
@@ -122,6 +123,8 @@ string changes its way of vibrating, between the Helmholtz motion and motions wi
 grip changes, and a key can flip between them.
 
 ## §5 String Position and pitch
+
+(2026-12-29: refitted with §6 and §7, see §12. `POS_LOW` is 0.24 and `POS_HIGH` 0.43; the reasons below still hold.)
 
 String Position puts the bow a share of the way along the string, `POS_LOW` (0.30) at 0 to `POS_HIGH` (0.48) at
 99, plus its modulator; the bridge half is that share of the period and the nut half the rest.
@@ -290,3 +293,16 @@ Left:
 - the attack at key 60, 50 ms against the Z1's 35 (key 48 now 85 against 80, §3);
 - Rosin is not monotonic on the Z1 and a stronger reach moves A010 to a different motion (§4); the damping key
   track is unmeasured (§6).
+
+## §12 The refit on clean notes (2026-12-29)
+
+The first fit used takes whose bow started at full speed, many of them half slipping on the Z1. With a bow that rises in 0.3 s
+the Z1 plays clean, and against such takes ours had almost no 2nd harmonic (17-35 dB short). So the bow's place, the string's losses,
+the dispersion, the wander, the slope and the output's high-pass were fitted together to 21 takes: sweeps of Position, Damping,
+Dispersion and Reflection, Cellone at keys 48 and 60, and Zee Solo Violin. Each program's own filters were allowed for; a plain saw through
+Cellone's and Zee's filters is within 1 dB of the Z1's on every harmonic. The flat loss `DAMP_LOSS` came out
+at 0, so `DAMP_STOP` brings back the silence at Damping 99.
+
+The harmonics' mean gap over 28 takes went from 9.2 to 6.9 dB; Cellone's from 7.5 to 3.3, Zee's from 9.5 to 4.7. Levels: Cellone about +2 dB
+at key 60 and +7 at 48, Zee -3. Left: Position 40-60, where the Z1 goes into other motions; Reflection 20, where the Z1's note is much purer;
+Zee's fundamental, 12 dB short.

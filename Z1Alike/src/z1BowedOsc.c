@@ -67,7 +67,7 @@
 #define PEQ_TURN_OCTAVE    (13.7)
 #endif
 #ifndef WANDER
-#define WANDER             (0.03)                        // notes §5: how far the bow's place wanders
+#define WANDER             (0.05)                        // notes §5: how far the bow's place wanders
 #endif
 #ifndef WANDER_HZ
 #define WANDER_HZ          (3.1)
@@ -88,13 +88,13 @@
 #define DIFF_LIMIT         (0.6)                        // up to this
 #endif
 #ifndef SLOPE_LOW
-#define SLOPE_LOW          (5.07)                          // notes §4: the curve's slope at full pressure,
+#define SLOPE_LOW          (2.266)                          // notes §4: the curve's slope at full pressure,
 #endif
 #ifndef SLOPE_HIGH
-#define SLOPE_HIGH         (20.8)                         // and at none
+#define SLOPE_HIGH         (7.832)                         // and at none
 #endif
 #ifndef SLOPE_POWER
-#define SLOPE_POWER        (4.0)                          // the way between them
+#define SLOPE_POWER        (2.724)                          // the way between them
 #endif
 #ifndef ROSIN_LOW
 #define ROSIN_LOW          (0.50)                          // notes §4: the slope's scale with no rosin,
@@ -116,26 +116,29 @@
 #define LIMIT_PRESS        (0.52)                         // what a pressure under LIMIT_FULL takes off, up to LIMIT_MOST
 #define LIMIT_FULL         (0.75)
 #define LIMIT_MOST         (0.3)
-#define LIMIT_EDGE         (0.03)
-#define CATCH              (0.6)                          // speed times slope never more than this within the limit
-#define LOOSE              (9.0)                          // the slope past the limit, against the slope within
+#define FOLLOW_MS          (20.0)                        // how soon the string's speed follows the bow's
+#define CATCH              (1.114)                       // speed times slope never more than this within the limit
+#define LOOSE              (9.0)                         // the slope past the limit, against the slope within
 #ifndef POS_LOW
-#define POS_LOW            (0.2957)                       // notes §5: the bow's place at Position 0 and 99
+#define POS_LOW            (0.241)                       // notes §5: the bow's place at Position 0 and 99
 #endif
 #ifndef POS_HIGH
-#define POS_HIGH           (0.4775)
+#define POS_HIGH           (0.4343)
 #endif
 #ifndef DAMP_TOP
-#define DAMP_TOP           (0.6184)                       // notes §6: the low-pass pole at Damping 99
+#define DAMP_TOP           (0.7206)                       // notes §6: the low-pass pole at Damping 99
 #endif
 #ifndef DAMP_POWER
-#define DAMP_POWER         (0.9686)
+#define DAMP_POWER         (0.9572)
 #endif
 #ifndef DAMP_LOSS
-#define DAMP_LOSS          (0.3134)                        // notes §6: the reflection lost at Damping 99
+#define DAMP_LOSS          (0)                        // notes §6: the reflection lost at Damping 99
+#endif
+#ifndef DAMP_STOP
+#define DAMP_STOP          (0.07)                       // notes §6: this near Damping 99 the string stops
 #endif
 #ifndef REFL_TOP
-#define REFL_TOP           (0.9617)
+#define REFL_TOP           (0.9891)
 #endif
 #ifndef DAMP_TRACK
 #define DAMP_TRACK         (0.5)                        // notes §6: Damping per key at full track
@@ -144,10 +147,10 @@
 #define REFL_FLOOR         (0.0)                        // notes §6: the ends' reflection at Reflection 0 and its law
 #endif
 #ifndef REFL_POWER
-#define REFL_POWER         (0.1267)
+#define REFL_POWER         (0.0576)
 #endif
 #ifndef DISP_TOP
-#define DISP_TOP           (0.7)                        // notes §6: the allpass coefficient at Dispersion 99
+#define DISP_TOP           (0.8906)                        // notes §6: the allpass coefficient at Dispersion 99
 #endif
 #ifndef GLIDE_MS
 #define GLIDE_MS           (10.0)                        // notes §3
@@ -165,10 +168,10 @@
 #define HP_ORDER           (2)                            // notes §7: one or two poles
 #endif
 #ifndef HP_RATIO
-#define HP_RATIO           (3.0)                          // notes §7: the output high-pass's corner over the note
+#define HP_RATIO           (0.744)                          // notes §7: the output high-pass's corner over the note
 #endif
 #ifndef OUT_GAIN
-#define OUT_GAIN           (16.0)                        // notes §7: to the Z1's level at the mixer
+#define OUT_GAIN           (3.1)                        // notes §7: to the Z1's level at the mixer
 #endif
 #ifndef DC_HZ
 #define DC_HZ              (10.0)                       // notes §7
@@ -234,8 +237,17 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
     double           rosin    = clampd(s->rosin / 99.0, 0.0, 1.0);
 
     w.slope     = (SLOPE_LOW + ((SLOPE_HIGH - SLOPE_LOW) * pow(1.0 - pressure, SLOPE_POWER))) * (ROSIN_LOW + ((ROSIN_HIGH - ROSIN_LOW) * pow(rosin, ROSIN_POWER))); // notes §4
-    w.slope     = fmin(w.slope, CATCH / fmax(1e-3, fabs(w.target)));                                                                                                // within the limit the string always catches
-    w.slope    *= 1.0 + ((LOOSE - 1.0) * clampd(((fabs(sum) / bow_limit(pressure, rosin)) - 1.0) / LIMIT_EDGE, 0.0, 1.0));
+    w.slope     = fmin(w.slope, CATCH / fmax(1e-3, fabs(w.target)));
+
+    double           limit    = bow_limit(pressure, rosin);
+
+    if (fabs(sum - o->follow) > limit) {
+        o->slipping = true;
+    } else if (fabs(sum) <= limit) {
+        o->slipping = false;
+    }
+    o->follow  += (sum - o->follow) * (1.0 - exp(-(double)frames * 1000.0 / (FOLLOW_MS * rate)));
+    w.slope    *= o->slipping ? LOOSE : 1.0;
     w.offset    = ROSIN_OFFSET * rosin;
 
     double           beta     = POS_LOW + ((POS_HIGH - POS_LOW) * dial(s->position, s->positionAmount, m->position)); // notes §5
@@ -249,6 +261,7 @@ tZ1BowedOscWords z1_bowed_osc_words(tZ1BowedOsc * o, const tZ1BowedOscSound * s,
 
     w.lossPole  = DAMP_TOP * pow(damp, DAMP_POWER);                                                         // notes §6
     w.lossGain  = (REFL_FLOOR + ((REFL_TOP - REFL_FLOOR) * pow(refl, REFL_POWER))) * (1.0 - (DAMP_LOSS * damp));
+    w.lossGain *= clampd((1.0 - damp) / DAMP_STOP, 0.0, 1.0);
     w.nutGain   = REFL_FLOOR + ((REFL_TOP - REFL_FLOOR) * pow(refl, REFL_POWER));
 
     double           disp     = dial(s->dispersion, s->dispersionAmount, m->dispersion);

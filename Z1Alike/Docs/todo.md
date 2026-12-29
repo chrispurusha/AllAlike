@@ -94,8 +94,8 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Consistency with the other Alikes (2026-12-21): the HARDWARE section has no CC In (Pulse2Alike, VoyAlike, Sn2Alike, Nl3Alike and TiAlike take the instrument's CCs into the panel with it); add one - the Z1's panel edits go out as parameter-change messages, not CCs: port ProphAlike's (its hardware notes §5)
 - Amp key tracking under the portamento: does it glide as the filters' does (z1Voices notes §23b)?
 - User Scale 2 has no editor; the scale tables are the Prophecy's, not measured on a Z1 (voices notes §39)
-- Bowed (z1BowedOsc notes §4): Cellone dips after 2 s at key 60 and Zee Solo Violin is 4-8 dB quiet; both brighter than the Z1 above 3 kHz
 - Violin programs reported as wrong in issue 22: ask which ones
-- The Sub's Square is far brighter than the Z1's above 1.5 kHz (key 48: ours -18, -21, -24 dB by octave, the Z1 -24, -35, -44), and its Saw and Square fold back 20-30 dB more than the Z1's low down
 - Frozen Planet's Sub is 2.4 dB quiet against the Z1 though the plain Sub is right
 - Where the Z1's own output clips (z1Plugin notes §33): a take with its volume turned down
+- Bowed (z1BowedOsc notes §12): Zee's fundamental 12 dB short, Cellone 7 dB loud at key 48, Position 40-60
+- The Sub's Saw is brighter than the Z1's above 8 kHz from key 72 up (z1SubOsc notes §1)

@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "z1SubOsc.h"
 #include "z1Voices.h"
 
 #define MIDDLE_C_HZ         (261.663)
@@ -1906,6 +1907,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
         tStageWords     stage       = stage_words(vc, sound, v->rate);
 
         tPzSubOscWords  subWords    = pz_sub_osc_words(&sound->sub, vc->subIncrement);             // notes §57
+        tZ1SubOscWords  subEdges    = z1_sub_osc_words(&subWords, v->rate);
         bool            subRuns     = (mixTo[0][eZ1MixSub] > 0.0) || (mixTo[1][eZ1MixSub] > 0.0) || (level[eZ1MixSub] > 0.0) || (level2[eZ1MixSub] > 0.0) || (sound->modOn[0] && (sound->mod[0].input == 3)) || (sound->modOn[1] && (sound->mod[1].input == 3))
                                       || (sound->resonOn[0] && (sound->reson[0].input == 1)) || (sound->resonOn[1] && (sound->reson[1].input == 1))
                                       || (sound->combOn[0] && (sound->comb[0].input == 1)) || (sound->combOn[1] && (sound->comb[1].input == 1));
@@ -2100,7 +2102,7 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
             double subNow   = 0.0;
 
             if (subRuns) {   // modOsc notes §6: only while heard or feeding a MOD
-                subNow = v->fixedPoint ? pz_sub_osc_fixed(&vc->sub, &subWords) : pz_sub_osc_float(&vc->sub, &subWords);
+                subNow = z1_sub_osc(&vc->sub, &subWords, &subEdges, v->edge, v->fixedPoint);
             }
 
             if (mark) {   // notes §70
