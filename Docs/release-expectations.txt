@@ -74,8 +74,10 @@ chords no longer clip as early. Projects that use them will sound different. "Wh
 panel in a wide window, which you can resize by dragging.
 
 From 1.7.0, ProphAlike and Z1Alike have an improved engine, with less noise beneath plucked and filtered notes. Sounds may differ
-slightly from before, mostly in the reverb. Their arpeggiators have new built-in step patterns (PAT 1-5 in ProphAlike, U1-1 to U3-5
-in Z1Alike); a project you saved keeps the patterns it had. The Maths setting is gone.
+slightly from before, mostly in the reverb. The Maths setting is gone.
+
+Version 1.7.0 alone had other step patterns in both arpeggiators (PAT 1-5 in ProphAlike, U1-1 to U3-5 in Z1Alike). From the
+next version they play the instruments' own patterns again; a project saved with 1.7.0 keeps the patterns it had.
 
 TempestAlike from 1.7.0 can play a folder of samples you already have, from where it is: Samples > Use a Folder I Have.
 

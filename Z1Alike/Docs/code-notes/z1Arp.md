@@ -119,7 +119,7 @@ Timing (ARP page) adds that back: LATENCY the fixed part, UP and DOWN's clock in
 the two. EXACT is the default.
 
 ## §13 The patterns
-The fixed patterns do what their names say. The 15 user patterns are ours, not the Z1's: Root and Octave, Off the Beat, Swung Bass, Rolling Sixteens,
-Falling Bells, Strummed Eights, Two Against 3, Octave Bass Line, Held and Struck, Climbing Fourths, Quick Answer, Pulsing Chord, Low and
-High, Latin Strum and Long Way Round. A program made for one of the Z1's therefore plays another figure here. Every pattern can be edited on
-the ARP page, and the project keeps the edits; there is no way yet to load a pattern dump.
+The fixed patterns do what their names say. The 15 user patterns, U1-1 to U3-5, are the ones the Z1 comes with, names included (2026-12-29),
+so a program made for one of them plays it here; V1.7.0 alone had others in their place. The steps past a pattern's Length are blank. Every
+pattern can be edited on the ARP page, and the project keeps the edits, so a project saved with V1.7.0 keeps that version's patterns; there is
+no way yet to load a pattern dump.

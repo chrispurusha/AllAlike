@@ -23,7 +23,7 @@ Its engine is our own, fitted to the sound of a Prophecy.
 | EG 1-4, Pitch EG, Amp EG, LFO 1-4 | `src/prophModulators.c`, `Shared/pzLfo` | modulators notes |
 | Pitch: bender, scales, portamento, slope, random pitch | `src/prophVoices.c` | voices notes §34-§43 |
 | Distortion, Wah, Delay, Chorus, EQ, Reverb, pan | `src/prophFx.c`, `Shared/pzDistortion`, `Shared/pzReverb` | fx notes |
-| Arpeggiator | `src/prophArp.c` | arp notes; its five step patterns are our own |
+| Arpeggiator | `src/prophArp.c` | arp notes; PAT 1-5 are the Prophecy's figures |
 
 ## How it is checked
 

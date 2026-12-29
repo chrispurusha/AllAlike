@@ -1,7 +1,7 @@
 # prophArp.c notes
 
 The arpeggiator: the fixed patterns UP, DOWN, ALT 1, ALT 2 and RANDOM and five step patterns, PAT 1-5, in 128-byte records laid
-out as the Prophecy's, played by its laws, which were checked note by note. The step patterns are our own (§11). It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
+out as the Prophecy's, played by its laws, which were checked note by note. The step patterns play the Prophecy's own figures (§11). It runs in MIDI clocks (24 a quarter note) and knows nothing of samples:
 the plug-in feeds it keys at their clock and takes notes back at theirs (prophPlugin notes §23).
 
 ## §1 What it is set by
@@ -62,6 +62,7 @@ controlled down to nothing still plays a sliver (SHORTEST). At 100 % a note is l
 note starts, and the next step at the same pitch extends it rather than playing it again.
 
 ## §11 The patterns
-`proph_arp_factory()` writes the ten records. PAT 1-5 are ours, not the Prophecy's: Thumb & Fingers, Short Long Short, Accent on Three, Pedal Note and
-There and Back. A program made for one of the instrument's step patterns therefore plays another figure here. Every pattern can be
-edited on the ARP page, and the project keeps the edits; there is no way yet to load a pattern dump.
+`proph_arp_factory()` writes the ten records. PAT 1-5 play the figures the Prophecy comes with (2026-12-29), so a program made for one of them
+plays it here; V1.7.0 alone had others in their place. The steps past a pattern's loop marker are blank. Every pattern can be edited on the
+ARP page, and the project keeps the edits, so a project saved with V1.7.0 keeps that version's patterns; there is no way yet to load a
+pattern dump.

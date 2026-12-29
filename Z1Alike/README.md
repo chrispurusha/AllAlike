@@ -9,7 +9,7 @@ Not affiliated with or endorsed by Korg.
 fitted to the Z1. Ring, Cross, Sync, Comb, Brass, Reed and Plucked String are ProphAlike's models with the Z1's
 settings, only partly checked against the Z1. Electric Piano and Bowed String are built and partly checked. The filters, envelopes and LFOs are shared with
 [ProphAlike](../ProphAlike), the Z1's elder sibling, and partly checked against the Z1. The effects, Unison and the
-arpeggiator are built and fitted to the Z1; the arpeggiator's 15 user patterns are our own. Z1 programs (`.syx`, `.mid`) load and save, and a Triton or Karma `.PCG`
+arpeggiator are built and fitted to the Z1, with its 15 user patterns. Z1 programs (`.syx`, `.mid`) load and save, and a Triton or Karma `.PCG`
 of EXB-MOSS programs loads too - Korg's own conversions of the Z1's preload and its ZSC01 card are free on its site. See [`Docs/design.md`](Docs/design.md)
 and [`Docs/todo.md`](Docs/todo.md).
 
