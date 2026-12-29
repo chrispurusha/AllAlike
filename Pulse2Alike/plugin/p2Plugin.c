@@ -45,6 +45,7 @@
 #include "p2Params.h"
 #include "p2Patch.h"
 #include "presetPanel.h"
+#include "noteQueue.h"
 #include "p2Hardware.h"
 #include "synthlibPanelUi.h"
 #include "synthlibTap.h"
@@ -383,6 +384,7 @@ typedef struct tP2Plugin_ {
     int                    hwLock;         // notes §49: this instance's hold on the instrument, -1 none
     bool                   hwBusy;         // notes §49: Link on, but another instance owns the instrument
     tSynthLibHardwareNotes hwNotes;        // Notes on: what the host plays, to the instrument
+    tNoteQueue             queue;          // noteQueue notes §1
     tSynthLibThrough       through;        // the effect: the instrument's own sound, unchanged
     bool                   hwMissing;      // it did not answer: tried again at hwRetryAt
     double                 hwRetryAt;
@@ -1385,6 +1387,7 @@ static void p2_reset(void * inst) {
         }
     }
 
+    p->queue.count             = 0;
     p->noteCount               = 0;
     p2_lfo_restart_sync(&p->lfo1);
     p->performed[ePerformBend] = plain(p, kP2ParamPitchBend);
@@ -1752,12 +1755,10 @@ static bool engine_off(const void * inst) {
     return p->through.on || ((plain_int(p, kP2ParamHwLink) != 0) && !(plain_int(p, kP2ParamHwEngine) != 0));
 }
 
-static void p2_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+static void p2_note_on(void * inst, uint8_t note, float velocity) {
     tP2Plugin *    p = (tP2Plugin *)inst;
     tP2ArpSettings s;
 
-    (void)channel;
-    (void)sampleOffset;
     note_heard(p, note, true);
 
     if (engine_off(inst)) {
@@ -1786,11 +1787,8 @@ static void play_note_off(tP2Plugin * p, uint8_t note) {
     release_note(p, note);
 }
 
-static void p2_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
+static void p2_note_off(void * inst, uint8_t note, float velocity) {
     tP2Plugin *    p = (tP2Plugin *)inst;
-
-    (void)channel;
-    (void)sampleOffset;
 
     p->offVelocity = velocity;
     note_heard(p, note, false);
@@ -2471,12 +2469,29 @@ static void p2_process(void * inst, const float *const * in, uint32_t numIn, flo
     }
 }
 
+static void p2_poly_pressure(void * inst, uint8_t note, float pressure);
+
+static void play_event(void * inst, const tNoteEvent * e) {
+    if (e->kind == eNoteOn) {
+        p2_note_on(inst, e->note, e->value);
+    } else if (e->kind == eNoteOff) {
+        p2_note_off(inst, e->note, e->value);
+    } else {
+        p2_poly_pressure(inst, e->note, e->value);
+    }
+}
+
+static void process_piece(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut, uint32_t frames,
+                          const tSynthLibTransport * t) {
+    synthlib_through_process(&((tP2Plugin *)inst)->through, p2_process, engine_off, inst, in, numIn, out, numOut, frames, t);
+}
+
 static void p2_process_or_mute(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                                uint32_t frames, const tSynthLibTransport * transport) {
     tP2Plugin * p = (tP2Plugin *)inst;
 
     synthlib_hardware_notes_block(&p->hwNotes, frames);
-    synthlib_through_process(&p->through, p2_process, engine_off, inst, in, numIn, out, numOut, frames, transport);
+    note_queue_process(&p->queue, play_event, process_piece, inst, p->sampleRate, in, numIn, out, numOut, frames, transport);
 }
 
 // notes §70: nothing that could make the plug-in's own engine sound this block
@@ -2612,12 +2627,9 @@ static bool p2_midi_mapping(const tSynthLibPluginDesc * desc, void * inst, uint8
 
 // notes §68: a keyboard sending polyphonic pressure (0xA0) reaches the plug-in as an event, never as the channel pressure
 // parameter - the instrument has one pressure, so each key's pressure stands for it
-static void p2_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
+static void p2_poly_pressure(void * inst, uint8_t note, float pressure) {
     tP2Plugin * p        = (tP2Plugin *)inst;
     bool        sounding = (poly_voices(p) <= 1) && (p->noteCount > 0) && (p->notes[p->noteCount - 1] == note);
-
-    (void)channel;
-    (void)sampleOffset;
 
     // as G2Alike: only a key actually sounding moves it - a key held underneath would fight the one played
     for (int i = 0; (i < POLY_VOICES_MAX) && (poly_voices(p) > 1); i++) {
@@ -3463,12 +3475,14 @@ static void * p2_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
 // notes §78: what the host plays, to the plug-in and to the linked instrument
 static void p2_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tP2Plugin *)inst)->hwNotes, note, velocity, sampleOffset);
-    p2_note_on(inst, channel, note, velocity, sampleOffset);
+    (void)channel;
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOn, note, velocity, sampleOffset});
 }
 
 static void p2_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tP2Plugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
-    p2_note_off(inst, channel, note, velocity, sampleOffset);
+    (void)channel;
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOff, note, velocity, sampleOffset});
 }
 
 static void p2_host_set_param(void * inst, uint32_t id, double normalized) {
@@ -3480,7 +3494,8 @@ static void p2_host_set_param(void * inst, uint32_t id, double normalized) {
 
 static void p2_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
     synthlib_hardware_notes_pressure(&((tP2Plugin *)inst)->hwNotes, note, pressure, sampleOffset);
-    p2_poly_pressure(inst, channel, note, pressure, sampleOffset);
+    (void)channel;
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNotePressure, note, pressure, sampleOffset});
 }
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};

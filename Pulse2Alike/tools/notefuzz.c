@@ -103,7 +103,7 @@ int main(int argc, char ** argv) {
             if (!held[note]) {
                 held[note] = true;
                 gLast      = "key down";
-                d->cb.noteOn(inst, 0, (uint8_t)note, 0.8f, 0);
+                d->cb.noteOn(inst, 0, (uint8_t)note, 0.8f, rnd(BLOCK));
             }
         } else if (choice < 85) {                            // a key up
             if (keys > 0) {
@@ -114,7 +114,7 @@ int main(int argc, char ** argv) {
                         held[n]  = false;
                         released = true;
                         gLast    = "key up";
-                        d->cb.noteOff(inst, 0, (uint8_t)n, 0.0f, 0);
+                        d->cb.noteOff(inst, 0, (uint8_t)n, 0.0f, rnd(BLOCK));
                         break;
                     }
                 }
