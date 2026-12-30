@@ -7,6 +7,8 @@ One line per item.
 - Wave display: a view-only zoom on its own button - the display scaled to fill the view whatever Normalise is, the sound unchanged (Normalise itself BUILT 11-16 and the display follows it, samplerSample notes §7)
 - Level meter in the space right of Trim and Curve: peak hold as well as the running level
 - Pitch automation: a sounding note follows Tune/Fine (live resampler for that note; stretched notes cannot without a rebuild) - osPlugin notes §11
+- Load a sample by dragging it onto the panel, from the file manager and from REAPER's Media Explorer, on Mac, Windows and Linux (asked for in issue 18, 2026-12-30)
+- A browser in the panel: one click plays a file, a double-click or a drag loads it (issue 18, 2026-12-30); with the category browser below
 - Category browser: Prev/Next within a category (Snare, Closed HH, Open HH...), search, library filter, favourites - from an index of sample folders built from file and folder names, read by the plug-in (a plain file it does not write)
 - OGG Vorbis (159 files in Lilac Glare alone): a decoder, e.g. stb_vorbis (public domain)
 - Option to keep the sample inside the project (portable, larger)
