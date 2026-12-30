@@ -220,6 +220,10 @@ includes - edit it for each release.
 
 GPLv3. See [LICENSE](LICENSE).
 
+## Support
+
+If this is useful to you, you can [buy me a coffee](https://www.buymeacoffee.com/chrispurusha).
+
 ## Trademarks
 
 The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
