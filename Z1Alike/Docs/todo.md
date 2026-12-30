@@ -100,3 +100,9 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Bowed (z1BowedOsc notes §12): Zee 2 to 3 dB quiet, Cellone about 3 loud, the first 50 ms darker than the Z1 (§13), a 0.5 dB waver on the bare program at Position 90 (§13), the Z1's several-slip motion on low keys, Position 50, Reflection 20, the Z1's 12 cents sharp at Dispersion 99
 - The Sub's Saw is brighter than the Z1's above 8 kHz from key 72 up (z1SubOsc notes §1)
 - Pattern dumps: load a Z1's own arpeggiator patterns from SysEx, as programs are, for a Z1 whose patterns have been edited (z1Arp notes §13)
+
+## Multis (asked for in issue 22)
+- Engine: a Single/Multi switch; six parts sharing one pool of voices, each with its program, voice reserve, key and velocity zones, MIDI channel, transpose, detune, level, pan, effect send and controller switches; the Multi's own effects and one linked arpeggiator
+- Panel: a MULTI page for the six parts, and the PANEL tab's MULTI button working
+- Files: load and save Multis as `.syx`, by the Z1's published MIDI format; a Multi names its programs by number, so say so when their bank is not loaded
+- Checks: Single mode and saved projects unchanged; real Multis read from a Z1 (reading only)
