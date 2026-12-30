@@ -53,6 +53,10 @@ static double level_of(int dial) {
     return (dial == 0) ? 0.0 : pow(10.0, (dial * 0.5 - 90.0) / 20.0);
 }
 
+static double fall_keep(int dial, double clock) {   // what is left a sample on: 2 ms x 2^(dial / 8) to fall 60 dB
+    return pow(10.0, -3.0 / (0.002 * pow(2.0, dial / 8.0) * clock));
+}
+
 static double mode_gap(int drum, int plate) {   // notes §1: Hz between a thin plate's modes
     double area = TWO_PI * kPlate[drum].size[plate] * kPlate[drum].size[plate] / 8.0;
 
@@ -121,16 +125,14 @@ static bool modes_make(tModes * m, const tX9Metal * d, int drum, double clock, u
         while (fmin(next[0], next[1]) < edge) {
             int p = (next[1] < next[0]) ? 1 : 0;
 
-            mode_add(m, next[p], sqrt(-log(1.0 - uniform(r) * 0.999)), 1.0, clock, r);  // where on it the stick fell
-            next[p] += mode_gap(drum, p) * (0.35 + 1.3 * uniform(r));                   // near neighbours keep apart
+            mode_add(m, next[p], sqrt(-log(1.0 - uniform(r) * 0.999)), fall_keep(d->hiss[b], clock), clock, r); // where on it the stick fell
+            next[p] += mode_gap(drum, p) * (0.35 + 1.3 * uniform(r));                                           // near neighbours keep apart
         }
         band_even(m, m->from[b]);
         m->loose[b] = m->count;
 
         for ( ; (t < X9M_TONES) && (d->tone[t].hz != 0) && (d->tone[t].hz * 0.5 < edge); t++) {
-            double fall = 0.002 * pow(2.0, d->tone[t].time / 8.0);
-
-            mode_add(m, d->tone[t].hz * 0.5, level_of(d->tone[t].level + 90), pow(10.0, -3.0 / (fall * clock)), clock, &at);
+            mode_add(m, d->tone[t].hz * 0.5, level_of(d->tone[t].level + 90), fall_keep(d->tone[t].time, clock), clock, &at);
         }
 
         band_even(m, m->from[b]);

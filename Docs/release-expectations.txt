@@ -83,7 +83,7 @@ Version 1.7.0 alone had other step patterns in both arpeggiators (PAT 1-5 in Pro
 TempestAlike from 1.7.0 can play a folder of samples you already have, from where it is: Samples > Use a Folder I Have.
 
 From 1.8.0, 909Alike's hats, crash and ride sound without samples. If you have put your own in, they still play; Hat Samples on
-GLOBAL switches between yours and the generated ones.
+GLOBAL switches between yours and the generated ones. From 1.8.1 the generated ones are retuned, and sound different from 1.8.0's.
 
 Silent plug-ins now cost almost nothing: Sn2Alike, Nl3Alike, ProphAlike and TiAlike stop their engines three seconds
 after their last sound and start again with the next note, so a project with many of them idles far lighter. A long

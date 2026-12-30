@@ -22,7 +22,7 @@
 
 #define X9M_BANDS      (24)
 #define X9M_MOMENTS    (16)
-#define X9M_TONES      (160)
+#define X9M_TONES      (240)
 
 typedef struct {                                // notes §2: a cymbal's dials
     uint8_t level[X9M_BANDS][X9M_MOMENTS];      // each band's level at each moment, in half dB over -90
@@ -30,6 +30,7 @@ typedef struct {                                // notes §2: a cymbal's dials
         uint16_t hz;                            // in halves of one
         uint8_t  level, time;                   // half dB over -45, against the band's other modes; 2 ms x 2^(time / 8) to fall 60 dB
     }        tone[X9M_TONES];                   // by pitch; hz 0 ends them
+    uint8_t  hiss[X9M_BANDS];                   // the time each band's other modes take to fall 60 dB under its tones, as time
     uint8_t  stray;                             // how unsteady the modes are
     uint16_t seed;                              // the modes' places and phases
     uint16_t start;                             // the tones' phases

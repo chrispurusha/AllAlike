@@ -18,6 +18,6 @@
 - Hear Gain in a host (built 2026-12-21, x9Plugin.md §12; offline: at its middle a normal hit stays as it is; its top drives every drum into the ceiling): the ceiling (2.0 in voice units, full scale at the default mix) against the drive's suggested 0.175, which flattens normal hits at the middle
 - Cymbal Decay above x1 (tr909Metal.md §11): the sample memory runs out, so the last eighth is pushed on; hear whether the tail sounds right
 - Try a host's bypass button (built 2026-12-22, SynthLib synthlibOnOff notes): it fades out and back with no click and the sequencer comes back in time
-- Hats' and cymbals' stand-ins (built 2026-12-30, x9Metal.md; heard against the originals and approved by the owner the same day): left to hear, the whole of Tune and Decay, soft and accented velocities; the closed hat at Decay 0 is 1.4 dB loud
+- Hats' and cymbals' stand-ins (built 2026-12-30, x9Metal.md; released in 1.8.0; the owner then heard the tuning as wrong: retuned the same evening and approved, 1.8.1): left to hear, the whole of Tune and Decay, soft and accented velocities; the closed hat at Decay 0 is 1.4 dB loud
 - Stand-ins on the MPC and Force: check how long 909Alike takes to load there (80 ms more on an M4 Mac); no Hat Samples on its pages
 - Hats after a knob move (fixed 2026-12-30, tr909Metal.md §10: they fell silent until new renders were ready): try turning Decay and Tune while a pattern plays
