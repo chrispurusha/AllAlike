@@ -184,7 +184,7 @@ randomizer that can be limited to chosen drums.
 ### [909Alike](909Alike/) - inspired by the Roland TR-909
 
 **In the code:** bass drum, snare, toms, rim shot and hand clap simulated; the hats', crash's and ride's analogue
-stages playing sample memories you supply (none is in the repo); per-voice level, pan, Gain and outputs; Accent; the
+stages playing sounds the plug-in generates (the default), or sample memories you supply (none is in the repo); per-voice level, pan, Gain and outputs; Accent; the
 same sequencer and randomizer as 808Alike.
 
 What each one is missing, and what needs more work: [Docs/feature-status.md](Docs/feature-status.md).

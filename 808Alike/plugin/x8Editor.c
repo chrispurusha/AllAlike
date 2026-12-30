@@ -34,14 +34,16 @@
 #include "x8FrontPanel.h"
 
 #if defined (_WIN32)
-#define FONT_PATH    alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#define FONT_PATH      alike_font_path()      // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #elif defined (__linux__)
-#define FONT_PATH    alike_font_path()        // tools/linux/alikeLinux.c: Arial, or Liberation Sans
+#define FONT_PATH      alike_font_path()      // tools/linux/alikeLinux.c: Arial, or Liberation Sans
 #else
-#define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH      "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
-#define TAB_Y        (58.0)
-#define PAGE_Y       (90.0)
+#define TAB_Y          (58.0)
+#define PAGE_Y         (90.0)
+#define METER_H        (220.0)     // GLOBAL's, under each drum's MAIN/OWN
+#define GLOBAL_PAGE    (4)
 #define COUNT(a)           ((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 #define KNOB(id, label)    {id, label, eSynthLibControlDial, 255, 0.0, 1.0, "%.0f", NULL, {0, 0, 0}}
@@ -269,6 +271,10 @@ static void draw_levels(void * user) {   // x8Plugin.md §5
     sllv_draw(x8_levels(user), "808Alike", X8_CANVAS_W);
     slpb_draw(user);
 
+    if (synthlib_panel_ui_page() == GLOBAL_PAGE) {   // OUTPUTS' card, made deep enough for the meters
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 85.0}, {651.0, METER_H + 78.0}}, NULL, (tRgb)RGB_WHITE);
+    }
+
     if (synthlib_panel_ui_page() == 1) {   // SEQ: under the grid
         synthlib_panel_ui_draw_card((tRectangle){{16.0, 222.0}, {X8_CANVAS_W - 32.0, 480.0}}, NULL, (tRgb)RGB_WHITE);
     }
@@ -340,7 +346,7 @@ static bool drag_grid(void * user, double x, double y, char * path, size_t len) 
 
 static void draw_beside(void * user, uint32_t paramId, tRectangle column) {   // a voice's meters under its MAIN/OWN
     if ((paramId >= kBdOut) && (paramId <= kCbOut)) {
-        sllv_pair_draw(x8_own_levels(user, (int)(paramId - kBdOut)), (tRectangle){{column.coord.x, column.coord.y + 46.0}, {column.size.w - 6.0, 28.0}});
+        sllv_pair_draw(x8_own_levels(user, (int)(paramId - kBdOut)), (tRectangle){{column.coord.x, column.coord.y + 50.0}, {column.size.w - 6.0, METER_H}});
     }
 }
 

@@ -118,6 +118,7 @@ enum {   // new ones at the end: a saved project names them by number
     kRdGain,
     kAntiAlias,           // notes §12: GLOBAL's
     kTails,               // notes §14: GLOBAL's
+    kHatSamples,          // notes §5: GLOBAL's
     kParamCount
 };
 

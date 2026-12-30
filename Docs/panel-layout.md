@@ -119,7 +119,7 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 | PpgAlike | Anti-alias, Headroom, Tails, Smooth Scan | - |
 | 101Alike | Headroom, Osc Reset, Tails, Effects | - |
 | 303Alike | Headroom, Tails, Smooth, Effects | - |
-| 808Alike, 909Alike | Anti-alias, Headroom, Tails, Sample Sets | - |
+| 808Alike, 909Alike | Anti-alias, Headroom, Tails, Sample Sets; 909Alike also Hat Samples | - |
 | ModAlike | Anti-alias, Maths, Rate, Stage (an effect) | - |
 
 VoyAlike's Headroom starts at -12 DB, the others' at -6.

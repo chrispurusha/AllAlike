@@ -37,14 +37,16 @@
 #include "x9Engine.h"
 
 #if defined (_WIN32)
-#define FONT_PATH    alike_font_path()        // tools/windows/alikeWin.c: Arial from the Windows fonts folder
+#define FONT_PATH      alike_font_path()      // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #elif defined (__linux__)
-#define FONT_PATH    alike_font_path()        // tools/linux/alikeLinux.c: Arial, or Liberation Sans
+#define FONT_PATH      alike_font_path()      // tools/linux/alikeLinux.c: Arial, or Liberation Sans
 #else
-#define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
+#define FONT_PATH      "/System/Library/Fonts/Supplemental/Arial.ttf"
 #endif
-#define TAB_Y        (58.0)
-#define PAGE_Y       (90.0)
+#define TAB_Y          (58.0)
+#define PAGE_Y         (90.0)
+#define METER_H        (220.0)     // GLOBAL's, under each drum's MAIN/OWN
+#define GLOBAL_PAGE    (4)
 #define COUNT(a)           ((uint32_t)(sizeof(a) / sizeof((a)[0])))
 
 #define KNOB(id, label)    {id, label, eSynthLibControlDial, 255, 0.0, 1.0, "%.0f", NULL, {0, 0, 0}}
@@ -75,11 +77,13 @@ static const tSynthLibControl kOutputs[]             = { // notes §3
 
 static const char *const      kHeadroomNames[]       = {"-30 DB", "-24 DB", "-18 DB", "-12 DB", "-9 DB", "-6 DB", "-3 DB", "0 DB"};
 static const char *const      kSetNames[]            = {"Off", "On"};
+static const char *           gHatNames[]            = {"YOURS", "GENERATED"};   // the first by draw_top(): there may be none of yours
 static const tSynthLibControl kGlobal[]              = {
     {kAntiAlias,  "Anti-alias",  eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §12
     {kHeadroom,   "Headroom",    eSynthLibControlDial,   7, 0.0, 1.0, NULL, kHeadroomNames, {0, 0, 0}},
     {kTails,      "Tails",       eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §14
     {kSampleSets, "Sample Sets", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, kSetNames,      {0, 0, 0}},   // notes §4
+    {kHatSamples, "Hat Samples", eSynthLibControlChoice, 1, 0.0, 1.0, NULL, gHatNames,      {0, 0, 0}},   // notes §5
 };
 
 #define COLOUR_DRUM      {0.92, 0.55, 0.25}
@@ -167,24 +171,35 @@ static tRgb panel_colour(uint32_t paramId, tRgb colour) {   // notes §1: the ex
                                                                                                                              : colour;
 }
 
-static void draw_top(void * user) {   // notes §5, §6: the meters, the preset bar; what has no samples is silent
+static void draw_top(void * user) {   // notes §5, §6: the meters, the preset bar; which hats and cymbals are stand-ins
     sllv_draw(x9_levels(user), "909Alike", X9_CANVAS_W);
     slpb_draw(user);
+
+    if (synthlib_panel_ui_page() == GLOBAL_PAGE) {   // OUTPUTS' card, made deep enough for the meters
+        synthlib_panel_ui_draw_card((tRectangle){{16.0, 85.0}, {651.0, METER_H + 78.0}}, NULL, (tRgb)RGB_WHITE);
+    }
 
     if (synthlib_panel_ui_page() == 1) {   // SEQ: under the grid
         synthlib_panel_ui_draw_card((tRectangle){{16.0, 222.0}, {X9_CANVAS_W - 32.0, 480.0}}, NULL, (tRgb)RGB_WHITE);
     }
+    int yours = x9_rom_yours();
 
-    if (!x9_rom_found()) {
-        set_rgb_colour((tRgb){0.85, 0.6, 0.15});
-        render_text(mainArea, (tRectangle){{820.0, 34.0}, {0.0, 13.0}}, "Hats or cymbals without samples");
-        render_text(mainArea, (tRectangle){{820.0, 52.0}, {0.0, 13.0}}, "are silent. See Help > Hat and Cymbal Samples.");
+    gHatNames[0] = (yours > 0) ? "YOURS" : "GENERATED";
+
+    if (synthlib_plugin_param_value(user, kHatSamples) > 0.5) {
+        yours = 0;
+    }
+
+    if (yours < 4) {
+        set_rgb_colour((tRgb){0.45, 0.6, 0.8});
+        render_text(mainArea, (tRectangle){{820.0, 34.0}, {0.0, 13.0}}, (yours == 0) ? "Hats and cymbals: generated sounds." : "Some hats or cymbals: generated sounds.");
+        render_text(mainArea, (tRectangle){{820.0, 52.0}, {0.0, 13.0}}, (x9_rom_yours() == 4) ? "Yours: GLOBAL > Hat Samples." : "Yours: Help > Hat and Cymbal Samples.");
     }
 }
 
 static void draw_beside(void * user, uint32_t paramId, tRectangle column) {   // a voice's meters under its MAIN/OWN
     if ((paramId >= kBdOut) && (paramId <= kRdOut)) {
-        sllv_pair_draw(x9_own_levels(user, (int)(paramId - kBdOut)), (tRectangle){{column.coord.x, column.coord.y + 46.0}, {column.size.w - 6.0, 28.0}});
+        sllv_pair_draw(x9_own_levels(user, (int)(paramId - kBdOut)), (tRectangle){{column.coord.x, column.coord.y + 50.0}, {column.size.w - 6.0, METER_H}});
     }
 }
 
@@ -351,7 +366,8 @@ static void action_rom_help(int index) {   // notes §5
     (void)x9_sample_folder(folder, sizeof(folder));
     snprintf(text, sizeof(text),
              "The TR-909's hats, crash and ride play 6-bit samples through their own converters, envelopes and "
-             "filters. 909Alike does not include the samples: they are not ours to give. Put your own in\n\n"
+             "filters. 909Alike does not include the machine's samples: they are not ours to give. In their place it plays "
+             "sounds generated by the plug-in, made to sound close to them; they are not recordings of a TR-909. To play your own, put them in\n\n"
              "    %s\n\n"
              "Audio files: a WAV or AIFF for each drum, named for it: Closed Hat.wav, Open Hat.wav, Crash.wav, "
              "Ride.wav (or CH, OH, CR, RD). Any sample rate, 8 to 32 bits, mono or stereo. Each is turned into the "
@@ -361,7 +377,8 @@ static void action_rom_help(int index) {   // notes §5
              "Dumps of the machine's ROMs: the three 32 KB files hn61256p__c43.ic69 (hats), hn61256p__c42.ic62 (crash) "
              "and hn61256p__c44.ic54 (ride), or any 32 KB file whose name holds c43, c42 or c44.\n\n"
              "A drum's audio file is used before a dump. The files are read when the host first loads 909Alike: "
-             "restart it after a change. A drum with neither is silent, and the panel says so.",
+             "restart it after a change. A drum with neither plays its generated sound, and the panel says so. "
+             "GLOBAL's Hat Samples plays the generated sounds in place of yours, to compare.",
              folder);
     show_alert("Hat and Cymbal Samples", text);
 }

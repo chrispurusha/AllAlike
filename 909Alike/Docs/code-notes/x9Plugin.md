@@ -27,14 +27,20 @@ GLOBAL's Sample Sets, On by default, switches x9Engine.md §3 on; Help > The Pan
 
 ## 5. The samples notice
 
-While any hat or cymbal has no samples (x9Engine.md §5) the panel says so in amber right of the preset bar, and Help >
-Hat and Cymbal Samples says where the user's own files go.
+While any hat or cymbal has none of the user's samples (x9Engine.md §5) the panel says in blue, right of the preset bar, that they are
+generated (the owner, 2026-12-30: it must be clear), and Help > Hat and Cymbal Samples says where the user's own files go.
+
+**Hat Samples** (`kHatSamples`, GLOBAL, 2026-12-30, the owner's wish): YOURS, the default, plays the user's where there are any; GENERATED plays
+ours in all four, to compare. The notice shows for that
+too, and with none of the user's the button reads GENERATED either way. Saved with the project, not in a kit. Not on the MPC's pages, whose GLOBAL page is full.
 
 ## 6. Meters
 
 SynthLib's levels (`sllv_*`): the main output's meters, scope and CLIP lamp top right, written after Volume and
 Headroom; and, on GLOBAL, a pair of meters under each drum's MAIN/OWN, from x9Engine.md §7 scaled by the same gain. The
 ROM notice (§5) moved right of the preset bar to make room.
+
+Those pairs are 220 points tall since 2026-12-30 (28 before; owner): `draw_top()` draws a deeper card behind the OUTPUTS section's.
 
 ## 7. Presets
 

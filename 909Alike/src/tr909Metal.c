@@ -413,7 +413,13 @@ double tr909metal_step(tTr909Metal * m) {
 void tr909metal_stop(tTr909Metal * m) {   // notes §10
     m->running = false;
     m->awake   = false;
-    m->out     = 0.0;
+    m->carry   = 0.0;
+
+    for (int i = 0; i < 2; i++) {   // nothing left in the filters for the next hit
+        m->sk[i].s1 = m->sk[i].s2 = 0.0;
+    }
+
+    m->hp.x1   = m->hp.y1 = m->jack.x1 = m->jack.y1 = 0.0;
 }
 
 bool tr909metal_awake(const tTr909Metal * m) {

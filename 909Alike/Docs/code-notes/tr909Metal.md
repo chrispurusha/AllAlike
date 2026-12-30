@@ -156,7 +156,9 @@ Every knob at half travel and a normal hit unless said.
 ## 10. Stopping (2026-12-21)
 
 `tr909metal_stop()` silences a circuit at once: RUN low, asleep, the jack at 0. It stands for a new hit on the hats
-played some other way (a render made ahead), whose counter restart would have cut the ringing hat as quickly.
+played some other way (a render made ahead), whose counter restart would have cut the ringing hat as quickly. It leaves the output's gain
+alone and the filters empty. Until 2026-12-30 it set that gain to 0, which nothing but `tr909metal_init()` puts back: once a hat had
+played from a sample set, the circuit's own hats were silent, so moving a hat's knob dropped them until new renders were made.
 
 ## 11. Decay (2026-12-21)
 

@@ -32,6 +32,8 @@ SynthLib's levels (`sllv_*`): the main output's meters, scope and CLIP lamp top 
 Headroom; and, on GLOBAL, a pair of meters under each drum's MAIN/OWN, from x8Engine.md §5 scaled by the same gain, so
 a drum shows the same whichever way it goes.
 
+Those pairs are 220 points tall since 2026-12-30 (28 before; owner): `draw_levels()` draws a deeper card behind the OUTPUTS section's.
+
 ## 6. Help
 
 Help has The Panel; Gain, Circuit, Presets, Meters; The Sequencer, Editing a Pattern, The Randomizer and About. The three

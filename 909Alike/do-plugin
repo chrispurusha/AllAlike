@@ -17,6 +17,7 @@ SOURCES=(
     "$HERE/src/tr909Snare.c"
     "$HERE/src/tr909Tom.c"
     "$HERE/plugin/x9Engine.c"
+    "$HERE/plugin/x9Metal.c"
     "$HERE/plugin/x9Plugin.c"
     "$HERE/plugin/x9Editor.c"
     "$HERE/plugin/x9FrontPanel.c"

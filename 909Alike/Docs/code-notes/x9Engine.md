@@ -43,8 +43,8 @@ same time so their product never swells between the two kits. A silent voice tak
 
 ## 5. The hats' and cymbals' samples
 
-The hats and cymbals read 6-bit codes from three 32 KB mask ROMs (tr909Metal.md §3), which do not ship. Once a process,
-the first instance looks in the user's folder (`x9_sample_folder()`: Application Support/909Alike/Samples, on Windows
+The hats and cymbals read 6-bit codes from three 32 KB mask ROMs (tr909Metal.md §3), which do not ship. A drum
+whose samples the user has not given plays a stand-in of ours (§5b). Once a process, the first instance looks in the user's folder (`x9_sample_folder()`: Application Support/909Alike/Samples, on Windows
 under `%APPDATA%`):
 
 - Dumps: `hn61256p__c43.ic69` (hats), `hn61256p__c42.ic62` (crash) and `hn61256p__c44.ic54` (ride), then any 32 KB file
@@ -60,13 +60,19 @@ whole range, codes 1 to 63 about 32. It fills the drum's place as p.5's table ha
 is followed by code 32. From there it is the machine's sample: the envelope, VCA and filters shape it, and either hat
 cuts the other. Checked with sines of 800 to 1500 Hz at 22.05, 44.1, 48 and 96 kHz: each within 1 Hz of its file.
 
-A drum with neither is silent, and the panel says so (x9Plugin.md §5).
+A drum with neither plays our stand-in, and the panel says so (x9Plugin.md §5).
 
 ### 5a. On the Akais
 
 The folder is `AllAlike Samples/909Alike` at the top of the drive the plug-in is on. There is no panel to say so, so the
 first instance makes it, with a read-me naming the files (2026-12-27; as OneShot does). `./mpc-install <address> samples`
 copies this Mac's own there. The files are read once a process: the machine has to be switched off and on.
+
+### 5b. Stand-ins (2026-12-30)
+
+`x9Metal.c` (its notes) fills `gOurs`, the same three memories with all four drums ours, and `gRom` starts as a copy of it before the user's
+files go over it. `x9_stand_ins()` points the circuits at one or the other, so the two can be compared; it is in the four drums' settings rows, so
+their sample sets are made again. The change is at once, in a ringing hit too.
 
 ## 6. Tune, Decay and the CIRCUIT parts (2026-12-21)
 

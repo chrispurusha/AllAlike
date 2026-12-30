@@ -85,6 +85,7 @@ static const tSynthLibParam gParams[kParamCount] = {
     DIAL(kRdGain,        "RD Gain",        "Gain",                          128),
     LIST(kAntiAlias,     "Anti-alias",     "AA",                               1,                         1),
     LIST(kTails,         "Tails",          "Tails",                            1,                         0),
+    LIST(kHatSamples,    "Hat Samples",    "Hats",                             1,                         0),
 };
 
 _Static_assert(kRdGain - kBdGain == X9_VOICES - 1, "a Gain per voice");
@@ -500,6 +501,7 @@ static void x9_process(void * inst, const float *const * in, uint32_t numIn, flo
     x9_accent(&s->engine, value(s, kAccent));
     x9_sample_sets(&s->engine, list_value(s, kSampleSets) == 1);
     x9_antialias(&s->engine, list_value(s, kAntiAlias) == 1);
+    x9_stand_ins(&s->engine, list_value(s, kHatSamples) == 1);
     recall_program(s);
     circuit_block(s);
     sequencer_block(s, transport, frames);
@@ -682,6 +684,11 @@ static bool x9_param_text(const tSynthLibPluginDesc * desc, void * inst, uint32_
 
     if ((id == kSampleSets) || (id == kAntiAlias) || (id == kTails) || (id == kSeqSync) || ((id >= kMute0) && (id < kSolo0 + X9_TRACKS))) {
         snprintf(out, len, "%s", (n >= 0.5) ? "On" : "Off");
+        return true;
+    }
+
+    if (id == kHatSamples) {
+        snprintf(out, len, "%s", (n >= 0.5) ? "Generated" : "Yours");
         return true;
     }
 

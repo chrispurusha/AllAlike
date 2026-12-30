@@ -54,6 +54,7 @@ typedef struct {
     tFxRamp         gainL[X9_VOICES], gainR[X9_VOICES]; // notes §4
     int             glide;                              // samples
     bool            plain;                              // notes §8: Anti-alias off
+    bool            standIns;                           // notes §5b: the hats and cymbals play ours, whatever the user has
     uint16_t        own;                                // voices sent to their own outputs
     struct {
         uint32_t offset;
@@ -68,10 +69,10 @@ typedef struct {
     float              retrigFade;
 } tX9Engine;
 
-bool x9_rom_load(void);                                                   // notes §5: the hats' and cymbals' samples, once a process; true if all four have them
+void x9_rom_load(void);                                                   // notes §5: the hats' and cymbals' samples, once a process
 bool x9_sample_folder(char * out, size_t size);                           // where the user puts them
 int x9_file_drum(const char * name);                                      // notes §5: which of the four a file is for, 0..3, or -1
-bool x9_rom_found(void);
+int x9_rom_yours(void);                                                   // how many of the four play the user's own
 bool x9_init(tX9Engine * e, double hostRate);                             // not on the audio thread
 bool x9_set_rate(tX9Engine * e, double hostRate);                         // nor this
 void x9_free(tX9Engine * e);
@@ -81,6 +82,7 @@ void x9_mix(tX9Engine * e, int voice, double gain, double pan, bool own); // pan
 void x9_accent(tX9Engine * e, double accent);
 void x9_gain(tX9Engine * e, int voice, int gain);                         // notes §8: the panel's 0..255, 128 unity
 void x9_sample_sets(tX9Engine * e, bool on);
+void x9_stand_ins(tX9Engine * e, bool on);                                // notes §5b
 void x9_antialias(tX9Engine * e, bool on);                                // notes §8
 void x9_tune(tX9Engine * e, int voice, double ratio);                     // notes §6: the speed a voice runs at
 void x9_decay(tX9Engine * e, int voice, double factor);                   // the cymbals'
