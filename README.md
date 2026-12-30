@@ -4,16 +4,18 @@ Synthesizers and drum machines inspired by hardware instruments, a sample player
 for macOS, Windows and (experimentally) Linux, and as applications for macOS, each built on [SynthLib](https://github.com/chrispurusha/SynthLib). Out of beta since 1.1.1
 (2026-12-21).
 
-**The easiest way to install them is with [ChrisPurushaInstaller](https://github.com/chrispurusha/ChrisPurushaInstaller)**, for macOS and Windows. That also keeps them up to date, and can remove them.
-Every download, the Linux and MPC versions included, is on the [releases page](https://github.com/chrispurusha/AllAlike/releases).
+**The easiest way to install them is with [ChrisPurushaInstaller](https://github.com/chrispurusha/ChrisPurushaInstaller)**, which also keeps them up to date and can remove them.
+Or download them from the [releases page](https://github.com/chrispurusha/AllAlike/releases), the versions for the Akai MPC and Force included, and follow the "Read Me First.txt" inside.
+
+They are free and open source. Donations are gratefully received: see [Support](#support).
 
 An independent project, not affiliated with or endorsed by any instrument maker: see [Trademarks](#trademarks).
 
 https://github.com/user-attachments/assets/82beaedd-7a6f-4680-86fb-89b363bad22c
 
-Eleven of them, each playing on its own from its Init sound. Not all of them are finished, and there are more on the way.
+Twelve of them, and four more simulated as circuits. Not all of them are finished, and there are more on the way.
 
-**This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
+**This page describes the code in this repository as it stands, which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
 
 ## What gets released here
@@ -187,44 +189,28 @@ same sequencer and randomizer as 808Alike.
 
 What each one is missing, and what needs more work: [Docs/feature-status.md](Docs/feature-status.md).
 
+## Updating from an older version
+
+**Sn2Alike 1.0.9 or earlier:** its parameters have moved, so load the preset again in each project. What to expect from each plug-in is in
+[Docs/release-expectations.txt](Docs/release-expectations.txt). On Linux the synths keep their presets and settings in `~/.config/<plug-in>`.
+
 ## Building
 
-SynthLib sits beside this repo:
-
-```
-git clone --recurse-submodules https://github.com/chrispurusha/SynthLib.git
-git clone https://github.com/chrispurusha/AllAlike.git
-cd AllAlike/Pulse2Alike && ./do-plugin
-```
-
-Each plug-in builds and releases on its own, from its own folder. See
-[SynthLib's build notes](https://github.com/chrispurusha/SynthLib/blob/main/Docs/build.md) for what it needs.
-
-Windows and Linux VST3s are cross-built on the Mac: `tools/do-windows-plugin all` (llvm-mingw), and
-`../SynthLib/tools/do-linux-plugin Pulse2Alike` (zig), which takes any of the folders here.
-
-## Releases
-
-Every plug-in carries AllAlike's own version, from the `VERSION` file here: a build (`./do-plugin`, `./do-plugins`,
-the Windows scripts) reads it unless a version is given. Change it there, once, for a new version.
-
-`./do-release` builds every plug-in into one `.dmg`, `AllAlike-<version>.dmg`, then the same for Windows into one `AllAlike-<version>-windows.zip` (an `x64` and an `arm64` folder of VST3s; `./do-release-windows` alone builds just that), then for Linux into one
-`AllAlike-<version>-linux.tar.gz` (VST3s, each bundle holding x86_64 and aarch64; `./do-release-linux` alone builds just
-that, `ALLALIKE_RELEASE_SKIP_LINUX=1` leaves it out), and last the plug-ins the Akai MPC and Force can run into one
-`AllAlike-<version>-mpc.zip` (`./do-release-mpc`, `ALLALIKE_RELEASE_SKIP_MPC=1`; [Docs/mpc.md](Docs/mpc.md)), tagged `V<version>`, with the same arguments. The Linux synths keep
-their presets and settings in `~/.config/<plug-in>`.
-
-**Updating Sn2Alike from 1.0.9 or earlier:** its parameters have moved, so load the preset again in each project. This and what
-to expect from each plug-in: [Docs/release-expectations.txt](Docs/release-expectations.txt), which every `Read Me First.txt`
-includes - edit it for each release.
-
-GPLv3. See [LICENSE](LICENSE).
+See [Docs/build.md](Docs/build.md). They are built on a Mac, with [SynthLib](https://github.com/chrispurusha/SynthLib) checked out beside this folder.
 
 ## Support
 
 If this is useful to you, you can [buy me a coffee](https://www.buymeacoffee.com/chrispurusha).
 
+## Licence
+
+GPL v3 or later: [LICENSE](LICENSE).
+
 ## Trademarks
 
 The makers' and instruments' names used here are trademarks of their owners. They only say which instrument inspired
 each plug-in. This project is independent: it is not affiliated with, sponsored by or endorsed by any of them.
+
+## Working with LLMs
+
+Development uses LLM assistance as a tool for research, coding, debugging and experimentation.
