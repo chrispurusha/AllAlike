@@ -16,6 +16,11 @@ Eleven of them, each playing on its own from its Init sound. Not all of them are
 **This page describes the code in this repository as it stands (2026-12-22), which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
 
+## What gets released here
+
+My aim is to only release plug-ins inspired by synthesizers and effects where the hardware is no longer in production or
+currently being sold.
+
 ## Applications
 
 Every instrument is also a Mac application, to play without a DAW. For the seven modelled on an instrument you may own, it has a
