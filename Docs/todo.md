@@ -15,6 +15,10 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Level meters on the pages: not started
 - Transition assist (owner 2026-12-22): help building the last bars of a 16-bar phrase - kick and bass cuts, filter and echo throws, risers, a drop back on the one - after the way the owner's reference albums do it
 
+## 64-bit audio (owner, 2026-12-31)
+
+- Every plug-in: check its audio path for 32-bit floats and move it to 64-bit where the sound is carried or fed back (filters, delays' feedback, reverbs, mix buses, saturation); samples in memory can stay 32-bit. Measure the cost before and after; the Akai builds keep 32-bit where it costs too much
+
 ## The top of the panel (proposed 2026-12-23, owner to decide)
 
 - Pads: a row of one pad a drum under the tabs, shared through SynthLib - the name strip picks the drum, the face strikes it (harder further down) and lights whenever it is hit; for 808Alike and 909Alike
