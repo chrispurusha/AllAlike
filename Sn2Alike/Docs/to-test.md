@@ -62,3 +62,4 @@ Finished work not yet checked against the instrument.
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear
 - Key to Pitch (2026-12-23): PITCH page and the front panel's oscillator menus; programs that store less than 127 now play other pitches away from middle C
+- Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).

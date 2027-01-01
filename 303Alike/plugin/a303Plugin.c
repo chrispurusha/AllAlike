@@ -39,6 +39,7 @@
 #include "synthlibUpdate.h"
 #include "synthlibKeyRing.h"
 #include "a303FrontPanel.h"
+#include "a303Help.h"
 #include "a303Menu.h"
 #include "a303Params.h"
 #include "monoSeq.h"
@@ -203,6 +204,7 @@ typedef struct {
     int              tailNote;  // the key its note waits for, -1 none
     tTb303Circuit    rest;      // as the circuit starts
     uint8_t          noteNow;
+    bool             hostPlays; // for synthlib_transport_stopped()
 } t303;
 
 static double plain(const t303 * s, int id) {
@@ -842,7 +844,7 @@ static bool asleep(const t303 * s, const tLine * v) {   // notes §19: nothing l
 
 static void a303_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
-    t303 *             s      = (t303 *)inst;
+    t303 *             s = (t303 *)inst;
     int                ev = 0, sv = 0;
     const tMseqEvent * seq;
 
@@ -860,11 +862,17 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
     recall_program(s);
     panel_keys(s);
     read_knobs(s, s->v->unheard ? 0u : frames);
+
+    if (synthlib_transport_stopped(&s->hostPlays, transport)) {   // notes §6: nothing is held after a stop
+        while (s->heldCount > 0) {
+            key_off(s, s->held[s->heldCount - 1]);
+        }
+    }
     run_sequencer(s, frames, transport);
     seq          = s->sp.seq.ev;
-    float              target = OUT_SCALE * a_law(norm(s, kVolume)) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
-    bool               fx     = (norm(s, kEffects) >= 0.5);
-    uint32_t           start  = 0u;   // notes §15: the first sample of the chunk the effects have not yet had
+    float    target = OUT_SCALE * a_law(norm(s, kVolume)) * synthlib_headroom_gain(synthlib_headroom_step(norm(s, kHeadroom)));
+    bool     fx     = (norm(s, kEffects) >= 0.5);
+    uint32_t start  = 0u;             // notes §15: the first sample of the chunk the effects have not yet had
 
     if (fx != s->fxNow) {   // notes §15: the drive's latency comes and goes with the switch
         s->fxNow = fx;
@@ -1445,6 +1453,8 @@ static const tSynthLibPanelUi gPanelUi = {
     .tick         = a303_update_tick,
     .front        = &gA303FrontPanel,
     .frontPage    = A303_FRONT_PAGE,
+    .help         = kA303Help,
+    .helpCount    = sizeof(kA303Help) / sizeof(kA303Help[0]),
     .hooks        = {
         .units          = a303_panel_units,
         .drawBefore     = draw_before,

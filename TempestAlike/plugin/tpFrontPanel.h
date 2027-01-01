@@ -33,6 +33,7 @@ typedef struct {
 
 extern const tSynthLibFrontPanel gTpFrontPanel;
 
+
 void tp_front_panel_init(const tTpFrontHost * host);
 
 #endif // TP_FRONT_PANEL_H

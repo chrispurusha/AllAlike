@@ -767,6 +767,8 @@ static void ma_set_state(void * inst, const void * data, size_t len) {
 #define MA_CANVAS_H    (320.0)   // the title and two rows of controls
 
 #ifndef SYNTHLIB_NO_EDITOR   // the MPC has its own screen
+#include "maHelp.h"
+
 #if defined (_WIN32)
 #define FONT_PATH    alike_font_path()       // tools/windows/alikeWin.c: Arial from the Windows fonts folder
 #elif defined (__linux__)
@@ -788,6 +790,8 @@ static const tSynthLibPanelUi    gPanelUi = {
     .paramCount   = kParamCount,
     .menuBar      = gMaMenuBar,
     .tick         = ma_update_tick,
+    .help         = kMaHelp,
+    .helpCount    = COUNT(kMaHelp),
     .hooks        = {.units = ma_panel_units},
 };
 
@@ -799,7 +803,7 @@ static void ma_panel_init(void) {
     }
 }
 
-static const tSynthLibPanel      gPanel   = {
+static const tSynthLibPanel      gPanel = {
     .canvasWidth  = MA_CANVAS_W,
     .init         = ma_panel_init,
     .sync         = synthlib_panel_ui_sync,

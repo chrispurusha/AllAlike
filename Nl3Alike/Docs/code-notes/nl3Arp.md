@@ -92,6 +92,8 @@ grid is the host's beat while it plays, and runs on at its tempo while it is sto
 clock does. Letting go of the last key ends the note playing and the arpeggio. Run switched off ends the note playing
 and forgets the keys.
 
+The host's Stop (2027-01-01) ends the arpeggio and forgets every key, KB Hold's included (SynthLib synthlibPlugin.h §32).
+
 ## 6. The Mask
 In Mask or Sub+Mask the step whose bit (the count mod the length) is off does nothing at all: no new note, and the one
 before it is not ended - it ties over, sounding two steps (measured with full sustain: E held 600 ms at 300 ms
@@ -108,3 +110,18 @@ waits for the grid; and prints the step at Rate 0, 64 and 127. All pass.
 The instrument clears a program's Keyboard Sync bit when it loads one, so there it does nothing; its Master Clock has a
 Clock Key Sync of its own. Here KB Sync does what that does: the first key after all were up starts the clock again, for
 the arpeggiator with Clock on and for LFOs on the clock.
+
+## 9. KB Hold and the pedal (2027-01-01)
+Two things, as on the instrument (manual pp. 20, 104, 114); until now the KB HOLD button was the pedal, and the pedal held the
+arpeggio's notes instead of its keys, so the arpeggio ran into one chord and stopped.
+
+**KB Hold** keeps what is played until a new key: a chord started with no key down takes the held one's place, with the
+arpeggiator or without. Switched off, it lets go of the keys no finger is on. It is a parameter of its own (`kNl3ParamKbHold`),
+not part of a program.
+
+**The pedal** (controller 64) holds the voices, as on a piano. With the arpeggiator running it keeps the keys instead, and a
+new key joins them.
+
+The plug-in keeps the keys (`keyDown`: a finger is on it; `keyHeld`: it sounds, or is kept) and the arpeggiator hears only
+`keyHeld`. Run switched on takes over the keys held; Run switched off with either on leaves them sounding as a chord (manual
+p. 104). Panic, and the host switching the plug-in off, forget them all.

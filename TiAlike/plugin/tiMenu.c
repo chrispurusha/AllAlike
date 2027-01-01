@@ -110,7 +110,7 @@ static void action_help_panel(int index) {
                "The tabs along the top choose a page: OSC, TABLES, FILTER, AMP, ENV, LFO, the matrix (MOD 1-3, MOD 4-6), "
                "DRIVE, MOD FX, EFFECTS, ARP, PANEL and GLOBAL. Each page is the instrument's own controls, grouped as on the Virus TI.\n\n"
                "Dials: drag to turn, with Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
-               "pointer round the dial, Vertical and Horizontal count how far it moves; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "pointer round the dial, Vertical and Horizontal count how far it moves; Shaded Look + Skirts puts a ribbed skirt round the dials.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Lists (a wave, a filter mode, a matrix source) open a menu of their values on a click.\n\n"

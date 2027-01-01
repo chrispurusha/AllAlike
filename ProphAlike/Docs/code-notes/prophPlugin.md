@@ -129,6 +129,9 @@ Switching the arpeggiator off ends its notes; the keys still held do not then so
 monophonic, and as Pulse2Alike's (owner, 2026-12-16): above that it is off whatever its switch says, and the keys play
 the voices as usual. Its notes then go through the mono voice, so a legato step runs into the next on the one voice, as on the instrument.
 
+The host's Stop (2027-01-01) ends the arpeggio and forgets every key, Latch's included (SynthLib synthlibPlugin.h §32). Keys
+played while the host is stopped arpeggiate as before.
+
 ## §24a The effects' modulation (2026-12-16)
 Every Effect Balance (Distortion, Wah, Chorus, Delay, Reverb) has a source and an intensity, and so has the Chorus
 Depth. Measured at three sources, intensities and settings: `balance' = b + f(i) x 100 x

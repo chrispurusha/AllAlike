@@ -155,8 +155,9 @@ typedef struct {
     _Atomic uint64_t       blocks;   // audio blocks begun, so a retired table is freed only once none can read it
     char                   userName[2][64];
     char                   userPath[2][1024];
-    tSynthLibCtlPoints     ctl;     // notes §16: this block's controllers, each at its frame
-    tSynthLibCcInState     ccState; // notes §24
+    tSynthLibCtlPoints     ctl;       // notes §16: this block's controllers, each at its frame
+    tSynthLibCcInState     ccState;   // notes §24
+    bool                   hostPlays; // for synthlib_transport_stopped()
 } tTiPlugin;
 
 static void tap_dry(void * user, const float * left, const float * right, uint32_t frames);
@@ -773,6 +774,10 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     if ((transport != NULL) && transport->tempoValid) {
         ti_voices_set_tempo(&t->voices, transport->tempo);
+    }
+
+    if (synthlib_transport_stopped(&t->hostPlays, transport)) {   // tiArp notes §1
+        t->voices.arpStop = true;
     }
     ti_voices_set_transport(&t->voices, (transport != NULL) && transport->playing && transport->musicTimeValid,
                             (transport != NULL) ? transport->projectTimeMusic : 0.0);

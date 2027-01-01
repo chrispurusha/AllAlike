@@ -30,9 +30,11 @@
 #include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "z1Hardware.h"
+#include "z1Help.h"
 #include "z1Params.h"
 
 #include "synthlibUpdate.h"
+#include "tooltip.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -175,6 +177,7 @@ static void draw_pad(void) {
     render_line(mainArea, (tCoord){PAD_X, dot.y}, (tCoord){PAD_X + PAD_W, dot.y}, 1.0);
     set_rgb_colour(gPadHeld ? (tRgb)RGB_WHITE : (tRgb){0.45, 0.65, 0.75});
     render_circle_part(mainArea, dot, PAD_DOT, 16, 0, 16);
+    tooltip_at(kPad, "X-Y Pad\nDrag to play the sound: across does one thing, up and down another, both up to the sound. It springs back unless Hold is on.");
 }
 
 bool z1_draw_pad_press(void * user, double x, double y) {
@@ -237,6 +240,7 @@ static void draw_whole_button(void) {
     if (r != NULL) {
         synthlib_panel_ui_fitted_button(*r, gPanelUi.frontAlone ? "Back to Tabs" : "Whole Panel",
                                         synthlib_button_held(r) ? synthlib_button_held_colour(colour) : colour, (tRgb)RGB_BLACK);
+        tooltip_at(*r, gPanelUi.frontAlone ? "Goes back to the tabs, in the usual window." : "Opens a wide window that shows all of the front panel at once.");
     }
 }
 
@@ -445,6 +449,21 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
     return (paramId < kZ1ParamFirstProgram) || (paramId >= kZ1ParamAftertouch);   // the host's controllers play
 }
 
+// the Pitch EG has two dials of each name
+static const char * tooltip(uint32_t paramId) {
+    switch (paramId) {
+        case kZ1PPitchEGKBDTRKLevel: return "How far this envelope's depth follows the keyboard. Above zero it is shallower on low notes, below zero on high ones.";
+
+        case kZ1PPitchEGKBDTRKTime: return "How far this envelope's speed follows the keyboard. Above zero it is slower on high notes, below zero quicker.";
+
+        case kZ1PPitchEGVelocityControlLevel: return "How far playing harder deepens this envelope. Below zero soft notes have more of it.";
+
+        case kZ1PPitchEGVelocityControlTime: return "How far how hard you play changes this envelope's speed. Above zero soft notes are quicker, below zero hard ones are.";
+
+        default: return NULL;
+    }
+}
+
 static tSynthLibPanelUi gPanelUi = {
     .product     = "Z1Alike",
     .canvasWidth = Z1_CANVAS_W,
@@ -457,8 +476,11 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = z1_env_view_seconds,
     .envLevel    = z1_env_view_level,
     .tick        = tick,
+    .help        = kZ1Help,
+    .helpCount   = sizeof(kZ1Help) / sizeof(kZ1Help[0]),
     .hooks       = {
         .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = key, .warning = warning, .shown = shown, .lit = lit,
+        .tooltip    = tooltip,
     },
 };
 

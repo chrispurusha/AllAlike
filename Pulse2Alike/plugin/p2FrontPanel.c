@@ -630,6 +630,21 @@ static void segments(void * user, uint32_t touched, uint32_t part, const double 
     }
 }
 
+// ---- Tooltips ------------------------------------------------------------------------------------------------
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kRowOsc, kRowOsc, "Oscillators\nGives the six knobs to an oscillator; again for the next one. After Shift: a menu with Init and Random."},
+    {eSynthLibFrontButton, kRowLfo, kRowLfo, "LFOs and Glide\nGives the six knobs to the LFOs and the glide. After Shift: keeps the sound in a place you choose."},
+    {eSynthLibFrontButton, kRowEnv, kRowEnv, "Envelopes\nGives the six knobs to the filter envelope; again for the volume envelope. After Shift: the settings of the whole plug-in."},
+    {eSynthLibFrontButton, kRowArp, kRowArp, "Arpeggiator\nGives the six knobs to the arpeggiator; again for its steps. After Shift: the modulations."},
+    {eSynthLibFrontButton, kRowVcf, kRowVcf, "Filter\nGives the six knobs to the filter. After Shift: the other settings of the sound."},
+    {eSynthLibFrontButton, kRowVca, kRowVca, "Amplifier / Shift\nGives the six knobs to the drive, pan, noise and volume. Again: Shift, for the green legends of the other buttons."},
+    {eSynthLibFrontButton, kPressLeft, kPressLeft, "Left\nGoes to the setting before this one on the display."},
+    {eSynthLibFrontButton, kPressRight, kPressRight, "Right\nGoes to the setting after this one on the display."},
+    {eSynthLibFrontKnob, kSelect, kSelect, "Dial\nGoes through the sounds, or turns the setting shown on the display."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gP2FrontPanel = {
     .x             = PANEL_X,
     .y             = PANEL_Y,
@@ -660,4 +675,6 @@ const tSynthLibFrontPanel gP2FrontPanel = {
     .own           = own,
     .turn          = turn,
     .segments      = segments,
+    .tips          = kTips,
+    .tipCount      = COUNT(kTips),
 };

@@ -59,7 +59,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - Idle when silent: an instrument with no voice sounding and its effects' tails gone skips its render and reports silence, which most hosts never switch off; each engine's tail test differs (delays, reverbs)
 
 ## The look (owner 2026-12-11), every Alike and G2Alike; drawn in SynthLib so all share it
-- Design for alternatives: a new kind of dial, button, meter etc. is added as another drawing beside the old (as Classic / Shaded Look are), never by replacing one
+- Design for alternatives: a new kind of dial, button, meter etc. is added as another drawing beside the old (as the dials with and without skirts are), never by replacing one
 - Buttons: slightly rounded corners, not so round that the text no longer fits; try them without the black rectangle round them
 - Buttons: a 3D look when up; while held down, look pressed (shadows; move the text if that helps)
 - Consistent lighting: one light source for dials, buttons, LEDs and meters; textured window backgrounds, maybe with a choice of colour schemes

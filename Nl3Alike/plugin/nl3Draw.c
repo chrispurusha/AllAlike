@@ -30,6 +30,7 @@
 #include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "nl3Hardware.h"
+#include "nl3Help.h"
 #include "nl3Params.h"
 
 #include "synthlibUpdate.h"
@@ -226,6 +227,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = nl3_env_view_seconds,
     .envLevel    = nl3_env_view_level,
     .tick        = tick,
+    .help        = kNl3Help,
+    .helpCount   = sizeof(kNl3Help) / sizeof(kNl3Help[0]),
     .hooks       = {
         .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning,
     },

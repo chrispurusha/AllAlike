@@ -24,6 +24,7 @@
 #include "synthlibDefs.h"
 #include "synthlibHold.h"
 #include "synthlibPanelUi.h"
+#include "tooltip.h"
 #include "tpDraw.h"
 #include "tpEditor.h"
 #include "tpListPage.h"
@@ -53,16 +54,26 @@ enum {
 static const struct {
     const char * name;
     double       x, w;
-}               kActions[eActions] = {
+}                        kActions[eActions]    = {
     {"REC LIST", 330.0, 72.0}, {"INSERT", 418.0, 62.0}, {"DELETE", 484.0, 62.0}, {"CLEAR", 550.0, 58.0}, {"UNDO", 612.0, 58.0}, {"STOP", 730.0, 58.0}, {"LOOP TO STEP", 792.0, 100.0}, {"REVERT BEAT FX", 1124.0, 126.0}
+};
+static const char *const kActionTips[eActions] = {
+    "REC LIST\nWrites down the beats you choose while it runs, and for how many bars, as a new list. It starts the sequencer if it stands.",
+    "INSERT\nPuts a new step before the one chosen.",
+    "DELETE\nTakes the chosen step out of the list.",
+    "CLEAR\nEmpties this list.",
+    "UNDO\nTakes back the last change to the list. Pressed again, it puts it back.",
+    "STOP\nAt the end of the list the sequencer stops.",
+    "LOOP TO STEP\nAt the end of the list it goes back to the step chosen now, and on from there.",
+    "REVERT BEAT FX\nPuts the WHOLE BEAT knobs back to the middle."
 };
 
 // the process's: what the editor shows
-static int      gList, gStep;
-static tTsqList gKept;
-static int      gKeptList          = -1;
-static void *   gKeptOf;
-static tSlHold  gHold;
+static int               gList, gStep;
+static tTsqList          gKept;
+static int               gKeptList             = -1;
+static void *            gKeptOf;
+static tSlHold           gHold;
 
 static int step_of(uint32_t id) {
     return tp_step(id, synthlib_panel_ui_values());
@@ -148,16 +159,19 @@ void tplp_draw(void * user) {
 
     for (int i = 0; i <= TSQ_LISTS; i++) {
         tpd_button(list_rect(i), (i == 0) ? "OFF" : tpListNames[i], i == step_of(kPlayList), TPD_AMBER);
+        tooltip_at(list_rect(i), (i == 0) ? "OFF\nPlays the beat chosen, not a list." : "PLAY LIST\nPlays the beats in the order of this list, and shows it here.");
     }
 
     for (int i = 0; i < eActions; i++) {
         bool lit = (i == eRecord) ? atomic_load(&s->listRecord) : (i == eStop) ? l.loop < 0 : (i == eLoop) && (l.loop >= 0);
 
         tpd_button(action_rect(i), kActions[i].name, lit, (i == eRecord) ? TPD_RED : TPD_AMBER);
+        tooltip_at(action_rect(i), kActionTips[i]);
     }
 
     for (int i = 0; i < TSQ_BEATS; i++) {
         tpd_button(beat_rect(i), tpBeatNames[i], (gStep < l.count) && (i == l.beat[gStep]), TPD_AMBER);
+        tooltip_at(beat_rect(i), "BEAT\nThe beat the chosen step plays. On the + it adds a step.");
     }
 
     snprintf(text, sizeof(text), "%d", (gStep < l.count) ? l.bars[gStep] : 1);
@@ -165,8 +179,16 @@ void tplp_draw(void * user) {
     tpd_centred(bars_rect(1), text, 12.0, TPD_AMBER);
     tpd_button(bars_rect(2), "+", false, TPD_AMBER);
 
+    for (int i = 0; i < 3; i++) {
+        tooltip_at(bars_rect(i), "BARS\nHow many bars the chosen step lasts.");
+    }
+
     for (int i = 0; i < TSQ_STEPS; i++) {
         draw_step(&l, i, playing);
+
+        if (i <= l.count) {
+            tooltip_at(step_rect(i), (i < l.count) ? "Step\nA beat and how many bars it plays for. Click to choose it." : "Next step\nClick here, then a beat, to add it to the end of the list.");
+        }
     }
 }
 

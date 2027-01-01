@@ -132,6 +132,9 @@ Since 2026-12-20 it plays in Poly as well as Mono - the Z1's arpeggiator is poly
 Keyboard passes the keys it takes to the voices too (`arpPassed` remembers which, so their release follows). With Prog
 Arp on, a program brings its arpeggiator settings, and a saved program carries them (z1Patch notes §20).
 
+The host's Stop (2027-01-01) ends the arpeggio and forgets every key, Latch's included (SynthLib synthlibPlugin.h §32). Keys
+played while the host is stopped arpeggiate as before.
+
 ## §25 Effects Bypass (2026-12-17)
 
 The GLOBAL page's Effects switch sets every program effect's balance to 0 (Distortion, Wah, Chorus/Flanger, Delay,

@@ -469,6 +469,9 @@ The engine notices Arp Active change at the next note or audio block and hands t
 
 A reset (the host stopping the plug-in) forgets the arp's keys and every note.
 
+The host's Stop (2027-01-01) ends the arpeggio and forgets every key, HOLD's included (SynthLib synthlibPlugin.h §32). Keys
+played while the host is stopped arpeggiate as before.
+
 ## 46. The Pulse 2's MIDI channel is remembered
 The channel Link sends on belongs to the rig, not to a project, so it is kept in the plug-in's settings file
 (`synthlibPanelUi`; key `pulse2Channel`, 1-16). Changing the Channel dial saves

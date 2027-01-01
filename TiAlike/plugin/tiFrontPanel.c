@@ -812,6 +812,28 @@ static bool lit(void * user, uint32_t id, const int32_t * group, const double * 
     }
 }
 
+// ---- Tooltips -----------------------------------------------------------------------------------------------
+// The buttons whose legend is missing, or shared by several; tiHelp.h names the rest
+
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kPressSlot, kPressSlot, "Matrix Select\nOpens a modulation slot on the display: what moves, what is moved and how far. Again goes to the next slot."},
+    {eSynthLibFrontButton, kPressDestUp, kPressDestUp, "Destination +\nGoes to the slot's next destination."},
+    {eSynthLibFrontButton, kPressDestDown, kPressDestDown, "Destination -\nGoes back to the slot's previous destination."},
+    {eSynthLibFrontButton, kPressLfo1, kPressLfo1, "LFO 1 Select\nGives the LFO knobs to LFO 1. Again steps through the amounts it has for each setting it moves."},
+    {eSynthLibFrontButton, kPressLfo2, kPressLfo2, "LFO 2 Select\nGives the LFO knobs to LFO 2. Again steps through the amounts it has for each setting it moves."},
+    {eSynthLibFrontButton, kPressLfo3, kPressLfo3, "LFO 3 Select\nGives the LFO knobs to LFO 3 and shows what it moves and how far."},
+    {eSynthLibFrontButton, kPressFxUpper, kPressFxUpper, "Effect Select\nGives the knobs beside it to the next of delay, reverb and the three EQ bands."},
+    {eSynthLibFrontButton, kPressFxLower, kPressFxLower, "Effect Select\nGives the knobs beside it to the next of distortion, character, chorus, phaser and the others."},
+    {eSynthLibFrontButton, kPressTransposeDown, kPressTransposeDown, "Transpose -\nMoves the sound an octave down, two at most."},
+    {eSynthLibFrontButton, kPressTransposeUp, kPressTransposeUp, "Transpose +\nMoves the sound an octave up, two at most."},
+    {eSynthLibFrontButton, kPressLeft, kPressLeft, "Parameters / Bank <\nGoes back a page of the settings on the display, or a bank when none are shown."},
+    {eSynthLibFrontButton, kPressRight, kPressRight, "Parameters / Bank >\nGoes on a page of the settings on the display, or a bank when none are shown."},
+    {eSynthLibFrontButton, kPressLess, kPressLess, "Value / Program -\nTurns the setting on the display down a step, or goes back a sound when none is shown."},
+    {eSynthLibFrontButton, kPressMore, kPressMore, "Value / Program +\nTurns the setting on the display up a step, or goes on a sound when none is shown."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gTiFrontPanel = {
     .x             =        17.0, .y            =         141.0, .originX       =      0.0, .scaleX         =        0.987, .scaleY   =    0.788,
     .parts         = kParts,      .count        = COUNT(kParts), .menus         = kMenus,
@@ -822,4 +844,5 @@ const tSynthLibFrontPanel gTiFrontPanel = {
     .displayColour =    0xB4C95A, .displayInk   =      0x10180A, .displayValues =        3, .displayColumns = true,
     .shiftGroup    = kGroupShift,
     .knob          = knob,        .press        = press,         .lit           = lit,      .rest           = ti_draw_rest,
+    .tips          = kTips,       .tipCount     = COUNT(kTips),
 };

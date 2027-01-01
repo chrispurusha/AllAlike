@@ -164,7 +164,7 @@ static void action_panel_help(int index) {
                "Filter: Low Cut and High Cut; Slope Soft (a gentle 12 dB Low Cut, a 6 dB High Cut), 12 or 24 dB an octave; LC Vel and HC Vel move each cut with velocity, by up to 8 octaves. Saturation: Classic (soft), Drums (hard) or Tape (Warmth "
                "shapes the lows, HF the highs), with Gain in and Output after. Both are per layer. 2x Oversample (on the SATURATION heading, or in Controls) is cleaner: Linear for 0.5 ms of latency the host makes up, Min Phase for none (a few samples of phase shift in the highs).\n\n"
                "Dials: drag to turn, Shift-drag for fine steps (Attack has 1000, a fifth of them in its first 5 ms); "
-               "double-click one to put it back to its default. Controls: Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "double-click one to put it back to its default. Controls: Shaded Look + Skirts puts a ribbed skirt round the dials.\n\n"
                "The project keeps the sample's path, not the sample: a moved file shows as Missing.\n\n"
                "For a diagnostic log: in Terminal, touch /tmp/oneshot-log, then reload the plug-in; the log is "
                "/tmp/oneshot.log.");

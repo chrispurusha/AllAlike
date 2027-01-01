@@ -29,7 +29,9 @@
 #include "synthlibPanelUi.h"
 #include "synthlibPanelView.h"
 #include "synthlibPresetBar.h"
+#include "tooltip.h"
 #include "wvFrontPanel.h"
+#include "wvHelp.h"
 #include "wvPlugin.h"
 
 #define FONT_PATH    "/System/Library/Fonts/Supplemental/Arial.ttf"
@@ -142,6 +144,7 @@ static void draw_before(void * user) {
 
     if (!wv_has_rom()) {   // silent until then
         synthlib_panel_ui_fitted_button(rom_rect(), "NO WAVES YET: CLICK TO CHOOSE YOUR WAVE 2.3 ROM", (tRgb){0.95, 0.70, 0.30}, (tRgb){0.0, 0.0, 0.0});
+        tooltip_at(rom_rect(), "Choose your ROM\nThe waves come from a file of your own Wave 2.3's ROM. Without it there is no sound; once chosen it is remembered.");
         return;
     }
     slpb_draw(user);
@@ -347,6 +350,8 @@ static const tSynthLibPanelUi gPanelUi   = {
     .tick        = update_tick,
     .front       = &gWvFrontPanel,
     .frontPage   = WV_FRONT_PAGE,
+    .help        = kWvHelp,
+    .helpCount   = COUNT(kWvHelp),
     .hooks       = {.drawBefore = draw_before, .press = press, .release = release, .key = slpb_key, .names = names, .units = units, .lit = lit},
 };
 

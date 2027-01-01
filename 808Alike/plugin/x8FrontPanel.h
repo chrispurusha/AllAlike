@@ -24,4 +24,5 @@
 
 extern const tSynthLibFrontPanel gX8FrontPanel;
 
+
 #endif // X8_FRONT_PANEL_H

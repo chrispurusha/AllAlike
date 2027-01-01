@@ -29,8 +29,10 @@
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "vyHardware.h"
+#include "vyHelp.h"
 
 #include "synthlibUpdate.h"
+#include "tooltip.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -245,6 +247,8 @@ static void draw_pad(void) {
     render_text(mainArea, (tRectangle){{kPad.coord.x + 4.0, kPad.coord.y + PAD_H - LABEL_H - 3.0}, {0.0, LABEL_H}}, "X");
     render_text(mainArea, (tRectangle){{kPad.coord.x + 4.0, kPad.coord.y + 3.0}, {0.0, LABEL_H}}, "Y");
     render_text(mainArea, (tRectangle){{kPadA.coord.x + 8.0, kPadA.coord.y + 3.0}, {0.0, LABEL_H}}, "A");
+    tooltip_at(kPad, "Touch Pad\nDrag to play the sound: across moves what Touch X is set to, up and down what Touch Y is.");
+    tooltip_at(kPadA, "Touch A\nDrag up or down to move what Touch A is set to, as more or less of a finger on the real pad does.");
 }
 
 static void draw_front_pad(void) {
@@ -261,6 +265,7 @@ static void draw_front_pad(void) {
     render_circle_part(mainArea, spot, r, 32, 0, 32);
     set_rgb_colour(held ? (tRgb)RGB_WHITE : (tRgb){0.62, 0.44, 0.32});
     render_circle_part(mainArea, spot, 1.8, 16, 0, 16);
+    tooltip_at(pad, "Touch Surface\nDrag to play the sound. Across, up and down, and with Shift the size of the spot, each move what the TOUCH page sets.");
 }
 
 bool vy_draw_pad_press(void * user, double x, double y) {
@@ -378,6 +383,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = vy_env_view_seconds,
     .envLevel    = vy_env_view_level,
     .tick        = tick,
+    .help        = kVyHelp,
+    .helpCount   = sizeof(kVyHelp) / sizeof(kVyHelp[0]),
     .hooks       = {
         .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = key, .warning = warning,
     },

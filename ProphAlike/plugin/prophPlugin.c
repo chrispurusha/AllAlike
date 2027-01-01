@@ -185,6 +185,7 @@ typedef struct {
     uint32_t               arpEventCount;
     double                 arpBlockTick, arpSamplesPerTick;
     uint32_t               arpFrames;
+    bool                   hostPlays; // for synthlib_transport_stopped()
 } tProphPlugin;
 
 static uint32_t voice_limit(const tProphPlugin * t) {
@@ -1340,6 +1341,7 @@ static void arp_block(tProphPlugin * t, uint32_t frames, const tSynthLibTranspor
             t->arpTick = host;
         }
     }
+    bool              stopped       = synthlib_transport_stopped(&t->hostPlays, transport);
 
     if (!s.on && !t->arpWasOn) {
         t->arpTick += frames * ticksPerFrame;
@@ -1357,6 +1359,11 @@ static void arp_block(tProphPlugin * t, uint32_t frames, const tSynthLibTranspor
     } else if (!t->arpWasOn) {
         proph_arp_reset(&t->arp);   // notes §23: keys already down are not taken
         t->arpWasOn = true;
+    }
+
+    if (s.on && stopped) {   // notes §23: the host's Stop lets go of every key, Latch's included
+        proph_arp_stop(&t->arp, t->arpTick, arp_emit, t);
+        memset(t->arpTaken, 0, sizeof(t->arpTaken));
     }
 
     if (s.on && !s.latch) {

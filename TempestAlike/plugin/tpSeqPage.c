@@ -27,6 +27,7 @@
 #include "synthlibDefs.h"
 #include "synthlibHold.h"
 #include "synthlibPanelUi.h"
+#include "tooltip.h"
 #include "tpDraw.h"
 #include "tpEditor.h"
 #include "tpSeqPage.h"
@@ -57,7 +58,7 @@ enum {
 static const struct {
     const char * name;
     int          low, high, rest;
-}                        kLanes[eLanes]     = {
+}                        kLanes[eLanes]        = {
     {"Velocity",   1, 127, TSQ_VELOCITY}, {"Duration",   1, 255, TSQ_LENGTH}, {"Tuning",      -TSQ_TUNE, TSQ_TUNE,  0}, {"FX 1",    -64, 63, 0}, {"FX 2", -64, 63, 0},
     {"FX 3",     -64,  63,            0}, {"FX 4",     -64,  63,          0}, {"Time Shift", -TSQ_SHIFT, TSQ_SHIFT, 0}, {"Reverse",   0,  1, 0}
 };
@@ -72,16 +73,41 @@ enum {
     eActions
 };
 
-static const char *const kActions[eActions] = {"START", "REC", "ERASE", "UNDO", "COPY", "CLEAR"};
+static const char *const kActions[eActions]    = {"START", "REC", "ERASE", "UNDO", "COPY", "CLEAR"};
+static const char *const kActionTips[eActions] = {
+    "START / STOP\nStarts and stops the sequencer.",
+    "REC\nWrites what you play into the beat. It starts the sequencer if it stands.",
+    "ERASE\nWhile the beat runs, takes out the hits as they pass. Standing, it clears the whole beat.",
+    "UNDO\nTakes back the last change to the beat.",
+    "COPY\nTakes a copy of this beat. The next beat number pressed is where it goes.",
+    "CLEAR\nTakes every hit out of this beat."
+};
+static const char *const kTimeTips[]           = {
+    "TIME\nTakes one count off each bar.",
+    "TIME\nHow many counts there are in each bar of this beat.",
+    "TIME\nAdds one count to each bar.",
+    "TIME\nThe length of each count in the bar."
+};
+static const char *const kLaneTips[eLanes]     = {
+    "Velocity\nShows how hard each hit is struck.",
+    "Duration\nShows how long the key is held for each hit.",
+    "Tuning\nShows how far each hit is tuned up or down.",
+    "FX 1\nShows how far each hit is moved by NOTE FX 1.",
+    "FX 2\nShows how far each hit is moved by NOTE FX 2.",
+    "FX 3\nShows how far each hit is moved by NOTE FX 3.",
+    "FX 4\nShows how far each hit is moved by NOTE FX 4.",
+    "Time Shift\nShows how far each hit comes before or after its step.",
+    "Reverse\nShows which hits play turned round."
+};
 
 // shared by every instance in the process: an editor's own standing, not the beat's
 static int               gLane, gBar;
-static int               gIn                = TSQ_CELLS;   // a bar's cells, in the beat last looked at
+static int               gIn                   = TSQ_CELLS; // a bar's cells, in the beat last looked at
 static bool              gCopying;
 static tTsqBeat          gClip;
 static tSlHold           gHold;
-static bool              gGrabbed;                // the lane, by the pointer
-static int               gTouched           = -1; // the column whose value shows
+static bool              gGrabbed;                   // the lane, by the pointer
+static int               gTouched              = -1; // the column whose value shows
 
 static int step_of(uint32_t id) {
     return tp_step(id, synthlib_panel_ui_values());
@@ -250,9 +276,11 @@ static void draw_head(void * user, const tTsqBeat * b) {
         bool lit = (i == eStart) ? running : (i == eRecord) ? atomic_load(&s->record) : (i == eErase) ? atomic_load(&s->erase) : (i == eCopy) && gCopying;
 
         tpd_button(action_rect(i), ((i == eStart) && running) ? "STOP" : kActions[i], lit, (i == eStart) ? TPD_GREEN : (i == eCopy) ? TPD_YELLOW : TPD_RED);
+        tooltip_at(action_rect(i), kActionTips[i]);
     }
 
     tpd_button(clip_rect(), "DRAG MIDI", false, TPD_AMBER);
+    tooltip_at(clip_rect(), "DRAG MIDI\nDrag from here to a track in the host to put this beat there as a MIDI clip.");
     tpd_label(time_rect(0).coord.x - 46.0, HEAD, "TIME");
 
     for (int i = 0; i < eTimes; i++) {
@@ -263,6 +291,7 @@ static void draw_head(void * user, const tTsqBeat * b) {
         } else {
             tpd_button(time_rect(i), (i == eTimeLess) ? "-" : (i == eTimeMore) ? "+" : text, (i >= eTime4) && (b->unit == 4 << (i - eTime4)), TPD_AMBER);
         }
+        tooltip_at(time_rect(i), kTimeTips[(i == eTimeLess) ? 0 : (i == eTimeTop) ? 1 : (i == eTimeMore) ? 2 : 3]);
     }
 
     tpd_centred(tpd_rect(time_rect(eTimeMore).coord.x + 25.0, HEAD, 17.0, BUTTON), "/", 13.0, (tRgb)RGB_GREY_7);
@@ -272,12 +301,15 @@ static void draw_head(void * user, const tTsqBeat * b) {
 
     for (int i = 0; i < TSQ_BEATS; i++) {
         tpd_button(beat_rect(i), tpBeatNames[i], i == beat_now(), TPD_AMBER);
+        tooltip_at(beat_rect(i), gCopying ? "COPY TO\nPuts the copy here, in place of what this beat holds." : "BEAT\nChooses which of the sixteen beats plays and is shown here.");
     }
 
     for (int i = 0; i < TSQ_BARS; i++) {
         snprintf(text, sizeof(text), "%d", i + 1);
         tpd_button(bars_rect(i), text, i == b->bars - 1, TPD_AMBER);
         tpd_button(bar_rect(i), text, (i == gBar) && (i < b->bars), TPD_YELLOW);
+        tooltip_at(bars_rect(i), "BARS\nHow many bars long this beat is.");
+        tooltip_at(bar_rect(i), "SHOW\nWhich bar of the beat the steps below show.");
     }
 }
 
@@ -317,6 +349,7 @@ void tpsp_draw(void * user) {
 
     for (int i = 0; i < eLanes; i++) {
         tpd_button(name_rect(i), kLanes[i].name, i == gLane, TPD_AMBER);
+        tooltip_at(name_rect(i), kLaneTips[i]);
     }
 
     for (int c = 0; c < columns; c++) {
@@ -335,6 +368,8 @@ void tpsp_draw(void * user) {
         }
         tpd_slab(r, back);
         tpd_slab(l, back);
+        tooltip_at(r, "Step\nClick to put a hit here or take it out.");
+        tooltip_at(l, "Value\nDrag up or down to set the value shown, for the hit on this step.");
 
         if (kLanes[gLane].low < 0) {
             tpd_slab(tpd_rect(l.coord.x, l.coord.y + (l.size.h * kLanes[gLane].high / (double)(kLanes[gLane].high - kLanes[gLane].low)), l.size.w, 1.0), (tRgb){0.3, 0.3, 0.3});

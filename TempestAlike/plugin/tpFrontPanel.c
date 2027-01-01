@@ -154,11 +154,11 @@ enum {     // the display's menus: a group's stand in a row
 #define SIDE(x, y, text)              TEXT(x, y, 10, 6.4, text, WHITE)
 #define DIAL(id, x, y)                PART(Knob, id, x, y, 17, 0, NULL, NULL, WHITE, BODY, Nothing, 0, 0)
 #define SOFTKNOB(n, x)                PART(Encoder, 0, x, 596, 17, 0, NULL, NULL, WHITE, BODY, Nothing, n, 0)
-#define PUSH(x, y, does, id, a, b)    PART(Button, id, x, y, 19, 9, NULL, NULL, WHITE, KEYCAP, does, a, b)
+#define PUSH(x, y, does, id, a, b, name)    PART(Button, id, x, y, 19, 9, name, NULL, WHITE, KEYCAP, does, a, b)
 #define LED(x, y, id)                 PART(Led, id, x, y, 0, 0, NULL, NULL, 0, RED, Product, 0, 0)
 #define ARROW(x, y, way)              PART(Arrow, kPrinted, x, y, 5, 0, NULL, NULL, 0, WHITE, Product, 0, way)
-#define ENV(n, x, text)               NAME(x, 687.6, 36, text), PUSH(x, 699, Product, kPressEnv + (n), 0, 0), LED((x) + 14.6, 699, kPressEnv + (n))
-#define KEY(x, y, w, text, id)        NAME(x, (y) - 11.4, w, text), PUSH(x, y, Product, id, 0, 0), LED((x) + 14.6, y, id)
+#define ENV(n, x, text)               NAME(x, 687.6, 36, text), PUSH(x, 699, Product, kPressEnv + (n), 0, 0, "ENV " text), LED((x) + 14.6, 699, kPressEnv + (n))
+#define KEY(x, y, w, text, id)        NAME(x, (y) - 11.4, w, text), PUSH(x, y, Product, id, 0, 0, text), LED((x) + 14.6, y, id)
 #define PAD(n, x, y)                  TEXT((x) + 28, (y) - 6.6, 20, 5.4, #n, WHITE), PART(Pad, kPad1 + (n) - 1, x, y, 55.8, 54.8, NULL, NULL, RED, PADS, Product, 0, 0)
 #define PADROW(a, b, c, d, e, f, g, h, y)    PAD(a, 253.6, y), PAD(b, 322.4, y), PAD(c, 391.2, y), PAD(d, 460.0, y), PAD(e, 528.8, y), PAD(f, 597.6, y), PAD(g, 666.4, y), PAD(h, 735.2, y)
 
@@ -167,12 +167,12 @@ static const tSynthLibFrontPart kParts[] = {
     BOX(85, 501, 113, 947, WOOD), BOX(822, 501, 850, 947, WOOD),
     BOX(91, 501, 92.4, 947, GRAIN), BOX(99, 501, 101, 947, GRAIN), BOX(107, 501, 108, 947, GRAIN), BOX(828, 501, 829.4, 947, GRAIN), BOX(836, 501, 838, 947, GRAIN), BOX(844, 501, 845, 947, GRAIN),
 
-    BOX(126, 533, 174.6, 570, PLATE), UNDER(150.4, 543.6, 40, "Shift"), PUSH(150, 555.6, Next, 0, kGroupShift, 2), LED(164.6, 555.6, kLedShift),
+    BOX(126, 533, 174.6, 570, PLATE), UNDER(150.4, 543.6, 40, "Shift"), PUSH(150, 555.6, Next, 0, kGroupShift, 2, "SHIFT"), LED(164.6, 555.6, kLedShift),
     TEXT(380, 531, 300, 25, "TEMPEST ALIKE", WHITE), TEXT(380, 560, 240, 6.6, "A N A L O G   D R U M   V O I C E", WHITE),
 
     // oscillators
     BOX(126, 580.5, 339, 640, PLATE), SIDE(131.6, 594, "O\nS\nC"),
-    NAME(155, 588, 36, "Select"), PUSH(155, 599.8, Product, kPressOsc, 0, 0), UNDER(155, 606.8, 36, "Show"),
+    NAME(155, 588, 36, "Select"), PUSH(155, 599.8, Product, kPressOsc, 0, 0, "OSC SELECT"), UNDER(155, 606.8, 36, "Show"),
     LED(145, 617, kLedOsc), NAME(159.6, 614.8, 22, "1 Ana 2"), LED(174.6, 617, kLedOsc + 1), LED(145, 629, kLedOsc + 2), NAME(159.6, 626.8, 22, "3 Digi 4"), LED(174.6, 629, kLedOsc + 3),
     RULE(179, 617, 194, 617), RULE(179, 629, 194, 629), RULE(222, 617, 248, 617), RULE(222, 629, 248, 629),
     DIAL(kDialShape, 208, 597.5), NAME(208, 614.8, 26, "Shape"), NAME(208, 626.8, 26, "Sample"),
@@ -182,13 +182,13 @@ static const tSynthLibFrontPart kParts[] = {
     // the filters, the amplifier
     BOX(341.8, 580.5, 501.6, 640, PLATE), SIDE(347, 600, "L\nP"),
     DIAL(kDialCutoff, 372, 597.5), NAME(372, 613.6, 44, "Frequency"), DIAL(kDialResonance, 426, 597.5), NAME(426, 613.6, 44, "Resonance"), DIAL(kDialAudioMod, 478.6, 597.5), NAME(478.6, 613.6, 40, "Audio Mod"),
-    NAME(401.5, 625.4, 26, "4 Pole"), UNDER(401.5, 632, 26, "Show"), PUSH(425, 629, Product, kPressPoles, 0, 0), LED(439.6, 629, kPressPoles),
+    NAME(401.5, 625.4, 26, "4 Pole"), UNDER(401.5, 632, 26, "Show"), PUSH(425, 629, Product, kPressPoles, 0, 0, "4 POLE"), LED(439.6, 629, kPressPoles),
     BOX(504, 580.5, 557, 640, PLATE), SIDE(509.4, 600, "H\nP"), DIAL(kDialHighpass, 533.3, 597.5), NAME(533.3, 613.6, 42, "Frequency"),
     BOX(559.6, 580.5, 612.6, 640, PLATE), SIDE(565, 595, "A\nM\nP"), DIAL(kDialFeedback, 587.6, 597.5), NAME(587.6, 613.6, 42, "Feedback"),
 
     // envelopes
     BOX(126, 643.5, 339, 710.6, PLATE), SIDE(131.6, 663, "E\nN\nV"),
-    NAME(155, 646.8, 36, "AD Mode"), UNDER(155, 652.8, 36, "(Off=ADSR)"), PUSH(155, 664.6, Product, kPressAd, 0, 0), LED(169.6, 664.6, kPressAd),
+    NAME(155, 646.8, 36, "AD Mode"), UNDER(155, 652.8, 36, "(Off=ADSR)"), PUSH(155, 664.6, Product, kPressAd, 0, 0, "AD MODE"), LED(169.6, 664.6, kPressAd),
     DIAL(kDialAttack, 208, 659), NAME(208, 673.4, 44, "Attack"), UNDER(208, 679.4, 48, "Sustain Level"), DIAL(kDialDecay, 263.5, 659), NAME(263.5, 673.4, 44, "Decay"), UNDER(263.5, 679.4, 44, "Release"),
     DIAL(kDialAmount, 316, 659), NAME(316, 673.4, 40, "Amount"), UNDER(316, 679.4, 42, "Velocity Amt"), RULE(145, 685.8, 334, 685.8),
     ENV(0, 155, "Pitch"), ENV(1, 195.6, "Lowpass"), ENV(2, 236, "Amp"), ENV(3, 276.4, "Aux1"), ENV(4, 316.6, "Aux2"),
@@ -196,11 +196,11 @@ static const tSynthLibFrontPart kParts[] = {
     // LFOs, mixer
     BOX(341.8, 643.5, 447.3, 710.6, PLATE), SIDE(347, 663, "L\nF\nO"),
     DIAL(kDialRate, 371, 659), NAME(371, 673.4, 40, "Rate"), UNDER(371, 679.4, 40, "Shape"), DIAL(kDialLfoAmount, 424.5, 659), NAME(424.5, 673.4, 40, "Amount"), UNDER(424.5, 679.4, 44, "Destination"),
-    RULE(359.5, 685.8, 382, 685.8), NAME(371, 687.6, 30, "LFO2"), PUSH(371, 699, Product, kPressLfo, 0, 0), LED(385.6, 699, kPressLfo), UNDER(371, 705.2, 30, "Show"),
-    RULE(400, 685.8, 447, 685.8), RULE(400, 685.8, 400, 710.6), NAME(424.5, 687.6, 40, "Mod Paths"), PUSH(424.5, 699, Product, kPressMod, 0, 0), LED(439.1, 699, kPressMod),
+    RULE(359.5, 685.8, 382, 685.8), NAME(371, 687.6, 30, "LFO2"), PUSH(371, 699, Product, kPressLfo, 0, 0, "LFO2"), LED(385.6, 699, kPressLfo), UNDER(371, 705.2, 30, "Show"),
+    RULE(400, 685.8, 447, 685.8), RULE(400, 685.8, 400, 710.6), NAME(424.5, 687.6, 40, "Mod Paths"), PUSH(424.5, 699, Product, kPressMod, 0, 0, "MOD PATHS"), LED(439.1, 699, kPressMod),
     BOX(452, 643.5, 612.6, 710.6, PLATE), SIDE(457.4, 663, "M\nI\nX"),
     DIAL(kDialLevel, 479, 659), NAME(479, 673.4, 40, "Level"), DIAL(kDialPan, 533.3, 659), NAME(533.3, 673.4, 40, "Pan"), UNDER(533.3, 679.4, 48, "Delay Repeats"), DIAL(kDialSend, 587.5, 659), NAME(587.5, 673.4, 42, "Delay Send"), UNDER(587.5, 679.4, 42, "Delay Time"),
-    NAME(479, 687.6, 30, "Mute"), PUSH(479, 699, Product, kPressMix, 0, 0), LED(493.6, 699, kPressMix), UNDER(479, 705.2, 30, "Show"), KEY(533.3, 699, 30, "Solo", kPressSolo), NAME(587.5, 687.6, 36, "Delay On"), PUSH(587.5, 699, Product, kPressDelay, 0, 0), LED(602.1, 699, kPressDelay),
+    NAME(479, 687.6, 30, "Mute"), PUSH(479, 699, Product, kPressMix, 0, 0, "MUTE"), LED(493.6, 699, kPressMix), UNDER(479, 705.2, 30, "Show"), KEY(533.3, 699, 30, "Solo", kPressSolo), NAME(587.5, 687.6, 36, "Delay On"), PUSH(587.5, 699, Product, kPressDelay, 0, 0, "DELAY ON"), LED(602.1, 699, kPressDelay),
 
     // tempo, main out
     BOX(620.4, 519.3, 659.8, 568.6, PLATE), DIAL(kDialTempo, 640, 538), NAME(640, 555.6, 34, "BPM"), UNDER(640, 561.8, 34, "Swing"),
@@ -214,11 +214,11 @@ static const tSynthLibFrontPart kParts[] = {
     RULE(642.4, 619.4, 674.6, 619.4), RULE(679.6, 619.4, 711.6, 619.4), RULE(716.4, 619.4, 748.6, 619.4), RULE(753.8, 619.4, 785.6, 619.4),
     PART(Display, 0, 636.2, 621.7, 155.2, 43, NULL, NULL, 0, 0, Nothing, 0, 0),
     RULE(642.4, 667.4, 674.6, 667.4), RULE(660, 667.4, 647.6, 682),
-    PUSH(647, 690.5, Exit, 0, 0, 0), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Page, 0, 0, -1), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Page, 0, 0, 1),
-    UNDER(647, 703.4, 30, "Shift"), PUSH(647, 715, Next, 0, kGroupShift, 2), LED(661.6, 715, kLedShift), ARROW(691.6, 706, -1), PUSH(691.6, 715, Product, kPressLeft, 0, 0), ARROW(735.8, 706, 2), PUSH(735.8, 715, Product, kPressDown, 0, SYNTHLIB_FRONT_REPEATS), ARROW(780, 706, 1), PUSH(780, 715, Product, kPressRight, 0, 0),
+    PUSH(647, 690.5, Exit, 0, 0, 0, "EXIT"), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Page, 0, 0, -1, "PAGE UP"), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS, "VALUE UP"), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Page, 0, 0, 1, "PAGE DOWN"),
+    UNDER(647, 703.4, 30, "Shift"), PUSH(647, 715, Next, 0, kGroupShift, 2, "SHIFT"), LED(661.6, 715, kLedShift), ARROW(691.6, 706, -1), PUSH(691.6, 715, Product, kPressLeft, 0, 0, "LEFT"), ARROW(735.8, 706, 2), PUSH(735.8, 715, Product, kPressDown, 0, SYNTHLIB_FRONT_REPEATS, "VALUE DOWN"), ARROW(780, 706, 1), PUSH(780, 715, Product, kPressRight, 0, 0, "RIGHT"),
     RULE(632, 729, 792.6, 729),
-    NAME(637, 738, 16, "<<"), NAME(656.6, 738, 16, ">>"), PART(Button, kPressPrevious, 637, 756, 9.5, 19, NULL, NULL, WHITE, KEYCAP, Product, 0, 0), PART(Button, kPressNext, 656.6, 756, 9.5, 19, NULL, NULL, WHITE, KEYCAP, Product, 0, 0), UNDER(647, 767.4, 34, "Sound"),
-    NAME(691.6, 738, 30, "REC"), PART(Button, kPressRecord, 691.6, 756, 24, 16, NULL, NULL, WHITE, 0x7A2622, Product, 0, 0), LED(709, 756, kPressRecord), NAME(735.8, 738, 30, "STOP"), PART(Button, kPressStop, 735.8, 756, 24, 16, NULL, NULL, WHITE, KEYCAP, Product, 0, 0), NAME(780, 738, 30, "PLAY"), PART(Button, kPressPlay, 780, 756, 24, 16, NULL, NULL, WHITE, KEYCAP, Product, 0, 0), LED(797.4, 756, kPressPlay), UNDER(780, 767.4, 40, "Tap Tempo"),
+    NAME(637, 738, 16, "<<"), NAME(656.6, 738, 16, ">>"), PART(Button, kPressPrevious, 637, 756, 9.5, 19, "PREVIOUS SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), PART(Button, kPressNext, 656.6, 756, 9.5, 19, "NEXT SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), UNDER(647, 767.4, 34, "Sound"),
+    NAME(691.6, 738, 30, "REC"), PART(Button, kPressRecord, 691.6, 756, 24, 16, "REC", NULL, WHITE, 0x7A2622, Product, 0, 0), LED(709, 756, kPressRecord), NAME(735.8, 738, 30, "STOP"), PART(Button, kPressStop, 735.8, 756, 24, 16, "STOP", NULL, WHITE, KEYCAP, Product, 0, 0), NAME(780, 738, 30, "PLAY"), PART(Button, kPressPlay, 780, 756, 24, 16, "PLAY", NULL, WHITE, KEYCAP, Product, 0, 0), LED(797.4, 756, kPressPlay), UNDER(780, 767.4, 40, "Tap Tempo"),
 
     // the ribbons
     BOX(126, 717.7, 233.5, 930, PLATE), SIDE(131, 740, "F\nX"),
@@ -229,14 +229,14 @@ static const tSynthLibFrontPart kParts[] = {
 
     // the row of keys
     BOX(243, 717.7, 327.6, 774.7, PLATE), BOX(330, 717.7, 409, 774.7, PLATE), BOX(411.5, 717.7, 491, 774.7, PLATE), BOX(492.8, 717.7, 572, 774.7, PLATE), BOX(574, 717.7, 612.6, 774.7, PLATE),
-    UNDER(285, 718.6, 40, "16 Tunings"), NAME(264.8, 724.6, 36, "16 Beats"), NAME(305.4, 724.6, 42, "16 Time Steps"), PUSH(264.8, 736, Product, kPressBeats, 0, 0), LED(279.4, 736, kPressBeats), PUSH(305.4, 736, Product, kPressSteps, 0, 0), LED(320, 736, kPressSteps),
-    TEXT(285, 743.6, 80, 5, "Pad Function", WHITE), NAME(264.8, 751.4, 38, "16 Sounds"), NAME(305.4, 751.4, 38, "16 Mutes"), PUSH(264.8, 762.8, Product, kPressSixteen, 0, 0), LED(279.4, 762.8, kPressSixteen), PUSH(305.4, 762.8, Product, kPressLevels, 0, 0), LED(320, 762.8, kPressLevels), UNDER(285, 768.8, 40, "16 Levels"),
-    NAME(346, 718.6, 36, "Sound"), KEY(346, 736, 36, "Bank B", kPressBank), NAME(386.4, 724.6, 36, "Reverse"), PUSH(386.4, 736, Product, kPressReverse, 0, 0), LED(401, 736, kPressReverse),
-    TEXT(369, 743.6, 74, 5, "Pad Options", WHITE), NAME(346, 751.4, 36, "Roll"), PUSH(346, 762.8, Product, kPressRoll, 0, 0), LED(360.6, 762.8, kPressRoll), NAME(386.4, 751.4, 40, "Fixed Level"), PUSH(386.4, 762.8, Product, kPressFixed, 0, 0), LED(401, 762.8, kPressFixed),
-    KEY(427.4, 736, 36, "Play List", kPressList), NAME(468, 724.6, 36, "Events"), PUSH(468, 736, Product, kPressEvents, 0, 0), TEXT(451, 743.6, 74, 5, "Screens", WHITE),
-    NAME(427.4, 751.4, 36, "Pads"), PUSH(427.4, 762.8, Product, kPressPads, 0, 0), LED(442, 762.8, kPressPads), NAME(468, 751.4, 36, "Sounds"), PUSH(468, 762.8, Product, kPressSounds, 0, 0), LED(482.6, 762.8, kPressSounds),
-    KEY(508.8, 736, 36, "Click", kPressClick), NAME(549.6, 724.6, 36, "Undo Rec"), PUSH(549.6, 736, Product, kPressUndo, 0, 0), UNDER(549.6, 742.8, 36, "Undo Snd"), TEXT(519, 743.6, 30, 5, "Rec/Edit", WHITE), NAME(508.8, 751.4, 36, "Erase"), PUSH(508.8, 762.8, Product, kPressErase, 0, 0), LED(523.4, 762.8, kPressErase), NAME(549.6, 751.4, 36, "Copy"), PUSH(549.6, 762.8, Product, kPressCopy, 0, 0), LED(564.2, 762.8, kPressCopy),
-    NAME(590, 724.6, 32, "System"), PUSH(590, 736, Product, kPressSystem, 0, 0), LED(604.6, 736, kPressSystem), NAME(590, 751.4, 34, "Save/Load"), PUSH(590, 762.8, Product, kPressFiles, 0, 0),
+    UNDER(285, 718.6, 40, "16 Tunings"), NAME(264.8, 724.6, 36, "16 Beats"), NAME(305.4, 724.6, 42, "16 Time Steps"), PUSH(264.8, 736, Product, kPressBeats, 0, 0, "16 BEATS"), LED(279.4, 736, kPressBeats), PUSH(305.4, 736, Product, kPressSteps, 0, 0, "16 TIME STEPS"), LED(320, 736, kPressSteps),
+    TEXT(285, 743.6, 80, 5, "Pad Function", WHITE), NAME(264.8, 751.4, 38, "16 Sounds"), NAME(305.4, 751.4, 38, "16 Mutes"), PUSH(264.8, 762.8, Product, kPressSixteen, 0, 0, "16 SOUNDS"), LED(279.4, 762.8, kPressSixteen), PUSH(305.4, 762.8, Product, kPressLevels, 0, 0, "16 LEVELS"), LED(320, 762.8, kPressLevels), UNDER(285, 768.8, 40, "16 Levels"),
+    NAME(346, 718.6, 36, "Sound"), KEY(346, 736, 36, "Bank B", kPressBank), NAME(386.4, 724.6, 36, "Reverse"), PUSH(386.4, 736, Product, kPressReverse, 0, 0, "REVERSE"), LED(401, 736, kPressReverse),
+    TEXT(369, 743.6, 74, 5, "Pad Options", WHITE), NAME(346, 751.4, 36, "Roll"), PUSH(346, 762.8, Product, kPressRoll, 0, 0, "ROLL"), LED(360.6, 762.8, kPressRoll), NAME(386.4, 751.4, 40, "Fixed Level"), PUSH(386.4, 762.8, Product, kPressFixed, 0, 0, "FIXED LEVEL"), LED(401, 762.8, kPressFixed),
+    KEY(427.4, 736, 36, "Play List", kPressList), NAME(468, 724.6, 36, "Events"), PUSH(468, 736, Product, kPressEvents, 0, 0, "EVENTS"), TEXT(451, 743.6, 74, 5, "Screens", WHITE),
+    NAME(427.4, 751.4, 36, "Pads"), PUSH(427.4, 762.8, Product, kPressPads, 0, 0, "PADS"), LED(442, 762.8, kPressPads), NAME(468, 751.4, 36, "Sounds"), PUSH(468, 762.8, Product, kPressSounds, 0, 0, "SOUNDS"), LED(482.6, 762.8, kPressSounds),
+    KEY(508.8, 736, 36, "Click", kPressClick), NAME(549.6, 724.6, 36, "Undo Rec"), PUSH(549.6, 736, Product, kPressUndo, 0, 0, "UNDO REC"), UNDER(549.6, 742.8, 36, "Undo Snd"), TEXT(519, 743.6, 30, 5, "Rec/Edit", WHITE), NAME(508.8, 751.4, 36, "Erase"), PUSH(508.8, 762.8, Product, kPressErase, 0, 0, "ERASE"), LED(523.4, 762.8, kPressErase), NAME(549.6, 751.4, 36, "Copy"), PUSH(549.6, 762.8, Product, kPressCopy, 0, 0, "COPY"), LED(564.2, 762.8, kPressCopy),
+    NAME(590, 724.6, 32, "System"), PUSH(590, 736, Product, kPressSystem, 0, 0, "SYSTEM"), LED(604.6, 736, kPressSystem), NAME(590, 751.4, 34, "Save/Load"), PUSH(590, 762.8, Product, kPressFiles, 0, 0, "SAVE/LOAD"),
 
     BOX(243.5, 785, 808, 930, PLATE),
     PADROW(1, 2, 3, 4, 5, 6, 7, 8, 799.3), PADROW(9, 10, 11, 12, 13, 14, 15, 16, 865),
@@ -840,6 +840,15 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
     snprintf(lower, len, "%s", ((gPads == ePadsBeats) && tpsp_copying()) ? "Copy To" : ((gPads == ePadsTunings) && gBankB) ? "16 Tunings B" : kNames[gPads]);
 }
 
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
+    {eSynthLibFrontPad, kRibbon1, kRibbon2, "FX STRIP\nUp and down is one movement, across another. What they move is set in NOTE FX, BEAT FX and the mod paths."},
+    {eSynthLibFrontPad, kPad1, kPad1 + 15, "PAD\nPlays the sound, at the notes of a scale or from soft to hard. With 16 BEATS lit it chooses a beat, with 16 TIME STEPS lit it turns a step on or off."},
+    {eSynthLibFrontEncoder, 0, 0, "DISPLAY KNOB\nTurns the value shown beside it on the display, while there is one."},
+    {eSynthLibFrontKnob, kDialTempo, kDialTempo, "BPM\nThe tempo: the host's in a plug-in, its own in the application. With Shift it is the swing."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gTpFrontPanel = {
     .x              = (TP_CANVAS_W - (765.0 * SCALE)) / 2.0,
     .y              =                  90.0 - (TOP * SCALE),
@@ -875,4 +884,6 @@ const tSynthLibFrontPanel gTpFrontPanel = {
     .rest           = rest,
     .move           = move,
     .spot           = spot,
+    .tips           = kTips,
+    .tipCount       = COUNT(kTips),
 };

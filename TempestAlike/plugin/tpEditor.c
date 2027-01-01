@@ -35,6 +35,7 @@
 #include "synthlibVersion.h"
 #include "tpEditor.h"
 #include "tpFrontPanel.h"
+#include "tpHelp.h"
 #include "tpListPage.h"
 #include "tpSeqPage.h"
 #include "tpSamples.h"
@@ -872,16 +873,18 @@ static bool release(void * user, const void * held, tCoord at) {
 static const tSynthLibPanelUi      gPanelUi   = {
     .product     = "TempestAlike",
     .canvasWidth = TP_CANVAS_W,
-    .tabsTop     =           58.0,
+    .tabsTop     =                                 58.0,
     .cards       = true,
-    .sectionsTop =           90.0,
+    .sectionsTop =                                 90.0,
     .paramCount  = kParamCount,
     .pages       = kPages,
     .pageCount   = COUNT(kPages),
     .menuBar     = kMenuBar,
     .front       = &gTpFrontPanel,
     .frontPage   = TP_FRONT_PAGE,
-    .hooks       = {.units = tp_value_text, .lit = lit, .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = slpb_key, .drawControl = draw_sample, .releaseControl = release_sample},
+    .help        = kTpHelp,
+    .helpCount   = sizeof(kTpHelp) / sizeof(kTpHelp[0]),
+    .hooks       = {.units = tp_value_text,             .lit= lit, .drawBefore = draw_before, .drawAfter = draw_after, .press = press, .release = release, .key = slpb_key, .drawControl = draw_sample, .releaseControl = release_sample},
 };
 
 static const tSynthLibPluginDesc * gDesc;

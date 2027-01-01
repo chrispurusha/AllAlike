@@ -71,7 +71,7 @@ static void action_panel_help(int index) {
                "Presets: the top row is the sound, the row under it the pattern; the Presets menu stores, renames "
                "and removes them. A program change loads a sound. GLOBAL's Tails On lets the note you leave, and its "
                "echoes, end in the old sound; the next note plays the new one. The meters, the scope and CLIP show the output.\n\n"
-               "Dials drag; Controls sets how, and the Classic or Shaded Look. "
+               "Dials drag; Controls sets how, and whether they have skirts. "
                "A diagnostic log: touch /tmp/x303alike-log, reload; read /tmp/x303alike.log.");
 }
 

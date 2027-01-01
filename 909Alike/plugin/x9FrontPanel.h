@@ -24,4 +24,5 @@
 
 extern const tSynthLibFrontPanel gX9FrontPanel;
 
+
 #endif // X9_FRONT_PANEL_H

@@ -81,7 +81,9 @@ static const uint8_t gFxControllerUid[16] = {0x05, 0x4F, 0xB5, 0xD1, 0x5A, 0x17,
 #define CLIP_HOLD_S            (1.5)
 #define HOST_CEILING           (0.97675f)
 #define HOST_CHUNK             (256u)
-#define WHEEL_STEPS            (8)              // notes §18: a new wheel value is reached in 8 equal steps
+#define WHEEL_STEPS            (8)              // notes §18: a jump of the wheel takes 8 equal steps
+#define WHEEL_GLIDE_S          (0.05)           // and a slow turn glides from value to value
+#define WHEEL_NEAR             (2.5 / 127.0)
 #define WHEEL_STEP_S           (20.0 / 22050.0) // about 0.9 ms apart (6.5 ms in all)
 #define TAIL_FLOOR             (1.0e-5f)        // notes §20: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)            // notes §20: that quiet for this long
@@ -106,13 +108,19 @@ typedef struct {
     tNl3Effects            effects;
     double                 hostRate;
     double                 wheelHeard, wheelFrom, wheelTo; // notes §18: the wheel the engine hears, stepping to the host's
-    int                    wheelStep;                      // 0..WHEEL_STEPS, WHEEL_STEPS when arrived
+    int                    wheelStep, wheelSteps;          // the same when arrived
+    double                 wheelSince;                     // seconds since the host's last value
     tSynthLibCtlPoints     ctl;                            // notes §18: this block's wheel, bend and pressure, each at its frame
     double                 wheelLeft;                      // host frames to the next step
     double                 tempo;
     tNl3Arp                arp;                            // arp notes: the arpeggiator, audio thread only
     tNl3ArpSettings        arpSet;                         // this block's
     const tNl3Sound *      playSound;                      // the sound an arpeggio's notes start with
+    bool                   keyDown[128];                   // arp notes §9: the keys, and those that sound or that KB Hold keeps
+    bool                   keyHeld[128];
+    float                  keyVelocity[128];
+    bool                   arpWas, keepWas;                // Run, and whether held keys were kept, at the last look
+    bool                   hostPlays;                      // for synthlib_transport_stopped()
     double                 beats;                          // arp notes §5: quarter notes at this block's start - the host's, or run on at its tempo
     double                 beatZero;                       // arp notes §8: where KB Sync last started the clock
     float                  engine[ENGINE_FRAMES];
@@ -337,6 +345,19 @@ static bool asleep(const tNl3Plugin * t) {
     return !t->tailOn && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
+// arp notes §9: with the arpeggiator running KB Hold keeps its keys, not its notes
+static void sound_of(const tNl3Plugin * t, const double * values, tNl3Sound * sound) {
+    nl3_sound_from_values(values, sound);
+    sound->pedal = sound->pedal && !t->arpSet.run;
+}
+
+// notes §18: a near value is a turn in progress, heard as a glide; a far one is a jump, or as quick as the turn it is part of
+static int wheel_steps(double distance, double since) {
+    double seconds = (distance <= WHEEL_NEAR) ? WHEEL_GLIDE_S : ((since < WHEEL_GLIDE_S) ? since : 0.0);
+
+    return (int)fmax(WHEEL_STEPS, ceil(seconds / WHEEL_STEP_S));
+}
+
 static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, float * outR, uint32_t frames, double gain) {
     t->lastSound = *sound;   // notes §20: what a tail taken at the next change keeps
     t->lastGain  = gain;
@@ -349,21 +370,24 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
 
         // notes §18: the wheel steps to a new value - the chunk ends at the next step
         if (t->values[kNl3ParamModWheel] != t->wheelTo) {
-            t->wheelFrom = t->wheelHeard;
-            t->wheelTo   = t->values[kNl3ParamModWheel];
-            t->wheelStep = 0;
-            t->wheelLeft = 0.0;
+            t->wheelFrom  = t->wheelHeard;
+            t->wheelTo    = t->values[kNl3ParamModWheel];
+            t->wheelSteps = wheel_steps(fabs(t->wheelTo - t->wheelFrom), t->wheelSince);
+            t->wheelSince = 0.0;
+            t->wheelStep  = 0;
+            t->wheelLeft  = 0.0;
         }
 
-        if ((t->wheelStep < WHEEL_STEPS) && (t->wheelLeft <= 0.0)) {
+        if ((t->wheelStep < t->wheelSteps) && (t->wheelLeft <= 0.0)) {
             t->wheelStep++;
-            t->wheelHeard = t->wheelFrom + ((t->wheelTo - t->wheelFrom) * t->wheelStep / WHEEL_STEPS);
+            t->wheelHeard = t->wheelFrom + ((t->wheelTo - t->wheelFrom) * t->wheelStep / t->wheelSteps);
             t->wheelLeft += WHEEL_STEP_S * t->hostRate;
         }
 
-        if (t->wheelStep < WHEEL_STEPS) {
+        if (t->wheelStep < t->wheelSteps) {
             chunk = (uint32_t)fmin((double)chunk, fmax(1.0, ceil(t->wheelLeft)));
         }
+        t->wheelSince += chunk / t->hostRate;
 
         if (asleep(t)) {                                          // notes §24
             nl3_voices_idle(&t->voices, sound, chunk / t->hostRate);
@@ -388,7 +412,7 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         sound                    = given;
 
         if (t->wheelHeard != t->values[kNl3ParamModWheel]) {
-            nl3_sound_from_values(heard, &stepped);
+            sound_of(t, heard, &stepped);
             sound = &stepped;
         }
         uint32_t  need = synthlib_resample_needed(&t->resampler, chunk);
@@ -480,10 +504,13 @@ static void nl3_prepare(void * inst, const tSynthLibSetup * setup) {
     synthlib_through_prepare(&t->through, setup);
 }
 
+static void forget_keys(tNl3Plugin * t);
+
 static void nl3_set_active(void * inst, bool active) {
     (void)active;
     ((tNl3Plugin *)inst)->eventCount = 0;
     nl3_voices_all_off(&((tNl3Plugin *)inst)->voices);
+    forget_keys((tNl3Plugin *)inst);
     synthlib_hardware_notes_stop(&((tNl3Plugin *)inst)->hwNotes);
 }
 
@@ -503,7 +530,7 @@ static const tSynthLibCcIn gCcIn;   // notes §26
 static tNl3Sound make_sound(const tNl3Plugin * t) {
     tNl3Sound sound;
 
-    nl3_sound_from_values(t->values, &sound);
+    sound_of(t, t->values, &sound);
     return sound;
 }
 
@@ -524,28 +551,111 @@ static tNl3ArpClock arp_clock(const tNl3Plugin * t, uint32_t frame) {
     };
 }
 
-// arp notes §8: with KB Sync on, the first key after all were up starts the clock again
-static bool any_key_down(const tNl3Plugin * t) {
-    for (uint32_t i = 0; !t->arpSet.run && (i < NL3_MAX_VOICES); i++) {
-        if (t->voices.voice[i].active && t->voices.voice[i].gate) {
+static bool keys_down(const tNl3Plugin * t) {
+    for (int n = 0; n < 128; n++) {
+        if (t->keyDown[n]) {
             return true;
         }
     }
 
-    return t->arpSet.run && (t->arp.keys > 0);
+    return false;
+}
+
+static bool hold_on(const tNl3Plugin * t) {
+    return t->values[kNl3ParamKbHold] >= 0.5;
+}
+
+static bool pedal_on(const tNl3Plugin * t) {
+    return t->values[kNl3ParamSustainPedal] >= 0.5;
+}
+
+static void arp_key(tNl3Plugin * t, const tNl3Sound * sound, int note, bool on, uint32_t frame) {
+    tNl3ArpClock c = arp_clock(t, frame);
+
+    t->playSound = sound;
+    nl3_arp_key(&t->arp, &t->arpSet, &c, (uint8_t)note, t->keyVelocity[note], on, arp_note, t);
+}
+
+// arp notes §9: the keys no finger is on
+static void let_go_held(tNl3Plugin * t, const tNl3Sound * sound, uint32_t frame) {
+    for (int n = 0; n < 128; n++) {
+        if (!t->keyHeld[n] || t->keyDown[n]) {
+            continue;
+        }
+        t->keyHeld[n] = false;
+
+        if (t->arpSet.run) {
+            arp_key(t, sound, n, false, frame);
+        } else {
+            nl3_voices_note_off(&t->voices, sound, (uint8_t)n);
+        }
+    }
+}
+
+// arp notes §9: KB Hold or the pedal let go, or Run switched, since the last look
+static void hold_follow(tNl3Plugin * t, const tNl3Sound * sound, uint32_t frame) {
+    bool hold  = hold_on(t);
+    bool pedal = pedal_on(t);
+    bool run   = t->arpSet.run;
+
+    if (t->arpWas && !run) {   // the arpeggio ends, and what was held sounds as a chord
+        t->playSound = sound;
+        nl3_arp_stop(&t->arp, arp_note, t);
+
+        for (int n = 0; n < 128; n++) {
+            if (t->keyHeld[n] && (hold || pedal)) {
+                nl3_voices_note_on(&t->voices, sound, (uint8_t)n, t->keyVelocity[n]);
+            }
+            t->keyHeld[n] = t->keyHeld[n] && (hold || pedal || t->keyDown[n]);
+        }
+    } else if (!t->arpWas && run) {   // the keys held go to the arpeggiator
+        for (int n = 0; n < 128; n++) {
+            if (t->keyHeld[n]) {
+                nl3_voices_note_off(&t->voices, sound, (uint8_t)n);
+                arp_key(t, sound, n, true, frame);
+            }
+        }
+    }
+    t->arpWas  = run;
+
+    if (t->keepWas && !hold && !(run && pedal)) {
+        let_go_held(t, sound, frame);
+    }
+    t->keepWas = hold || (run && pedal);
+
+    for (int n = 0; !hold && !pedal && (n < 128); n++) {   // the voices let go of the pedal's themselves
+        t->keyHeld[n] = t->keyDown[n];
+    }
+}
+
+// every key forgotten, the arpeggio ended
+static void forget_keys(tNl3Plugin * t) {
+    memset(t->keyDown, 0, sizeof(t->keyDown));
+    memset(t->keyHeld, 0, sizeof(t->keyHeld));
+    nl3_arp_init(&t->arp);
 }
 
 static void play(tNl3Plugin * t, const tNl3Sound * sound, const tNl3Event * e) {
-    if (e->on && (t->values[kNl3ParamArpKbdSync] >= 0.5) && !any_key_down(t)) {
+    if (e->on && (t->values[kNl3ParamArpKbdSync] >= 0.5) && !keys_down(t)) {
         t->beatZero = t->beats + ((double)e->offset * t->tempo / (60.0 * t->hostRate));
         nl3_voices_clock(&t->voices, 0.0, t->tempo);
     }
+    int  note = e->note & 127;
+    bool keep = hold_on(t) || (t->arpSet.run && pedal_on(t));   // arp notes §9: the button's, or the pedal's for the arpeggiator
+
+    if (e->on && hold_on(t) && !keys_down(t)) {
+        let_go_held(t, sound, e->offset);                       // arp notes §9: a new chord takes the held one's place
+    }
+    t->keyDown[note]     = e->on;
+    t->keyVelocity[note] = e->on ? e->velocity : t->keyVelocity[note];
+
+    if (!e->on && keep) {
+        return;
+    }
+    t->keyHeld[note]     = e->on || pedal_on(t);
 
     if (t->arpSet.run) {   // arp notes §3: the keys go to the arpeggiator, which plays the voices
-        tNl3ArpClock c = arp_clock(t, e->offset);
-
-        t->playSound = sound;
-        nl3_arp_key(&t->arp, &t->arpSet, &c, e->note, e->velocity, e->on, arp_note, t);
+        arp_key(t, sound, note, e->on, e->offset);
     } else if (e->on) {
         nl3_voices_note_on(&t->voices, sound, e->note, e->velocity);
     } else {
@@ -611,6 +721,7 @@ static void take_panel_keys(tNl3Plugin * t) {
 
     if (atomic_exchange(&t->wantPanic, false)) {
         nl3_voices_all_off(&t->voices);
+        forget_keys(t);
     }
 
     while (synthlib_key_ring_take(&t->keys, &note, &velocity)) {
@@ -729,6 +840,8 @@ static void nl3_process(void * inst, const float *const * in, uint32_t numIn, fl
     take_panel_keys(t);
     double       gain   = nl3_volume_gain(t->values[kNl3ParamLevel]);
     double       master = t->values[kNl3ParamMaster];
+
+    nl3_arp_from_values(t->values, &t->arpSet);
     tNl3Sound    sound  = make_sound(t);
 
     (void)in;
@@ -741,12 +854,13 @@ static void nl3_process(void * inst, const float *const * in, uint32_t numIn, fl
     if ((transport != NULL) && transport->playing && transport->musicTimeValid) {
         t->beats = transport->projectTimeMusic;
     }
-    nl3_arp_from_values(t->values, &t->arpSet);
     t->beatZero = (t->values[kNl3ParamArpKbdSync] >= 0.5) ? t->beatZero : 0.0;
+    hold_follow(t, &sound, 0);
 
-    if (!t->arpSet.run && (t->arp.running || (t->arp.keys > 0))) {   // Run switched off
+    if (synthlib_transport_stopped(&t->hostPlays, transport) && t->arpSet.run) {   // arp notes §5
         t->playSound = &sound;
         nl3_arp_stop(&t->arp, arp_note, t);
+        forget_keys(t);
     }
 
     if ((out == NULL) || (numOut == 0) || (out[0] == NULL)) {
@@ -783,6 +897,7 @@ static void nl3_process(void * inst, const float *const * in, uint32_t numIn, fl
             }
             nl3_set_param(t, c.id, c.value);
             sound = make_sound(t);
+            hold_follow(t, &sound, w);
         }
 
         if (i == t->eventCount) {

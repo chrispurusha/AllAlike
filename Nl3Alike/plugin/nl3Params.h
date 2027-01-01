@@ -283,6 +283,7 @@ enum {
     kNl3ParamOscReset,   // GLOBAL: a new note starts the oscillators at one phase (voices notes §56)
     kNl3ParamHwEngine,   // GLOBAL: Off leaves the sound to the linked instrument; appended
     kNl3ParamHwNotes,    // GLOBAL: the host's notes to the linked instrument too; appended
+    kNl3ParamKbHold,     // the KB HOLD button, apart from the pedal (arp notes §9); appended
     kNl3ParamCount
 };
 

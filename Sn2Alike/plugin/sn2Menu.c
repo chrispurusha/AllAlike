@@ -61,7 +61,7 @@ static void action_panel_help(int index) {
                "every byte it came with, though only what is built so far plays. Presets > Add Banks puts the sounds in a .syx or .mid (or a folder of them) after the last bank as new banks (after L come M ... Z, then AA, AB and on); Presets > Banks moves a bank earlier or later, or removes it.\n\n"
                "Link (HARDWARE, GLOBAL page): the Supernova II follows this sound. It plays nothing by itself: turn Notes on, or play it from a MIDI track. Choose its output in the MIDI menu (the button reads NO PORT, in amber, until you do, and BUSY while another instance has the instrument); Channel must match the instrument's Global MIDI channel. Only its edit buffer is written, never a stored program. Using the Hardware, in this menu, says how to set it up.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
-               "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "pointer round the dial, Vertical and Horizontal count its movement; Shaded Look + Skirts puts a ribbed skirt round the dials.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Lists (the oscillator's shape, the filter's mode) open a menu of their values on a click.\n\n"

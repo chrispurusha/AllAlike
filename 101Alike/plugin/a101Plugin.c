@@ -39,6 +39,7 @@
 #include "synthlibUpdate.h"
 #include "synthlibKeyRing.h"
 #include "a101FrontPanel.h"
+#include "a101Help.h"
 #include "a101Menu.h"
 #include "a101Params.h"
 #include "a101Arp.h"
@@ -237,6 +238,7 @@ typedef struct {
     int              tailNote;  // the key its note waits for, -1 none
     tSh101Voice      rest;      // as the voice starts
     uint8_t          noteNow;
+    bool             hostPlays; // for synthlib_transport_stopped()
 } t101;
 
 static double norm(const t101 * s, int id) {
@@ -775,6 +777,7 @@ static void run_sequencer(t101 * s, uint32_t frames, const tSynthLibTransport * 
 
     if (pick(s, kSeqOn) == 0) {   // notes §6: the sequencer is off: no steps, no keys taken
         s->sp.seq.evCount = 0;
+        mseq_stop(&s->sp.seq, 0); // the note it was playing ends
         return;
     }
     int        keys = (norm(s, SEQ(eMseqPKeys)) >= 0.5) ? eMseqKeysTranspose : eMseqKeysPlay;
@@ -923,8 +926,8 @@ static bool asleep(const t101 * s, const tLine * v) {   // notes §21: nothing l
 
 static void a101_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                          uint32_t frames, const tSynthLibTransport * transport) {
-    t101 *   s      = (t101 *)inst;
-    int      ev = 0, sv = 0, av = 0;
+    t101 * s = (t101 *)inst;
+    int    ev = 0, sv = 0, av = 0;
 
     (void)in;
     (void)numIn;
@@ -940,6 +943,15 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
     recall_program(s);
     panel_keys(s);
     read_panel(s);
+
+    if (synthlib_transport_stopped(&s->hostPlays, transport)) {   // notes §6: nothing is held after a stop
+        release_sustained(s);
+
+        while (s->heldCount > 0) {
+            key_off(s, s->held[s->heldCount - 1]);
+        }
+        s->arp.keyCount = 0;   // and it ends its own note
+    }
     run_sequencer(s, frames, transport);
     run_arpeggio(s, frames, transport);
     double   vol    = norm(s, kVolume);
@@ -1627,6 +1639,8 @@ static const tSynthLibPanelUi gPanelUi = {
     .tick         = a101_update_tick,
     .front        = &gA101FrontPanel,
     .frontPage    = A101_FRONT_PAGE,
+    .help         = kA101Help,
+    .helpCount    = sizeof(kA101Help) / sizeof(kA101Help[0]),
     .hooks        = {
         .units          = a101_panel_units,
         .lit            = panel_lit,

@@ -134,13 +134,13 @@ typedef enum {
 
 typedef struct {
     tPageKind          kind;
-    const char*        title;
+    const char *       title;
     tSynthLibFrontItem item[3];
 } tMenuPage;
 
 typedef struct {
-    const tMenuPage* pages;
-    uint32_t         count;
+    const tMenuPage * pages;
+    uint32_t          count;
 } tMenu;
 
 /* *INDENT-OFF* */   // hand-aligned
@@ -162,7 +162,7 @@ static const struct { uint32_t knob, param; } kShifted[] = {
     // the rest are buttons'
     {NONE, kNl3ParamLfo1Mono},   {NONE, kNl3ParamLfo2Mono},   {NONE, kNl3ParamMEnvRepeat},  {NONE, kNl3ParamOsc1Sync}, {NONE, kNl3ParamOsc2Sync},
     {NONE, kNl3ParamOsc2Kbt},    {NONE, kNl3ParamFilterBypass}, {NONE, kNl3ParamFilter2Env}, {NONE, kNl3ParamOsc2Partial}, {NONE, kNl3ParamFilterTrack},
-    {NONE, kNl3ParamChordMemory}, {NONE, kNl3ParamSustainPedal}, {NONE, kNl3ParamArpRun},
+    {NONE, kNl3ParamChordMemory}, {NONE, kNl3ParamKbHold}, {NONE, kNl3ParamArpRun},
 };
 enum {                                        // their places in it
     kSClock1 = 0, kSInvert1, kSClock2, kSInvert2, kSExpM, kSRelease, kSInvertM, kSNoise, kSExpA, kSExpF, kSInvertF, kSClockArp,
@@ -418,15 +418,15 @@ static bool blink(double hz) {
     return (at - floor(at)) < 0.5;
 }
 
-static int chosen(const double* values,uint32_t id) {
+static int chosen(const double * values, uint32_t id) {
     return (int)lround(values[id] * gNl3Params[id].stepCount);
 }
 
-static bool on(const double* values,uint32_t id) {
+static bool on(const double * values, uint32_t id) {
     return values[id] >= 0.5;
 }
 
-static void step_on(void* user,const double* values,uint32_t id) {
+static void step_on(void * user, const double * values, uint32_t id) {
     synthlib_front_panel_set_step(user,id,(chosen(values,id) + 1) % ((int)gNl3Params[id].stepCount + 1));
 }
 
@@ -467,7 +467,7 @@ static uint32_t shifted_param(uint32_t knob) {
 }
 
 // what a ring's knob edits as the sound stands
-static uint32_t ring_param(const double* values,uint32_t id) {
+static uint32_t ring_param(const double * values, uint32_t id) {
     uint32_t param = kMorphed[id];
 
     if ((param == kNl3ParamLfo1Rate) && on(values,kNl3ParamLfo1ClockSync)) {
@@ -510,7 +510,7 @@ static uint32_t knob_edits(uint32_t id,const double* values) {
     return (shifted != NONE) ? shifted : ring_param(values,id);
 }
 
-static uint32_t knob(void* user,uint32_t id,const int32_t* group,const double* values) {
+static uint32_t knob(void * user, uint32_t id, const int32_t * group, const double * values) {
     (void)user;
     (void)group;
 
@@ -520,12 +520,12 @@ static uint32_t knob(void* user,uint32_t id,const int32_t* group,const double* v
     return gMonitor ? OWN : knob_edits(id,values);
 }
 
-static void own(void* user,uint32_t id,const double* values,tSynthLibFrontOwn* out) {
+static void own(void * user, uint32_t id, const double * values, tSynthLibFrontOwn * out) {
     (void)user;
 
     if (id != kKnobDial) {   // the monitor: shown, not turned
         uint32_t param = knob_edits(id,values);
-        int32_t  step  = synthlib_front_panel_text(param,out->text,sizeof(out->text));
+        int32_t  step  = synthlib_front_panel_text(param, out->text, sizeof(out->text));
 
         out->steps = (gNl3Params[param].stepCount > 0) ? (int32_t)gNl3Params[param].stepCount : 1;
         out->at    = (double)step / out->steps;
@@ -546,7 +546,7 @@ static void own(void* user,uint32_t id,const double* values,tSynthLibFrontOwn* o
     out->reset = out->at;
 }
 
-static void turn(void* user,uint32_t id,double at) {
+static void turn(void * user, uint32_t id, double at) {
     if (id != kKnobDial) {
         return;
     }
@@ -563,7 +563,7 @@ static void turn(void* user,uint32_t id,double at) {
 }
 
 // notes §2: a morph's two ends, else where the knob stands, the wheel's and the pressure's morphs in it
-static int ring(void* user,uint32_t id,const double* values,double* at) {
+static int ring(void * user, uint32_t id, const double * values, double * at) {
     static double moved[kNl3ParamCount];
 
     (void)user;
@@ -575,7 +575,7 @@ static int ring(void* user,uint32_t id,const double* values,double* at) {
     if (id == 0) {   // the first drawn: once a frame, from the key where the keyboard's morph is nothing
         (void)nl3_morph_values(values,0.0f,LOWEST_KEY - (12 * (chosen(values,kNl3ParamOctaveShift) - 2)),moved);
     }
-    uint32_t      param = ring_param(values,id);
+    uint32_t      param = ring_param(values, id);
 
     if (gMorph >= 0) {
         double range = (values[kGroups[gMorph] + id] - MORPH_NOTHING) * 255.0 / gNl3Params[param].stepCount;
@@ -590,7 +590,7 @@ static int ring(void* user,uint32_t id,const double* values,double* at) {
 
 // ---- The buttons - notes §2, §3 -----------------------------------------------------------------------------
 
-static void press_block(void* user,int block,const double* values) {
+static void press_block(void * user, int block, const double * values) {
     uint32_t param = kBlockOf[block].param;
 
     if (gShift && (kBlockOf[block].shifted != NONE)) {
@@ -609,7 +609,7 @@ static void press_block(void* user,int block,const double* values) {
     step_on(user,values,param);
 }
 
-static void press_mono(void* user,const double* values) {
+static void press_mono(void * user, const double * values) {
     int priority = chosen(values,kNl3ParamMonoPriority);
 
     if (!gShift) {
@@ -634,7 +634,7 @@ static void go_down(int way) {
     }
 }
 
-static void go_across(const double* values,int way) {
+static void go_across(const double * values, int way) {
     if (on_page(ePageValues)) {
         synthlib_front_panel_move(way);
     } else if (on_page(ePageMask)) {
@@ -648,7 +648,7 @@ static void go_across(const double* values,int way) {
     }
 }
 
-static void press_morph(void* user,int group) {
+static void press_morph(void * user, int group) {
     if (gShift) {   // Clear
         for (uint32_t k = 0; k < RINGS; k++) {
             synthlib_front_panel_edit(user,kGroups[group] + k,MORPH_NOTHING);
@@ -659,7 +659,7 @@ static void press_morph(void* user,int group) {
     gMorph = (gMorph == group) ? -1 : group;
 }
 
-static void press(void* user,uint32_t id,const int32_t* group,const double* values) {
+static void press(void * user, uint32_t id, const int32_t * group, const double * values) {
     (void)group;
 
     if (id < kPressMorph) {
@@ -742,10 +742,10 @@ static void press(void* user,uint32_t id,const int32_t* group,const double* valu
         case kPressHold:
 
             if (gShift) {
-                synthlib_front_panel_edit(user,kNl3ParamSustainPedal,0.0);
+                synthlib_front_panel_edit(user,kNl3ParamKbHold,0.0);
                 nl3_draw_panic(user);
             } else {
-                synthlib_front_panel_edit(user,kNl3ParamSustainPedal,on(values,kNl3ParamSustainPedal) ? 0.0 : 1.0);
+                synthlib_front_panel_edit(user,kNl3ParamKbHold,on(values,kNl3ParamKbHold) ? 0.0 : 1.0);
             }
             break;
 
@@ -764,7 +764,7 @@ static void press(void* user,uint32_t id,const int32_t* group,const double* valu
 }
 
 // SHIFT and the right Octave Shift sound a note while they are down
-static void hold(void* user,uint32_t id,const int32_t* group,bool down) {
+static void hold(void * user, uint32_t id, const int32_t * group, bool down) {
     (void)group;
 
     if (down && gShift && (id == kPressOctaveUp)) {
@@ -779,7 +779,7 @@ static void hold(void* user,uint32_t id,const int32_t* group,bool down) {
 // ---- The lights ---------------------------------------------------------------------------------------------
 
 // a block's arrow, from the bottom of the left column up and on down the right
-static int block_place(const double* values,int block) {
+static int block_place(const double * values, int block) {
     int at = chosen(values,kBlockOf[block].param);
 
     if ((block == kBlockLfo1Dest) || (block == kBlockLfo2Dest) || (block == kBlockMEnvDest)) {   // three of each on the left: one oscillator, the other, both
@@ -792,7 +792,7 @@ static int block_place(const double* values,int block) {
     return at;
 }
 
-static bool morph_used(const double* values,int group) {
+static bool morph_used(const double * values, int group) {
     for (uint32_t k = 0; k < RINGS; k++) {
         if (fabs(values[kGroups[group] + k] - MORPH_NOTHING) > 0.002) {
             return true;
@@ -802,7 +802,7 @@ static bool morph_used(const double* values,int group) {
     return false;
 }
 
-static bool lfo_lamp(const double* values,int lfo) {
+static bool lfo_lamp(const double * values, int lfo) {
     char text[24] = "";
 
     if (  on(values,(lfo == 0) ? kNl3ParamLfo1ClockSync : kNl3ParamLfo2ClockSync)
@@ -812,7 +812,7 @@ static bool lfo_lamp(const double* values,int lfo) {
     return blink((strstr(text,"kHz") != NULL) ? LFO_SEEN_HZ : fmin(LFO_SEEN_HZ,atof(text)));
 }
 
-static bool lit(void* user, uint32_t id, const int32_t * group, const double * values) {
+static bool lit(void * user, uint32_t id, const int32_t * group, const double * values) {
     (void)user;
     (void)group;
 
@@ -877,9 +877,9 @@ static bool lit(void* user, uint32_t id, const int32_t * group, const double * v
 
 // ---- The displays - notes §4 --------------------------------------------------------------------------------
 
-static void rest(void* user, char * upper, char * lower, size_t len) {
-    const double* values = synthlib_panel_ui_values();
-    char          label[16];
+static void rest(void * user, char * upper, char * lower, size_t len) {
+    const double * values = synthlib_panel_ui_values();
+    char           label[16];
 
     (void)user;
 
@@ -926,7 +926,7 @@ static double pitch_of(uint32_t id, const double * values) {
     return atof((text[0] == 'x') ? (text + 1) : text);
 }
 
-static void digits(void* user, uint32_t id, const double * values, char * out, size_t len) {
+static void digits(void * user, uint32_t id, const double * values, char * out, size_t len) {
     bool partial = on(values, kNl3ParamOsc2Partial);
     int  wave    = chosen(values, kNl3ParamOsc2Waveform);
 
@@ -958,7 +958,7 @@ static void digits(void* user, uint32_t id, const double * values, char * out, s
 
 // ---- The stick, the wheel and the keys ----------------------------------------------------------------------
 
-static void move(void* user, uint32_t id, double x, double y, tSynthLibFrontPhase phase) {
+static void move(void * user, uint32_t id, double x, double y, tSynthLibFrontPhase phase) {
     if (id == kMoveStick) {
         synthlib_front_panel_edit(user, kNl3ParamPitchBend, (phase == eSynthLibFrontUp) ? 0.5 : x);
     } else {
@@ -966,7 +966,7 @@ static void move(void* user, uint32_t id, double x, double y, tSynthLibFrontPhas
     }
 }
 
-static bool spot(void* user, uint32_t id, const double * values, double * x, double * y) {
+static bool spot(void * user, uint32_t id, const double * values, double * x, double * y) {
     (void)user;
 
     if (id == kMoveStick) {
@@ -977,9 +977,53 @@ static bool spot(void* user, uint32_t id, const double * values, double * x, dou
     return true;
 }
 
-static void key(void* user, int note, double velocity) {
+static void key(void * user, int note, double velocity) {
     nl3_draw_play_key(user, note, velocity);
 }
+
+// ---- Tooltips: the buttons and the dial, whose legends are printed apart from them ------------------------------
+
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kPressBlock + kBlockLfo1Wave, kPressBlock + kBlockLfo1Wave, "LFO 1 Waveform\nSteps through the path the LFO takes. With Shift: single cycle or restarted by each key."},
+    {eSynthLibFrontButton, kPressBlock + kBlockLfo1Dest, kPressBlock + kBlockLfo1Dest, "LFO 1 Destination\nSteps through what the LFO moves. With Shift: one LFO for every voice."},
+    {eSynthLibFrontButton, kPressBlock + kBlockLfo2Wave, kPressBlock + kBlockLfo2Wave, "LFO 2 Waveform\nSteps through the path the LFO takes. With Shift: single cycle or restarted by each key."},
+    {eSynthLibFrontButton, kPressBlock + kBlockLfo2Dest, kPressBlock + kBlockLfo2Dest, "LFO 2 Destination\nSteps through what the LFO moves. With Shift: one LFO for every voice."},
+    {eSynthLibFrontButton, kPressBlock + kBlockMEnvDest, kPressBlock + kBlockMEnvDest, "Mod Envelope Destination\nSteps through what the envelope moves. With Shift: runs it over and over while a key is held."},
+    {eSynthLibFrontButton, kPressBlock + kBlockOsc1Wave, kPressBlock + kBlockOsc1Wave, "Oscillator 1 Waveform\nSteps through its waveforms: its basic tone before the filter. With Shift: Sync."},
+    {eSynthLibFrontButton, kPressBlock + kBlockOsc2Wave, kPressBlock + kBlockOsc2Wave, "Oscillator 2 Waveform\nSteps through its waveforms: its basic tone before the filter. With Shift: Sync."},
+    {eSynthLibFrontButton, kPressBlock + kBlockOscMod, kPressBlock + kBlockOscMod, "Oscillator Modulation\nSteps through the ways the two oscillators act on one another."},
+    {eSynthLibFrontButton, kPressBlock + kBlockSingle, kPressBlock + kBlockSingle, "Single Filter\nChooses one filter, then steps through its types."},
+    {eSynthLibFrontButton, kPressBlock + kBlockMulti, kPressBlock + kBlockMulti, "Multi Filter\nChooses two filters together, then steps through their pairings. With Shift: the envelope moves the second cutoff too."},
+    {eSynthLibFrontButton, kPressMorph, kPressMorph, "Morph: Velocity\nWhile lit, the knobs set how far playing harder moves each of them. With Shift: clears them all."},
+    {eSynthLibFrontButton, kPressMorph + 1, kPressMorph + 1, "Morph: Keyboard\nWhile lit, the knobs set how far playing higher moves each of them. With Shift: clears them all."},
+    {eSynthLibFrontButton, kPressMorph + 2, kPressMorph + 2, "Morph: Aftertouch\nWhile lit, the knobs set how far pressing the keys moves each of them. With Shift: clears them all."},
+    {eSynthLibFrontButton, kPressMorph + 3, kPressMorph + 3, "Morph: Wheel\nWhile lit, the knobs set how far the mod wheel moves each of them. With Shift: clears them all."},
+    {eSynthLibFrontButton, kPressMonitor, kPressMonitor, "Monitor\nWhile lit, the knobs show their values on the display and change nothing."},
+    {eSynthLibFrontButton, kPressShift, kPressShift, "Shift\nGives the buttons and knobs their second legends until it is pressed again."},
+    {eSynthLibFrontButton, kPressArp, kPressArp, "Arpeggio Run\nPlays the keys you hold one after another. With Shift: opens the arpeggio's settings on the display."},
+    {eSynthLibFrontButton, kPressVibrato, kPressVibrato, "Vibrato\nSteps through what brings vibrato in: wheel, pressure or nothing. With Shift: opens its amount and rate."},
+    {eSynthLibFrontButton, kPressGlide, kPressGlide, "Glide\nSteps through off, on, and Auto, which slides only between notes that overlap."},
+    {eSynthLibFrontButton, kPressMono, kPressMono, "Mono\nPlays one note at a time. With Shift: whether the lowest or the highest held key sounds."},
+    {eSynthLibFrontButton, kPressClock, kPressClock, "Master Clock\nShows the tempo, which is the host's, and the clock settings on the display."},
+    {eSynthLibFrontButton, kPressMidi, kPressMidi, "MIDI\nOpens the settings for working with a real instrument on the display."},
+    {eSynthLibFrontButton, kPressSynth, kPressSynth, "Synth\nOpens the tuning of the whole plug-in on the display."},
+    {eSynthLibFrontButton, kPressSound, kPressSound, "Sound\nOpens the arpeggio, vibrato and name settings of this sound on the display. With Shift: starts again from a plain sound."},
+    {eSynthLibFrontButton, kPressStore, kPressStore, "Store\nKeeps the sound as it is now, in a place you choose."},
+    {eSynthLibFrontButton, kPressUp, kPressUp, "Up\nThe next bank of sounds, or the page before in an open menu."},
+    {eSynthLibFrontButton, kPressLeft, kPressLeft, "Left\nThe sound before this one, or the setting to the left in an open menu."},
+    {eSynthLibFrontButton, kPressRight, kPressRight, "Right\nThe sound after this one, or the setting to the right in an open menu."},
+    {eSynthLibFrontButton, kPressDown, kPressDown, "Down\nThe bank of sounds before, or the next page in an open menu. With Shift: changes how the sounds are sorted."},
+    {eSynthLibFrontButton, kPressOctaveDown, kPressOctaveDown, "Octave Shift down\nMoves the keyboard down an octave."},
+    {eSynthLibFrontButton, kPressOctaveUp, kPressOctaveUp, "Octave Shift up\nMoves the keyboard up an octave. With Shift: plays a note while it is held, to hear the sound."},
+    {eSynthLibFrontButton, kPressChord, kPressChord, "Chord Memory\nPlays the chord stored in the sound from every single key."},
+    {eSynthLibFrontButton, kPressHold, kPressHold, "KB Hold\nKeeps what you play sounding until the next keys. With Shift: Panic, which silences every note."},
+    {eSynthLibFrontButton, kPressPartial, kPressPartial, "Partial\nTunes oscillator 2 by the note's overtones instead of semitones. With Shift: holds it at one pitch for every key."},
+    {eSynthLibFrontButton, kPressSlope, kPressSlope, "Filter Slope\nSteps through how steeply the single filter cuts beyond its cutoff."},
+    {eSynthLibFrontButton, kPressTrack, kPressTrack, "Keyboard Track\nMoves the cutoff with the keyboard, so high notes stay bright. With Shift: sends oscillator 2 round the filter."},
+    {eSynthLibFrontKnob, kKnobDial, kKnobDial, "Dial\nGoes through the sounds, or turns the setting marked on the display."},
+};
+/* *INDENT-ON* */
 
 const tSynthLibFrontPanel gNl3FrontPanel = {
     .x                = PANEL_X,
@@ -1025,4 +1069,5 @@ const tSynthLibFrontPanel gNl3FrontPanel = {
     .ring             = ring,
     .digits           = digits,
     .hold             = hold,
+    .tips             = kTips,                  .tipCount= COUNT(kTips),
 };

@@ -4,8 +4,8 @@ The panel's menu bar, modelled on SynthPatchLibEdit's: File, Presets, Sort, Voya
 
 - **File:** Open Patch..., Save Patch (over the current file, after a confirm; disabled with no file), Save Patch
   As..., Rename Patch..., Init Patch....
-- **Controls:** SynthLib's (`synthlib_panel_ui_open_controls_menu()`): how a drag turns the dials, and the Classic
-  or Shaded Look. Anomalies stays on the GLOBAL page.
+- **Controls:** SynthLib's (`synthlib_panel_ui_open_controls_menu()`): how a drag turns the dials, and the
+  Shaded or Shaded + Skirts look. Anomalies stays on the GLOBAL page.
 - **Help:** the topics (§2), Check for Updates..., About VoyAlike....
 
 ## 1. Load Patch by Number (gone)

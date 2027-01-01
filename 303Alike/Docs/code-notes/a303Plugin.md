@@ -76,6 +76,8 @@ A step's note-on is `play_note` with the step's accent as the voice's `accentOn`
 `slide`, so a sequenced accent and slide are the voice's own, not velocity and overlap. A step's gate-off drops the
 gate. The SEQ tab's grid edits the editor's copy; the audio thread picks it up at its next block.
 
+The host's Stop (2027-01-01) also lets go of every key the plug-in holds (SynthLib synthlibPlugin.h §32).
+
 ## 7. Presets
 
 SynthLib's preset store (`synthlibPresets`) with two lists, shown as two rows at the top:

@@ -62,7 +62,6 @@ enum {
     kFunction,
     kBack,
     kNext,
-    kTopSlide,
     kDown,
     kUp,
     kKeyAccent,
@@ -108,9 +107,9 @@ static const uint8_t  kBlackNote[] = {1, 3, 6, 8, 10};
 #define DIAL(x, id)                  {eSynthLibFrontKnob, id, x, 82, 0, 0, NULL, NULL, INK, 0, eSynthLibFrontNothing, 0, 0}
 #define BIG(x, id)                   {eSynthLibFrontKnob, id, x, 231, TEMPO_SIZE, 0, NULL, NULL, INK, 0, eSynthLibFrontNothing, 0, 0}
 #define TURN(x, id, from, sweep)     {eSynthLibFrontSelector, id, x, 231, TEMPO_SIZE, 0, NULL, NULL, INK, 0, eSynthLibFrontNothing, 180 + (from), sweep}
-#define PUSH(x, y, w, h, id)         {eSynthLibFrontButton, id, x, y, w, h, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
-#define DEAD(x, y, w, h)             {eSynthLibFrontButton, 0, x, y, w, h, NULL, NULL, 0, 0, eSynthLibFrontNothing, 0, 0}
-#define KEY(x, y, id)                PUSH(x, y, 17.5, 35, id)
+#define PUSH(x, y, w, h, id, name)   {eSynthLibFrontButton, id, x, y, w, h, name, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
+#define DEAD(x, y, w, h, name)       {eSynthLibFrontButton, 0, x, y, w, h, name, NULL, 0, 0, eSynthLibFrontNothing, 0, 0}
+#define KEY(x, y, id, name)          PUSH(x, y, 17.5, 35, id, name)
 #define LED(x, y, id)                {eSynthLibFrontLed, id, x, y, 0, 0, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
 #define DRAWN(x, y, w, h, points)    {eSynthLibFrontStroke, 0, x, y, w, h, points, NULL, INK, 0, eSynthLibFrontNothing, 0, 1}
 #define QUAVER(x, y)                 ROUND((x) - 5, (y) + 3, 8, 7, INK, 3), RULE((x) + 2, (y) - 9, (x) + 2, (y) + 6, INK), RULE((x) + 2, (y) - 9, (x) + 7, (y) - 2, INK), RULE((x) + 2, (y) - 5, (x) + 7, (y) + 2, INK)
@@ -152,14 +151,14 @@ static const tSynthLibFrontPart kParts[] = {
 
     // the lower panel: its ends
     THICK(159, 330, 159, 570, INK), RULE(33, 422, 159, 422, INK), THICK(1118, 330, 1118, 570, INK), RULE(1118, 422, 1250, 422, INK),
-    FRAMED(55, 345, 28, "D.C."), FRAMED(113, 345, 78, "BAR RESET"), NAME(97, 369, 80, "PATTERN CLEAR"), DEAD(97, 396, 36, 17),
-    NAME(74, 438, 18, "RUN"), LED(97, 438, kLedRun), NAME(130, 438, 34, "BATTERY"), PUSH(96, 481, 54, 34, kRun), NAME(94, 527, 60, "RUN/STOP"),
-    FRAMED(1179, 345, 28, "S."), NAME(1179, 369, 60, "BACK"), DEAD(1179, 396, 36, 17),
-    FRAMED(1179, 439, 28, "D.S."), DEAD(1180, 481, 54, 34), FRAMED(1179, 527, 86, "WRITE/NEXT"), NAME(1180, 555, 60, "TAP"),
+    FRAMED(55, 345, 28, "D.C."), FRAMED(113, 345, 78, "BAR RESET"), NAME(97, 369, 80, "PATTERN CLEAR"), DEAD(97, 396, 36, 17, "PATTERN CLEAR"),
+    NAME(74, 438, 18, "RUN"), LED(97, 438, kLedRun), NAME(130, 438, 34, "BATTERY"), PUSH(96, 481, 54, 34, kRun, "RUN/STOP"), NAME(94, 527, 60, "RUN/STOP"),
+    FRAMED(1179, 345, 28, "S."), NAME(1179, 369, 60, "BACK"), DEAD(1179, 396, 36, 17, "BACK"),
+    FRAMED(1179, 439, 28, "D.S."), DEAD(1180, 481, 54, 34, "TAP"), FRAMED(1179, 527, 86, "WRITE/NEXT"), NAME(1180, 555, 60, "TAP"),
 
     // the keys
-    PLATE(159, 330, 124, 92, INK), FIT(221, 336, 74, 7.4, "PITCH MODE", PALE), LED(221, 361, kLedPitch), PUSH(221, 396, 34, 17, kPitch),
-    NAME(206, 438, 54, "FUNCTION"), LED(260, 438, kLedNormal), PUSH(194, 481, 17.5, 35, kFunction), INVERSE(194, 528, 34, "BAR"),
+    PLATE(159, 330, 124, 92, INK), FIT(221, 336, 74, 7.4, "PITCH MODE", PALE), LED(221, 361, kLedPitch), PUSH(221, 396, 34, 17, kPitch, "PITCH MODE"),
+    NAME(206, 438, 54, "FUNCTION"), LED(260, 438, kLedNormal), PUSH(194, 481, 17.5, 35, kFunction, "NORMAL MODE"), INVERSE(194, 528, 34, "BAR"),
     FIT(252, 456, 34, 5.6, "NORMAL", INK), FIT(252, 467, 34, 5.6, "MODE", INK),
     ROUND(232, 481, 609, 60, INK, 8), PLATE(283, 330, 568, 18, INK), PLATE(285, 348, 548, 167, 0xE9E8E4), PLATE(833, 348, 8, 180, INK), PLATE(841, 348, 10, 74, INK),
     FIT(262, 522, 36, 6.8, "PATTERN", RED), NAME(261, 557, 52, "SELECTOR"), INVERSE(354, 551, 30, "DEL"), INVERSE(423, 551, 30, "INS"),
@@ -167,18 +166,18 @@ static const tSynthLibFrontPart kParts[] = {
     FIT(319, 335, 14, 6.4, "C", PALE), FIT(355, 335, 14, 6.4, "C#", PALE), FIT(389, 335, 14, 6.4, "D", PALE), FIT(423, 335, 14, 6.4, "D#", PALE), FIT(456, 335, 14, 6.4, "E", PALE), FIT(525, 335, 14, 6.4, "F", PALE), FIT(561, 335, 14, 6.4, "F#", PALE), FIT(594, 335, 14, 6.4, "G", PALE), FIT(629, 335, 14, 6.4, "G#", PALE), FIT(663, 335, 14, 6.4, "A", PALE), FIT(697, 335, 14, 6.4, "A#", PALE), FIT(732, 335, 14, 6.4, "B", PALE), FIT(800, 335, 14, 6.4, "C", PALE),
     RULE(354, 446, 354, 515, INK), RULE(423, 446, 423, 515, INK), RULE(491, 348, 491, 515, INK), RULE(560, 446, 560, 515, INK), RULE(629, 446, 629, 515, INK), RULE(698, 446, 698, 515, INK), RULE(767, 348, 767, 515, INK),
     PLATE(336, 348, 36, 98, INK), PLATE(405, 348, 36, 98, INK), PLATE(543, 348, 36, 98, INK), PLATE(611, 348, 36, 98, INK), PLATE(680, 348, 36, 98, INK),
-    LED(354, 357, kLedBlack + 0), KEY(354, 399, kKeyBlack + 0), LED(423, 357, kLedBlack + 1), KEY(423, 399, kKeyBlack + 1), LED(561, 357, kLedBlack + 2), KEY(561, 399, kKeyBlack + 2), LED(629, 357, kLedBlack + 3), KEY(629, 399, kKeyBlack + 3), LED(698, 357, kLedBlack + 4), KEY(698, 399, kKeyBlack + 4),
-    LED(319, 438, kLedWhite + 0), KEY(319, 481, kKeyWhite + 0), LED(388, 438, kLedWhite + 1), KEY(388, 481, kKeyWhite + 1), LED(457, 438, kLedWhite + 2), KEY(457, 481, kKeyWhite + 2), LED(526, 438, kLedWhite + 3), KEY(526, 481, kKeyWhite + 3), LED(595, 438, kLedWhite + 4), KEY(595, 481, kKeyWhite + 4), LED(664, 438, kLedWhite + 5), KEY(664, 481, kKeyWhite + 5), LED(733, 438, kLedWhite + 6), KEY(733, 481, kKeyWhite + 6), LED(801, 438, kLedWhite + 7), KEY(801, 481, kKeyWhite + 7),
+    LED(354, 357, kLedBlack + 0), KEY(354, 399, kKeyBlack + 0, "BLACK KEY"), LED(423, 357, kLedBlack + 1), KEY(423, 399, kKeyBlack + 1, "BLACK KEY"), LED(561, 357, kLedBlack + 2), KEY(561, 399, kKeyBlack + 2, "BLACK KEY"), LED(629, 357, kLedBlack + 3), KEY(629, 399, kKeyBlack + 3, "BLACK KEY"), LED(698, 357, kLedBlack + 4), KEY(698, 399, kKeyBlack + 4, "BLACK KEY"),
+    LED(319, 438, kLedWhite + 0), KEY(319, 481, kKeyWhite + 0, "WHITE KEY 1"), LED(388, 438, kLedWhite + 1), KEY(388, 481, kKeyWhite + 1, "WHITE KEY 2"), LED(457, 438, kLedWhite + 2), KEY(457, 481, kKeyWhite + 2, "WHITE KEY 3"), LED(526, 438, kLedWhite + 3), KEY(526, 481, kKeyWhite + 3, "WHITE KEY 4"), LED(595, 438, kLedWhite + 4), KEY(595, 481, kKeyWhite + 4, "WHITE KEY 5"), LED(664, 438, kLedWhite + 5), KEY(664, 481, kKeyWhite + 5, "WHITE KEY 6"), LED(733, 438, kLedWhite + 6), KEY(733, 481, kKeyWhite + 6, "WHITE KEY 7"), LED(801, 438, kLedWhite + 7), KEY(801, 481, kKeyWhite + 7, "WHITE KEY 8"),
     FIT(354, 433, 22, 6.4, "DEL", PALE), FIT(423, 433, 22, 6.4, "INS", PALE),
 
     // the time mode's end
     NAME(977, 341, 60, "TIME MODE"), LED(977, 359, kLedTime),
     ROUND(860, 376, 9, 9, INK, 4), QUAVER(884, 378), ROUND(925, 376, 9, 9, INK, 4), ROUND(927, 378, 5, 5, FACE, 2), QUAVER(951, 378), RULE(992, 380, 1005, 380, INK), DRAWN(1020, 379, 5, 11, "10808039"),
-    RULE(908, 364, 908, 396, INK), RULE(977, 368, 977, 396, INK), RULE(1045, 364, 1045, 396, INK), PUSH(1077, 377, 34, 17, kTopSlide),
+    RULE(908, 364, 908, 396, INK), RULE(977, 368, 977, 396, INK), RULE(1045, 364, 1045, 396, INK), DEAD(1077, 377, 34, 17, "SLIDE"),
     PLATE(841, 396, 272, 26, INK), FIT(908, 397, 80, 5.8, "TRANSPOSE", PALE), FIT(874, 411, 40, 5.8, "DOWN", PALE), FIT(943, 411, 40, 5.8, "UP", PALE),
     RULE(850, 409, 975, 409, FACE), RULE(977, 398, 977, 420, FACE), RULE(1045, 398, 1045, 420, FACE), FIT(1012, 404, 40, 6.8, "ACCENT", PALE), FIT(1079, 404, 40, 6.8, "SLIDE", PALE),
     RULE(908, 422, 908, 545, INK), RULE(977, 422, 977, 515, INK), RULE(1045, 422, 1045, 515, INK),
-    LED(874, 438, kLedDown), KEY(874, 481, kDown), LED(943, 438, kLedUp), KEY(943, 481, kUp), LED(1012, 438, kLedA), KEY(1012, 481, kKeyAccent), LED(1080, 438, kLedB), KEY(1080, 481, kKeySlide),
+    LED(874, 438, kLedDown), KEY(874, 481, kDown, "TRANSPOSE DOWN"), LED(943, 438, kLedUp), KEY(943, 481, kUp, "TRANSPOSE UP"), LED(1012, 438, kLedA), KEY(1012, 481, kKeyAccent, "SECTION A"), LED(1080, 438, kLedB), KEY(1080, 481, kKeySlide, "SECTION B"),
     NAME(874, 528, 30, "STEP"), QUAVER(930, 526), QUAVER(943, 526), QUAVER(956, 526), NAME(944, 545, 8, "3"),
     ROUND(977, 513, 137, 28, INK, 5), FIT(1011, 514, 12, 6.0, "A", RED), FIT(1080, 514, 12, 6.0, "B", RED), RULE(982, 527, 1109, 527, RED), FIT(1045, 530, 80, 6.0, "PATT. SECTION", RED),
     INVERSE(874, 557, 26, "9"), INVERSE(943, 557, 26, "0"), INVERSE(1012, 557, 34, "100"), INVERSE(1080, 557, 34, "200"),
@@ -343,6 +342,14 @@ static bool lit(void * user, uint32_t id, const int32_t * group, const double * 
     }
 }
 
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
+    {eSynthLibFrontKnob, kTempo, kTempo, "TEMPO\nThe tempo is the host's, and is set there."},
+    {eSynthLibFrontSelector, kGroup, kGroup, "PATT.GROUP\nWhich sixteen patterns the white keys pick from; sections A and B are the two halves of them."},
+    {eSynthLibFrontSelector, kMode, kMode, "MODE\nPATTERN PLAY plays the patterns. PATTERN WRITE opens the SEQ page, where they are written."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gA303FrontPanel = {
     .x             = PANEL_X,
     .y             = PANEL_Y,
@@ -372,4 +379,6 @@ const tSynthLibFrontPanel gA303FrontPanel = {
     .lit           = lit,
     .own           = own,
     .turn          = turn,
+    .tips          = kTips,
+    .tipCount      = COUNT(kTips),
 };

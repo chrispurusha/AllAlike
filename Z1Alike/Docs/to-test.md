@@ -28,3 +28,4 @@
 - Arpeggiator Flam (2026-12-22): Bossa Guitar, Slap & Strum and Cutting test by ear against the Z1
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the pad, wheels and slider, typed program numbers, WRITE and UTILITY, the arpeggiator's keys; COMPARE after a rename
 - Sound pass (2026-12-29): play every oscillator type, the filters at high Resonance, the Reverb and Hall and the arpeggiator's user patterns in a host; older projects reopen with their sounds
+- Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).

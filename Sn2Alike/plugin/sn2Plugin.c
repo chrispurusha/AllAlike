@@ -153,6 +153,7 @@ typedef struct {
     const float *          hostIn[2];    // this block's, as far as it has been rendered; NULL with none
     float                  engineIn[2][ENGINE_FRAMES];
     bool                   gateHeld;     // notes §27: Constant Gate's key is down
+    bool                   hostPlays;    // for synthlib_transport_stopped()
 } tSn2Plugin;
 
 // notes §20a: an optional second set of voices, chosen by Maths
@@ -734,14 +735,14 @@ static void play_arp(tSn2Plugin * t, const tSn2Sound * sound, const tSn2ArpEvent
     }
 }
 
-// notes §19: the arpeggiator switched off, or the pedal let up, since the last look
-static void arp_follow(tSn2Plugin * t, const tSn2Sound * sound) {
+// notes §19: the arpeggiator switched off, the host stopped, or the pedal let up, since the last look
+static void arp_follow(tSn2Plugin * t, const tSn2Sound * sound, bool stopped) {
     tSn2ArpEvent    events[SN2_ARP_EVENTS];
     tSn2ArpSettings s     = arp_settings(t);
     bool            pedal = t->values[kSn2ParamSustainPedal] >= 0.5;
     uint32_t        n     = 0;
 
-    if (!s.on) {
+    if (!s.on || stopped) {
         n = t->arp.running ? sn2_arp_stop(&t->arp, events) : 0;
         sn2_arp_reset(&t->arp);
     } else if (t->arpPedal && !pedal && (t->values[kSn2ParamArpLatch] < 0.5)) {
@@ -896,7 +897,7 @@ static void take_edits(tSn2Plugin * t) {
 
 static void sn2_process(void * inst, const float *const * in, uint32_t numIn, float ** out, uint32_t numOut,
                         uint32_t frames, const tSynthLibTransport * transport) {
-    tSn2Plugin * t      = (tSn2Plugin *)inst;
+    tSn2Plugin * t       = (tSn2Plugin *)inst;
 
     take_edits(t);
     take_start_preset(t);
@@ -913,12 +914,14 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
         sn2_arp_reset(&t->arp);           // notes §19a
         t->gateHeld = false;              // gate_follow() below strikes it again
     }
-    double       gain   = sn2_volume_gain(t->values[kSn2ParamVolume]);
-    double       master = t->values[kSn2ParamMaster];
-    tSn2Sound    sound  = make_sound(t);
+    double       gain    = sn2_volume_gain(t->values[kSn2ParamVolume]);
+    double       master  = t->values[kSn2ParamMaster];
+    tSn2Sound    sound   = make_sound(t);
 
     t->hostIn[0] = ((in != NULL) && (numIn > 0)) ? in[0] : NULL;   // notes §26
     t->hostIn[1] = ((in != NULL) && (numIn > 1)) ? in[1] : NULL;
+
+    bool         stopped = synthlib_transport_stopped(&t->hostPlays, transport);
 
     if ((transport != NULL) && transport->tempoValid && (transport->tempo > 0.0)) {
         t->tempo = transport->tempo;    // notes §13: otherwise the last the host gave
@@ -938,13 +941,13 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
         t->eventCount = 0;
         return;
     }
-    float *  left  = out[0];
-    float *  right = (numOut > 1) ? out[1] : NULL;
+    float *      left    = out[0];
+    float *      right   = (numOut > 1) ? out[1] : NULL;
 
     // notes §2: up to each note, then the note; the host sends them in time order
-    uint32_t done  = 0;
+    uint32_t     done    = 0;
 
-    arp_follow(t, &sound);
+    arp_follow(t, &sound, stopped);
     gate_follow(t, &sound);
 
     for (uint32_t i = 0; i <= t->eventCount; i++) {

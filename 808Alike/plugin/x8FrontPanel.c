@@ -84,8 +84,8 @@ static uint8_t      gBeforeFill;
 #define LINE(x, y, x2, y2, ink)      {eSynthLibFrontLine, 0, x, y, x2, y2, NULL, NULL, ink, 0, eSynthLibFrontNothing, 0, 1}
 #define FIT(x, y, w, h, text, ink)   {eSynthLibFrontText, 0, x, (y) - ((h) / (2.0 * SCALE)), w, h, text, NULL, ink, 0, eSynthLibFrontNothing, 0, 0}
 #define LED(x, y, size, id)          {eSynthLibFrontLed, id, x, y, size, 0, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
-#define PUSH(x, y, w, h, fill, id)   {eSynthLibFrontButton, id, x, y, w, h, NULL, NULL, 0, fill, eSynthLibFrontProduct, 0, 0}
-#define DEAD(x, y, w, h, fill)       {eSynthLibFrontButton, 0, x, y, w, h, NULL, NULL, 0, fill, eSynthLibFrontNothing, 0, 0}
+#define PUSH(x, y, w, h, fill, id, name)  {eSynthLibFrontButton, id, x, y, w, h, name, NULL, 0, fill, eSynthLibFrontProduct, 0, 0}
+#define DEAD(x, y, w, h, fill, name)  {eSynthLibFrontButton, 0, x, y, w, h, name, NULL, 0, fill, eSynthLibFrontNothing, 0, 0}
 #define NOTE(x, y, ink)              ROUND((x) - 4, (y) + 2, 5, 4, ink, 2), LINE((x) + 0.6, (y) - 5, (x) + 0.6, (y) + 4, ink)
 #define EIGHTH(x, y, ink)            NOTE(x, y, ink), LINE((x) + 0.6, (y) - 5, (x) + 4, (y) - 1, ink)
 #define CAPPED(x, y, id, fill)       {eSynthLibFrontKnob, id, x, y, 27, 0, NULL, NULL, GREY, fill, eSynthLibFrontNothing, 0, 2}
@@ -111,13 +111,13 @@ static const tSynthLibFrontPart kParts[] = {
     SCREW(272, 577),
     SCREW(644, 577),
     SCREW(1017, 577),
-    FIT(232, 17, 40, 6.0, "POWER", GREY), DEAD(233, 50, 34, 20, 0x161618), FIT(266, 44, 12, 5.0, "ON", GREY), FIT(268, 61, 14, 5.0, "OFF", GREY), LINE(195, 85, 1092, 85, GREY),
+    FIT(232, 17, 40, 6.0, "POWER", GREY), DEAD(233, 50, 34, 20, 0x161618, "POWER"), FIT(266, 44, 12, 5.0, "ON", GREY), FIT(268, 61, 14, 5.0, "OFF", GREY), LINE(195, 85, 1092, 85, GREY),
     LINE(195, 93, 283, 93, YELLOW), LINE(195, 93, 195, 208, YELLOW), LINE(195, 208, 228, 208, YELLOW), ROUND(208, 88, 58, 10, YELLOW, 1), ROUND(209, 89, 56, 8, PANEL, 1), FIT(237, 93, 54, 5.0, "PATTERN WRITE", YELLOW),
     LINE(212, 97, 212, 103, YELLOW), LINE(212, 103, 226, 103, YELLOW), FIT(222, 108, 14, 4.6, "2nd", YELLOW), FIT(222, 114, 16, 4.6, "PART", YELLOW), FIT(209, 126, 14, 4.6, "1st", YELLOW), FIT(209, 132, 16, 4.6, "PART", YELLOW),
     ROUND(253, 104, 28, 16, GREY, 1), ROUND(254, 105, 26, 14, PANEL, 1), FIT(267, 109, 25, 4.6, "MANUAL", GREY), FIT(267, 115, 18, 4.6, "PLAY", GREY), FIT(270, 127, 18, 5.0, "PLAY", ORANGE), FIT(279, 137, 18, 4.6, "COM-", ORANGE), FIT(279, 143, 20, 4.6, "POSE", ORANGE),
     LINE(279, 126, 287, 126, ORANGE), LINE(287, 102, 287, 126, ORANGE), LINE(287, 102, 302, 102, ORANGE), LINE(277, 148, 277, 208, ORANGE), LINE(250, 208, 277, 208, ORANGE), LINE(202, 137, 208, 137, YELLOW), LINE(202, 137, 202, 185, YELLOW), LINE(202, 185, 215, 185, YELLOW),
     ROUND(215, 180, 57, 10, YELLOW, 1), ROUND(216, 181, 55, 8, PANEL, 1), FIT(243.5, 185, 53, 5.0, "PATTERN CLEAR", YELLOW), FIT(217, 197, 18, 4.6, "STEP", YELLOW), FIT(217, 203, 26, 4.6, "NUMBER", YELLOW), FIT(219, 213, 16, 4.6, "PRE-", YELLOW), FIT(219, 219, 22, 4.6, "SCALE", YELLOW), FIT(262, 197, 22, 4.6, "TRACK", ORANGE), FIT(262, 203, 22, 4.6, "CLEAR", ORANGE),
-    TURN(240, 140, 40, kKnobMode, -90, 180), PUSH(240, 203, 12, 17, 0xD02020, kPressClear),
+    TURN(240, 140, 40, kKnobMode, -90, 180), PUSH(240, 203, 12, 17, 0xD02020, kPressClear, "CLEAR"),
     FIT(335, 93, 66, 5.0, "INSTRUMENT SELECT", YELLOW), LINE(283, 93, 299, 93, YELLOW), ROUND(302, 97, 66, 10, ORANGE, 1), ROUND(303, 98, 64, 8, PANEL, 1), FIT(335, 102, 60, 5.0, "RHYTHM TRACK", ORANGE),
     ROUND(313, 177, 18, 10, CREAM, 2), FIT(322, 182, 16, 5.6, "AC", PANEL),
     ROUND(295, 164, 18, 10, CREAM, 2), FIT(304, 169, 16, 5.6, "BD", PANEL),
@@ -200,7 +200,7 @@ static const tSynthLibFrontPart kParts[] = {
     DIAL(1056, 349, 44, kVolume, 0, RED, 0), FIT(1033, 377, 14, 5.0, "MIN", GREY), FIT(1074, 377, 16, 5.0, "MAX", GREY), FIT(1053, 386, 64, 5.6, "MASTER VOLUME", GREY),
     ROUND(195, 403, 122, 165, SLATE, 3), PLATE(300, 545, 545, 23, SLATE), ROUND(853, 545, 238, 23, SLATE, 3), ROUND(1013, 403, 78, 165, SLATE, 3),
     FIT(258, 411, 70, 6.0, "BASIC VARIATION", PANEL), OWNFLIP(258, 428, 44, 13, kSwitchBasic, 0), FIT(243, 446, 8, 6.0, "A", PANEL), FIT(258, 446, 12, 6.0, "AB", PANEL), FIT(274, 446, 8, 6.0, "B", PANEL), ROUND(236, 453, 45, 14, 0x141415, 1), LED(243, 460, 7, kLedA), LED(274, 460, 7, kLedB), LINE(200, 475, 313, 475, PANEL),
-    PUSH(259, 510, 76, 42, 0xF4D05A, kPressStart), FIT(259, 498, 40, 6.6, "START", PANEL), LINE(224, 505, 294, 505, 0x9A7A20), FIT(259, 511, 36, 6.6, "STOP", PANEL),
+    PUSH(259, 510, 76, 42, 0xF4D05A, kPressStart, "START/STOP"), FIT(259, 498, 40, 6.6, "START", PANEL), LINE(224, 505, 294, 505, 0x9A7A20), FIT(259, 511, 36, 6.6, "STOP", PANEL),
     PLATE(260, 550, 86, 11, PANEL), FIT(303, 555.5, 80, 7.0, "BASIC RHYTHM", SLATE), LINE(346, 555.5, 354, 555.5, PANEL), LINE(350, 552, 354, 555.5, PANEL), LINE(350, 559, 354, 555.5, PANEL),
     FIT(345, 411, 46, 6.0, "PRE-SCALE", GREY), OWNFLIP(344, 439, 11, 40, kSwitchScale, 2),
     FIT(355, 423.0, 6, 4.6, "1", GREY), LINE(359, 423.0, 368, 423.0, GREY), LINE(368, 423.0, 380, 411, GREY),
@@ -261,24 +261,24 @@ static const tSynthLibFrontPart kParts[] = {
     NOTE(711.6, 463, PANEL),
     ROUND(322, 473, 49, 11, SLATE, 1), FIT(346, 478.5, 44, 7.0, "STEP NO", PANEL), LINE(371, 478.5, 379, 478.5, GREY), LINE(375, 475, 379, 478.5, GREY), LINE(375, 482, 379, 478.5, GREY),
     LED(344, 494, 8, kLedFirst), FIT(345, 507, 36, 6.0, "1st PART", GREY), LED(344, 526, 8, kLedSecond), FIT(345, 538, 36, 6.0, "2nd PART", GREY),
-    FIT(396.4, 479, 14, 6.6, "1", 0xF4F0C8), PUSH(396.4, 513, 28, 50, 0xDC1C1C, kPressStep + 0), LED(396.4, 495, 7, kLedStep + 0), FIT(396.4, 556, 26, 14, "1", PANEL),
-    FIT(435.8, 479, 14, 6.6, "2", 0xF4F0C8), PUSH(435.8, 513, 28, 50, 0xDC1C1C, kPressStep + 1), LED(435.8, 495, 7, kLedStep + 1), FIT(435.8, 556, 26, 14, "2", PANEL),
-    FIT(475.2, 479, 14, 6.6, "3", 0xF4F0C8), PUSH(475.2, 513, 28, 50, 0xDC1C1C, kPressStep + 2), LED(475.2, 495, 7, kLedStep + 2), FIT(475.2, 556, 26, 14, "3", PANEL),
-    FIT(514.6, 479, 14, 6.6, "4", 0xF4F0C8), PUSH(514.6, 513, 28, 50, 0xDC1C1C, kPressStep + 3), LED(514.6, 495, 7, kLedStep + 3), FIT(514.6, 556, 26, 14, "4", PANEL),
-    FIT(554.0, 479, 14, 6.6, "5", 0xF4F0C8), PUSH(554.0, 513, 28, 50, 0xFF6A20, kPressStep + 4), LED(554.0, 495, 7, kLedStep + 4), FIT(554.0, 556, 26, 14, "5", PANEL),
-    FIT(593.4, 479, 14, 6.6, "6", 0xF4F0C8), PUSH(593.4, 513, 28, 50, 0xFF6A20, kPressStep + 5), LED(593.4, 495, 7, kLedStep + 5), FIT(593.4, 556, 26, 14, "6", PANEL),
-    FIT(632.8, 479, 14, 6.6, "7", 0xF4F0C8), PUSH(632.8, 513, 28, 50, 0xFF6A20, kPressStep + 6), LED(632.8, 495, 7, kLedStep + 6), FIT(632.8, 556, 26, 14, "7", PANEL),
-    FIT(672.2, 479, 14, 6.6, "8", 0xF4F0C8), PUSH(672.2, 513, 28, 50, 0xFF6A20, kPressStep + 7), LED(672.2, 495, 7, kLedStep + 7), FIT(672.2, 556, 26, 14, "8", PANEL),
-    FIT(711.6, 479, 14, 6.6, "9", 0xF4F0C8), PUSH(711.6, 513, 28, 50, 0xE4DE34, kPressStep + 8), LED(711.6, 495, 7, kLedStep + 8), FIT(711.6, 556, 26, 14, "9", PANEL),
-    FIT(751.0, 479, 14, 6.6, "10", 0xF4F0C8), PUSH(751.0, 513, 28, 50, 0xE4DE34, kPressStep + 9), LED(751.0, 495, 7, kLedStep + 9), FIT(751.0, 556, 26, 14, "10", PANEL),
-    FIT(790.4, 479, 14, 6.6, "11", 0xF4F0C8), PUSH(790.4, 513, 28, 50, 0xE4DE34, kPressStep + 10), LED(790.4, 495, 7, kLedStep + 10), FIT(790.4, 556, 26, 14, "11", PANEL),
-    FIT(829.8, 479, 14, 6.6, "12", 0xF4F0C8), PUSH(829.8, 513, 28, 50, 0xE4DE34, kPressStep + 11), LED(829.8, 495, 7, kLedStep + 11), FIT(829.8, 556, 26, 14, "12", PANEL),
-    FIT(869.2, 479, 14, 6.6, "13", 0xF4F0C8), PUSH(869.2, 513, 28, 50, 0xF0EEE2, kPressStep + 12), LED(869.2, 495, 7, kLedStep + 12), FIT(869.2, 556, 26, 14, "1", PANEL),
-    FIT(908.6, 479, 14, 6.6, "14", 0xF4F0C8), PUSH(908.6, 513, 28, 50, 0xF0EEE2, kPressStep + 13), LED(908.6, 495, 7, kLedStep + 13), FIT(908.6, 556, 26, 14, "2", PANEL),
-    FIT(948.0, 479, 14, 6.6, "15", 0xF4F0C8), PUSH(948.0, 513, 28, 50, 0xF0EEE2, kPressStep + 14), LED(948.0, 495, 7, kLedStep + 14), FIT(948.0, 556, 26, 14, "3", PANEL),
-    FIT(987.4, 479, 14, 6.6, "16", 0xF4F0C8), PUSH(987.4, 513, 28, 50, 0xF0EEE2, kPressStep + 15), LED(987.4, 495, 7, kLedStep + 15), FIT(987.4, 556, 26, 14, "4", PANEL),
+    FIT(396.4, 479, 14, 6.6, "1", 0xF4F0C8), PUSH(396.4, 513, 28, 50, 0xDC1C1C, kPressStep + 0, "STEP KEY"), LED(396.4, 495, 7, kLedStep + 0), FIT(396.4, 556, 26, 14, "1", PANEL),
+    FIT(435.8, 479, 14, 6.6, "2", 0xF4F0C8), PUSH(435.8, 513, 28, 50, 0xDC1C1C, kPressStep + 1, "STEP KEY"), LED(435.8, 495, 7, kLedStep + 1), FIT(435.8, 556, 26, 14, "2", PANEL),
+    FIT(475.2, 479, 14, 6.6, "3", 0xF4F0C8), PUSH(475.2, 513, 28, 50, 0xDC1C1C, kPressStep + 2, "STEP KEY"), LED(475.2, 495, 7, kLedStep + 2), FIT(475.2, 556, 26, 14, "3", PANEL),
+    FIT(514.6, 479, 14, 6.6, "4", 0xF4F0C8), PUSH(514.6, 513, 28, 50, 0xDC1C1C, kPressStep + 3, "STEP KEY"), LED(514.6, 495, 7, kLedStep + 3), FIT(514.6, 556, 26, 14, "4", PANEL),
+    FIT(554.0, 479, 14, 6.6, "5", 0xF4F0C8), PUSH(554.0, 513, 28, 50, 0xFF6A20, kPressStep + 4, "STEP KEY"), LED(554.0, 495, 7, kLedStep + 4), FIT(554.0, 556, 26, 14, "5", PANEL),
+    FIT(593.4, 479, 14, 6.6, "6", 0xF4F0C8), PUSH(593.4, 513, 28, 50, 0xFF6A20, kPressStep + 5, "STEP KEY"), LED(593.4, 495, 7, kLedStep + 5), FIT(593.4, 556, 26, 14, "6", PANEL),
+    FIT(632.8, 479, 14, 6.6, "7", 0xF4F0C8), PUSH(632.8, 513, 28, 50, 0xFF6A20, kPressStep + 6, "STEP KEY"), LED(632.8, 495, 7, kLedStep + 6), FIT(632.8, 556, 26, 14, "7", PANEL),
+    FIT(672.2, 479, 14, 6.6, "8", 0xF4F0C8), PUSH(672.2, 513, 28, 50, 0xFF6A20, kPressStep + 7, "STEP KEY"), LED(672.2, 495, 7, kLedStep + 7), FIT(672.2, 556, 26, 14, "8", PANEL),
+    FIT(711.6, 479, 14, 6.6, "9", 0xF4F0C8), PUSH(711.6, 513, 28, 50, 0xE4DE34, kPressStep + 8, "STEP KEY"), LED(711.6, 495, 7, kLedStep + 8), FIT(711.6, 556, 26, 14, "9", PANEL),
+    FIT(751.0, 479, 14, 6.6, "10", 0xF4F0C8), PUSH(751.0, 513, 28, 50, 0xE4DE34, kPressStep + 9, "STEP KEY"), LED(751.0, 495, 7, kLedStep + 9), FIT(751.0, 556, 26, 14, "10", PANEL),
+    FIT(790.4, 479, 14, 6.6, "11", 0xF4F0C8), PUSH(790.4, 513, 28, 50, 0xE4DE34, kPressStep + 10, "STEP KEY"), LED(790.4, 495, 7, kLedStep + 10), FIT(790.4, 556, 26, 14, "11", PANEL),
+    FIT(829.8, 479, 14, 6.6, "12", 0xF4F0C8), PUSH(829.8, 513, 28, 50, 0xE4DE34, kPressStep + 11, "STEP KEY"), LED(829.8, 495, 7, kLedStep + 11), FIT(829.8, 556, 26, 14, "12", PANEL),
+    FIT(869.2, 479, 14, 6.6, "13", 0xF4F0C8), PUSH(869.2, 513, 28, 50, 0xF0EEE2, kPressStep + 12, "STEP KEY"), LED(869.2, 495, 7, kLedStep + 12), FIT(869.2, 556, 26, 14, "1", PANEL),
+    FIT(908.6, 479, 14, 6.6, "14", 0xF4F0C8), PUSH(908.6, 513, 28, 50, 0xF0EEE2, kPressStep + 13, "STEP KEY"), LED(908.6, 495, 7, kLedStep + 13), FIT(908.6, 556, 26, 14, "2", PANEL),
+    FIT(948.0, 479, 14, 6.6, "15", 0xF4F0C8), PUSH(948.0, 513, 28, 50, 0xF0EEE2, kPressStep + 14, "STEP KEY"), LED(948.0, 495, 7, kLedStep + 14), FIT(948.0, 556, 26, 14, "3", PANEL),
+    FIT(987.4, 479, 14, 6.6, "16", 0xF4F0C8), PUSH(987.4, 513, 28, 50, 0xF0EEE2, kPressStep + 15, "STEP KEY"), LED(987.4, 495, 7, kLedStep + 15), FIT(987.4, 556, 26, 14, "4", PANEL),
     FIT(1052, 411, 58, 6.0, "I/F VARIATION", PANEL), OWNFLIP(1052, 428, 30, 13, kSwitchFill, 0), FIT(1045, 443, 8, 6.0, "A", PANEL), FIT(1060, 443, 8, 6.0, "B", PANEL), LINE(1019, 455, 1086, 455, PANEL), FIT(1053, 473, 48, 6.0, "INTRO SET", PANEL), LINE(1026, 478, 1080, 478, PANEL), FIT(1053, 484, 64, 6.0, "FILL IN TRIGGER", PANEL),
-    PUSH(1053, 511, 36, 38, 0xF4D05A, kPressTap), FIT(1053, 502, 24, 7.0, "TAP", PANEL), PLATE(1022, 550, 64, 11, PANEL), FIT(1054, 555.5, 58, 7.0, "INTRO/FILL IN", SLATE), LINE(1011, 555.5, 1022, 555.5, PANEL), LINE(1011, 555.5, 1015, 552, PANEL), LINE(1011, 555.5, 1015, 559, PANEL),
+    PUSH(1053, 511, 36, 38, 0xF4D05A, kPressTap, "TAP"), FIT(1053, 502, 24, 7.0, "TAP", PANEL), PLATE(1022, 550, 64, 11, PANEL), FIT(1054, 555.5, 58, 7.0, "INTRO/FILL IN", SLATE), LINE(1011, 555.5, 1022, 555.5, PANEL), LINE(1011, 555.5, 1015, 552, PANEL), LINE(1011, 555.5, 1015, 559, PANEL),
 };
 /* *INDENT-ON* */
 
@@ -494,6 +494,18 @@ static bool lit(void * user, uint32_t id, const int32_t * group, const double * 
     }
 }
 
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
+    {eSynthLibFrontSelector, kKnobMode, kKnobMode, "MODE\nWhat the step keys do. The two WRITE places write the pattern's first and second part; MANUAL PLAY and PLAY make the keys pick patterns; PATTERN CLEAR lets the red button empty the pattern."},
+    {eSynthLibFrontSelector, kKnobInstrument, kKnobInstrument, "INSTRUMENT SELECT\nThe drum the step keys write. AC is the accent, which makes every drum on that step louder."},
+    {eSynthLibFrontSelector, kKnobFill, kKnobFill, "AUTO FILL IN\nOnly on the instrument itself. Here a fill plays while TAP is held."},
+    {eSynthLibFrontSlider, kSwitchBasic, kSwitchBasic, "BASIC VARIATION\nPlays the pattern's A version, its B version, or the two in turn."},
+    {eSynthLibFrontSlider, kSwitchFill, kSwitchFill, "I/F VARIATION\nWhich of the two fills TAP plays."},
+    {eSynthLibFrontSlider, kSwitchScale, kSwitchScale, "PRE-SCALE\nThe length of each step: 1/8 triplets, 1/16 triplets, 1/16 or 1/32."},
+    {eSynthLibFrontKnob, OWN, OWN, "TEMPO\nThe tempo is the host's, and is set there."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gX8FrontPanel = {
     .x             = PANEL_X,
     .y             = PANEL_Y,
@@ -523,4 +535,6 @@ const tSynthLibFrontPanel gX8FrontPanel = {
     .lit           = lit,
     .own           = own,
     .turn          = turn,
+    .tips          = kTips,
+    .tipCount      = COUNT(kTips),
 };

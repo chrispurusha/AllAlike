@@ -402,6 +402,7 @@ typedef struct tP2Plugin_ {
     tSynthLibTap           tap;            // notes §72: what leaves the plug-in, for the panel's meters and oscilloscope
     tSynthLibHeldNotes     held;
     tSynthLibCcInState     ccState;        // notes §75
+    bool                   hostPlays;      // for synthlib_transport_stopped()
 } tP2Plugin;
 
 static double plain(const tP2Plugin * p, uint32_t id) {
@@ -2491,6 +2492,10 @@ static void p2_process_or_mute(void * inst, const float *const * in, uint32_t nu
     tP2Plugin * p = (tP2Plugin *)inst;
 
     synthlib_hardware_notes_block(&p->hwNotes, frames);
+
+    if (synthlib_transport_stopped(&p->hostPlays, transport) && arp_on(p)) {   // notes §45: HOLD's chord included
+        p2_arp_stop(&p->arp, arp_note, p);
+    }
     note_queue_process(&p->queue, play_event, process_piece, inst, p->sampleRate, in, numIn, out, numOut, frames, transport);
 }
 

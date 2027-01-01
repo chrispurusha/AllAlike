@@ -81,15 +81,15 @@ static bool         gWrite = true, gShift, gTempo;
 #define LINE(x, y, x2, y2, ink)      {eSynthLibFrontLine, 0, x, y, x2, y2, NULL, NULL, ink, 0, eSynthLibFrontNothing, 0, 1}
 #define FIT(x, y, w, h, text, ink)   {eSynthLibFrontText, 0, x, (y) - ((h) / (2.0 * SCALE)), w, h, text, NULL, ink, 0, eSynthLibFrontNothing, 0, 0}
 #define LED(x, y, size, id)          {eSynthLibFrontLed, id, x, y, size, 0, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
-#define PUSH(x, y, w, h, fill, id)   {eSynthLibFrontButton, id, x, y, w, h, NULL, NULL, 0, fill, eSynthLibFrontProduct, 0, 0}
-#define DEAD(x, y, w, h, fill)       {eSynthLibFrontButton, 0, x, y, w, h, NULL, NULL, 0, fill, eSynthLibFrontNothing, 0, 0}
+#define PUSH(x, y, w, h, fill, id, name)  {eSynthLibFrontButton, id, x, y, w, h, name, NULL, 0, fill, eSynthLibFrontProduct, 0, 0}
+#define DEAD(x, y, w, h, fill, name)  {eSynthLibFrontButton, 0, x, y, w, h, name, NULL, 0, fill, eSynthLibFrontNothing, 0, 0}
 #define NOTE(x, y, ink)              ROUND((x) - 4, (y) + 2, 5, 4, ink, 2), LINE((x) + 0.6, (y) - 5, (x) + 0.6, (y) + 4, ink)
 #define EIGHTH(x, y, ink)            NOTE(x, y, ink), LINE((x) + 0.6, (y) - 5, (x) + 4, (y) - 1, ink)
 #define DIAL(x, y, w, id, plain)     {eSynthLibFrontKnob, id, x, y, w, 0, NULL, NULL, INK, ORANGE, eSynthLibFrontNothing, plain, 0}
-#define KEYCAP(x, y, w, fill, id)    ROUND((x) - 23, (y) - 23, 46, 46, 0x4A453E, 2), PUSH(x, y, (w) * SCALE, (w) * SCALE, fill, id)
+#define KEYCAP(x, y, w, fill, id, name)  ROUND((x) - 23, (y) - 23, 46, 46, 0x4A453E, 2), PUSH(x, y, (w) * SCALE, (w) * SCALE, fill, id, name)
 #define WINDOW(x, y, w, h, id)       {eSynthLibFrontLed, id, x, y, w, h, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
-#define SMALL(x, y, id)              PLATE((x) - 11, (y) - 11, 22, 22, 0x4A453E), PUSH(x, y, 16, 16, KEY, id), LED(x, y, 6, id)
-#define SMALLDEAD(x, y)              PLATE((x) - 11, (y) - 11, 22, 22, 0x4A453E), DEAD(x, y, 16, 16, KEY), {eSynthLibFrontLed, 0, x, y, 6, 0, NULL, NULL, 0, 0, eSynthLibFrontNothing, 0, 0}
+#define SMALL(x, y, id, name)        PLATE((x) - 11, (y) - 11, 22, 22, 0x4A453E), PUSH(x, y, 16, 16, KEY, id, name), LED(x, y, 6, id)
+#define SMALLDEAD(x, y, name)        PLATE((x) - 11, (y) - 11, 22, 22, 0x4A453E), DEAD(x, y, 16, 16, KEY, name), {eSynthLibFrontLed, 0, x, y, 6, 0, NULL, NULL, 0, 0, eSynthLibFrontNothing, 0, 0}
 
 static const tSynthLibFrontPart kParts[] = {
     PLATE(45, 2, 1191, 694, 0x74766C), ROUND(60, 2, 1160, 694, BODY, 6), FIT(252, 208, 270, 42, "909Alike", BLUE), FIT(1012, 221, 230, 18, "CIRCUIT MODELLED", BLUE),
@@ -148,35 +148,35 @@ static const tSynthLibFrontPart kParts[] = {
     FIT(1090, 273, 50, 5.6, "LEVEL", INK), DIAL(1090, 297, 29, kRdLevel, 0),
     FIT(1037, 324, 50, 5.6, "CRASH TUNE", INK), DIAL(1037, 348, 29, kCrTune, 0),
     FIT(1090, 324, 50, 5.6, "RIDE TUNE", INK), DIAL(1090, 348, 29, kRdTune, 0),
-    FIT(162, 405, 40, 6.4, "START", INK), KEYCAP(163, 443, 40, 0xF4EEE0, kPressStart), FIT(224, 405, 54, 6.4, "STOP/CONT", INK), KEYCAP(224, 443, 40, 0xF4EEE0, kPressStop),
+    FIT(162, 405, 40, 6.4, "START", INK), KEYCAP(163, 443, 40, 0xF4EEE0, kPressStart, "START"), FIT(224, 405, 54, 6.4, "STOP/CONT", INK), KEYCAP(224, 443, 40, 0xF4EEE0, kPressStop, "STOP/CONT"),
     FIT(323, 405, 70, 6.4, "MEAS/TEMPO", INK), PLATE(273, 419, 99, 49, 0x3A0A12), {eSynthLibFrontDigits, 0, 276, 422, 93, 43, NULL, NULL, 0xFF3A30, 0x5A1020, eSynthLibFrontNothing, 4, 0},
     FIT(433, 399, 36, 6.4, "TEMPO", INK), DIAL(430, 445, 48, OWN, 0), FIT(402, 480, 24, 5.6, "SLOW", INK), FIT(464, 480, 24, 5.6, "FAST", INK),
     FIT(559, 407, 60, 6.0, "TRACK PLAY", INK), FIT(676, 407, 64, 6.0, "PATTERN PLAY", INK),
-    SMALLDEAD(514, 432),
+    SMALLDEAD(514, 432, "TRACK PLAY 1"),
     FIT(514, 452, 26, 5.4, "1", INK),
-    SMALLDEAD(543, 432),
+    SMALLDEAD(543, 432, "TRACK PLAY 2"),
     FIT(543, 452, 26, 5.4, "2", INK),
-    SMALLDEAD(572, 432),
+    SMALLDEAD(572, 432, "TRACK PLAY 3"),
     FIT(572, 452, 26, 5.4, "3", INK),
-    SMALLDEAD(602, 432),
+    SMALLDEAD(602, 432, "TRACK PLAY 4"),
     FIT(602, 452, 26, 5.4, "4", INK),
-    SMALL(646, 432, kPressGroup),
+    SMALL(646, 432, kPressGroup, "PATTERN PLAY 1"),
     FIT(646, 452, 26, 5.4, "1", INK),
-    SMALL(675, 432, kPressGroup + 1),
+    SMALL(675, 432, kPressGroup + 1, "PATTERN PLAY 2"),
     FIT(675, 452, 26, 5.4, "2", INK),
-    SMALL(705, 432, kPressGroup + 2),
+    SMALL(705, 432, kPressGroup + 2, "PATTERN PLAY 3"),
     FIT(705, 452, 26, 5.4, "3", INK),
-    SMALLDEAD(735, 432),
-    SMALL(778, 432, kPressTempo),
+    SMALLDEAD(735, 432, "EXT INST"),
+    SMALL(778, 432, kPressTempo, "TEMPO"),
     FIT(778, 452, 26, 5.4, "STEP", INK),
-    SMALL(808, 432, kPressBack),
+    SMALL(808, 432, kPressBack, "BACK"),
     FIT(808, 452, 26, 5.4, "TAP", INK),
-    SMALL(838, 432, kPressForward),
+    SMALL(838, 432, kPressForward, "FWD"),
     FIT(838, 452, 26, 5.4, "I", INK),
-    SMALLDEAD(867, 432),
+    SMALLDEAD(867, 432, "AVAILABLE MEAS."),
     FIT(867, 452, 26, 5.4, "II", INK),
-    SMALLDEAD(902, 432),
-    SMALLDEAD(931, 432),
+    SMALLDEAD(902, 432, "CYCLE/GUIDE"),
+    SMALLDEAD(931, 432, "TAPE SYNC"),
     FIT(779, 408, 28, 5.0, "TEMPO", INK),
     FIT(808, 408, 28, 5.0, "BACK", INK),
     FIT(838, 408, 28, 5.0, "FWD", INK),
@@ -204,22 +204,22 @@ static const tSynthLibFrontPart kParts[] = {
     PLATE(920, 460, 25, 16, ORANGE),
     FIT(932.5, 464.5, 23, 5.0, "TEMPO", BLUE),
     FIT(932.5, 471.5, 23, 5.0, "MODE", BLUE),
-    FIT(989, 406, 48, 6.0, "CARTRIDGE", INK), FIT(989, 414, 34, 6.0, "/ENTER", INK), KEYCAP(989, 446, 38, KEY, kPressAccent), WINDOW(989, 435, 13, 6, kPressAccent), FIT(989, 481, 58, 6.0, "TOTAL ACCENT", INK),
+    FIT(989, 406, 48, 6.0, "CARTRIDGE", INK), FIT(989, 414, 34, 6.0, "/ENTER", INK), KEYCAP(989, 446, 38, KEY, kPressAccent, "TOTAL ACCENT"), WINDOW(989, 435, 13, 6, kPressAccent), FIT(989, 481, 58, 6.0, "TOTAL ACCENT", INK),
     FIT(1087, 403, 44, 6.4, "VOLUME", INK), DIAL(1089, 450, 48, kVolume, 0), FIT(1058, 484, 16, 5.6, "MIN", INK), FIT(1118, 484, 18, 5.6, "MAX", INK),
     LINE(124.5, 485, 205, 485, INK), LINE(124.5, 485, 124.5, 664, INK), LINE(124.5, 664, 205, 664, INK), LINE(205, 485, 205, 664, INK),
-    SMALL(149, 511, kPressLast),
+    SMALL(149, 511, kPressLast, "LAST STEP"),
     FIT(148.5, 529.0, 40, 5.0, "LAST STEP", INK),
-    SMALL(186, 511, kPressScale),
+    SMALL(186, 511, kPressScale, "SCALE"),
     FIT(185.5, 529.0, 32, 5.0, "SCALE", INK),
-    SMALL(149, 556, kPressShuffle),
+    SMALL(149, 556, kPressShuffle, "SHUFFLE/FLAM"),
     FIT(148.5, 574.0, 40, 5.0, "SHUFFLE", INK),
     FIT(148.5, 580.5, 40, 5.0, "/FLAM", INK),
-    SMALL(186, 556, kPressClear),
+    SMALL(186, 556, kPressClear, "CLEAR"),
     FIT(185.5, 574.0, 32, 5.0, "CLEAR", INK),
-    SMALL(149, 600, kPressSelect),
+    SMALL(149, 600, kPressSelect, "INSTRUMENT SELECT"),
     FIT(148.5, 618.0, 40, 5.0, "INSTRUMENT", INK),
     FIT(148.5, 624.5, 40, 5.0, "SELECT", INK),
-    SMALL(186, 600, kPressShift), PLATE(174, 616, 23, 11, ORANGE), FIT(185.5, 621.5, 21, 5.6, "SHIFT", BLUE),
+    SMALL(186, 600, kPressShift, "SHIFT"), PLATE(174, 616, 23, 11, ORANGE), FIT(185.5, 621.5, 21, 5.6, "SHIFT", BLUE),
     PLATE(206, 487, 346, 14, BLUE),
     PLATE(553.5, 487, 338.5, 14, BLUE),
     PLATE(893.5, 487, 228.5, 14, BLUE),
@@ -277,29 +277,29 @@ static const tSynthLibFrontPart kParts[] = {
     NOTE(694.0, 549, 0xF2F2EE),
     NOTE(921.0, 549, 0xF2F2EE),
     LINE(240, 562, 1091, 562, INK), PLATE(215, 634, 902, 13, BLUE),
-    FIT(240.0, 570, 20, 7.0, "1", INK), KEYCAP(240.0, 602, 40, KEY, kPressStep + 0), WINDOW(240.0, 590, 14, 6, kLedStep + 0), FIT(240.0, 640.5, 46, 7.0, "1", 0xF2F2EE),
-    FIT(296.8, 570, 20, 7.0, "2", INK), KEYCAP(296.8, 602, 40, KEY, kPressStep + 1), WINDOW(296.8, 590, 14, 6, kLedStep + 1), FIT(296.8, 640.5, 46, 7.0, "2", 0xF2F2EE),
+    FIT(240.0, 570, 20, 7.0, "1", INK), KEYCAP(240.0, 602, 40, KEY, kPressStep + 0, "STEP KEY"), WINDOW(240.0, 590, 14, 6, kLedStep + 0), FIT(240.0, 640.5, 46, 7.0, "1", 0xF2F2EE),
+    FIT(296.8, 570, 20, 7.0, "2", INK), KEYCAP(296.8, 602, 40, KEY, kPressStep + 1, "STEP KEY"), WINDOW(296.8, 590, 14, 6, kLedStep + 1), FIT(296.8, 640.5, 46, 7.0, "2", 0xF2F2EE),
     LINE(325.1, 564, 325.1, 630, INK),
-    FIT(353.5, 570, 20, 7.0, "3", INK), KEYCAP(353.5, 602, 40, KEY, kPressStep + 2), WINDOW(353.5, 590, 14, 6, kLedStep + 2), FIT(353.5, 640.5, 46, 7.0, "3", 0xF2F2EE),
-    FIT(410.2, 570, 20, 7.0, "4", INK), KEYCAP(410.2, 602, 40, KEY, kPressStep + 3), WINDOW(410.2, 590, 14, 6, kLedStep + 3), FIT(410.2, 640.5, 46, 7.0, "4", 0xF2F2EE),
+    FIT(353.5, 570, 20, 7.0, "3", INK), KEYCAP(353.5, 602, 40, KEY, kPressStep + 2, "STEP KEY"), WINDOW(353.5, 590, 14, 6, kLedStep + 2), FIT(353.5, 640.5, 46, 7.0, "3", 0xF2F2EE),
+    FIT(410.2, 570, 20, 7.0, "4", INK), KEYCAP(410.2, 602, 40, KEY, kPressStep + 3, "STEP KEY"), WINDOW(410.2, 590, 14, 6, kLedStep + 3), FIT(410.2, 640.5, 46, 7.0, "4", 0xF2F2EE),
     LINE(438.6, 564, 438.6, 630, INK),
-    FIT(467.0, 570, 20, 7.0, "5", INK), KEYCAP(467.0, 602, 40, KEY, kPressStep + 4), WINDOW(467.0, 590, 14, 6, kLedStep + 4), FIT(467.0, 640.5, 46, 7.0, "5", 0xF2F2EE),
-    FIT(523.8, 570, 20, 7.0, "6", INK), KEYCAP(523.8, 602, 40, KEY, kPressStep + 5), WINDOW(523.8, 590, 14, 6, kLedStep + 5), FIT(523.8, 640.5, 46, 7.0, "6", 0xF2F2EE),
+    FIT(467.0, 570, 20, 7.0, "5", INK), KEYCAP(467.0, 602, 40, KEY, kPressStep + 4, "STEP KEY"), WINDOW(467.0, 590, 14, 6, kLedStep + 4), FIT(467.0, 640.5, 46, 7.0, "5", 0xF2F2EE),
+    FIT(523.8, 570, 20, 7.0, "6", INK), KEYCAP(523.8, 602, 40, KEY, kPressStep + 5, "STEP KEY"), WINDOW(523.8, 590, 14, 6, kLedStep + 5), FIT(523.8, 640.5, 46, 7.0, "6", 0xF2F2EE),
     LINE(552.1, 564, 552.1, 630, INK),
-    FIT(580.5, 570, 20, 7.0, "7", INK), KEYCAP(580.5, 602, 40, KEY, kPressStep + 6), WINDOW(580.5, 590, 14, 6, kLedStep + 6), FIT(580.5, 640.5, 46, 7.0, "7", 0xF2F2EE),
-    FIT(637.2, 570, 20, 7.0, "8", INK), KEYCAP(637.2, 602, 40, KEY, kPressStep + 7), WINDOW(637.2, 590, 14, 6, kLedStep + 7), FIT(637.2, 640.5, 46, 7.0, "8", 0xF2F2EE),
+    FIT(580.5, 570, 20, 7.0, "7", INK), KEYCAP(580.5, 602, 40, KEY, kPressStep + 6, "STEP KEY"), WINDOW(580.5, 590, 14, 6, kLedStep + 6), FIT(580.5, 640.5, 46, 7.0, "7", 0xF2F2EE),
+    FIT(637.2, 570, 20, 7.0, "8", INK), KEYCAP(637.2, 602, 40, KEY, kPressStep + 7, "STEP KEY"), WINDOW(637.2, 590, 14, 6, kLedStep + 7), FIT(637.2, 640.5, 46, 7.0, "8", 0xF2F2EE),
     LINE(665.6, 564, 665.6, 630, INK),
-    FIT(694.0, 570, 20, 7.0, "9", INK), KEYCAP(694.0, 602, 40, KEY, kPressStep + 8), WINDOW(694.0, 590, 14, 6, kLedStep + 8), FIT(694.0, 640.5, 46, 7.0, "9", 0xF2F2EE),
-    FIT(750.8, 570, 20, 7.0, "10", INK), KEYCAP(750.8, 602, 40, KEY, kPressStep + 9), WINDOW(750.8, 590, 14, 6, kLedStep + 9), FIT(750.8, 640.5, 46, 7.0, "0", 0xF2F2EE),
+    FIT(694.0, 570, 20, 7.0, "9", INK), KEYCAP(694.0, 602, 40, KEY, kPressStep + 8, "STEP KEY"), WINDOW(694.0, 590, 14, 6, kLedStep + 8), FIT(694.0, 640.5, 46, 7.0, "9", 0xF2F2EE),
+    FIT(750.8, 570, 20, 7.0, "10", INK), KEYCAP(750.8, 602, 40, KEY, kPressStep + 9, "STEP KEY"), WINDOW(750.8, 590, 14, 6, kLedStep + 9), FIT(750.8, 640.5, 46, 7.0, "0", 0xF2F2EE),
     LINE(779.1, 564, 779.1, 630, INK),
-    FIT(807.5, 570, 20, 7.0, "11", INK), KEYCAP(807.5, 602, 40, KEY, kPressStep + 10), WINDOW(807.5, 590, 14, 6, kLedStep + 10), FIT(807.5, 640.5, 46, 7.0, "COPY", 0xF2F2EE),
-    FIT(864.2, 570, 20, 7.0, "12", INK), KEYCAP(864.2, 602, 40, KEY, kPressStep + 11), WINDOW(864.2, 590, 14, 6, kLedStep + 11), FIT(864.2, 640.5, 46, 7.0, "INS", 0xF2F2EE),
+    FIT(807.5, 570, 20, 7.0, "11", INK), KEYCAP(807.5, 602, 40, KEY, kPressStep + 10, "STEP KEY"), WINDOW(807.5, 590, 14, 6, kLedStep + 10), FIT(807.5, 640.5, 46, 7.0, "COPY", 0xF2F2EE),
+    FIT(864.2, 570, 20, 7.0, "12", INK), KEYCAP(864.2, 602, 40, KEY, kPressStep + 11, "STEP KEY"), WINDOW(864.2, 590, 14, 6, kLedStep + 11), FIT(864.2, 640.5, 46, 7.0, "INS", 0xF2F2EE),
     LINE(892.6, 564, 892.6, 630, INK),
-    FIT(921.0, 570, 20, 7.0, "13", INK), KEYCAP(921.0, 602, 40, KEY, kPressStep + 12), WINDOW(921.0, 590, 14, 6, kLedStep + 12), FIT(921.0, 640.5, 46, 7.0, "DEL", 0xF2F2EE),
-    FIT(977.8, 570, 20, 7.0, "14", INK), KEYCAP(977.8, 602, 40, KEY, kPressStep + 13), WINDOW(977.8, 590, 14, 6, kLedStep + 13), FIT(977.8, 640.5, 46, 7.0, "SAVE", 0xF2F2EE),
+    FIT(921.0, 570, 20, 7.0, "13", INK), KEYCAP(921.0, 602, 40, KEY, kPressStep + 12, "STEP KEY"), WINDOW(921.0, 590, 14, 6, kLedStep + 12), FIT(921.0, 640.5, 46, 7.0, "DEL", 0xF2F2EE),
+    FIT(977.8, 570, 20, 7.0, "14", INK), KEYCAP(977.8, 602, 40, KEY, kPressStep + 13, "STEP KEY"), WINDOW(977.8, 590, 14, 6, kLedStep + 13), FIT(977.8, 640.5, 46, 7.0, "SAVE", 0xF2F2EE),
     LINE(1006.1, 564, 1006.1, 630, INK),
-    FIT(1034.5, 570, 20, 7.0, "15", INK), KEYCAP(1034.5, 602, 40, KEY, kPressStep + 14), WINDOW(1034.5, 590, 14, 6, kLedStep + 14), FIT(1034.5, 640.5, 46, 7.0, "VERIFY", 0xF2F2EE),
-    FIT(1091.2, 570, 20, 7.0, "16", INK), KEYCAP(1091.2, 602, 40, KEY, kPressStep + 15), WINDOW(1091.2, 590, 14, 6, kLedStep + 15), FIT(1091.2, 640.5, 46, 7.0, "LOAD", 0xF2F2EE),
+    FIT(1034.5, 570, 20, 7.0, "15", INK), KEYCAP(1034.5, 602, 40, KEY, kPressStep + 14, "STEP KEY"), WINDOW(1034.5, 590, 14, 6, kLedStep + 14), FIT(1034.5, 640.5, 46, 7.0, "VERIFY", 0xF2F2EE),
+    FIT(1091.2, 570, 20, 7.0, "16", INK), KEYCAP(1091.2, 602, 40, KEY, kPressStep + 15, "STEP KEY"), WINDOW(1091.2, 590, 14, 6, kLedStep + 15), FIT(1091.2, 640.5, 46, 7.0, "LOAD", 0xF2F2EE),
     ROUND(215.0, 651, 105, 14, INK, 3), ROUND(215.9, 651.9, 103.2, 12.2, BODY, 3),
     FIT(267.5, 658, 90, 7.0, "BASS DRUM", INK),
     ROUND(328.5, 651, 105, 14, INK, 3), ROUND(329.4, 651.9, 103.2, 12.2, BODY, 3),
@@ -544,6 +544,13 @@ static void digits(void * user, uint32_t id, const double * values, char * out, 
     }
 }
 
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
+    {eSynthLibFrontKnob, kKnobHats, kKnobHats, "HI HAT LEVEL\nHow loud the closed and open hats are, the two together."},
+    {eSynthLibFrontKnob, OWN, OWN, "TEMPO\nThe tempo is the host's, and is set there."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gX9FrontPanel = {
     .x             = PANEL_X,
     .y             = PANEL_Y,
@@ -574,4 +581,6 @@ const tSynthLibFrontPanel gX9FrontPanel = {
     .own           = own,
     .turn          = turn,
     .digits        = digits,
+    .tips          = kTips,
+    .tipCount      = COUNT(kTips),
 };

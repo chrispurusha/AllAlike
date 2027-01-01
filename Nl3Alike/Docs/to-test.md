@@ -92,3 +92,6 @@ Finished work not yet checked against the instrument or in a host.
 - Peak and Notch (2026-12-23, §15): Freq 2 (the width) stays put whatever the keyboard, envelope or Filter 2 Env do
 - Synced noise (2026-12-23, osc notes §22): Osc 2's follows Coarse and Fine, Timbre gives 15 noises, and an LFO on Shape steps through them (Tremelos)
 - Keyed Triangle and Square LFOs start the right way up (2026-12-23, voices notes §21); HP-LP at its right level (filter notes §20); 6 dB band pass up to 6 dB louder with resonance (§19)
+- KB Hold with the arpeggiator: a new chord replaces the held one, Run off leaves the chord; the pedal adds keys. In Live.
+- The mod wheel turned slowly over a cutoff morph: no steps (nl3Plugin notes §18).
+- Live's Stop ends the arpeggio.

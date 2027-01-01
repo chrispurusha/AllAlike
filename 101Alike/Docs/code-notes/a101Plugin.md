@@ -77,6 +77,9 @@ tab and key handling as 303Alike (a303Plugin.md §6). The SH-101 voice has no ac
 Seq, first on the SEQ tab, gives the sequencer the voice. Off (the default), the sequencer is silent whatever its
 Sync and START say, and the keys and the arpeggio play; On, it plays and the arpeggio is off (its controls grey).
 
+The host's Stop (2027-01-01) also lets go of every key the plug-in holds (SynthLib synthlibPlugin.h §32). Hold's and the arpeggio's
+included; and the sequencer switched off ends its note.
+
 ## 7. Presets
 
 As 303Alike's (a303Plugin.md §7): Sounds hold the 101 tab's parameters, the arpeggio's mode and rate, the velocity

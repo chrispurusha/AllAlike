@@ -103,3 +103,4 @@ Built but not yet checked by ear or in a host. Confirmed: delete the line. Faile
   - Matrix: Delay Mix, Volume, Transpose, Classic wave select, Portamento from 0
   - LFO Contour, Key Follow, Mono, and clocked LFOs in step; Arpeggiator Swing
   - Filter: envelope with velocity, fast resonant sweeps, saturation at low cutoff, Rate Reducer, Rectifier, analogue Filter 1 into a resonant Filter 2
+- Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).

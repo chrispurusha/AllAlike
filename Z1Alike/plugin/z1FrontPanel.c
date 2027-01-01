@@ -875,6 +875,57 @@ static void key(void * user, int note, double velocity) {
     z1_draw_play_key(user, note, velocity);
 }
 
+// ---- Tooltips ------------------------------------------------------------------------------------------------
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kPressSection, kPressSection, "Oscillators\nOpens the oscillators on the display. Again: the next page."},
+    {eSynthLibFrontButton, kPressSection + 1, kPressSection + 1, "Mixer\nOpens the mixer on the display."},
+    {eSynthLibFrontButton, kPressSection + 2, kPressSection + 2, "Filters\nOpens the filters on the display."},
+    {eSynthLibFrontButton, kPressSection + 3, kPressSection + 3, "Amplifiers\nOpens the amplifiers on the display."},
+    {eSynthLibFrontButton, kPressSection + 4, kPressSection + 4, "Envelopes\nOpens the envelopes on the display."},
+    {eSynthLibFrontButton, kPressSection + 5, kPressSection + 5, "LFOs\nOpens the LFOs on the display."},
+    {eSynthLibFrontButton, kPressSection + 6, kPressSection + 6, "Effects\nOpens the effects on the display."},
+    {eSynthLibFrontButton, kPressSection + 7, kPressSection + 7, "Common\nOpens the keys, scale and controllers on the display."},
+    {eSynthLibFrontButton, kPressSection + 8, kPressSection + 8, "Arpeggio\nOpens the arpeggiator on the display."},
+    {eSynthLibFrontButton, kPressSection + 9, kPressSection + 9, "Global\nOpens the settings of the whole plug-in on the display."},
+    {eSynthLibFrontButton, kPressProg, kPressProg, "Program\nGoes back to the sound's name on the display, to choose sounds."},
+    {eSynthLibFrontButton, kPressCard, kPressCard, "Int / Card\nChanges between the two pairs of sound banks."},
+    {eSynthLibFrontButton, kPressBank, kPressBank, "Bank\nGoes to the next bank of sounds."},
+    {eSynthLibFrontButton, kPressCompare, kPressCompare, "Compare\nGoes back to the sound as it was stored, and again to your changes, to hear the difference."},
+    {eSynthLibFrontButton, kPressPageDown, kPressPageUp, "Page\nGoes to the page before or after this one on the display."},
+    {eSynthLibFrontButton, kPressTabDown, kPressTabUp, "Jump\nGoes to the next group of settings on the display."},
+    {eSynthLibFrontButton, kPressLess, kPressLess, "Value -\nLowers the setting marked on the display. With none open: the sound before this one."},
+    {eSynthLibFrontButton, kPressMore, kPressMore, "Value +\nRaises the setting marked on the display. With none open: the sound after this one."},
+    {eSynthLibFrontButton, kPressCursorDown, kPressCursorUp, "Cursor\nMoves to the setting before or after this one on the display."},
+    {eSynthLibFrontButton, kPressWrite, kPressWrite, "Write\nKeeps the sound as it is now, in a place you choose."},
+    {eSynthLibFrontButton, kPressUtility, kPressUtility, "Utility\nStarts again from a plain sound."},
+    {eSynthLibFrontButton, kPressSign, kPressSign, "Minus\nMakes the number being typed a minus one."},
+    {eSynthLibFrontButton, kPressExit, kPressExit, "Exit\nDrops the number typed, or goes back to the sound's name."},
+    {eSynthLibFrontButton, kPressEnter, kPressEnter, "Enter\nTakes the number typed."},
+    {eSynthLibFrontButton, kPressFilterSelect, kPressFilterSelect, "Filter Select\nSteps through which filter the four Filter EG knobs work on: 1, 2 or both."},
+    {eSynthLibFrontButton, kPressMixer, kPressMixer, "Oscillator 1\nWhether oscillator 1 is heard. Its level stays as it is."},
+    {eSynthLibFrontButton, kPressMixer + 1, kPressMixer + 1, "Oscillator 2\nWhether oscillator 2 is heard. Its level stays as it is."},
+    {eSynthLibFrontButton, kPressMixer + 2, kPressMixer + 2, "Sub Oscillator\nWhether the sub oscillator is heard. Its level stays as it is."},
+    {eSynthLibFrontButton, kPressMixer + 3, kPressMixer + 3, "Noise\nWhether the noise is heard. Its level stays as it is."},
+    {eSynthLibFrontButton, kPressPadHold, kPressPadHold, "X-Y Hold\nKeeps the pad where you leave it. Off lets it spring back to the middle."},
+    {eSynthLibFrontButton, kPressPortamento, kPressPortamento, "Portamento\nLets notes slide into one another."},
+    {eSynthLibFrontButton, kPressSw1, kPressSw2, "Switch\nSwitches on what the sound has given it: a movement, an octave, an effect, one voice or unison."},
+    {eSynthLibFrontButton, kPressArpOn, kPressArpOn, "Arpeggiator\nPlays the keys you hold one after another, in time with the host."},
+    {eSynthLibFrontButton, kPressArpKeyboard, kPressArpKeyboard, "Keyboard\nLets the keys sound as well as the arpeggio."},
+    {eSynthLibFrontButton, kPressArpLatch, kPressArpLatch, "Latch\nKeeps the run going after the keys are let go."},
+    {eSynthLibFrontButton, kPressArpSync, kPressArpSync, "Key Sync\nStarts the pattern at once with the first key. Off waits for the next step of the host's beat."},
+    {eSynthLibFrontButton, kPressOctaves, kPressOctaves, "Octaves\nSteps through how many octaves the run climbs, one to four. None lit is one."},
+    {eSynthLibFrontButton, kPressArpRow, kPressArpRow, "Pattern Row\nSteps through the four rows of patterns: the plain ones, then three rows of your own."},
+    {eSynthLibFrontButton, kPressArpPattern, kPressArpPattern + ARP_PRESETS - 1, "Pattern\nChooses this pattern in the row that is lit."},
+    {eSynthLibFrontButton, kPressDigit, kPressDigit + 9, "Number\nTypes a sound number, or a value for the setting marked on the display."},
+    {eSynthLibFrontKnob, kKnobSpeed, kKnobSpeed, "Speed\nShows the tempo, which is always the host's."},
+    {eSynthLibFrontWheel, kMovePitch, kMovePitch, "Pitch Wheel\nBends the pitch, and springs back when let go."},
+    {eSynthLibFrontWheel, kMoveWheel, kMoveWheel, "Mod Wheel\nWhat it does is up to the sound: often vibrato or a brighter filter."},
+    {eSynthLibFrontWheel, kMoveVolume, kMoveVolume, "Volume\nThe loudness of the whole plug-in."},
+    {eSynthLibFrontPad, kMovePad, kMovePad, "X-Y Pad\nLeft and right do one thing and up and down another, both up to the sound. It springs back unless Hold is on."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gZ1FrontPanel = {
     .x              = PANEL_X,
     .y              = PANEL_Y,
@@ -915,6 +966,8 @@ const tSynthLibFrontPanel gZ1FrontPanel = {
     .spot           = spot,
     .key            = key,
     .typing         = typing,
+    .tips           = kTips,
+    .tipCount       = COUNT(kTips),
 };
 
 #define WHOLE_X    (19.2)   // notes §4: the plate in the middle of the wider canvas

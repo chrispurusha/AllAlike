@@ -52,7 +52,7 @@ static void action_panel_help(int index) {
                "Stereo: Linked runs a module a side in step; Wide puts the right side's LFO behind the left by "
                "LFO Offset; Mid/Side processes only the mid. Chorus Input: Stereo keeps the source's image, Mono "
                "sums both sides into one.\n\n"
-               "Mix blends the dry signal back, lined up. Dials drag; Controls sets how, and the Classic or Shaded Look. Lists open on a click.");
+               "Mix blends the dry signal back, lined up. Dials drag; Controls sets how, and whether they have skirts. Lists open on a click.");
 }
 
 static void action_engine_help(int index) {

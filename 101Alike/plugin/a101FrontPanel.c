@@ -84,7 +84,7 @@ enum {
 #define FIGURES(x)                   TINY(x, 166, 8, "10"), TINY(x, 202, 8, "5"), TINY(x, 238, 8, "0")
 #define DIAL(x, y, w, id, plain)     {eSynthLibFrontKnob, id, x, y, w, 0, NULL, NULL, WHITE, ORANGE, eSynthLibFrontNothing, plain, 0}
 #define TURN(x, y, id, from, sweep)  {eSynthLibFrontSelector, id, x, y, 27, 0, NULL, NULL, WHITE, ORANGE, eSynthLibFrontNothing, 180 + (from), sweep}
-#define PUSH(x, id)                  {eSynthLibFrontButton, id, x, 313, 17.5, 8.2, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
+#define PUSH(x, id, name)            {eSynthLibFrontButton, id, x, 313, 17.5, 8.2, name, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
 #define FLIP(x, param)               {eSynthLibFrontButton, 0, x, 313, 17.5, 8.2, NULL, NULL, 0, 0, eSynthLibFrontToggle, param, 0}
 #define LED(x, y, id)                {eSynthLibFrontLed, id, x, y, 7.5, 2.8, NULL, NULL, 0, 0, eSynthLibFrontProduct, 0, 0}
 #define LEDOF(x, y, param)           {eSynthLibFrontLed, 0, x, y, 7.5, 2.8, NULL, NULL, 0, 0, eSynthLibFrontToggle, param, 0}
@@ -137,10 +137,10 @@ static const tSynthLibFrontPart kParts[] = {
     SLIDE(1388, kRelease, ORANGE, 2), FIGURES(1264), FIGURES(1411),
 
     // the row of buttons
-    LED(91, 291, kLedOn), {eSynthLibFrontButton, 0, 91, 310, 22, 13, NULL, NULL, 0, BLACK, eSynthLibFrontNothing, 0, 0}, NAME(90, 342, 40, "POWER"),
-    LED(237, 292, kPressLoad), PUSH(237, kPressLoad), TINY(237, 328, 20, "LOAD"), LED(273, 292, kPressPlay), PUSH(273, kPressPlay), TINY(273, 328, 20, "PLAY"),
-    LED(323, 292, kPressDown), PUSH(323, kPressDown), TINY(323, 328, 20, "DOWN"), LED(360, 292, kPressUpDown), PUSH(360, kPressUpDown), TINY(360, 328, 20, "U & D"), LED(396, 292, kPressUp), PUSH(396, kPressUp), TINY(396, 328, 20, "UP"),
-    LED(432, 292, kPressOctaves), PUSH(432, kPressOctaves), TINY(432, 328, 20, "2 OCT"),
+    LED(91, 291, kLedOn), {eSynthLibFrontButton, 0, 91, 310, 22, 13, "POWER", NULL, 0, BLACK, eSynthLibFrontNothing, 0, 0}, NAME(90, 342, 40, "POWER"),
+    LED(237, 292, kPressLoad), PUSH(237, kPressLoad, "LOAD"), TINY(237, 328, 20, "LOAD"), LED(273, 292, kPressPlay), PUSH(273, kPressPlay, "PLAY"), TINY(273, 328, 20, "PLAY"),
+    LED(323, 292, kPressDown), PUSH(323, kPressDown, "DOWN"), TINY(323, 328, 20, "DOWN"), LED(360, 292, kPressUpDown), PUSH(360, kPressUpDown, "U & D"), TINY(360, 328, 20, "U & D"), LED(396, 292, kPressUp), PUSH(396, kPressUp, "UP"), TINY(396, 328, 20, "UP"),
+    LED(432, 292, kPressOctaves), PUSH(432, kPressOctaves, "2 OCT"), TINY(432, 328, 20, "2 OCT"),
     LEDOF(482, 292, kHold), FLIP(482, kHold), TINY(482, 328, 20, "HOLD"), LEDOF(532, 292, SEQ_KEYS), FLIP(532, SEQ_KEYS), TINY(532, 327, 12, "KEY"), TINY(532, 335, 32, "TRANSPOSE"),
     NAME(255, 344, 44, "SEQUENCER"), NAME(378, 344, 44, "ARPEGGIO"), TINY(482, 345, 22, "LEGATO"), TINY(532, 345, 16, "REST"),
     RULE(223, 322, 223, 353), RULE(223, 353, 532, 353), RULE(482, 351, 482, 353), RULE(532, 351, 532, 353),

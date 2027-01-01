@@ -1152,6 +1152,44 @@ static const char * typing(void * user) {
     return ((gSection >= 0) && (gEntry[0] != '\0')) ? gEntry : NULL;
 }
 
+// ---- Tooltips ------------------------------------------------------------------------------------------------
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kPressUpper, kPressUpper, "A / Oscillators\nGoes to the first bank of sounds. In edit mode: opens the oscillators on the display."},
+    {eSynthLibFrontButton, kPressUpper + 1, kPressUpper + 1, "B / Wave Shape\nGoes to the second bank of sounds. In edit mode: opens the wave shapers on the display."},
+    {eSynthLibFrontButton, kPressUpper + 2, kPressUpper + 2, "Card / Mixer\nGoes through the banks you have added. In edit mode: opens the mixer on the display."},
+    {eSynthLibFrontButton, kPressUpper + 3, kPressUpper + 3, "Int Pat / Filter\nThe arpeggiator always uses the patterns inside. In edit mode: opens the filters on the display."},
+    {eSynthLibFrontButton, kPressUpper + 4, kPressUpper + 4, "Card Pat / Amp\nThere is no card here. In edit mode: opens the amplifiers on the display."},
+    {eSynthLibFrontButton, kPressUpper + 5, kPressUpper + 5, "PE1 / Effect\nTurns the first set of knob assignments on or off. In edit mode: opens the effects on the display."},
+    {eSynthLibFrontButton, kPressUpper + 6, kPressUpper + 6, "PE2 / Envelopes\nTurns the second set of knob assignments on or off. In edit mode: opens the envelopes on the display."},
+    {eSynthLibFrontButton, kPressUpper + 7, kPressUpper + 7, "PE3 / LFO\nTurns the third set of knob assignments on or off. In edit mode: opens the LFOs on the display."},
+    {eSynthLibFrontButton, kPressUpper + 8, kPressUpper + 8, "PE4 / Common\nTurns the fourth set of knob assignments on or off. In edit mode: opens the keys, scale and controllers on the display."},
+    {eSynthLibFrontButton, kPressUpper + 9, kPressUpper + 9, "PE Define / Global\nOpens what the five knobs turn on the display. In edit mode: opens the settings of the whole plug-in."},
+    {eSynthLibFrontButton, kPressLower, kPressLower + PATTERNS - 1, "Pattern / Number\nChooses an arpeggio pattern, or types a sound number or a value, as the lights at the left of the row show."},
+    {eSynthLibFrontButton, kPressWrite, kPressWrite, "Write\nKeeps the sound as it is now, in a place you choose."},
+    {eSynthLibFrontButton, kPressMode, kPressMode, "Performance / Edit\nChanges what the upper row of buttons does: play with the sound, or open its settings on the display."},
+    {eSynthLibFrontButton, kPressCompare, kPressCompare, "Compare\nGoes back to the sound as it was stored, and again to your changes, to hear the difference."},
+    {eSynthLibFrontButton, kPressDigits, kPressDigits, "Pattern / Number\nChanges what the lower row of buttons does: choose an arpeggio pattern, or type numbers."},
+    {eSynthLibFrontButton, kPressPageLeft, kPressPageRight, "Page\nGoes to the page before or after this one on the display."},
+    {eSynthLibFrontButton, kPressCursorLeft, kPressCursorRight, "Cursor\nMoves to the setting before or after this one on the display."},
+    {eSynthLibFrontButton, kPressDown, kPressDown, "Value -\nLowers the setting marked on the display. With none open: the sound before this one."},
+    {eSynthLibFrontButton, kPressUp, kPressUp, "Value +\nRaises the setting marked on the display. With none open: the sound after this one."},
+    {eSynthLibFrontButton, kPressEnter, kPressEnter, "Enter\nTakes the number typed, or opens what the display shows. With nothing open: the list of sounds."},
+    {eSynthLibFrontButton, kPressExit, kPressExit, "Exit\nDrops the number typed, or goes back a step on the display."},
+    {eSynthLibFrontButton, kPressPattern, kPressPattern, "Pattern Define\nOpens the steps of the arpeggio pattern on the display."},
+    {eSynthLibFrontButton, kPressArpOctave, kPressArpOctave, "Arpeggio Octave\nSteps through how many octaves the run climbs, one to four. None lit is one."},
+    {eSynthLibFrontButton, kPressLatch, kPressLatch, "Latch / Key Sync\nSteps through keeping the run going after the keys are let go, starting it with the first key, both, or neither."},
+    {eSynthLibFrontButton, kPressHold, kPressHold, "Wheel 3 Hold\nKeeps wheel 3 where you leave it. Off lets it spring back to the middle."},
+    {eSynthLibFrontButton, kPressOctaveDown, kPressOctaveDown, "Octave Down\nMoves the keyboard below down an octave."},
+    {eSynthLibFrontButton, kPressOctaveUp, kPressOctaveUp, "Octave Up\nMoves the keyboard below up an octave."},
+    {eSynthLibFrontKnob, kKnobSpeed, kKnobSpeed, "Speed\nShows the tempo, which is always the host's."},
+    {eSynthLibFrontWheel, kMoveWheel1, kMoveWheel1, "Wheel 1\nBends the pitch, and springs back when let go."},
+    {eSynthLibFrontWheel, kMoveWheel2, kMoveWheel2, "Wheel 2\nThe mod wheel. What it does is up to the sound: often vibrato or a brighter filter."},
+    {eSynthLibFrontWheel, kMoveWheel3, kMoveWheel3, "Wheel 3\nPushed up and pulled down it does two things, both up to the sound. It springs back unless Hold is on."},
+    {eSynthLibFrontPad, kMoveRibbon, kMoveRibbon, "Ribbon\nTouch it to play the sound: left and right do one thing, and up and down another, both up to the sound."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gProphFrontPanel = {
     .x               = PANEL_X,
     .y               = PANEL_Y,
@@ -1194,4 +1232,6 @@ const tSynthLibFrontPanel gProphFrontPanel = {
     .key             = key,
     .bar             = bar,
     .typing          = typing,
+    .tips            = kTips,
+    .tipCount        = COUNT(kTips),
 };

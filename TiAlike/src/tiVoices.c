@@ -2627,7 +2627,11 @@ void ti_voices_render(tTiVoices * v, const tTiSound * given, float * left, float
     uint32_t    n    = 0;
     uint32_t    done = 0;
 
-    if (arp_on(v)) {
+    if (v->arpStop && arp_on(v)) {
+        v->arp.keys    = 0;
+        n              = ti_arp_stop(&v->arp, events);
+        v->arp.running = false;
+    } else if (arp_on(v)) {
         v->arp.pedal = (v->control[eTiCtlHold] >= 0.5); // tiArp notes §1
         uint8_t pageB[TI_PAGE];                         // notes §22a: Note Length, Swing and Pattern as the newest voice's matrix moves them
 
@@ -2640,6 +2644,7 @@ void ti_voices_render(tTiVoices * v, const tTiSound * given, float * left, float
         n = ti_arp_stop(&v->arp, events);
         ti_arp_reset(&v->arp);
     }
+    v->arpStop = false;
 
     for (uint32_t i = 0; i <= n; i++) {
         uint32_t at = (i < n) ? events[i].frame : frames;

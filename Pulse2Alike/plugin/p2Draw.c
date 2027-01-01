@@ -29,8 +29,10 @@
 #include "synthlibPanelUi.h"
 #include "synthlibNameField.h"
 #include "p2Hardware.h"
+#include "p2Help.h"
 
 #include "synthlibUpdate.h"
+#include "tooltip.h"
 #include "synthlibDefs.h"
 #include "synthlibGlobals.h"
 #include "geometry.h"
@@ -323,6 +325,12 @@ static int step_byte(int i) {
     return (int)((v < 0) ? 0 : ((v > 127) ? 127 : v));
 }
 
+static const char *const kStepTips[]   = {
+    "Event\nWhat this step plays: nothing, soft, normal or hard, every other time round, an octave up, the first key, or a start again from it.",
+    "Time\nHow much of the note's length this step keeps. Lower is shorter.",
+    "Glide\nSlides into this step from the note before."
+};
+
 static void draw_steps(void) {
     int    length = (int)lround(gValue[kP2ParamArpLength] * 15.0) + 1;
     double w      = (P2_CANVAS_W - (2.0 * MARGIN_X) - (2.0 * STEPS_PAD)) / ARP_STEPS;
@@ -355,6 +363,10 @@ static void draw_steps(void) {
         synthlib_panel_ui_fitted_button(gStepCell[i][0], kStepEvents[event], colour, (tRgb)RGB_BLACK);
         synthlib_panel_ui_fitted_button(gStepCell[i][1], kStepTimes[(b >> 4) & 3], colour, (tRgb)RGB_BLACK);
         synthlib_panel_ui_fitted_button(gStepCell[i][2], (b & 0x40) ? "GLIDE" : "-", ((b & 0x40) && (i < length)) ? (tRgb)RGB_GREEN_ON : colour, (tRgb)RGB_BLACK);
+
+        for (int f = 0; f < 3; f++) {
+            tooltip_at(gStepCell[i][f], kStepTips[f]);
+        }
     }
 }
 
@@ -470,6 +482,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = p2_env_view_seconds,
     .envLevel    = p2_env_view_level,
     .tick        = tick,
+    .help        = kP2Help,
+    .helpCount   = sizeof(kP2Help) / sizeof(kP2Help[0]),
     .front       = &gP2FrontPanel,
     .frontPage   = P2_FRONT_PAGE,
     .hooks       = {

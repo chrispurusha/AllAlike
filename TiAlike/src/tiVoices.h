@@ -169,6 +169,7 @@ typedef struct {
     double          clockLag;                                                              // notes §20a: how long before the load a clocked LFO's cycles start
     double          monoClock[3];                                                          // notes §13: the clock's phase as a Mono LFO last saw it
     bool            monoSync[3];                                                           // notes §20a: a clocked Mono LFO takes its phase from the time at its next tick
+    bool            arpStop;                                                               // tiArp notes §1: the host stopped - the arpeggiator forgets its keys
     bool            hostPlaying;                                                           // notes §5: Quantise counts the host's beats while it plays
     double          hostBeats;                                                             // quarter notes, as of the next sample to render
     bool            releaseHeld;                                                           // notes §5: the transport started - held controls land now

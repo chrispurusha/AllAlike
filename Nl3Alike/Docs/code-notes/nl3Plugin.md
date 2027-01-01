@@ -99,6 +99,20 @@ over only a block's last value, so a fast wheel reached the engine as one jump a
 where the instrument steps from every controller message as it comes (owner: rapid moves smoothed less than the
 instrument's, 2026-11-16).
 
+**A slow turn glides (2027-01-01, owner: the wheel steps audibly).** 6.5 ms is shorter than the time between two values of a
+wheel turned slowly, so each was heard as a step of its own; the instrument does the same. Here a value at most 2.5/127 from
+the one heard is taken as a turn in progress and reached in 50 ms; one further off in the time since the last value, between
+6.5 and 50 ms, so a jump is still the instrument's 8 steps. The ripple at the rate the values arrive, a wheel turned evenly
+from 0 to 127:
+
+| | 8 ms a value | 16 ms | 30 ms |
+|---|---|---|---|
+| cutoff morph | 0.004 -> 0.007 dB | 0.073 -> 0.002 | 0.126 -> 0.004 |
+| level morph | 0.001 -> 0.001 | 0.025 -> 0.001 | 0.044 -> 0.001 |
+| resonance morph | 0.003 -> 0.004 | 0.006 -> 0.000 | 0.017 -> 0.001 |
+
+Channel pressure is not smoothed.
+
 ## 19. Polyphonic pressure
 Many keyboards send polyphonic key pressure (0xA0), which a VST3 host delivers as an event, not through the channel
 pressure parameter IMidiMapping maps - so aftertouch did nothing from such a keyboard (owner, 1:16's vibrato,

@@ -32,6 +32,7 @@
 
 #include "x8Plugin.h"
 #include "x8FrontPanel.h"
+#include "x8Help.h"
 
 #if defined (_WIN32)
 #define FONT_PATH      alike_font_path()      // tools/windows/alikeWin.c: Arial from the Windows fonts folder
@@ -500,6 +501,8 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .tick         = update_tick,
     .front        = &gX8FrontPanel,
     .frontPage    = X8_FRONT_PAGE,
+    .help         = kX8Help,
+    .helpCount    = sizeof(kX8Help) / sizeof(kX8Help[0]),
     .hooks        = {
         .units          = panel_units,
         .drawBefore     = draw_levels,

@@ -483,7 +483,13 @@ static void key(void * user, int note, double velocity) {
     gHost->key(user, note, velocity);
 }
 
-const tSynthLibFrontPanel gWvFrontPanel = {
+static const tSynthLibFrontTip kTips[]       = { // the keys with no legend of their own
+    {eSynthLibFrontButton, kPressDigit, kPressDigit + 9, "Number Pad\nTypes figures into the setting the cursor stands at on the display."},
+    {eSynthLibFrontButton, kPressLeft,  kPressLeft,      "Cursor <\nGoes back to the setting before, and keeps what was typed."           },
+    {eSynthLibFrontButton, kPressRight, kPressRight,     "Cursor >\nGoes on to the next setting, and keeps what was typed."               },
+};
+
+const tSynthLibFrontPanel      gWvFrontPanel = {
     .x             =                    0.0,
     .y             = PANEL_Y,
     .originX       = PANEL_LEFT,
@@ -521,4 +527,5 @@ const tSynthLibFrontPanel gWvFrontPanel = {
     .spot          = spot,
     .key           = key,
     .screen        = screen,
+    .tips          = kTips,                 .tipCount= COUNT(kTips),
 };

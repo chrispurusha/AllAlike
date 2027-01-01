@@ -44,3 +44,4 @@ Built, not yet checked by ear or in a host.
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The keys by ear, the ribbon and wheels, typed program numbers, WRITE; COMPARE after a rename
 - EG steps, reeds and slurred strings (2026-12-23): by ear, TenorSax1, Oboe, Air Flute and BaritoneSax from the first note after a program change and played fast; Finger Bass slurred (the second note dies away as the first); Trumpet! soft; short EG times with velocity and KBD TRK
 - Sound pass (2026-12-29): play every OSC Set, the filters at high Resonance, the Reverb and the arpeggiator's PAT 1-5 in a host; older projects reopen with their sounds
+- Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).

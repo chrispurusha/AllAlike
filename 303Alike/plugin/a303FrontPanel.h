@@ -28,6 +28,7 @@
 
 extern const tSynthLibFrontPanel gA303FrontPanel;
 
+
 // a303Plugin.c's, for it
 int a303_pattern(void * inst);                                // 1-based; 0 for none
 bool a303_running(void * inst);

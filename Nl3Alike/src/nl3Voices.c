@@ -838,6 +838,7 @@ void nl3_voices_note_off(tNl3Voices * v, const tNl3Sound * sound, uint8_t note) 
         rank_voices(v);   // voices notes §28: every note event ranks the voices again
         return;
     }
+    v->pedalled[note & 0x7F] = false;
     release_note(v, sound, note);
 }
 

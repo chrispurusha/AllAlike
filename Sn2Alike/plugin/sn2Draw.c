@@ -29,6 +29,7 @@
 #include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "sn2Hardware.h"
+#include "sn2Help.h"
 #include "sn2FrontPanel.h"
 #include "sn2Params.h"
 
@@ -194,6 +195,8 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = sn2_env_view_seconds,
     .envLevel    = sn2_env_view_level,
     .tick        = tick,
+    .help        = kSn2Help,
+    .helpCount   = sizeof(kSn2Help) / sizeof(kSn2Help[0]),
     .front       = &gSn2FrontPanel,
     .frontPage   = SN2_FRONT_PAGE,
     .hooks       = {

@@ -41,7 +41,9 @@
 #include "synthlibPanelUi.h"
 
 #include "samplerEnvelope.h"
+#include "uaHelp.h"
 #include "uaMenu.h"
+#include "tooltip.h"
 #include "uaParams.h"
 #include "uaEosFx.h"
 #include "uaPrefs.h"
@@ -409,6 +411,11 @@ static void draw_sample_bar(void) {
     draw_button(mainArea, gLoadRect, "Load...", held_colour(&gLoadRect, (tRgb)RGB_GREY_7));
     draw_button(mainArea, gPlayRect, "Play", held_colour(&gPlayRect, (tRgb)RGB_GREEN_ON));
     draw_button(mainArea, gResetRect, "Reset", held_colour(&gResetRect, (tRgb)RGB_GREY_7));
+    tooltip_at(draw_button_bounds(gPrevRect), "Prev\nLoads the preset before this one in the bank, or the sample before it in its folder.");
+    tooltip_at(draw_button_bounds(gNextRect), "Next\nLoads the preset after this one in the bank, or the sample after it in its folder.");
+    tooltip_at(draw_button_bounds(gLoadRect), "Load\nChooses what to play: a sampler bank, an SFZ instrument, or a single WAV or AIFF file.");
+    tooltip_at(draw_button_bounds(gPlayRect), "Play\nPlays the sound at its root key.");
+    tooltip_at(draw_button_bounds(gResetRect), "Reset\nPuts every control back to where it started, after asking. What is loaded stays.");
 
     // notes §22: one tab a page, the shown one lit - each as wide as its title at the tab's height, as Pulse2Alike's
     double tabX = MARGIN_X;
@@ -911,6 +918,10 @@ static void draw_before(void * user) {
     (void)user;
     draw_sample_bar();   // notes §21, §22: the page tabs are drawn with it; the layer tabs are not shown
     draw_waveform();
+    bool bank = have_host() && (gHost->bankPreset != NULL) && (gHost->bankPreset(gUser, gLayer) != NULL);
+
+    tooltip_at(gWaveRect, bank ? "Samples\nThe samples the last note played, one under another, with their keys and velocities. Shaded parts are their loops; a click plays the sound."
+                               : "Waveform\nThe sample from where it starts. A click plays it, and the moving line shows where it is playing.");
 }
 
 // notes §16: oversampling - the instance's, so a button on the heading rather than a control of the layer
@@ -1157,13 +1168,15 @@ static const tSynthLibPanelUi gPanelUi = {
     .sectionsTop        = PAGE_Y,
     .cards              = true,
     .fitChoices         = true,
-    .dimmedRefusesEdits = true,        // notes §4: greyed does nothing in this mode
+    .dimmedRefusesEdits = true,                                // notes §4: greyed does nothing in this mode
     .menuBar            = gUaMenuBar,
     .tick               = update_tick,
+    .help               = kUaHelp,
+    .helpCount          = sizeof(kUaHelp) / sizeof(kUaHelp[0]),
     .envSeconds         = env_seconds,
     .hooks              = {
-        .drawBefore = draw_before, .drawHeading     = draw_heading, .press   = press, .release = release, .key = key,
-        .lit        = lit,         .text            = value_text,   .shown   = shown, .chose   = chose,
+        .drawBefore = draw_before, .drawHeading                           = draw_heading, .press   = press, .release = release, .key = key,
+        .lit        = lit,         .text                                  = value_text,   .shown   = shown, .chose   = chose,
     },
 };
 

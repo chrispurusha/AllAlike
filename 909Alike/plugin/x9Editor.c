@@ -34,6 +34,7 @@
 
 #include "x9Plugin.h"
 #include "x9FrontPanel.h"
+#include "x9Help.h"
 #include "x9Engine.h"
 
 #if defined (_WIN32)
@@ -506,6 +507,8 @@ static const tSynthLibPanelUi      gPanelUi   = {
     .tick         = update_tick,
     .front        = &gX9FrontPanel,
     .frontPage    = X9_FRONT_PAGE,
+    .help         = kX9Help,
+    .helpCount    = sizeof(kX9Help) / sizeof(kX9Help[0]),
     .hooks        = {
         .units          = panel_units,
         .drawBefore     = draw_top,

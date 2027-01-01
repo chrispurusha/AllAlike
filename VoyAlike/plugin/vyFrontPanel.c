@@ -567,6 +567,30 @@ static bool lit(void * user, uint32_t id, const int32_t * group, const double * 
     }
 }
 
+// ---- Tooltips ------------------------------------------------------------------------------------------------
+/* *INDENT-OFF* */
+static const tSynthLibFrontTip kTips[] = {
+    {eSynthLibFrontButton, kPressPanel, kPressPanel, "Panel\nGoes back to the sound on the display."},
+    {eSynthLibFrontButton, kPressEdit, kPressEdit, "Edit\nOpens this sound's further settings on the display."},
+    {eSynthLibFrontButton, kPressMaster, kPressMaster, "Master\nOpens the settings of the whole plug-in on the display."},
+    {eSynthLibFrontButton, kPressEnter, kPressEnter, "Enter\nOpens the list of sounds, or goes into the page on the display and out again."},
+    {eSynthLibFrontButton, kPressCursor, kPressCursor, "Cursor\nMoves to the next setting of the page on the display."},
+    {eSynthLibFrontButton, kPressDown, kPressDown, "-1\nThe sound before this one. In a menu: the page before, or a lower value."},
+    {eSynthLibFrontButton, kPressUp, kPressUp, "+1\nThe sound after this one. In a menu: the next page, or a higher value."},
+    {eSynthLibFrontSwitch, kPressKbCont, kPressKbCont, "Oscillator 3 Keyboard Control\nOff holds oscillator 3 at one pitch whichever key is played, for a drone or a slow movement. On follows the keys."},
+    {eSynthLibFrontSwitch, kPressMix + 0, kPressMix + 0, "Outside sound On\nWhether it is heard. Its knob keeps its place."},
+    {eSynthLibFrontSwitch, kPressMix + 1, kPressMix + 1, "Oscillator 1 On\nWhether it is heard. Its knob keeps its place."},
+    {eSynthLibFrontSwitch, kPressMix + 2, kPressMix + 2, "Oscillator 2 On\nWhether it is heard. Its knob keeps its place."},
+    {eSynthLibFrontSwitch, kPressMix + 3, kPressMix + 3, "Oscillator 3 On\nWhether it is heard. Its knob keeps its place."},
+    {eSynthLibFrontSwitch, kPressMix + 4, kPressMix + 4, "Noise On\nWhether it is heard. Its knob keeps its place."},
+    {eSynthLibFrontKnob, kKnobMix + 0, kKnobMix + 0, "Outside sound Level\nHow loud it is in the mix. Loud ones push the filter harder, for a thicker tone."},
+    {eSynthLibFrontKnob, kKnobMix + 1, kKnobMix + 1, "Oscillator 1 Level\nHow loud it is in the mix. Loud ones push the filter harder, for a thicker tone."},
+    {eSynthLibFrontKnob, kKnobMix + 2, kKnobMix + 2, "Oscillator 2 Level\nHow loud it is in the mix. Loud ones push the filter harder, for a thicker tone."},
+    {eSynthLibFrontKnob, kKnobMix + 3, kKnobMix + 3, "Oscillator 3 Level\nHow loud it is in the mix. Loud ones push the filter harder, for a thicker tone."},
+    {eSynthLibFrontKnob, kKnobMix + 4, kKnobMix + 4, "Noise Level\nHow loud it is in the mix. Loud ones push the filter harder, for a thicker tone."},
+};
+/* *INDENT-ON* */
+
 const tSynthLibFrontPanel gVyFrontPanel = {
     .x             = PANEL_X,
     .y             = PANEL_Y,
@@ -602,4 +626,6 @@ const tSynthLibFrontPanel gVyFrontPanel = {
     .rest          = vy_draw_rest,
     .own           = own,
     .turn          = turn,
+    .tips          = kTips,
+    .tipCount      = COUNT(kTips),
 };

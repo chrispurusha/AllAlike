@@ -97,6 +97,8 @@ pieces, up to each arpeggiator note's own frame, so a step lands on its sample a
 is the host's tempo. With the arpeggiator on, the sustain pedal latches it and holds no voice. Switching it off
 stops its notes at once.
 
+The host's Stop (2027-01-01) ends the arpeggio and forgets every key, Latch's included (SynthLib synthlibPlugin.h §32). Keys
+played while the host is stopped arpeggiate as before.
 
 ## 19a. A change of sound stops the arpeggiator (2026-12-11)
 A change of sound - a program change, a preset, a file - empties the arpeggiator: its held and latched keys go, and it starts again only from new keys. Before this it kept its keys and went on stepping, now playing the new sound, while every other note had stopped (§15) or gone into the tail (§18). The tail is now taken at the very start of a block, before the arpeggiator plans that block's notes, so no step already planned lands in the new sound.

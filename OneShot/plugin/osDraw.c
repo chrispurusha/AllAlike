@@ -43,8 +43,10 @@
 #include "synthlibPopups.h"
 #include "synthlibPanelUi.h"
 #include "meterView.h"
+#include "tooltip.h"
 
 #include "samplerEnvelope.h"
+#include "osHelp.h"
 #include "osMenu.h"
 #include "osParams.h"
 #include "osPrefs.h"
@@ -557,6 +559,7 @@ static void draw_tabs(void) {
                                }
     };
     face(&gGlobalRect, gGlobalRect, "Global", gGlobal ? (tRgb)TAB_SHOWN_COLOUR : (tRgb)TAB_COLOUR, gGlobal ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_7);
+    tooltip_at(gGlobalRect, "Global\nShows what works on every layer together: punch, clipping, tone, saturation and the level of the whole.");
 
     for (int i = 0; i < OS_LAYERS; i++) {
         const char * path   = have_host() ? gHost->path(gUser, i) : "";
@@ -586,6 +589,7 @@ static void draw_tabs(void) {
         strcat(text, keys);
         face(&gTabRect[i], gTabRect[i], text, shown ? (tRgb)TAB_SHOWN_COLOUR : (tRgb)TAB_COLOUR,
              filled ? (shown ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_7) : (tRgb)RGB_GREY_5);
+        tooltip_at(gTabRect[i], "Layer\nShows this layer's sound and its controls. A note plays every layer whose keys it falls in, all together.");
 
         // notes §15: its Mute, lit when muted
         bool         muted  = layer_values(i)[kOsParamMute] > 0.5;
@@ -623,6 +627,9 @@ static void draw_tabs(void) {
         face(&gMuteRect[i], gMuteRect[i], muted ? "Muted" : "Mute", muted ? (tRgb)MUTE_ON_COLOUR : (tRgb)TAB_COLOUR,
              muted ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_5);
         face(&gClearRect[i], gClearRect[i], "Clear", (tRgb)TAB_COLOUR, empty ? (tRgb)TAB_COLOUR_TEXT_OFF : (tRgb)RGB_GREY_7);
+        tooltip_at(gSourceRect[i], "Source\nWhat the layer plays: a sample from a file, or a percussion sound, a drum machine's kick or a kick body made from its controls.");
+        tooltip_at(gMuteRect[i], "Mute\nSilences this layer, and keeps everything it is set to.");
+        tooltip_at(gClearRect[i], "Clear\nEmpties this layer, after asking. Its settings stay.");
     }
 }
 
@@ -652,6 +659,11 @@ static void draw_preset_bar(void) {
     synthlib_panel_ui_fitted_button(gAutoRect, "Auto-play", held_colour(&gAutoRect, os_audition_on_browse() ? (tRgb)AUTO_COLOUR : synthlib_button_off_colour((tRgb)AUTO_COLOUR)),
                                     os_audition_on_browse() ? (tRgb)RGB_BLACK : (tRgb)RGB_PANEL_OFF_TEXT);
 
+    tooltip_at(draw_button_bounds(gPresetPrevRect), "< Preset\nLoads the preset before this one in its folder.");
+    tooltip_at(draw_button_bounds(gPresetNextRect), "Preset >\nLoads the preset after this one in its folder.");
+    tooltip_at(draw_button_bounds(gPresetLoadRect), "Load Preset\nChooses a preset: every layer's sound and settings. Save Preset is in the File menu.");
+    tooltip_at(draw_button_bounds(gPlayRect), "Play\nPlays every layer together, at the root key of the one shown.");
+    tooltip_at(gAutoRect, "Auto-play\nWhile lit, a sample is played as soon as it loads, so a folder can be listened through.");
     snprintf(preset, sizeof(preset), "%s", (presetBase != NULL) ? presetBase + 1 : "No preset");
     char *       dot        = strrchr(preset, '.');
 
@@ -663,6 +675,7 @@ static void draw_preset_bar(void) {
     fit_text(preset, 11.0, gPlayRect.coord.x - 10.0 - presetX);
     set_rgb_colour((presetBase != NULL) ? (tRgb)RGB_WHITE : (tRgb)RGB_GREY_5);
     render_text(mainArea, (tRectangle){{presetX, TITLE_Y + 4.0}, {0.0, 11.0}}, preset);
+    tooltip_at((tRectangle){{presetX, TITLE_Y + 2.0}, {get_text_width(preset, 11.0, eNoCache), BAR_BUTTON_H}}, "The preset last loaded or saved here.");
 }
 
 // notes §29: the shown layer's row, under the tabs - its sample's Prev / Next / Load, Reset and name
@@ -692,6 +705,7 @@ static void draw_sample_bar(void) {
     render_text(mainArea, (tRectangle){{MARGIN_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
     gResetRect = bar_rect(os_is_made(gValue) ? BAR_X : x, SAMPLE_Y, PLAY_W);   // notes §29: first on a made layer's row
     draw_button(mainArea, gResetRect, "Reset", held_colour(&gResetRect, (tRgb)RGB_GREY_7));
+    tooltip_at(draw_button_bounds(gResetRect), "Reset\nPuts this layer's controls back to where they started, after asking. Its sound stays.");
 
     if (os_is_made(gValue)) {   // notes §29: a made layer has no sample to step or load
         gPrevRect = gNextRect = gLoadRect = (tRectangle){{
@@ -707,8 +721,11 @@ static void draw_sample_bar(void) {
         draw_button(mainArea, gPrevRect, "< Sample", held_colour(&gPrevRect, (tRgb)RGB_GREY_7));
         draw_button(mainArea, gNextRect, "Sample >", held_colour(&gNextRect, (tRgb)RGB_GREY_7));
         draw_button(mainArea, gLoadRect, "Load Sample...", held_colour(&gLoadRect, (tRgb)RGB_GREY_7));
+        tooltip_at(draw_button_bounds(gPrevRect), "< Sample\nLoads the sample before this one in its folder.");
+        tooltip_at(draw_button_bounds(gNextRect), "Sample >\nLoads the sample after this one in its folder.");
+        tooltip_at(draw_button_bounds(gLoadRect), "Load Sample\nChooses a sound file for this layer.");
     }
-    x          = gResetRect.coord.x + draw_button_bounds(gResetRect).size.w + 8.0;
+    x = gResetRect.coord.x + draw_button_bounds(gResetRect).size.w + 8.0;
     double room = OS_CANVAS_W - MARGIN_X - x;
 
     if (os_is_made(gValue)) {                                                                 // osParams notes §12, §17
@@ -1019,6 +1036,7 @@ static void draw_waveform(void) {
     }
     set_rgb_colour((tRgb)RGB_GREY_7);
     render_text(mainArea, (tRectangle){{gWaveRect.coord.x + 6.0, gWaveRect.coord.y + 4.0}, {0.0, 10.0}}, text);
+    tooltip_at(gWaveRect, "Waveform\nA click plays this layer alone. Yellow lines are Start and End, purple is the end of the protected part, green is the envelope.");
 }
 
 
@@ -1069,6 +1087,7 @@ static void draw_wave_heading(const tSynthLibSection * section, double x, double
                                  }
     };
     face(&gWaveFileRect, gWaveFileRect, "Wave...", (tRgb)TAB_COLOUR, (tRgb)RGB_GREY_7);
+    tooltip_at(gWaveFileRect, "Wave\nChooses a sound file of one cycle, which Drive mixes in when Mode is Wave.");
     snprintf(name, sizeof(name), "%s", (base != NULL) ? base + 1 : ((path[0] != '\0') ? path : "no wave: Wave mixes a sine"));
     fit_text(name, 9.0, 150.0);
     set_rgb_colour((path[0] != '\0') ? (tRgb)RGB_GREY_7 : (tRgb)RGB_GREY_5);
@@ -1098,6 +1117,7 @@ static void draw_heading(void * user, const tSynthLibSection * section, double x
     face(&gOversampleRect, gOversampleRect, "2x Oversample", on ? (tRgb){section->colour[0], section->colour[1], section->colour[2]}
                                                                                                                                      : (tRgb)TAB_COLOUR,
          on ? (tRgb)RGB_BLACK : (tRgb)RGB_GREY_7);
+    tooltip_at(gOversampleRect, "2x Oversample\nMakes the saturation cleaner, with fewer harsh tones at the top, for a little more work. It acts on every layer.");
 
     gPhaseRect      = (tRectangle){{
                                        0.0, 0.0
@@ -1123,6 +1143,7 @@ static void draw_heading(void * user, const tSynthLibSection * section, double x
         };
         face(&gPhaseRect, gPhaseRect, minimum ? "Min Phase" : "Linear", (tRgb){section->colour[0], section->colour[1], section->colour[2]},
              (tRgb)RGB_BLACK);
+        tooltip_at(gPhaseRect, "Linear / Min Phase\nLinear keeps the sound exact and is half a millisecond late, which the host makes up. Min Phase is not late, but shifts the very top slightly.");
         set_rgb_colour((tRgb)RGB_GREY_7);
         render_text(mainArea, (tRectangle){{gPhaseRect.coord.x + gPhaseRect.size.w + 8.0, y + 1.0}, {0.0, 9.0}},
                     minimum ? "no latency" : (saturating ? "0.5 ms latency" : "no latency - nothing saturating"));
@@ -1407,14 +1428,16 @@ static const tSynthLibPanelUi gPanelUi = {
     .controlWidth       = CONTROL_W,
     .sectionsTop        = PAGE_Y,
     .cards              = true,
-    .dimmedRefusesEdits = true,        // notes §4: greyed does nothing in this mode
+    .dimmedRefusesEdits = true,                                // notes §4: greyed does nothing in this mode
     .sections           = gOsSections,
     .menuBar            = gOsMenuBar,
     .tick               = update_tick,
+    .help               = kOsHelp,
+    .helpCount          = sizeof(kOsHelp) / sizeof(kOsHelp[0]),
     .hooks              = {
-        .drawBefore  = draw_before,  .drawHeading             = draw_heading,    .press    = press, .release = release, .key = key,
-        .lit         = lit,          .text                    = value_text,
-        .drawControl = draw_control, .releaseControl          = release_control,
+        .drawBefore  = draw_before,  .drawHeading                                     = draw_heading,    .press    = press, .release = release, .key = key,
+        .lit         = lit,          .text                                            = value_text,
+        .drawControl = draw_control, .releaseControl                                  = release_control,
     },
 };
 

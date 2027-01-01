@@ -30,6 +30,7 @@
 #include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "tiFrontPanel.h"
+#include "tiHelp.h"
 #include "tiParams.h"
 #include "tiUserTable.h"
 
@@ -583,9 +584,11 @@ static tSynthLibPanelUi gPanelUi = {
     .tick        = tick,
     .front       = &gTiFrontPanel,
     .frontPage   = TI_FRONT_PAGE,
+    .help        = kTiHelp,
+    .helpCount   = sizeof(kTiHelp) / sizeof(kTiHelp[0]),
     .hooks       = {
-        .drawBefore  = draw_before,      .press                = press,             .release              = release,   .key   = key, .names = names, .text = text,
-        .drawControl = draw_table_steps, .pressControl         = press_table_steps, .drawDial             = draw_dial,
+        .drawBefore  = draw_before,      .press                                 = press,             .release              = release,   .key   = key, .names = names, .text = text,
+        .drawControl = draw_table_steps, .pressControl                          = press_table_steps, .drawDial             = draw_dial,
         .warning     = warning,
     },
 };

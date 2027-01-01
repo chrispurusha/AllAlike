@@ -29,6 +29,7 @@
 #include "synthlibLevels.h"
 #include "synthlibPanelUi.h"
 #include "prophHardware.h"
+#include "prophHelp.h"
 #include "prophParams.h"
 
 #include "synthlibUpdate.h"
@@ -308,6 +309,21 @@ static bool lit(void * user, uint32_t paramId, const double * values) {
     return (paramId < kProphParamFirstProgram) || (paramId >= kProphParamAftertouch);   // the host's controllers play
 }
 
+// the Pitch EG has two dials of each name
+static const char * tooltip(uint32_t paramId) {
+    switch (paramId) {
+        case kProphPPitchEGKBDTRKLevel: return "How far this envelope's depth follows the keyboard. Above zero it is shallower on low notes, below zero on high ones.";
+
+        case kProphPPitchEGKBDTRKTime: return "How far this envelope's speed follows the keyboard. Above zero it is slower on high notes, below zero quicker.";
+
+        case kProphPPitchEGVelocityControlLevel: return "How far playing harder deepens this envelope. Below zero soft notes have more of it.";
+
+        case kProphPPitchEGVelocityControlTime: return "How far how hard you play changes this envelope's speed. Above zero soft notes are quicker, below zero hard ones are.";
+
+        default: return NULL;
+    }
+}
+
 static tSynthLibPanelUi gPanelUi = {
     .product     = "ProphAlike",
     .canvasWidth = PROPH_CANVAS_W,
@@ -320,8 +336,11 @@ static tSynthLibPanelUi gPanelUi = {
     .envSeconds  = proph_env_view_seconds,
     .envLevel    = proph_env_view_level,
     .tick        = tick,
+    .help        = kProphHelp,
+    .helpCount   = sizeof(kProphHelp) / sizeof(kProphHelp[0]),
     .hooks       = {
         .drawBefore = draw_before, .press = press, .release = release, .key = key, .warning = warning, .shown = shown, .lit = lit,
+        .tooltip    = tooltip,
     },
 };
 

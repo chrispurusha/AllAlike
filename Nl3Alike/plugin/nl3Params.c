@@ -296,8 +296,9 @@ const tSynthLibParam     gNl3Params[kNl3ParamCount] = {
     SYNTHLIB_CC_IN_ROWS(kNl3ParamCcIn),   // SynthLib synthlibCcIn notes §1
     {kNl3ParamMasterTune,                       "Master Tune",                            "Tune",       eSynthLibUnitGeneric,  420.0,          460.0,                         0.5,                 40, SYNTHLIB_MIDI_NONE,                                                                             0},
     {kNl3ParamOscReset,                         "Osc Reset",                              "Osc Reset",  eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamHwEngine,                          "Plug-in Engine",                        "Engine",     eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
-    {kNl3ParamHwNotes,                           "Notes to Hardware",                       "Notes",      eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamHwEngine,                         "Plug-in Engine",                         "Engine",     eSynthLibUnitIndexed,    0.0,            1.0,                         1.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamHwNotes,                          "Notes to Hardware",                      "Notes",      eSynthLibUnitIndexed,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       LIST                                                                   },
+    {kNl3ParamKbHold,                           "KB Hold",                                "Hold",       eSynthLibUnitGeneric,    0.0,            1.0,                         0.0,                  1, SYNTHLIB_MIDI_NONE,       SYNTHLIB_PARAM_NO_SAVE                                                 },
 };
 
 // notes §3: measured on the instrument
@@ -603,6 +604,7 @@ const char * const * nl3_param_choices(uint32_t id) {
 
         case kNl3ParamHwEngine:
         case kNl3ParamHwNotes:
+        case kNl3ParamKbHold:
         case kNl3ParamHwLink:
             return kChoiceOffon;
 
@@ -1066,8 +1068,8 @@ static const tNl3Control kPlugin[]              = {
 static const char *const kChannels[]            = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"};
 static const tNl3Control kHardware[]            = {
     {kNl3ParamHwLink,    "Link",     eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
-    {kNl3ParamHwEngine,    "Engine",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
-    {kNl3ParamHwNotes,    "Notes",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
+    {kNl3ParamHwEngine,  "Engine",   eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
+    {kNl3ParamHwNotes,   "Notes",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, nl3_choices_HwLink, {0, 0, 0}},
     {kNl3ParamHwChannel, "Channel",  eSynthLibControlChoice,  15, 0.0, 1.0, NULL, kChannels,          {0, 0, 0}},
     {kNl3ParamHwDevice,  "SysEx ID", eSynthLibControlChoice, 127, 0.0, 1.0, NULL, kChoiceDevice,      {0, 0, 0}},
     {kNl3ParamReceiveCc, "CC In",    eSynthLibControlChoice,   1, 0.0, 1.0, NULL, kChoiceAliasing,    {0, 0, 0}}, // nl3Plugin notes §26

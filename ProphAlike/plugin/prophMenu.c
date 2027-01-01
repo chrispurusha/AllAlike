@@ -56,7 +56,7 @@ static void action_panel_help(int index) {
                "A work in progress: the whole voice, the effects and the arpeggiator are built and the Prophecy's programs play, "
                "though some still sound different from a Prophecy. Docs/todo.md lists what is off.\n\n"
                "Dials: drag to turn, Shift to turn finely. Controls chooses how a drag turns them: Rotary follows the "
-               "pointer round the dial, Vertical and Horizontal count its movement; Classic or Shaded Look draws the dials and buttons flat or shaded.\n\n"
+               "pointer round the dial, Vertical and Horizontal count its movement; Shaded Look + Skirts puts a ribbed skirt round the dials.\n\n"
                "Envelopes: the drawing beside an envelope's dials shows its shape; drag a point sideways for its time and up or down for its level, Shift to move it finely.\n\n"
                "Levels: at the top right, one cycle of the voices before the effects, steady on the lowest key held, a meter of the same, then the left and right output meters.\n\n"
                "Osc Reset (GLOBAL page, PLUG-IN): ON starts every retriggered note's oscillators at the same phase, a voice still sounding too, for a bass that starts the same each time; OFF, the default, as the Prophecy.\n\n"
