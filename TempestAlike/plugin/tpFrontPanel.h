@@ -22,7 +22,7 @@
 
 #include "synthlibFrontPanel.h"
 
-#define TP_FRONT_PAGE    (5)
+#define TP_FRONT_PAGE    (4)
 
 typedef struct {
     void (*key)(void * user, int note, double velocity);     // 0 lets it go

@@ -396,8 +396,8 @@ static const tSynthLibPage    kPages[] = {
     {"MODULATION", kModulation, COUNT(kModulation)},
     {"SEQ",        kSeq,        COUNT(kSeq)       },   // TP_SEQ_PAGE
     {"BEAT",       kBeatPage,   COUNT(kBeatPage)  },   // TP_LIST_PAGE
-    {"GLOBAL",     kGlobal,     COUNT(kGlobal)    },
     {"PANEL",      NULL,        0                 },   // TP_FRONT_PAGE
+    {"GLOBAL",     kGlobal,     COUNT(kGlobal)    },
 };
 /* *INDENT-ON* */
 
