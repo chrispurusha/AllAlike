@@ -32,21 +32,27 @@
 #include "tpSynth.h"
 
 #define COUNT(a)    ((uint32_t)(sizeof(a) / sizeof((a)[0])))
-#define NONE      SYNTHLIB_FRONT_NONE
-#define SCALE     (1.19)                   // notes §1: the table is in units of 1/765 of the instrument's width
-#define LEFT      (85.0)
-#define TOP       (501.0)
+#define NONE        SYNTHLIB_FRONT_NONE
+#define SCALE       (1.19)                 // notes §1: the table is in units of 1/765 of the instrument's width
+#define LEFT        (85.0)
+#define TOP         (501.0)
 
-#define BODY      (0x222123)
-#define PLATE     (0x454447)
-#define WOOD      (0x5B4030)
-#define GRAIN     (0x4A3325)
-#define WHITE     (0xF0EFEC)
-#define SOFT      (0xC9C6C0)               // the shifted legends
-#define FAINT     (0x86838A)
-#define KEYCAP    (0x18181A)
-#define PADS      (0xE4E2DD)
-#define RED       (0xFF4A3A)
+#define BODY        (0x222123)
+#define PLATE       (0x454447)
+#define WOOD        (0x5B4030)
+#define GRAIN       (0x4A3325)
+#define WHITE       (0xF0EFEC)
+#define SOFT        (0xC9C6C0)             // the shifted legends
+#define FAINT       (0x86838A)
+#define KEYCAP      (0x18181A)
+#define PADS        (0xE4E2DD)
+#define RED         (0xFF4A3A)
+#define GLOW        (0x8FB4FF)             // the pads' light
+#define GLOW_DIM    (0.5)
+#define GLOW_S      (0.08)                 // a hit's flash, seconds
+
+#define FOLDER      SYNTHLIB_FRONT_OWN_ITEM(0)
+#define LOAD        SYNTHLIB_FRONT_OWN_ITEM(1)
 
 enum {     // the panel's own groups
     kGroupShift,
@@ -119,6 +125,7 @@ enum {     // buttons, and what is lit beside them
     kPressSolo,
     kPressBank,
     kPressFiles,
+    kPressSoft,
     kRibbon1,
     kRibbon2,
     kLedShift,
@@ -139,7 +146,8 @@ enum {     // the display's menus: a group's stand in a row
     kMenuSystem,
     kMenuDelay,
     kMenuFx,
-    kMenuClick
+    kMenuClick,
+    kMenuPads
 };
 
 // ---- What is on it - notes §1 ----------------------------------------------------------------------------------
@@ -214,7 +222,7 @@ static const tSynthLibFrontPart kParts[] = {
     RULE(642.4, 619.4, 674.6, 619.4), RULE(679.6, 619.4, 711.6, 619.4), RULE(716.4, 619.4, 748.6, 619.4), RULE(753.8, 619.4, 785.6, 619.4),
     PART(Display, 0, 636.2, 621.7, 155.2, 43, NULL, NULL, 0, 0, Nothing, 0, 0),
     RULE(642.4, 667.4, 674.6, 667.4), RULE(660, 667.4, 647.6, 682),
-    PUSH(647, 690.5, Exit, 0, 0, 0, "EXIT"), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Page, 0, 0, -1, "PAGE UP"), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS, "VALUE UP"), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Page, 0, 0, 1, "PAGE DOWN"),
+    PUSH(647, 690.5, Product, kPressSoft, 0, 0, "EXIT"), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Page, 0, 0, -1, "PAGE UP"), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS, "VALUE UP"), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Page, 0, 0, 1, "PAGE DOWN"),
     UNDER(647, 703.4, 30, "Shift"), PUSH(647, 715, Next, 0, kGroupShift, 2, "SHIFT"), LED(661.6, 715, kLedShift), ARROW(691.6, 706, -1), PUSH(691.6, 715, Product, kPressLeft, 0, 0, "LEFT"), ARROW(735.8, 706, 2), PUSH(735.8, 715, Product, kPressDown, 0, SYNTHLIB_FRONT_REPEATS, "VALUE DOWN"), ARROW(780, 706, 1), PUSH(780, 715, Product, kPressRight, 0, 0, "RIGHT"),
     RULE(632, 729, 792.6, 729),
     NAME(637, 738, 16, "<<"), NAME(656.6, 738, 16, ">>"), PART(Button, kPressPrevious, 637, 756, 9.5, 19, "PREVIOUS SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), PART(Button, kPressNext, 656.6, 756, 9.5, 19, "NEXT SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), UNDER(647, 767.4, 34, "Sound"),
@@ -279,6 +287,7 @@ static const tSynthLibFrontItem kDelayItems[] = {DELAY, ROW("Beat", kQuantize, "
 #define BEAT_TO(n, title)    ROW("Beat FX " title, kBeatFx1From + (3 * (n)), "Source", kBeatFx1To + (3 * (n)), "Destination", kBeatFx1Amount + (3 * (n)), "Amount", NONE, NULL)
 static const tSynthLibFrontItem kFxItems[] = {FROM_TO(0, "1"), FROM_TO(1, "2"), FROM_TO(2, "3"), FROM_TO(3, "4"), BEAT_TO(0, "1"), BEAT_TO(1, "2"), BEAT_TO(2, "3"), BEAT_TO(3, "4")};
 static const tSynthLibFrontItem kClickItems[] = {ROW(NULL, kClick, "Click", kClickLevel, "Level", kCountIn, "Count In", NONE, NULL)};
+static const tSynthLibFrontItem kPadItems[] = {ROW(NULL, kQuantize, "Quantize", kSwing, "Swing", FOLDER, "Folder", LOAD, "Load Sound")};
 static const tSynthLibFrontItem kMod[] = {
     SLOT(0, "Mod Path 1"), SLOT(1, "Mod Path 2"), SLOT(2, "Mod Path 3"), SLOT(3, "Mod Path 4"), SLOT(4, "Mod Path 5"), SLOT(5, "Mod Path 6"), SLOT(6, "Mod Path 7"), SLOT(7, "Mod Path 8"),
 };
@@ -295,6 +304,7 @@ static const tSynthLibFrontMenu kMenus[] = {
     [kMenuDelay]  = {"Delay", kDelayItems, COUNT(kDelayItems), 0, 0},
     [kMenuFx]     = {"Real Time FX", kFxItems, COUNT(kFxItems), 0, 0},
     [kMenuClick]  = {"Click", kClickItems, COUNT(kClickItems), 0, 0},
+    [kMenuPads]   = {"Pads", kPadItems, COUNT(kPadItems), 0, 0},
 };
 /* *INDENT-ON* */
 
@@ -306,9 +316,9 @@ static enum {                                   // what the pads do - notes §4
     ePadsSteps
 }                           gPads;
 static bool                 gBankB;             // the lower sixteen tunings
+static int                  gPressed = -1;      // and one that is not played
 static bool                 gThird[2];          // the strip is slider 3, or 4
-static int                  gHeld = -1;         // the pad down
-static double               gHeldX, gHeldY;
+static int                  gHeld    = -1;      // the pad down
 
 void tp_front_panel_init(const tTpFrontHost * host) {
     gHost = host;
@@ -408,9 +418,32 @@ static uint32_t knob(void * user, uint32_t id, const int32_t * group, const doub
 #define BPM_HIGH    (300.0)
 #define TAPS        (4)
 
+static void own_sound(void * user, uint32_t id, tSynthLibFrontOwn * out) {   // notes §5
+    int count = 0;
+    int at    = (id == FOLDER) ? gHost->folder(user, &count, out->text, sizeof(out->text)) : gHost->place(user, &count);
+
+    out->steps = (id == FOLDER) ? count - 1 : count;
+    out->at    = (out->steps > 0) ? (double)at / out->steps : 0.0;
+    out->reset = out->at;
+
+    if (id == FOLDER) {
+        return;
+    }
+
+    if (at > 0) {
+        snprintf(out->text, sizeof(out->text), "%d of %d", at, count);
+    } else {
+        snprintf(out->text, sizeof(out->text), "- of %d", count);
+    }
+}
+
 static void own(void * user, uint32_t id, const double * values, tSynthLibFrontOwn * out) {
-    (void)id;
     (void)values;
+
+    if ((id == FOLDER) || (id == LOAD)) {
+        own_sound(user, id, out);
+        return;
+    }
     double bpm = tp_tempo(user);
 
     out->at    = fmin(1.0, fmax(0.0, (bpm - BPM_LOW) / (BPM_HIGH - BPM_LOW)));
@@ -421,8 +454,22 @@ static void own(void * user, uint32_t id, const double * values, tSynthLibFrontO
 }
 
 static void turn(void * user, uint32_t id, double at) {
-    (void)user;
-    (void)id;
+    if ((id == FOLDER) || (id == LOAD)) {
+        int count = 0;
+        int now   = (id == FOLDER) ? gHost->folder(user, &count, NULL, 0) : gHost->place(user, &count);
+        int to    = (int)lround(at * ((id == FOLDER) ? count - 1 : count));
+
+        if (to == now) {
+            return;
+        }
+
+        if (id == FOLDER) {
+            gHost->chooseFolder(user, to);
+        } else if (to > 0) {
+            gHost->load(user, to);
+        }
+        return;
+    }
     (void)synthlib_plugin_set_tempo(round(BPM_LOW + (at * (BPM_HIGH - BPM_LOW))));
 }
 
@@ -611,16 +658,25 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
         case kPressPads:      synthlib_front_panel_close();
             break;
 
-        case kPressBeats:     gPads  = shift ? ePadsTunings : ePadsBeats;
+        case kPressSoft:
+
+            if (synthlib_front_panel_menu_open()) {
+                synthlib_front_panel_close();
+            } else if (gHost->changed(user)) {
+                gHost->revert(user);
+            }
             break;
 
-        case kPressSteps:     gPads  = shift ? ePadsTunings : ePadsSteps;
+        case kPressBeats:     gPads = shift ? ePadsTunings : ePadsBeats;
             break;
 
-        case kPressSixteen:   gPads  = shift ? ePadsLevels : ePadsTunings;
+        case kPressSteps:     gPads = shift ? ePadsTunings : ePadsSteps;
             break;
 
-        case kPressLevels:    gPads  = ePadsLevels;
+        case kPressSixteen:   gPads = shift ? ePadsLevels : ePadsTunings;
+            break;
+
+        case kPressLevels:    gPads = ePadsLevels;
             break;
 
         case kPressEvents:    synthlib_panel_ui_show_page(TP_SEQ_PAGE);
@@ -630,7 +686,7 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             break;
 
         case kPressCopy:      tpsp_copy(user);
-            gPads                    = tpsp_copying() ? ePadsBeats : gPads;
+            gPads                   = tpsp_copying() ? ePadsBeats : gPads;
             break;
 
         case kPressUndo:
@@ -794,10 +850,9 @@ static void move(void * user, uint32_t id, double x, double y, tSynthLibFrontPha
     static int note = -1;                      // as struck, whatever the keys say when it is let go
     int        pad  = (int)(id - kPad1);
 
-    gHeldX = x;
-    gHeldY = y;
-
     if (((gPads == ePadsBeats) || (gPads == ePadsSteps)) && (gHeld < 0)) {   // chosen, not played
+        gPressed = (phase == eSynthLibFrontUp) ? -1 : pad;
+
         if ((phase == eSynthLibFrontDown) && (gPads == ePadsBeats)) {
             tpsp_choose_beat(user, pad);
         } else if (phase == eSynthLibFrontDown) {
@@ -817,20 +872,73 @@ static void move(void * user, uint32_t id, double x, double y, tSynthLibFrontPha
 }
 
 static bool spot(void * user, uint32_t id, const double * values, double * x, double * y) {
+    (void)user;
+
     if ((id == kRibbon1) || (id == kRibbon2)) {
         *x = 0.5;
         *y = values[slider_of(id)];
         return *y > 0.0;
     }
-    int pad = (int)(id - kPad1);
+    return false;
+}
 
-    if ((gPads == ePadsBeats) || (gPads == ePadsSteps)) {   // the beat chosen, or the steps with a hit
-        *x = *y = 0.5;
-        return (gPads == ePadsBeats) ? step_at(kBeat, values) == pad : tpsp_step_on(user, pad);
+static bool struck(void * user, int note, int * velocity) {   // a moment ago
+    static const void * whose;
+    static unsigned     seen[128];
+    static double       when[128];
+    unsigned            count = tp_struck(user, note, velocity);
+
+    if (whose != user) {
+        whose = user;
+
+        for (int n = 0; n < 128; n++) {
+            seen[n] = tp_struck(user, n, NULL);
+            when[n] = -1.0;
+        }
     }
-    *x = gHeldX;
-    *y = gHeldY;
-    return pad == gHeld;
+
+    if (seen[note] != count) {
+        seen[note] = count;
+        when[note] = synthlib_front_panel_time();
+    }
+    return synthlib_front_panel_time() - when[note] < GLOW_S;
+}
+
+static double glow(void * user, uint32_t id, const double * values) {   // notes §4
+    int  pad = (int)(id - kPad1), velocity = 0;
+    bool dim = false, full = (pad == gHeld) || (pad == gPressed);
+
+    if ((id < kPad1) || (id >= kPad1 + 16)) {
+        return 0.0;
+    }
+
+    switch (gPads) {
+        case ePadsBeats:
+            dim  = step_at(kBeat, values) == pad;
+            full = full || (atomic_load(&tp_seq(user)->running) && (atomic_load(&tp_seq(user)->shownBeat) == pad));
+            break;
+
+        case ePadsSteps:
+            dim  = tpsp_step_on(user, pad);
+            full = full || (tpsp_step_playing(user) == pad);
+            break;
+
+        case ePadsLevels:
+            full = full || (struck(user, pad_note(pad), &velocity) && (((velocity * 16 + 126) / 127) - 1 == ((pad >= 8) ? pad - 8 : pad + 8)));
+            break;
+
+        default:
+            full = full || struck(user, pad_note(pad), NULL);
+            break;
+    }
+    return full ? 1.0 : dim ? GLOW_DIM : 0.0;
+}
+
+static bool soft_key(void * user, char * out, size_t len) {
+    bool open = synthlib_front_panel_menu_open();
+
+    snprintf(out, len, open ? "Exit" : "Revert Snd");
+    return open || gHost->changed(user);
 }
 
 static void rest(void * user, char * upper, char * lower, size_t len) {
@@ -843,8 +951,8 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
 /* *INDENT-OFF* */
 static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
     {eSynthLibFrontPad, kRibbon1, kRibbon2, "FX STRIP\nUp and down is one movement, across another. What they move is set in NOTE FX, BEAT FX and the mod paths."},
-    {eSynthLibFrontPad, kPad1, kPad1 + 15, "PAD\nPlays the sound, at the notes of a scale or from soft to hard. With 16 BEATS lit it chooses a beat, with 16 TIME STEPS lit it turns a step on or off."},
-    {eSynthLibFrontEncoder, 0, 0, "DISPLAY KNOB\nTurns the value shown beside it on the display, while there is one."},
+    {eSynthLibFrontPad, kPad1, kPad1 + 15, "PAD\nPlays the sound, at the notes of a scale or from soft to hard, and lights as the beat plays it. With 16 BEATS lit it chooses a beat, with 16 TIME STEPS lit it turns a step on or off."},
+    {eSynthLibFrontEncoder, 0, 0, "DISPLAY KNOB\nTurns the value shown above it on the display. With no page open the last two choose a folder of sounds and load them one after another."},
     {eSynthLibFrontKnob, kDialTempo, kDialTempo, "BPM\nThe tempo: the host's in a plug-in, its own in the application. With Shift it is the swing."},
 };
 /* *INDENT-ON* */
@@ -886,4 +994,8 @@ const tSynthLibFrontPanel gTpFrontPanel = {
     .spot           = spot,
     .tips           = kTips,
     .tipCount       = COUNT(kTips),
+    .homeMenu       = kMenuPads + 1,
+    .softKey        = soft_key,
+    .glow           = glow,
+    .glowColour     = GLOW,
 };

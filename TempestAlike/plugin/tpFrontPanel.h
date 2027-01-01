@@ -29,6 +29,13 @@ typedef struct {
     const char * (*sound)(void * user);                      // the preset's name
     void (*step)(void * user, int direction);                // to the next one, or the one before
     void (*files)(void * user, bool store, tCoord anchor);
+    // notes §5: the sounds by folder. A place is 1-based, 0 for a sound that is not from the folder shown
+    int (*folder)(void * user, int * count, char * name, size_t len);
+    void (*chooseFolder)(void * user, int folder);
+    int (*place)(void * user, int * count);
+    void (*load)(void * user, int place);
+    bool (*changed)(void * user);                            // there is a sound to go back to
+    void (*revert)(void * user);
 } tTpFrontHost;
 
 extern const tSynthLibFrontPanel gTpFrontPanel;

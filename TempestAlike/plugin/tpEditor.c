@@ -902,19 +902,132 @@ static const char * front_sound(void * user) {
     return name;
 }
 
+// The sounds by folder - tpFrontPanel notes §5
+
+static struct {                           // before the first sound loaded from the panel
+    const void *     user;                // NULL for none
+    const tSlpDesc * list;
+    int              slot;
+    double           values[kParamCount];
+}                       gBefore;
+static const tSlpDesc * gLoaded;          // the last from the panel, and its slot
+static int              gLoadedSlot;
+static const tSlpDesc * gFolderOf;        // the list in use when a folder was last turned to
+static int              gFolder;
+
+static int list_index(const tSlpDesc * d) {
+    for (int i = 0; tp_presets(i) != NULL; i++) {
+        if (tp_presets(i) == d) {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+static int folder_shown(void * user) {   // the one turned to, until a sound is loaded from elsewhere
+    const tSlpDesc * d = bar_list(user);
+
+    if (gFolderOf != d) {
+        gFolderOf = d;
+        gFolder   = list_index(d);
+    }
+    return gFolder;
+}
+
+static bool front_changed(void * user) {
+    return (gBefore.user == user) && (bar_list(user) == gLoaded) && (tp_preset_slot(user, gLoaded) == gLoadedSlot);
+}
+
+static void front_load_slot(void * user, int list, int slot) {
+    const tSlpDesc * d = bar_list(user);
+
+    if (!front_changed(user)) {
+        gBefore.user = user;
+        gBefore.list = d;
+        gBefore.slot = tp_preset_slot(user, d);
+        memcpy(gBefore.values, synthlib_panel_ui_values(), sizeof(gBefore.values));
+    }
+    slpb_load(user, list, slot);
+    gLoaded     = tp_presets(list);
+    gLoadedSlot = slot;
+}
+
+static void front_revert(void * user) {
+    const tSlpDesc * d = gBefore.list;
+
+    for (uint32_t i = 0; i < d->idCount; i++) {
+        uint32_t id = d->ids[i];
+
+        if (fabs(synthlib_panel_ui_values()[id] - gBefore.values[id]) > 1e-9) {
+            synthlib_panel_ui_edit(user, id, gBefore.values[id]);
+        }
+    }
+
+    bar_set_current(user, d, gBefore.slot);
+    gBefore.user = NULL;
+}
+
+static int front_folder(void * user, int * count, char * name, size_t len) {
+    int at = folder_shown(user);
+
+    for (*count = 0; tp_presets(*count) != NULL; (*count)++) {
+    }
+
+    if (name != NULL) {   // without the number that puts its file in order
+        const char * text = tp_bank_name(at);
+        size_t       skip = strspn(text, "0123456789");
+
+        snprintf(name, len, "%s", ((skip > 0) && (text[skip] == ' ') && (text[skip + 1] != '\0')) ? text + skip + 1 : text);
+    }
+    return at;
+}
+
+static void front_choose_folder(void * user, int folder) {
+    (void)folder_shown(user);
+
+    if (tp_presets(folder) != NULL) {
+        gFolder = folder;
+    }
+}
+
+static int front_place(void * user, int * count) {
+    const tSlpDesc * d = tp_presets(folder_shown(user));
+    int              at = (d == bar_list(user)) ? tp_preset_slot(user, d) : 0, place = 0;
+
+    *count = 0;
+
+    for (int slot = 1; slot <= SLP_SLOTS; slot++) {
+        if (slp_get(d, slot - 1, true, NULL, NULL) != eSlpEmpty) {
+            (*count)++;
+            place = (slot == at) ? *count : place;
+        }
+    }
+
+    return place;
+}
+
+static void front_load(void * user, int place) {
+    int              list = folder_shown(user);
+    const tSlpDesc * d    = tp_presets(list);
+
+    for (int slot = 1; slot <= SLP_SLOTS; slot++) {
+        if ((slp_get(d, slot - 1, true, NULL, NULL) != eSlpEmpty) && (--place == 0)) {
+            front_load_slot(user, list, slot);
+            return;
+        }
+    }
+}
+
 static void front_step(void * user, int direction) {   // through the bank's filled slots
     const tSlpDesc * d = bar_list(user);
-    int              at = tp_preset_slot(user, d), list = 0;
-
-    while ((tp_presets(list) != NULL) && (tp_presets(list) != d)) {
-        list++;
-    }
+    int              at = tp_preset_slot(user, d), list = list_index(d);
 
     for (int n = 0; n < SLP_SLOTS; n++) {
         at = (at < 1) ? ((direction > 0) ? 1 : SLP_SLOTS) : (((at - 1 + direction + SLP_SLOTS) % SLP_SLOTS) + 1);
 
         if (slp_get(d, at - 1, true, NULL, NULL) != eSlpEmpty) {
-            slpb_load(user, list, at);
+            front_load_slot(user, list, at);
             return;
         }
     }
@@ -928,7 +1041,10 @@ static void front_files(void * user, bool store, tCoord anchor) {
     }
 }
 
-static const tTpFrontHost kFront = {.key = tp_play_key, .sound = front_sound, .step = front_step, .files = front_files};
+static const tTpFrontHost kFront = {
+    .key    = tp_play_key, .sound = front_sound, .step = front_step, .files = front_files, .folder = front_folder, .chooseFolder = front_choose_folder, .place = front_place, .load = front_load, .changed = front_changed,
+    .revert = front_revert
+};
 
 static void panel_init(void) {
     synthlib_panel_ui_init(&gPanelUi, FONT_PATH);

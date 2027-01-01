@@ -166,6 +166,7 @@ tTpSeq * tp_seq(void * inst);
 bool tp_write_clip(void * inst, const char * path, const char * name);          // the beat chosen, as a MIDI file
 void tp_play_key(void * inst, int note, double velocity);                       // from the editor's thread, as it is to sound; 0 lets it go
 int tp_curved(int curve, int velocity);                                         // notes §9: 1..127, curve 0 as it is
+unsigned tp_struck(void * inst, int note, int * velocity);                      // how often so far, by hand or by the beat; the last velocity, or NULL
 bool tp_silenced(void * inst);                                                  // muted, or another is soloed
 double tp_tempo(void * inst);
 const tSynthLibParam * tp_params(void);                                         // as Init has them

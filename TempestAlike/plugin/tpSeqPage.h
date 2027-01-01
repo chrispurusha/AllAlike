@@ -40,6 +40,7 @@ bool tpsp_drag_out(void * user, tCoord at, char * path, size_t len);
 // Shared with the PANEL page - notes §2
 bool tpsp_step_on(void * user, int step);                         // a sixteenth of the bar shown
 void tpsp_step_press(void * user, int step);
+int tpsp_step_playing(void * user);                               // of that bar, -1 none
 void tpsp_choose_beat(void * user, int beat);                     // pastes what is being copied
 bool tpsp_copying(void);
 void tpsp_copy(void * user);

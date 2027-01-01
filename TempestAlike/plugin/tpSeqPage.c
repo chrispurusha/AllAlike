@@ -416,6 +416,14 @@ bool tpsp_step_on(void * user, int step) {
     return (step * 3 < gIn) && (b.hit[(gBar * gIn) + (step * 3)].velocity > 0);
 }
 
+int tpsp_step_playing(void * user) {
+    tTpSeq * s   = tp_seq(user);
+    int      now = atomic_load(&s->shownCell);
+
+    (void)look(user);   // the bar's length
+    return ((now >= 0) && (atomic_load(&s->shownBeat) == beat_now()) && (now / gIn == gBar)) ? (now % gIn) / 3 : -1;
+}
+
 void tpsp_step_press(void * user, int step) {
     bool on   = tpsp_step_on(user, step);
     int  cell = (gBar * gIn) + (step * 3);

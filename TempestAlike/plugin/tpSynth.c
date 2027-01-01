@@ -360,6 +360,8 @@ typedef struct {
     tTsqBlock        block;
     tNote            notes[MAX_NOTES];     // this block's
     int              noteCount;
+    _Atomic unsigned struck[128];          // for the panel's pads
+    _Atomic int      struckAt;             // the last one's velocity
     tSynthLibKeyRing panelKeys;            // the front panel's pads
     double           rate, tempo;
     int              oversample;           // as chosen; the voices run at what the rate allows
@@ -462,6 +464,15 @@ void tp_set_preset_slot(void * inst, const tSlpDesc * list, int slot) {
 
 void tp_play_key(void * inst, int note, double velocity) {
     synthlib_key_ring_put(&((tTp *)inst)->panelKeys, note, velocity);
+}
+
+unsigned tp_struck(void * inst, int note, int * velocity) {
+    tTp * t = (tTp *)inst;
+
+    if (velocity != NULL) {
+        *velocity = atomic_load(&t->struckAt);
+    }
+    return atomic_load(&t->struck[note]);
 }
 
 tSlLevels * tp_levels(void * inst) {
@@ -1162,6 +1173,8 @@ static void process(void * inst, const float *const * in, uint32_t numIn, float 
                 tpvs_all_off(&t->voices);
             } else if (e->velocity > 0) {
                 tpvs_on(&t->voices, e->note, e->velocity, &e->touch);
+                atomic_store(&t->struckAt, e->velocity);
+                atomic_fetch_add(&t->struck[e->note & 127], 1);
             } else {
                 tpvs_off(&t->voices, e->note);
             }
