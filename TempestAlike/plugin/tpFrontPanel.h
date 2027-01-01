@@ -27,11 +27,11 @@
 typedef struct {
     void (*key)(void * user, int note, double velocity);     // 0 lets it go
     const char * (*sound)(void * user);                      // the preset's name
-    void (*step)(void * user, int direction);                // to the next one, or the one before
+    void (*step)(void * user, int direction);                // within the category shown
     void (*files)(void * user, bool store, tCoord anchor);
-    // notes §5: the sounds by folder. A place is 1-based, 0 for a sound that is not from the folder shown
-    int (*folder)(void * user, int * count, char * name, size_t len);
-    void (*chooseFolder)(void * user, int folder);
+    // notes §5: the sounds by category. A place is 1-based, 0 for a sound that is not of the one shown
+    int (*category)(void * user, int * count, char * name, size_t len);
+    void (*chooseCategory)(void * user, int category);
     int (*place)(void * user, int * count);
     void (*load)(void * user, int place);
     bool (*changed)(void * user);                            // there is a sound to go back to

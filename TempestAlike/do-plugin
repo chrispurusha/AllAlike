@@ -27,6 +27,7 @@ SOURCES=(
     "$HERE/plugin/tpSynth.c"
     "$HERE/plugin/tpEditor.c"
     "$HERE/plugin/tpFrontPanel.c"
+    "$HERE/plugin/tpKinds.c"
     "$HERE/plugin/tpSeqPage.c"
     "$HERE/plugin/tpListPage.c"
     "$HERE/plugin/tpDraw.c"

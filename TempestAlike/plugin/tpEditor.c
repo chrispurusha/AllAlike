@@ -36,6 +36,7 @@
 #include "tpEditor.h"
 #include "tpFrontPanel.h"
 #include "tpHelp.h"
+#include "tpKinds.h"
 #include "tpListPage.h"
 #include "tpSeqPage.h"
 #include "tpSamples.h"
@@ -902,7 +903,7 @@ static const char * front_sound(void * user) {
     return name;
 }
 
-// The sounds by folder - tpFrontPanel notes §5
+// The sounds by category - tpFrontPanel notes §5
 
 static struct {                           // before the first sound loaded from the panel
     const void *     user;                // NULL for none
@@ -912,8 +913,18 @@ static struct {                           // before the first sound loaded from 
 }                       gBefore;
 static const tSlpDesc * gLoaded;          // the last from the panel, and its slot
 static int              gLoadedSlot;
-static const tSlpDesc * gFolderOf;        // the list in use when a folder was last turned to
-static int              gFolder;
+static const tSlpDesc * gKindOf;          // the sound in use when a category was last turned to
+static int              gKindOfSlot;
+static int              gKind;
+
+#define INDEX_S    (0.5)                   // how often the names are looked at again, as one can be stored
+#define PRESETS    (TP_BANKS * SLP_SLOTS)
+
+static struct {                            // every sound there is, in its bank's order
+    char   name[PRESETS][SLP_NAME + 1];
+    int8_t kind[PRESETS];                  // -1 for an empty slot
+    double when;
+}                       gIndex = {.when = -1e9};
 
 static int list_index(const tSlpDesc * d) {
     for (int i = 0; tp_presets(i) != NULL; i++) {
@@ -925,14 +936,48 @@ static int list_index(const tSlpDesc * d) {
     return 0;
 }
 
-static int folder_shown(void * user) {   // the one turned to, until a sound is loaded from elsewhere
-    const tSlpDesc * d = bar_list(user);
+static void index_sounds(void) {
+    static tSlpPreset preset;
+    double            now = synthlib_front_panel_time();
 
-    if (gFolderOf != d) {
-        gFolderOf = d;
-        gFolder   = list_index(d);
+    if (now - gIndex.when < INDEX_S) {
+        return;
     }
-    return gFolder;
+    gIndex.when = now;
+
+    for (int i = 0; i < PRESETS; i++) {
+        const tSlpDesc * d    = tp_presets(i / SLP_SLOTS);
+        int              bank = (d != NULL) ? tp_kind_of_bank(tp_bank_name(i / SLP_SLOTS)) : -1;
+
+        if ((d == NULL) || (slp_get(d, i % SLP_SLOTS, true, &preset, NULL) == eSlpEmpty)) {
+            gIndex.kind[i]    = -1;
+            gIndex.name[i][0] = '\0';
+        } else if ((gIndex.name[i][0] == '\0') || (strcmp(gIndex.name[i], preset.name) != 0)) {
+            memcpy(gIndex.name[i], preset.name, sizeof(gIndex.name[i]));
+            gIndex.kind[i] = (int8_t)((bank >= 0) ? bank : tp_kind_of_sound(preset.name));
+        }
+    }
+}
+
+static int sound_now(void * user) {   // its place in the index, -1 for none
+    const tSlpDesc * d    = bar_list(user);
+    int              slot = tp_preset_slot(user, d);
+
+    return (slot > 0) ? (list_index(d) * SLP_SLOTS) + slot - 1 : -1;
+}
+
+static int kind_shown(void * user) {   // the one turned to, until another sound is loaded
+    const tSlpDesc * d = bar_list(user);
+    int              slot = tp_preset_slot(user, d), now = sound_now(user);
+
+    index_sounds();
+
+    if ((gKindOf != d) || (gKindOfSlot != slot)) {
+        gKindOf     = d;
+        gKindOfSlot = slot;
+        gKind       = ((now >= 0) && (gIndex.kind[now] >= 0)) ? gIndex.kind[now] : gKind;
+    }
+    return gKind;
 }
 
 static bool front_changed(void * user) {
@@ -968,39 +1013,31 @@ static void front_revert(void * user) {
     gBefore.user = NULL;
 }
 
-static int front_folder(void * user, int * count, char * name, size_t len) {
-    int at = folder_shown(user);
+static int front_category(void * user, int * count, char * name, size_t len) {
+    int kind = kind_shown(user);
 
-    for (*count = 0; tp_presets(*count) != NULL; (*count)++) {
+    *count = TP_KINDS;
+
+    if (name != NULL) {
+        snprintf(name, len, "%s", (kind == eTpMisc) ? "Misc" : tp_kind_name(kind));   // as wide as the knob's column
     }
-
-    if (name != NULL) {   // without the number that puts its file in order
-        const char * text = tp_bank_name(at);
-        size_t       skip = strspn(text, "0123456789");
-
-        snprintf(name, len, "%s", ((skip > 0) && (text[skip] == ' ') && (text[skip + 1] != '\0')) ? text + skip + 1 : text);
-    }
-    return at;
+    return kind;
 }
 
-static void front_choose_folder(void * user, int folder) {
-    (void)folder_shown(user);
-
-    if (tp_presets(folder) != NULL) {
-        gFolder = folder;
-    }
+static void front_choose_category(void * user, int kind) {
+    (void)kind_shown(user);
+    gKind = ((kind >= 0) && (kind < TP_KINDS)) ? kind : gKind;
 }
 
 static int front_place(void * user, int * count) {
-    const tSlpDesc * d = tp_presets(folder_shown(user));
-    int              at = (d == bar_list(user)) ? tp_preset_slot(user, d) : 0, place = 0;
+    int kind = kind_shown(user), now = sound_now(user), place = 0;
 
     *count = 0;
 
-    for (int slot = 1; slot <= SLP_SLOTS; slot++) {
-        if (slp_get(d, slot - 1, true, NULL, NULL) != eSlpEmpty) {
+    for (int i = 0; i < PRESETS; i++) {
+        if (gIndex.kind[i] == kind) {
             (*count)++;
-            place = (slot == at) ? *count : place;
+            place = (i == now) ? *count : place;
         }
     }
 
@@ -1008,28 +1045,22 @@ static int front_place(void * user, int * count) {
 }
 
 static void front_load(void * user, int place) {
-    int              list = folder_shown(user);
-    const tSlpDesc * d    = tp_presets(list);
+    int kind = kind_shown(user);
 
-    for (int slot = 1; slot <= SLP_SLOTS; slot++) {
-        if ((slp_get(d, slot - 1, true, NULL, NULL) != eSlpEmpty) && (--place == 0)) {
-            front_load_slot(user, list, slot);
+    for (int i = 0; i < PRESETS; i++) {
+        if ((gIndex.kind[i] == kind) && (--place == 0)) {
+            front_load_slot(user, i / SLP_SLOTS, (i % SLP_SLOTS) + 1);
             return;
         }
     }
 }
 
-static void front_step(void * user, int direction) {   // through the bank's filled slots
-    const tSlpDesc * d = bar_list(user);
-    int              at = tp_preset_slot(user, d), list = list_index(d);
+static void front_step(void * user, int direction) {   // round the category shown
+    int count = 0, place = front_place(user, &count);
 
-    for (int n = 0; n < SLP_SLOTS; n++) {
-        at = (at < 1) ? ((direction > 0) ? 1 : SLP_SLOTS) : (((at - 1 + direction + SLP_SLOTS) % SLP_SLOTS) + 1);
-
-        if (slp_get(d, at - 1, true, NULL, NULL) != eSlpEmpty) {
-            front_load_slot(user, list, at);
-            return;
-        }
+    if (count > 0) {
+        place = (place < 1) ? ((direction > 0) ? 1 : count) : (((place - 1 + direction + count) % count) + 1);
+        front_load(user, place);
     }
 }
 
@@ -1042,7 +1073,7 @@ static void front_files(void * user, bool store, tCoord anchor) {
 }
 
 static const tTpFrontHost kFront = {
-    .key    = tp_play_key, .sound = front_sound, .step = front_step, .files = front_files, .folder = front_folder, .chooseFolder = front_choose_folder, .place = front_place, .load = front_load, .changed = front_changed,
+    .key    = tp_play_key, .sound = front_sound, .step = front_step, .files = front_files, .category = front_category, .chooseCategory = front_choose_category, .place = front_place, .load = front_load, .changed = front_changed,
     .revert = front_revert
 };
 

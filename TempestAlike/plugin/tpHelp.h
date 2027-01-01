@@ -131,7 +131,7 @@ static const tSynthLibHelp kTpHelp[] = {
     {"PANEL", "FIXED LEVEL", "Plays every pad and key at the same strength."},
     {"PANEL", "PLAY LIST", "Plays the beats in the order of the play list. With Shift it opens the page where the list is written."},
     {"PANEL", "EVENTS", "Opens the SEQ page, where the beat's steps are written."},
-    {"PANEL", "PADS", "Closes the page on the display, back to the pads and the folders of sounds."},
+    {"PANEL", "PADS", "Closes the page on the display, back to the pads and the categories of sounds."},
     {"PANEL", "SOUNDS", "Shows the page of the oscillator chosen."},
     {"PANEL", "CLICK", "Plays a click on the beat while the sequencer runs. With Shift it shows the click's page."},
     {"PANEL", "UNDO REC", "Takes back the last change to the beat. With Shift it takes back the last change to the sound."},

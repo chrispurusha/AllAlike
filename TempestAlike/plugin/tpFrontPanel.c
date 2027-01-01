@@ -51,7 +51,7 @@
 #define GLOW_DIM    (0.5)
 #define GLOW_S      (0.08)                 // a hit's flash, seconds
 
-#define FOLDER      SYNTHLIB_FRONT_OWN_ITEM(0)
+#define CATEGORY    SYNTHLIB_FRONT_OWN_ITEM(0)
 #define LOAD        SYNTHLIB_FRONT_OWN_ITEM(1)
 
 enum {     // the panel's own groups
@@ -126,6 +126,8 @@ enum {     // buttons, and what is lit beside them
     kPressBank,
     kPressFiles,
     kPressSoft,
+    kPressPageUp,
+    kPressPageDown,
     kRibbon1,
     kRibbon2,
     kLedShift,
@@ -222,7 +224,7 @@ static const tSynthLibFrontPart kParts[] = {
     RULE(642.4, 619.4, 674.6, 619.4), RULE(679.6, 619.4, 711.6, 619.4), RULE(716.4, 619.4, 748.6, 619.4), RULE(753.8, 619.4, 785.6, 619.4),
     PART(Display, 0, 636.2, 621.7, 155.2, 43, NULL, NULL, 0, 0, Nothing, 0, 0),
     RULE(642.4, 667.4, 674.6, 667.4), RULE(660, 667.4, 647.6, 682),
-    PUSH(647, 690.5, Product, kPressSoft, 0, 0, "EXIT"), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Page, 0, 0, -1, "PAGE UP"), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS, "VALUE UP"), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Page, 0, 0, 1, "PAGE DOWN"),
+    PUSH(647, 690.5, Product, kPressSoft, 0, 0, "EXIT"), NAME(691.6, 678.8, 36, "Page Up"), PUSH(691.6, 690.5, Product, kPressPageUp, 0, SYNTHLIB_FRONT_REPEATS, "PAGE UP"), ARROW(735.8, 681, -2), PUSH(735.8, 690.5, Product, kPressUp, 0, SYNTHLIB_FRONT_REPEATS, "VALUE UP"), NAME(780, 678.8, 40, "Page Down"), PUSH(780, 690.5, Product, kPressPageDown, 0, SYNTHLIB_FRONT_REPEATS, "PAGE DOWN"),
     UNDER(647, 703.4, 30, "Shift"), PUSH(647, 715, Next, 0, kGroupShift, 2, "SHIFT"), LED(661.6, 715, kLedShift), ARROW(691.6, 706, -1), PUSH(691.6, 715, Product, kPressLeft, 0, 0, "LEFT"), ARROW(735.8, 706, 2), PUSH(735.8, 715, Product, kPressDown, 0, SYNTHLIB_FRONT_REPEATS, "VALUE DOWN"), ARROW(780, 706, 1), PUSH(780, 715, Product, kPressRight, 0, 0, "RIGHT"),
     RULE(632, 729, 792.6, 729),
     NAME(637, 738, 16, "<<"), NAME(656.6, 738, 16, ">>"), PART(Button, kPressPrevious, 637, 756, 9.5, 19, "PREVIOUS SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), PART(Button, kPressNext, 656.6, 756, 9.5, 19, "NEXT SOUND", NULL, WHITE, KEYCAP, Product, 0, 0), UNDER(647, 767.4, 34, "Sound"),
@@ -287,7 +289,7 @@ static const tSynthLibFrontItem kDelayItems[] = {DELAY, ROW("Beat", kQuantize, "
 #define BEAT_TO(n, title)    ROW("Beat FX " title, kBeatFx1From + (3 * (n)), "Source", kBeatFx1To + (3 * (n)), "Destination", kBeatFx1Amount + (3 * (n)), "Amount", NONE, NULL)
 static const tSynthLibFrontItem kFxItems[] = {FROM_TO(0, "1"), FROM_TO(1, "2"), FROM_TO(2, "3"), FROM_TO(3, "4"), BEAT_TO(0, "1"), BEAT_TO(1, "2"), BEAT_TO(2, "3"), BEAT_TO(3, "4")};
 static const tSynthLibFrontItem kClickItems[] = {ROW(NULL, kClick, "Click", kClickLevel, "Level", kCountIn, "Count In", NONE, NULL)};
-static const tSynthLibFrontItem kPadItems[] = {ROW(NULL, kQuantize, "Quantize", kSwing, "Swing", FOLDER, "Folder", LOAD, "Load Sound")};
+static const tSynthLibFrontItem kPadItems[] = {ROW(NULL, kQuantize, "Quantize", kSwing, "Swing", CATEGORY, "Category", LOAD, "Load Sound")};
 static const tSynthLibFrontItem kMod[] = {
     SLOT(0, "Mod Path 1"), SLOT(1, "Mod Path 2"), SLOT(2, "Mod Path 3"), SLOT(3, "Mod Path 4"), SLOT(4, "Mod Path 5"), SLOT(5, "Mod Path 6"), SLOT(6, "Mod Path 7"), SLOT(7, "Mod Path 8"),
 };
@@ -420,13 +422,13 @@ static uint32_t knob(void * user, uint32_t id, const int32_t * group, const doub
 
 static void own_sound(void * user, uint32_t id, tSynthLibFrontOwn * out) {   // notes §5
     int count = 0;
-    int at    = (id == FOLDER) ? gHost->folder(user, &count, out->text, sizeof(out->text)) : gHost->place(user, &count);
+    int at    = (id == CATEGORY) ? gHost->category(user, &count, out->text, sizeof(out->text)) : gHost->place(user, &count);
 
-    out->steps = (id == FOLDER) ? count - 1 : count;
+    out->steps = (id == CATEGORY) ? count - 1 : count;
     out->at    = (out->steps > 0) ? (double)at / out->steps : 0.0;
     out->reset = out->at;
 
-    if (id == FOLDER) {
+    if (id == CATEGORY) {
         return;
     }
 
@@ -440,7 +442,7 @@ static void own_sound(void * user, uint32_t id, tSynthLibFrontOwn * out) {   // 
 static void own(void * user, uint32_t id, const double * values, tSynthLibFrontOwn * out) {
     (void)values;
 
-    if ((id == FOLDER) || (id == LOAD)) {
+    if ((id == CATEGORY) || (id == LOAD)) {
         own_sound(user, id, out);
         return;
     }
@@ -454,23 +456,34 @@ static void own(void * user, uint32_t id, const double * values, tSynthLibFrontO
 }
 
 static void turn(void * user, uint32_t id, double at) {
-    if ((id == FOLDER) || (id == LOAD)) {
+    if ((id == CATEGORY) || (id == LOAD)) {
         int count = 0;
-        int now   = (id == FOLDER) ? gHost->folder(user, &count, NULL, 0) : gHost->place(user, &count);
-        int to    = (int)lround(at * ((id == FOLDER) ? count - 1 : count));
+        int now   = (id == CATEGORY) ? gHost->category(user, &count, NULL, 0) : gHost->place(user, &count);
+        int to    = (int)lround(at * ((id == CATEGORY) ? count - 1 : count));
 
         if (to == now) {
             return;
         }
 
-        if (id == FOLDER) {
-            gHost->chooseFolder(user, to);
+        if (id == CATEGORY) {
+            gHost->chooseCategory(user, to);
         } else if (to > 0) {
             gHost->load(user, to);
         }
         return;
     }
     (void)synthlib_plugin_set_tempo(round(BPM_LOW + (at * (BPM_HIGH - BPM_LOW))));
+}
+
+static void page(void * user, int direction) {   // notes §5: with nothing open, the next category
+    if (synthlib_front_panel_menu_open()) {
+        synthlib_front_panel_page(direction);
+        return;
+    }
+    int count = 0;
+    int now   = gHost->category(user, &count, NULL, 0);
+
+    gHost->chooseCategory(user, (now + direction + count) % count);
 }
 
 static void tap(double now) {   // seconds; the mean of the last few
@@ -713,6 +726,12 @@ static void press(void * user, uint32_t id, const int32_t * group, const double 
             }
             break;
 
+        case kPressPageUp:    page(user, -1);
+            break;
+
+        case kPressPageDown:  page(user, 1);
+            break;
+
         case kPressPrevious:  gHost->step(user, -1);
             break;
 
@@ -952,7 +971,7 @@ static void rest(void * user, char * upper, char * lower, size_t len) {
 static const tSynthLibFrontTip kTips[] = {   // what has no parameter and no legend of its own
     {eSynthLibFrontPad, kRibbon1, kRibbon2, "FX STRIP\nUp and down is one movement, across another. What they move is set in NOTE FX, BEAT FX and the mod paths."},
     {eSynthLibFrontPad, kPad1, kPad1 + 15, "PAD\nPlays the sound, at the notes of a scale or from soft to hard, and lights as the beat plays it. With 16 BEATS lit it chooses a beat, with 16 TIME STEPS lit it turns a step on or off."},
-    {eSynthLibFrontEncoder, 0, 0, "DISPLAY KNOB\nTurns the value shown above it on the display. With no page open the last two choose a folder of sounds and load them one after another."},
+    {eSynthLibFrontEncoder, 0, 0, "DISPLAY KNOB\nTurns the value shown above it on the display. With no page open the last two choose a category of sounds and load them one after another."},
     {eSynthLibFrontKnob, kDialTempo, kDialTempo, "BPM\nThe tempo: the host's in a plug-in, its own in the application. With Shift it is the swing."},
 };
 /* *INDENT-ON* */
