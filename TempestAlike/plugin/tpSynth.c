@@ -437,12 +437,16 @@ const tSynthLibParam * tp_params(void) {
     return gParams;
 }
 
+static int shown(int list) {   // the banks first, our own sounds after them
+    return (list + 1) % gBanks;
+}
+
 const tSlpDesc * tp_presets(int list) {
-    return ((list >= 0) && (list < gBanks)) ? &gLists[list] : NULL;
+    return ((list >= 0) && (list < gBanks)) ? &gLists[shown(list)] : NULL;
 }
 
 const char * tp_bank_name(int list) {
-    return ((list >= 0) && (list < gBanks)) ? gBank[list] : "";
+    return ((list >= 0) && (list < gBanks)) ? gBank[shown(list)] : "";
 }
 
 int tp_preset_slot(void * inst, const tSlpDesc * list) {

@@ -6,7 +6,7 @@ sound. LFO Sync is hidden: the clocked rates at the top of Rate do its job.
 
 ## 2. Presets
 List 0 is ours and the user's; the others are the files found in Banks when the plug-in loads, in name order. A saved state names its
-bank, so adding a bank does not move it. A program change stays in the bank in use.
+bank, so adding a bank does not move it. A program change stays in the bank in use. The banks are shown first and list 0 last.
 
 ## 3. Oversampling
 Held to 384 kHz inside whatever the host's rate.
