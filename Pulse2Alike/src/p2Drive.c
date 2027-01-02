@@ -122,6 +122,7 @@ static void set_drive(tP2Drive * d, const tCurveShape * c, int curve, double dri
 
 double p2_drive_process(tP2Drive * d, tP2DriveCurve curve, double drive, double x) {
     if (curve == eP2DriveNone) {
+        d->setCurve = -1;   // the next curve starts from nothing
         return x;
     }
 

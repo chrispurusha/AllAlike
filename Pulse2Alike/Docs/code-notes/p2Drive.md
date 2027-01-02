@@ -279,3 +279,6 @@ What only Drive and the curve decide is worked out when they change, not every s
 good. Past the opposite ceiling, the clipper can no longer give the mean the coupling asks for, and `coupled` ran away: FUZZ fell
 to silence, and TUBE after it, until the engine was reset. NONE does not use the state, so it still played. The state is now
 cleared when the curve changes. `tools/do-drivecheck` switches curves at 400 moments and holds each to a fresh drive's level.
+
+## 17. From no curve to one (2027-01-02)
+With no curve chosen nothing here runs. A curve chosen after that starts from nothing, not from where the last one stopped.

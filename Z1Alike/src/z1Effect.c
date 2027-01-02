@@ -967,7 +967,12 @@ static bool switched(tZ1Effect * e, int k, bool on) {
     if (e->onGain[k] < 0.0) {
         e->onGain[k] = on ? 1.0 : 0.0;
     }
-    return on || (e->onGain[k] > 1e-5);
+
+    if (!on && (e->onGain[k] <= 1e-5)) {   // its state is cleared when it next runs
+        ((k == 2) ? &e->master : &e->slot[k])->type = -1;
+        return false;
+    }
+    return true;
 }
 
 // notes §18: the slot's output over its input by the switch's faded gain
@@ -1023,6 +1028,8 @@ void z1_effect_process(tZ1Effect * e, const tZ1EffectSound * s, const float * in
                 L[i] += dryL[i];
                 R[i] += dryR[i];
             }
+        } else {   // notes §18: the inserts stop too
+            e->slot[0].type = e->slot[1].type = -1;
         }
         bool masterOn = s->on[2];   // notes §19: at any Send, 0 too
 

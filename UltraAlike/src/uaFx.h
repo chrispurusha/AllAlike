@@ -73,6 +73,8 @@ typedef struct {
     double delay[2][UA_FX_LATENCY];
     int    at;                      // where the newest of each ring is
     int    delayAt;
+    int    filterKind;              // what the filter was in the last sample: 0 off, 1 Soft, 2 12 dB, 3 24 dB
+    bool   tape;                    // and whether Tape ran
     bool   ran;                     // the oversampled curve, in the last sample
 } tUaFxState;
 

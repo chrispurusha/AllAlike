@@ -86,7 +86,7 @@ static const uint8_t gFxControllerUid[16] = {0x41, 0x6E, 0x7D, 0x34, 0xA4, 0xFE,
 #define TAIL_HOLD_SECONDS      (3.0)     // notes §18: that quiet for this long, delay gaps included
 #define SLEEP_SECONDS          (3.0)     // notes §22: silent this long with no voice sounding, the engine is not run
 #define TAIL_WAIT_MS           (100)     // notes §18: a load gives the audio thread this long to take the tail
-#define TAIL_DROP_FRAMES       (240u)   // notes §18
+#define TAIL_DROP_FRAMES       (240u)    // notes §18
 #define ZONE_CENTRE            (60)      // sn2Arp notes §8
 #define GATE_NOTE              (60)      // notes §27: the instrument's C3
 #define GATE_VELOCITY          (100.0f / 127.0f)
@@ -107,6 +107,7 @@ typedef struct {
     tSynthLibResampler     resampler; // notes §12
     tSynthLibResampler     resamplerR;
     tSn2Effects            effects;
+    bool                   bypassed;
     double                 hostRate;
     double                 tempo;
     float                  engine[ENGINE_FRAMES];
@@ -141,22 +142,22 @@ typedef struct {
     tSn2EffectsSound       tailFx, lastFx;
     double                 tailGain, lastGain;
     bool                   tailOn, haveLast;
-    uint32_t               tailQuiet;    // engine frames below TAIL_FLOOR
-    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES];   // notes §18: a replaced tail's last 5 ms
+    uint32_t               tailQuiet;                                        // engine frames below TAIL_FLOOR
+    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
     uint32_t               dropAt, dropCount;
-    uint32_t               outQuiet;     // notes §22: host frames the output has been silent
-    _Atomic bool           tailWanted;   // a load from the main thread waits for the audio thread to take the tail
+    uint32_t               outQuiet;                                         // notes §22: host frames the output has been silent
+    _Atomic bool           tailWanted;                                       // a load from the main thread waits for the audio thread to take the tail
     float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
-    tSynthLibCtlPoints     ctl;          // notes §17: this block's wheel and bend, each at its frame
-    tSn2Arp                arp;          // notes §19: between the keys and the voices
-    int                    arpTranspose; // sn2Arp notes §8: the last zone key, in semitones
-    bool                   arpPedal;     // the pedal as the arpeggiator last saw it
-    tSynthLibCcInState     ccState;      // notes §24
-    tSynthLibInput         input;        // notes §26: the side-chain at the engine's rate
-    const float *          hostIn[2];    // this block's, as far as it has been rendered; NULL with none
+    tSynthLibCtlPoints     ctl;                                              // notes §17: this block's wheel and bend, each at its frame
+    tSn2Arp                arp;                                              // notes §19: between the keys and the voices
+    int                    arpTranspose;                                     // sn2Arp notes §8: the last zone key, in semitones
+    bool                   arpPedal;                                         // the pedal as the arpeggiator last saw it
+    tSynthLibCcInState     ccState;                                          // notes §24
+    tSynthLibInput         input;                                            // notes §26: the side-chain at the engine's rate
+    const float *          hostIn[2];                                        // this block's, as far as it has been rendered; NULL with none
     float                  engineIn[2][ENGINE_FRAMES];
-    bool                   gateHeld;     // notes §27: Constant Gate's key is down
-    bool                   hostPlays;    // for synthlib_transport_stopped()
+    bool                   gateHeld;                                         // notes §27: Constant Gate's key is down
+    bool                   hostPlays;                                        // for synthlib_transport_stopped()
 } tSn2Plugin;
 
 // notes §20a: an optional second set of voices, chosen by Maths
@@ -365,7 +366,7 @@ static void tail_render(tSn2Plugin * t, uint32_t need) {
     for (uint32_t k = 0; k < need; k++) {
         t->engineL[k] += t->tailL[k];
         t->engineR[k] += t->tailR[k];
-        peak = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
+        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
     }
 
     t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
@@ -459,7 +460,12 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
 
         if (t->values[kSn2ParamEffectsBypass] > 0.5) {
             sn2_effects_bypass(&t->effects, t->engine, t->engineL, t->engineR, need);
+            t->bypassed = true;
         } else {
+            if (t->bypassed) {   // notes §15: they start from silence
+                sn2_effects_reset(&t->effects);
+                t->bypassed = false;
+            }
             sn2_effects_process(&t->effects, &effects, t->engine, t->engineL, t->engineR, need);
         }
 

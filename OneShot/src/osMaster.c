@@ -76,6 +76,13 @@ static double run(const tOsBiquad * q, tOsBiquadState * z, double x) {
     return y;
 }
 
+static void follow(tOsBiquadState * z, double x) {   // at 0 dB it gives what it takes
+    z->x2 = z->x1;
+    z->x1 = x;
+    z->y2 = z->y1;
+    z->y1 = x;
+}
+
 void os_master_process(tOsMasterState * s, const tOsMaster * m, double rate, float * left, float * right, uint32_t frames) {
     if ((s->rate != rate) || (s->shelfDb != m->shelfDb) || (s->eqDb != m->eqDb) || (s->eqHz != m->eqHz)) {
         s->shelf   = high_shelf(SHELF_HZ, m->shelfDb, rate);
@@ -112,10 +119,14 @@ void os_master_process(tOsMasterState * s, const tOsMaster * m, double rate, flo
 
             if (m->shelfDb != 0.0) {
                 x = run(&s->shelf, &s->shelfState[ch], x);
+            } else {
+                follow(&s->shelfState[ch], x);
             }
 
             if (m->eqDb != 0.0) {
                 x = run(&s->bell, &s->bellState[ch], x);
+            } else {
+                follow(&s->bellState[ch], x);
             }
             buffer[n] = (float)(x * m->level);
         }

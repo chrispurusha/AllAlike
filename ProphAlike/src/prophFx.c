@@ -147,6 +147,11 @@ void proph_fx_process(tProphFx * fx, const tProphFxSound * s, const float * in, 
         }
         pz_reverb_set(&fx->reverb, &(tPzReverbSound){.preDelay = preDelay, .time = s->reverbTime, .damp = s->reverbDamp, .balance = s->reverbBalance, .level = s->level, .pan = angle});
     }
+
+    if (!reverb && fx->reverbOn) {   // notes §10: and the Chorus starts afresh after it
+        memset(fx->chorusLine, 0, sizeof(fx->chorusLine));
+        fx->chorusLast = 0.0;
+    }
     fx->reverbOn = reverb;
 
     for (uint32_t i = 0; i < frames; i++) {

@@ -77,6 +77,8 @@ typedef struct {
     int    at;                      // where the newest of each ring is
     int    delayAt;
     bool   ranMinimum;
+    int    filterKind;              // what the filter was in the last sample: 0 off, 1 Soft, 2 12 dB, 3 24 dB
+    bool   tape;                    // and whether Tape ran
     bool   ran;                     // the oversampled curve, in the last sample
     // notes §7: minimum phase - each all-pass section's last input and output, up and down
     double apUp[2][OS_FX_ALLPASS][2], apDown[2][OS_FX_ALLPASS][2];

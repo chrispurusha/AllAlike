@@ -674,33 +674,38 @@ void sn2_effects_process(tSn2Effects * e, const tSn2EffectsSound * s, const floa
         if ((e->tick % CONTROL) == 0) {
             control(e);
         }
-        float         at        = (float)(e->tick % CONTROL);
+        float at     = (float)(e->tick % CONTROL);
 
         e->tick++;
         e->lineWrite++;
 
-        float         g[SN2_FX_FRONT];
+        float g[SN2_FX_FRONT];
 
         for (int i = 0; i < SN2_FX_FRONT; i++) {
             g[i] = e->frontAt[i] + (at * e->frontInc[i]);
         }
 
         // notes §2, §3
-        float         x         = in[f] / FULL;
-        bool          over      = fabsf(x) > 1.0f;
+        float x      = in[f] / FULL;
+        bool  over   = fabsf(x) > 1.0f;
 
         x          = limit(x);
         x          = limit(g[1] * x / fmaxf(1.0e-6f, 1.0f - (g[0] * (1.0f - fabsf(x)))));
         e->eqLow   = e->eqLow + (EQ_LOW * limit(x - e->eqLow));
-        float         high      = limit(x - e->eqHigh);
+        float high   = limit(x - e->eqHigh);
 
         e->eqHigh += EQ_HIGH * high;
         x          = limit(x + (g[2] * e->eqLow) + (g[3] * high));
 
-        float         dry[2]    = {x, x};
+        float dry[2] = {x, x};
 
         if (w->combOn || (fabsf(g[4]) > FLOOR)) {
             comb_tick(e, &g[4], x, dry, at);
+            e->combRan = true;
+        } else if (e->combRan) {
+            memset(e->combLine, 0, sizeof(e->combLine));
+            memset(e->combBack, 0, sizeof(e->combBack));
+            e->combRan = false;
         }
 
         // notes §8: each takes what the last sample sent it

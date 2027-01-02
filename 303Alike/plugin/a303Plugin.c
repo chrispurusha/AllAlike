@@ -877,6 +877,10 @@ static void a303_process(void * inst, const float *const * in, uint32_t numIn, f
     if (fx != s->fxNow) {   // notes §15: the drive's latency comes and goes with the switch
         s->fxNow = fx;
         fx_drive_reset(&s->v->drive);
+
+        if (fx && s->v->delayOk) {
+            fx_delay_reset(&s->v->delay);
+        }
         synthlib_plugin_latency_changed(inst);
     }
 

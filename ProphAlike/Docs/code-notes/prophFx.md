@@ -65,6 +65,8 @@ pzDistortion notes. It comes first. While its balance is at rest at 0 it is left
 pzReverb notes. It takes the EQ's output and makes the stereo pair itself, its dry path, pan and program level
 included, in place of the Delay, the Chorus and §7's pan. Selecting it starts it from silence.
 
+The other way too (2027-01-02): while the Reverb is selected the Chorus does not run, and its line is emptied when it is selected again.
+
 ## §11 Level and the input scale
 The Reverb's pan gains are g sin(angle) and g cos(angle), g = Output Level / 254, times 4 - so the program level is
 applied after the effects, where the voices here apply it before them. Matching its dry path to §7's gives the input

@@ -69,3 +69,8 @@ keeps its level to 0.005 dB.
 ## 8. A cutoff moved by a note
 When velocity moves the cutoffs (osParams notes §20), the 10 ms glide would leave a hit's attack with the last note's
 filter. A note starts four quick sub-blocks instead, which arrive in under 3 ms without a click.
+
+## 9. A stage switched on in the middle of a sound (2027-01-02)
+The slope and the Tape mode can change while a note plays. A stage that did not run until then used to go on from what it held when it last did, which
+clicked. It now starts where the sound goes through it as it was: a high-pass with nothing in it, a low-pass at the sound's present value. A stage that runs
+before and after keeps its state. At a note's start nothing has changed, so a note played with its settings left alone is as it was, bit for bit.

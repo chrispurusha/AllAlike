@@ -258,7 +258,8 @@ through unchanged, so an insert off leaves the sound dry and the Master Effect o
 switch fades, as the Z1's does: with CC#94 on an Over Drive under a 1 kHz note the Z1's peak falls from 0.21 to the dry
 0.05 over about 15 ms and rises back over about 14 ms, a time constant near 5 ms (z1Params notes §35). The engine
 crossfades each slot's output with its input by a gain moving one-pole at 5 ms; a slot switched off runs until its
-gain falls under 10^-5, then stops and leaves its lines as they were. The gain starts where the switch stands after
+gain falls under 10^-5, then stops, and starts from silence when it is next on (2027-01-02;
+its lines used to keep the old echoes and play them then). The inserts do the same when the Send is at 0. The gain starts where the switch stands after
 a reset, so a new sound does not fade its effects in.
 
 ## §19 The Effect Send

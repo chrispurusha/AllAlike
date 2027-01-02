@@ -1520,6 +1520,12 @@ static void delay(tTiEffects * e, const uint8_t * a, const uint8_t * b, const ui
     double  timeGlide = tape ? (1.0 - exp(-1.0 / (TAPE_TIME_GLIDE * e->rate))) : 0.0;
     float * lineL     = e->delayLine[0];
     float * lineR     = e->delayLine[apart ? 1 : 0];
+
+    if (tape && !e->tapeSet) {   // notes §8b: the one line of a classic mode goes on as both of the tape's
+        memcpy(e->delayLine[1], e->delayLine[0], sizeof(e->delayLine[1]));
+        memset(e->tapeBand, 0, sizeof(e->tapeBand));
+    }
+    e->tapeSet        = e->tapeSet && tape;
     double  target[6] = {wet, dry, feedback, fmin(fmax(at[0], 1.0), TI_DELAY_LINE - 2.0), fmin(fmax(at[1], 1.0), TI_DELAY_LINE - 2.0), delay_color_q(e, e->delayColourNow)};
 
     for (uint32_t f = 0; f < frames; f++) {

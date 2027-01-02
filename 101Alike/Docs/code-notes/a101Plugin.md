@@ -178,6 +178,9 @@ None adds latency. Defaults: Tone 0 (flat), Crusher, Reverb and Delay 0, Time 12
 With everything at 0 the output is the voice to within 1e-7 of its peak; Effects Off skips them all and is the voice
 bit for bit as before the effects were added (both checked against the earlier build).
 
+**Switched on again they start from silence (2027-01-02).** While Effects is off nothing runs, so the delay and the reverb held their last sound, and
+it came back with the switch, however much later.
+
 ## 18. Opening on the first preset (2026-12-21)
 
 A new instance opens on each list's first preset (owner): the plug-in has no factory presets, so the first is slot 1

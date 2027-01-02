@@ -18,3 +18,5 @@ It comes before the EQ, so the shelf and bell shape what the clip made.
 ## 4. Shelf and EQ
 An RBJ cookbook high shelf at 2 kHz (Q 2, ±12 dB), for the click's brightness. Then an RBJ peaking bell two octaves
 wide (±20 dB, 50 Hz to 6 kHz), for the body's weight or the knock. Both are biquads, one state per channel.
+
+At 0 dB a band is not worked out, but its memory follows the sound, so that moving it off 0 does not click (2027-01-02).

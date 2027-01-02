@@ -120,6 +120,9 @@ Tape Type replaces the classic delay with a tape: two lines, left and right, wha
 Measure long times with a held note: the reference stops processing about 0.4 s after its voices end, so an echo due
 later never comes out and looks like a limit that is not there (2026-11-12).
 
+A classic delay is one line for both sides and the Tape two. Changing to the Tape copies the one into the second, so that its echoes go on at both sides;
+before 2027-01-02 the right side began with what it had held when the Tape was last in use.
+
 ## 9. Reverb
 A tank of tapped delays and allpasses in one ring of 16382 words, run at half the sample rate, each Type its own list of read offsets. These lists are the one table here: their entries must sum exactly for the read points to keep their places, so scaling them does not work. Two values drive it: one from Time, scaled by the room, and one from Damping; the other coefficients follow them with simple limits. Send follows Delay's law; Predelay is §9a. Color and the Feedback modes are §9b. It counts samples, at half the rate whatever the rate is, so at 88.2 and 96 kHz the room is half the size and its reflections come twice as soon, as on the instrument. The modulation is §9c, Time and Damping §9d.
 

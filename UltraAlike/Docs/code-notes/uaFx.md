@@ -44,3 +44,8 @@ Measured on a 5 kHz sine at +18 dB, worst alias below 20 kHz: Classic -35.1 dB -
 -35.4 -> -122.5. What is left is at 23 kHz (the 25 kHz harmonic, at the half-band's corner): -28.6 / -25.9 / -41.1 dB,
 above hearing. Cost per stereo layer: Tape 0.3% of a core, 0.7% oversampled; a 24 dB filter 0.1%.
 Through the VST3: a note's sound starts at frame 389 without, 412 with it - 23 later - saturating or not.
+
+## 7. A stage switched on in the middle of a sound (2027-01-02)
+The slope and the Tape mode can change while a note plays. A stage that did not run until then used to go on from what it held when it last did, which
+clicked. It now starts where the sound goes through it as it was: a high-pass with nothing in it, a low-pass at the sound's present value. A stage that runs
+before and after keeps its state. At a note's start nothing has changed, so a note played with its settings left alone is as it was, bit for bit.

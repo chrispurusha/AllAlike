@@ -93,13 +93,13 @@ static void oversampled_start(tOsFxState * s, int c, tOsSatMode mode, double gai
         oversampled(s, c, mode, s->delay[c][(s->delayAt + j) % OS_FX_LATENCY] * gain);
     }
 
-    s->at = at;
+    s->at      = at;
 }
 
 // ---- minimum-phase 2x oversampling - notes §7 ---------------------------------------------------------------
 
 #define MINIMUM_SETTLES    (256)
-#define AP_TBW    (0.04)   // the transition band, in cycles per sample at the doubled rate: flat to 20 kHz at 48 kHz
+#define AP_TBW             (0.04) // the transition band, in cycles per sample at the doubled rate: flat to 20 kHz at 48 kHz
 
 static double         gAllpass[OS_FX_ALLPASS];
 static pthread_once_t gAllpassOnce = PTHREAD_ONCE_INIT;
@@ -208,6 +208,18 @@ static inline double one_pole(double * state, double g, double x, bool lowPass) 
     return lowPass ? lp : x - lp;
 }
 
+// notes §9: a stage that has just come on starts where the sound goes on as it was: a high-pass empty, a low-pass full
+static void filter_start(tOsFxState * s, int c, int kind, double x) {
+    for (int st = ((kind > 1) && (s->filterKind > 1)) ? 1 : 0; st < 2; st++) {
+        s->low[c][st]  = (tOsSvf){
+            0.0, 0.0
+        };
+        s->high[c][st] = (tOsSvf){
+            (kind == 1) ? x : 0.0, x
+        };
+    }
+}
+
 // ---- the shapers and their antiderivatives - notes §4 -------------------------------------------------------
 
 static inline double shape(tOsSatMode mode, double x) {
@@ -269,18 +281,22 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
     double gain = db(fx->gainDb), output = db(fx->outputDb), warmth = db(fx->warmthDb);
     double shelfK   = 1.0 - exp(-2.0 * M_PI * WARMTH_HZ / rate);
     double dcR      = 1.0 - (2.0 * M_PI * DC_HZ / rate);
+    bool   tape     = fx->saturate && (fx->mode == eOsSatTape);
+    int    kind     = !fx->filter ? 0 : ((fx->slope == eOsSlopeSoft) ? 1 : ((fx->slope == eOsSlope24) ? 3 : 2));
 
     pthread_once(&gHalfOnce, build_half);
     pthread_once(&gAllpassOnce, build_allpass);
 
     if (!s->started) {
-        s->lowHz   = fx->lowHz;
-        s->highHz  = fx->highHz;
-        s->hfHz    = fx->hfHz;
-        s->gain    = gain;
-        s->output  = output;
-        s->warmth  = warmth;
-        s->started = true;
+        s->lowHz      = fx->lowHz;
+        s->highHz     = fx->highHz;
+        s->hfHz       = fx->hfHz;
+        s->gain       = gain;
+        s->output     = output;
+        s->warmth     = warmth;
+        s->started    = true;
+        s->filterKind = kind;
+        s->tape       = tape;
     }
 
     for (uint32_t at = 0; at < frames; at += SUB) {
@@ -317,6 +333,10 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                 float * io = (c == 0) ? left : right;
                 double  x = io[at + i], lp, hp;
 
+                if (kind != s->filterKind) {
+                    filter_start(s, c, kind, x);
+                }
+
                 if (fx->filter && soft) {
                     x = one_pole(&s->low[c][0].ic1, gLow, x, false);   // notes §5: two for Low Cut, one for High Cut
                     x = one_pole(&s->low[c][1].ic1, gLow, x, false);
@@ -332,8 +352,15 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                         x = lp;   // High Cut: the low-pass
                     }
                 }
-
                 double plain = (fx->oversample && !fx->minimumPhase) ? delayed(s, c, x) : x;      // kept running, for when Saturate goes off
+
+                if (tape && !s->tape) {   // notes §9
+                    s->shelf[c]  = 0.0;
+                    s->dc[c][0]  = s->dc[c][1] = 0.0;
+                    s->tapeHf[c] = (tOsSvf){
+                        0.0, shape(eOsSatTape, x * s->gain)
+                    };
+                }
 
                 if (fx->saturate) {
                     if (fx->mode == eOsSatTape) {
@@ -367,7 +394,9 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                 io[at + i] = (float)x;
             }
 
-            s->ran = fx->saturate && fx->oversample && !fx->minimumPhase;
+            s->filterKind = kind;
+            s->tape       = tape;
+            s->ran        = fx->saturate && fx->oversample && !fx->minimumPhase;
             s->ranMinimum = fx->saturate && fx->oversample && fx->minimumPhase;
 
             if (fx->oversample) {

@@ -587,6 +587,7 @@ static void * a101_create(const tSynthLibPluginDesc * desc) {
 
     for (int k = 0; k < 2; k++) {
         s->v           = &s->line[k];
+        s->v->fx       = true;
         fx_tone_init(&s->v->tone, 44100.0);
         fx_crusher_init(&s->v->crusher, 44100.0);
         s->v->delayOk  = fx_delay_init(&s->v->delay, 44100.0, 4.0);   // notes §17: off the audio thread
@@ -638,6 +639,19 @@ static void a101_prepare(void * inst, const tSynthLibSetup * setup) {
     }
 }
 
+static void effects_reset(tLine * v) {
+    fx_tone_reset(&v->tone);
+    fx_crusher_reset(&v->crusher);
+
+    if (v->delayOk) {
+        fx_delay_reset(&v->delay);
+    }
+
+    if (v->reverbOk) {
+        fx_reverb_reset(&v->reverb);
+    }
+}
+
 static void a101_reset(void * inst) {
     t101 * s = (t101 *)inst;
 
@@ -649,16 +663,7 @@ static void a101_reset(void * inst) {
     s->tailNote       = -1;
     mseqp_reset(&s->sp);
     arp_reset(&s->arp);
-    fx_tone_reset(&s->v->tone);
-    fx_crusher_reset(&s->v->crusher);
-
-    if (s->v->delayOk) {
-        fx_delay_reset(&s->v->delay);
-    }
-
-    if (s->v->reverbOk) {
-        fx_reverb_reset(&s->v->reverb);
-    }
+    effects_reset(s->v);
 }
 
 // ---- Notes and audio -------------------------------------------------------------------------------------------
@@ -962,6 +967,10 @@ static void a101_process(void * inst, const float *const * in, uint32_t numIn, f
 
     if (fx) {
         read_effects(s, transport);
+    }
+
+    if (fx && !s->v->fx) {   // notes §17: on again, they start from silence
+        effects_reset(s->v);
     }
     s->v->target = target;
     s->v->fx     = fx;

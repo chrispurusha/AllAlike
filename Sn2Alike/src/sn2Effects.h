@@ -94,6 +94,7 @@ typedef struct {
     float            delayTime[3];                                  // samples: left, right, the loop
     // the audio's
     float            eqLow, eqHigh;
+    bool             combRan;
     float            combLine[2][SN2_COMB_LINE], combBack[2];
     float            chorusLine[2][SN2_CHORUS_LINE], tapLow[4], crossLow, crossBand;
     float            stage[2][4][2], stageIn[2];

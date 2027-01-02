@@ -32,6 +32,8 @@ from 2 to 304 over the dial. A negative Boost puts the peaks between. Spread bel
 64 it is heard nowhere. The sweep is a triangle of `(depth - 64)^2`, the right side reversed below 64. Boost 64 is off, and
 costs nothing.
 
+Once neither side of it is heard it stops, and its line is emptied: the next time it would otherwise begin with what it stopped on (2027-01-02).
+
 ## 5. Chorus
 
 Two delay lines (left and right in), two taps on each, four sweeps:

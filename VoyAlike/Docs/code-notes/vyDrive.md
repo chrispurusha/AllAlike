@@ -249,3 +249,6 @@ deadZone; then at Drive 0/16/32/64/96/127 gainDb, trimDb, topDb):
     {-5.86, 1.24, 5.25, 9.85, 12.01, 14.10}  {9.09, 7.11, 6.30, 6.00, 6.02, 6.04}  {-4.01, 1.68, 2.72, 2.05, 1.95, 1.86}
 The shelf cannot be the instrument's: its gain on noise is flat. That tones want one and noise does not suggests
 the gain depends on level or crest rather than on frequency - still to find.
+
+## 15. From no curve to one (2027-01-02)
+With no curve chosen nothing here runs. A curve chosen after that starts from nothing, not from where the last one stopped.

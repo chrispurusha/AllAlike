@@ -182,6 +182,8 @@ Not on the panel: the drive's Anti-alias (on) and the delay's Smooth (on).
 Defaults: Overdrive, Tone 128 (flat), Depth 0; Delay, Time 128 (201 ms), Level 0, Sync Off; Effects On. Delay Time
 shows milliseconds, a note value with Sync On, or a rate in hertz for the chorus types.
 
+Switched on again, the delay starts from silence, as the drive does (2027-01-02): off, it does not run, and what it held came back with the switch.
+
 ## 16. Opening on the first preset (2026-12-21)
 
 A new instance opens on each list's first preset (owner): the plug-in has no factory presets, so the first is slot 1

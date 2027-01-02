@@ -59,6 +59,8 @@ was rendered, after them, so a note in the same block as a program change, or in
 A state the host restores is a new sound too, and clears them the same way (2026-12-25). It did not, so a sound whose chorus stands still
 (speed 0) kept the place where the last sound's sweep had left it, up to 12 dB from its own sound.
 
+So do effects that come out of Effects Bypass (2027-01-02). Bypassed they do not run, and their echoes and reverb came back as they had been left.
+
 ## 16. Output headroom
 The output is 6 dB under the instrument's own level (OUTPUT_HEADROOM 0.5, CT 2026-11-08, as Pulse2Alike's), so
 the loudest programs stay under a host's full scale. It is applied after the output ceiling, so the instrument's

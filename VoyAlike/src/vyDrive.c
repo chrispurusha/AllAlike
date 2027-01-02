@@ -108,6 +108,7 @@ double vy_drive_process(tVyDrive * d, tVyDriveCurve curve, double drive, double 
     double              u, clipped, shaped, out, hw, ceiling, pos, neg, bias, e, w;
 
     if (curve == eVyDriveNone) {
+        d->coupled = d->lowPass = d->dcBlock = 0.0;   // the next curve starts from nothing
         return x;
     }
 

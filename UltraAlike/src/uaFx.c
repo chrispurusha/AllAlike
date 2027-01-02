@@ -91,7 +91,7 @@ static void oversampled_start(tUaFxState * s, int c, tUaSatMode mode, double gai
         oversampled(s, c, mode, s->delay[c][(s->delayAt + j) % UA_FX_LATENCY] * gain);
     }
 
-    s->at = at;
+    s->at      = at;
 }
 
 // The same lateness, for a layer not saturating while oversampling is on
@@ -137,6 +137,18 @@ static inline double one_pole(double * state, double g, double x, bool lowPass) 
 
     *state = lp + v;
     return lowPass ? lp : x - lp;
+}
+
+// notes §7: a stage that has just come on starts where the sound goes on as it was: a high-pass empty, a low-pass full
+static void filter_start(tUaFxState * s, int c, int kind, double x) {
+    for (int st = ((kind > 1) && (s->filterKind > 1)) ? 1 : 0; st < 2; st++) {
+        s->low[c][st]  = (tUaSvf){
+            0.0, 0.0
+        };
+        s->high[c][st] = (tUaSvf){
+            (kind == 1) ? x : 0.0, x
+        };
+    }
 }
 
 // ---- the shapers and their antiderivatives - notes §4 -------------------------------------------------------
@@ -196,17 +208,21 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
     double gain = db(fx->gainDb), output = db(fx->outputDb), warmth = db(fx->warmthDb);
     double shelfK   = 1.0 - exp(-2.0 * M_PI * WARMTH_HZ / rate);
     double dcR      = 1.0 - (2.0 * M_PI * DC_HZ / rate);
+    bool   tape     = fx->saturate && (fx->mode == eUaSatTape);
+    int    kind     = !fx->filter ? 0 : ((fx->slope == eUaSlopeSoft) ? 1 : ((fx->slope == eUaSlope24) ? 3 : 2));
 
     pthread_once(&gHalfOnce, build_half);
 
     if (!s->started) {
-        s->lowHz   = fx->lowHz;
-        s->highHz  = fx->highHz;
-        s->hfHz    = fx->hfHz;
-        s->gain    = gain;
-        s->output  = output;
-        s->warmth  = warmth;
-        s->started = true;
+        s->lowHz      = fx->lowHz;
+        s->highHz     = fx->highHz;
+        s->hfHz       = fx->hfHz;
+        s->gain       = gain;
+        s->output     = output;
+        s->warmth     = warmth;
+        s->started    = true;
+        s->filterKind = kind;
+        s->tape       = tape;
     }
 
     for (uint32_t at = 0; at < frames; at += SUB) {
@@ -240,6 +256,10 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
                 float * io = (c == 0) ? left : right;
                 double  x = io[at + i], lp, hp;
 
+                if (kind != s->filterKind) {
+                    filter_start(s, c, kind, x);
+                }
+
                 if (fx->filter && soft) {
                     x = one_pole(&s->low[c][0].ic1, gLow, x, false);   // notes §5: two for Low Cut, one for High Cut
                     x = one_pole(&s->low[c][1].ic1, gLow, x, false);
@@ -255,8 +275,15 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
                         x = lp;   // High Cut: the low-pass
                     }
                 }
-
                 double plain = fx->oversample ? delayed(s, c, x) : x;      // kept running, for when Saturate goes off
+
+                if (tape && !s->tape) {   // notes §7
+                    s->shelf[c]  = 0.0;
+                    s->dc[c][0]  = s->dc[c][1] = 0.0;
+                    s->tapeHf[c] = (tUaSvf){
+                        0.0, shape(eUaSatTape, x * s->gain)
+                    };
+                }
 
                 if (fx->saturate) {
                     if (fx->mode == eUaSatTape) {
@@ -284,7 +311,9 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
                 io[at + i] = (float)x;
             }
 
-            s->ran = fx->saturate && fx->oversample;
+            s->filterKind = kind;
+            s->tape       = tape;
+            s->ran        = fx->saturate && fx->oversample;
 
             if (fx->oversample) {
                 s->at      = (s->at + 1) % UA_FX_HALF;
