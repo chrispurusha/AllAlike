@@ -7,7 +7,6 @@
 
 #include "nl3Patch.h"
 #include "nl3Params.h"
-#include "nl3Effects.h"
 #include "nl3Voices.h"
 
 #define RATE     (44100)    // NL3_ENGINE_HZ: the voices' own rate

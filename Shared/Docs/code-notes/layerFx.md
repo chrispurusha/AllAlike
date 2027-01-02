@@ -1,11 +1,12 @@
-# osFx.c
+# layerFx.c
+OneShot's and UltraAlike's since 2027-01-02, when two copies became one. UltraAlike uses neither §7 nor §8.
 
 Each layer's own effects, after its voices and before the layers are summed: the filter, then saturation.
 
 ## 1. Filter
 Low Cut (a high-pass) and High Cut (a low-pass), 20 Hz to 20 kHz each, at 12 or 24 dB an octave: Butterworth, one
 2-pole stage (Q 0.707) or two (Q 0.541 and 1.307), so the response is flat to the cutoff, -3 dB there, and falls at
-the slope beyond. Measured (`tools/osFxTest.c`, 48 kHz): High Cut 1 kHz -3.0 dB at 1 kHz, then -12.4 / -24.5 dB at 2 and
+the slope beyond. Measured (`tools/layerFxTest.c`, 48 kHz): High Cut 1 kHz -3.0 dB at 1 kHz, then -12.4 / -24.5 dB at 2 and
 4 kHz (12 dB) or -24.2 / -48.9 (24 dB); Low Cut the mirror image.
 
 ## 2. Moving the cutoffs
@@ -56,7 +57,7 @@ The delay depends on frequency: about 3.6 frames up and down in the bass, 3.8 at
 that is not saturating is not delayed at all, and the plug-in reports no latency. A saturating layer is therefore a
 few frames behind an unsaturated one, mostly in the highs.
 
-Measured by `tools/osFxTest.c`, worst alias below 20 kHz at +18 dB on 5 kHz:
+Measured by `tools/layerFxTest.c`, worst alias below 20 kHz at +18 dB on 5 kHz:
 
 | | Classic | Drums | Tape |
 |---|---|---|---|
@@ -67,7 +68,7 @@ At 23 kHz minimum phase is cleaner: -52 to -67 dB, against -26 to -41. A 1 kHz t
 keeps its level to 0.005 dB.
 
 ## 8. A cutoff moved by a note
-When velocity moves the cutoffs (osParams notes §20), the 10 ms glide would leave a hit's attack with the last note's
+When velocity moves the cutoffs (OneShot, osParams notes §20), the 10 ms glide would leave a hit's attack with the last note's
 filter. A note starts four quick sub-blocks instead, which arrive in under 3 ms without a click.
 
 ## 9. A stage switched on in the middle of a sound (2027-01-02)

@@ -40,7 +40,7 @@
 #include "synthlibTypes.h"
 #include "samplerCache.h"
 #include "uaDraw.h"
-#include "uaFx.h"
+#include "layerFx.h"
 #include "uaEosFx.h"
 #include "uaParams.h"
 #ifndef SYNTHLIB_NO_EDITOR
@@ -139,7 +139,7 @@ typedef struct {
 
     char                   path[PATH_LENGTH];    // main thread: kept when the file cannot be read
     tUaEosFxState          eosFx;                // notes §28: the instrument's two effects, after its voices
-    tUaFxState             fx;                   // notes §9: the layer's filter and saturation, after its voices
+    tLayerFxState          fx;                   // notes §9: the layer's filter and saturation, after its voices
     tSamplerCacheRequest   prefetched;           // audio thread: the last root pitch asked for
     double                 prefetchedSetting[3]; // and the Stretch, Sync and Base it was asked at
 } tUaLayer;
@@ -156,7 +156,7 @@ typedef struct {
 
     tSamplerCache      cache;                 // notes §4: resampled copies for every layer, built by its one thread
     _Atomic(const tSamplerSample *) borrowed; // the sample the cache's thread is reading; never freed under it
-    _Atomic bool       oversample;            // notes §10: saturation at 2x, every layer UA_FX_LATENCY late
+    _Atomic bool       oversample;            // notes §10: saturation at 2x, every layer LAYER_FX_LATENCY late
     uint32_t           auditionLeft;          // notes §12: audio thread - frames until a program's audition is let go
     uint8_t            auditionKey;
     bool               oversampling;          // audio thread: what it last ran with
@@ -506,7 +506,7 @@ static bool oversampling_in_force(tUaPlugin * t) {
 }
 
 static uint32_t ua_latency(void * inst) {
-    return oversampling_in_force((tUaPlugin *)inst) ? UA_FX_LATENCY : 0;
+    return oversampling_in_force((tUaPlugin *)inst) ? LAYER_FX_LATENCY : 0;
 }
 
 // notes §2: the plug-in's own state - UAS4 as OSS3 then each layer's bank preset (u32, little-endian); OSS3 the four
@@ -655,7 +655,7 @@ static void ua_set_active(void * inst, bool active) {
     for (int i = 0; i < UA_LAYERS; i++) {
         sampler_voices_stop(&t->layer[i].voices);
         ua_bank_voices_stop(&t->layer[i].bankVoices);
-        ua_fx_reset(&t->layer[i].fx);
+        layer_fx_reset(&t->layer[i].fx);
         ua_eos_fx_reset(&t->layer[i].eosFx);
     }
 }
@@ -867,14 +867,14 @@ static void play(tUaPlugin * t, const tSamplerSample *const * sample, const tUaP
 }
 
 // notes §9: the layer's effects as set
-static tUaFx make_fx(const tUaLayer * l) {
-    return (tUaFx){
+static tLayerFx make_fx(const tUaLayer * l) {
+    return (tLayerFx){
         .filter   = step(l, kUaParamFilter) > 0,
         .lowHz    = ua_cut_hz(value(l, kUaParamLowCut)),
         .highHz   = ua_cut_hz(value(l, kUaParamHighCut)),
-        .slope    = (tUaSlope)step(l, kUaParamSlope),
+        .slope    = (tLayerSlope)step(l, kUaParamSlope),
         .saturate = step(l, kUaParamSaturate) > 0,
-        .mode     = (tUaSatMode)step(l, kUaParamSatMode),
+        .mode     = (tLayerSatMode)step(l, kUaParamSatMode),
         .gainDb   = ua_param_db(kUaParamSatGain, value(l, kUaParamSatGain)),
         .outputDb = ua_param_db(kUaParamSatOutput, value(l, kUaParamSatOutput)),
         .warmthDb = ua_param_db(kUaParamSatWarmth, value(l, kUaParamSatWarmth)),
@@ -895,7 +895,7 @@ static tUaEosFx make_eos_fx(const tUaLayer * l) {
 #define FX_CHUNK    (256)
 
 // notes §9: each layer's voices, through its effects when it has any on, into the shared output
-static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * left, float * right, uint32_t frames) {
+static void render(tUaPlugin * t, const tUaPlay * p, const tLayerFx * fx, float * left, float * right, uint32_t frames) {
     float l[FX_CHUNK], r[FX_CHUNK];
 
     for (int i = 0; i < UA_LAYERS; i++) {
@@ -926,7 +926,7 @@ static void render(tUaPlugin * t, const tUaPlay * p, const tUaFx * fx, float * l
             }
 
             if (layerFx) {
-                ua_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
+                layer_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
             }
 
             for (uint32_t k = 0; k < n; k++) {
@@ -965,7 +965,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
     const tSamplerSample * sample[UA_LAYERS];
     const tUaProgram *     program[UA_LAYERS];
     tUaPlay                p[UA_LAYERS];
-    tUaFx                  fx[UA_LAYERS];
+    tLayerFx               fx[UA_LAYERS];
 
     (void)in;
     (void)numIn;
@@ -979,7 +979,7 @@ static void ua_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     if (oversampling != t->oversampling) {
         for (int i = 0; i < UA_LAYERS; i++) {
-            ua_fx_reset(&t->layer[i].fx);
+            layer_fx_reset(&t->layer[i].fx);
         }
 
         t->oversampling = oversampling;

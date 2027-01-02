@@ -58,7 +58,7 @@ fades out and the memory is freed once the audio thread lets go. Its settings st
 parameter, so the host cannot undo it; the panel asks first.
 
 ## 9. Effects
-Each layer's voices are rendered into a buffer of their own, put through the layer's filter and saturation (osFx)
+Each layer's voices are rendered into a buffer of their own, put through the layer's filter and saturation (layerFx)
 and added to the output; a layer with both off goes straight in, as before. Settings are read once a block; the
 effects glide to them. Checked through the VST3 (middle C held): plain -38.3 dBFS; High Cut 200 Hz -49.5 (12 dB) and
 -57.1 (24 dB); saturation at +24 dB gain -16.2 / -15.0 / -16.3 (Classic / Drums / Tape).
@@ -131,14 +131,14 @@ to Sample, the layer's file is read again. A sample loaded into a Body layer, or
 ## 17. The Global stage
 `global[]` holds the Global tab's normalized values. `global_stage()` runs on the sum of all layers after each segment
 between events: osMaster's Punch, Clip, Shelf and EQ (skipped when neutral), then the Global saturation through its
-own osFx state (`masterFx`), then Level. Punch is triggered by every note-on and audition. With 2x Oversample on, the
-Global saturation oversamples too and adds its own OS_FX_LATENCY to the layers' (`os_latency()`).
+own layerFx state (`masterFx`), then Level. Punch is triggered by every note-on and audition. With 2x Oversample on, the
+Global saturation oversamples too and adds its own LAYER_FX_LATENCY to the layers' (`os_latency()`).
 
 ## 18. Oversampling phase
-`minimumPhase` is the instance's choice of filter for the 2x oversampling (osFx §6, §7). It is saved as flag 4 in the
+`minimumPhase` is the instance's choice of filter for the 2x oversampling (layerFx §6, §7). It is saved as flag 4 in the
 state and as `oversample phase` in a preset. A state from before the flag loads as Linear. With Minimum, `os_latency()`
 reports 0 for the layers and for the Global saturation, and a layer that is not saturating is not delayed. Changing
-the phase resets every osFx state and tells the host the new latency, as a change of Oversample does.
+the phase resets every layerFx state and tells the host the new latency, as a change of Oversample does.
 
 ## 19. A layer's Drive wave
 `wavePath` and `wave` hold the single cycle a Body layer's Drive Mode Wave mixes in (osBody §12). `load_wave()` reads

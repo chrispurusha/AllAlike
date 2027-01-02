@@ -100,7 +100,7 @@ Two per voice, stepped every sub-block. Rate 2.5 Hz x (Speed/64)^2, Range x1, x1
 Fade Out, in place of the fade in: from full, an exponential fall after 12.5 ms, time constant the fade in's time over 5.7. A square at Speed 0 this way is a pitch or filter blip at the note's start.
 
 ## 16. Pan
-After the effects, in nl3Effects.c. A share of 0.5 + (64 - Pan)/128 + 0.5 Depth/127 sin, left 2 x share, right 2 x (1 - share), a sine at Speed^2/642.5 Hz. Bypass leaves it out. Pan Effects takes the wet signal with it. Measured. Read a panned sound by its sum: one channel of an auto-pan looks peaky, and misled a kurtosis comparison.
+Once after the effects, in `nl3Effects.c`, which is gone (nl3Plugin §15). A share of 0.5 + (64 - Pan)/128 + 0.5 Depth/127 sin, left 2 x share, right 2 x (1 - share), a sine at Speed^2/642.5 Hz. Bypass leaves it out. Pan Effects takes the wet signal with it. Measured. Read a panned sound by its sum: one channel of an auto-pan looks peaky, and misled a kurtosis comparison.
 
 ## 12a. Where a glide starts (instrument, by ear, 2026-11-02)
 Glide Normal on the instrument: a key pressed while another is held glides (the reference does not; the instrument

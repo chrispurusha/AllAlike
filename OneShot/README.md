@@ -75,4 +75,4 @@ The project saves the sample's path, not the sample.
 ## Docs
 - `Docs/todo.md` - what is next; `Docs/to-test.md` - built but not yet tried in a host.
 - `Docs/code-notes/<file>.md` - the longer comments, numbered; code points there as `// notes §k`.
-- `tools/osTest.c` - offline check of the loader and the voice; `tools/osAliasTest.c` - the interpolator's aliasing; `tools/osCacheTest.c` - the resampled copies; `tools/osFxTest.c` - the filter slopes and saturation aliasing (see their headers).
+- `tools/osTest.c` - offline check of the loader and the voice; `tools/osAliasTest.c` - the interpolator's aliasing; `tools/osCacheTest.c` - the resampled copies; `../Shared/tools/layerFxTest.c` - the filter slopes and saturation aliasing (see their headers).

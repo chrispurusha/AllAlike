@@ -45,7 +45,7 @@
 #include "osPreset.h"
 #endif
 #include "osBody.h"
-#include "osFx.h"
+#include "layerFx.h"
 #include "osMaster.h"
 #include "meterView.h"   // the levels' type; the MPC build draws none
 #include "osParams.h"
@@ -125,7 +125,7 @@ typedef struct {
     const tSamplerSample * playing;               // audio thread: the sample its voices were last given
 
     char                   path[PATH_LENGTH];     // main thread: kept when the file cannot be read
-    tOsFxState             fx;                    // notes §9: the layer's filter and saturation, after its voices
+    tLayerFxState          fx;                    // notes §9: the layer's filter and saturation, after its voices
     tSamplerCacheRequest   prefetched;            // audio thread: the last root pitch asked for
     double                 prefetchedSetting[3];  // and the Stretch, Sync and Base it was asked at
 
@@ -162,7 +162,7 @@ typedef struct {
 
     tSamplerCache    cache;                      // notes §4: resampled copies for every layer, built by its one thread
     _Atomic(const tSamplerSample *) borrowed;    // the sample the cache's thread is reading; never freed under it
-    _Atomic bool     oversample;                 // notes §10: saturation at 2x, every layer OS_FX_LATENCY late
+    _Atomic bool     oversample;                 // notes §10: saturation at 2x, every layer LAYER_FX_LATENCY late
     bool             oversampling;               // audio thread: what it last ran with
     _Atomic bool     minimumPhase;               // notes §18: the oversampling's filters, minimum phase: no latency
     bool             ranMinimumPhase;            // audio thread: what it last ran with
@@ -188,7 +188,7 @@ typedef struct {
 
     _Atomic double   global[kOsGlobalCount];     // notes §17: the Global tab, normalized
     tOsMasterState   master;                     // audio thread
-    tOsFxState       masterFx;                   // notes §17: the Global saturation
+    tLayerFxState    masterFx;                   // notes §17: the Global saturation
     bool             masterOversampling;         // audio thread: what it last ran with
     _Atomic double   bodyRate;                   // the host's rate, for the loader
     pthread_mutex_t  waveLock;                   // notes §19: a wave is not swapped while a body is made from it
@@ -887,7 +887,7 @@ static void * os_create(const tSynthLibPluginDesc * desc) {
     }
 
     os_master_reset(&t->master);
-    os_fx_reset(&t->masterFx);
+    layer_fx_reset(&t->masterFx);
     pthread_mutex_init(&t->loadLock, NULL);
     pthread_mutex_init(&t->waveLock, NULL);
     pthread_mutex_init(&t->listLock, NULL);
@@ -993,7 +993,7 @@ static uint32_t os_latency(void * inst) {
     if (atomic_load(&((tOsPlugin *)inst)->minimumPhase)) {   // notes §18
         return 0;
     }
-    return (oversampling_in_force((tOsPlugin *)inst) ? OS_FX_LATENCY : 0) + (master_oversampling((tOsPlugin *)inst) ? OS_FX_LATENCY : 0);
+    return (oversampling_in_force((tOsPlugin *)inst) ? LAYER_FX_LATENCY : 0) + (master_oversampling((tOsPlugin *)inst) ? LAYER_FX_LATENCY : 0);
 }
 
 // notes §2: the plug-in's own state - OSS3 the four layers' paths and the instance's flags, OSS2 the paths alone, OSS1
@@ -1138,11 +1138,11 @@ static void os_set_active(void * inst, bool active) {
 
     for (int i = 0; i < OS_LAYERS; i++) {
         sampler_voices_stop(&t->layer[i].voices);
-        os_fx_reset(&t->layer[i].fx);
+        layer_fx_reset(&t->layer[i].fx);
     }
 
     os_master_reset(&t->master);
-    os_fx_reset(&t->masterFx);
+    layer_fx_reset(&t->masterFx);
 }
 
 // ---- playing ------------------------------------------------------------------------------------------------
@@ -1296,7 +1296,7 @@ static void strike_note(tOsLayer * l, const tSamplerSample * sample, const tSamp
 }
 
 // osParams notes §20: the layer's filter as this note's velocity sets it
-static void strike_filter(tOsLayer * l, tOsFx * fx, double velocity) {
+static void strike_filter(tOsLayer * l, tLayerFx * fx, double velocity) {
     double values[kOsParamCount];
 
     l->hit     = velocity;
@@ -1311,10 +1311,10 @@ static void strike_filter(tOsLayer * l, tOsFx * fx, double velocity) {
 
     fx->lowHz  = os_cut_velocity_hz(kOsParamLowCut, values, velocity);
     fx->highHz = os_cut_velocity_hz(kOsParamHighCut, values, velocity);
-    os_fx_strike(&l->fx);
+    layer_fx_strike(&l->fx);
 }
 
-static void layer_note(tOsLayer * l, const tSamplerSample * sample, const tSamplerPlay * play, tOsFx * fx, uint8_t note, float velocity) {
+static void layer_note(tOsLayer * l, const tSamplerSample * sample, const tSamplerPlay * play, tLayerFx * fx, uint8_t note, float velocity) {
     bool drum = sample->made && (step(l, kOsParamSource) == 2);
 
     strike_filter(l, fx, velocity);
@@ -1327,7 +1327,7 @@ static void layer_note(tOsLayer * l, const tSamplerSample * sample, const tSampl
 }
 
 // notes §6: a note to every layer whose keys it falls in; a note off to all of them
-static void play(tOsPlugin * t, const tSamplerSample *const * sample, const tSamplerPlay * p, tOsFx * fx, const tOsEvent * e) {
+static void play(tOsPlugin * t, const tSamplerSample *const * sample, const tSamplerPlay * p, tLayerFx * fx, const tOsEvent * e) {
     if (e->on) {
         os_master_trigger(&t->master);   // notes §17: Punch starts with each note
     }
@@ -1342,20 +1342,20 @@ static void play(tOsPlugin * t, const tSamplerSample *const * sample, const tSam
 }
 
 // notes §9: the layer's effects as set
-static tOsFx make_fx(const tOsLayer * l) {
+static tLayerFx make_fx(const tOsLayer * l) {
     double values[kOsParamCount];
 
     for (uint32_t id = 0; id < kOsParamCount; id++) {
         values[id] = value(l, id);
     }
 
-    return (tOsFx){
+    return (tLayerFx){
         .filter   = step(l, kOsParamFilter) > 0,
         .lowHz    = os_cut_velocity_hz(kOsParamLowCut, values, l->hit),
         .highHz   = os_cut_velocity_hz(kOsParamHighCut, values, l->hit),
-        .slope    = (tOsSlope)step(l, kOsParamSlope),
+        .slope    = (tLayerSlope)step(l, kOsParamSlope),
         .saturate = step(l, kOsParamSaturate) > 0,
-        .mode     = (tOsSatMode)step(l, kOsParamSatMode),
+        .mode     = (tLayerSatMode)step(l, kOsParamSatMode),
         .gainDb   = os_param_db(kOsParamSatGain, value(l, kOsParamSatGain)),
         .outputDb = os_param_db(kOsParamSatOutput, value(l, kOsParamSatOutput)),
         .warmthDb = os_param_db(kOsParamSatWarmth, value(l, kOsParamSatWarmth)),
@@ -1366,7 +1366,7 @@ static tOsFx make_fx(const tOsLayer * l) {
 #define FX_CHUNK    (256)
 
 // notes §9: each layer's voices, through its effects when it has any on, into the shared output
-static void render(tOsPlugin * t, const tSamplerPlay * p, const tOsFx * fx, float * left, float * right, uint32_t frames) {
+static void render(tOsPlugin * t, const tSamplerPlay * p, const tLayerFx * fx, float * left, float * right, uint32_t frames) {
     float l[FX_CHUNK], r[FX_CHUNK];
 
     for (int i = 0; i < OS_LAYERS; i++) {
@@ -1383,7 +1383,7 @@ static void render(tOsPlugin * t, const tSamplerPlay * p, const tOsFx * fx, floa
             memset(l, 0, n * sizeof(float));
             memset(r, 0, n * sizeof(float));
             sampler_voices_render(&layer->voices, &p[i], l, r, n);
-            os_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
+            layer_fx_process(&layer->fx, &fx[i], t->hostRate, l, (right != NULL) ? r : NULL, n);
 
             for (uint32_t k = 0; k < n; k++) {
                 left[at + k] += l[k];
@@ -1397,14 +1397,14 @@ static void render(tOsPlugin * t, const tSamplerPlay * p, const tOsFx * fx, floa
 }
 
 // notes §17: the Global tab on the sum of every layer
-static void global_stage(tOsPlugin * t, const tOsMaster * master, bool neutral, const tOsFx * sat, double level, float * left, float * right,
+static void global_stage(tOsPlugin * t, const tOsMaster * master, bool neutral, const tLayerFx * sat, double level, float * left, float * right,
                          uint32_t frames) {
     if (!neutral) {
         os_master_process(&t->master, master, t->hostRate, left, right, frames);
     }
 
     if (sat->saturate || sat->oversample) {
-        os_fx_process(&t->masterFx, sat, t->hostRate, left, right, frames);
+        layer_fx_process(&t->masterFx, sat, t->hostRate, left, right, frames);
     }
 
     if (level != 1.0) {
@@ -1424,7 +1424,7 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
     uint32_t               generation[OS_LAYERS];
     const tSamplerSample * sample[OS_LAYERS];
     tSamplerPlay           p[OS_LAYERS];
-    tOsFx                  fx[OS_LAYERS];
+    tLayerFx               fx[OS_LAYERS];
 
     (void)in;
     (void)numIn;
@@ -1440,10 +1440,10 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
 
     if ((oversampling != t->oversampling) || (masterOver != t->masterOversampling) || (minimum != t->ranMinimumPhase)) {
         for (int i = 0; i < OS_LAYERS; i++) {
-            os_fx_reset(&t->layer[i].fx);
+            layer_fx_reset(&t->layer[i].fx);
         }
 
-        os_fx_reset(&t->masterFx);
+        layer_fx_reset(&t->masterFx);
         t->oversampling       = oversampling;
         t->masterOversampling = masterOver;
         t->ranMinimumPhase    = minimum;
@@ -1522,14 +1522,14 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
     os_master_settings(global, &master);
     // notes §17: Punch, Clip, Shelf and EQ; then the saturation; then Level
     double    level   = master.level;
-    tOsFx     sat     = {
+    tLayerFx  sat     = {
         .saturate     = lround(global[kOsGlobalSaturate]) > 0,
-        .mode         = (tOsSatMode)lround(global[kOsGlobalSatMode] * 2.0),
-        .gainDb       = os_param_db(kOsParamSatGain,                       global[kOsGlobalSatGain]),
-        .outputDb     = os_param_db(kOsParamSatOutput,                     global[kOsGlobalSatOutput]),
-        .warmthDb     = os_param_db(kOsParamSatWarmth,                     global[kOsGlobalSatWarmth]),
-        .lowHz        =                                               20.0,// its filter is off
-        .highHz       =                                            20000.0,
+        .mode         = (tLayerSatMode)lround(global[kOsGlobalSatMode] * 2.0),
+        .gainDb       = os_param_db(kOsParamSatGain,                          global[kOsGlobalSatGain]),
+        .outputDb     = os_param_db(kOsParamSatOutput,                        global[kOsGlobalSatOutput]),
+        .warmthDb     = os_param_db(kOsParamSatWarmth,                        global[kOsGlobalSatWarmth]),
+        .lowHz        =                                                  20.0,// its filter is off
+        .highHz       =                                               20000.0,
         .hfHz         = os_hf_hz(global[kOsGlobalSatHf]),
         .oversample   = masterOver,
         .minimumPhase = minimum,

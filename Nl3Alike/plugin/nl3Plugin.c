@@ -45,7 +45,7 @@
 #include "hardwareLinkMenu.h"
 #include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
-#include "nl3Effects.h"
+#include "pzEffects.h"
 #include "nl3Voices.h"
 #include "synthlibTap.h"
 #include "synthlibSynthParts.h"
@@ -75,6 +75,7 @@ static const uint8_t gFxControllerUid[16] = {0x05, 0x4F, 0xB5, 0xD1, 0x5A, 0x17,
 #define NL3_AU_BUNDLE_ID       "com.chrispurusha.nl3alike.au"
 
 // notes §2: a block's notes, played at their own sample when the block renders
+#define ENGINE_CEILING         (0.97675)   // notes §15
 #define MAX_EVENTS             (256)
 
 #define DEFAULT_TEMPO          (120.0) // notes §13: until the host gives one
@@ -89,7 +90,7 @@ static const uint8_t gFxControllerUid[16] = {0x05, 0x4F, 0xB5, 0xD1, 0x5A, 0x17,
 #define TAIL_HOLD_SECONDS      (3.0)            // notes §20: that quiet for this long
 #define SLEEP_SECONDS          (3.0)            // notes §24: silent this long with no voice sounding, the engine is not run
 #define TAIL_WAIT_MS           (100)            // notes §20: a load gives the audio thread this long to take the tail
-#define TAIL_DROP_FRAMES       (240u)   // notes §20
+#define TAIL_DROP_FRAMES       (240u)           // notes §20
 #define ENGINE_FRAMES          (4096u)          // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
 typedef struct {
@@ -106,7 +107,7 @@ typedef struct {
     tNl3Voices             voices;
     tSynthLibResampler     resampler; // notes §12
     tSynthLibResampler     resamplerR;
-    tNl3Effects            effects;
+    tPzEffects             effects;
     double                 hostRate;
     double                 wheelHeard, wheelFrom, wheelTo; // notes §18: the wheel the engine hears, stepping to the host's
     int                    wheelStep, wheelSteps;          // the same when arrived
@@ -158,13 +159,13 @@ typedef struct {
     tNl3Sound              tailSound, lastSound;
     double                 tailGain, lastGain;
     bool                   tailOn, haveLast;
-    uint32_t               tailQuiet;  // engine frames below TAIL_FLOOR
-    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES];   // notes §20: a replaced tail's last 5 ms
+    uint32_t               tailQuiet;                                        // engine frames below TAIL_FLOOR
+    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §20: a replaced tail's last 5 ms
     uint32_t               dropAt, dropCount;
-    uint32_t               outQuiet;   // notes §24: host frames the output has been silent
-    _Atomic bool           tailWanted; // a load from the main thread waits for the audio thread to take the tail
+    uint32_t               outQuiet;                                         // notes §24: host frames the output has been silent
+    _Atomic bool           tailWanted;                                       // a load from the main thread waits for the audio thread to take the tail
     float                  tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
-    tSynthLibCcInState     ccState;    // notes §26
+    tSynthLibCcInState     ccState;                                          // notes §26
 } tNl3Plugin;
 
 static uint32_t voice_limit(const tNl3Plugin * t) {
@@ -194,7 +195,7 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     snprintf(t->soundName, sizeof(t->soundName), "Init");
     nl3_voices_init(&t->voices);
     nl3_arp_init(&t->arp);
-    nl3_effects_reset(&t->effects);
+    pz_effects_reset(&t->effects);
     nl3_voices_init(&t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
@@ -323,6 +324,7 @@ static void tail_drop(tNl3Plugin * t) {
     if (!t->tailOn) {
         return;
     }
+
     if (!tail_voice(t, TAIL_DROP_FRAMES)) {
         return;
     }
@@ -363,9 +365,9 @@ static void tail_render(tNl3Plugin * t, uint32_t need) {
     }
 
     for (uint32_t k = 0; k < need; k++) {
-        t->engine[k] += t->tailLeft[k];
+        t->engine[k]      += t->tailLeft[k];
         t->engineRight[k] += t->tailRight[k];
-        peak = fmaxf(peak, fmaxf(fabsf(t->tailLeft[k]), fabsf(t->tailRight[k])));
+        peak               = fmaxf(peak, fmaxf(fabsf(t->tailLeft[k]), fabsf(t->tailRight[k])));
     }
 
     t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
@@ -374,7 +376,7 @@ static void tail_render(tNl3Plugin * t, uint32_t need) {
 
 static void tail_drop_render(tNl3Plugin * t, uint32_t need) {
     for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
-        t->engine[k] += t->dropL[t->dropAt];
+        t->engine[k]      += t->dropL[t->dropAt];
         t->engineRight[k] += t->dropR[t->dropAt];
     }
 }
@@ -498,7 +500,9 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
             tail_render(t, need);
         }
         tail_drop_render(t, need);
-        nl3_effects_bypass(&t->effects, t->engine, t->engineRight, t->engineL, t->engineR, need);    // notes §15: the instrument has no effects
+        memcpy(t->engineL, t->engine, need * sizeof(float));
+        memcpy(t->engineR, t->engineRight, need * sizeof(float));
+        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need, ENGINE_CEILING);    // notes §15: the instrument has no effects
 
         if (t->effects.clipped) {
             t->effects.clipped = false;
@@ -850,7 +854,7 @@ static void take_new_sound(tNl3Plugin * t) {
     }
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        nl3_effects_reset(&t->effects);
+        pz_effects_reset(&t->effects);
         nl3_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
     }
 }

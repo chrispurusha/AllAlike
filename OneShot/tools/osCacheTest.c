@@ -1,4 +1,4 @@
-// Build: clang -O2 -Isrc -I../Shared -I../../SynthLib/audio tools/osCacheTest.c src/osFx.c ../Shared/kaiserHalf.c ../../SynthLib/build/libSynthLib.a -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
+// Build: clang -O2 -Isrc -I../Shared -I../../SynthLib/audio tools/osCacheTest.c ../Shared/layerFx.c ../Shared/kaiserHalf.c ../../SynthLib/build/libSynthLib.a -framework AudioToolbox -framework CoreFoundation -o /tmp/osCacheTest
 // Checks the resampled copies (samplerCache notes): a note through a copy
 // plays what the live interpolator plays, forwards and reversed; Reverse at the file's own rate is the file backwards;
 // what 8 voices cost each way; and the audio thread taking and dropping copies while the worker builds and evicts.
@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 #include "samplerCache.h"
-#include "osFx.h"
+#include "layerFx.h"
 #include "samplerVoice.h"
 
 static tSamplerSample gSample;
@@ -494,11 +494,11 @@ int main(void) {
             tSamplerVoices  v;
             uint32_t   m  = 30000;
             float *    l = calloc(m, sizeof(float)), * r = calloc(m, sizeof(float));
-            tOsFx      fx = {
-                .filter = true, .lowHz =    40, .highHz     = 15000, .slope = eOsSlope24, .saturate = true, .mode = eOsSatTape,
+            tLayerFx      fx = {
+                .filter = true, .lowHz =    40, .highHz     = 15000, .slope = eLayerSlope24, .saturate = true, .mode = eLayerSatTape,
                 .gainDb =    3, .hfHz  = 18000, .oversample = true
             };
-            tOsFxState fs;
+            tLayerFxState fs;
 
             sampler_voices_init(&v, 48000);
 
@@ -510,8 +510,8 @@ int main(void) {
             render(&v, &p, l, r, m);
 
             if (cases[k].fx) {
-                os_fx_reset(&fs);
-                os_fx_process(&fs, &fx, 48000.0, l, r, m);
+                layer_fx_reset(&fs);
+                layer_fx_process(&fs, &fx, 48000.0, l, r, m);
             }
             // on each side, its own tone against the other's
             double     ll = level_at(l + 4000, 16000, 440.0), lr = level_at(l + 4000, 16000, 660.0);

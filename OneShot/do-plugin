@@ -8,7 +8,7 @@ DESCRIPTION="a one-sample player"
 AU_SUBTYPE="OnSh"
 
 SOURCES=(
-    "$HERE/src/osFx.c"
+    "$HERE/../Shared/layerFx.c"
     "$HERE/../Shared/kaiserHalf.c"
     "$HERE/../Shared/sampleFolder.c"
     "$HERE/src/osBody.c"
