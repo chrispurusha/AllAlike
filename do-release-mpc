@@ -99,8 +99,8 @@ their place, add them:
 
        hn61256p__c43.ic69 (both hats)   hn61256p__c42.ic62 (crash)   hn61256p__c44.ic54 (ride)
 
-   If 909Alike's hats already play on your computer, copy the files from there: ~/Library/Application Support/909Alike/
-   Samples on a Mac, %APPDATA%\\909Alike\\Samples on Windows.
+   If 909Alike's hats already play on your computer, copy the files from there: /Users/Shared/ChrisPurusha/909Alike/
+   Samples on a Mac, C:\\Users\\Public\\ChrisPurusha\\909Alike\\Samples on Windows.
 3. Give the drive back and switch the MPC or Force off and on.
 
 IF THE MPC STRUGGLES

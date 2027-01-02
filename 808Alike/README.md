@@ -45,7 +45,7 @@ variation alone.
 
 ## Presets
 
-The preset bar keeps two lists, Kits (the sound) and Patterns, in `~/Library/Application Support/808Alike/`. A host's
+The preset bar keeps two lists, Kits (the sound) and Patterns, in `/Users/Shared/ChrisPurusha/808Alike/`. A host's
 program change loads a kit. No factory presets yet.
 
 **Tails** on **GLOBAL** (off by default) lets drums still ringing when the kit changes end in their old sound. Off, a

@@ -97,7 +97,7 @@ static const char *const kHelpTexts[HELP_TOPICS]  = {
     "EDIT and MASTER open its pages: -1 and +1 turn them, ENTER goes into one, CURSOR and -1 +1 change its values.",
 
     "The plug-in keeps the Voyager's 128 presets, 1-128, read from your own Voyager dumps in a folder named "
-    "Voyager beside the plug-in's settings (Library/Application Support/VoyAlike on a Mac), or, where it exists, in iCloud Drive's Patches/Voyager: \"NNN Name.syx\" single presets, and an All Presets Dump for any number missing. "
+    "Voyager beside the plug-in's settings (/Users/Shared/ChrisPurusha/VoyAlike on a Mac), or, where it exists, in iCloud Drive's Patches/Voyager: \"NNN Name.syx\" single presets, and an All Presets Dump for any number missing. "
     "Program changes 0-127 play them. < Prev and Next > step through them; P012* means the sound has been edited "
     "since.\n\n"
     "More banks: every All Presets Dump in that folder's Banks folder, in name order, is a bank after the Voyager's own "

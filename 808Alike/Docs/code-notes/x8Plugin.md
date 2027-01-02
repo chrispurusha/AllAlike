@@ -42,7 +42,7 @@ so a topic stays under that.
 
 ## 7. Presets
 
-SynthLib's presets (`slp_*`) and preset bar (`slpb_*`), two lists in `~/Library/Application Support/808Alike/`:
+SynthLib's presets (`slp_*`) and preset bar (`slpb_*`), two lists in `/Users/Shared/ChrisPurusha/808Alike/`:
 
 - **Kits** (`Kit Presets.txt`): the sound. The 808 tab's knobs, Gains, Accent and Volume, the extras and the CIRCUIT tab;
   not GLOBAL's outputs, Headroom or Sample Sets, not the sequencer's.

@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include "samplerSample.h"
+#include "synthlibFolder.h"
 #include "tpSamples.h"
 #include "tpStandIn.h"
 #include "tpStandInLoops.h"
@@ -45,19 +46,7 @@ static pthread_mutex_t gOtherLock = PTHREAD_MUTEX_INITIALIZER;
 static char            gOther[1024];                          // notes §5
 
 void tps_data_folder(const char * name, char * out, size_t len) {   // beside SynthLib's presets
-    const char * home = getenv("HOME");
-
-#ifdef __APPLE__
-    snprintf(out, len, "%s/Library/Application Support/TempestAlike/%s", (home != NULL) ? home : "", name);
-#else
-    const char * xdg  = getenv("XDG_CONFIG_HOME");
-
-    if ((xdg != NULL) && (xdg[0] != '\0')) {
-        snprintf(out, len, "%s/TempestAlike/%s", xdg, name);
-    } else {
-        snprintf(out, len, "%s/.config/TempestAlike/%s", (home != NULL) ? home : ".", name);
-    }
-#endif
+    synthlib_folder_file("TempestAlike", name, out, len);
 }
 
 void tps_folder(char * out, size_t len) {

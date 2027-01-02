@@ -42,7 +42,7 @@ A saved Single is addressed to the edit buffer (device 10 omni, bank 0, program 
 instrument plays it without storing it anywhere. With nothing to keep bytes from (after Init) the rest is zeros.
 
 ## 5. The presets
-A001-W128: 23 banks of 128 (`TI_FACTORY_BANKS`, 2944 Singles), and any banks added after them (§6a), one `.syx` in `~/Library/Application Support/TiAlike/Presets.syx`,
+A001-W128: 23 banks of 128 (`TI_FACTORY_BANKS`, 2944 Singles), and any banks added after them (§6a), one `.syx` in `/Users/Shared/ChrisPurusha/TiAlike/Presets.syx`,
 each addressed to its own bank and program, as the instrument's banks are. Missing or short, the rest are Init.
 Read again whenever the file's modification time changes, so a store from another instance shows; a store re-reads
 first so it never drops another instance's.

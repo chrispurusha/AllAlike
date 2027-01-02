@@ -37,7 +37,7 @@ What you see:
 - **A folder you have already**: *Samples > Use a Folder I Have...* plays its files, named as below, from where they are, and never changes them.
   The setting is remembered. A file in the plug-in's own folder comes first.
 
-The folder is `~/Library/Application Support/TempestAlike/Samples` (`.config/TempestAlike/Samples` in your own folder on Windows and Linux), read when the plug-in loads and at Samples > Look Again.
+The folder is `/Users/Shared/ChrisPurusha/TempestAlike/Samples` (`C:\Users\Public\ChrisPurusha\TempestAlike\Samples` on Windows, `.config/TempestAlike/Samples` in your own folder on Linux), read when the plug-in loads and at Samples > Look Again.
 
 - One WAV or AIFF a sample, its name starting with its number, 1 to 464: `012 Name.wav`, or `400 Name loop.wav` if it repeats.
 - A sample shows the name in its file's name. For files named by number alone, `names.txt` beside them can give the names, a line each: `12 Name`.

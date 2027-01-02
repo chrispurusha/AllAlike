@@ -8,7 +8,7 @@ parameters go at the end of the enum, so an older file reads as the sound it was
 presets and Panel Dumps, and the old format.
 
 ## 2. The presets
-P001-P128 live in one file, `~/Library/Application Support/VoyAlike/sounds.syx` beside the prefs (design §7), held by SynthLib's
+P001-P128 live in one file, `/Users/Shared/ChrisPurusha/VoyAlike/sounds.syx` beside the prefs (design §7), held by SynthLib's
 presetBanks as one bank of 128. The file is a valid multi-message `.syx`, each sound addressed to its slot. A slot it has no sound for
 is INIT, and with no file one of 128 INITs is made. Single sounds come and go as their own `.syx` files (File menu);
 `vy_patch_sounds_folder()` is only where the file browser starts.

@@ -3,7 +3,7 @@
 - Osc Reset (GLOBAL > PLUG-IN, z1Voices notes §70, 2026-12-19): try by ear in a host - ON, a bass note struck again in its release starts the same each time with no click (STANDARD, VPM, MOD, Organ; Anti-alias On and Off); OFF unchanged
 - Open the VST3 and the Audio Unit in a host: the editor, notes, saved state.
 - Effect switches (CC#92/94/95, SW1/SW2/Foot SW set to an effect) fade a slot out and in over about 15 ms in the plug-in, as on the Z1 (z1Effect notes §18): listen for clicks at the switch.
-- Presets: with a Z1 dump in `~/Library/Application Support/Z1Alike/`, banks A and B list the Z1's names; Bank Select LSB (CC#32) and a program change pick them; Prev/Next step through them.
+- Presets: with a Z1 dump in `/Users/Shared/ChrisPurusha/Z1Alike/`, banks A and B list the Z1's names; Bank Select LSB (CC#32) and a program change pick them; Prev/Next step through them.
 - Save a program, load it back, and send it to the Z1: it should be the program it came from with only the edited fields changed.
 - Play a Standard saw and a VPM program and compare by ear with the Z1.
 - Sine Level and Triangle Level on OSC 1 and OSC 2's Standard oscillator.

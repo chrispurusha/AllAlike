@@ -5,7 +5,7 @@
 parameters in its own order (`gP2SoundBytes` maps each onto a plug-in parameter). Bytes 113-126 are the name.
 
 ## 2. The presets
-P001-P500 live in one file, `~/Library/Application Support/Pulse2Alike/presets.syx` beside the prefs (design §7), held by SynthLib's
+P001-P500 live in one file, `/Users/Shared/ChrisPurusha/Pulse2Alike/presets.syx` beside the prefs (design §7), held by SynthLib's
 presetBanks as one bank of 500. The file is a valid multi-message `.syx`, each sound addressed to its slot. A slot it has no sound for
 is INIT, and with no file one of 500 INITs is made. Single sounds come and go as their own `.syx` files (File menu);
 `p2_patch_sounds_folder()` is only where the file browser starts.

@@ -34,7 +34,7 @@ notes), shared with the other Alikes; this file keeps the format, the label and 
 banks and drops added ones.
 
 ## §6 Preset files
-At start the presets are read from `~/Library/Application Support/Z1Alike/Presets.syx`, or failing that from every
+At start the presets are read from `/Users/Shared/ChrisPurusha/Z1Alike/Presets.syx`, or failing that from every
 `.syx`, `.mid` and `.PCG` in its `Patches` folder in name order, in file order from A000. Slots left over are Init.
 
 ## §9 A parameter's place in a program

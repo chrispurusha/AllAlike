@@ -8,7 +8,7 @@ and amplifier as circuit models. Early: not yet compared with an instrument.
 one of the six 8 KB chip files with the others beside it, and remembers where it is. Without it the plug-in is silent.
 
 **Presets.** Starter is our own, User is empty for yours. A preset file put in the `Banks` folder (in
-`~/Library/Application Support/PpgAlike`) becomes a bank named after it; the files the plug-in stores there are of that kind.
+`/Users/Shared/ChrisPurusha/PpgAlike`) becomes a bank named after it; the files the plug-in stores there are of that kind.
 
 **Changing preset** lets the old notes play out in their own sound (GLOBAL > Tails, on by default).
 

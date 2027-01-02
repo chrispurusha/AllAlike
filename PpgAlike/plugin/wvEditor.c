@@ -276,7 +276,7 @@ static void action_help(int index) {
                "stack can be a chord.\n\n"
                "Presets: Load lists every bank, by letter; Prev and Next go through them in the list's order. A is Starter, ours; the last is "
                "User, for yours, listed once it has something in it. A host's program changes choose within the bank last loaded from, or the one the Bank parameter is set to. For more "
-               "banks, make a folder named Banks beside User Presets.txt (in PpgAlike, in your Library's Application Support), and put "
+               "banks, make a folder named Banks beside User Presets.txt (in PpgAlike, in ChrisPurusha in your computer's shared folder), and put "
                "preset files of the same kind there; each is a bank, named after its file.\n\n"
                "GLOBAL: Anti-alias, on by default, removes the tones that fold back from above the audio band; off plays them as the "
                "instrument does. Smooth Scan glides and blends between waves as a sound moves through its table; off, the default, "

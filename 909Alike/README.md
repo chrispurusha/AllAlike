@@ -18,9 +18,9 @@ recordings of a TR-909, and do not sound exactly like one. The panel says so whi
 
 To play your own instead, put them in
 
-    ~/Library/Application Support/909Alike/Samples/
+    /Users/Shared/ChrisPurusha/909Alike/Samples/
 
-(on Windows, `%APPDATA%\909Alike\Samples`; on an Akai MPC or Force, `AllAlike Samples/909Alike` at the top of the
+(on Windows, `C:\Users\Public\ChrisPurusha\909Alike\Samples`; on an Akai MPC or Force, `AllAlike Samples/909Alike` at the top of the
 drive - step by step in [mpc.md](../Docs/mpc.md)), as either or both of:
 
 - **Audio files**, a WAV or AIFF for each drum, named for it: `Closed Hat.wav`, `Open Hat.wav`, `Crash.wav`, `Ride.wav`,
@@ -69,7 +69,7 @@ variation alone.
 
 ## Presets
 
-The preset bar keeps two lists, Kits (the sound) and Patterns, in `~/Library/Application Support/909Alike/`. A host's
+The preset bar keeps two lists, Kits (the sound) and Patterns, in `/Users/Shared/ChrisPurusha/909Alike/`. A host's
 program change loads a kit. No factory presets yet.
 
 **Tails** on **GLOBAL** (off by default) lets drums still ringing when the kit changes end in their old sound. Off, a

@@ -44,8 +44,8 @@ same time so their product never swells between the two kits. A silent voice tak
 ## 5. The hats' and cymbals' samples
 
 The hats and cymbals read 6-bit codes from three 32 KB mask ROMs (tr909Metal.md §3), which do not ship. A drum
-whose samples the user has not given plays a stand-in of ours (§5b). Once a process, the first instance looks in the user's folder (`x9_sample_folder()`: Application Support/909Alike/Samples, on Windows
-under `%APPDATA%`):
+whose samples the user has not given plays a stand-in of ours (§5b). Once a process, the first instance looks in the user's folder (`x9_sample_folder()`: /Users/Shared/ChrisPurusha/909Alike/Samples, on Windows
+`C:\Users\Public\ChrisPurusha\909Alike\Samples`):
 
 - Dumps: `hn61256p__c43.ic69` (hats), `hn61256p__c42.ic62` (crash) and `hn61256p__c44.ic54` (ride), then any 32 KB file
   whose name holds c43, c42 or c44. A byte holds the code in its top six bits; the file's order is the counter's.

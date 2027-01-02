@@ -23,11 +23,11 @@
 #include <string.h>
 
 #include "z1Patch.h"
+#include "synthlibFolder.h"
 #include "presetBanks.h"
 #include "soundFiles.h"
 #include "synthlibPluginFiles.h"
 
-#define SOUNDS_FOLDER      "Library/Application Support/Z1Alike/Patches"     // under $HOME
 #define PRESETS_FILE       "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 576 bytes packed seven to eight
@@ -531,7 +531,7 @@ bool z1_patch_save_file(const char * path, const uint8_t single[Z1_SINGLE_LENGTH
 const char * z1_patch_sounds_folder(void) {
     static char folder[1024];
 
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", SOUNDS_FOLDER);
+    synthlib_folder_file("Z1Alike", "Patches", folder, sizeof(folder));
     return folder;
 }
 

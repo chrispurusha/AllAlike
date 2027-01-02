@@ -83,7 +83,7 @@ Choose sounds by clicking, or a run of them with Shift. Then:
 4. It reads them back, and tells you whether they are the same. Any that are not stay marked as changes.
 
 To undo a write, use Open File on the newest file in
-`~/Library/Application Support/<application>/Backups`, then Write again.
+`/Users/Shared/ChrisPurusha/<application>/Backups`, then Write again.
 
 ### Particular to an instrument
 

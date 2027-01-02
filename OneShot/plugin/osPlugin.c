@@ -30,6 +30,7 @@
 #endif
 
 #include "synthlibPlugin.h"
+#include "synthlibFolder.h"
 #include "synthlibUndo.h"
 #include "synthlibPluginFiles.h"
 #include "synthlibLog.h"
@@ -1050,10 +1051,11 @@ static size_t os_get_state(void * inst, void * out, size_t len) {
 
 static void restore_layer(tOsPlugin * t, int layer, const uint8_t * saved) {
     tOsLayer * l = &t->layer[layer];
-    char       path[PATH_LENGTH];
+    char       was[PATH_LENGTH], path[PATH_LENGTH];
 
-    memcpy(path, saved, PATH_LENGTH);
-    path[PATH_LENGTH - 1] = '\0';
+    memcpy(was, saved, PATH_LENGTH);
+    was[PATH_LENGTH - 1] = '\0';
+    synthlib_folder_moved("OneShot", was, path, sizeof(path));
 
     if (strcmp(path, l->path) == 0) {
         return;
@@ -1087,8 +1089,11 @@ static void os_set_state(void * inst, const void * data, size_t len) {
         pthread_mutex_lock(&t->loadLock);                                           // notes §25: a project from before it names no preset
 
         if (v4 && (len >= STATE_SAVED_LENGTH)) {
-            memcpy(t->presetPath, p + STATE_LENGTH, PATH_LENGTH);
-            t->presetPath[PATH_LENGTH - 1] = '\0';
+            char was[PATH_LENGTH];
+
+            memcpy(was, p + STATE_LENGTH, PATH_LENGTH);
+            was[PATH_LENGTH - 1] = '\0';
+            synthlib_folder_moved("OneShot", was, t->presetPath, PATH_LENGTH);
         } else {
             t->presetPath[0] = '\0';
         }

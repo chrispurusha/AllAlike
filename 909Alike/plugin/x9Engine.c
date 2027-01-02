@@ -28,6 +28,7 @@
 #endif
 
 #include "audioFile.h"
+#include "synthlibFolder.h"
 #include "synthlibPluginFiles.h"
 #include "x9Engine.h"
 #include "x9Metal.h"
@@ -125,15 +126,10 @@ bool x9_sample_folder(char * out, size_t size) {
     char         drive[1024];
     const char * base   = synthlib_plugin_library_dir((const void *)x9_sample_folder, 4, drive, sizeof(drive)) ? drive : NULL;
     const char * format = "%s/AllAlike Samples/909Alike";
-#elif defined (_WIN32)
-    const char * base   = getenv("APPDATA");
-    const char * format = "%s/909Alike/Samples";
-#elif defined (__linux__)
-    const char * base   = getenv("HOME");
-    const char * format = "%s/.config/909Alike/Samples";
 #else
-    const char * base   = getenv("HOME");
-    const char * format = "%s/Library/Application Support/909Alike/Samples";
+    char         own[1024];
+    const char * base   = synthlib_folder("909Alike", own, sizeof(own));
+    const char * format = "%s/Samples";
 #endif
 
     return (base != NULL) && (snprintf(out, size, format, base) < (int)size);

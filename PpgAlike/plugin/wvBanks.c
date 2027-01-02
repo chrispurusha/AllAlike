@@ -22,6 +22,7 @@
 #include <strings.h>
 
 #include "wvBanks.h"
+#include "synthlibFolder.h"
 
 #define FILE_MOST    (4 << 20)
 
@@ -75,20 +76,13 @@ static int by_name(const void * a, const void * b) {
 }
 
 int wv_banks_read(const char * product, tWvFileBank ** out, int most) {
-    char            folder[900], path[1000];
+    char            folder[920], path[1000];
     char            files[WV_FILES][64];
     int             count = 0, banks = 0;
-    const char *    home = getenv("HOME");
+    char            own[900];
 
-#ifdef __APPLE__
-    snprintf(folder, sizeof(folder), "%s/Library/Application Support/%s/Banks", home ? home : ".", product);
-#else
-    const char *    xdg  = getenv("XDG_CONFIG_HOME");
-    bool            set  = (xdg != NULL) && (xdg[0] != '\0');
-
-    snprintf(folder, sizeof(folder), "%s%s/%s/Banks", set ? xdg : (home ? home : "."), set ? "" : "/.config", product);
-#endif
-    DIR *           dir  = opendir(folder);
+    snprintf(folder, sizeof(folder), "%s/Banks", synthlib_folder(product, own, sizeof(own)));
+    DIR *           dir = opendir(folder);
     struct dirent * entry;
 
     if (dir == NULL) {

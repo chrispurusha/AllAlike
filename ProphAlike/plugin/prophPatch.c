@@ -23,11 +23,11 @@
 #include <string.h>
 
 #include "prophPatch.h"
+#include "synthlibFolder.h"
 #include "presetBanks.h"
 #include "soundFiles.h"
 #include "synthlibPluginFiles.h"
 
-#define SOUNDS_FOLDER      "Library/Application Support/ProphAlike/Patches"     // under $HOME
 #define PRESETS_FILE       "Presets.syx"
 
 // notes §1: a program is the instrument's current-program dump, 535 bytes packed seven to eight
@@ -310,7 +310,7 @@ bool proph_patch_save_file(const char * path, const uint8_t single[PROPH_SINGLE_
 const char * proph_patch_sounds_folder(void) {
     static char folder[1024];
 
-    snprintf(folder, sizeof(folder), "%s/%s", getenv("HOME") ? getenv("HOME") : "", SOUNDS_FOLDER);
+    synthlib_folder_file("ProphAlike", "Patches", folder, sizeof(folder));
     return folder;
 }
 

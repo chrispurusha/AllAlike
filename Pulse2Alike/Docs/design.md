@@ -160,7 +160,7 @@ Program changes recall sounds from **one presets file**, as the instrument recal
 in place of today's folder of `NNN Name.syx` files (p2Patch notes §2). Single `.syx` files stay for loading and
 saving one sound.
 
-**7.1 The file.** `presets.syx` beside `prefs.txt` in `~/Library/Application Support/Pulse2Alike/`: 500 sound
+**7.1 The file.** `presets.syx` beside `prefs.txt` in `/Users/Shared/ChrisPurusha/Pulse2Alike/`: 500 sound
 dumps back to back, each 137 bytes (p2Patch notes §1) and addressed to its own slot, so P*n* starts at byte
 (*n* − 1) × 137 and the whole file is 68,500 bytes. It is a valid multi-message `.syx` by itself, which is
 also what an export of it is. No file: every slot holds INIT, as an empty slot on the instrument does.

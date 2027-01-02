@@ -44,7 +44,7 @@ Those pairs are 220 points tall since 2026-12-30 (28 before; owner): `draw_top()
 
 ## 7. Presets
 
-As 808Alike's (its x8Plugin.md §7), in `~/Library/Application Support/909Alike/`: Kits (`Kit Presets.txt`: the 909
+As 808Alike's (its x8Plugin.md §7), in `/Users/Shared/ChrisPurusha/909Alike/`: Kits (`Kit Presets.txt`: the 909
 tab with its Gains, the extras and the CIRCUIT tab) and Patterns (`Pattern Presets.txt`: Scale, Shuffle, Flam, Accent and the
 pattern). No factory presets. The hidden Program parameter loads a kit slot on a host's program change.
 

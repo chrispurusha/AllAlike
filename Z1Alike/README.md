@@ -23,7 +23,7 @@ an application for the Mac, with a librarian for the sounds in the instrument's 
 ## Presets
 
 Z1Alike ships with no programs. Put a dump of your own Z1's programs (an all-programs dump or any number of
-single-program dumps, as `.syx` or `.mid`) at `~/Library/Application Support/Z1Alike/Presets.syx`, or in the
+single-program dumps, as `.syx` or `.mid`) at `/Users/Shared/ChrisPurusha/Z1Alike/Presets.syx`, or in the
 `Patches` folder beside it, and they appear as banks A and B.
 
 ## Building
