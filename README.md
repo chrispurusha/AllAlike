@@ -37,14 +37,15 @@ As of V1.9.0 (2027-01-02). More about each is below, and in [Docs/feature-status
 | [UltraAlike](UltraAlike/) | E-mu Ultra samplers | Alpha |
 | [ModAlike](ModAlike/) | - | Work in progress |
 | [OneShot](OneShot/) | - | Work in progress |
+| [Restrike](Restrike/) | - | New: not in a release yet, needs testing |
 | [303Alike](303Alike/) | Roland TB-303 | Alpha |
 | [101Alike](101Alike/) | Roland SH-101 | Alpha |
 | [808Alike](808Alike/) | Roland TR-808 | Alpha |
 | [909Alike](909Alike/) | Roland TR-909 | Alpha |
 
 All of them have tooltips (the ? key, or Tooltips in the Controls menu) and one shaded look, with or without skirts on the dials; the
-Classic look is gone. They are tested mostly on a Mac: the Windows and Linux versions have had very little testing. All but WavAlike
-and TempestAlike have an MPC and Force version.
+Classic look is gone. They are tested mostly on a Mac: the Windows and Linux versions have had very little testing. All but WavAlike,
+TempestAlike and Restrike have an MPC and Force version.
 
 ## What gets released here
 
@@ -177,6 +178,15 @@ the Chorus's input in stereo or mono; Mix with the dry path aligned; Output; eng
 floating or fixed point; an output stage and anti-alias.
 
 **Not yet:** Wide for the Chorus; switching effects without a click; presets.
+
+### [Restrike](Restrike/) - percussion that learns from samples
+
+**In the code:** eight pads, each with a Sound A, a Sound B and a Morph between them; 116 sounds in twelve groups and 24 kits,
+all made by formula, with no recordings inside. Drop a recording of one hit on a pad and it works out the ringing tones and
+the noise that imitate it. Tune, Bend, Spread, Decay, Snap, Tone and more on each pad; choke groups; no two hits quite alike;
+one pad can be played up and down the keyboard. Kits and sounds are saved as files.
+
+**Not yet:** several hits in one recording, and long or roomy sounds, do not learn well. No MPC and Force version.
 
 ### [OneShot](OneShot/) - a layered sample and drum player
 

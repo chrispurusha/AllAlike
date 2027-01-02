@@ -7,6 +7,7 @@ app|Sn2Alike|Applications|Sn2Alike without a DAW, and a librarian for the Supern
 app|Nl3Alike|Applications|Nl3Alike without a DAW, and a librarian for the Nord Lead 3's own memory.
 app|UltraAlike|Applications|UltraAlike without a DAW.
 app|OneShot|Applications|OneShot without a DAW.
+app|Restrike|Applications|Restrike without a DAW.
 app|ProphAlike|Applications|ProphAlike without a DAW, and a librarian for the Prophecy's own memory.
 app|Z1Alike|Applications|Z1Alike without a DAW, and a librarian for the Z1's own memory.
 app|VoyAlike|Applications|VoyAlike without a DAW, and a librarian for the Voyager's own memory.

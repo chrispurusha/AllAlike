@@ -1,0 +1,24 @@
+#!/bin/zsh
+# Restrike's own settings for SynthLib's tools/doPlugin.zsh, which builds the plug-ins and says how it is run.
+
+HERE="${${(%):-%x}:A:h}"
+PREFIX=RS
+PLUGIN_NAME="Restrike"
+DESCRIPTION="modelled percussion that learns from samples"
+AU_SUBTYPE="Rstk"
+
+SOURCES=(
+    "$HERE/src/rsModel.c"
+    "$HERE/src/rsVoice.c"
+    "$HERE/src/rsLearn.c"
+    "$HERE/src/rsSounds.c"
+    "$HERE/plugin/rsParams.c"
+    "$HERE/plugin/rsDraw.c"
+    "$HERE/plugin/rsMenu.c"
+    "$HERE/plugin/rsPlugin.c"
+)
+
+MORE_LIBS=(-framework Accelerate)
+APP=1
+
+source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

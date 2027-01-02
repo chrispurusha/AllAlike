@@ -1,0 +1,37 @@
+#!/bin/zsh
+# Checks Restrike without a host: ./do-test; ./do-test speed; ./do-test wav <folder> writes every sound;
+# ./do-test learn <folder> <files> writes what it makes of each. Nothing it writes goes in the repository.
+
+set -e
+HERE="${${(%):-%x}:A:h:h}"
+SL="${SYNTHLIB_DIR:-$HERE/../../SynthLib}"
+mkdir -p $HERE/build
+clang -std=gnu11 -O2 -Wall -Wextra -I$HERE/src -I$SL/src -I$SL/audio -o $HERE/build/rsTest $HERE/tools/rsTest.c $HERE/src/*.c \
+    $SL/audio/samplerSample.c $SL/audio/synthlibFft.c $SL/src/audioFile.c $SL/audio/synthlibResample.c -framework Accelerate -lm
+
+(( $# )) && exec $HERE/build/rsTest "$@"
+
+# The plug-in without a host, with the address sanitizer
+INC=(-I$HERE/src -I$HERE/plugin -I$SL/src -I$SL/audio -I$SL/plugin -I$SL/ThirdParty/glfw/include -I$SL/ThirdParty/freetype/include)
+LIBS=($SL/build/libSynthLib.a $SL/build/libfreetype.a)
+for name in CoreFoundation CoreAudio CoreMIDI Cocoa Metal QuartzCore AudioToolbox AudioUnit Accelerate; do LIBS+=(-framework $name); done
+OBJ=$(mktemp -d)
+for file in $HERE/src/*.c $HERE/plugin/rs{Params,Draw,Menu}.c $HERE/tools/rsPluginTest.c; do
+    clang -std=gnu11 -O1 -g -w -fsanitize=address,undefined $INC -c $file -o $OBJ/${file:t:r}.o &
+done
+wait
+clang++ -fsanitize=address,undefined $OBJ/*.o $LIBS -o $HERE/build/rsPluginTest
+rm -rf $OBJ
+
+# Every check, in parts, six at once
+PARTS=(sounds known)
+for k in {0..17}; do PARTS+=("again $k 18"); done
+LOGS=$(mktemp -d)
+WRONG=0
+$HERE/build/rsPluginTest || WRONG=1
+print -l ${(@)PARTS} | xargs -P 6 -I{} /bin/zsh -c "$HERE/build/rsTest {} > '$LOGS/{}' 2>&1" || WRONG=1
+
+for part in ${(@)PARTS}; do cat "$LOGS/$part"; done
+rm -rf $LOGS
+$HERE/build/rsTest speed
+exit $WRONG

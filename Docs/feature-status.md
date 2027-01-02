@@ -16,6 +16,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | Nl3Alike | Out of beta (owner, 2026-12-10) | One Program per instance |
 | UltraAlike | Alpha (owner, 2026-11-22): `.E4B`, `.exb`, SFZ, WAV and AIFF play, measured against an E5000 Ultra; filters, envelopes, LFOs and most cords since 2026-12-13; every filter type, both effects, chorus and crossfades 2026-12-22, not yet checked against the instrument | One preset or loose sample per instance |
 | OneShot | Work in progress: four-layer sample player with per-layer processing; host checks remain | Four sample layers per instance, each with a key range |
+| Restrike | New (2027-01-02): a percussion synthesizer that learns from samples; not yet tried in a host | Eight pads per instance, two sounds a pad |
 | ModAlike | Work in progress: Phaser, Chorus and Flanger effect; plays in Ableton Live, some checks remain | One effect per instance |
 | ProphAlike | Work in progress (2026-12-21): the whole voice is built - every oscillator model, the mixer, both filters, envelopes, LFOs, pitch, effects and the arpeggiator - and the factory programs play; the bank is being matched program by program | One program per instance |
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
@@ -310,6 +311,14 @@ Start with snapping to zero crossings; tune, key tracking, velocity, pan and vol
 Poly / Mono; Reset; a hidden Sample parameter, the host's program list, stepping through the sample's folder (on the
 MPC, `AllAlike Samples/OneShot` on the drive; 2026-12-14). **Missing**: a category browser (Snare, Closed HH...) with search; OGG; keeping the sample
 inside the project. **Built, not yet checked**: everything in a real host - see `OneShot/Docs/to-test.md`.
+
+## Restrike
+
+Started 2027-01-02: percussion made of ringing tones and bands of noise, and a learner that makes such a sound from a recording of one
+hit. Not a hardware reproduction. **Built:** eight pads, two sounds each with Morph; 116 sounds and 24 kits made by formula; learning
+from a file or a drop; bend, spread, decay, tone, velocity, human, choke; one pad on the keyboard; kit and sound files.
+**Missing**: learning from several hits in one file, separate outputs, an MPC build. **Not yet checked**: a real host, Windows
+and Linux - `Restrike/Docs/to-test.md`.
 
 ## ModAlike
 
