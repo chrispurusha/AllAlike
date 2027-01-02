@@ -54,6 +54,7 @@ typedef struct {
     tSn2StretchMemo  stretchMemo[SN2_OSCS][2];                  // notes §26: free running, and synced
 
     double           cleanHist[SN2_OSCS][SN2_CLEAN_TAPS];       // notes §17: each oscillator at four times the rate
+    uint8_t          cleanStale;                     // a bit for each whose filter is to be filled before it runs
     uint32_t         cleanAt;
     tSynthLibDeclick click[SN2_OSCS];                           // notes §29: Osc Reset's jumps, each oscillator's before its low-pass
 #ifdef SN2_TWIN

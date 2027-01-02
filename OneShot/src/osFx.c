@@ -76,8 +76,29 @@ static double oversampled(tOsFxState * s, int c, tOsSatMode mode, double x) {
     return y + (0.5 * ring(s->odd[c], n, 12));
 }
 
+// notes §6: Saturate has just gone on - the sound of the last few frames, which the plain delay has, goes through first
+static void oversampled_start(tOsFxState * s, int c, tOsSatMode mode, double gain) {
+    int    at    = s->at;
+    double first = s->delay[c][(s->delayAt + 1) % OS_FX_LATENCY] * gain;
+
+    s->last[c] = first;
+
+    for (int j = 0; j < OS_FX_HALF; j++) {
+        s->up[c][j]   = first;
+        s->even[c][j] = s->odd[c][j] = adaa(mode, first, &s->last[c]);
+    }
+
+    for (int j = 1; j < OS_FX_LATENCY; j++) {
+        s->at = (at + (2 * OS_FX_HALF) - OS_FX_LATENCY + j) % OS_FX_HALF;
+        oversampled(s, c, mode, s->delay[c][(s->delayAt + j) % OS_FX_LATENCY] * gain);
+    }
+
+    s->at = at;
+}
+
 // ---- minimum-phase 2x oversampling - notes §7 ---------------------------------------------------------------
 
+#define MINIMUM_SETTLES    (256)
 #define AP_TBW    (0.04)   // the transition band, in cycles per sample at the doubled rate: flat to 20 kHz at 48 kHz
 
 static double         gAllpass[OS_FX_ALLPASS];
@@ -130,6 +151,12 @@ static double branch(double(*ap)[2], int first, double x) {
 
 // One base-rate sample through the curve at twice the rate, minimum phase: a few frames late in the bass, none reported
 static double oversampled_minimum(tOsFxState * s, int c, tOsSatMode mode, double x) {
+    for (int i = s->ranMinimum ? MINIMUM_SETTLES : 0; i < MINIMUM_SETTLES; i++) {    // notes §7: as if the sound had always been there
+        s->last[c] = x;
+        branch(s->apDown[c], 0, adaa(mode, branch(s->apUp[c], 1, x), &s->last[c]));
+        branch(s->apDown[c], 1, adaa(mode, branch(s->apUp[c], 0, x), &s->last[c]));
+    }
+
     double early = adaa(mode, branch(s->apUp[c], 0, x), &s->last[c]);
     double late  = adaa(mode, branch(s->apUp[c], 1, x), &s->last[c]);
 
@@ -306,6 +333,8 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                     }
                 }
 
+                double plain = (fx->oversample && !fx->minimumPhase) ? delayed(s, c, x) : x;      // kept running, for when Saturate goes off
+
                 if (fx->saturate) {
                     if (fx->mode == eOsSatTape) {
                         s->shelf[c] += (x - s->shelf[c]) * shelfK;   // notes §3: Warmth - the lows up or down
@@ -317,6 +346,9 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                     } else if (fx->minimumPhase) {
                         x = oversampled_minimum(s, c, fx->mode, x * s->gain);
                     } else {
+                        if (!s->ran) {
+                            oversampled_start(s, c, fx->mode, s->gain);
+                        }
                         x = oversampled(s, c, fx->mode, x * s->gain);
                     }
 
@@ -329,11 +361,14 @@ void os_fx_process(tOsFxState * s, const tOsFx * fx, double rate, float * left, 
                         x           = lp;
                     }
                     x *= s->output;
-                } else if (fx->oversample && !fx->minimumPhase) {
-                    x = delayed(s, c, x);
+                } else {
+                    x = plain;
                 }
                 io[at + i] = (float)x;
             }
+
+            s->ran = fx->saturate && fx->oversample && !fx->minimumPhase;
+            s->ranMinimum = fx->saturate && fx->oversample && fx->minimumPhase;
 
             if (fx->oversample) {
                 s->at      = (s->at + 1) % OS_FX_HALF;

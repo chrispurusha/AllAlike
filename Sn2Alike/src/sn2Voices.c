@@ -491,6 +491,7 @@ static void poly_voice(tSn2Voices * v, const tSn2Sound * sound, tSn2Voice * pick
     } else if (sound->oscReset || !sound->oscsFree) {
         start_phases(sound, pick);
         memset(pick->cleanHist, 0, sizeof(pick->cleanHist));   // notes §17: a restarted wave starts its filter clean
+        pick->cleanStale = 0;
     }
     set_pitch(pick, sound, v->rate);
 
@@ -876,11 +877,17 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                 double               wid = fmin(2.0, fmax(0.0, width[o]));
 
                 bool                 fm3 = fm && (o == 2);   // notes §18: Osc 3 is the one modulated
+                uint8_t bit  = (uint8_t)(1u << o);
+                bool    stale = (vc->cleanStale & bit) != 0u;   // notes §17: its filter has not run since something else played
+
+                vc->cleanStale |= bit;
 
                 if (os->shape >= eTiOscIn1) {   // sn2Osc notes §3: the input is the oscillator, whatever its pitch and window
                     const float * in = (os->shape == eTiOscIn1) ? in1 : in2;
 
                     wave[o] = (in != NULL) ? in[f] : 0.0;
+
+                    vc->cleanStale = v->clean ? (uint8_t)(vc->cleanStale & ~bit) : vc->cleanStale;
 
                     for (int k = 0; v->clean && (k < CLEAN_FACTOR); k++) {
                         vc->cleanHist[o][(vc->cleanAt + k) % SN2_CLEAN_TAPS] = wave[o];
@@ -897,8 +904,14 @@ static void render_sub_block(tSn2Voices * v, const tSn2Sound * sound, double cut
                 if (v->clean) {   // notes §17: the same law at four times the rate, then the low-pass back down
                     double * h    = vc->cleanHist[o];
 
+                    vc->cleanStale &= (uint8_t) ~bit;
+
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
                         h[(vc->cleanAt + k) % SN2_CLEAN_TAPS] = synthlib_declick_run(&vc->click[o], osc_sample(v->edge, os->shape, vc->phase[o], ratio[o], stretch[o], wid) * vc->window[o]);   // notes §29
+
+                        for (int n = 0; stale && (k == 0) && (n < SN2_CLEAN_TAPS); n++) {
+                            h[n] = h[vc->cleanAt % SN2_CLEAN_TAPS];
+                        }
                         double sub = vc->increment[o];
 
                         if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output

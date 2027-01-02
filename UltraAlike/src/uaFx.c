@@ -74,6 +74,26 @@ static double oversampled(tUaFxState * s, int c, tUaSatMode mode, double x) {
     return y + (0.5 * ring(s->odd[c], n, 12));
 }
 
+// notes §6: Saturate has just gone on - the sound of the last few frames, which the plain delay has, goes through first
+static void oversampled_start(tUaFxState * s, int c, tUaSatMode mode, double gain) {
+    int    at    = s->at;
+    double first = s->delay[c][(s->delayAt + 1) % UA_FX_LATENCY] * gain;
+
+    s->last[c] = first;
+
+    for (int j = 0; j < UA_FX_HALF; j++) {
+        s->up[c][j]   = first;
+        s->even[c][j] = s->odd[c][j] = adaa(mode, first, &s->last[c]);
+    }
+
+    for (int j = 1; j < UA_FX_LATENCY; j++) {
+        s->at = (at + (2 * UA_FX_HALF) - UA_FX_LATENCY + j) % UA_FX_HALF;
+        oversampled(s, c, mode, s->delay[c][(s->delayAt + j) % UA_FX_LATENCY] * gain);
+    }
+
+    s->at = at;
+}
+
 // The same lateness, for a layer not saturating while oversampling is on
 static double delayed(tUaFxState * s, int c, double x) {
     double y = s->delay[c][s->delayAt];
@@ -236,10 +256,16 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
                     }
                 }
 
+                double plain = fx->oversample ? delayed(s, c, x) : x;      // kept running, for when Saturate goes off
+
                 if (fx->saturate) {
                     if (fx->mode == eUaSatTape) {
                         s->shelf[c] += (x - s->shelf[c]) * shelfK;   // notes §3: Warmth - the lows up or down
                         x           += (s->warmth - 1.0) * s->shelf[c];
+                    }
+
+                    if (fx->oversample && !s->ran) {
+                        oversampled_start(s, c, fx->mode, s->gain);
                     }
                     x  = fx->oversample ? oversampled(s, c, fx->mode, x * s->gain) : adaa(fx->mode, x * s->gain, &s->last[c]);
 
@@ -252,11 +278,13 @@ void ua_fx_process(tUaFxState * s, const tUaFx * fx, double rate, float * left, 
                         x           = lp;
                     }
                     x *= s->output;
-                } else if (fx->oversample) {
-                    x = delayed(s, c, x);
+                } else {
+                    x = plain;
                 }
                 io[at + i] = (float)x;
             }
+
+            s->ran = fx->saturate && fx->oversample;
 
             if (fx->oversample) {
                 s->at      = (s->at + 1) % UA_FX_HALF;

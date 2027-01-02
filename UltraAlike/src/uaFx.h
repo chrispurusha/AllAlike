@@ -73,6 +73,7 @@ typedef struct {
     double delay[2][UA_FX_LATENCY];
     int    at;                      // where the newest of each ring is
     int    delayAt;
+    bool   ran;                     // the oversampled curve, in the last sample
 } tUaFxState;
 
 void ua_fx_reset(tUaFxState * s);

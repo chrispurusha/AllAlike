@@ -616,6 +616,7 @@ static void models_from_silence(const tProphVoices * v, const tProphSound * soun
         proph_std_osc_reset(&vc->std);
         proph_std_osc_reset(&vc->std2);
         memset(vc->cleanHist, 0, sizeof(vc->cleanHist)); // notes §17: a restarted wave starts its filter clean
+        vc->cleanStale = 0;
         vc->sub.phase = 0.0;                             // notes §8: the Sub, MOD and VPM run free with the Standard oscillators
         proph_mod_osc_reset(&vc->mod);
         proph_vpm_osc_reset(&vc->vpm[0]);
@@ -1316,6 +1317,10 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 double                 wid  = fmin(2.0, fmax(0.0, width[o]));
 
                 bool                   fm3  = fm && (o == 2); // notes §18: Osc 3 is the one modulated
+                uint8_t bit  = (uint8_t)(1u << o);
+                bool    stale = (vc->cleanStale & bit) != 0u;   // notes §17: its filter has not run since something else played
+
+                vc->cleanStale |= bit;
 
                 bool                   jump = mark;           // notes §49: a phase this sample restarted, at the engine's rate
                 bool                   fast = false;          // declicked at four times the rate instead
@@ -1346,6 +1351,8 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                 } else if (v->clean) {                                                        // notes §17: the same law at four times the rate, then the low-pass back down
                     double * h = vc->cleanHist[o];
 
+                    vc->cleanStale &= (uint8_t) ~bit;
+
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
                         uint32_t at = (vc->cleanAt + k) % PROPH_CLEAN_TAPS;
                         double   s;
@@ -1370,6 +1377,10 @@ static void render_sub_block(tProphVoices * v, const tProphSound * sound, double
                             synthlib_declick_mark(&vc->declickFast[o]);
                         }
                         h[at] = synthlib_declick_run(&vc->declickFast[o], s);
+
+                        for (int n = 0; stale && (k == 0) && (n < PROPH_CLEAN_TAPS); n++) {
+                            h[n] = h[at];
+                        }
                     }
 
                     jump    = false;

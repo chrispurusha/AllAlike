@@ -1174,6 +1174,7 @@ static uint8_t models_of(const tZ1Sound * sound) {
 // notes §8, §68: what a voice starting from silence starts afresh; a sounding voice's run on
 static void models_from_silence(tZ1Voices * v, const tZ1Sound * sound, tZ1Voice * vc, uint32_t k) {
     memset(vc->cleanHist, 0, sizeof(vc->cleanHist));   // notes §17: a moved wave starts its filter clean
+    vc->cleanStale = 0;
 
     if (sound->oscReset || !vc->ranSince) {  // notes §71: from the arrival's phases; §70: Osc Reset, every time
         vc->sub.phase = v->subStart;         // notes §67
@@ -2112,6 +2113,10 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                 double              wid  = fmin(2.0, fmax(0.0, width[o]));
 
                 bool                fm3  = fm && (o == 2);                   // notes §18: Osc 3 is the one modulated
+                uint8_t bit  = (uint8_t)(1u << o);
+                bool    stale = (vc->cleanStale & bit) != 0u;   // notes §17: its filter has not run since something else played
+
+                vc->cleanStale |= bit;
 
                 bool                jump = mark && phase_restarts(sound, o); // notes §70
 
@@ -2152,6 +2157,8 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                 } else if (v->clean) {                                                                                                                                  // notes §17: the same law at four times the rate, then the low-pass back down
                     double * h = vc->cleanHist[o];
 
+                    vc->cleanStale &= (uint8_t) ~bit;
+
                     fast = true;
 
                     if (jump) {   // notes §70: declicked before the low-pass, at its rate
@@ -2161,14 +2168,26 @@ static void render_sub_block(tZ1Voices * v, const tZ1Sound * sound, double cutof
                     for (int k = 0; k < CLEAN_FACTOR; k++) {
                         if (o == 0) {   // OSC 1, the Standard oscillator
                             h[(vc->cleanAt + k) % Z1_CLEAN_TAPS] = synthlib_declick_run(&vc->declickFast[o], z1_std_osc_next(&vc->std, &stdQuarter));
+
+                        for (int n = 0; stale && (k == 0) && (n < Z1_CLEAN_TAPS); n++) {
+                            h[n] = h[vc->cleanAt % Z1_CLEAN_TAPS];
+                        }
                             continue;
                         }
 
                         if ((o == 1) && sound->std2On) {   // notes §33
                             h[(vc->cleanAt + k) % Z1_CLEAN_TAPS] = synthlib_declick_run(&vc->declickFast[o], z1_std_osc_next(&vc->std2, &std2Quarter));
+
+                        for (int n = 0; stale && (k == 0) && (n < Z1_CLEAN_TAPS); n++) {
+                            h[n] = h[vc->cleanAt % Z1_CLEAN_TAPS];
+                        }
                             continue;
                         }
                         h[(vc->cleanAt + k) % Z1_CLEAN_TAPS] = synthlib_declick_run(&vc->declickFast[o], pz_osc_sample(v->edge, os->shape, vc->phase[o], stretch[o], wid));
+
+                        for (int n = 0; stale && (k == 0) && (n < Z1_CLEAN_TAPS); n++) {
+                            h[n] = h[vc->cleanAt % Z1_CLEAN_TAPS];
+                        }
                         double sub = vc->increment[o];
 
                         if (fm3) {   // Osc 1's and Osc 2's own sub-steps, not their filtered output

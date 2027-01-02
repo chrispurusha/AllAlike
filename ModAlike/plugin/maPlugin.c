@@ -650,6 +650,8 @@ static void process_chunk(tModAlike * m, const float * inL, const float * inR, f
         }
         jack[0] = aaL;
         jack[1] = same ? aaL : aaR;
+    } else {
+        memset(m->aaState, 0, sizeof(m->aaState));       // old by the time it is next used
     }
     g2am_render(m->engine, jack, (inL != NULL) ? 2 : 0, wet, 2, (int)frames);
 

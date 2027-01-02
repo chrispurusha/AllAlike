@@ -76,6 +76,8 @@ typedef struct {
     double delay[2][OS_FX_LATENCY];
     int    at;                      // where the newest of each ring is
     int    delayAt;
+    bool   ranMinimum;
+    bool   ran;                     // the oversampled curve, in the last sample
     // notes §7: minimum phase - each all-pass section's last input and output, up and down
     double apUp[2][OS_FX_ALLPASS][2], apDown[2][OS_FX_ALLPASS][2];
 } tOsFxState;

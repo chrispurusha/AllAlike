@@ -121,6 +121,7 @@ typedef struct {
     int              lastVelocity;
     tWaStrip         strip;
     tHalfband        half[2];
+    bool             halfRan;
 } tSlot;
 
 typedef struct {
@@ -901,6 +902,14 @@ static void run_step(tWaEngine * e, float * left, float * right, int frames) {
                 voice_render(e, &e->voice[i], frames, bus);
             }
         }
+
+        if ((over == 2) && !e->slot[slot].halfRan) {       // it starts as if the sound had always been there
+            for (int i = 0; i < HALFBAND_TAPS; i++) {
+                hb_decimate(&e->slot[slot].half[0], bus[0][0], bus[0][0]);
+                hb_decimate(&e->slot[slot].half[1], bus[1][0], bus[1][0]);
+            }
+        }
+        e->slot[slot].halfRan = over == 2;
 
         for (int i = 0; i < frames; i++) {
             l[i] = (over == 2) ? hb_decimate(&e->slot[slot].half[0], bus[0][2 * i], bus[0][(2 * i) + 1]) : bus[0][i];

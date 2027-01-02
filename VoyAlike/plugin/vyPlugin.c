@@ -3558,6 +3558,9 @@ static void vy_process(void * inst, const float *const * in, uint32_t numIn, flo
     if ((voices > 1) && (p->busOwned != NULL) && (out != NULL) && (shared_curve(p) != eVyDriveNone)) {
         process_shared_drive(p, in, numIn, out, numOut, frames, t, voices);
     } else {
+        if (p->busOwned != NULL) {
+            p->busOwned->driver.rate = 0.0;        // what the shared one holds is old when it is next used
+        }
         process_own_drives(p, in, numIn, out, numOut, frames, t, voices);
     }
 

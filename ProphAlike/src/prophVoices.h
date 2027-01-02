@@ -63,6 +63,7 @@ typedef struct {
     bool              active;
 
     double            cleanHist[PROPH_OSCS][PROPH_CLEAN_TAPS];   // notes §17: each oscillator at four times the rate
+    uint8_t          cleanStale;                     // a bit for each whose filter is to be filled before it runs
     uint32_t          cleanAt;
     bool              gate;
     uint8_t           note;
