@@ -840,41 +840,6 @@ static const tProphPage kInheritedPages[] __attribute__((unused)) = {
     {"LEVELS", kLevelsPage,      COUNT(kLevelsPage)     }, {"EFFECTS", kEffectsPage, COUNT(kEffectsPage)},
 };
 
-tPzEffectsSound proph_effects_sound(const double * v, double tempo) {
-    return (tPzEffectsSound){
-        .dry            = v[kProphParamEffectsDry] * 127.0,
-        .chorusSend     = v[kProphParamChorusSend] * 127.0,
-        .chorusSpeed    = v[kProphParamChorusSpeed] * 127.0,
-        .chorusDepth    = v[kProphParamChorusDepth] * 127.0,
-        .chorusFeedback = v[kProphParamChorusFeedback] * 127.0,
-        .chorusType     = (int)lround(v[kProphParamChorusType] * 2.0),
-        .delayOn        = v[kProphParamDelayOn] > 0.5,
-        .delaySend      = v[kProphParamDelaySend] * 127.0,
-        .delayTime      = v[kProphParamDelayTime] * 127.0,
-        .delayFeedback  = v[kProphParamDelayFeedback] * 127.0,
-        .delayDamp      = v[kProphParamDelayDamp] * 127.0,
-        .delayWidth     = v[kProphParamDelayWidth] * 127.0,
-        .delayRatio     = (int)lround(v[kProphParamDelayRatio] * 12.0),
-        .delaySync      = (int)lround(v[kProphParamDelaySync] * 34.0),
-        .tempo          = tempo,
-        .reverbOn       = v[kProphParamReverbOn] > 0.5,
-        .order          = (int)lround(v[kProphParamEffectsOrder] * 18.0),
-        .reverbSend     = v[kProphParamReverbSend] * 127.0,
-        .reverbDecay    = v[kProphParamReverbDecay] * 127.0,
-        .reverbDamp     = v[kProphParamReverbDamp] * 127.0,
-        .reverbType     = (int)lround(v[kProphParamReverbType] * 15.0),
-        .distLevel      = v[kProphParamDistLevel] * 127.0,
-        .distComp       = v[kProphParamDistComp] * 127.0,
-        .distOutput     = v[kProphParamDistOutput] * 127.0,
-        .eqBass         = v[kProphParamEqBass] * 127.0,
-        .eqTreble       = v[kProphParamEqTreble] * 127.0,
-        .pan            = v[kProphParamPan] * 127.0,
-        .panSpeed       = v[kProphParamPanSpeed] * 127.0,
-        .panDepth       = v[kProphParamPanDepth] * 127.0,
-        .panEffects     = v[kProphParamPanEffects] > 0.5,
-    };
-}
-
 // voices notes §15: pitch and cutoff go as the square of the amount, width in step with it
 static double lfo_semis(double normalized) {
     double d = (normalized * 127.0) - 64.0;

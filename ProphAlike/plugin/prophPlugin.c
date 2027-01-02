@@ -46,7 +46,7 @@
 #include "hardwareLinkMenu.h"
 #include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
-#include "pzEffects.h"
+#include "pzCeiling.h"
 #include "prophVoices.h"
 #include "synthlibTap.h"
 #include "synthlibSynthParts.h"
@@ -124,8 +124,7 @@ typedef struct {
     tProphVoices *         voices;
     tSynthLibResampler     resampler;    // notes §12
     tSynthLibResampler     resamplerR;
-    tPzEffects             effects;
-    tProphFx               fx; // the program's own effects
+    tProphFx               fx;           // the program's own effects
     double                 hostRate;
     double                 tempo;
     tSynthLibKeyRing       keys;     // notes §27: the front panel's
@@ -159,10 +158,8 @@ typedef struct {
     _Atomic uint32_t       edits;               // notes §28: a setting of the voices' own changed, for the audio thread to take
     _Atomic bool           clearEffects;        // notes §15: a new sound starts with empty effects, the old one's echoes gone
     tProphVoices *         tailVoices;          // notes §18: the last sound, playing out beside the new one
-    tPzEffects             tailEffects;
     tProphSound            tailSound, lastSound;
-    tPzEffectsSound        tailFx, lastFx;
-    tProphFx               tailFxState; // notes §18: the old sound's effects, playing out with the tail
+    tProphFx               tailFxState;         // notes §18: the old sound's effects, playing out with the tail
     tProphFxSound          tailFxSound, lastFxSound;
     tProphFxSources        tailFxSources, lastFxSources;
     double                 tailGain, lastGain;
@@ -238,7 +235,6 @@ static void * proph_create(const tSynthLibPluginDesc * desc) {
     t->tailVoices  = &t->voiceSets[1];
     proph_voices_init(t->voices);
     proph_voices_set_clean(t->voices, t->values[kProphParamAntiAlias] >= 0.5);   // voices notes §17: On unless the host says otherwise
-    pz_effects_reset(&t->effects);
     proph_fx_reset(&t->fx);
     proph_voices_init(t->tailVoices);
     t->hostRate    = 48000.0;
@@ -372,7 +368,7 @@ static void tail_voice(tProphPlugin * t, uint32_t need) {
         t->tailR[k] *= t->tailChord;
     }
 
-    pz_effects_clamp(&t->tailEffects, t->tailL, t->tailR, need, HOST_CEILING);
+    pz_ceiling(t->tailL, t->tailR, need, HOST_CEILING);
 }
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
@@ -435,9 +431,7 @@ static void tail_take(tProphPlugin * t) {
     t->tailVoices    = old;
     proph_voices_all_off(t->voices);
     proph_voices_carry(t->voices, old);
-    t->tailEffects   = t->effects;
     t->tailSound     = t->lastSound;
-    t->tailFx        = t->lastFx;
     t->tailGain      = t->lastGain;
     t->tailChord     = t->lastChord;
     t->tailFxState   = t->fx;   // notes §18: moved, not copied - the new sound starts with empty effects
@@ -464,15 +458,12 @@ static bool asleep(const tProphPlugin * t) {
 static tProphFxSound fx_sound(const tProphPlugin * t, const tProphSound * sound);
 
 static void render_host(tProphPlugin * t, const tProphSound * sound, float * outL, float * outR, uint32_t frames, double gain) {
-    tPzEffectsSound effects = proph_effects_sound(t->values, t->tempo);
-
     t->lastSound = *sound;   // notes §18: what a tail taken at the next change keeps
-    t->lastFx    = effects;
     t->lastGain  = gain;
     t->haveLast  = true;
 
     while (frames > 0) {
-        uint32_t      chunk = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
+        uint32_t      chunk    = (frames < HOST_CHUNK) ? frames : HOST_CHUNK;
 
         if (asleep(t)) {                                                       // notes §21
             proph_voices_idle(t->voices, sound, 1000.0 * chunk / t->hostRate); // voices notes §50
@@ -488,27 +479,27 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
             frames -= chunk;
             continue;
         }
-        uint32_t      need  = synthlib_resample_needed(&t->resampler, chunk);
+        uint32_t      need     = synthlib_resample_needed(&t->resampler, chunk);
 
         memset(t->engine, 0, (size_t)need * sizeof(float));
         proph_voices_render(t->voices, sound, t->engine, need, gain);
         synthlib_tap_write(&t->tapVoices, t->engine, NULL, need); // notes §20
 
-        tProphFxSound fx    = fx_sound(t, sound);                 // fx notes §4: the program's own effects, always
+        tProphFxSound fx       = fx_sound(t, sound);              // fx notes §4: the program's own effects, always
 
         t->lastFxSound   = fx;                                    // notes §18: what a tail taken at the next change plays through
         t->lastFxSources = fx_sources(t);
 
         proph_fx_process(&t->fx, &fx, t->engine, t->engineL, t->engineR, need);
 
-        float         chord = voices_headroom(t);                // notes §22: after the effects, which run on the voices' sum
+        float         chord    = voices_headroom(t);             // notes §22: after the effects, which run on the voices' sum
 
         for (uint32_t i = 0; i < need; i++) {
             t->engineL[i] *= chord;
             t->engineR[i] *= chord;
         }
 
-        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need, HOST_CEILING);
+        bool          clipped  = pz_ceiling(t->engineL, t->engineR, need, HOST_CEILING);
 
         t->lastChord     = chord;
 
@@ -517,20 +508,16 @@ static void render_host(tProphPlugin * t, const tProphSound * sound, float * out
         }
         tail_drop_render(t, need);
 
-        if (t->effects.clipped) {
-            t->effects.clipped = false;
-
-            if (!atomic_load(&t->fade.holding) && (t->fade.gain >= 1.0f)) {   // notes §15: what leaves the plug-in, not a block the swap fade holds down
-                atomic_store(&t->clipped, true);
-            }
+        if (clipped && !atomic_load(&t->fade.holding) && (t->fade.gain >= 1.0f)) {   // notes §15: what leaves the plug-in, not a block the swap fade holds down
+            atomic_store(&t->clipped, true);
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
-        float discard[HOST_CHUNK];
+        float         discard[HOST_CHUNK];
 
         synthlib_resample_process(&t->resamplerR, t->engineR, (outR != NULL) ? outR : discard, chunk);
 
         // the resampler rounds the ceiling's corners a little past it
-        float headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kProphParamHeadroom]));         // the GLOBAL page's Headroom: 0 dB is the instrument's level
+        float         headroom = synthlib_headroom_gain(synthlib_headroom_step(t->values[kProphParamHeadroom])); // the GLOBAL page's Headroom: 0 dB is the instrument's level
 
         for (uint32_t i = 0; i < chunk; i++) {
             outL[i] = headroom * fminf(HOST_CEILING, fmaxf(-HOST_CEILING, outL[i]));
@@ -1438,7 +1425,6 @@ static void take_new_sound(tProphPlugin * t) {
     }
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        pz_effects_reset(&t->effects);
         proph_voices_all_off(t->voices);         // the old sound's notes stop too, rather than playing on in the new one
         proph_voices_program_arrived(t->voices); // voices notes §50
     }

@@ -45,7 +45,7 @@
 #include "hardwareLinkMenu.h"
 #include "synthlibPanelUi.h"
 #include "synthlibCtlPoints.h"
-#include "pzEffects.h"
+#include "pzCeiling.h"
 #include "nl3Voices.h"
 #include "synthlibTap.h"
 #include "synthlibSynthParts.h"
@@ -107,7 +107,6 @@ typedef struct {
     tNl3Voices             voices;
     tSynthLibResampler     resampler; // notes §12
     tSynthLibResampler     resamplerR;
-    tPzEffects             effects;
     double                 hostRate;
     double                 wheelHeard, wheelFrom, wheelTo; // notes §18: the wheel the engine hears, stepping to the host's
     int                    wheelStep, wheelSteps;          // the same when arrived
@@ -195,7 +194,6 @@ static void * nl3_create(const tSynthLibPluginDesc * desc) {
     snprintf(t->soundName, sizeof(t->soundName), "Init");
     nl3_voices_init(&t->voices);
     nl3_arp_init(&t->arp);
-    pz_effects_reset(&t->effects);
     nl3_voices_init(&t->tailVoices);
     t->hostRate    = 48000.0;
     t->tempo       = DEFAULT_TEMPO;
@@ -502,14 +500,10 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
         tail_drop_render(t, need);
         memcpy(t->engineL, t->engine, need * sizeof(float));
         memcpy(t->engineR, t->engineRight, need * sizeof(float));
-        pz_effects_clamp(&t->effects, t->engineL, t->engineR, need, ENGINE_CEILING);    // notes §15: the instrument has no effects
+        bool  clipped  = pz_ceiling(t->engineL, t->engineR, need, ENGINE_CEILING);  // notes §15: the instrument has no effects
 
-        if (t->effects.clipped) {
-            t->effects.clipped = false;
-
-            if (!atomic_load(&t->fade.holding) && (t->fade.gain >= 1.0f)) {   // notes §15: what leaves the plug-in, not a block the swap fade holds down
-                atomic_store(&t->clipped, true);
-            }
+        if (clipped && !atomic_load(&t->fade.holding) && (t->fade.gain >= 1.0f)) {   // notes §15: what leaves the plug-in, not a block the swap fade holds down
+            atomic_store(&t->clipped, true);
         }
         synthlib_resample_process(&t->resampler, t->engineL, outL, chunk);
         float discard[HOST_CHUNK];
@@ -854,7 +848,6 @@ static void take_new_sound(tNl3Plugin * t) {
     }
 
     if (atomic_exchange(&t->clearEffects, false)) {
-        pz_effects_reset(&t->effects);
         nl3_voices_all_off(&t->voices);   // the old sound's notes stop too, rather than playing on in the new one
     }
 }

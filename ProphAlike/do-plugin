@@ -18,7 +18,6 @@ SOURCES=(
     "$HERE/src/prophStdOsc.c"
     "$HERE/src/prophCombOsc.c" "$HERE/src/prophReedOsc.c" "$HERE/src/prophPluckOsc.c" "$HERE/src/prophBrassOsc.c" "$HERE/src/prophVpmOsc.c" "$HERE/src/prophModOsc.c" "$HERE/../Shared/pzSubOsc.c" "$HERE/src/prophModulators.c" "$HERE/src/prophFx.c" "$HERE/src/prophArp.c"
     "$HERE/../Shared/edgeCurve.c"
-    "$HERE/../Shared/pzEffects.c"
     "$HERE/../Shared/pzEnvelope.c"
     "$HERE/../Shared/pzDistortion.c"
     "$HERE/../Shared/pzReverb.c"

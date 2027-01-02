@@ -21,7 +21,6 @@
 
 #include "synthlibPlugin.h"
 #include "z1Draw.h"
-#include "../../Shared/pzEffects.h"
 #include "z1Voices.h"
 
 // The ids are what host projects save; few users yet, so a new one goes where it belongs (owner 2026-11-17)
@@ -411,9 +410,6 @@ bool z1_program_text(uint32_t paramId, double normalized, char * out, size_t len
 
 extern const tZ1Page  gZ1Pages[];
 extern const uint32_t gZ1PageCount;
-
-// The effects as the engine takes them, from normalised parameters
-tPzEffectsSound z1_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void z1_controls_sound(const double * values, tZ1Sound * sound);

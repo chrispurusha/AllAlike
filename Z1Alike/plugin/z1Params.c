@@ -964,41 +964,6 @@ static const tZ1Page kInheritedPages[] __attribute__((unused)) = {
     {"LEVELS", kLevelsPage,      COUNT(kLevelsPage)     }, {"EFFECTS", kEffectsPage, COUNT(kEffectsPage)},
 };
 
-tPzEffectsSound z1_effects_sound(const double * v, double tempo) {
-    return (tPzEffectsSound){
-        .dry            = v[kZ1ParamEffectsDry] * 127.0,
-        .chorusSend     = v[kZ1ParamChorusSend] * 127.0,
-        .chorusSpeed    = v[kZ1ParamChorusSpeed] * 127.0,
-        .chorusDepth    = v[kZ1ParamChorusDepth] * 127.0,
-        .chorusFeedback = v[kZ1ParamChorusFeedback] * 127.0,
-        .chorusType     = (int)lround(v[kZ1ParamChorusType] * 2.0),
-        .delayOn        = v[kZ1ParamDelayOn] > 0.5,
-        .delaySend      = v[kZ1ParamDelaySend] * 127.0,
-        .delayTime      = v[kZ1ParamDelayTime] * 127.0,
-        .delayFeedback  = v[kZ1ParamDelayFeedback] * 127.0,
-        .delayDamp      = v[kZ1ParamDelayDamp] * 127.0,
-        .delayWidth     = v[kZ1ParamDelayWidth] * 127.0,
-        .delayRatio     = (int)lround(v[kZ1ParamDelayRatio] * 12.0),
-        .delaySync      = (int)lround(v[kZ1ParamDelaySync] * 34.0),
-        .tempo          = tempo,
-        .reverbOn       = v[kZ1ParamReverbOn] > 0.5,
-        .order          = (int)lround(v[kZ1ParamEffectsOrder] * 18.0),
-        .reverbSend     = v[kZ1ParamReverbSend] * 127.0,
-        .reverbDecay    = v[kZ1ParamReverbDecay] * 127.0,
-        .reverbDamp     = v[kZ1ParamReverbDamp] * 127.0,
-        .reverbType     = (int)lround(v[kZ1ParamReverbType] * 15.0),
-        .distLevel      = v[kZ1ParamDistLevel] * 127.0,
-        .distComp       = v[kZ1ParamDistComp] * 127.0,
-        .distOutput     = v[kZ1ParamDistOutput] * 127.0,
-        .eqBass         = v[kZ1ParamEqBass] * 127.0,
-        .eqTreble       = v[kZ1ParamEqTreble] * 127.0,
-        .pan            = v[kZ1ParamPan] * 127.0,
-        .panSpeed       = v[kZ1ParamPanSpeed] * 127.0,
-        .panDepth       = v[kZ1ParamPanDepth] * 127.0,
-        .panEffects     = v[kZ1ParamPanEffects] > 0.5,
-    };
-}
-
 // voices notes §15: pitch and cutoff go as the square of the amount, width in step with it
 static double lfo_semis(double normalized) {
     double d = (normalized * 127.0) - 64.0;

@@ -60,8 +60,8 @@ n), last = ceil((p + 1) x 128 / n) - 1 - which gives the same values as before f
 ## 15. A new sound starts with empty effects
 The delay, chorus and reverb kept running across a change of sound, so a long delay left by one preset went on echoing under the next, near-forever if the new sound's feedback was high (A003 to A004, 2026-11-02). Loading a sound sets a flag, and the audio thread clears the effects before its next block - never the loading thread, which may be the main one. The swap is already faded to silence, so nothing audible is cut. The instrument does the same: its echoes stop on a program change (checked by ear 2026-11-02).
 
-The Nord Lead 3 has no effects (2026-11-07): of the shared `pzEffects.c` only the output's ceiling is used. Its own copy of
-that file, `nl3Effects.c`, was removed 2027-01-02; its chorus, delay, reverb and the rest no longer ran here.
+The Nord Lead 3 has no effects (2026-11-07): its output only meets a ceiling (`Shared/pzCeiling.h`). The skeleton's
+chorus, delay, reverb and the rest had not run for months and were removed 2027-01-02.
 
 The clearing is done at the top of the block, before its notes are played (2026-12-22). It was done as the first stretch
 was rendered, after them, so a note in the same block as a program change, or in a new instance's first, was silenced.

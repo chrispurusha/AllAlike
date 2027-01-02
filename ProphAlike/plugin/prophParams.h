@@ -21,7 +21,6 @@
 
 #include "synthlibPlugin.h"
 #include "prophDraw.h"
-#include "../../Shared/pzEffects.h"
 #include "prophVoices.h"
 
 // The ids are what host projects save; few users yet, so a new one goes where it belongs (owner 2026-11-17)
@@ -314,9 +313,6 @@ bool proph_program_text(uint32_t paramId, double normalized, char * out, size_t 
 
 extern const tProphPage         gProphPages[];
 extern const uint32_t           gProphPageCount;
-
-// The effects as the engine takes them, from normalised parameters
-tPzEffectsSound proph_effects_sound(const double * values, double tempo);
 
 // Bend, the wheel and their routes, from normalised parameters
 void proph_controls_sound(const double * values, tProphSound * sound);
