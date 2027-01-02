@@ -28,7 +28,7 @@ to a Z1, and it loads Z1 programs and EXB-MOSS programs from a Triton or Karma .
 oscillators, filter, envelopes and glide fitted to a Voyager, and it loads the Voyager's presets.
 PpgAlike is new and early. It contains nothing of the instrument's: it needs your own Wave 2.3 V6 ROM (File > Load ROM)
 and is silent without it. It is not yet compared with an instrument.
-WavAlike is new and early, and not yet compared with an instrument. It contains nothing of the instrument's: it plays waves of our
+WavAlike is new and early. It has been compared with an instrument, and some sounds still differ. It contains nothing of the instrument's: it plays waves of our
 own, or the instrument's out of your own copy of its OS update (File > Load Waves from OS Update). File > Import loads Nord Wave
 programs, backups and samples. It has never been run on Windows or Linux.
 TempestAlike is new and needs testing. It contains none of the Tempest's samples: the two sample oscillators play stand-ins of our

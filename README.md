@@ -13,10 +13,38 @@ An independent project, not affiliated with or endorsed by any instrument maker:
 
 https://github.com/user-attachments/assets/82beaedd-7a6f-4680-86fb-89b363bad22c
 
-Twelve of them, and four more simulated as circuits. Not all of them are finished, and there are more on the way.
+Thirteen of them, and four more simulated as circuits. Not all of them are finished, and there are more on the way.
 
 **This page describes the code in this repository as it stands, which is usually ahead of the latest
 release.** What a release contains is in its `Read Me First.txt` ([Docs/release-expectations.txt](Docs/release-expectations.txt)).
+
+## Status
+
+As of V1.9.0 (2027-01-02). More about each is below, and in [Docs/feature-status.md](Docs/feature-status.md).
+
+| Plug-in | Inspired by | Status |
+|---|---|---|
+| [Pulse2Alike](Pulse2Alike/) | Waldorf Pulse 2 | Out of beta |
+| [TiAlike](TiAlike/) | Access Virus TI | Out of beta; some effects still to come |
+| [Sn2Alike](Sn2Alike/) | Novation Supernova II | Out of beta; no Performances |
+| [Nl3Alike](Nl3Alike/) | Clavia Nord Lead 3 | Out of beta |
+| [ProphAlike](ProphAlike/) | Korg Prophecy | Work in progress: everything plays, some programs still differ |
+| [Z1Alike](Z1Alike/) | Korg Z1 | Work in progress: everything plays, approximate |
+| [VoyAlike](VoyAlike/) | Moog Voyager | Early: some modulation still to be measured |
+| [PpgAlike](PpgAlike/) | PPG Wave 2.3 | Early: needs your own ROM, not yet compared with an instrument |
+| [WavAlike](WavAlike/) | Clavia Nord Wave | Early, new in V1.9.0: compared with an instrument, some sounds still differ |
+| [TempestAlike](TempestAlike/) | Dave Smith Instruments Tempest | Early: needs testing |
+| [UltraAlike](UltraAlike/) | E-mu Ultra samplers | Alpha |
+| [ModAlike](ModAlike/) | - | Work in progress |
+| [OneShot](OneShot/) | - | Work in progress |
+| [303Alike](303Alike/) | Roland TB-303 | Alpha |
+| [101Alike](101Alike/) | Roland SH-101 | Alpha |
+| [808Alike](808Alike/) | Roland TR-808 | Alpha |
+| [909Alike](909Alike/) | Roland TR-909 | Alpha |
+
+All of them have tooltips (the ? key, or Tooltips in the Controls menu) and one shaded look, with or without skirts on the dials; the
+Classic look is gone. They are tested mostly on a Mac: the Windows and Linux versions have had very little testing. All but WavAlike
+and TempestAlike have an MPC and Force version.
 
 ## What gets released here
 
@@ -119,7 +147,7 @@ samples and sampled waves), six filter types, two LFOs, three envelopes, three m
 and reverb; mono, legato, glide, vibrato, Chord Memory. Nord Wave programs, backups and samples load. **Its waves are our
 own**; the instrument's can be taken from your own copy of its OS update.
 
-**Not yet:** compared with an instrument ([WavAlike/Docs/todo.md](WavAlike/Docs/todo.md)).
+**Not yet:** it has been compared with an instrument, and some sounds still differ; an MPC version ([WavAlike/Docs/todo.md](WavAlike/Docs/todo.md)).
 
 ### [TempestAlike](TempestAlike/) - inspired by the Dave Smith Instruments Tempest
 
@@ -156,6 +184,8 @@ floating or fixed point; an output stage and anti-alias.
 (an 808-style kick simulated as a circuit), with key ranges; AHR and AHDSR envelopes with curves; One Shot or Gate, Mono
 or Poly, Reverse; trim with snap to zero crossings; low and high cuts; saturation; time-stretch with tempo sync; a
 Global tab (punch, clip, EQ, saturation, level); `.oneshot` presets and Prev/Next through a folder.
+
+**Browse** shows folders and sounds to hear, load or drag to a layer; files can be dropped on the panel.
 
 **Not yet:** a 909 kick (listed, silent) and the other drum voices; a category browser; OGG; samples kept inside the
 project.

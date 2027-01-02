@@ -3,7 +3,7 @@
 A synthesizer inspired by the Clavia Nord Wave, as a VST3 and Audio Unit instrument (`aumu WaAl CPur`) for macOS 12 or later.
 Two sounds a program, each with two oscillators (analogue shapes with sync, wavetables, FM, noises, samples), a filter of six
 types, two LFOs, three envelopes, three morph groups, EQ and chorus; a tube amplifier, delay and reverb over both. Eighteen
-voices. Early: not yet compared with an instrument.
+voices. Early: compared with an instrument, and some sounds still differ.
 
 **It contains nothing of the instrument's.** It plays wavetables and sampled waves of our own, under the same numbers.
 
