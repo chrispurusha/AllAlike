@@ -53,6 +53,7 @@
 #define FAR_SPAN            (0.11)                                      // eases the strike's high-pass over this share more
 #define FAR_ALLPASS         (4.0)                                       // the allpasses counted this many times
 #define FAR_TAU             (3.0e-3)                                    // to this time constant, seconds
+#define PICKUP_NOISE        (0.5)                                       // notes §5b: what the Pickup leaves of the Noise Level
 #define NOISE_GAIN          (1.3)                                       // notes §17h: the noise beside it
 #define GENERATOR_GAIN      (4.0)                                       // notes §5a: past the noise filter, as Thru reaches the mixer at a quarter
 #define STRING_DOWN         (16)                                        // the string this far below full scale
@@ -70,6 +71,7 @@
 #define DAMP_CLIFF_WIDTH    (2.3)                                       // keys a doubling
 #define DAMP_CLIFF_RATE     (94.24)                                     // dB a second at the cliff
 #define GAIN_RATE           (31.9)                                      // notes §12, §12b: the gain word acts this many times a second, whatever the pitch
+#define RELEASE_FASTEST     (0.30)                                      // notes §12e: what the gain keeps at Release 0
 #define LOSS_STEP           (1.0 / 1024.0)                              // notes §12b: its loss a pass, in whole steps of this
 
 // ---- the settings - notes §10 -------------------------------------------------------------------------------------
@@ -173,10 +175,10 @@ tZ1PluckOscSet z1_pluck_osc_set(const tZ1PluckOscSound * s, double increment, in
     double pitch     = (increment > 0.0) ? (PERIOD_KEY + (12.0 * log2(PERIOD_AT_KEY * increment / 2.0))) : note;   // notes §10: the tracks follow the sounding pitch
     double track     = (pitch - LOSS_KEY) / 128.0;
     double attack    = pz_share_up(s->attackLevel) * pz_share_up(s->attackLevel) * by_velocity(s->attackLevelVelocity, velocity);
-    double noise     = pz_share_up(s->noiseLevel);
+    double noise     = pz_share_up(s->noiseLevel) * (s->pickup ? PICKUP_NOISE : 1.0);
     double position  = pz_limit((pz_share_up(s->position) * by_velocity(s->positionVelocity, velocity * velocity)) + (pz_share(s->positionAmount) * positionMod), 0.0, 1.0);
-    double dial      = pz_limit(pz_share_up(s->loss) + (pz_share(s->lossTrack) * track) + (pz_share(s->lossAmount) * lossMod), 0.0, 1.0);
-    double loss      = damping_by_time(low_loss_lifted(dial), period);
+    double dial      = pz_limit(pz_share_up(s->loss) + (pz_share(s->lossTrack) * track), 0.0, 1.0);
+    double loss      = damping_by_time(pz_limit(low_loss_lifted(dial) + (pz_share(s->lossAmount) * lossMod), 0.0, 1.0), period);
     double stiffness = pz_limit(pz_share_up(s->inharmonicity) + ((pz_share(s->inharmonicityTrack) - SPREAD_SLOPE) * track)
                                 + (pz_share(s->inharmonicityAmount) * inharmonicityMod), 0.0, SPREAD_TOP);   // notes §18, §18a
     double spread    = stiff_delay(stiffness);
@@ -186,7 +188,7 @@ tZ1PluckOscSet z1_pluck_osc_set(const tZ1PluckOscSound * s, double increment, in
     double near      = length - far;
     double past      = fabs(length - (2.0 * far) - (FAR_ALLPASS * spread)) / length;                                    // notes §17k, §17l
     double tau       = STRIKE_TAU * pow(FAR_TAU / STRIKE_TAU, pz_limit((past - FAR_FROM) / FAR_SPAN, 0.0, 1.0));
-    double left      = held ? pz_ease(pz_share_up(s->decay)) : cubed(pz_share_up(s->release));
+    double left      = held ? pz_ease(pz_share_up(s->decay)) : fmax(RELEASE_FASTEST, 1.0 - cubed(1.0 - pz_share_up(s->release)));   // notes §12e
     double rate      = fmin(TRACK_TOP, exp2((note - GAIN_KEY) / 12.0 * TRACK_SPAN * (1.0 - exp(-TRACK_BEND * pz_share(held ? s->decayTrack : s->releaseTrack)))));   // notes §10a: by the key played
     double lost      = 1.0 - pow(left, rate * GAIN_RATE * period / 48000.0);
     double harmonics = (s->harmonicsPosition < 99.0) ? fmin(1.0, fabs(pz_share(s->harmonicsAmount) * harmonicsMod)) : 0.0;

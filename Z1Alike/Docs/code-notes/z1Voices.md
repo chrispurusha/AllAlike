@@ -719,6 +719,11 @@ Pluck fed back through a one-pole low-pass at 8.2 kHz, 0.49 (B / 99) of it: 1 / 
 their order does not matter. Harmonics has no amount of its own: it acts only through its modulation, and is not
 played yet (pluckOsc notes §15).
 
+§60a **The Low Boost with the Pickup on (2027-01-02)** is another filter: a tilt, lifting the bottom and taking the top away. Harmonic by harmonic at keys 48, 60
+and 79, Pickup Position 0 and Noise 0, against Low Boost 0: +1.3, +3.0, +7.9 and about +20 dB at the bottom at 25, 45, 75 and 99, and about -3, -7, -12 and
+-19 dB at the top (the top of 45 and 99 from the noise takes). Ours is two one-poles at 4.4, 3.2, 1.6 and 0.5 kHz with some of the sound past them, straight
+lines between those settings (`kBoostAt`): within 0.5 dB on average at 25, 45 and 75, and 1.2 at 99. With the Pickup off it stays as above, and matches.
+
 Every Reed also passes a first-order high-pass at 168.6 Hz (`REED_LOW_CUT`) after its shaper, whatever its HPF is set
 to (2026-12-20). On the Z1 a Reed falls toward the low keys, by frequency and not by key: Wind Evolves' reed alone, its
 filters open, was 19 dB under ours at 16 Hz, 14 at 33, 8 at 65, 3 at 131 and level at 262, whichever harmonic sat

@@ -26,7 +26,10 @@
 #define BLOCK             (64u)
 #define MOD_SWING_MS      (7.1)         // notes §5: how far Depth 99 moves a chorus or flanger tap
 #define PRE_LOW_HZ        (600.0)       // notes §4: the pre-EQ's shelves
-#define HALL_GAIN         (1.36)        // notes §9: the reverb's level against the Z1's, +2.7 dB
+#define HALL_GAIN         (1.92)        // notes §9: the Hall's level against the Z1's
+#define HALL_DAMP         (0.85)        // what High Damp reaches in its loop, and the roll-off at its output
+#define HALL_TOP          (0.42)
+#define HALL_TOP_DAMP     (0.26)        // and what High Damp adds to that
 #define OD_GAIN           (0.14)        // notes §10: Over Drive's gain a step of Drive
 #define OD_CLIP           (0.297)       // and where it clips, against the voices' level
 #define DECI_FULL         (1.96)        // notes §12: the Decimator's full scale, against the voices' level
@@ -39,7 +42,8 @@
 #define WAH_ATTACK        (0.4)
 #define ROOM_OUT          (0.265)      // notes §9: the Room's level
 #define ROOM_DAMP         (0.22)       // and High Damp 99's low-pass coefficients, in the loop and on the way in
-#define ROOM_IN_DAMP      (0.66)
+#define ROOM_LOSS         (0.055)      // what it takes from every band
+#define ROOM_IN_DAMP      (0.48)
 #define PRE_HIGH_HZ       (4000.0)
 #define ENS_FLOOR         (958.0)       // notes §7: the Ensemble's shortest delay, 19.96 ms on a whole sample
 #define ENS_HZ_STEP       (0.005)       // its triangle's rate a step of Speed + 1
@@ -808,8 +812,8 @@ static void room(tZ1Room * r, const double * set, const float * inL, const float
     static const int kLength[8] = {211, 293, 379, 457, 541, 631, 727, 829};
     static const int kIn[8]     = {1, -1, 1, 1, -1, 1, -1, -1};
     double           time       = fmin(30.0, fmax(1.0, set[0])) / 10.0;
-    double           rt         = time;                                 // notes §9: RT60 is Time / 10 s, High Damp shortens the highs only
-    double           damp       = ROOM_DAMP * fraction(set[3]);
+    double           rt         = 1.0 / ((1.0 / (0.98 * time)) + (ROOM_LOSS * sqrt(fraction(set[3]))));   // notes §9
+    double           damp       = ROOM_DAMP * pow(fraction(set[3]), 1.4);
     double           inDamp     = ROOM_IN_DAMP * fraction(set[3]);
     double           size       = fmax(0.4, rt);
     double           out        = ROOM_OUT * pow(0.5 / size, 0.25) * (1.0 + (0.1 / (size * size))); // notes §9: the Z1's level hardly moves with Time
@@ -863,6 +867,7 @@ static void master(tZ1Effect * e, const tZ1EffectSound * s, float * L, float * R
     if (st->type != type) {
         state_for(st, type);
         z1_fx_hall_reset(&e->hall);
+        memset(e->hallTop, 0, sizeof(e->hallTop));
         memset(&e->room, 0, sizeof(e->room));
     }
 
@@ -909,11 +914,15 @@ static void master(tZ1Effect * e, const tZ1EffectSound * s, float * L, float * R
         if (type == kZ1MfxRoom) {
             room(&e->room, set, wl, wr, wl, wr, n);
         } else {
-            z1_fx_hall_process(&e->hall, set[0], 0.0, set[3], wl, wr, wl, wr, n);
+            z1_fx_hall_process(&e->hall, set[0], 0.0, HALL_DAMP * set[3], wl, wr, wl, wr, n);
+
+            double keep = HALL_TOP + (HALL_TOP_DAMP * fraction(set[3]) * fraction(set[3]));
 
             for (uint32_t i = 0; i < n; i++) {
-                wl[i] = (float)(wl[i] * HALL_GAIN);
-                wr[i] = (float)(wr[i] * HALL_GAIN);
+                e->hallTop[0] += (1.0 - keep) * (wl[i] - e->hallTop[0]);
+                e->hallTop[1] += (1.0 - keep) * (wr[i] - e->hallTop[1]);
+                wl[i]          = (float)(e->hallTop[0] * HALL_GAIN);
+                wr[i]          = (float)(e->hallTop[1] * HALL_GAIN);
             }
         }
 

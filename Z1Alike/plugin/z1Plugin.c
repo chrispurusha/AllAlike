@@ -968,6 +968,7 @@ static tZ1PluckOscSound pluck_sound(const tZ1Plugin * t) {
         .inharmonicity       = plain(t, kZ1POsc1PluckOSCInharmonicityAmount), .inharmonicityTrack = plain(t, kZ1POsc1PluckOSCInharmonicityKeyboardTrack),
         .inharmonicitySource = z1_engine_source((int)block_setting(t, 1, kZ1ModelPluck, 12)), // pluckOsc notes §18
         .inharmonicityAmount = block_setting(t, 1, kZ1ModelPluck, 13),
+        .pickup              = block_setting(t, 1, kZ1ModelPluck, 24) != 0.0,                   // pluckOsc notes §5b
         .harmonicsPosition   = block_setting(t, 1, kZ1ModelPluck, 21),                        // pluckOsc notes §15
         .harmonicsSource     = z1_engine_source((int)block_setting(t, 1, kZ1ModelPluck, 22)),
         .harmonicsAmount     = block_setting(t, 1, kZ1ModelPluck, 23),

@@ -30,6 +30,7 @@
 typedef struct {
     double attackLevel, attackLevelVelocity;       // 0..99, -99..99
     double noiseLevel, noiseLevelVelocity;
+    bool   pickup;                                 // notes §5b: with the Pickup on, the noise counts for half
     int    noiseFilterType;                        // 0 LPF, 1 HPF, 2 BPF
     double noiseFc, noiseFcVelocity, noiseResonance;
     double curveUp, curveUpVelocity, curveDown, curveDownVelocity;

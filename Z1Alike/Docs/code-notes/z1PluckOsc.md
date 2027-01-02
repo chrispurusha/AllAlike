@@ -50,6 +50,13 @@ the mean gap went from 2.99/4.16/10.62 to 2.79/4.12/9.47 (with §17g); the facto
 move. Wind Chimes itself stays 5-19 dB short above 4 kHz after its first 6 ms wherever Inharmonicity 94,
 its higher octave and String Position 26 combine.
 
+## §5b The Pickup halves the noise (2027-01-02)
+With the Pickup on, the Noise Level counts for half: the string's own strike falls by Noise / 2 instead of Noise (-1.5 dB
+at 30, -6 at 99, where with the Pickup off it is -3 and silent), and the noise is 6 dB down. Averaged over ten notes at
+Noise 0, 15, 30, 50, 75 and 99, Pickup on and off, the harmonics below 1 kHz now keep the same distance from the Z1's
+at every Noise. Digital Dulcimer had been 10-15 dB bright at 2-4 kHz for this and the Low Boost (z1Voices notes §60a).
+The filtered noise is still 2-6 dB strong at 1.4-2.8 kHz and short above 5 kHz, Pickup on or off.
+
 ## §6 The attack pulse
 A ramp runs from 0 up by the Up slope to the top; the push climbs by the same with it and, once the ramp has
 topped out, falls by the Down slope to 0. It starts again whenever the gate rises, and the push holds
@@ -208,8 +215,18 @@ the sum to about 0.1, had been 7-13 dB bright at 4-8 kHz late in the note; it is
 
 Of the factory programs only 005, 045, 085, 115 and 219 move. 045's 2 kHz band late went from +5.5 to -1.4 dB; 115's
 and 219's from -8 and -17 to -11 and -20 (both were already short there, and 219 runs 9-11 dB loud for another reason).
-Still open in A005: the attack noise, about 8 dB over the Z1's at 2-4 kHz in the first 60 ms, and the 500 Hz band
-8-11 dB short while the noise is on (with it off it is within 3).
+The attack noise, about 8 dB over the Z1's at 2-4 kHz in the first 60 ms, was the Pickup's (§5b).
+
+**Where the modulation acts (2027-01-02).** The 0.09 goes on the dial and its tracks; the Damping's modulation is added after it. Summed before it, as until
+now, a modulation that opens the Damping was held back: Digital Dulcimer's 8 kHz fell 20 dB too far in 1.5 s, and is now
+within 4 dB of the Z1 at keys 60 and 72. With the modulation at 0 nothing changes.
+
+## §12e Release, measured (2027-01-02)
+Release had been given the dial cubed, unmeasured, and died far too soon everywhere between its ends: at 50 the string fell
+540 dB a second where the Z1's falls 37. Taken on Digital Dulcimer's string alone with the Amp EG's Release at 99, keys 60
+and 72, the Z1 falls 171, 37, 9, 2 and under 1 dB a second at 20, 50, 70, 85 and 95. That is 1 - (1 - Release)^3 as the
+gain of §12 (178, 35, 8, 1 and 1 here). At 0 it is not instant: about 335 dB a second, a gain of 0.30
+(`RELEASE_FASTEST`), which follows the Z1's fall within 2 dB over its first 50 dB.
 
 ## §13 The Z1's excitation (2026-12-18)
 Three laws differ on the Z1, each taken from its own Pluck with one control moved at a time:

@@ -412,16 +412,32 @@ static void shaper_step(tZ1Voice * vc, const tShaperWords w[2], const double wav
 
 // notes §60: the Reed's, Brass's and Pluck's stages after the model, as coefficients at the host's rate
 typedef struct {
-    bool         lowOn, hpOn, peqOn, shapeOn, clipOn, pickOn, shelfOn, boostOn;
+    bool         lowOn, hpOn, peqOn, shapeOn, clipOn, pickOn, shelfOn, boostOn, tiltOn;
     double       lowA;                 // the Reed's fixed high-pass, RC / (RC + T)
     double       pickDelay, combDelay; // the Pluck's pickup and its Position's comb, in samples
     double       s0, s1, sa;           // its Low EQ, a first-order shelf
     double       boost, boostA;        // its Low Boost, fed back through a one-pole
+    double       tiltLow, tiltHigh, tiltA; // and the same with the Pickup on
     double       clip;                 // the Brass's Strength, a gain into a hard clip
     double       hpF, hpD;             // the Reed's state-variable high-pass
     double       b0, b1, b2, a1, a2;   // the peaking band
     tShaperWords shape;                // the Reed's wave shaper
 } tStageWords;
+
+// notes §60a: the Low Boost with the Pickup on, measured: dB at the bottom, dB at the top, and the corner between
+static const double kBoostAt[5]   = {0.0, 25.0, 45.0, 75.0, 99.0};
+static const double kBoostLow[5]  = {0.0, 1.3, 3.0, 7.9, 19.6};
+static const double kBoostHigh[5] = {0.0, -2.9, -6.9, -12.0, -19.2};
+static const double kBoostHz[5]   = {6000.0, 4360.0, 3230.0, 1610.0, 513.0};
+
+static double boost_point(const double * v, double boost) {
+    int i = 0;
+
+    while ((i < 3) && (boost > kBoostAt[i + 1])) {
+        i++;
+    }
+    return v[i] + ((v[i + 1] - v[i]) * (fmin(99.0, boost) - kBoostAt[i]) / (kBoostAt[i + 1] - kBoostAt[i]));
+}
 
 static tStageWords stage_words(const tZ1Voice * vc, const tZ1Sound * sound, double rate) {
     const tZ1ModelStage * m = &sound->stage;
@@ -446,7 +462,12 @@ static tStageWords stage_words(const tZ1Voice * vc, const tZ1Sound * sound, doub
             w.sa      = (t - 1.0) / a0;
         }
 
-        if (m->boost > 0.0) {
+        if ((m->boost > 0.0) && m->pickup) {   // notes §60a
+            w.tiltOn   = true;
+            w.tiltHigh = pow(10.0, boost_point(kBoostHigh, m->boost) / 20.0);
+            w.tiltLow  = pow(10.0, boost_point(kBoostLow, m->boost) / 20.0) - w.tiltHigh;
+            w.tiltA    = 1.0 - exp(-2.0 * M_PI * boost_point(kBoostHz, m->boost) / rate);
+        } else if (m->boost > 0.0) {
             w.boostOn = true;
             w.boost   = BOOST_FEEDBACK * level_fraction(m->boost);
             w.boostA  = 1.0 - exp(-2.0 * M_PI * BOOST_CORNER / rate);
@@ -547,6 +568,12 @@ static double stage_step(tZ1Voice * vc, const tStageWords * w, double x) {
     if (w->boostOn) {
         x           += w->boost * vc->boostLp;
         vc->boostLp += w->boostA * (x - vc->boostLp);
+    }
+
+    if (w->tiltOn) {   // notes §60a: two one-poles, and some of the sound past them
+        vc->tiltLp[0] += w->tiltA * (x - vc->tiltLp[0]);
+        vc->tiltLp[1] += w->tiltA * (vc->tiltLp[0] - vc->tiltLp[1]);
+        x              = (w->tiltHigh * x) + (w->tiltLow * vc->tiltLp[1]);
     }
 
     if (w->clipOn) {

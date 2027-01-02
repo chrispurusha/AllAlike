@@ -125,8 +125,8 @@ echo and the engine's on the click, so the same window held different passes.
 
 ## §9 The Master Effect
 After the inserts, crossfaded with the sound by its own balance. Stereo Delay: a line each side, Cross feeding each
-into the other. The Hall is the program effects' reverb (z1Fx notes §14), the Room a network of its own (below). The Hall's decay matches the Z1 (RT60 2.43 s
-against 2.50 at Time 25, 4.62 against 4.99 at 50, 9.0 against 10.0 at 100) and its level is raised 2.7 dB to meet it.
+into the other. The Hall is the program effects' reverb (z1Fx notes §14), the Room a network of its own (below). The Hall's level and damping
+are measured below.
 Pre Delay 100 moves the Z1's onset by 116 ms, within the takes' timing. The Room's tail stands 11 dB over the Hall's
 on the Z1 at Reverb Level 99, and its Early Reflections are two clusters a side, about 28 ms apart, the right side 3
 ms behind the left, the left's -1 and -8 dB and the right's +1.5 and -4 dB against the sound; the engine draws each
@@ -144,13 +144,20 @@ every window.
 The Room has its own network: eight lines of 211-829 samples (4.4-17 ms), mixed by an 8-point Hadamard each pass, the
 sound fed to each with alternating signs and two different sums of the lines taken for the sides. On the Z1's own
 click its tail starts 5 ms after the click and is dense at once (the Hall's network, used before, started at 36 ms).
-Each line's gain sets RT60 = Time / 10 s, and High Damp takes nothing from it: it is a one-pole low-pass in the loop (0.22 x Damp / 99) and one on
-the way in (0.66 x Damp / 99). Measured on the Z1 2027-01-02 with 250 ms noise bursts, balance 99, by octave from 125 Hz to 8 kHz at Time 4, 9, 18 and
-30 and High Damp 0, 50 and 99: at Time 30 the RT60 is 3.0 s at every band with no damping, and at High Damp 99 still 2.9 s at 250 Hz, 2.4 at 1 kHz, 1.2
-at 4 kHz and 0.55 at 8 kHz. Until then High Damp shortened every band alike (by 1 - 0.3 sqrt), read off a click, which is mostly treble: a bass or a lead
-lost its room a quarter too soon. RT60 is now within 5% undamped (one band at Time 4 apart) and about 15% damped from 500 Hz up. The level is 0.265 x the lines, times
-(0.5 / RT60)^(1/4) and 1 + 0.1 / RT60^2, as short rooms stand higher on the Z1 than their length gives (5 dB at Time 4). Left: 8 kHz at High Damp 99 is
-about 6 dB low, and at Time 4 the Z1 holds its level some 20 ms longer after the sound stops.
+Each line's gain sets RT60: 1 / RT60 = 1 / (0.98 Time / 10 s) + 0.055 sqrt(Damp / 99), the same for every band. High Damp's treble loss is a one-pole
+low-pass in the loop, 0.22 (Damp / 99)^1.4, and one on the way in, 0.48 x Damp / 99. Measured on the Z1 2027-01-02 with 250 ms noise bursts, balance 99,
+by octave from 125 Hz to 8 kHz at Time 4, 9, 18 and 30 and High Damp 0, 50 and 99: at Time 30 the RT60 is 2.9 s at every band undamped, and at High Damp
+99 2.6 s at 250 Hz, 2.3 at 1 kHz, 1.1 at 4 kHz and 0.55 at 8 kHz. Until then High Damp shortened every band by up to 30%, read off a click, which is mostly
+treble: a bass or a lead lost its room a quarter too soon. The level is 0.265 x the lines, times (0.5 / RT60)^(1/4) and 1 + 0.1 / RT60^2, as short rooms
+stand higher on the Z1 than their length gives (5 dB at Time 4). RT60 is now within about 5% from 500 Hz up (8 kHz at Time 4, High Damp 99: 14%), the level
+at key-up mostly within 3 dB. Left: 8 kHz 3-5 dB low at High Damp 99.
+
+The Hall, the same way, at Time 8, 20 and 45 and High Damp 0, 30 and 99: its fades were right undamped, its level 3 dB low and 8 kHz 4 dB too bright against that. Its gain is
+1.92 (+5.7 dB), a one-pole at its output (0.42, and 0.26 (Damp / 99)^2 more) rolls off the top, and High Damp reaches 0.85 of its setting in the loop.
+RT60 is within 10% from 500 Hz up at most settings (18% at worst), the level mostly within 2 dB.
+
+Reading such fades: take the recording's own floor off in power, use only what stands 3 dB clear of it, and extrapolate the line to key-up. The bands
+must be smooth ones: sharp-edged filters ring after the burst at -90 dB, which looks like a floor and hides the last 30 dB of the tail.
 
 ## §10 Over Drive
 Low Cut, then Drive into the clip, four peaking bands, then Level. Measured on a sawtooth at key 36 against the
