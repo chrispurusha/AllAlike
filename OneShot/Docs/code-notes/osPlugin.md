@@ -200,3 +200,9 @@ in its process context either way, so the VST3 was right all along. Host tempo i
 SynthLib's undo stack takes the plug-in's state around each click, so a sample loaded, a wave loaded, a layer cleared
 or a preset loaded is undone with its paths (SynthLib synthlibUndo notes §6). The tab shown is saved in the state too
 but is no edit: `undo_ignore_tab()` marks its byte, so switching tabs makes no step and an undo leaves the tab alone.
+
+## 28. The browser's preview (2027-01-01)
+
+The panel writes a path, the loader reads it, and the audio thread takes it over an atomic pointer and hands back the one before for
+the loader to free. It is read at its own rate through the sampler's interpolator, past every layer and effect, at the Global
+Level. A new file, or Stop, fades the old one over 5 ms.

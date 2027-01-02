@@ -51,6 +51,7 @@ OWN_FLAGS=(${(u)OWN_FLAGS:#-w})
 SOURCES=(${SOURCES:#*Draw.c})
 SOURCES=(${SOURCES:#*FrontPanel.c})
 SOURCES=(${SOURCES:#*Menu.c})
+SOURCES=(${SOURCES:#*Browse.c})
 SOURCES=(${SOURCES:#*Editor.c})
 SOURCES=(${SOURCES:#*Prefs.c})
 OWN=($DIR/plugin ${${${(M)SOURCES:#*/src/*}:h}:A}); OWN=(${(u)OWN:#$SL/*})   # its own folders, and a sibling's whose sources it uses

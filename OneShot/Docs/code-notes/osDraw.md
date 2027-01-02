@@ -191,3 +191,10 @@ those (CT 2026-12-15).
 A white line on the waveform where the newest note still sounding is, in the sample's frames as played, so a loop
 or a Start/End change can be watched working. It is the audio thread's position after its last block (samplerVoice
 notes §15), read each frame, and is drawn only while it falls in the view.
+
+## 33. Files dropped on the panel (2027-01-01)
+
+From outside, anywhere on the panel is the layer shown and a tab is its own layer; the tab is outlined while the file is held
+there. Several files fill that layer and the ones after it, in one undo step. A preset file loads, and a folder opens in the
+browser. From the browser only the tabs, the sample row and the waveform take a drop, so letting go over the list does
+nothing.

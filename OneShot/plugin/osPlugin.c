@@ -39,6 +39,7 @@
 #include "synthlibPanelView.h"
 #include "synthlibPanelUi.h"
 #include "osDraw.h"
+#include "osBrowse.h"
 #include "osPrefs.h"
 #include "osPreset.h"
 #endif
@@ -49,6 +50,7 @@
 #include "osParams.h"
 #include "samplerSample.h"
 #include "samplerVoice.h"
+#include "samplerResample.h"
 
 // touch /tmp/oneshot-log, read /tmp/oneshot.log - see SynthLib's plugin/synthlibLog.h.
 
@@ -189,6 +191,22 @@ typedef struct {
     bool             masterOversampling;         // audio thread: what it last ran with
     _Atomic double   bodyRate;                   // the host's rate, for the loader
     pthread_mutex_t  waveLock;                   // notes §19: a wave is not swapped while a body is made from it
+
+#ifndef SYNTHLIB_NO_EDITOR
+    // notes §28: the browser's preview - the panel asks, the loader reads and frees, the audio thread plays
+    char             previewPath[PATH_LENGTH];   // under listLock
+    _Atomic bool     previewAsked;
+    _Atomic bool     previewStop;
+    _Atomic bool     previewFailed;
+    _Atomic bool     previewing;                 // for the panel
+    _Atomic(tSamplerSample *) previewNext;       // the loader's to the audio thread
+    _Atomic(tSamplerSample *) previewDone;       // and back, to be freed
+    tSamplerSample * preview;                    // audio thread
+    double           previewAt;
+    double           previewGain;                // 1, or on its way to 0
+    bool             previewEnding;
+    _Atomic bool     browsing;                   // osBrowse notes §1
+#endif
 } tOsPlugin;
 
 // ---- parameters: every layer's - notes §6 ------------------------------------------------------------------
@@ -685,6 +703,82 @@ static void update_body(tOsPlugin * t, int layer) {
     atomic_store(&l->making, false);
 }
 
+#ifndef SYNTHLIB_NO_EDITOR
+#define PREVIEW_FADE_S    (0.005)
+
+// notes §28, the loader's half
+static void update_preview(tOsPlugin * t) {
+    char             path[PATH_LENGTH];
+    char             error[512];
+
+    sampler_sample_free(atomic_exchange(&t->previewDone, NULL));
+
+    if (!atomic_exchange(&t->previewAsked, false)) {
+        return;
+    }
+    pthread_mutex_lock(&t->listLock);
+    snprintf(path, sizeof(path), "%s", t->previewPath);
+    pthread_mutex_unlock(&t->listLock);
+
+    tSamplerSample * sample = (path[0] != '\0') ? sampler_sample_load(path, error, sizeof(error)) : NULL;
+
+    atomic_store(&t->previewFailed, (path[0] != '\0') && (sample == NULL));
+
+    if (sample == NULL) {
+        sampler_sample_free(atomic_exchange(&t->previewNext, NULL));
+        atomic_store(&t->previewing, false);
+        atomic_store(&t->previewStop, true);
+        return;
+    }
+    sampler_sample_free(atomic_exchange(&t->previewNext, sample));   // one the audio thread never took
+}
+
+// and the audio thread's: the file as it is, at the Global level; the one before it fades first
+static void play_preview(tOsPlugin * t, double level, float * left, float * right, uint32_t frames) {
+    if (atomic_exchange(&t->previewStop, false)) {
+        t->previewEnding = true;
+    }
+
+    for (uint32_t i = 0; i < frames; i++) {
+        tSamplerSample * s = t->preview;
+
+        t->previewEnding = t->previewEnding || (atomic_load_explicit(&t->previewNext, memory_order_relaxed) != NULL);
+
+        if ((s != NULL) && ((t->previewAt >= (double)s->frames) || (t->previewGain <= 0.0))) {
+            if (atomic_load(&t->previewDone) != NULL) {
+                return;   // the loader has the last one still to free
+            }
+            atomic_store(&t->previewDone, s);
+            t->preview = s = NULL;
+            atomic_store(&t->previewing, atomic_load(&t->previewNext) != NULL);
+        }
+
+        if (s == NULL) {
+            t->preview       = s = atomic_exchange(&t->previewNext, NULL);
+            t->previewAt     = 0.0;
+            t->previewGain   = 1.0;
+            t->previewEnding = false;
+
+            if (s == NULL) {
+                return;
+            }
+        }
+        double step = s->rate / t->hostRate;
+        float  l = 0.0f, r = 0.0f;
+
+        sampler_resample_read2(s->data[0], s->data[1], s->frames, t->previewAt, sampler_resample_cutoff(step), &l, &r);
+        t->previewAt   += step;
+        t->previewGain -= t->previewEnding ? (1.0 / (PREVIEW_FADE_S * t->hostRate)) : 0.0;
+        left[i]        += (float)(l * level * fmax(0.0, t->previewGain));
+
+        if (right != NULL) {
+            right[i] += (float)(r * level * fmax(0.0, t->previewGain));
+        }
+    }
+}
+
+#endif // SYNTHLIB_NO_EDITOR
+
 // The loader: a Sample the audio thread asked for, read here, never there
 static void * loader_main(void * arg) {
     tOsPlugin *           t      = (tOsPlugin *)arg;
@@ -719,6 +813,10 @@ static void * loader_main(void * arg) {
         for (int i = 0; i < OS_LAYERS; i++) {
             update_body(t, i);
         }
+
+#ifndef SYNTHLIB_NO_EDITOR
+        update_preview(t);
+#endif
 
         // notes §21: a preset's audition waits for its edits to arrive and its made layers to be made
         if (atomic_load(&t->auditionWhenMade) != NO_AUDITION) {
@@ -849,6 +947,11 @@ static void os_destroy(void * inst) {
         sampler_sample_free(l->wave);
     }
 
+#ifndef SYNTHLIB_NO_EDITOR
+    sampler_sample_free(t->preview);
+    sampler_sample_free(atomic_load(&t->previewNext));
+    sampler_sample_free(atomic_load(&t->previewDone));
+#endif
     pthread_mutex_destroy(&t->loadLock);
     pthread_mutex_destroy(&t->waveLock);
     pthread_mutex_destroy(&t->listLock);
@@ -1456,6 +1559,9 @@ static void os_process(void * inst, const float *const * in, uint32_t numIn, flo
 
         global_stage(t, &master, neutral, &sat, level, left + done, (right != NULL) ? right + done : NULL, frames - done);
     }
+#ifndef SYNTHLIB_NO_EDITOR
+    play_preview(t, level, left, right, frames);               // notes §28
+#endif
     synthlib_tap_write(&t->levels.tap, left, right, frames);   // notes §22
 
     for (uint32_t i = 0; i < frames; i++) {
@@ -1793,16 +1899,48 @@ static bool host_load_preset(void * user, const char * path, char * error, size_
     return true;
 }
 
+static void host_preview(void * user, const char * path) {
+    tOsPlugin * t = (tOsPlugin *)user;
+
+    pthread_mutex_lock(&t->listLock);
+    snprintf(t->previewPath, sizeof(t->previewPath), "%s", (path != NULL) ? path : "");
+    pthread_mutex_unlock(&t->listLock);
+    atomic_store(&t->previewFailed, false);
+    atomic_store(&t->previewing, path != NULL);
+    atomic_store(&t->previewAsked, true);
+}
+
+static bool host_previewing(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->previewing);
+}
+
+static bool host_preview_failed(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->previewFailed);
+}
+
+static bool host_browsing(void * user) {
+    return atomic_load(&((tOsPlugin *)user)->browsing);
+}
+
+static void host_set_browsing(void * user, bool on) {
+    atomic_store(&((tOsPlugin *)user)->browsing, on);
+}
+
 static const tOsSampleHost gSampleHost = {
-    .load         = host_load,          .sample          = host_sample,            .path   = host_path,    .audition = host_audition, .auditionWhenMade = host_audition_when_made, .reset = host_reset, .clear = host_clear, .init = host_init,
-    .oversampling = host_oversampling,  .setOversampling = host_set_oversampling,
-    .minimumPhase = host_minimum_phase, .setMinimumPhase = host_set_minimum_phase,
-    .wavePath     = host_wave_path,     .loadWave        = host_load_wave,
-    .tails        = host_tails,         .setTails        = host_set_tails,
-    .presetPath   = host_preset_path,   .setPresetPath   = host_set_preset_path,
-    .making       = host_making,        .tab             = host_tab,               .setTab = host_set_tab,
-    .savePreset   = host_save_preset,   .loadPreset      = host_load_preset,
-    .playhead     = host_playhead,
+    .preview       = host_preview,
+    .previewing    = host_previewing,
+    .previewFailed = host_preview_failed,
+    .browsing      = host_browsing,
+    .setBrowsing   = host_set_browsing,
+    .load          = host_load,          .sample           = host_sample,            .path   = host_path,    .audition = host_audition, .auditionWhenMade = host_audition_when_made, .reset = host_reset, .clear = host_clear, .init = host_init,
+    .oversampling  = host_oversampling,  .setOversampling  = host_set_oversampling,
+    .minimumPhase  = host_minimum_phase, .setMinimumPhase  = host_set_minimum_phase,
+    .wavePath      = host_wave_path,     .loadWave         = host_load_wave,
+    .tails         = host_tails,         .setTails         = host_set_tails,
+    .presetPath    = host_preset_path,   .setPresetPath    = host_set_preset_path,
+    .making        = host_making,        .tab              = host_tab,               .setTab = host_set_tab,
+    .savePreset    = host_save_preset,   .loadPreset       = host_load_preset,
+    .playhead      = host_playhead,
 };
 
 // The editor is SynthLib's synthlibPanelUi with OneShot's part added (osDraw.c); a dial's edit goes to the shown
@@ -1839,20 +1977,52 @@ static void os_panel_sync(void * user) {
     }
 }
 
+// The browser's presses are its own until the release; everything else is the panel's
+static bool panel_press(void * user, double x, double y) {
+    return synthlib_panel_ui_press(user, x, y) || os_browse_held();
+}
+
+static bool panel_keeps_pointer(void * user) {
+    return os_browse_held() || synthlib_panel_ui_keeps_pointer(user);
+}
+
+static void panel_drag_to(void * user, double x, double y) {
+    if (os_browse_held()) {
+        os_browse_drag_to((tCoord){x, y});
+    } else {
+        synthlib_panel_ui_drag_to(user, x, y);
+    }
+}
+
+static void panel_release(void * user, double x, double y) {
+    if (os_browse_held()) {
+        os_browse_release((tCoord){x, y});
+    }
+    synthlib_panel_ui_release(user, x, y);
+}
+
+static void panel_scroll(void * user, double x, double y, double dy) {
+    if (!os_draw_browsing() || synthlib_panel_ui_menu_active() || !os_browse_scroll((tCoord){x, y}, dy / 20.0)) {
+        synthlib_panel_ui_scroll(user, x, y, dy);
+    }
+}
+
 static const tSynthLibPanel      gPanel = {
     .canvasWidth  = OS_CANVAS_W,
     .init         = os_panel_init,
     .sync         = os_panel_sync,
     .frame        = synthlib_panel_ui_frame,
-    .press        = synthlib_panel_ui_press,
+    .press        = panel_press,
     .dragBy       = synthlib_panel_ui_drag_by,
-    .keepsPointer = synthlib_panel_ui_keeps_pointer,
-    .dragTo       = synthlib_panel_ui_drag_to,
-    .release      = synthlib_panel_ui_release,
-    .scroll       = synthlib_panel_ui_scroll,
+    .keepsPointer = panel_keeps_pointer,
+    .dragTo       = panel_drag_to,
+    .release      = panel_release,
+    .scroll       = panel_scroll,
     .key          = synthlib_panel_ui_key,
     .pointer      = os_draw_set_mouse,
     .menuActive   = synthlib_panel_ui_menu_active,
+    .dropOver     = os_draw_drop_over,
+    .drop         = os_draw_drop,
 };
 
 static void * os_create_view(const tSynthLibPluginDesc * desc, void * inst, double width, double height) {

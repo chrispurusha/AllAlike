@@ -34,6 +34,8 @@ It is also an application for the Mac, to play without a DAW: see [The applicati
 - Body: Sweep (Start, End, Sweep, Curve, Shape Classic/Hard, Chirp, Deep), Wave (Phase, Low Cut, Drive Mode, Drive), Body
   (Attack, Hold, Decay), Fade (Cut, Time, Width under a click layer; Level). Made again on the loader thread when a control
   changes, so a hit costs what a sample costs; a change is heard from the next note.
+- **Browse** shows folders and sounds in place of the controls: click a sound to hear it, double-click it to load it, or
+  drag it to a layer's tab. Sound files can also be dropped on the panel from elsewhere, several at once for several layers
 - **Global** tab: Punch, Clip, High Shelf, EQ Gain and Freq, Level on all layers together; Anti-alias (On: bodies made at 4x)
   and Precision (32-bit rounds body settings to 32-bit floats, 64-bit keeps doubles).
 - Pitch: Tune (±24 st), Fine (±50 ct), Keys (play at the note's pitch from Root), Root (C3 = 60).

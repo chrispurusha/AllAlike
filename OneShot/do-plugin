@@ -20,6 +20,7 @@ SOURCES=(
     "$HERE/src/osMaster.c"
     "$HERE/plugin/osParams.c"
     "$HERE/plugin/osDraw.c"
+    "$HERE/plugin/osBrowse.c"
     "$HERE/plugin/osMenu.c"
     "$HERE/plugin/osPrefs.c"
     "$HERE/plugin/osPreset.c"

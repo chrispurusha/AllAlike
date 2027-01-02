@@ -23,8 +23,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 #include "osDraw.h"
+#include "osBrowse.h"
 #include "sampleFolder.h"
 #include "osPreset.h"
 
@@ -42,6 +44,7 @@
 #include "menuBar.h"
 #include "synthlibPopups.h"
 #include "synthlibPanelUi.h"
+#include "synthlibUndo.h"
 #include "meterView.h"
 #include "tooltip.h"
 
@@ -105,6 +108,8 @@
 #define ENV_SUBSTEPS           (32)                              // envelope steps per waveform column, so a short attack shows
 #define GLOBAL_TAB_W           (64.0)                            // notes §21: the Global tab, after the layers'
 #define MAX_PRESETS            (4096)
+#define BROWSE_W               (56.0)
+#define DROP_COLOUR            {0.95, 0.80, 0.25}
 
 static int                      gLayer;
 static tRectangle               gTabRect[OS_LAYERS];
@@ -122,10 +127,16 @@ static tRectangle               gGlobalRect;
 static tRectangle               gPresetPrevRect, gPresetNextRect, gPresetLoadRect;
 static char                     gPresetPath[2048]; // notes §22: the shown instance's preset last loaded or saved - a copy of its own
 static const tSynthLibSection * gShownSections;
+static uint32_t                 gShownCount;
 
 static const tOsSampleHost *    gHost;
 static void *                   gUser;
-static tRectangle               gPrevRect, gNextRect, gLoadRect, gPlayRect, gAutoRect, gResetRect, gWaveRect;
+static tRectangle               gPrevRect, gNextRect, gLoadRect, gPlayRect, gAutoRect, gResetRect, gWaveRect, gBrowseRect;
+static int                      gDropLayer = -1;   // notes §33: what a file held over the panel would load into
+
+static bool have_host(void);
+static bool load(const char * path, bool reportFailure);
+static void on_preset_chosen(const char * path);
 
 // notes §14: the panel holds every layer's parameters by host id; a layer's are a stride apart
 static const double * layer_values(int layer) {
@@ -163,7 +174,10 @@ static void show_sections(void) {
     const tSynthLibSection * want  = gOsSections;
     uint32_t                 count = gOsSectionCount;
 
-    if (gGlobal) {
+    if (os_draw_browsing()) {   // the browser has the page's place
+        want  = gOsGlobalSections;
+        count = 0;
+    } else if (gGlobal) {
         want  = gOsGlobalSections;
         count = gOsGlobalSectionCount;
     } else if (os_is_body(v)) {
@@ -177,8 +191,9 @@ static void show_sections(void) {
         count = gOsPercSectionCount;
     }
 
-    if (want != gShownSections) {
+    if ((want != gShownSections) || (count != gShownCount)) {
         gShownSections = want;
+        gShownCount    = count;
         synthlib_panel_ui_set_sections(want, count);
     }
 }
@@ -538,6 +553,124 @@ void os_draw_step_sample(int direction) {
     }
 }
 
+// ---- the browser in the panel, and files dropped on it - osBrowse notes, notes §33 ---------------------------
+
+bool os_draw_browsing(void) {
+    return have_host() && (gHost->browsing != NULL) && gHost->browsing(gUser);
+}
+
+static void toggle_browsing(void) {
+    bool on = !os_draw_browsing();
+
+    if (!have_host() || (gHost->setBrowsing == NULL)) {
+        return;
+    }
+
+    if (on) {
+        os_browse_go(browser_start());
+        os_browse_choose(current_path());
+    } else {
+        gHost->preview(gUser, NULL);
+    }
+    gHost->setBrowsing(gUser, on);
+}
+
+static void browse_preview(const char * path) {
+    if (have_host()) {
+        gHost->preview(gUser, path);
+    }
+}
+
+static bool browse_previewing(void) {
+    return have_host() && gHost->previewing(gUser);
+}
+
+static bool browse_unreadable(void) {
+    return have_host() && gHost->previewFailed(gUser);
+}
+
+static void browse_load(const char * path) {
+    select_layer(gLayer);   // from the Global tab too
+    (void)load(path, true);
+}
+
+// A layer's tab, or the row of buttons under it; elsewhere the shown layer
+static int layer_under(tCoord at, bool tabsOnly) {
+    for (int i = 0; i < OS_LAYERS; i++) {
+        tRectangle r = gTabRect[i];
+
+        r.size.h = (MUTE_Y + MUTE_H) - TAB_Y;
+
+        if (within_rectangle(at, r)) {
+            return i;
+        }
+    }
+
+    return (!tabsOnly || ((at.y >= SAMPLE_Y) && (at.y < WAVE_Y + WAVE_H))) ? gLayer : -1;
+}
+
+static bool browse_over(tCoord at, const char * path) {
+    gDropLayer = (path != NULL) ? layer_under(at, true) : -1;   // back on the list is no drop
+    return gDropLayer >= 0;
+}
+
+static void browse_drop(tCoord at, const char * path) {
+    int layer = layer_under(at, true);
+
+    if (layer >= 0) {
+        select_layer(layer);
+        (void)load(path, true);
+    }
+}
+
+static const tOsBrowseActions kBrowse = {
+    browse_preview, browse_previewing, browse_unreadable, browse_load, browse_over, browse_drop
+};
+
+bool os_draw_drop_over(void * user, double x, double y, bool inside) {
+    (void)user;
+    gDropLayer = (inside && !synthlib_panel_ui_menu_active()) ? layer_under((tCoord){x, y}, false) : -1;
+    return gDropLayer >= 0;
+}
+
+// notes §33: one sound into the layer it lands on, several into that one and those after it; a preset or a folder opens
+bool os_draw_drop(void * user, double x, double y, const char *const * paths, int count) {
+    int         layer = layer_under((tCoord){x, y}, false);
+
+    gDropLayer = -1;
+
+    if (!have_host() || synthlib_panel_ui_menu_active()) {
+        return false;
+    }
+
+    if (preset_file(paths[0])) {
+        on_preset_chosen(paths[0]);
+        return true;
+    }
+    struct stat about;
+
+    if ((stat(paths[0], &about) == 0) && S_ISDIR(about.st_mode)) {
+        os_browse_go(paths[0]);
+
+        if (gHost->setBrowsing != NULL) {
+            gHost->setBrowsing(gUser, true);
+        }
+        return true;
+    }
+    bool        taken = false;
+
+    synthlib_undo_open(user);
+
+    for (int i = 0; (i < count) && ((layer + i) < OS_LAYERS); i++) {
+        select_layer(layer + i);
+        taken = load(paths[i], true) || taken;
+    }
+
+    select_layer(layer);
+    synthlib_undo_commit(user);
+    return taken;
+}
+
 // ---- drawing ------------------------------------------------------------------------------------------------
 
 // The text fitted to a width by cutting its end
@@ -689,6 +822,11 @@ static void draw_sample_bar(void) {
 
     set_rgb_colour((tRgb)RGB_GREY_7);
 
+    gBrowseRect = bar_rect((gGlobal || os_is_made(gValue)) ? BAR_X : x, SAMPLE_Y, BROWSE_W);
+    draw_button(mainArea, gBrowseRect, "Browse", held_colour(&gBrowseRect, os_draw_browsing() ? (tRgb)AUTO_COLOUR : (tRgb)RGB_GREY_7));
+    tooltip_at(draw_button_bounds(gBrowseRect), "Browse\nShows folders and sounds in place of the controls: click a sound to hear it, double-click it to load it, or drag it to a layer. Click again for the controls.");
+    set_rgb_colour((tRgb)RGB_GREY_7);
+
     if (gGlobal) {   // notes §21: the sample's buttons act on a layer; the Global tab shows none of them
         gPrevRect = gNextRect = gLoadRect = gResetRect = (tRectangle){{
                                                                           0.0, 0.0
@@ -698,12 +836,12 @@ static void draw_sample_bar(void) {
         };
         render_text(mainArea, (tRectangle){{MARGIN_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "Global");
         set_rgb_colour((tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{BAR_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "On the sum of every layer, after them");
+        render_text(mainArea, (tRectangle){{BAR_X + BROWSE_W + (2.0 * BAR_GAP), SAMPLE_Y + 2.0}, {0.0, 11.0}}, "On the sum of every layer, after them");
         return;
     }
     snprintf(label, sizeof(label), "Layer %d", gLayer + 1);
     render_text(mainArea, (tRectangle){{MARGIN_X, SAMPLE_Y + 2.0}, {0.0, 11.0}}, label);
-    gResetRect = bar_rect(os_is_made(gValue) ? BAR_X : x, SAMPLE_Y, PLAY_W);   // notes §29: first on a made layer's row
+    gResetRect  = bar_rect((os_is_made(gValue) ? BAR_X : x) + BROWSE_W + BAR_GAP, SAMPLE_Y, PLAY_W);  // notes §29: first on a made layer's row
     draw_button(mainArea, gResetRect, "Reset", held_colour(&gResetRect, (tRgb)RGB_GREY_7));
     tooltip_at(draw_button_bounds(gResetRect), "Reset\nPuts this layer's controls back to where they started, after asking. Its sound stays.");
 
@@ -741,7 +879,7 @@ static void draw_sample_bar(void) {
 
     if ((base == NULL) || (base[1] == '\0')) {
         set_rgb_colour((tRgb)RGB_GREY_5);
-        render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "No sample - Load Sample... one");
+        render_text(mainArea, (tRectangle){{x, SAMPLE_Y + 2.0}, {0.0, 11.0}}, "No sample - Load Sample..., Browse, or drop a sound file here");
         return;
     }
 
@@ -1057,12 +1195,43 @@ static void draw_before(void * user) {
     draw_sample_bar();
     draw_waveform();
 
+    if (os_draw_browsing()) {
+        os_browse_draw((tRectangle){{MARGIN_X - 6.0, PAGE_Y - 12.0}, {OS_CANVAS_W - (2.0 * (MARGIN_X - 6.0)), OS_CANVAS_H - PAGE_Y + 4.0}});
+    }
+
     if (!gGlobal && have_host() && (gHost->making != NULL) && gHost->making(gUser, gLayer)) {   // notes §30
         const char * text = "Rendering...";
         double       w    = get_text_width(text, 12.0, eNoCache);
 
         set_rgb_colour((tRgb)AUTO_COLOUR);
         render_text(mainArea, (tRectangle){{(OS_CANVAS_W - w) / 2.0, WAVE_Y + (WAVE_H / 2.0) - 20.0}, {0.0, 12.0}}, text);
+    }
+}
+
+static void outline(tRectangle r, tRgb colour) {
+    double x = r.coord.x, y = r.coord.y, w = r.size.w, h = r.size.h;
+
+    set_rgb_colour(colour);
+    render_line(mainArea, (tCoord){x, y}, (tCoord){x + w, y}, 2.0);
+    render_line(mainArea, (tCoord){x, y + h}, (tCoord){x + w, y + h}, 2.0);
+    render_line(mainArea, (tCoord){x, y}, (tCoord){x, y + h}, 2.0);
+    render_line(mainArea, (tCoord){x + w, y}, (tCoord){x + w, y + h}, 2.0);
+}
+
+// notes §33: where a file held over the panel would go
+static void draw_after(void * user) {
+    (void)user;
+
+    if (gDropLayer >= 0) {
+        outline(gTabRect[gDropLayer], (tRgb)DROP_COLOUR);
+
+        if ((gDropLayer == gLayer) && !gGlobal) {
+            outline(gWaveRect, (tRgb)DROP_COLOUR);
+        }
+    }
+
+    if (os_draw_browsing()) {
+        os_browse_draw_held(synthlib_panel_ui_pointed());
     }
 }
 
@@ -1226,6 +1395,16 @@ static bool value_text(void * user, uint32_t paramId, const double * values, cha
 static bool press(void * user, tCoord at) {
     (void)user;
 
+    if (within_rectangle(at, draw_button_bounds(gBrowseRect))) {
+        synthlib_button_press(&gBrowseRect);
+        return true;
+    }
+
+    if (os_draw_browsing() && (at.y > WAVE_Y + WAVE_H)) {   // the controls are not there
+        (void)os_browse_press(at);
+        return true;
+    }
+
     if (within_rectangle(at, draw_button_bounds(gPrevRect))) {
         synthlib_button_press_repeating(&gPrevRect);   // SynthLib buttonPress.h notes §4
         return true;
@@ -1327,7 +1506,12 @@ static bool press(void * user, tCoord at) {
 static bool release(void * user, const void * held, tCoord at) {
     bool ours = (held == &gPrevRect) || (held == &gNextRect) || (held == &gLoadRect) || (held == &gResetRect)
                 || (held == &gOversampleRect) || (held == &gPhaseRect) || (held == &gWaveFileRect) || (held == &gPlayRect) || (held == &gAutoRect) || (held == &gPresetPrevRect) || (held == &gPresetNextRect) || (held == &gPresetLoadRect)
-                || (held == &gGlobalRect);
+                || (held == &gGlobalRect) || (held == &gBrowseRect);
+
+    if (synthlib_button_clicked(held, &gBrowseRect, draw_button_bounds(gBrowseRect), at)) {
+        toggle_browsing();
+        return true;
+    }
 
     if (synthlib_button_clicked(held, &gPresetPrevRect, draw_button_bounds(gPresetPrevRect), at)) {
         os_draw_step_preset(-1);
@@ -1401,6 +1585,10 @@ static bool release(void * user, const void * held, tCoord at) {
 static bool key(void * user, int glfwKey, unsigned int codepoint) {
     (void)user;
 
+    if (os_draw_browsing() && os_browse_key(glfwKey, codepoint)) {
+        return true;
+    }
+
     if ((glfwKey == GLFW_KEY_RIGHT) || (glfwKey == GLFW_KEY_DOWN)) {
         os_draw_step_sample(1);
         return true;
@@ -1435,8 +1623,9 @@ static const tSynthLibPanelUi gPanelUi = {
     .help               = kOsHelp,
     .helpCount          = sizeof(kOsHelp) / sizeof(kOsHelp[0]),
     .hooks              = {
-        .drawBefore  = draw_before,  .drawHeading                                     = draw_heading,    .press    = press, .release = release, .key = key,
-        .lit         = lit,          .text                                            = value_text,
+        .drawAfter   = draw_after,
+        .drawBefore  = draw_before, .drawHeading                                      = draw_heading,    .press    = press, .release = release, .key = key,
+        .lit         = lit,         .text                                             = value_text,
         .drawControl = draw_control, .releaseControl                                  = release_control,
     },
 };
@@ -1444,6 +1633,7 @@ static const tSynthLibPanelUi gPanelUi = {
 void os_draw_init(void) {
     static tSynthLibPanelUi ui;
 
+    os_browse_set_actions(&kBrowse);
     ui              = gPanelUi;
     ui.sectionCount = gOsSectionCount; // not a constant expression in another file
     synthlib_panel_ui_init(&ui, FONT_PATH);

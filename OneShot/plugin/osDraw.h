@@ -56,11 +56,21 @@ typedef struct {
     bool (*savePreset)(void * user, const char * path, char * error, size_t errorLength);      // osPreset notes
     bool (*loadPreset)(void * user, const char * path, char * error, size_t errorLength);      // every layer; false only when unreadable
     double (*playhead)(void * user, int layer);                                                // samplerVoice notes §15: frames as played, -1 none
+    void (*preview)(void * user, const char * path);                                           // osPlugin notes §28: a file as it is; NULL stops
+    bool (*previewing)(void * user);
+    bool (*previewFailed)(void * user);
+    bool (*browsing)(void * user);                                                             // osBrowse notes §1: the browser is in the page's place
+    void (*setBrowsing)(void * user, bool on);
 } tOsSampleHost;
 
 void os_draw_init(void);                              // SynthLib's panel (synthlibPanelUi), with OneShot's part added
 int os_draw_layer(void);                              // the tab shown
 void os_draw_set_mouse(double x, double y);
+
+// osDraw notes §33: files dropped on the panel, from the system or the browser in it; tSynthLibPanel's calls
+bool os_draw_drop_over(void * user, double x, double y, bool inside);
+bool os_draw_drop(void * user, double x, double y, const char *const * paths, int count);
+bool os_draw_browsing(void);
 
 void os_draw_set_host(const tOsSampleHost * host);    // static storage
 void os_draw_set_user(void * user);

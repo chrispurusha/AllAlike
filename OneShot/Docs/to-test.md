@@ -79,3 +79,6 @@ Built but not yet checked in a host. Confirmed: delete the line. Failed: move it
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - Bypass (2026-12-22, SynthLib synthlibOnOff notes): a host's bypass button fades it out and back with no click and no note left hanging; the device switched off and on in Live comes back without a click
 - Drum strikes (12-23): a kick played soft to hard sounds struck, not turned down; no step in level between velocities; the 909's repeats differ slightly; LC Vel / HC Vel with the filter on
+
+- Dropping files (2027-01-01, issue 18): from Finder and from a host's own browser onto a tab, the waveform and the rest of the panel; several at once; a preset; in Live and REAPER on the Mac, in REAPER on Linux (file manager and Media Explorer) and on Windows, where it has never been run
+- Browse (2027-01-01): click to play, double-click, drag to a tab, scrolling and its bar, the arrow keys where the host passes them; a preview while a pattern plays, with no click on Stop or the next file
