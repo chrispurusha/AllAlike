@@ -2477,6 +2477,8 @@ static void play_event(void * inst, const tNoteEvent * e) {
         p2_note_on(inst, e->note, e->value);
     } else if (e->kind == eNoteOff) {
         p2_note_off(inst, e->note, e->value);
+    } else if (e->kind == eNoteControl) {
+        p2_set_param(inst, e->id, e->value);
     } else {
         p2_poly_pressure(inst, e->note, e->value);
     }
@@ -3481,13 +3483,13 @@ static void * p2_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
 static void p2_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tP2Plugin *)inst)->hwNotes, note, velocity, sampleOffset);
     (void)channel;
-    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOn, note, velocity, sampleOffset});
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOn, note, velocity, sampleOffset, 0u});
 }
 
 static void p2_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tP2Plugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
     (void)channel;
-    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOff, note, velocity, sampleOffset});
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOff, note, velocity, sampleOffset, 0u});
 }
 
 static void p2_host_set_param(void * inst, uint32_t id, double normalized) {
@@ -3497,10 +3499,26 @@ static void p2_host_set_param(void * inst, uint32_t id, double normalized) {
     p2_set_param(inst, id, normalized);
 }
 
+// Shared noteQueue notes §4: the performance controllers at their own frames, the rest at once
+static void p2_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    tP2Plugin * p = (tP2Plugin *)inst;
+
+    if ((count == 0u) || (id >= kP2ParamCount)) {
+        return;
+    }
+    synthlib_hardware_notes_points(&p->hwNotes, &gP2Params[id], points, count);
+
+    if ((id >= kP2ParamPitchBend) && (id <= kP2ParamSustain)) {
+        note_queue_points(&p->queue, inst, play_event, id, points, count);
+    } else {
+        p2_set_param(inst, id, points[count - 1u].value);
+    }
+}
+
 static void p2_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
     synthlib_hardware_notes_pressure(&((tP2Plugin *)inst)->hwNotes, note, pressure, sampleOffset);
     (void)channel;
-    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNotePressure, note, pressure, sampleOffset});
+    note_queue_add(&((tP2Plugin *)inst)->queue, inst, play_event, (tNoteEvent){eNotePressure, note, pressure, sampleOffset, 0u});
 }
 
 static const tSynthLibBus        gOutputs[1] = {{"Out", 2, false, true}};
@@ -3552,6 +3570,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .noteOff       = p2_host_note_off,
         .polyPressure  = p2_host_poly_pressure,
         .setParam      = p2_host_set_param,
+        .paramPoints   = p2_host_param_points,
         .getParam      = p2_get_param,
         .midiMapping   = p2_midi_mapping,
         .getState      = p2_get_state,

@@ -630,7 +630,7 @@ void sn2_voices_release_all(tSn2Voices * v, const tSn2Sound * sound) {
     memset(v->pedalled, 0, sizeof(v->pedalled));
 
     for (uint32_t i = 0; i < SN2_MAX_VOICES; i++) {
-        if (v->voice[i].active) {
+        if (v->voice[i].active && v->voice[i].gate) {
             let_go(sound, &v->voice[i]);
         }
     }

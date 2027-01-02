@@ -58,8 +58,12 @@
 #define MA_LINK_REPEATS       (40)           // notes §14 - polls (200 ms) the link is asked for after a change...
 #define MA_LINK_EVERY         (10)           // ...on every tenth (50 ms), so one lands after both slots have the new patch
 #define MA_LINK_AFTER_RATE    MA_LINK_REPEATS
+#define MA_FADE_SECONDS       (0.01)         // notes §20 - from the effect to the dry sound, and back
+#define MA_FADE_WAIT_POLLS    (12)           // ...as long as the worker waits for the audio thread to get there
+#define MA_DRY_SECONDS        (0.23)         // ...and then, of the audio, for the engine to take the new patch and its dials to glide there
+#define MA_DRY_WAITING        (-1)           // dryHold: the patch is not rebuilt yet
 
-static const uint8_t gProcessorUid[16]  = {0x28, 0x57, 0x73, 0x81, 0xCC, 0x0B, 0x44, 0x49, 0xB4, 0x87, 0xD2, 0xF3, 0x1A, 0x79, 0xCA, 0x9D};
+static const uint8_t gProcessorUid[16] = {0x28, 0x57, 0x73, 0x81, 0xCC, 0x0B, 0x44, 0x49, 0xB4, 0x87, 0xD2, 0xF3, 0x1A, 0x79, 0xCA, 0x9D};
 static const uint8_t gControllerUid[16] = {0x94, 0x64, 0x07, 0x81, 0x4B, 0x91, 0x4A, 0x50, 0xB8, 0x7D, 0x8C, 0xDC, 0xB0, 0x46, 0x59, 0x42};
 
 #ifndef MA_ECONOMY_DEFAULT      // the MPC build: the host's rate, a third of the work (AllAlike do-mpc)
@@ -236,9 +240,14 @@ typedef struct {
     uint32_t write;
 } tDelay;
 
-static float delay_step(tDelay * d, float x, uint32_t frames) {
+static float delay_tap(const tDelay * d, uint32_t frames) {
+    return d->ring[(d->write + MA_DELAY_MAX - frames) % MA_DELAY_MAX];
+}
+
+// `frames` fading in over `was`: the latency moves with the engine's rate (notes §20)
+static float delay_step(tDelay * d, float x, uint32_t frames, uint32_t was, float moved) {
     d->ring[d->write] = x;
-    float y = d->ring[(d->write + MA_DELAY_MAX - frames) % MA_DELAY_MAX];
+    float y = (frames == was) ? delay_tap(d, frames) : ((moved * delay_tap(d, frames)) + ((1.0f - moved) * delay_tap(d, was)));
 
     d->write          = (d->write + 1u) % MA_DELAY_MAX;
     return y;
@@ -247,18 +256,25 @@ static float delay_step(tDelay * d, float x, uint32_t frames) {
 typedef struct {
     g2am_engine *    engine;
     _Atomic double   value[kParamCount];
-    _Atomic uint32_t dirty;            // a bit per parameter
-    _Atomic uint32_t latency;          // the engine's, at the current rate
-    tDelay           dryL, dryR, side; // audio thread only
-    double           aa[5];            // notes §18 - the anti-alias low-pass, b0 b1 b2 a1 a2; set in prepare
-    double           aaState[2][2];    // audio thread only, a side each
-    atomic_bool      stirred;          // notes §19 - a control moved
-    uint32_t         quiet;            // frames of silence out; audio thread only
+    _Atomic uint32_t dirty;                 // a bit per parameter
+    _Atomic uint32_t latency;               // the engine's, at the current rate
+    tDelay           dryL, dryR, side;      // audio thread only
+    double           aa[5];                 // notes §18 - the anti-alias low-pass, b0 b1 b2 a1 a2; set in prepare
+    double           aaState[2][2];         // audio thread only, a side each
+    atomic_bool      stirred;               // notes §19 - a control moved
+    atomic_int       dryHold;               // notes §20 - frames of the dry sound left, MA_DRY_WAITING, or 0 the effect
+    double           rate;                  // the host's
+    atomic_bool      isDry;                 // the audio thread has faded to the dry sound
+    float            wetShare;              // audio thread only
+    float            wetStep;
+    uint32_t         dryDelay, dryDelayWas; // audio thread only
+    float            dryMoved;
+    uint32_t         quiet;                 // frames of silence out; audio thread only
     uint32_t         quietNeeded;
-    int              built;            // the effect the patch holds; apply thread only
+    int              built;                 // the effect the patch holds; apply thread only
     int              builtMonoChorus;
-    int              linkPending;      // links still to make; apply thread only
-    pthread_mutex_t  lock;             // the engine's control calls
+    int              linkPending;           // links still to make; apply thread only
+    pthread_mutex_t  lock;                  // the engine's control calls
     pthread_t        applyThread;
     bool             applyRunning;
     atomic_bool      applyStop;
@@ -396,12 +412,51 @@ static bool update_latency(tModAlike * m) {
     return atomic_exchange(&m->latency, latency) != latency;
 }
 
+// notes §20 - what rebuilds the patch or clears its state, so would click
+static bool rebuilds(tModAlike * m, uint32_t bits) {
+    int effect = effect_of(m);
+
+    return (effect != m->built) || ((sides(m, effect) == 1) != m->builtMonoChorus) || ((bits & ((1u << kEconomy) | (1u << kFixedPoint))) != 0u);
+}
+
+// False if nothing is playing, so there is nothing to fade
+static bool fade_to_dry(tModAlike * m) {
+    atomic_store(&m->isDry, false);
+    atomic_store(&m->dryHold, MA_DRY_WAITING);
+
+    for (int i = 0; i < MA_FADE_WAIT_POLLS; i++) {
+        if (atomic_load(&m->isDry)) {
+            return true;
+        }
+        usleep(MA_APPLY_POLL_US);
+    }
+
+    return atomic_load(&m->isDry);
+}
+
+// AUDIO thread. The hold is counted in audio, so an export faster than real time has no more of it
+static bool dry_wanted(tModAlike * m, uint32_t frames) {
+    int hold = atomic_load(&m->dryHold);
+
+    if (hold > 0) {
+        (void)atomic_compare_exchange_strong(&m->dryHold, &hold, (hold > (int)frames) ? (hold - (int)frames) : 0);
+    }
+    return hold != 0;
+}
+
 static void apply_pending(tModAlike * m) {
     uint32_t bits           = atomic_exchange(&m->dirty, 0u);
     bool     latencyChanged = false;
+    bool     held           = false;
+    bool     rebuilding     = false;
 
     if ((bits == 0u) && (m->linkPending == 0)) {
         return;
+    }
+
+    if ((bits != 0u) && rebuilds(m, bits)) {
+        rebuilding = true;
+        held       = fade_to_dry(m);
     }
     pthread_mutex_lock(&m->lock);
 
@@ -451,6 +506,10 @@ static void apply_pending(tModAlike * m) {
     } else {
         m->linkPending = 0;
     }
+
+    if (rebuilding) {
+        atomic_store(&m->dryHold, held ? (int)(MA_DRY_SECONDS * m->rate) : 0);
+    }
     pthread_mutex_unlock(&m->lock);
 
     if (latencyChanged) {
@@ -487,7 +546,7 @@ static void * ma_create(const tSynthLibPluginDesc * desc) {
     synthlib_panel_ui_prefs_init("ModAlike");   // the dial mode, before the panel opens
 #endif
 
-    m->engine = g2am_create(&config);
+    m->engine       = g2am_create(&config);
 
     if (m->engine == NULL) {   // notes §6 - at most 32 engines in one host process
         free(m);
@@ -505,6 +564,9 @@ static void * ma_create(const tSynthLibPluginDesc * desc) {
     g2am_commit(m->engine);
     apply_output_stage(m);   // the library's default is on; ModAlike's is off
     set_anti_alias(m, MA_START_RATE);
+    m->wetShare     = 1.0f;
+    m->wetStep      = (float)(1.0 / (MA_FADE_SECONDS * MA_START_RATE));
+    m->rate         = MA_START_RATE;
     atomic_store(&m->latency, (uint32_t)g2am_latency(m->engine));
     pthread_mutex_unlock(&m->lock);
 
@@ -531,11 +593,17 @@ static void ma_prepare(void * inst, const tSynthLibSetup * setup) {
     pthread_mutex_lock(&m->lock);
     g2am_prepare(m->engine, setup->sampleRate, (int)((setup->maxFrames > 0) ? setup->maxFrames : MA_START_FRAMES));
     set_anti_alias(m, setup->sampleRate);
+    m->wetStep     = (float)(1.0 / (MA_FADE_SECONDS * setup->sampleRate));
+    m->rate        = setup->sampleRate;
+    m->wetShare    = 1.0f;
+    atomic_store(&m->dryHold, 0);
     uint32_t    latency = (uint32_t)g2am_latency(m->engine);
 
     m->linkPending = MA_LINK_REPEATS;             // a restarted engine starts its LFOs again
     m->quiet       = 0u;
     m->quietNeeded = (uint32_t)setup->sampleRate; // notes §19
+    m->dryDelay    = m->dryDelayWas = latency;
+    m->dryMoved    = 1.0f;
     pthread_mutex_unlock(&m->lock);
 
     if (atomic_exchange(&m->latency, latency) != latency) {
@@ -558,7 +626,6 @@ static uint32_t ma_latency(void * inst) {
 static void process_chunk(tModAlike * m, const float * inL, const float * inR, float * outL, float * outR, uint32_t frames) {
     float         mid[MA_CHUNK], side[MA_CHUNK], wetL[MA_CHUNK], wetR[MA_CHUNK];
     bool          midSide = (list_of(m, kStereo, eStereoCount) == eStereoMidSide);
-    uint32_t      latency = atomic_load(&m->latency);
     const float * jack[2] = {inL, inR};
     float *       wet[2]  = {wetL, wetR};
 
@@ -589,22 +656,36 @@ static void process_chunk(tModAlike * m, const float * inL, const float * inR, f
     double        db    = gParams[kOutput].plainMin + (atomic_load(&m->value[kOutput]) * (gParams[kOutput].plainMax - gParams[kOutput].plainMin));
     float         level = (float)pow(10.0, db / 20.0);
     float         mix   = (float)atomic_load(&m->value[kMix]);
+    bool          toDry = dry_wanted(m, frames);
+
+    if ((m->dryMoved >= 1.0f) && (atomic_load(&m->latency) != m->dryDelay)) {
+        m->dryDelayWas = m->dryDelay;
+        m->dryDelay    = atomic_load(&m->latency);
+        m->dryMoved    = 0.0f;
+    }
 
     for (uint32_t i = 0; i < frames; i++) {
         float l     = (float)MA_MAKEUP * wetL[i];
         float r     = (float)MA_MAKEUP * wetR[i];
-        float dryL  = delay_step(&m->dryL, (inL != NULL) ? inL[i] : 0.0f, latency);
-        float dryR  = delay_step(&m->dryR, (inR != NULL) ? inR[i] : 0.0f, latency);
-        float sideD = delay_step(&m->side, ((inL != NULL) && midSide) ? side[i] : 0.0f, latency);
+        float dryL  = delay_step(&m->dryL, (inL != NULL) ? inL[i] : 0.0f, m->dryDelay, m->dryDelayWas, m->dryMoved);
+        float dryR  = delay_step(&m->dryR, (inR != NULL) ? inR[i] : 0.0f, m->dryDelay, m->dryDelayWas, m->dryMoved);
+        float sideD = delay_step(&m->side, ((inL != NULL) && midSide) ? side[i] : 0.0f, m->dryDelay, m->dryDelayWas, m->dryMoved);
 
-        l      += sideD;    // zero unless Mid/Side
-        r      -= sideD;
-        outL[i] = level * ((mix * l) + ((1.0f - mix) * dryL));
+        m->dryMoved = fminf(1.0f, m->dryMoved + m->wetStep);
+        l          += sideD; // zero unless Mid/Side
+        r          -= sideD;
+
+        m->wetShare = toDry ? fmaxf(0.0f, m->wetShare - m->wetStep) : fminf(1.0f, m->wetShare + m->wetStep);   // notes §20
+        float share = mix * m->wetShare;
+
+        outL[i]     = level * ((share * l) + ((1.0f - share) * dryL));
 
         if (outR != NULL) {
-            outR[i] = level * ((mix * r) + ((1.0f - mix) * dryR));
+            outR[i] = level * ((share * r) + ((1.0f - share) * dryR));
         }
     }
+
+    atomic_store(&m->isDry, toDry && (m->wetShare <= 0.0f));
 }
 
 // notes §19 - nothing in, nothing left to come out, and no control moved for a second: only the LFOs go on

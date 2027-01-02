@@ -130,7 +130,7 @@ The tail renders beside the new sound at the engine rate, mixed in before the ou
 3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
-A second change while a tail still plays replaces it. Each tail voice keeps the morphed sound it had.
+A second change while a tail still plays replaces it. The replaced tail's next 240 engine frames are rendered there and then, fading, and played under the new sound (2027-01-02): cut dead it ticked. Each tail voice keeps the morphed sound it had.
 
 ## 21. The MPC build (2026-12-08)
 

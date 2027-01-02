@@ -3582,6 +3582,8 @@ static void play_event(void * inst, const tNoteEvent * e) {
         vy_note_on(inst, e->note, e->value);
     } else if (e->kind == eNoteOff) {
         vy_note_off(inst, e->note, e->value);
+    } else if (e->kind == eNoteControl) {
+        vy_set_param(inst, e->id, e->value);
     } else {
         vy_poly_pressure(inst, e->note, e->value);
     }
@@ -4513,13 +4515,13 @@ static void * vy_create_view(const tSynthLibPluginDesc * desc, void * inst, doub
 static void vy_host_note_on(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tVyPlugin *)inst)->hwNotes, note, velocity, sampleOffset);
     (void)channel;
-    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOn, note, velocity, sampleOffset});
+    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOn, note, velocity, sampleOffset, 0u});
 }
 
 static void vy_host_note_off(void * inst, uint8_t channel, uint8_t note, float velocity, uint32_t sampleOffset) {
     synthlib_hardware_notes_key(&((tVyPlugin *)inst)->hwNotes, note, 0.0f, sampleOffset);
     (void)channel;
-    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOff, note, velocity, sampleOffset});
+    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNoteOff, note, velocity, sampleOffset, 0u});
 }
 
 static void vy_host_set_param(void * inst, uint32_t id, double normalized) {
@@ -4529,10 +4531,26 @@ static void vy_host_set_param(void * inst, uint32_t id, double normalized) {
     vy_set_param(inst, id, normalized);
 }
 
+// Shared noteQueue notes §4: the performance controllers at their own frames, the rest at once
+static void vy_host_param_points(void * inst, uint32_t id, const tSynthLibParamPoint * points, uint32_t count) {
+    tVyPlugin * p = (tVyPlugin *)inst;
+
+    if ((count == 0u) || (id >= kVyParamCount)) {
+        return;
+    }
+    synthlib_hardware_notes_points(&p->hwNotes, &gVyParams[id], points, count);
+
+    if ((id >= kVyParamPitchBend) && (id <= kVyParamSustain)) {
+        note_queue_points(&p->queue, inst, play_event, id, points, count);
+    } else {
+        vy_set_param(inst, id, points[count - 1u].value);
+    }
+}
+
 static void vy_host_poly_pressure(void * inst, uint8_t channel, uint8_t note, float pressure, uint32_t sampleOffset) {
     synthlib_hardware_notes_pressure(&((tVyPlugin *)inst)->hwNotes, note, pressure, sampleOffset);
     (void)channel;
-    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNotePressure, note, pressure, sampleOffset});
+    note_queue_add(&((tVyPlugin *)inst)->queue, inst, play_event, (tNoteEvent){eNotePressure, note, pressure, sampleOffset, 0u});
 }
 
 static const tSynthLibBus gOutputs[1] = {{"Out", 2, false, true}};
@@ -4598,6 +4616,7 @@ static const tSynthLibPluginDesc gDescriptor = {
         .noteOff       = vy_host_note_off,
         .polyPressure  = vy_host_poly_pressure,
         .setParam      = vy_host_set_param,
+        .paramPoints   = vy_host_param_points,
         .getParam      = vy_get_param,
         .midiMapping   = vy_midi_mapping,
         .getState      = vy_get_state,

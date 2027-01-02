@@ -279,6 +279,10 @@ Two parts no drawing has hold nodes still while every junction on them sleeps: O
 capacitor (in both circuits) and from the pair's diode node to -15 V. Without them the sleeping junctions woke and
 slept each round, up to 120 iterations a sample.
 
+Against the same solve at 768 kHz (2027-01-02, without noise, a 4.3 V and a 14 V trig): C143, C139 and C138 peak within
+1 mV, and the slams land within 0.2 ms. Its diodes do not overshoot after a trigger's edge as the 909 clap's did; the
+one sample's restart is enough here.
+
 `tr808c_decay()` scales R368 and R371, C144's slow discharge, but the clap has no Decay extra yet, nor has the rim
 shot (whose R316 it would scale).
 
@@ -311,7 +315,8 @@ CB Tune is an addition to the board: it moves each oscillator by a ratio (x0.5 a
 capacitors by the inverse of the two ratios' geometric mean, so the band-pass moves with them (`tr808c_cb_tune()`). The
 level rises 2 dB from Tune 0 to 255 (C76 and R117's 330 Hz high-pass stays).
 
-A hit falls to -20 dB at 93 ms and to -40 dB at 243 ms. Levels: CB_OUT 0.1377 (§5). The accent adds 6.7 dB. A soft hit
+A hit falls to -20 dB at 93 ms and to -40 dB at 243 ms. An accent lengthens it: to -60 dB of its peak in 390 ms from a
+plain step, 410 at 6 V, 440 at 8 V, 460 at 14 V (2027-01-02). Levels: CB_OUT 0.1377 (§5). The accent adds 6.7 dB. A soft hit
 keeps 0.56 + 0.44 gate/4 of a normal step's level, so it plays a 0.2 V gate at 57 %, which a real IC2a would not fire
 (§3).
 

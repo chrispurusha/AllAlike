@@ -91,7 +91,6 @@ One line per item. The Z1 is the reference; captures go under the shared capture
 - Hardware link on Windows (macOS sends the sound to the edit buffer and reads the programs back, 2026-12-20)
 
 ## Product
-- MPC build (`do-mpc`) if wanted
 - Windows: builds (2026-12-16), not yet run in a host
 - Consistency with the other Alikes (2026-12-21): the HARDWARE section has no CC In (Pulse2Alike, VoyAlike, Sn2Alike, Nl3Alike and TiAlike take the instrument's CCs into the panel with it); add one - the Z1's panel edits go out as parameter-change messages, not CCs: port ProphAlike's (its hardware notes §5)
 - Amp key tracking under the portamento: does it glide as the filters' does (z1Voices notes §23b)?

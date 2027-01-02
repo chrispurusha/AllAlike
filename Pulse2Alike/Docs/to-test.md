@@ -96,3 +96,4 @@ Built, not yet checked against the instrument or in a host. Confirmed → delete
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. Store and Utility from the Selection dial, Shift, the class filter, the Global and Sound lists
 - Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).
+- Bend and wheel move inside a buffer (2027-01-02, Shared noteQueue notes §4): a fast bend at a 1024 buffer is smooth, in a host

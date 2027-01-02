@@ -63,3 +63,4 @@ Finished work not yet checked against the instrument.
 - PANEL tab (2026-12-22, `../Docs/panel-layout.md`): every control was pressed and turned offline and the menus looked at; not yet in a real host. The menus and EDIT buttons against the other tabs, by ear
 - Key to Pitch (2026-12-23): PITCH page and the front panel's oscillator menus; programs that store less than 127 now play other pitches away from middle C
 - Live's Stop ends the arpeggio, Latch or Hold on (2027-01-01).
+- Sound changes while notes sound (2027-01-02, sn2Plugin notes §18): no tick when a tail is cut short, and a pad left ringing by Prev/Next ends without one

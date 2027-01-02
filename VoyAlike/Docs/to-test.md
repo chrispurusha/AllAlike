@@ -10,3 +10,4 @@ Built, not yet checked against the instrument.
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
 - OSC > SYNC / FM (2026-12-22): 1-2 Sync cleaner at the top of the keyboard and with osc 2 swept high; the two switches follow the preset
 - The PANEL tab (2026-12-22, vyFrontPanel notes): in a host - every knob, rocker and selector, the EDIT and MASTER pages, the touch surface by hand, the mixer switches bringing their levels back; with CC In On, the Voyager's octave switches and 3 KB Cont. moved before its Frequency knobs (vyVoyager notes §18)
+- Bend and wheel move inside a buffer (2027-01-02, Shared noteQueue notes §4): a fast bend at a 1024 buffer is smooth, in a host

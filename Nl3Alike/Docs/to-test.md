@@ -95,3 +95,5 @@ Finished work not yet checked against the instrument or in a host.
 - KB Hold with the arpeggiator: a new chord replaces the held one, Run off leaves the chord; the pedal adds keys. In Live.
 - The mod wheel turned slowly over a cutoff morph: no steps (nl3Plugin notes §18).
 - Live's Stop ends the arpeggio.
+- Sound changes while notes sound (2027-01-02, nl3Plugin notes §20): no tick when a tail is cut short
+- Modulation no longer depends on the host's buffer size (2027-01-02, nl3Voices notes §4a): arpeggios, fast LFOs and envelopes sound alike at any buffer, and live as exported

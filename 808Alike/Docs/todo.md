@@ -7,9 +7,7 @@
 - Factory kits and patterns of our own (the preset lists are built, empty)
 - Cost: live, a busy pattern takes about 29 % of a core at 96 kHz internal; with Sample Sets (built 2026-12-21) 3 %. Other levers: the metal voices' parts at a lower rate, a cheaper solve of the swing VCAs
 - Hear every voice against a real TR-808 if one is to hand
-- Clap: check for the trapezoidal rule's diode overshoot after a trigger edge (2026-12-21: the 909 clap's C59 charged to 8.2 V in place of 6.5 V until it ran 3 samples of backward Euler after each edge, `909Alike/Docs/code-notes/tr909RimClap.md`); compare a 768 kHz solve
 - Help (owner 2026-12-21): Help > The Panel is built; a fuller user's guide (presets, the sequencer, outputs) with one layout across the four x0x plug-ins
-- The CB v127 hit measured shorter to -60 dB than v100 (390 against 747 ms): check the cowbell's accent path
 - Tune extras (varispeed): the shared noise is held for a faster voice's extra samples (x8Engine.md §6); hear whether the snare's and hats' noise changes colour at +12 st
 - Decay x4 on the low tom: 3.7 times as long (0.41 to 1.50 s) and louder than its length explains (rms over 4 s 0.037 to 0.256): the T's higher Q; decide whether to trim
 - The circuit has Decay for the rim shot and clap too (tr808c_decay): add them as extras if wanted

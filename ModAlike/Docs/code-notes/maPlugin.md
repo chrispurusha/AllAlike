@@ -53,3 +53,10 @@
     on through exactly the steps they would have taken, so what follows a rest is what it would have been
     (the library's `test_idle`: no difference at all). The first block with sound in it is rendered whole, so waking takes no time.
     `g2am_idle()` refuses while a change is on its way, and the block is then rendered.
+20. **No click at a switch (2027-01-02).** Effect, Chorus Input, Engine Rate and Maths rebuild the patch or clear its
+    state, which clicked. The apply thread now asks for the dry sound first, waits for the audio thread to have faded to
+    it over 10 ms (if nothing is playing within 60 ms there is nothing to fade, and no dry sound later), makes the change,
+    and gives the effect back after 230 ms of audio, once both slots have the new patch, the LFO link has landed and the
+    dials have finished their 125 ms glide (the Chorus's was heard as a chirp). The hold is counted in audio
+    (`dry_wanted()`), so an export, faster than real time, has no more of it. The dry paths' own delay
+    follows the latency, so at a change of Engine Rate its old and new positions are faded into each other.

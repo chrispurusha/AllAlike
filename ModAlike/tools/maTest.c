@@ -150,11 +150,12 @@ static void set(void * inst, int id, double normalized) {
     sDesc->cb.setParam(inst, (uint32_t)id, normalized);
 }
 
-// The apply thread commits a change within 5 ms; keep rendering, with pauses, as a host keeps calling
+// The apply thread commits a change within 5 ms, then a rebuilt patch waits behind the dry sound (maPlugin notes §20);
+// keep rendering, with pauses, as a host keeps calling
 static void settle(void * inst) {
     struct timespec ts = {0, 15 * 1000 * 1000};
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 8; i++) {
         tTake t = run(inst, 0.05, 2);
 
         drop(&t);

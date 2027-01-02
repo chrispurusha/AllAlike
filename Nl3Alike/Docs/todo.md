@@ -10,7 +10,6 @@
   manual's order)
 - Replace the placeholder engine section by section: oscillators, envelopes, LFOs, then FM, sync, morph
 - Filter: Classic BUILT 11-14 (filter notes §13; its resonant peak ~6 dB high at Resonance 100); Early lead (Classic, Freq 13) still 18 dB dull from h3 up - its filter envelope / key track lift, not the filter; Distorted LP 12/24; the multi modes (LP/HP 6, BP 12/24, BR done, notes §9-14)
-- The host's block size changes the modulation's steps (they follow the block): a few programs with fast modulation differ by some dB in one octave band between blocks of 17, 64 and 512 (found 2026-12-23, older than that); step on a fixed grid of the voices' own
 - Filter, FLOAT arithmetic: the 6 dB modes and band-reject part from FIXED at cutoff 127 with a near-full-scale input, where the stage saturates chaotically - check by ear whether it matters, else find the step
   (HP-LP series/parallel, LP-BP, BP-BP, Multi Peak, Multi Notch) with the second cutoff
 - Filter: check against the instrument on the rig (QU-24 9/10) - responses and self-oscillation level
@@ -22,7 +21,6 @@
 - Remove Q Normalise (Sn2Alike's; does nothing now); replace the Dist dial's placeholder saturator with the
   Distortion the instrument has (Flt Dist, and the Distorted LP modes)
 - The MIDI link: knobs (11-16) and switches and Filter Type (11-20) go as CCs (plugin notes §14) - check by ear on the instrument that a sounding note follows a switch change
-- Panel: the pages for the Nord Lead 3's sections
 - `Docs/code-notes/` came across from Sn2Alike with the code: rewrite each as its file changes
 - Octave Shift with Filter Keyboard Track on: check the track follows the shifted note (voices notes §33, assumed)
 - Rank against the reference (11-21; the blame tool now averages wheel 0/64/127 and scores envelope and waveform too; lower is closer): 1:43 Icisematta 31 and 1:46 Arp 29 (both arpeggios: the arpeggiator is BUILT 11-21, arp notes - re-rank them), 1:35 Tonewheel 13 (chord voices at free phases; envelope 4-7 dB off), 1:20/1:23 Hard Wind 12, 1:32 TB Bass 12, 1:29 Angeles 10, 1:40 VoiceSound 11, 1:28 DXexpress 5, 1:37 IonoSPHERE 6.5, 1:5 Mod Wheel Sweep 5.7 (14 at wheel 0, under 2 at 64 and 127)
@@ -57,4 +55,3 @@
 - Osc Mod: all six types BUILT and checked against the instrument 11-22 (FM/DFM within 0.7 dB at 64-127 once the modulated increment wraps, osc notes §17; DIST and RM within 0.6 dB; DM within 0.8 dB off unison). Still: fixed-point forms of DM/DIST/RM (§18) for Maths FIXED, and a check against the hardware
 - Arpeggiator BUILT 11-21 (arp notes): still open - with Chord Memory and Unison; nl3render does not run it
 - Compare the oscillators sample by sample before fitting: fix the start phase and fold each on the master's phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)
-- Tails: a tail still ringing when another change of sound replaces it is cut, a tick; fade its last 5 ms out under the new sound, as ProphAlike's `tail_drop()` does (2026-12-22). Its let-go should also skip notes already released

@@ -52,3 +52,4 @@ Built but not yet checked in a host or against the instrument. Confirmed: delete
 - UltraAlike presets with Non-Transpose voices (2026-12-22): drum and noise layers now play one pitch across their keys - about 7 % of voices had been following the keyboard
 - UltraAlike's cords (2026-12-22): MIDI A..D knobs from the host, velocity to LFO 2's rate, sample start by velocity, key and velocity crossfades
 - The panel on cards (2026-12-22, `../Docs/panel-layout.md`): every page in a host - nothing cut off at the edge or the bottom, dials and lists land where they are drawn
+- Velocity and key crossfades: a velocity sweep through a crossfaded preset against the E5000 (the fades are read from the bank, SynthLib emuBank notes §14)

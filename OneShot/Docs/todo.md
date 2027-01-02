@@ -5,7 +5,6 @@ One line per item.
 ## Next
 - Same Note: Stack / Piano (CT 2026-11-17, for the sustain pedal; as UltraAlike's, same name and help text): with Voices Poly, Piano cuts a note's own last hit when the same note comes again, other notes still overlap; default Stack (today's Poly)
 - Wave display: a view-only zoom on its own button - the display scaled to fill the view whatever Normalise is, the sound unchanged (Normalise itself BUILT 11-16 and the display follows it, samplerSample notes §7)
-- Level meter in the space right of Trim and Curve: peak hold as well as the running level
 - Pitch automation: a sounding note follows Tune/Fine (live resampler for that note; stretched notes cannot without a rebuild) - osPlugin notes §11
 - Category browser, beside Browse: Prev/Next within a category (Snare, Closed HH, Open HH...), search, library filter, favourites - from an index of sample folders built from file and folder names, read by the plug-in (a plain file it does not write)
 - OGG Vorbis (159 files in Lilac Glare alone): a decoder, e.g. stb_vorbis (public domain)

@@ -44,6 +44,25 @@ typedef enum {
 
 // notes §6: how the two filters are put together
 typedef struct {
+    int    type;
+    double d;                     // Amount / 128, 127 as 1
+    double drive, cubic;          // DIST
+    double dmIncrement;           // DM: the hidden sine's increment
+} tNl3OscMod;
+
+// voices notes §4a: what moves a voice, worked out once a step of the grid and held through it, whatever the blocks
+typedef struct {
+    double           width[NL3_OSCS], stretch[NL3_OSCS], oscLevel[NL3_OSCS], syncInc[NL3_OSCS];
+    tSynthLibWord    incrementWord[NL3_OSCS], syncWord[NL3_OSCS];
+    double           level, noiseMix, fmDepth, filtDepth, lfoAmp, lfoPan;
+    tNl3OscMod       oscMod;
+    tNl3FilterMode   fmode;
+    bool             multiOn;
+    double           cut1, cut2, res;
+    tNl3FilterCoeffs coeffs;
+} tNl3Controls;
+
+typedef struct {
     bool             active;
     bool             gate;
     uint8_t          note;
@@ -88,6 +107,8 @@ typedef struct {
     uint32_t         snState[2], snCount[2];                 // osc notes §22: synched noise's generator and sub-step count
     double           snPhase[2], snAvg[2], snOut[2];
     tSynthLibDeclick click[NL3_OSCS];                        // voices notes §56: Osc Reset's jumps
+    tNl3Controls     ctl;
+    bool             fresh;                                  // voices notes §4a: a new note has no controls yet
 } tNl3Voice;
 
 #define NL3_LFOS    (2)
@@ -263,6 +284,7 @@ typedef struct {
     tSynthLibSmooth cutoff, resonance;
     uint32_t        limit;    // 1..NL3_MAX_VOICES (design §1: the instance's voice limit)
     double          rate;
+    uint32_t        stepLeft; // voices notes §4a: frames left of the grid's step
     uint64_t        clock;
     int             lastNote;     // notes §12: -1 before the first
     bool            keyDown[128]; // voices notes §54: the keys down, the pedal's included, and when each was pressed

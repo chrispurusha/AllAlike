@@ -38,7 +38,6 @@ Against the instrument:
 - "Pass to effects" (an audio input straight into a program's effects): its place in the program is not found; an input through an open filter does nearly the same
 - Output clip: placed last; whether the voice sum saturates at the same point before the effects is not known
 - Peaks: one note reaches about twice our peak on the instrument's model at the same rms (A001 0.46 against 0.21): the attack or a phase
-- Level meters at stages, as G2Alike's: voices, filter, effects, output; then the same on the other Alikes
 - Master Volume's law on the instrument, and where it sits: built as plain dial/127 after the ceiling
 - Volume 127 with Distortion on: the instrument is 2.5 dB up on 84, here level
 - Crest factor: the instrument's chords peak about 1.7x ours at the same rms, so it reaches the ceiling sooner
@@ -53,5 +52,3 @@ Against the instrument:
 - Free LFO restart: whether it restarts under held notes too, and S+H's start
 
 - Square Basics (A16) held: 19 dB less above 8 kHz than the reference (-100 against -81 dB re peak) - the oscillator's top end or the filter
-- Aftertouch (11-16): no pressure parameter yet - the Supernova takes it as a modulation source; add it with the routes, poly pressure included (Nl3Alike/TiAlike/Pulse2Alike take it since 11-16)
-- Tails: a tail still ringing when another change of sound replaces it is cut, a tick; fade its last 5 ms out under the new sound, as ProphAlike's `tail_drop()` does (2026-12-22). Its let-go should also skip notes already released

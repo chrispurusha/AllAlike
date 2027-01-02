@@ -8,7 +8,8 @@ Built; tried in Ableton Live (owner, 2026-11-22), these not yet checked one by o
 - A saved project reopens with its effect and settings, Stereo, Offset, Chorus Input and Mix included
 - Wide at 90 and 180 degrees on headphones; Mid/Side keeps a wide mix's image; Mix 50% has no comb filtering (the dry path lines up)
 - Changing LFO Offset jumps the sweep (expected): check it is not a loud click
-- Engine Rate switched while playing: a moment's silence, then no latency; Ableton re-aligns the track
+- Switching effects, Chorus Input, Rate and Maths while playing (2027-01-02): a fifth of a second of the dry sound, no click
+- Engine Rate switched while playing: no silence, then no latency; Ableton re-aligns the track
 - Maths Fixed against Float on a long Flanger feedback tail; Stage On on bright material
 - The latency (31 samples) is compensated: a dry and a processed track stay aligned
 - Each effect against the instrument itself, same settings, through its inputs (the engine's modules are Confirmed; the plug-in's

@@ -168,7 +168,6 @@ and separate notes: median 2.34, a tenth above 5.5 (250 presets). What is left, 
 
 ## Later
 - Pressure MPE: each note's own Breath (CC2) too, so an Osmose sends key depth as pressure and aftertouch as CC2 and each drives its own matrix source per note (15 more hidden parameters, as the pressure and bend ones; tiPlugin notes §20). First check the MPE mode itself with the Osmose in Ableton
-- Effects (next to last), then the arpeggiator (last, if at all) - design §4
 - A Virus TI over USB (design §6): the instrument follows the instance's sound, a Single read back from it, and the instrument as a second reference through the audio interface
 
 ## Infrastructure
@@ -191,7 +190,6 @@ and separate notes: median 2.34, a tenth above 5.5 (250 presets). What is left, 
 - Ordinary oscillators outside Split read 0.4-0.5 dB hotter than the instrument at C4 (0.15 dB at C2, 1 dB at 3.6 kHz); the input and Split are right (2026-12-22)
 - Panel: not offered: soft knobs
 - Wave and wavetable images above their top partial (a stored cycle's mirror images, near -65 dB)
-- Oscillators at the very top: about 6 dB down at note 108 on every model - NOT REPRODUCED 2026-11-08: saw, pulse, wave 10 and sine at notes 60/96/102/108 (48 kHz, open filter, Osc 1 alone) match the reference in level within 0.2 dB; delete unless it shows again under other settings
 - Stored waves alias near -50 dB, by note range; ours are cleaner. Saw and pulse are 6 dB cleaner than PolyBLEP
 - Analog filter modes at high resonance; Osc 3 sine (blamed in real patches)
 - Anti-alias On should keep the instrument's top-octave roll-off without its aliases (tiOsc notes §9: harmonics 8-10 at C7 4-8 dB down on the instrument, not in the band-limited saw); also Anti-alias Off for the wavetable models and the HyperSaw

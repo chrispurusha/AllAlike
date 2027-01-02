@@ -12,7 +12,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - UltraAlike (needs the E5000): the filters and effects built 2026-12-22 compared with the instrument
 - Sn2Alike: Performances
 - Nl3Alike: glide in plain Poly - confirm on the instrument
-- Level meters on the pages: not started
 - Transition assist (owner 2026-12-22): help building the last bars of a 16-bar phrase - kick and bass cuts, filter and echo throws, risers, a drop back on the one - after the way the owner's reference albums do it
 
 ## 64-bit audio (owner, 2026-12-31)
@@ -27,7 +26,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Distribution
 
-- MPC/Force plug-ins (CT 2026-11-14): inMusic's official SDK (MIT) is cloned at GitHub/mpc-plugin-builder-sdk - a VST2-ABI .so (arm32 for Live/X/One/Key/Force, arm64 for Live III/XL), MPC OS 3.10.1+, 44.1 kHz fixed, no GUI (UI from ui.json skins + 16 Q-Links), state as a chunk, glibc 2.31, a few % of one core per instance (10-40x slower than a laptop). Route: a SynthLib wrapper from tSynthLibPluginDesc to its mpc::Plugin, and ui.json generated from our page/section tables; candidates OneShot and Pulse2Alike (measure first), ModAlike only once SOUND_ENGINE_MAX_ENGINES is settable (the MPC checks free memory before loading)
 
 ## Presets and sound files
 
@@ -49,7 +47,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Controllers, every Alike
 
-- Performance controllers per frame (owner 11-16): BUILT 11-16 in Nl3Alike (wheel, bend, pressure), Sn2Alike (wheel, bend), TiAlike (bend through Sostenuto), UltraAlike (bend, wheel, pedal) - SynthLib synthlibCtlPoints.h; Pulse2Alike still takes a block's last value (its engines render a whole block each - the loop needs splitting at the points); each instrument's own smoothing measured only for the NL3 (8 steps over 6.5 ms)
+- Performance controllers per frame: 101Alike, 303Alike, OneShot, PpgAlike and WavAlike still take a block's last value (no `paramPoints`; 2027-01-02 - the rest have it); each instrument's own smoothing measured only for the NL3 (8 steps over 6.5 ms)
 
 ## Host on/off (owner 2026-12-20), every Alike
 - Switched off and on by the host: BUILT in both wrappers (SynthLib synthlibOnOff notes; VST3 2026-12-20, Audio Unit 2026-12-22): a 10 ms fade-in when the host starts calling again. In a plug-in from its next build; check a device switched off and on in Live for a click
@@ -104,7 +102,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## Akai MPC and Force (parked 11-21: TiAlike and Pulse2Alike load and play on the owner's MPC Live)
 - On the Live's SSD (MpcLive, `MPC_DRIVE=4`) since 2026-12-14: TiAlike, Pulse2Alike, ProphAlike, Sn2Alike, Nl3Alike, OneShot, UltraAlike (all at their 12-14 builds). On a Force (OS 3.11, 2026-12-27) TiAlike, Pulse2Alike, Sn2Alike, Nl3Alike, ProphAlike, Z1Alike, VoyAlike, 101Alike and 303Alike load, play four notes and take turns on a track; measured, not listened to. Not yet on a machine: ModAlike, PpgAlike, 808Alike, 909Alike
-- MPC: 303Alike takes about 80% of a Force's core and 101Alike 36%, playing or not (2026-12-27): make them sleep when silent
 - MPC: 303Alike costs 4.8% of an M4 core for its one voice (TiAlike's four notes 1.1%), the circuit at twice the rate - find a cheaper step, or renders as 808Alike has
 - MPC: Pulse2Alike - profiled 2026-12-14: its filter's G and k are now kept while cutoff and resonance hold (p2Filter notes §14: bit-identical, -16% of a held note); left: the drive's tanh on the signal, and the gains under a moving cutoff
 - MPC: ProphAlike - profiled 2026-12-14: ~25% is pow/log, almost all the distortion curve (`Shared/pzEffects.c`, two pow() a sample on the signal itself, and the distortion is always in the path), so a kept value cannot help; only a cheaper curve would, which changes the sound slightly - measure the difference before deciding. The resampler (48 kHz to 44.1) is its largest single cost
@@ -119,7 +116,7 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 - `./do-mpc [Product...]` builds (each product's flags in its table; `tools/do-mpc <Product>` builds one), `./mpc-install <address or drive> [Product...]` installs every build or those named (2026-12-13; the per-product `do-mpc` scripts and `tools/mpc-install` are gone); SynthLib `plugin/synthlibPluginVst2.c` is the wrapper
 - Voice stealing sounds abrupt on the MPC (CT 2026-12-08): check how a stolen voice is faded out in each product (the MPC builds have fewer voices, so they steal more often); compare with the desktop plug-in at the same voice count
 - User banks: `AllAlike Presets/<Plug-in>.syx` at the top of the drive, read before the packed bank (2026-12-08; SynthLib synthlibPluginFiles); the user's instructions are `Docs/mpc.md`, to go into an MPC release's Read Me
-- Pad pressure: DONE 2026-12-08 - GLOBAL Aftertouch Off/On in TiAlike, Pulse2Alike and Nl3Alike (Sn2Alike and ProphAlike take no pressure). Still open: a dead zone or curve, so a light touch does nothing while a firm press still works
+- Pad pressure: a dead zone or curve, so a light touch does nothing while a firm press still works
 - Presets on the MPC: DONE 2026-12-08 - builds pack none (every program Init); a bank goes in `AllAlike Presets/<Plug-in>.syx` (`./mpc-install <address> bank <Product> [file]`). A shorter list than 128 would need the wrapper to take its program count from the plug-in
 - Presets: offer each product's presets as VST2 programs (the MPC lists and selects them), shipped in the folder's `Content/`; and a way to load a sound file (.syx) on the machine
 - CPU, measured on the Live (11-21): TiAlike 12% idle, about +4.5% per note; Pulse2Alike 20% idle with nothing playing. Profile: per-sample pow/exp/tan/tanh and coefficient updates. Fix in the MPC build only: control-rate coefficients and envelope shapes, cheaper per-sample saturation, Pulse2Alike skipping silence
@@ -132,7 +129,6 @@ Work that spans the plug-ins. One line per item; each product's own list is in i
 
 ## New plug-ins
 
-- VoyAlike (CT 2026-12-15): a synthesizer inspired by the Moog Voyager, as a SynthLib plug-in (VST3 + AU) from the shared skeleton - the owner has the instrument (SynthPatchLibEdit already edits it: its dump map and layout are the parameter list to start from); measured from captures, as an analogue instrument's sound can only be measured
 - A wavetable synth (owner 2026-12-22, idea, nothing started): PPG-style first - digital wavetable oscillators into an analogue filter and VCA modelled from the circuit, if schematics can be had - then a Blofeld-style one
 - G2 player (CT 2026-12-12): a plug-in that plays G2 patches and performances without the modular editing - a panel like the Alikes' (patch browser, the eight morphs / variation, volume, Voices), on G2AlikeMaths' engine; light enough for the MPC and Force (do-mpc, no editor) and similar hosts. G2Alike's plug-in already plays the engine; what is new is the small panel, a preset list from patch folders, and the editor-less build
 - Send effects plug-in (CT, 2026-12-03): a new AllAlike effect plug-in carrying the Alikes' delays and reverbs on their own, for use on a DAW send/return

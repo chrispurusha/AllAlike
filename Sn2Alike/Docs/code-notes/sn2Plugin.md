@@ -86,7 +86,7 @@ The tail renders beside the new sound at the engine rate, mixed in after the eff
 3 s, and is then dropped. A program change is on the audio thread and takes the tail there and then; a load from the
 main thread asks the audio thread to take it and waits up to 100 ms before changing any value, so the tail never
 holds half the new sound. No swap fade with Tails On: nothing is cut, and the new sound starts from empty voices.
-A second change while a tail still plays replaces it. What the tail needs is allocated when the instance is made, never on the audio thread (sn2_voices_copy).
+A second change while a tail still plays replaces it. The replaced tail's next 240 engine frames are rendered there and then, fading, and played under the new sound (2027-01-02): cut dead it ticked. What the tail needs is allocated when the instance is made, never on the audio thread (sn2_voices_copy).
 
 ## 18a. The tail is moved, not copied (2026-12-11)
 Taking the tail now also empties the live voices and effects there and then. Before this, a load from the main thread had the audio thread take the tail at the start of a block, but the live voices were only cleared once the new values arrived, a block or more later. Until then the old sound played twice, about 6 dB up, and was then cut dead: the tick heard at a change of sound with Tails On. A program change on the audio thread did not have the gap, but goes through the same path.

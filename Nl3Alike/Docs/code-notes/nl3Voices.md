@@ -18,6 +18,14 @@ The filter's coefficients are worked out every 32 samples and shared by every vo
 cutoff yet. Every 32 rather than once a host block so that a glide (§5) is not stepped by a host's block size, which
 can be 1024 samples. Keyfollow and the filter envelope will make them per voice.
 
+## 4a. The grid is the voices' own (2027-01-02)
+The 32-sample steps ran from the start of every host block, so a block's last step was a short one and modulation moved at
+other times at every block size: of 74 stored sounds 6 came out the same at blocks of 17, 64 and 512, and fast modulation
+differed by some dB. The steps now go on from block to block (`stepLeft`). What moves a voice is worked out once a step
+(`control_step()`, kept in the voice's `tNl3Controls`) and held to its end, wherever blocks begin and end in between; a note
+that starts inside a step works its own out for what is left of it. All 74 now come out alike to -150 dB. A change of sound,
+and a legato note's new pitch, is heard at the next step or note, at most 0.7 ms later.
+
 ## 5. Smoothing a control change
 The reference glides a changed Cutoff or Resonance to its new value in a straight line over a fixed time, whatever
 the size of the change: 2048 samples at 46875 Hz, 43.7 ms (measured on the Init Single, whose Parameter Smooth Mode

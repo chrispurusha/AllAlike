@@ -4,7 +4,6 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 
 ## First
 - Arp Latch (owner 2026-12-11), a plug-in setting the instrument does not have (the request was cut short after "not a hardware" - confirm)
-- Link with the editor closed (CT 2026-12-10): it runs from the panel frame (p2Plugin notes §41), so a host program change reaches the Pulse 2 only while the editor is open - drive it from a timer of its own, off the audio thread
 - Hardware mode (CT 2026-12-10, idea, the AllAlikes as hardware-patch plug-ins): Link as the mode switch, MIDI port chosen per instance, and later the instrument's audio taken from an input and resampled back into the track, as GenBridge does
 - P001-P015 close by ear (CT 2026-11-06) apart from P003, the only one of them with drive on (FUZZ, Drive 17) - the drive rebuild below is next; then listen on from P016
 - Presets, still to do (design §7): Restore Presets to Pulse 2 (writes only slots that differ, never P500) - waits for CT; Store Sound to Pulse 2 Slot is built (2026-11-06, in to-test.md)
@@ -91,4 +90,3 @@ One line per item. Measurements and reasoning go in `findings.md`, design in `de
 - MPC build (`do-mpc`, plugin notes §69): measure on the MPC Live and Force (CPU meter at 1x and 2x oversampling, 1 and 4 voices), then set the defaults; MPC screen skins from the panel tables
 - Compare the oscillators sample by sample before fitting: fix the start phase and fold each on the master's phase (the method that brought TiAlike's synced oscillator to sample level, 2026-12-02)
 - Tails (CT, 2026-12-03): a Global "Tails" Off/On as the other Alikes - not yet: here the plug-in object is the engine and the extra voices are whole engines of their own (notes §57), so a tail means cloning that tree, heap engines and shared bus included, rather than one voices struct
-- Front-panel tab (owner 2026-12-15, not urgent; first of one per Alike): a tab drawing the instrument's front panel, our own drawing laid out from the manual's panel picture (page 1 of the user manual, in the private research folder) - the manual's image itself never ships. Then Nl3Alike (its manual's panel is vector art), the rest as manuals turn up
