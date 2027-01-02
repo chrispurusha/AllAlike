@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "prefs.h"
 #include "synthlibHeadroom.h"
@@ -29,6 +28,7 @@
 #include "synthlibPlugin.h"
 #include "synthlibPluginFiles.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 #include "wvPlugin.h"
 #include "wvFactory.h"
 #include "wvBanks.h"
@@ -39,8 +39,6 @@
 #define TAIL_FADE     (0.005)   // seconds
 #define TAIL_FLOOR    (1.0e-5f) // -100 dB
 #define TAIL_QUIET    (3.0)     // seconds under it
-#define MOST_FADE     (1024)
-#define TAIL_WAIT     (100)     // milliseconds
 #define OPEN_STEP     (500.0)   // hertz a step of kOpen
 #define RES_STEP      (100.0)   // ohms a step of kResTrim
 
@@ -121,11 +119,8 @@ typedef struct {
     tWvEngine         engines[2];
     tWvEngine *       engine;                 // the one played
     tWvEngine *       tail;                   // the last preset's, its notes let go. notes §4
-    bool              tailOn, tailTaken;
-    _Atomic bool      tailWanted;             // a load on the main thread waits for the audio thread to take it
-    float             drop[MOST_FADE];        // the end of a tail another replaced
-    int               dropAt, dropCount;
-    int               tailQuiet;              // samples under TAIL_FLOOR
+    bool              tailTaken;
+    tSynthLibRingOut  ringOut;
     tSynthLibSwapFade fade;                   // Tails off
     _Atomic double    values[kParamCount];
     const tWvRom *    rom;                    // the one the engine has
@@ -493,10 +488,9 @@ static void destroy(void * inst) {
 static void set_sample_rate(void * inst, double rate) {
     tWv * s = (tWv *)inst;
 
-    s->rate      = rate;
-    s->rom       = NULL; // the next block gives it back
-    s->tailOn    = false;
-    s->dropCount = 0;
+    s->rate = rate;
+    s->rom  = NULL;      // the next block gives it back
+    synthlib_ring_out_clear(&s->ringOut);
     wv_engine_init(s->engine, rate);
     sllv_init(&s->levels, rate);
     synthlib_plugin_latency_changed(s);
@@ -570,22 +564,15 @@ static bool tails(tWv * s) {
 }
 
 static void tail_drop(tWv * s) {   // its next few milliseconds, fading, kept to be played under what follows
-    if (!s->tailOn) {
+    if (!s->ringOut.on) {
         return;
     }
-    float next[MOST_FADE];
-    int   count = (int)(TAIL_FADE * s->rate), left = s->dropCount - s->dropAt;
+    float    next[SYNTHLIB_RING_OUT_MOST];
+    uint32_t count = (uint32_t)(TAIL_FADE * s->rate);
 
-    count        = (count > MOST_FADE) ? MOST_FADE : count;
-    wv_engine_render(s->tail, next, (uint32_t)count);
-
-    for (int i = 0; i < count; i++) {
-        s->drop[i] = next[i] * (1.0f - (float)(i + 1) / (float)count) + ((i < left) ? s->drop[s->dropAt + i] : 0.0f);
-    }
-
-    s->dropAt    = 0;
-    s->dropCount = count;
-    s->tailOn    = false;
+    count = (count > SYNTHLIB_RING_OUT_MOST) ? SYNTHLIB_RING_OUT_MOST : count;
+    wv_engine_render(s->tail, next, count);
+    synthlib_ring_out_drop(&s->ringOut, next, NULL, count);
 }
 
 static void tail_take(tWv * s) {
@@ -595,52 +582,42 @@ static void tail_take(tWv * s) {
         return;
     }
     tail_drop(s);
-    s->engine    = s->tail;
-    s->tail      = old;
+    s->engine = s->tail;
+    s->tail   = old;
     wv_engine_hand_over(s->engine, old);
-    s->tailOn    = true;
-    s->tailQuiet = 0;
+    synthlib_ring_out_start(&s->ringOut);
 }
 
 static void tail_render(tWv * s, float * out, uint32_t frames) {
     float part[CHUNK];
 
-    for (uint32_t at = 0; s->tailOn && (at < frames); at += CHUNK) {
+    for (uint32_t at = 0; s->ringOut.on && (at < frames); at += CHUNK) {
         uint32_t count = (frames - at < CHUNK) ? frames - at : CHUNK;
 
         wv_engine_render(s->tail, part, count);
 
         for (uint32_t i = 0; i < count; i++) {
-            out[at + i] += part[i];
-            s->tailQuiet = (fabsf(part[i]) < TAIL_FLOOR) ? s->tailQuiet + 1 : 0;
+            out[at + i]     += part[i];
+            s->ringOut.quiet = (fabsf(part[i]) < TAIL_FLOOR) ? s->ringOut.quiet + 1 : 0;
         }
     }
 
-    for (uint32_t i = 0; (i < frames) && (s->dropAt < s->dropCount); i++) {
-        out[i] += s->drop[s->dropAt++];
-    }
+    synthlib_ring_out_add_dropped(&s->ringOut, out, NULL, frames);
 
-    if (s->tailOn && (wv_engine_done(s->tail) || (s->tailQuiet > TAIL_QUIET * s->rate))) {   // what is left, if Idle Bleed leaves something, fades from the next block
+    if (s->ringOut.on && (wv_engine_done(s->tail) || (s->ringOut.quiet > TAIL_QUIET * s->rate))) {   // what is left, if Idle Bleed leaves something, fades from the next block
         tail_drop(s);
     }
 }
 
 void wv_before_load(void * inst, const tSlpDesc * list) {
     (void)list;
-    const struct timespec tick = {0, 1000000};
-    tWv *                 s    = (tWv *)inst;
+    tWv * s = (tWv *)inst;
 
     if (!tails(s)) {
         synthlib_swap_fade_begin(&s->fade);
         return;
     }
-    atomic_store(&s->tailWanted, true);
-
-    for (int ms = 0; (ms < TAIL_WAIT) && atomic_load(&s->tailWanted); ms++) {
-        nanosleep(&tick, NULL);
-    }
-
-    atomic_store(&s->tailWanted, false);   // not playing: nothing to keep
+    synthlib_ring_out_begin(&s->ringOut);
 }
 
 void wv_after_load(void * inst, const tSlpDesc * list) {
@@ -754,7 +731,7 @@ static void process(void * inst, const float *const * in, uint32_t numIn, float 
         return;
     }
 
-    if (atomic_exchange(&s->tailWanted, false)) {
+    if (synthlib_ring_out_wanted(&s->ringOut)) {
         tail_take(s);
     }
     take_panel_keys(s);

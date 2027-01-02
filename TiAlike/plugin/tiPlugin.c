@@ -33,6 +33,7 @@
 #include "synthlibBackdoor.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 #include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "inputState.h"
@@ -143,10 +144,8 @@ typedef struct {
     float                  engineIn[2][ENGINE_FRAMES];
     tTiVoices              tail;                     // notes §19: the last sound, playing out
     tTiSound               tailSound;
-    bool                   tailOn;
-    uint32_t               tailQuiet;             // frames below TAIL_FLOOR
-    uint32_t               outQuiet;              // notes §22: host frames the output has been silent
-    _Atomic bool           tailWanted;            // set by a load with Tails on, before any value changes
+    tSynthLibRingOut       ringOut;                  // its wanted is set by a load with Tails on, before any value changes
+    uint32_t               outQuiet;                 // notes §22: host frames the output has been silent
     float                  tailL[MAX_MONO_FRAMES], tailR[MAX_MONO_FRAMES];
     // notes §15: the user wavetables, Wave 100 on Osc 1 and Osc 2 - swapped in by the main thread, read by the audio
     tTiUserTable * _Atomic userTable[2];
@@ -401,7 +400,7 @@ static void ti_prepare(void * inst, const tSynthLibSetup * setup) {
     ti_voices_set_rate(&t->voices, engine);
     synthlib_tap_init(&t->tapVoices, engine);
     synthlib_tap_init(&t->tapOutput, t->hostRate);
-    t->tailOn     = false;   // notes §19: a tail at the old rate is not worth converting
+    t->ringOut.on = false;       // notes §19: a tail at the old rate is not worth converting
     synthlib_resample_free(&t->resampler);
     synthlib_resample_free(&t->resamplerR);
     synthlib_input_free(&t->input);
@@ -597,23 +596,13 @@ static const tSynthLibCcIn gCcIn = {kTiParamCcIn, kTiParamReceiveCc, cc_translat
 
 // notes §19: the last sound beside the new one, until it has been quiet long enough to be let go
 static void render_tail(tTiPlugin * t, float * left, float * right, uint32_t frames, double rate) {
-    float peak = 0.0f;
-
-    if (!t->tailOn) {
+    if (!t->ringOut.on) {
         return;
     }
     memset(t->tailL, 0, (size_t)frames * sizeof(float));
     memset(t->tailR, 0, (size_t)frames * sizeof(float));
     ti_voices_render(&t->tail, &t->tailSound, t->tailL, t->tailR, frames);
-
-    for (uint32_t f = 0; f < frames; f++) {
-        left[f]  += t->tailL[f];
-        right[f] += t->tailR[f];
-        peak      = fmaxf(peak, fmaxf(fabsf(t->tailL[f]), fabsf(t->tailR[f])));
-    }
-
-    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + frames) : 0u;
-    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * rate));
+    synthlib_ring_out_add(&t->ringOut, left, right, t->tailL, t->tailR, frames, rate, TAIL_HOLD_SECONDS);
 }
 
 // notes §22: no voice sounding, no arpeggiator, no tail, and the output silent long enough for any echo to have died
@@ -624,7 +613,7 @@ static bool asleep(const tTiPlugin * t) {
         return false;
     }
 
-    if (((mode >= 1) && (mode <= 6)) || (t->voices.arp.soundingCount > 0) || t->tailOn) {
+    if (((mode >= 1) && (mode <= 6)) || (t->voices.arp.soundingCount > 0) || t->ringOut.on) {
         return false;
     }
 
@@ -662,7 +651,7 @@ static void feed_input(tTiPlugin * t, uint32_t frames, uint32_t need) {
 
 // notes §25: kept now, since a host may hand the same buffers in and out
 static void take_side_chain(tTiPlugin * t, const float *const * in, uint32_t numIn, uint32_t frames) {
-    bool heard = ti_sound_uses_input(&t->sound) || (t->tailOn && ti_sound_uses_input(&t->tailSound));
+    bool heard = ti_sound_uses_input(&t->sound) || (t->ringOut.on && ti_sound_uses_input(&t->tailSound));
     bool live  = heard && (in != NULL) && (numIn > 0) && (in[0] != NULL);
 
     for (int c = 0; c < 2; c++) {
@@ -742,14 +731,13 @@ static void ti_process(void * inst, const float *const * in, uint32_t numIn, flo
     take_program_change(t);
 
     // notes §19: before the new sound reaches the voices; §22: asleep, the old sound has nothing left to play out
-    if (atomic_exchange(&t->tailWanted, false) && !asleep(t)) {
+    if (synthlib_ring_out_wanted(&t->ringOut) && !asleep(t)) {
         // notes §25: the Atomizer's line is half of it, and is copied only for a sound that plays it
         memcpy(&t->tail, &t->voices, (t->sound.d[126] > 0) ? sizeof(t->tail) : offsetof(tTiVoices, atomizer));
         t->tail.dryTap = NULL;                    // notes §21: the panel shows the new sound
         t->tailSound   = t->sound;
         ti_voices_release_all(&t->tail);
-        t->tailOn      = true;
-        t->tailQuiet   = 0u;
+        synthlib_ring_out_start(&t->ringOut);
     }
     bool        newSound = atomic_exchange(&t->clearEffects, false);
 
@@ -1125,7 +1113,7 @@ static void ti_load_single(void * user, const uint8_t * given, const char * path
     // the instance's own values, not the host's: asking the host takes a lock on VST3, and a program
     // change runs this on the audio thread
     if (tails(t)) {
-        atomic_store(&t->tailWanted, true);   // notes §19: the old notes go on with the old sound, in the tail
+        atomic_store(&t->ringOut.wanted, true);   // notes §19: the old notes go on with the old sound, in the tail
     }
     atomic_store(&t->clearEffects, true);   // notes §12: before any value changes - the old notes stop before they
                                             // can be heard with any part of the new sound

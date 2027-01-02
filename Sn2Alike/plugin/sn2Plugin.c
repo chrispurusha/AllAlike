@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "synthlibHeadroom.h"
 #include "synthlibHardwareNotes.h"
@@ -34,6 +33,7 @@
 #include "synthlibInput.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 #include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "inputState.h"
@@ -85,7 +85,6 @@ static const uint8_t gFxControllerUid[16] = {0x41, 0x6E, 0x7D, 0x34, 0xA4, 0xFE,
 #define TAIL_FLOOR             (1.0e-5f) // notes §18: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)     // notes §18: that quiet for this long, delay gaps included
 #define SLEEP_SECONDS          (3.0)     // notes §22: silent this long with no voice sounding, the engine is not run
-#define TAIL_WAIT_MS           (100)     // notes §18: a load gives the audio thread this long to take the tail
 #define TAIL_DROP_FRAMES       (240u)    // notes §18
 #define ZONE_CENTRE            (60)      // sn2Arp notes §8
 #define GATE_NOTE              (60)      // notes §27: the instrument's C3
@@ -141,12 +140,9 @@ typedef struct {
     tSn2Sound              tailSound, lastSound;
     tSn2EffectsSound       tailFx, lastFx;
     double                 tailGain, lastGain;
-    bool                   tailOn, haveLast;
-    uint32_t               tailQuiet;                                        // engine frames below TAIL_FLOOR
-    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
-    uint32_t               dropAt, dropCount;
+    bool                   haveLast;
+    tSynthLibRingOut       ringOut;
     uint32_t               outQuiet;                                         // notes §22: host frames the output has been silent
-    _Atomic bool           tailWanted;                                       // a load from the main thread waits for the audio thread to take the tail
     float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
     tSynthLibCtlPoints     ctl;                                              // notes §17: this block's wheel and bend, each at its frame
     tSn2Arp                arp;                                              // notes §19: between the keys and the voices
@@ -318,22 +314,10 @@ static void tail_voice(tSn2Plugin * t, uint32_t need) {
 
 // notes §18: a tail another is about to replace - its next 5 ms, fading, kept to be played under the new sound
 static void tail_drop(tSn2Plugin * t) {
-    uint32_t left = t->dropCount - t->dropAt;
-
-    if (!t->tailOn) {
-        return;
+    if (t->ringOut.on) {
+        tail_voice(t, TAIL_DROP_FRAMES);
+        synthlib_ring_out_drop(&t->ringOut, t->tailL, t->tailR, TAIL_DROP_FRAMES);
     }
-    tail_voice(t, TAIL_DROP_FRAMES);
-
-    for (uint32_t k = 0; k < TAIL_DROP_FRAMES; k++) {
-        float g = 1.0f - ((float)(k + 1) / (float)TAIL_DROP_FRAMES);
-
-        t->dropL[k] = (g * t->tailL[k]) + ((k < left) ? t->dropL[t->dropAt + k] : 0.0f);   // one dropped less than 5 ms ago plays out too
-        t->dropR[k] = (g * t->tailR[k]) + ((k < left) ? t->dropR[t->dropAt + k] : 0.0f);
-    }
-
-    t->dropAt    = 0u;
-    t->dropCount = TAIL_DROP_FRAMES;
 }
 
 // notes §18: the sounding voices and their effects carry on with the sound they had, every note let go
@@ -349,8 +333,7 @@ static void tail_take(tSn2Plugin * t) {
     t->tailFx      = t->lastFx;
     t->tailGain    = t->lastGain;
     sn2_voices_release_all(&t->tailVoices, &t->tailSound);
-    t->tailOn      = true;
-    t->tailQuiet   = 0u;
+    synthlib_ring_out_start(&t->ringOut);
     sn2_effects_reset(&t->effects);   // notes §18a: moved, not copied
     sn2_voices_all_off(&t->voices);
     t->gateHeld    = false;           // notes §27: the new sound's starts with it
@@ -359,25 +342,8 @@ static void tail_take(tSn2Plugin * t) {
 
 // notes §18: the tail into the output, until it has been quiet long enough to be let go
 static void tail_render(tSn2Plugin * t, uint32_t need) {
-    float peak = 0.0f;
-
     tail_voice(t, need);
-
-    for (uint32_t k = 0; k < need; k++) {
-        t->engineL[k] += t->tailL[k];
-        t->engineR[k] += t->tailR[k];
-        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
-    }
-
-    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
-    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * SN2_ENGINE_HZ));
-}
-
-static void tail_drop_render(tSn2Plugin * t, uint32_t need) {
-    for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
-        t->engineL[k] += t->dropL[t->dropAt];
-        t->engineR[k] += t->dropR[t->dropAt];
-    }
+    synthlib_ring_out_add(&t->ringOut, t->engineL, t->engineR, t->tailL, t->tailR, need, SN2_ENGINE_HZ, TAIL_HOLD_SECONDS);
 }
 
 // notes §12: voices at their own rate, converted to the host's
@@ -389,12 +355,12 @@ static bool asleep(const tSn2Plugin * t) {
         }
     }
 
-    return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+    return synthlib_ring_out_over(&t->ringOut) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
 // notes §26: the side-chain's next frames, at the engine's rate and into the voices, while a sound plays them
 static void feed_input(tSn2Plugin * t, const tSn2Sound * sound, uint32_t chunk, uint32_t need) {
-    bool live = (t->hostIn[0] != NULL) && (sn2_sound_uses_input(sound) || (t->tailOn && sn2_sound_uses_input(&t->tailSound)));
+    bool live = (t->hostIn[0] != NULL) && (sn2_sound_uses_input(sound) || (t->ringOut.on && sn2_sound_uses_input(&t->tailSound)));
 
     if (live) {
         synthlib_input_convert(&t->input, t->hostIn[0], t->hostIn[1], chunk, t->engineIn[0], t->engineIn[1], need);
@@ -469,10 +435,10 @@ static void render_host(tSn2Plugin * t, const tSn2Sound * sound, float * outL, f
             sn2_effects_process(&t->effects, &effects, t->engine, t->engineL, t->engineR, need);
         }
 
-        if (t->tailOn) {
+        if (t->ringOut.on) {
             tail_render(t, need);
         }
-        tail_drop_render(t, need);
+        synthlib_ring_out_add_dropped(&t->ringOut, t->engineL, t->engineR, need);
 
         if (t->effects.clipped) {
             t->effects.clipped = false;
@@ -947,7 +913,7 @@ static void sn2_process(void * inst, const float *const * in, uint32_t numIn, fl
     take_start_preset(t);
     take_program_change(t);
 
-    if (atomic_exchange(&t->tailWanted, false)) {
+    if (synthlib_ring_out_wanted(&t->ringOut)) {
         tail_take(t);   // notes §19a: before the arpeggiator plans this block
     }
 
@@ -1349,15 +1315,7 @@ static void sn2_load_faded(void * user, const uint8_t * single, const char * pat
     tSn2Plugin * t = (tSn2Plugin *)user;
 
     if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade
-        const struct timespec tick = {0, 1000000};
-
-        atomic_store(&t->tailWanted, true);
-
-        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
-            nanosleep(&tick, NULL);
-        }
-
-        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        synthlib_ring_out_begin(&t->ringOut);
         sn2_load_single(user, single, path, index, preset);
     } else {
         synthlib_swap_fade_begin(&t->fade);

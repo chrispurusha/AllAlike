@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "synthlibKeyRing.h"
 #include "synthlibHeadroom.h"
@@ -34,6 +33,7 @@
 #include "synthlibResample.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 #include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "inputState.h"
@@ -89,7 +89,6 @@ static const uint8_t gFxControllerUid[16] = {0x05, 0x4F, 0xB5, 0xD1, 0x5A, 0x17,
 #define TAIL_FLOOR             (1.0e-5f)        // notes §20: -100 dB
 #define TAIL_HOLD_SECONDS      (3.0)            // notes §20: that quiet for this long
 #define SLEEP_SECONDS          (3.0)            // notes §24: silent this long with no voice sounding, the engine is not run
-#define TAIL_WAIT_MS           (100)            // notes §20: a load gives the audio thread this long to take the tail
 #define TAIL_DROP_FRAMES       (240u)           // notes §20
 #define ENGINE_FRAMES          (4096u)          // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
@@ -157,12 +156,9 @@ typedef struct {
     tNl3Voices             tailVoices;                   // notes §20: the last sound's notes, playing out beside the new one
     tNl3Sound              tailSound, lastSound;
     double                 tailGain, lastGain;
-    bool                   tailOn, haveLast;
-    uint32_t               tailQuiet;                                        // engine frames below TAIL_FLOOR
-    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §20: a replaced tail's last 5 ms
-    uint32_t               dropAt, dropCount;
+    bool                   haveLast;
+    tSynthLibRingOut       ringOut;
     uint32_t               outQuiet;                                         // notes §24: host frames the output has been silent
-    _Atomic bool           tailWanted;                                       // a load from the main thread waits for the audio thread to take the tail
     float                  tailLeft[ENGINE_FRAMES], tailRight[ENGINE_FRAMES];
     tSynthLibCcInState     ccState;                                          // notes §26
 } tNl3Plugin;
@@ -317,25 +313,9 @@ static bool tail_voice(tNl3Plugin * t, uint32_t need) {
 
 // notes §20: a tail another is about to replace - its next 5 ms, fading, kept to be played under the new sound
 static void tail_drop(tNl3Plugin * t) {
-    uint32_t left = t->dropCount - t->dropAt;
-
-    if (!t->tailOn) {
-        return;
+    if (t->ringOut.on && tail_voice(t, TAIL_DROP_FRAMES)) {
+        synthlib_ring_out_drop(&t->ringOut, t->tailLeft, t->tailRight, TAIL_DROP_FRAMES);
     }
-
-    if (!tail_voice(t, TAIL_DROP_FRAMES)) {
-        return;
-    }
-
-    for (uint32_t k = 0; k < TAIL_DROP_FRAMES; k++) {
-        float g = 1.0f - ((float)(k + 1) / (float)TAIL_DROP_FRAMES);
-
-        t->dropL[k] = (g * t->tailLeft[k]) + ((k < left) ? t->dropL[t->dropAt + k] : 0.0f);   // one dropped less than 5 ms ago plays out too
-        t->dropR[k] = (g * t->tailRight[k]) + ((k < left) ? t->dropR[t->dropAt + k] : 0.0f);
-    }
-
-    t->dropAt    = 0u;
-    t->dropCount = TAIL_DROP_FRAMES;
 }
 
 // notes §20: the sounding voices carry on with the sound they had, every note let go
@@ -349,34 +329,16 @@ static void tail_take(tNl3Plugin * t) {
     t->tailSound  = t->lastSound;
     t->tailGain   = t->lastGain;
     nl3_voices_release_all(&t->tailVoices);
-    t->tailOn     = true;
-    t->tailQuiet  = 0u;
+    synthlib_ring_out_start(&t->ringOut);
 }
 
 // notes §20: the tail into the output, until it has been quiet long enough to be let go
 static void tail_render(tNl3Plugin * t, uint32_t need) {
-    float peak = 0.0f;
-
     if (!tail_voice(t, need)) {
-        t->tailOn = false;
+        t->ringOut.on = false;
         return;
     }
-
-    for (uint32_t k = 0; k < need; k++) {
-        t->engine[k]      += t->tailLeft[k];
-        t->engineRight[k] += t->tailRight[k];
-        peak               = fmaxf(peak, fmaxf(fabsf(t->tailLeft[k]), fabsf(t->tailRight[k])));
-    }
-
-    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
-    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * NL3_ENGINE_HZ));
-}
-
-static void tail_drop_render(tNl3Plugin * t, uint32_t need) {
-    for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
-        t->engine[k]      += t->dropL[t->dropAt];
-        t->engineRight[k] += t->dropR[t->dropAt];
-    }
+    synthlib_ring_out_add(&t->ringOut, t->engine, t->engineRight, t->tailLeft, t->tailRight, need, NL3_ENGINE_HZ, TAIL_HOLD_SECONDS);
 }
 
 // notes §12: voices at their own rate, converted to the host's
@@ -388,7 +350,7 @@ static bool asleep(const tNl3Plugin * t) {
         }
     }
 
-    return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+    return synthlib_ring_out_over(&t->ringOut) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
 // arp notes §9: with the arpeggiator running KB Hold keeps its keys, not its notes
@@ -494,10 +456,10 @@ static void render_host(tNl3Plugin * t, const tNl3Sound * sound, float * outL, f
 
         synthlib_tap_write(&t->tapVoices, t->engine, t->engineRight, need);   // notes §23
 
-        if (t->tailOn) {
+        if (t->ringOut.on) {
             tail_render(t, need);
         }
-        tail_drop_render(t, need);
+        synthlib_ring_out_add_dropped(&t->ringOut, t->engine, t->engineRight, need);
         memcpy(t->engineL, t->engine, need * sizeof(float));
         memcpy(t->engineR, t->engineRight, need * sizeof(float));
         bool  clipped  = pz_ceiling(t->engineL, t->engineR, need, ENGINE_CEILING);  // notes §15: the instrument has no effects
@@ -843,7 +805,7 @@ static void render_span(tNl3Plugin * t, const tNl3Sound * sound, float * left, f
 
 // notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
 static void take_new_sound(tNl3Plugin * t) {
-    if (atomic_exchange(&t->tailWanted, false)) {
+    if (synthlib_ring_out_wanted(&t->ringOut)) {
         tail_take(t);
     }
 
@@ -1177,15 +1139,7 @@ static void nl3_load_faded(void * user, const uint8_t * single, const char * pat
     tNl3Plugin * t = (tNl3Plugin *)user;
 
     if (tails(t)) {   // notes §20: the tail is taken before any value changes, and no fade
-        const struct timespec tick = {0, 1000000};
-
-        atomic_store(&t->tailWanted, true);
-
-        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
-            nanosleep(&tick, NULL);
-        }
-
-        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        synthlib_ring_out_begin(&t->ringOut);
         nl3_load_single(user, single, path, index, preset);
     } else {
         synthlib_swap_fade_begin(&t->fade);

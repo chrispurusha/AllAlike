@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "synthlibHeadroom.h"
 #include "synthlibHardwareNotes.h"
@@ -34,6 +33,7 @@
 #include "synthlibResample.h"
 #include "synthlibLog.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 #include "synthlibPanelView.h"
 #include "synthlibTypes.h"
 #include "inputState.h"
@@ -88,7 +88,6 @@ static const uint8_t gFxControllerUid[16] = {0x88, 0xC5, 0xD4, 0xE2, 0x03, 0x0C,
 #define TAIL_FLOOR            (1.0e-5f) // notes §18: -100 dB
 #define TAIL_HOLD_SECONDS     (3.0)     // notes §18: that quiet for this long, delay gaps included
 #define SLEEP_SECONDS         (3.0)     // notes §21: silent this long with no voice sounding, the engine is not run
-#define TAIL_WAIT_MS          (100)     // notes §18: a load gives the audio thread this long to take the tail
 #define PEDAL_SMOOTH          (0.004)   // z1Params notes §35: a one-pole step a sample, 5 ms at 48 kHz
 #define ENGINE_FRAMES         (4096u)   // notes §12: HOST_CHUNK at a host rate down to 2.5 kHz
 
@@ -153,12 +152,9 @@ typedef struct {
     tZ1Effect *            tailFxState;  // notes §18: the old sound's effects, playing out with the tail
     tZ1EffectSound         tailFxSound, lastFxSound;
     double                 tailGain, lastGain;
-    float                  dropL[TAIL_DROP_FRAMES], dropR[TAIL_DROP_FRAMES]; // notes §18: a replaced tail's last 5 ms
-    uint32_t               dropAt, dropCount;
-    bool                   tailOn, haveLast;
-    uint32_t               tailQuiet;  // engine frames below TAIL_FLOOR
+    bool                   haveLast;
+    tSynthLibRingOut       ringOut;
     uint32_t               outQuiet;   // notes §21: host frames the output has been silent
-    _Atomic bool           tailWanted; // a load from the main thread waits for the audio thread to take the tail
     float                  tailEngine[ENGINE_FRAMES], tailL[ENGINE_FRAMES], tailR[ENGINE_FRAMES];
     tSynthLibCtlPoints     ctl;        // notes §17: this block's wheel and bend, each at its frame
     // notes §23: the arpeggiator
@@ -337,48 +333,15 @@ static void tail_voice(tZ1Plugin * t, uint32_t need) {
 
 // notes §18: into the engine-rate output, until it has been quiet long enough to be let go
 static void tail_render(tZ1Plugin * t, uint32_t need) {
-    float peak = 0.0f;
-
     tail_voice(t, need);
-
-    for (uint32_t k = 0; k < need; k++) {
-        t->engineL[k] += t->tailL[k];
-        t->engineR[k] += t->tailR[k];
-        peak           = fmaxf(peak, fmaxf(fabsf(t->tailL[k]), fabsf(t->tailR[k])));
-    }
-
-    t->tailQuiet = (peak < TAIL_FLOOR) ? (t->tailQuiet + need) : 0u;
-    t->tailOn    = (t->tailQuiet < (uint32_t)(TAIL_HOLD_SECONDS * Z1_ENGINE_HZ));
+    synthlib_ring_out_add(&t->ringOut, t->engineL, t->engineR, t->tailL, t->tailR, need, Z1_ENGINE_HZ, TAIL_HOLD_SECONDS);
 }
 
 // notes §18: a tail another is about to replace - its next 5 ms, fading, kept to be played under the new sound
 static void tail_drop(tZ1Plugin * t) {
-    if (!t->tailOn) {
-        return;
-    }
-    uint32_t left = t->dropCount - t->dropAt;
-
-    memmove(t->dropL, t->dropL + t->dropAt, left * sizeof(float));   // one dropped less than 5 ms ago plays out too
-    memmove(t->dropR, t->dropR + t->dropAt, left * sizeof(float));
-    memset(t->dropL + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
-    memset(t->dropR + left, 0, (TAIL_DROP_FRAMES - left) * sizeof(float));
-    tail_voice(t, TAIL_DROP_FRAMES);
-
-    for (uint32_t k = 0; k < TAIL_DROP_FRAMES; k++) {
-        float g = 1.0f - ((float)(k + 1) / (float)TAIL_DROP_FRAMES);
-
-        t->dropL[k] += g * t->tailL[k];
-        t->dropR[k] += g * t->tailR[k];
-    }
-
-    t->dropAt    = 0u;
-    t->dropCount = TAIL_DROP_FRAMES;
-}
-
-static void tail_drop_render(tZ1Plugin * t, uint32_t need) {
-    for (uint32_t k = 0; (k < need) && (t->dropAt < t->dropCount); k++, t->dropAt++) {
-        t->engineL[k] += t->dropL[t->dropAt];
-        t->engineR[k] += t->dropR[t->dropAt];
+    if (t->ringOut.on) {
+        tail_voice(t, TAIL_DROP_FRAMES);
+        synthlib_ring_out_drop(&t->ringOut, t->tailL, t->tailR, TAIL_DROP_FRAMES);
     }
 }
 
@@ -404,8 +367,7 @@ static void tail_take(tZ1Plugin * t) {
     t->tailFxSound = t->lastFxSound;
     z1_effect_reset(t->fx);
     z1_voices_release_all(t->tailVoices, &t->tailSound);
-    t->tailOn      = true;
-    t->tailQuiet   = 0u;
+    synthlib_ring_out_start(&t->ringOut);
 }
 
 // notes §12: voices at their own rate, converted to the host's
@@ -417,7 +379,7 @@ static bool asleep(const tZ1Plugin * t) {
         }
     }
 
-    return !t->tailOn && (t->dropAt >= t->dropCount) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
+    return synthlib_ring_out_over(&t->ringOut) && (t->outQuiet >= (uint32_t)(SLEEP_SECONDS * t->hostRate));
 }
 
 static tZ1EffectSound fx_sound(const tZ1Plugin * t, const tZ1Sound * sound);
@@ -466,10 +428,10 @@ static void render_host(tZ1Plugin * t, const tZ1Sound * sound, float * outL, flo
 
         bool           clipped  = pz_ceiling(t->engineL, t->engineR, need, HOST_CEILING);
 
-        if (t->tailOn) {
+        if (t->ringOut.on) {
             tail_render(t, need);
         }
-        tail_drop_render(t, need);
+        synthlib_ring_out_add_dropped(&t->ringOut, t->engineL, t->engineR, need);
 
         if (clipped && !atomic_load(&t->fade.holding) && (t->fade.gain >= 1.0f)) {   // notes §15: what leaves the plug-in, not a block the swap fade holds down
             atomic_store(&t->clipped, true);
@@ -1640,7 +1602,7 @@ static void arp_block(tZ1Plugin * t, uint32_t frames, const tSynthLibTransport *
 
 // notes §15: before the block's own notes, so one arriving with the change is the new sound's first and not cut with the old
 static void take_new_sound(tZ1Plugin * t, const tZ1Sound * sound) {
-    if (atomic_exchange(&t->tailWanted, false)) {
+    if (synthlib_ring_out_wanted(&t->ringOut)) {
         tail_take(t);
     }
 
@@ -2043,15 +2005,7 @@ static void z1_load_faded(void * user, const uint8_t * single, const char * path
     tZ1Plugin * t = (tZ1Plugin *)user;
 
     if (tails(t)) {   // notes §18: the tail is taken before any value changes, and no fade
-        const struct timespec tick = {0, 1000000};
-
-        atomic_store(&t->tailWanted, true);
-
-        for (int ms = 0; (ms < TAIL_WAIT_MS) && atomic_load(&t->tailWanted); ms++) {
-            nanosleep(&tick, NULL);
-        }
-
-        atomic_store(&t->tailWanted, false);   // not playing: nothing to keep
+        synthlib_ring_out_begin(&t->ringOut);
         z1_load_single(user, single, path, index, preset);
         controls_at_rest(user);
     } else {

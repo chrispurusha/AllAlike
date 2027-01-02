@@ -131,7 +131,7 @@ more than the plug-in's own order.
 ## 19. Tails (2026-12-03)
 Global, On by default (owner, 2026-12-15); Off is the instrument's behaviour (§12: a new sound stops the old one's notes and echoes).
 With Tails On, a change of sound - a program change, a preset, a file - does not cut the old sound. The loader sets
-`tailWanted` before any value changes; at its next block the audio thread copies the whole voice engine, effects
+the ring-out's `wanted` (SynthLib synthlibTails notes §3) before any value changes; at its next block the audio thread copies the whole voice engine, effects
 included, into `tail` with the sound it was playing, lets every note go into its release (tiVoices notes §5b), and
 then clears the live voices as before. The tail renders beside the new sound, at the same rate, until it has stayed
 below -100 dB for 3 s (long enough to cover the gap between delay repeats), and is then dropped. No swap fade with

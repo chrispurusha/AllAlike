@@ -21,7 +21,6 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "waEngine.h"
 #include "waFactory.h"
@@ -31,15 +30,14 @@
 #include "synthlibHeadroom.h"
 #include "synthlibKeyRing.h"
 #include "synthlibSwapFade.h"
+#include "synthlibTails.h"
 
 #define PRODUCT       "WavAlike"
 #define EVENTS        (512)
 #define CHUNK         (256)               // host frames rendered at a time
 #define TAIL_FADE     (0.005)             // seconds
-#define TAIL_MOST     (1024)
 #define TAIL_FLOOR    (1.0e-5f)           // -100 dB
 #define TAIL_QUIET    (3.0)               // seconds under it: longer than the longest delay
-#define TAIL_WAIT     (100)               // milliseconds
 #define MAKEUP        (5.5f)              // one voice of the instrument is quiet: notes §2
 
 typedef struct {
@@ -66,11 +64,8 @@ typedef struct {
     tSlLevels         levels;
     tPart             parts[2];
     tPart *           part, * tail;       // notes §4
-    bool              tailOn, tailTaken;
-    _Atomic bool      tailWanted;         // a load on the main thread waits for the audio thread to take it
-    float             drop[2][TAIL_MOST]; // the end of a tail another replaced
-    int               dropAt, dropCount;
-    uint32_t          tailQuiet;
+    bool              tailTaken;
+    tSynthLibRingOut  ringOut;
     tEvent            events[EVENTS];
     int               eventCount;
     double            rate;
@@ -281,8 +276,7 @@ static void reset(void * inst) {
         wa_engine_silence(s->parts[i].engine);
     }
 
-    s->tailOn = false;
-    s->dropAt = s->dropCount = 0;
+    synthlib_ring_out_clear(&s->ringOut);
 }
 
 static void queue(tWa * s, uint8_t note, uint8_t velocity, uint32_t offset) {   // in the order of their time
@@ -470,32 +464,23 @@ static void render(tPart * part, float * left, float * right, uint32_t frames) {
 // ---- A change of program - notes §4 ----------------------------------------------------------------------------
 
 static void tail_drop(tWa * s) {   // its next few milliseconds, fading, kept to be played under what follows
-    float next[2][TAIL_MOST];
-    int   count = (int)(TAIL_FADE * s->rate), left = s->dropCount - s->dropAt;
+    float    next[2][SYNTHLIB_RING_OUT_MOST];
+    uint32_t count = (uint32_t)(TAIL_FADE * s->rate);
 
-    if (!s->tailOn) {
+    if (!s->ringOut.on) {
         return;
     }
-    count        = (count > TAIL_MOST) ? TAIL_MOST : count;
-    render(s->tail, next[0], next[1], (uint32_t)count);
-
-    for (int c = 0; c < 2; c++) {
-        for (int i = 0; i < count; i++) {
-            s->drop[c][i] = (next[c][i] * (1.0f - ((float)(i + 1) / (float)count))) + ((i < left) ? s->drop[c][s->dropAt + i] : 0.0f);
-        }
-    }
-
-    s->dropAt    = 0;
-    s->dropCount = count;
-    s->tailOn    = false;
+    count = (count > SYNTHLIB_RING_OUT_MOST) ? SYNTHLIB_RING_OUT_MOST : count;
+    render(s->tail, next[0], next[1], count);
+    synthlib_ring_out_drop(&s->ringOut, next[0], next[1], count);
 }
 
 static void tail_take(tWa * s) {
     tPart * old = s->part;
 
     tail_drop(s);
-    s->part      = s->tail;
-    s->tail      = old;
+    s->part = s->tail;
+    s->tail = old;
 
     wa_engine_pedal(old->engine, false);
 
@@ -510,50 +495,39 @@ static void tail_take(tWa * s) {
         s->part->blank[slot] = true;
     }
 
-    s->tailOn    = true;
-    s->tailQuiet = 0;
+    synthlib_ring_out_start(&s->ringOut);
 }
 
 static void tail_render(tWa * s, float * left, float * right, uint32_t frames) {
     float part[2][CHUNK];
 
-    for (uint32_t at = 0; s->tailOn && (at < frames); at += CHUNK) {
+    for (uint32_t at = 0; s->ringOut.on && (at < frames); at += CHUNK) {
         uint32_t count = (frames - at < CHUNK) ? frames - at : CHUNK;
 
         render(s->tail, part[0], part[1], count);
 
         for (uint32_t i = 0; i < count; i++) {
-            left[at + i]  += part[0][i];
-            right[at + i] += part[1][i];
-            s->tailQuiet   = ((fabsf(part[0][i]) + fabsf(part[1][i])) < TAIL_FLOOR) ? s->tailQuiet + 1 : 0;
+            left[at + i]    += part[0][i];
+            right[at + i]   += part[1][i];
+            s->ringOut.quiet = ((fabsf(part[0][i]) + fabsf(part[1][i])) < TAIL_FLOOR) ? s->ringOut.quiet + 1 : 0;
         }
     }
 
-    for (uint32_t i = 0; (i < frames) && (s->dropAt < s->dropCount); i++, s->dropAt++) {
-        left[i]  += s->drop[0][s->dropAt];
-        right[i] += s->drop[1][s->dropAt];
-    }
+    synthlib_ring_out_add_dropped(&s->ringOut, left, right, frames);
 
-    if (s->tailOn && (s->tailQuiet > TAIL_QUIET * s->rate)) {
-        s->tailOn = false;
+    if (s->ringOut.on && (s->ringOut.quiet > TAIL_QUIET * s->rate)) {
+        s->ringOut.on = false;
     }
 }
 
 void wa_before_load(void * inst) {
-    const struct timespec tick = {0, 1000000};
-    tWa *                 s    = (tWa *)inst;
+    tWa * s = (tWa *)inst;
 
     if (!tails(s)) {
         synthlib_swap_fade_begin(&s->fade);
         return;
     }
-    atomic_store(&s->tailWanted, true);
-
-    for (int ms = 0; (ms < TAIL_WAIT) && atomic_load(&s->tailWanted); ms++) {
-        nanosleep(&tick, NULL);
-    }
-
-    atomic_store(&s->tailWanted, false);   // not playing: nothing to keep
+    synthlib_ring_out_begin(&s->ringOut);
 }
 
 void wa_after_load(void * inst) {
@@ -630,10 +604,10 @@ static void process(void * inst, const float *const * in, uint32_t numIn, float 
 
     if (atomic_exchange(&s->panic, false)) {
         wa_engine_silence(s->part->engine);
-        s->tailOn = false;
+        s->ringOut.on = false;
     }
 
-    if (atomic_exchange(&s->tailWanted, false)) {
+    if (synthlib_ring_out_wanted(&s->ringOut)) {
         tail_take(s);
         atomic_fetch_add(&s->changes, 1);   // the other part knows nothing yet
     }
