@@ -112,6 +112,15 @@ preset banks. **It needs your own Wave 2.3 V6 ROM**, and is silent without it.
 **Not yet:** compared with an instrument; two of its 32 wavetables; the arpeggiator and sequencer
 ([PpgAlike/Docs/todo.md](PpgAlike/Docs/todo.md)).
 
+### [WavAlike](WavAlike/) - inspired by the Clavia Nord Wave
+
+**In the code:** two sounds a program, each with two oscillators (Pulse, Saw, Triangle with sync, 62 wavetables, FM, noises,
+samples and sampled waves), six filter types, two LFOs, three envelopes, three morph groups, EQ and chorus; tube amp, delay
+and reverb; mono, legato, glide, vibrato, Chord Memory. Nord Wave programs, backups and samples load. **Its waves are our
+own**; the instrument's can be taken from your own copy of its OS update.
+
+**Not yet:** compared with an instrument ([WavAlike/Docs/todo.md](WavAlike/Docs/todo.md)).
+
 ### [TempestAlike](TempestAlike/) - inspired by the Dave Smith Instruments Tempest
 
 **In the code:** one drum or synthesizer sound an instance: two analogue-style oscillators with sync and a sub, two that play samples, the

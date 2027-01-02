@@ -1,0 +1,30 @@
+#!/bin/zsh
+# WavAlike's own settings for SynthLib's tools/doPlugin.zsh, which builds the plug-ins and says how it is run.
+
+HERE="${${(%):-%x}:A:h}"
+PREFIX=WA
+PLUGIN_NAME="WavAlike"
+DESCRIPTION="a wavetable, FM and sample synthesizer"
+AU_SUBTYPE="WaAl"
+
+SOURCES=(
+    "$HERE/src/waProgram.c"
+    "$HERE/src/waSample.c"
+    "$HERE/src/waWaves.c"
+    "$HERE/src/waUpdate.c"
+    "$HERE/src/waOsc.c"
+    "$HERE/src/waFilter.c"
+    "$HERE/src/waEffects.c"
+    "$HERE/src/waEngine.c"
+    "$HERE/plugin/waPlugin.c"
+    "$HERE/plugin/waParams.c"
+    "$HERE/plugin/waSound.c"
+    "$HERE/plugin/waLibrary.c"
+    "$HERE/plugin/waEditor.c"
+    "$HERE/plugin/waFrontPanel.c"
+    "${G2AM_DIR:-$HERE/../../G2AlikeMaths}/engine/nordSample.c"
+)
+
+APP=1
+
+source "${SYNTHLIB_DIR:-$HERE/../../SynthLib}/tools/doPlugin.zsh"

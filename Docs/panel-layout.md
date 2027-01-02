@@ -117,6 +117,7 @@ Pulse2Alike's empty place is a control of kind `eP2ControlGap`: it keeps its wid
 | Pulse2Alike | Voices, Same Note, (empty), Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Hiss, Thump, Drive Fade | Link, Channel, CC In |
 | VoyAlike | Voices, Same Note, Headroom, Aftertouch, Osc Reset, OvrSmp, Anomalies, Thump | Link, Channel, CC In |
 | PpgAlike | Anti-alias, Headroom, Tails, Smooth Scan | - |
+| WavAlike | Tune, Voices, Anti-alias, Headroom, Tails | - |
 | 101Alike | Headroom, Osc Reset, Tails, Effects | - |
 | 303Alike | Headroom, Tails, Smooth, Effects | - |
 | 808Alike, 909Alike | Anti-alias, Headroom, Tails, Sample Sets; 909Alike also Hat Samples | - |

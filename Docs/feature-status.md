@@ -21,6 +21,7 @@ plug-ins is listed in `Docs/todo.md` beside this file. When an item here is done
 | Z1Alike | Work in progress, incomplete and approximate (may never be exact): every oscillator type, the effects, Unison and the arpeggiator play, most fitted to the Z1 (2026-12-21) | One program per instance |
 | VoyAlike | Early (2026-12-21): oscillators, filter, envelopes and glide fitted to a Voyager, its presets load; busses, LFO and the rest still to measure | One sound per instance |
 | PpgAlike | Early (2026-12-22): the whole voice plays from the user's own ROM; not yet compared with an instrument | One program per instance |
+| WavAlike | Early (2027-01-02): the whole voice and effects, programs, backups and samples; waves of our own or from the user's OS update; not yet compared with an instrument | One program (two sounds) per instance |
 | TempestAlike | Early (2026-12-29): the whole voice, sequencer and output effects play, compared with a Tempest; stand-in samples of our own, or the user's files; needs testing in hosts, and on Windows and Linux | One sound per instance |
 | 101Alike, 303Alike, 808Alike, 909Alike | Alpha plug-ins since 2026-12-21: circuit voices simulated from the service notes; step sequencers and randomizers of our own, presets, meters | - |
 
@@ -36,7 +37,7 @@ Built across them since 2026-12-14:
 - **Bypass** (2026-12-22, SynthLib `synthlibOnOff.h`): for a host's bypass button, a 10 ms fade and then no processing.
   In every Alike (ModAlike's to its dry input); not yet tried in a host with a bypass button.
 - **Tails**: a change of sound lets the one before play out. On by default in Sn2Alike, TiAlike, Nl3Alike, ProphAlike,
-  Z1Alike and PpgAlike; 101Alike, 303Alike, 808Alike and 909Alike have it since 2026-12-22 (SynthLib `synthlibTails.h`),
+  Z1Alike, PpgAlike and WavAlike; 101Alike, 303Alike, 808Alike and 909Alike have it since 2026-12-22 (SynthLib `synthlibTails.h`),
   Off by default. Not in Pulse2Alike, VoyAlike or UltraAlike.
 - **Names in the host** (2026-12-22): a choice reads in a host's parameter list as it does on the panel (SynthLib
   `synthlib_panel_value_name()`): Sn2Alike, TiAlike, ProphAlike and Z1Alike.
