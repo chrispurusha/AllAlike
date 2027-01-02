@@ -1666,7 +1666,9 @@ static bool proph_param_text(const tSynthLibPluginDesc * desc, void * inst, uint
     }
 
     if ((id == kProphParamProgram) && (inst != NULL)) {   // the stored sound a program change would load (the MPC lists these)
-        snprintf(out, len, "%s", preset_banks_name(proph_presets(), program_number(((tProphPlugin *)inst)->values[kProphParamBank], value)));
+        const char * name = preset_banks_name(proph_presets(), program_number(((tProphPlugin *)inst)->values[kProphParamBank], value));
+
+        snprintf(out, len, "%s", (name[0] != '\0') ? name : "-");   // a bank holds 64, a program change reaches 128
         return true;
     }
 

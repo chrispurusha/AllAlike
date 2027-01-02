@@ -42,16 +42,16 @@ int main(int argc, char ** argv) {
     tUaPlay               play;
 
     memset(&play, 0, sizeof(play));
-    play.keyTrack   = true;
-    play.gate       = true;
-    play.gain       = 1.0;
-    play.end        = 1.0;
-    play.stretch    = 1.0;
+    play.sample.keyTrack   = true;
+    play.sample.gate       = true;
+    play.sample.gain       = 1.0;
+    play.sample.end        = 1.0;
+    play.sample.stretch    = 1.0;
     play.antiAlias  = true;
     play.bend       = 1.0;
     play.voiceLimit = UA_BANK_VOICES;
     play.tempo      = 120.0;
-    play.velocity   = 0.0;
+    play.sample.velocity   = 0.0;
     play.depth      = 16;
     play.eosEnv     = envs[0];                          // the dials where the preset sets them: no edit (uaBankVoice notes §6)
     ua_mod_dials_from_zone(&preset.zone[0], &play.mod); // and the modulation dials (uaBankVoice notes §24)
