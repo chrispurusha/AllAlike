@@ -144,13 +144,13 @@ every window.
 The Room has its own network: eight lines of 211-829 samples (4.4-17 ms), mixed by an 8-point Hadamard each pass, the
 sound fed to each with alternating signs and two different sums of the lines taken for the sides. On the Z1's own
 click its tail starts 5 ms after the click and is dense at once (the Hall's network, used before, started at 36 ms).
-Each line's gain sets RT60 = T / (1 + 0.03 T), T = Time / 10 s, which High Damp shortens by 1 - 0.3 x sqrt(Damp / 99):
-the Z1's RT60 0.49, 1.43 and 2.76 s at Time 5, 15 and 30 (engine 0.49, 1.44, 2.77), 1.08 and 1.07 at Time 15 with
-High Damp 50 and 99 (1.02, 1.00). High Damp is also a one-pole low-pass on the way in (0.8 x Damp / 99) and a gentle
-one in the loop (0.08 x Damp / 99): the Z1's damped Room loses level across the band rather than only its top. Its
-level is 0.25 x the lines, times (0.5 / RT60)^(1/4) above 0.5 s, as the Z1's tail starts at nearly the same level
-at every Time: against the click's peak over 10-20, 20-50, 50-100, 100-200, 200-400 ms the Z1 at Time 15 stands
--10.6 -11.5 -14.4 -17.0 -22.7 dB, the engine -10.0 -11.0 -12.1 -15.4 -21.2.
+Each line's gain sets RT60 = Time / 10 s, and High Damp takes nothing from it: it is a one-pole low-pass in the loop (0.22 x Damp / 99) and one on
+the way in (0.66 x Damp / 99). Measured on the Z1 2027-01-02 with 250 ms noise bursts, balance 99, by octave from 125 Hz to 8 kHz at Time 4, 9, 18 and
+30 and High Damp 0, 50 and 99: at Time 30 the RT60 is 3.0 s at every band with no damping, and at High Damp 99 still 2.9 s at 250 Hz, 2.4 at 1 kHz, 1.2
+at 4 kHz and 0.55 at 8 kHz. Until then High Damp shortened every band alike (by 1 - 0.3 sqrt), read off a click, which is mostly treble: a bass or a lead
+lost its room a quarter too soon. RT60 is now within 5% undamped (one band at Time 4 apart) and about 15% damped from 500 Hz up. The level is 0.265 x the lines, times
+(0.5 / RT60)^(1/4) and 1 + 0.1 / RT60^2, as short rooms stand higher on the Z1 than their length gives (5 dB at Time 4). Left: 8 kHz at High Damp 99 is
+about 6 dB low, and at Time 4 the Z1 holds its level some 20 ms longer after the sound stops.
 
 ## §10 Over Drive
 Low Cut, then Drive into the clip, four peaking bands, then Level. Measured on a sawtooth at key 36 against the
@@ -255,9 +255,9 @@ gain falls under 10^-5, then stops and leaves its lines as they were. The gain s
 a reset, so a new sound does not fade its effects in.
 
 ## §19 The Effect Send
-On the Z1 a program's effects play only while its Effect Send is above 0: at Send 0 every insert and the Master Effect
-take is bit-identical to the dry sound, so the engine skips the Master Effect there as well (it used to run it: a
-program at Send 0 with a Hall at Balance 50 played the Hall's tail, up to 19 dB at 10 kHz over its dry sound). Above 0 the Send splits the sound: its share goes through Effect 1 and Effect
+At Send 0 the inserts are silent and the Master Effect still plays on the whole sound, by its own balance (Z1, 2027-01-02: five factory programs with
+the Send set to 0 keep their delay or reverb, and the engine with them). Until then the engine skipped the Master Effect at Send 0 too, on takes made
+while the instrument's global Master Effect was on BYPASS. Above 0 the Send splits the sound: its share goes through Effect 1 and Effect
 2 and the rest goes round them, the two summed before the Master Effect. A Chorus at Balance 100 shows its echo at
 0.30, 0.50 and 0.30 of the sound at Send 25, 50 and 75 (two equal paths at 50), and an Over Drive at Drive 99 keeps
 its distorted level from 25 to 100 while its harmonics fill in. The Master Effect takes the whole sound: between 25

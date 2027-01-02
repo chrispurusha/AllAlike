@@ -37,9 +37,9 @@
 #define WAH_GAIN          (2.0)         // notes §15: the envelope follower's gain, release at Response 0 and attack over release
 #define WAH_RELEASE       (0.7)
 #define WAH_ATTACK        (0.4)
-#define ROOM_OUT          (0.25)       // notes §9: the Room's level
-#define ROOM_DAMP         (0.08)       // and High Damp 99's low-pass coefficients, in the loop and on the way in
-#define ROOM_IN_DAMP      (0.8)
+#define ROOM_OUT          (0.265)      // notes §9: the Room's level
+#define ROOM_DAMP         (0.22)       // and High Damp 99's low-pass coefficients, in the loop and on the way in
+#define ROOM_IN_DAMP      (0.66)
 #define PRE_HIGH_HZ       (4000.0)
 #define ENS_FLOOR         (958.0)       // notes §7: the Ensemble's shortest delay, 19.96 ms on a whole sample
 #define ENS_HZ_STEP       (0.005)       // its triangle's rate a step of Speed + 1
@@ -808,10 +808,11 @@ static void room(tZ1Room * r, const double * set, const float * inL, const float
     static const int kLength[8] = {211, 293, 379, 457, 541, 631, 727, 829};
     static const int kIn[8]     = {1, -1, 1, 1, -1, 1, -1, -1};
     double           time       = fmin(30.0, fmax(1.0, set[0])) / 10.0;
-    double           rt         = time / (1.0 + (0.03 * time)) * (1.0 - (0.3 * sqrt(fraction(set[3])))); // notes §9: RT60 a little under Time / 10 s, High Damp shortens it
+    double           rt         = time;                                 // notes §9: RT60 is Time / 10 s, High Damp shortens the highs only
     double           damp       = ROOM_DAMP * fraction(set[3]);
     double           inDamp     = ROOM_IN_DAMP * fraction(set[3]);
-    double           out        = ROOM_OUT * fmin(1.0, pow(0.5 / rt, 0.25)); // notes §9: the Z1's level hardly moves with Time
+    double           size       = fmax(0.4, rt);
+    double           out        = ROOM_OUT * pow(0.5 / size, 0.25) * (1.0 + (0.1 / (size * size))); // notes §9: the Z1's level hardly moves with Time
     double           g[8];
 
     for (int k = 0; k < 8; k++) {
@@ -1014,7 +1015,7 @@ void z1_effect_process(tZ1Effect * e, const tZ1EffectSound * s, const float * in
                 R[i] += dryR[i];
             }
         }
-        bool masterOn = (send > 0.0) && s->on[2];   // notes §19: Send 0 is dry, the Master Effect too
+        bool masterOn = s->on[2];   // notes §19: at any Send, 0 too
 
         if ((s->type[2] >= 0) && (s->type[2] < kZ1MfxTypes) && switched(e, 2, masterOn)) {
             float l[BLOCK], r[BLOCK];
