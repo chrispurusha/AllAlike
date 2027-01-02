@@ -261,6 +261,7 @@ static void * create(const tSynthLibPluginDesc * desc) {
     }
 
     synthlib_swap_fade_init(&s->fade);
+    synthlib_swap_fade_set_hold(&s->fade, 0.002);   // SynthLib synthlibSwapFade notes §2
     programs_join(1);
     atomic_store(&s->bank, opening_bank());
     atomic_store(&s->slot, 1);

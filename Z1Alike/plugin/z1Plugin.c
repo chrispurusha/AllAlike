@@ -197,6 +197,7 @@ static void * z1_create(const tSynthLibPluginDesc * desc) {
 
     t->hw.lock     = -1;
     synthlib_swap_fade_init(&t->fade);
+    synthlib_swap_fade_set_hold(&t->fade, 0.003);   // SynthLib synthlibSwapFade notes §2
     preset_banks_refresh(z1_presets());
     t->startPreset = true;
 

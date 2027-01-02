@@ -1201,6 +1201,7 @@ static void * p2_create(const tSynthLibPluginDesc * desc) {
     p->through.on     = !desc->isInstrument;
     synthlib_cc_in_reset(&p->ccState);
     synthlib_swap_fade_init(&p->fade);
+    synthlib_swap_fade_set_hold(&p->fade, 0.015);   // SynthLib synthlibSwapFade notes §2
     p->sampleRate     = 48000.0;
     p->hostTempo      = 120.0;
     p->noise          = 0x9E3779B9u;

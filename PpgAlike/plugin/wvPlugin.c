@@ -463,6 +463,7 @@ static void * create(const tSynthLibPluginDesc * desc) {
     s->engine = &s->engines[0];
     s->tail   = &s->engines[1];
     synthlib_swap_fade_init(&s->fade);
+    synthlib_swap_fade_set_hold(&s->fade, 0.0);   // SynthLib synthlibSwapFade notes §2
     wv_engine_init(s->engine, s->rate);
     sllv_init(&s->levels, s->rate);
 

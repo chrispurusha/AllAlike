@@ -15,7 +15,7 @@ A preset is fifty values, and written under sounding voices each made them jump:
 preset's values, lets its held notes go and plays them out; the other takes over, silent, and gets the new values. The old notes are then sample for sample what they would have been with no change. A key still down does not start again.
 A program change comes on the audio thread and takes the tail with the first value that differs, so an empty slot stops nothing. A load from the panel asks the audio thread for it and waits, up to 100 ms, before any value moves
 (`slpb_set_around()`). A tail ends when its last release has, or after 3 s under -100 dB (some presets release for two minutes); one that another change replaces, or that ends with Idle Bleed on, plays its next 5 ms fading.
-Tails off: SynthLib's swap fade, 5 ms down, the change in silence, up again 20 ms later, and the notes carry on in the new sound. Tails is not part of a preset.
+Tails off: SynthLib's swap fade, 5 ms down, the change in silence, straight up again, and the notes carry on in the new sound. Tails is not part of a preset.
 
 ## Banks
 Load lists every bank by letter, as the other AllAlikes do (`synthlibPresetBar`), with its name beside each preset; Prev and Next go through them all. The Bank parameter, which has no control on the panel, is the bank loaded from last:
